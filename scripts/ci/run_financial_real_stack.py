@@ -142,7 +142,8 @@ FORWARD = [
     "20261126190000_ask_service_role_auth_role.sql",
     # Ask Vergeo answer log + auditor findings (additive tables, trigger-based admin alert).
     "20261127090000_ask_answer_log_audit.sql",
-    # Vendor sourcing hub: supplier types, made-in-Zambia flag, import requests (additive, documented down).
+    # Vendor sourcing hub: supplier types, made-in-Zambia flag, import requests
+    # (additive, documented down).
     "20261127100000_vendor_sourcing_hub.sql",
     # Service packages become an open ordered list, cap 10 (additive, documented down).
     "20261127120000_service_packages_open_list.sql",
