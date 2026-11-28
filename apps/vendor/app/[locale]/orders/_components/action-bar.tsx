@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
 import { VendorErrorState } from "../../_components/async-state";
 import { OrderDetailSkeleton } from "../../_components/vendor-skeletons";
+import { formatOrderCode } from "../../_lib/order-code";
 import { Badge, Button, FormField, Input, PriceBlock } from "../../listings/new/_lib/ui";
 
 import {
@@ -24,7 +25,7 @@ export type VendorActionName =
 
 export type OrderItemSummary = {
   id: string;
-  title: string;
+  title: string | null;
   qty: number;
   unit_price_ngwee: number;
   /** Chosen colour/size, snapshotted when the order was placed. */
@@ -472,7 +473,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           </h1>
           <Badge variant="public" label={fulfilmentLabel} />
         </div>
-        <p className="text-xs text-text-3">{order.id}</p>
+        <p className="text-sm text-text-2">
+          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
+        </p>
       </header>
 
       {success ? (
@@ -509,7 +512,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
                 className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-text">{item.title}</p>
+                  <p className="font-medium text-text">
+                    {item.title?.trim() || t("orders.items.untitledItem")}
+                  </p>
                   {item.variant_options && item.variant_options.length > 0 ? (
                     <p
                       className="text-sm font-medium text-text"
