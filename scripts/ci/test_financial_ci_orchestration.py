@@ -96,11 +96,12 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: Ask Vergeo service-role checks use auth.role().
         # + 1 reviewed: Ask Vergeo answer log + auditor findings.
         # + 1 reviewed: vendor sourcing hub.
+        # + 1 reviewed: event archetypes.
         # + 1 reviewed: service packages open list.
         # + 1 reviewed: service archetypes.
         # + 1 reviewed: admin category presentation.
-        self.assertEqual(len(runner.FORWARD), 77)
-        self.assertEqual(len(set(runner.FORWARD)), 77)
+        self.assertEqual(len(runner.FORWARD), 78)
+        self.assertEqual(len(set(runner.FORWARD)), 78)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)
