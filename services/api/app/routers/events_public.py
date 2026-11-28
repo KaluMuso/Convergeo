@@ -564,6 +564,8 @@ def _fetch_event_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
     except Exception:
         # API deployed before the archetype migration: no override, no details.
         response = run("")
+    if response is None:
+        return None
     row = response.data
     return row if isinstance(row, dict) else None
 
@@ -815,7 +817,7 @@ def _load_access_credential(client: Any, event_id: str) -> tuple[str, int] | Non
         .maybe_single()
         .execute()
     )
-    row = response.data
+    row = getattr(response, "data", None)
     if not isinstance(row, dict) or not isinstance(row.get("code_hash"), str):
         return None
     try:
