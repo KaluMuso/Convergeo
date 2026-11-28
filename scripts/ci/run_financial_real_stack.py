@@ -142,10 +142,13 @@ FORWARD = [
     "20261126190000_ask_service_role_auth_role.sql",
     # Ask Vergeo answer log + auditor findings (additive tables, trigger-based admin alert).
     "20261127090000_ask_answer_log_audit.sql",
-    # Vendor sourcing hub: supplier types, made-in-Zambia flag, import requests (additive, documented down).
+    # Vendor sourcing hub: supplier types, made-in-Zambia flag, import requests
+    # (additive, documented down).
     "20261127100000_vendor_sourcing_hub.sql",
     # Service packages become an open ordered list, cap 10 (additive, documented down).
     "20261127120000_service_packages_open_list.sql",
+    # Service archetypes + validated attribute blobs (additive, documented down).
+    "20261128090000_service_archetypes.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -527,7 +530,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 202 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 203 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")
