@@ -140,6 +140,9 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/catalog/vendors/{entity_id}/moderate",
             "POST /admin/catalog/vendors/{entity_id}/restore",
             # Multi-branch review (#807): mapped to vendors.manage in auth.py.
+            # Event sponsor approval queue (founder decision, 27 Nov).
+            "GET /admin/event-sponsors",
+            "POST /admin/event-sponsors/{event_id}/review",
             "GET /admin/branches",
             "GET /admin/branches/flags",
             "GET /admin/branches/{branch_id}",
@@ -152,6 +155,13 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/business",
             # Paid extras requests (20261117020000): mapped to vendors.manage in auth.py.
             "GET /admin/extras/requests",
+            # Vendor sourcing hub import requests: mapped to vendors.manage in auth.py.
+            "GET /admin/import-requests",
+            "POST /admin/import-requests/{request_id}/quotes",
+            "POST /admin/import-requests/{request_id}/status",
+            # Made in Zambia claim review: mapped to vendors.manage in auth.py.
+            "GET /admin/made-in-zambia-claims",
+            "POST /admin/made-in-zambia-claims/{listing_id}/decision",
             "GET /admin/intake",
             "GET /admin/intake/{session_id}",
             "GET /admin/kyc",
@@ -291,6 +301,13 @@ MODERATOR_ROUTES: frozenset[str] = frozenset(
         # Paid extras requests: moderators hold vendors.manage.
         "GET /admin/extras/requests",
         "POST /admin/extras/requests/{request_id}/transition",
+        # Import requests: moderators hold vendors.manage.
+        "GET /admin/import-requests",
+        "POST /admin/import-requests/{request_id}/quotes",
+        "POST /admin/import-requests/{request_id}/status",
+        # Made in Zambia claims: moderators hold vendors.manage.
+        "GET /admin/made-in-zambia-claims",
+        "POST /admin/made-in-zambia-claims/{listing_id}/decision",
         "DELETE /admin/products/{product_id}/images/{image_id}",
         "GET /admin/products/{product_id}/images",
         "POST /admin/products/{product_id}/images",
