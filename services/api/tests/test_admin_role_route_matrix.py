@@ -114,6 +114,15 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "products.manage": frozenset(
         {
             # Admin catalog control (T4): listings.
+            # Admin category manager (taxonomy).
+            "DELETE /admin/catalog/taxonomy/{umbrella}/{node_id}",
+            "GET /admin/catalog/taxonomy",
+            "PATCH /admin/catalog/taxonomy/{umbrella}/{node_id}",
+            "POST /admin/catalog/taxonomy",
+            "POST /admin/catalog/taxonomy/image/sign",
+            "POST /admin/catalog/taxonomy/{umbrella}/reorder",
+            "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/move",
+            "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/status",
             "GET /admin/catalog/listings",
             "PATCH /admin/catalog/listings/{entity_id}",
             "POST /admin/catalog/listings/{entity_id}/moderate",
@@ -283,6 +292,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
 MODERATOR_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): moderators hold products.manage and vendors.manage.
+        "DELETE /admin/catalog/taxonomy/{umbrella}/{node_id}",
+        "GET /admin/catalog/taxonomy",
+        "PATCH /admin/catalog/taxonomy/{umbrella}/{node_id}",
+        "POST /admin/catalog/taxonomy",
+        "POST /admin/catalog/taxonomy/image/sign",
+        "POST /admin/catalog/taxonomy/{umbrella}/reorder",
+        "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/move",
+        "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/status",
         "GET /admin/catalog/listings",
         "GET /admin/catalog/vendors",
         "PATCH /admin/catalog/listings/{entity_id}",
@@ -357,6 +374,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/clips",
         "GET /admin/clips/reports",
         "GET /admin/clips/{clip_id}",
+        "GET /admin/config/busy-mode",
         "GET /admin/config/categories",
         "GET /admin/config/commissions",
         "GET /admin/config/delivery-zones",
@@ -404,6 +422,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/config/delivery-zones/{zone_key}",
         "PATCH /admin/config/flags/{flag}",
         "PATCH /admin/config/platform/{key}",
+        "PUT /admin/config/busy-mode",
         "POST /admin/ai-spend/reset-kill-switch",
         "POST /admin/clip-analytics/reset-kill-switch",
         "POST /admin/clip-pilot/vendors",
@@ -448,6 +467,7 @@ CONTROL_MUTATIONS: frozenset[str] = frozenset(
         "PATCH /admin/config/commissions/{category_key}",
         "PATCH /admin/config/platform/{key}",
         "PATCH /admin/config/flags/{flag}",
+        "PUT /admin/config/busy-mode",
     }
 )
 
