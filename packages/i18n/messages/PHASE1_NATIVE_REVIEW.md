@@ -20,6 +20,8 @@ Record each review session in the table. One row per reviewer × locale batch (o
 
 **A1/E3 Convergeo Points + weekly seller digest (2026-11-16):** `account.rewards.*`, `notifications.inApp.customer.points_earned` and `notifications.inApp.vendor.vendor_weekly_digest` were added to bem/nya as `⚠ ` + English passthrough for key parity. Untranslated until a native reviewer signs them off. Both surfaces are behind `loyalty_points` / `vendor_weekly_digest` (default off).
 
+**Admin-controlled catalog taxonomy (2026-11-28):** `vendor.listings.errors.categoryUnavailable` was added to bem/nya as **EN passthrough prefixed with `⚠ `** for key parity (CCP-03f). Untranslated until a native reviewer signs it off.
+
 **Courier dispatch v1 (2026-11-09):** `vendor.orders.courier.*` was added to bem/nya as **EN passthrough** for key parity (CCP-03f). Treat the subtree as untranslated until a native reviewer signs it off. The surface is behind the `courier_dispatch` flag (default off).
 
 **Vendor KYC photo upload fallback (2026-11-24):** `vendor.onboarding.kyc.{uploadInstead,cameraUnavailable,cameraError,invalidFileType,fileTooLarge}` were added to bem/nya as **EN passthrough** for key parity. Treat until a native reviewer signs them off. Onboarding is production-facing for new sellers.
