@@ -86,8 +86,14 @@ def create_booking(
     customer_id: str,
     idempotency_key: str,
     note: str | None = None,
+    offer_id: str | None = None,
 ) -> AcceptResult:
-    """Book a bookable service at its fixed price → deposit escrow via the RFQ spine."""
+    """Book a bookable service at its fixed price → deposit escrow via the RFQ spine.
+
+    With ``offer_id`` (a live bundle containing this service) the booking is made at
+    the service's pro-rata share of the bundle price; the quote amount is that price,
+    so commission and refunds follow what is actually paid.
+    """
     job_id, quote_id = booking_ids(
         customer_id=customer_id, service_id=service_id, idempotency_key=idempotency_key
     )
@@ -122,6 +128,19 @@ def create_booking(
         )
 
     vendor_id = str(service["vendor_id"])
+    offer_price = None
+    if offer_id is not None:
+        from app.services.offers.service_bookings import price_service_booking
+
+        offer_price = price_service_booking(
+            service_client.client,
+            customer_id=customer_id,
+            service_id=service_id,
+            vendor_id=vendor_id,
+            booking_price_ngwee=price,
+            offer_id=offer_id,
+        )
+        price = offer_price.final_total_ngwee
     owner_id = _vendor_owner_id(service_client, vendor_id)
     if owner_id is not None and owner_id == customer_id:
         raise AppError(
@@ -158,4 +177,10 @@ COMMIT;
         )
 
     # Reuse the RFQ deposit money spine unchanged.
-    return accept_quote(service_client, job_id=job_id, quote_id=quote_id, customer_id=customer_id)
+    return accept_quote(
+        service_client,
+        job_id=job_id,
+        quote_id=quote_id,
+        customer_id=customer_id,
+        offer=offer_price,
+    )

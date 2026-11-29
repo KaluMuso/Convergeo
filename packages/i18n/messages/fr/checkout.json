@@ -263,7 +263,10 @@
         "overCap": "Votre commande fait {total}. Pour payer à l'arrivée, retirez des articles ou passez de petites commandes de {cap} maximum.",
         "editCart": "Modifier le panier"
       },
-      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets."
+      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "Vérifiez votre commande",

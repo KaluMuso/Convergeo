@@ -276,7 +276,10 @@
         "overCap": "Order yanu yonse ndi {total}. Kuti mulipire cash on delivery, chotsani zinthu zina kapena tumizani ma-order osiyana a {cap} kapena pansi.",
         "editCart": "Konzani cart"
       },
-      "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets."
+      "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets.",
+      "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "pending": {
       "cancelledBody": "Mwadana mobile money prompt. Mutha kuyesanso kapena sankhani payment method ina pa checkout.",
