@@ -1,0 +1,234 @@
+"""The pickup PIN must never be persisted in notification_outbox (reference only)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+from app.routers import vendor_orders
+from app.services.notifications.adapters.base import FailureKind, NoopAdapter, SendResult
+from app.services.notifications.dedupe import build_dedupe_key
+from app.services.notifications.dispatcher import NotificationDispatcher
+from app.services.pickup.issue import PickupIssueResult
+from app.services.pickup.notify import (
+    PIN_PLACEHOLDER_DETAILS,
+    PIN_REF_KEY,
+    build_pin_ref,
+    resolve_pickup_secrets,
+)
+from app.services.pickup.tokens import derive_pin, hash_pin, verify_pin
+from app.supabase_client import SupabaseServiceClient
+from tests.test_dispatcher import InMemoryOutboxStore, _seed_row
+
+ORDER_ID = "0b1c2d3e-0000-4000-8000-000000000001"
+SECRET = "test-service-role-secret"
+
+
+@pytest.fixture(autouse=True)
+def _secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", SECRET)
+
+
+class _OrdersTable:
+    def __init__(self, row: dict[str, Any] | None) -> None:
+        self._row = row
+
+    def select(self, *_a: Any) -> _OrdersTable:
+        return self
+
+    def eq(self, *_a: Any) -> _OrdersTable:
+        return self
+
+    def maybe_single(self) -> _OrdersTable:
+        return self
+
+    def execute(self) -> MagicMock:
+        return MagicMock(data=self._row)
+
+
+class _OrdersClient:
+    def __init__(self, row: dict[str, Any] | None) -> None:
+        self._row = row
+
+    def table(self, name: str) -> _OrdersTable:
+        assert name == "orders"
+        return _OrdersTable(self._row)
+
+
+def _ready_row(version: int = 1, status: str = "ready") -> dict[str, Any]:
+    pin = derive_pin(order_id=ORDER_ID, version=version)
+    return {
+        "status": status,
+        "pickup_token_version": version,
+        "pickup_pin_hash": hash_pin(pin=pin, order_id=ORDER_ID),
+    }
+
+
+def _ref_payload(version: int = 1) -> dict[str, Any]:
+    return {
+        "recipient_id": "user-1",
+        "order_reference": "0B1C2D3E",
+        "pickup_details": PIN_PLACEHOLDER_DETAILS,
+        PIN_REF_KEY: build_pin_ref(order_id=ORDER_ID, version=version),
+    }
+
+
+def test_resolve_fills_pin_without_mutating_stored_payload() -> None:
+    payload = _ref_payload()
+    resolved = resolve_pickup_secrets(_OrdersClient(_ready_row()), payload)
+    assert resolved is not None
+    pin = derive_pin(order_id=ORDER_ID, version=1)
+    assert resolved["pickup_pin"] == pin
+    assert resolved["pickup_details"] == f"PIN {pin}"
+    assert PIN_REF_KEY not in resolved
+    assert "pickup_pin" not in payload
+    assert payload["pickup_details"] == PIN_PLACEHOLDER_DETAILS
+    assert verify_pin(pin=pin, order_id=ORDER_ID, pin_hash=_ready_row()["pickup_pin_hash"])
+
+
+def test_resolve_passthrough_without_ref() -> None:
+    payload = {"order_reference": "X"}
+    assert resolve_pickup_secrets(_OrdersClient(None), payload) is payload
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        None,
+        _ready_row(version=2),  # token re-issued since enqueue
+        _ready_row(status="completed"),  # already collected / moved on
+        {**_ready_row(), "pickup_pin_hash": None},
+        {**_ready_row(), "pickup_pin_hash": "deadbeef"},  # legacy random PIN
+    ],
+)
+def test_resolve_refuses_stale_or_unverifiable(row: dict[str, Any] | None) -> None:
+    assert resolve_pickup_secrets(_OrdersClient(row), _ref_payload(version=1)) is None
+
+
+def test_resolve_refuses_malformed_ref() -> None:
+    bad = {PIN_REF_KEY: {"order_id": ORDER_ID, "version": 0}}
+    assert resolve_pickup_secrets(_OrdersClient(_ready_row()), bad) is None
+    assert resolve_pickup_secrets(_OrdersClient(_ready_row()), {PIN_REF_KEY: "x"}) is None
+
+
+def test_gift_enqueue_stores_reference_not_pin() -> None:
+    store = InMemoryOutboxStore()
+    service = MagicMock()
+    service.client = store
+    vendor_orders._enqueue_gift_pickup_pin(
+        service,
+        order_id=ORDER_ID,
+        gift={"recipient_phone": "+260971234567", "shop_name": "Shop"},
+        version=3,
+    )
+    (row,) = store.outbox.values()
+    blob = json.dumps(row["payload"])
+    assert derive_pin(order_id=ORDER_ID, version=3) not in blob
+    assert "pickup_pin" not in row["payload"]
+    assert row["payload"][PIN_REF_KEY] == {"order_id": ORDER_ID, "version": 3}
+
+
+def test_ready_for_pickup_emits_reference_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    pin = derive_pin(order_id=ORDER_ID, version=1)
+    monkeypatch.setattr(
+        vendor_orders,
+        "issue_pickup_tokens",
+        lambda **_k: PickupIssueResult(
+            order_id=ORDER_ID, vendor_id="v", qr_token="QR-SECRET", pin=pin, token_version=1
+        ),
+    )
+    monkeypatch.setattr(vendor_orders, "_gift_recipient_for_order", lambda *_a, **_k: None)
+    monkeypatch.setattr(vendor_orders, "_load_vendor_for_owner", lambda *_a, **_k: {"id": "v"})
+    monkeypatch.setattr(
+        vendor_orders,
+        "_load_order_row",
+        lambda *_a, **_k: {"id": ORDER_ID, "vendor_id": "v", "fulfilment": "pickup"},
+    )
+    monkeypatch.setattr(vendor_orders, "_assert_vendor_owns_order", lambda **_k: None)
+    monkeypatch.setattr(vendor_orders, "_execute_vendor_action", lambda **_k: MagicMock())
+    captured: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        vendor_orders,
+        "emit_order_lifecycle",
+        lambda *_a, **k: captured.append(k["extra"]),
+    )
+    vendor_orders.ready_for_pickup_vendor_order(ORDER_ID, MagicMock(id="u"), MagicMock())
+    (extra,) = captured
+    blob = json.dumps(extra)
+    assert pin not in blob
+    assert "QR-SECRET" not in blob
+    assert "pickup_pin" not in extra and "pickup_qr_token" not in extra
+    assert extra[PIN_REF_KEY] == {"order_id": ORDER_ID, "version": 1}
+
+
+class _StoreWithOrders(InMemoryOutboxStore):
+    def __init__(self, order_row: dict[str, Any] | None) -> None:
+        super().__init__()
+        self._order_row = order_row
+
+    def table(self, name: str) -> Any:
+        if name == "orders":
+            return _OrdersTable(self._order_row)
+        return super().table(name)
+
+
+def _dispatcher(store: InMemoryOutboxStore, adapter: NoopAdapter) -> NotificationDispatcher:
+    service = SupabaseServiceClient(MagicMock())
+    service._client = store  # type: ignore[assignment]
+    return NotificationDispatcher(
+        service,
+        {"whatsapp": adapter, "sms": adapter, "email": adapter},
+        batch_size=10,
+        max_attempts=3,
+        backoff_base_seconds=60,
+        channel_pace_seconds={"whatsapp": 0, "sms": 0, "email": 0},
+    )
+
+
+@pytest.mark.asyncio
+async def test_dispatcher_sends_real_pin_but_row_stays_pin_free() -> None:
+    store = _StoreWithOrders(_ready_row())
+    adapter = NoopAdapter()
+    row = _seed_row(
+        store, event_type="order_ready_pickup", entity_id=ORDER_ID, payload=_ref_payload()
+    )
+    stats = await _dispatcher(store, adapter).run_batch()
+    assert stats.sent == 1
+    pin = derive_pin(order_id=ORDER_ID, version=1)
+    assert adapter.sent[0].payload["pickup_pin"] == pin
+    assert adapter.sent[0].payload["pickup_details"] == f"PIN {pin}"
+    assert pin not in json.dumps(store.outbox[row["id"]]["payload"])
+
+
+@pytest.mark.asyncio
+async def test_failed_send_fallback_row_and_retry_never_persist_pin() -> None:
+    store = _StoreWithOrders(_ready_row())
+    key = build_dedupe_key("order_ready_pickup", ORDER_ID, "whatsapp")
+    adapter = NoopAdapter(
+        failures={
+            key: SendResult(success=False, failure_kind=FailureKind.PERMANENT, message="nope")
+        }
+    )
+    _seed_row(store, event_type="order_ready_pickup", entity_id=ORDER_ID, payload=_ref_payload())
+    await _dispatcher(store, adapter).run_batch()
+    pin = derive_pin(order_id=ORDER_ID, version=1)
+    for stored in store.outbox.values():
+        assert pin not in json.dumps(stored["payload"])
+        assert "pickup_pin" not in stored["payload"]
+
+
+@pytest.mark.asyncio
+async def test_stale_ref_is_not_sent_and_row_closed() -> None:
+    store = _StoreWithOrders(_ready_row(version=2))
+    adapter = NoopAdapter()
+    row = _seed_row(
+        store, event_type="order_ready_pickup", entity_id=ORDER_ID, payload=_ref_payload(1)
+    )
+    stats = await _dispatcher(store, adapter).run_batch()
+    assert adapter.sent == []
+    assert stats.skipped == 1
+    stored = store.outbox[row["id"]]
+    assert stored["status"] == "sent"
+    assert stored["payload"]["suppression_reason"] == "pickup_pin_unavailable"

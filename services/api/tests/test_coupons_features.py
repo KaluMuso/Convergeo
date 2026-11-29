@@ -212,10 +212,11 @@ def test_vendor_pickup_pin_goes_to_recipient_only(monkeypatch: pytest.MonkeyPatc
         service,
         order_id="o-1",
         gift={"recipient_name": "Mary", "recipient_phone": "+260971234567", "shop_name": "S"},
-        pin="482913",
         version=2,
     )
     assert captured["payload"]["to"] == "+260971234567"
+    assert "482913" not in str(captured["payload"])  # reference only, never the PIN
+    assert "pickup_pin" not in captured["payload"]
     assert "recipient_id" not in captured["payload"]
     assert "482913" not in captured["entity_id"]  # the PIN never lands in a dedupe key
 
