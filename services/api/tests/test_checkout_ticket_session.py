@@ -20,6 +20,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services.cart.tickets import TicketCartLine
+from app.services.kyc import eligibility
 from fastapi.testclient import TestClient
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
@@ -123,6 +124,7 @@ def test_ticket_session_reserves_gmv_with_service_wrapper(
         patch("app.services.events.gmv_reservation.run_sql_script", side_effect=_run_sql),
         patch(ck + "_fetch_vendor_names", side_effect=_Stop),
         patch(ck + "_release_session_holds"),
+        patch.object(eligibility, "_load_vendor_row", wraps=eligibility._load_vendor_row) as spy,
     ):
         with pytest.raises(_Stop):
             http.post("/checkout/session")
@@ -130,3 +132,5 @@ def test_ticket_session_reserves_gmv_with_service_wrapper(
     # Past the GMV reservation: no AttributeError, and the reservation SQL ran.
     assert claim.called
     assert any("app.gmv_reservation_accepted" in s for s in sql)
+    # Eligibility got the wrapper, not the raw client.
+    assert spy.call_args.args[0] is service
