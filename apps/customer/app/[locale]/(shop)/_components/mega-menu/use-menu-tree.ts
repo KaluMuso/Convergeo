@@ -84,6 +84,7 @@ async function fetchTree(fallbackLabels: Record<string, string>): Promise<NavCat
         position: row.position,
         parent_id: row.parent_id,
         prohibited: row.prohibited,
+        has_listings: row.has_listings,
       })),
     );
     return tree.length > 0 ? tree : fallbackTree(fallbackLabels);

@@ -33,6 +33,10 @@ class AdminAuditRecorder:
         self._recorded = False
 
     @property
+    def actor_id(self) -> str:
+        return self._actor_id
+
+    @property
     def is_recorded(self) -> bool:
         return self._recorded
 

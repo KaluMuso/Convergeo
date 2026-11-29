@@ -37,6 +37,8 @@ export type CategoryRow = {
   position: number;
   parent_id: string | null;
   prohibited: boolean;
+  /** False when empty (no live listings); merged from GET /categories, undefined if unknown. */
+  has_listings?: boolean | null;
   /** Admin-set Cloudinary icon (category_presentations); attached for the home grid. */
   icon_public_id?: string | null;
 };
@@ -272,7 +274,10 @@ export function getRenderableSectionKeys(
 
 export function getTopLevelCategories(categories: CategoryRow[]): CategoryRow[] {
   return categories
-    .filter((category) => !category.prohibited && category.parent_id === null)
+    .filter(
+      (category) =>
+        !category.prohibited && category.parent_id === null && category.has_listings !== false,
+    )
     .sort((left, right) => left.position - right.position);
 }
 
@@ -434,7 +439,46 @@ export async function fetchCategoriesResult(): Promise<CategoriesLoadResult> {
     return failure;
   }
 
-  return { ok: true, categories };
+  const emptiness = await fetchCategoryEmptiness();
+  return {
+    ok: true,
+    categories: categories.map((row) =>
+      emptiness.has(row.id) ? { ...row, has_listings: emptiness.get(row.id) } : row,
+    ),
+  };
+}
+
+/**
+ * Best-effort id -> has_listings map from the public API. Failures return an empty map, which
+ * means "unknown" and hides nothing (never blank the catalogue because of this lookup).
+ */
+async function fetchCategoryEmptiness(): Promise<Map<string, boolean | null>> {
+  const result = new Map<string, boolean | null>();
+  const url = absoluteApiUrl("/categories");
+  if (!url) {
+    return result;
+  }
+  try {
+    const response = await fetch(url, { next: { revalidate: 60, tags: ["categories"] } });
+    if (!response.ok) {
+      return result;
+    }
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) {
+      return result;
+    }
+    for (const entry of data) {
+      if (entry && typeof entry === "object") {
+        const row = entry as { id?: unknown; has_listings?: unknown };
+        if (typeof row.id === "string" && typeof row.has_listings === "boolean") {
+          result.set(row.id, row.has_listings);
+        }
+      }
+    }
+  } catch {
+    return result;
+  }
+  return result;
 }
 
 /** Home/merch convenience wrapper — failures degrade to an empty list. */

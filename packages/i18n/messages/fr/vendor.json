@@ -1536,7 +1536,7 @@
       "link": "Changer le numéro de réception",
       "back": "← Retour à votre argent",
       "title": "Mode de versement — où nous envoyons votre argent",
-      "intro": "Saisissez un numéro MTN, Airtel ou Zamtel à votre nom. Nous vérifions le nom avec Lenco avant d'enregistrer.",
+      "intro": "Saisissez un numéro MTN ou Airtel à votre nom. Nous vérifions le nom avec Lenco avant d'enregistrer.",
       "msisdnLabel": "Numéro mobile money",
       "msisdnPlaceholder": "ex. 0977123456",
       "railLabel": "Réseau",
