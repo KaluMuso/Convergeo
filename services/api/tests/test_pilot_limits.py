@@ -202,7 +202,7 @@ def test_claim_payment_attempt_blocked_before_rpc(monkeypatch: pytest.MonkeyPatc
     service = SimpleNamespace(client=client)
     with pytest.raises(AppError) as exc:
         initiate.claim_payment_attempt(
-            service,  # type: ignore[arg-type]
+            service,
             checkout_group_id="big",
             actor_id=CUSTOMER,
             payment_id="p",
