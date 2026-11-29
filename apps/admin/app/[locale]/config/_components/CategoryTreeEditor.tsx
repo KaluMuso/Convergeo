@@ -3,9 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
-import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
 import { configApi, type CategoryNode } from "./api";
+import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
+import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
 
 import type { CategoryPresentation } from "./category-presentation-api";
 

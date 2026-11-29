@@ -301,7 +301,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-70:] == (
+    assert actual_versions[-71:] == (
         repairs
         + post_repair
         + queued_features

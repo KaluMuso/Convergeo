@@ -3,8 +3,6 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
-import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
 import { configApi, type CategoryNode } from "./api";
 import {
   presentationListPath,
@@ -13,6 +11,8 @@ import {
   type PresentationUmbrella,
   type SlugCategoryPresentation,
 } from "./category-presentation-api";
+import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
+import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
 
 type TaxonomySlugUmbrella = Extract<PresentationUmbrella, "service" | "event">;
 
