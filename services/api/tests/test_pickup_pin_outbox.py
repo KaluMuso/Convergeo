@@ -232,3 +232,150 @@ async def test_stale_ref_is_not_sent_and_row_closed() -> None:
     stored = store.outbox[row["id"]]
     assert stored["status"] == "sent"
     assert stored["payload"]["suppression_reason"] == "pickup_pin_unavailable"
+
+
+# --- transient resolve errors stay retryable ---------------------------------
+
+
+class _BrokenOrdersClient:
+    def table(self, name: str) -> Any:
+        raise ConnectionError("db down")
+
+
+def test_resolve_raises_transient_error_on_db_failure() -> None:
+    from app.services.pickup.notify import PinResolveTransientError
+
+    with pytest.raises(PinResolveTransientError):
+        resolve_pickup_secrets(_BrokenOrdersClient(), _ref_payload())
+
+
+class _FlakyOrdersStore(_StoreWithOrders):
+    def __init__(self) -> None:
+        super().__init__(_ready_row())
+        self.broken = True
+
+    def table(self, name: str) -> Any:
+        if name == "orders" and self.broken:
+            raise ConnectionError("db down")
+        return super().table(name)
+
+
+@pytest.mark.asyncio
+async def test_transient_resolve_error_keeps_row_pending_then_sends() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    store = _FlakyOrdersStore()
+    adapter = NoopAdapter()
+    row = _seed_row(
+        store, event_type="order_ready_pickup", entity_id=ORDER_ID, payload=_ref_payload()
+    )
+    dispatcher = _dispatcher(store, adapter)
+    now = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+
+    stats = await dispatcher.run_batch(now=now)
+    assert stats.retried == 1
+    assert adapter.sent == []
+    stored = store.outbox[row["id"]]
+    assert stored["status"] == "pending"  # not dropped, not suppressed
+    assert stored["attempts"] == 1
+    assert stored["next_retry_at"] is not None
+    assert "suppression_reason" not in stored["payload"]
+
+    store.broken = False
+    stats = await dispatcher.run_batch(now=now + timedelta(hours=1))
+    assert stats.sent == 1
+    assert adapter.sent[0].payload["pickup_pin"] == derive_pin(order_id=ORDER_ID, version=1)
+
+
+@pytest.mark.asyncio
+async def test_transient_resolve_error_fails_row_after_max_attempts() -> None:
+    store = _FlakyOrdersStore()
+    row = _seed_row(
+        store,
+        event_type="order_ready_pickup",
+        entity_id=ORDER_ID,
+        payload=_ref_payload(),
+        attempts=2,
+    )
+    stats = await _dispatcher(store, NoopAdapter()).run_batch()
+    assert stats.failed == 1
+    assert store.outbox[row["id"]]["status"] == "failed"
+
+
+# --- per-order wrong-PIN lockout ---------------------------------------------
+
+VENDOR = "33333333-3333-4333-8333-333333333333"
+
+
+def _patch_verify(
+    monkeypatch: pytest.MonkeyPatch, *, locked_seconds: int, pin_ok: bool
+) -> dict[str, Any]:
+    from app.services.pickup import verify as v
+
+    calls: dict[str, Any] = {"failures": 0, "verified": 0}
+    pin = "123456"
+    monkeypatch.setattr(
+        v,
+        "_fetch_pickup_state",
+        lambda _oid: {
+            "vendor_id": VENDOR,
+            "pin_hash": hash_pin(pin=pin if pin_ok else "000000", order_id=ORDER_ID),
+            "token_version": 1,
+        },
+    )
+    monkeypatch.setattr(v, "_pin_lock_seconds_remaining", lambda _oid: locked_seconds)
+    monkeypatch.setattr(
+        v, "_record_pin_failure", lambda *_a: calls.__setitem__("failures", calls["failures"] + 1)
+    )
+    monkeypatch.setattr(
+        v, "_verify_pickup", lambda **_k: calls.__setitem__("verified", calls["verified"] + 1)
+    )
+    return calls
+
+
+def _by_pin(pin: str) -> None:
+    from app.services.pickup.verify import verify_pickup_by_pin
+
+    verify_pickup_by_pin(order_id=ORDER_ID, pin=pin, vendor_id=VENDOR, actor_id=VENDOR)
+
+
+def test_wrong_pin_is_recorded_as_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.errors import AppError
+
+    calls = _patch_verify(monkeypatch, locked_seconds=0, pin_ok=True)
+    with pytest.raises(AppError) as exc:
+        _by_pin("999999")
+    assert exc.value.code == "pickup_invalid_pin"
+    assert calls["failures"] == 1
+
+
+def test_locked_order_rejects_even_the_correct_pin(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.errors import AppError
+
+    calls = _patch_verify(monkeypatch, locked_seconds=600, pin_ok=True)
+    with pytest.raises(AppError) as exc:
+        _by_pin("123456")
+    assert exc.value.code == "pickup_pin_locked"
+    assert exc.value.http_status == 429
+    assert exc.value.details["retry_after_seconds"] == 600
+    assert exc.value.details["message_key"] == "vendor.scan.errors.pinLocked"
+    assert calls["verified"] == 0 and calls["failures"] == 0
+
+
+def test_correct_pin_when_not_locked_verifies(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _patch_verify(monkeypatch, locked_seconds=0, pin_ok=True)
+    _by_pin("123456")
+    assert calls["verified"] == 1 and calls["failures"] == 0
+
+
+def test_lock_lookup_error_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.pickup import verify as v
+
+    class _Res:
+        ok = False
+        rows: list[str] = []
+        error = "boom"
+
+    monkeypatch.setattr(v, "run_sql_script", lambda _s: _Res())
+    with pytest.raises(RuntimeError):
+        v._pin_lock_seconds_remaining(ORDER_ID)

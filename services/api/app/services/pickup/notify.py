@@ -22,6 +22,10 @@ FORBIDDEN_PERSISTED_KEYS: tuple[str, ...] = ("pickup_pin", "pickup_qr_token")
 PIN_PLACEHOLDER_DETAILS = "Your pickup PIN is in your Vergeo5 order page."
 
 
+class PinResolveTransientError(Exception):
+    """A temporary failure (DB/network) resolving the PIN; the row must stay retryable."""
+
+
 def build_pin_ref(*, order_id: str, version: int) -> dict[str, Any]:
     return {"order_id": order_id, "version": int(version)}
 
@@ -40,8 +44,10 @@ def resolve_pickup_secrets(client: Any, payload: dict[str, Any]) -> dict[str, An
 
     * No ``pickup_pin_ref`` → payload returned unchanged.
     * Ref valid and still current → copy with ``pickup_pin`` and ``pickup_details`` set.
-    * Ref stale (token re-issued), order no longer ``ready``, or lookup/derivation fails
+    * Ref stale (token re-issued), order no longer ``ready``, or malformed
       → ``None``: the caller must NOT send (a wrong PIN is worse than none).
+    * Transient lookup failure → raises ``PinResolveTransientError`` so the caller keeps
+      the row pending and retries instead of dropping the notification.
     The input payload is never mutated, so the caller can keep persisting the ref form.
     """
     ref = payload.get(PIN_REF_KEY)
@@ -76,9 +82,9 @@ def resolve_pickup_secrets(client: Any, payload: dict[str, Any]) -> dict[str, An
         pin = derive_pin(order_id=order_id, version=version)
         if not verify_pin(pin=pin, order_id=order_id, pin_hash=pin_hash):
             return None
-    except Exception:
+    except Exception as exc:
         logger.warning("pickup pin resolve failed", extra={"order_id": order_id}, exc_info=True)
-        return None
+        raise PinResolveTransientError(str(exc)) from exc
 
     resolved = {k: v for k, v in payload.items() if k != PIN_REF_KEY}
     resolved["pickup_pin"] = pin
