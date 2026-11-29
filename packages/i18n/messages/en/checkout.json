@@ -135,7 +135,7 @@
       "title": "Your contact details",
       "subtitle": "We send order news to this number on WhatsApp or SMS.",
       "phoneLabel": "Phone number",
-      "phoneHelp": "MTN, Airtel, or Zamtel — we'll use it to confirm your delivery.",
+      "phoneHelp": "MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Country code",
       "nationalNumber": "Mobile number",

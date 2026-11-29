@@ -1,7 +1,4 @@
-import {
-  buildCategoryTree,
-  type NavCategory,
-} from "../_components/category-tree";
+import { buildCategoryTree, type NavCategory } from "../_components/category-tree";
 
 import type { CategoriesLoadResult } from "../_components/merch-data";
 
@@ -17,9 +14,7 @@ export type CategoriesBrowseView =
  * Map a load result to the browse UI state.
  * Empty success and operational failures stay distinguishable.
  */
-export function resolveCategoriesBrowseView(
-  result: CategoriesLoadResult,
-): CategoriesBrowseView {
+export function resolveCategoriesBrowseView(result: CategoriesLoadResult): CategoriesBrowseView {
   if (!result.ok) {
     return { kind: "unavailable", reason: result.reason };
   }
@@ -32,6 +27,7 @@ export function resolveCategoriesBrowseView(
       position: row.position,
       parent_id: row.parent_id,
       prohibited: row.prohibited,
+      has_listings: row.has_listings,
     })),
   );
 
