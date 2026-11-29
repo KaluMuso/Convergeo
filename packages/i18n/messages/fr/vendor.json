@@ -1603,6 +1603,10 @@
         "title": "Code expiré",
         "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
       },
+      "pinLocked": {
+        "title": "Trop de PIN incorrects",
+        "body": "Le retrait par PIN est verrouillé pour cette commande pendant quelques minutes. Demandez au client de montrer le code QR, ou réessayez plus tard."
+      },
       "forbidden": {
         "title": "Pas votre commande",
         "body": "Ce retrait appartient à un autre vendeur. Ne scannez que les commandes de votre boutique."
