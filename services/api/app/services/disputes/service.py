@@ -444,6 +444,8 @@ def resolve(
             customer_rail=customer_rail,
             customer_momo=customer_momo,
             dispute_id=dispute_id,
+            override_service_booking_block=True,
+            override_actor=admin_user_id,
             idempotency_key=_REFUND_IDEMPOTENCY_KEYS["resolved_refund"].format(
                 dispute_id=dispute_id
             ),
@@ -464,6 +466,8 @@ def resolve(
             customer_rail=customer_rail,
             customer_momo=customer_momo,
             dispute_id=dispute_id,
+            override_service_booking_block=True,
+            override_actor=admin_user_id,
             idempotency_key=_REFUND_IDEMPOTENCY_KEYS["resolved_partial"].format(
                 dispute_id=dispute_id
             ),
