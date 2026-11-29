@@ -677,48 +677,78 @@ async def test_payout_timeout_retains_reference_and_possible_acceptance() -> Non
     assert exc_info.value.dispatch_may_have_succeeded is True
 
 
-async def test_payout_400_logs_redacted_error_body(caplog: pytest.LogCaptureFixture) -> None:
-    def bad_request(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            400,
-            json={
-                "status": False,
-                "message": "accountId is invalid for phone 0961111111",
-                "errorCode": "03",
-                "data": {"owner": "someone@example.test", "key": "A" * 32},
+def _payout_request() -> LencoMomoPayoutRequest:
+    return LencoMomoPayoutRequest(
+        reference="pay-0b1c2d3e-4f50-bad-1",
+        amount_ngwee=5000,
+        account_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        phone="0961111111",
+        operator="mtn",
+    )
+
+
+def _client_returning(status: int, payload: dict[str, Any]) -> LencoClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json=payload)
+
+    http = httpx.AsyncClient(transport=_make_transport(handler), base_url=BASE_URL)
+    return LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
+
+
+async def test_payout_400_logs_redacted_error_body_through_json_formatter(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.logging import JsonFormatter
+
+    client = _client_returning(
+        400,
+        {
+            "status": False,
+            "message": "accountId is invalid for phone (096) 111.1111, otp 123456, "
+            "Account name John Banda",
+            "errorCode": "03",
+            "data": {
+                "owner": "someone@example.test",
+                "key": "abcDEF123/+xyzABC456==",
+                "errors": {"accountId": "bad"},
             },
-        )
+        },
+    )
 
-    http = httpx.AsyncClient(transport=_make_transport(bad_request), base_url=BASE_URL)
-    client = LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
+    with caplog.at_level("INFO"), pytest.raises(LencoClientError):
+        await client.initiate_momo_payout(_payout_request())
 
-    with caplog.at_level("WARNING"), pytest.raises(LencoClientError):
-        await client.initiate_momo_payout(
-            LencoMomoPayoutRequest(
-                reference="pay-bad-1",
-                amount_ngwee=5000,
-                account_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                phone="0961111111",
-                operator="mtn",
-            )
-        )
-
-    records = [r for r in caplog.records if getattr(r, "event", "") == "lenco_request_rejected"]
+    records = [r for r in caplog.records if "lenco_request_rejected" in r.getMessage()]
     assert len(records) == 1
-    record = records[0]
-    assert record.http_status == 400  # type: ignore[attr-defined]
-    assert record.error_code == "03"  # type: ignore[attr-defined]
-    assert record.reference == "pay-bad-1"  # type: ignore[attr-defined]
-    body = record.error_body  # type: ignore[attr-defined]
-    assert "accountId is invalid" in body
-    assert "0961111111" not in body
-    assert "someone@example.test" not in body
-    assert "A" * 24 not in body
-    assert TOKEN not in body
+    line = JsonFormatter().format(records[0])
+    payload = json.loads(line)
+    assert payload["status_code"] == 400
+    assert payload["method"] == "POST"
+    msg = payload["message"]
+    assert "status=400" in msg
+    assert "code=03" in msg
+    # the raw reference and path survive intact for correlation
+    assert "pay-0b1c2d3e-4f50-bad-1" in msg
+    assert "accountId is invalid" in msg
+    for leaked in ("0961111111", "111.1111", "123456", "John", "Banda", "someone@example.test"):
+        assert leaked not in msg
+    assert "abcDEF123" not in msg
 
 
-def test_redact_lenco_error_body_truncates() -> None:
+async def test_not_found_is_logged_at_info_not_warning(caplog: pytest.LogCaptureFixture) -> None:
+    client = _client_returning(404, {"status": False, "message": "not found", "errorCode": "11"})
+
+    with caplog.at_level("INFO"):
+        await client.query_transfer_status("pay-missing-1")
+
+    records = [r for r in caplog.records if "lenco_request_rejected" in r.getMessage()]
+    assert records
+    assert all(r.levelname == "INFO" for r in records)
+
+
+def test_redact_lenco_error_body_truncates_and_ignores_unlisted_fields() -> None:
     from app.services.payments.lenco.client import redact_lenco_error_body
 
-    out = redact_lenco_error_body({"message": "x" * 2000})
+    out = redact_lenco_error_body({"message": "x" * 2000, "secret": "do-not-log-this-value"})
     assert len(out) <= 400
+    assert "do-not-log" not in out
