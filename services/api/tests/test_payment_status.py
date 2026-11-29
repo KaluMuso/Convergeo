@@ -121,6 +121,19 @@ class FakeTable:
         return FakeQuery(self, []).update(payload)
 
 
+class EmptyConfigTable:
+    """platform_config with no rows: pilot spending limits are off."""
+
+    def select(self, *_args: Any, **_kwargs: Any) -> EmptyConfigTable:
+        return self
+
+    def in_(self, *_args: Any, **_kwargs: Any) -> EmptyConfigTable:
+        return self
+
+    def execute(self) -> MagicMock:
+        return MagicMock(data=[])
+
+
 class FakeSupabaseClient:
     def __init__(self) -> None:
         self.tables: dict[str, FakeTable] = {
@@ -128,6 +141,7 @@ class FakeSupabaseClient:
             "orders": FakeTable(),
             "payments": FakeTable(),
             "audit_log": FakeTable(),
+            "platform_config": cast(Any, EmptyConfigTable()),
         }
 
     def rpc(self, name: str, params: dict[str, Any]) -> MagicMock:
