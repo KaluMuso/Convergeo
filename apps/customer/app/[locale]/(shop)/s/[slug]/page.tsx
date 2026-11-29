@@ -15,10 +15,10 @@ import { Suspense } from "react";
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
 import { isComingSoon } from "../../../../../lib/pilot-verticals";
-import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";

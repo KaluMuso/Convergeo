@@ -15,13 +15,13 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
+import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
 import { isComingSoon } from "../../../../../lib/pilot-verticals";
-import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
-import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
