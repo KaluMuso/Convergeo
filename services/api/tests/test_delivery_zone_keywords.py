@@ -76,6 +76,35 @@ def test_explicit_band_words_beat_area_names() -> None:
     assert _zone("Band B, Kabulonga") == "lusaka_b"
 
 
+@pytest.mark.parametrize(
+    ("landmark", "expected"),
+    [
+        # Equal-length names in different bands: same answer whichever is typed first.
+        ("Kabwata, Kamwala", "lusaka_b"),
+        ("Kamwala, Kabwata", "lusaka_b"),
+        ("Arcades near Chalala", "lusaka_c"),
+        ("Chalala near Arcades", "lusaka_c"),
+        # Longest phrase still wins over a shorter name from another band (kabulonga > matero).
+        ("Kabulonga road near Matero", "lusaka_a"),
+        ("Matero road near Kabulonga", "lusaka_a"),
+        ("Woodlands, Kabulonga", "lusaka_a"),
+        ("Kabulonga, Woodlands", "lusaka_a"),
+        # Generic band words never beat a real area name.
+        ("Chalala, near Central Hospital", "lusaka_c"),
+        ("Central Hospital, Chalala", "lusaka_c"),
+        ("Matero outer road", "lusaka_b"),
+        # ...but still work alone.
+        ("central", "lusaka_a"),
+        ("Outer ring road", "lusaka_c"),
+        # Conflicting explicit bands: farthest wins, either order.
+        ("Band A or Band C", "lusaka_c"),
+        ("Band C or Band A", "lusaka_c"),
+    ],
+)
+def test_result_does_not_depend_on_word_order(landmark: str, expected: str) -> None:
+    assert _zone(landmark) == expected
+
+
 def test_gps_wins_over_keywords() -> None:
     # Chalala is a Band C keyword, but a GPS fix at the CBD is Band A.
     assert _zone("Chalala", lat=-15.4167, lng=28.2833) == "lusaka_a"
