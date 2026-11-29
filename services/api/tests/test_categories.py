@@ -114,12 +114,38 @@ class FakeQuery:
         return type("Result", (), {"data": rows})()
 
 
-class FakeSupabaseClient:
+class FakeListingQuery:
+    """Stands in for the vendor_listings embed query; already pre-filtered to live rows."""
+
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self._rows = rows
+
+    def select(self, _columns: str) -> FakeListingQuery:
+        return self
+
+    def eq(self, _column: str, _value: Any) -> FakeListingQuery:
+        return self
+
+    def limit(self, _n: int) -> FakeListingQuery:
+        return self
+
+    def execute(self) -> Any:
+        return type("Result", (), {"data": self._rows})()
+
+
+class FakeSupabaseClient:
+    def __init__(
+        self, rows: list[dict[str, Any]], live_category_ids: list[str] | None = None
+    ) -> None:
+        self._rows = rows
+        self._live = live_category_ids or []
         self.db_calls = 0
 
-    def table(self, name: str) -> FakeQuery:
+    def table(self, name: str) -> Any:
+        if name == "vendor_listings":
+            return FakeListingQuery(
+                [{"products": {"category_id": cid, "status": "active"}} for cid in self._live]
+            )
         assert name == "categories"
         self.db_calls += 1
         return FakeQuery(list(self._rows))
@@ -161,6 +187,34 @@ def test_public_categories_hide_blocked_and_non_customer_rows() -> None:
     assert slugs == {"electronics", "phones"}
 
 
+def test_has_listings_marks_empty_categories_and_propagates_to_ancestors() -> None:
+    empty = {
+        c.slug: c.has_listings
+        for c in load_public_categories_from_db(FakeSupabaseClient(SEED_CATEGORIES))
+    }
+    assert empty == {"electronics": False, "phones": False}
+
+    populated = {
+        c.slug: c.has_listings
+        for c in load_public_categories_from_db(
+            FakeSupabaseClient(SEED_CATEGORIES, live_category_ids=[CHILD_ID])
+        )
+    }
+    # A live listing in the child keeps its parent visible too.
+    assert populated == {"electronics": True, "phones": True}
+
+
+def test_has_listings_unknown_when_listing_lookup_fails() -> None:
+    class BrokenListings(FakeSupabaseClient):
+        def table(self, name: str) -> Any:
+            if name == "vendor_listings":
+                raise RuntimeError("boom")
+            return super().table(name)
+
+    categories = load_public_categories_from_db(BrokenListings(SEED_CATEGORIES))
+    assert all(c.has_listings is None for c in categories)
+
+
 def test_list_public_categories_uses_cache() -> None:
     client = FakeSupabaseClient(SEED_CATEGORIES)
     store = InMemoryTtlCacheStore()
@@ -191,6 +245,7 @@ def test_categories_endpoint_matches_db_shape(categories_client: TestClient) -> 
         "image_url": body[0]["image_url"],
         "image_alt": "Electronics",
         "icon": None,
+        "has_listings": False,
     }
     assert body[0]["image_url"] is None or "taxonomy/product/electronics" in body[0]["image_url"]
     assert body[1]["parent_id"] == PARENT_ID
@@ -203,7 +258,7 @@ def test_categories_endpoint_sets_cache_control(categories_client: TestClient) -
 
 
 def test_categories_cache_key_and_ttl_constants() -> None:
-    assert CATEGORIES_CACHE_KEY == "public:categories:v2"
+    assert CATEGORIES_CACHE_KEY == "public:categories:v3"
     assert CATEGORIES_CACHE_TTL_SECONDS == 300
 
 

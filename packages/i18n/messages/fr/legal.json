@@ -6,7 +6,7 @@
     "legalHeading": "Mentions légales",
     "helpHeading": "Aide",
     "sellHeading": "Vendre sur Vergeo5",
-    "paymentNote": "Mobile money (MTN ou Airtel) · Zamtel · Carte",
+    "paymentNote": "Mobile Money (MTN ou Airtel) · Carte",
     "copyright": "© {year} {appName}. Tous droits réservés.",
     "links": {
       "terms": "Conditions d'utilisation",
@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Séquestre et paiements",
-        "body": "Les paiements des clients sont collectés via Lenco et conservés sur un compte séquestre géré par Lenco jusqu'à la confirmation de la livraison ou la clôture de la fenêtre de litige. Convergeo tient un grand livre de plateforme faisant foi pour les versements et paiements — nous ne mutualisons pas les fonds des clients sur notre propre compte bancaire. Le mobile money (MTN, Airtel, Zamtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
+        "body": "Les paiements des clients sont conservés par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et ne sont pas versés au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée. Convergeo tient un grand livre de plateforme faisant foi pour chaque versement et paiement. Le Mobile Money (MTN, Airtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
       },
       "pricing": {
         "heading": "Tarification et devise",
@@ -60,7 +60,7 @@
       },
       "contact": {
         "heading": "Contact",
-        "body": "Des questions sur ces conditions ? Contactez-nous via le Centre d'aide ou les canaux d'assistance listés dans l'application."
+        "body": "Des questions sur ces conditions ? Contactez-nous via le Centre d'aide ou par e-mail à support@vergeo5.com. Société : Convergeo Online Services (nom commercial enregistré, n° d'enregistrement PACRA 320180016220). Adresse : Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambie. Téléphone : +260761359005."
       }
     }
   },
@@ -74,7 +74,7 @@
       },
       "controller": {
         "heading": "Responsable du traitement",
-        "body": "Convergeo exploite vergeo5.com et est le responsable du traitement des données personnelles traitées via l'application client, sous réserve du droit zambien applicable."
+        "body": "Convergeo exploite vergeo5.com et est le responsable du traitement des données personnelles traitées via l'application client, sous réserve du droit zambien applicable. Société : Convergeo Online Services (nom commercial enregistré, n° d'enregistrement PACRA 320180016220). Adresse : Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambie. Téléphone : +260761359005."
       },
       "dataCollected": {
         "heading": "Données que nous collectons",
@@ -90,7 +90,7 @@
       },
       "sharing": {
         "heading": "Partage",
-        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (WhatsApp Cloud API, Africa's Talking, Resend), les hébergeurs cloud (Supabase, Vercel, OCI), et les autorités lorsque la loi l'exige. Tous les sous-traitants sont liés par contrat."
+        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (WhatsApp Cloud API, Africa's Talking, Resend), les prestataires d'infrastructure qui hébergent et sécurisent la plateforme (Hetzner pour nos serveurs, Supabase pour notre base de données, Vercel pour les applications web, Cloudflare pour le DNS et la sécurité), et les autorités lorsque la loi l'exige. Tous les sous-traitants sont liés par contrat."
       },
       "retention": {
         "heading": "Conservation",
@@ -102,7 +102,7 @@
       },
       "dataRights": {
         "heading": "Vos droits sur vos données",
-        "body": "Vous pouvez demander l'accès, la correction, l'export, ou la suppression de vos données personnelles. Utilisez les <link>paramètres de données de votre compte</link> pour soumettre une demande d'export ou de suppression. Remarque : ce parcours est prévu — les flux complets d'export et de suppression de données seront livrés dans une future version du compte (M04-P06). Certaines données doivent être conservées pour des obligations légales ou financières."
+        "body": "Vous pouvez demander l'accès, la correction, l'export, ou la suppression de vos données personnelles. Utilisez les <link>paramètres de données de votre compte</link> pour télécharger une copie de vos données ou supprimer votre compte. Certaines données doivent être conservées pour des obligations légales ou financières."
       },
       "cookies": {
         "heading": "Cookies et analytique",
@@ -178,7 +178,7 @@
       },
       "payouts": {
         "heading": "Versements et règlement",
-        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Les versements sont envoyés via l'API Lenco : mobile money généralement sous 5 minutes ; virements bancaires sous 24 à 36 heures. Promesse marketing : versé en quelques minutes en mobile money — toujours sous 48 heures."
+        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Les versements sont envoyés via Lenco sur votre moyen de versement enregistré dans les 48 heures suivant la libération ; les versements Mobile Money arrivent généralement en quelques minutes et les virements bancaires sous 24 à 36 heures."
       },
       "listing": {
         "heading": "Normes d'annonces",
