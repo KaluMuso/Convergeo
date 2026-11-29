@@ -7,6 +7,7 @@ import { Button, FormField, Input, Spinner } from "../_lib/ui";
 
 import { DocCapture } from "./doc-capture";
 import { ImageQualityHints } from "./image-quality-hints";
+import { KycUploadHelp } from "./kyc-upload-help";
 
 import type { KycDocType } from "../_lib/types";
 import type { ChangeEvent, FormEvent } from "react";
@@ -46,6 +47,8 @@ type KycDocsStepProps = {
     cameraError: string;
     invalidFileType: string;
     fileTooLarge: string;
+    imageEncodeFailed: string;
+    imageBlurry: string;
     uploadFailed: string;
     uploaded: string;
     nrcDone: string;
@@ -129,6 +132,7 @@ export function KycDocsStep({
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 
+      <KycUploadHelp />
       <ImageQualityHints {...labels.quality} />
 
       {needsNrc ? (
@@ -149,6 +153,8 @@ export function KycDocsStep({
             cameraErrorLabel={labels.cameraError}
             invalidFileTypeLabel={labels.invalidFileType}
             fileTooLargeLabel={labels.fileTooLarge}
+            imageEncodeFailedLabel={labels.imageEncodeFailed}
+            imageBlurryLabel={labels.imageBlurry}
             facingMode="environment"
             disabled={uploading !== null}
             onCapture={(file) => void handleUpload("nrc", file)}
@@ -179,6 +185,8 @@ export function KycDocsStep({
             cameraErrorLabel={labels.cameraError}
             invalidFileTypeLabel={labels.invalidFileType}
             fileTooLargeLabel={labels.fileTooLarge}
+            imageEncodeFailedLabel={labels.imageEncodeFailed}
+            imageBlurryLabel={labels.imageBlurry}
             facingMode="user"
             disabled={uploading !== null}
             onCapture={(file) => void handleUpload("selfie", file)}
