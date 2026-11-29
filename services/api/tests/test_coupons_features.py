@@ -352,6 +352,7 @@ def test_coupon_returned_so_far_is_reread_under_the_money_gate(
         raise _Stop
 
     monkeypatch.setattr(refund_mod, "_find_existing_refund", lambda *_a, **_k: None)
+    monkeypatch.setattr(refund_mod, "assert_service_booking_not_consumed", lambda *_a, **_k: None)
     monkeypatch.setattr(refund_mod, "assert_customer_refund_allowed", lambda **_k: None)
     monkeypatch.setattr(
         refund_mod,
