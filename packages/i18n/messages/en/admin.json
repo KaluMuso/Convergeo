@@ -319,7 +319,17 @@
     },
     "categories": {
       "title": "Category tree",
-      "subtitle": "Reorder categories, toggle prohibition, and move subtrees safely.",
+      "subtitle": "Reorder categories, set icons and banners, and control whether each node is visible in the customer app.",
+      "umbrellaTabsLabel": "Catalog taxonomy",
+      "umbrellaTabs": {
+        "product": "Product categories",
+        "service": "Service categories",
+        "event": "Event categories"
+      },
+      "allowedLabel": "Allowed",
+      "allowedHint": "When off, the category is prohibited: hidden from customer browse, menus, and category pages. Existing product listings stay visible.",
+      "taxonomyAllowedHint": "When off, the category is blocked (or left as draft): hidden from pickers and browse. Existing service or event listings stay visible.",
+      "subcategoryLevel": "Subcategory · level {level}",
       "name": "Name",
       "path": "Path",
       "prohibited": "Prohibited",

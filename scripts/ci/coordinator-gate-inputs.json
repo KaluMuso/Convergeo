@@ -627,7 +627,8 @@
     "20261128090000_service_archetypes.sql": "7cf1c0ad6699ab199cddc19dcc9ec01914e2268e3f2d3cf47f444dd7fe4fa39a",
     "20261128100000_service_categories_archetype_seed.sql": "05c27f388472952bcf02d570aa93b618bc68d1eee9201be3d78c69381ed51bce",
     "20261128120000_vendor_delivery_terms_audit.sql": "0fcafbe4401ff67943c480a46b17236800e4356ff1a854f7bc8ecb08e87bb341",
-    "20261128190000_category_presentations.sql": "cdbcdb237cc762e3a2a6c08bbe2c13ec0acc3073099998537dc320fb9a69d95a"
+    "20261128190000_category_presentations.sql": "cdbcdb237cc762e3a2a6c08bbe2c13ec0acc3073099998537dc320fb9a69d95a",
+    "20261129180000_taxonomy_slug_presentations.sql": "63856111e56ccf9b9a4d4248dbe60b82ac0c35137b30b4bca965e7f248570a61"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

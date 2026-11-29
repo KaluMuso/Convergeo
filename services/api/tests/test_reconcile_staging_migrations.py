@@ -177,6 +177,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261128120000",
     # Admin category presentation (additive, documented down).
     "20261128190000",
+    "20261129180000",
 }
 
 

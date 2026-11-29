@@ -16,10 +16,14 @@ import {
   MAX_BANNER_TITLE_CHARS,
   PRESENTATION_LOCALES,
   validateDraft,
+  presentationWritePath,
+  slugPresentationToCategory,
   type CategoryPresentation,
+  type SlugCategoryPresentation,
   type CategoryPresentationDraft,
   type DraftProblem,
   type PresentationLocale,
+  type PresentationUmbrella,
 } from "./category-presentation-api";
 
 type SignUploadResponse = {
@@ -143,6 +147,7 @@ function CategoryMediaPicker({ kind, label, hint, value, onChange }: MediaPicker
 type EditorProps = {
   category: CategoryNode;
   presentation: CategoryPresentation | undefined;
+  presentationUmbrella?: PresentationUmbrella;
   onSaved: (presentation: CategoryPresentation | null) => void;
   onClose: () => void;
 };
@@ -150,6 +155,7 @@ type EditorProps = {
 export function CategoryPresentationEditor({
   category,
   presentation,
+  presentationUmbrella = "product",
   onSaved,
   onClose,
 }: EditorProps) {
@@ -194,10 +200,15 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await configApi.request<CategoryPresentation>(
-        `/admin/config/categories/${category.id}/presentation`,
-        { method: "PUT", body: JSON.stringify(draftToPayload(draft)) },
-      );
+      const path = presentationWritePath(presentationUmbrella, category.id);
+      const raw = await configApi.request<CategoryPresentation | SlugCategoryPresentation>(path, {
+        method: "PUT",
+        body: JSON.stringify(draftToPayload(draft)),
+      });
+      const saved =
+        presentationUmbrella === "product"
+          ? (raw as CategoryPresentation)
+          : slugPresentationToCategory(raw as SlugCategoryPresentation);
       onSaved(saved);
     } catch {
       setSaveError(t("saveFailed"));
@@ -214,7 +225,7 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      await configApi.request(`/admin/config/categories/${category.id}/presentation`, {
+      await configApi.request(presentationWritePath(presentationUmbrella, category.id), {
         method: "DELETE",
       });
       onSaved(null);

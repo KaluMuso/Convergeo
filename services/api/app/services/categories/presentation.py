@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any
+from typing import Any, Literal
 
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.schemas.base import StrictModel
@@ -243,3 +243,134 @@ def invalidate_public_presentations_cache(store: Any | None = None) -> None:
         set_cached_json(PRESENTATIONS_CACHE_KEY, None, ttl_seconds=1, store=store)
     except Exception:  # pragma: no cover - cache is best-effort
         logger.warning("category presentation cache bust failed", exc_info=True)
+
+
+# ---------------------------------------------------------------------------
+# Service / event slug-keyed presentations (taxonomy_slug_presentations)
+# ---------------------------------------------------------------------------
+
+SlugUmbrella = Literal["service", "event"]
+SLUG_TABLE = "taxonomy_slug_presentations"
+SLUG_PRESENTATION_COLUMNS = (
+    "umbrella, category_slug, icon_public_id, banner_public_id, "
+    "banner_title_i18n, banner_description_i18n, updated_at"
+)
+SLUG_PRESENTATIONS_CACHE_KEY = "public:taxonomy-slug-presentations:v1"
+SLUG_CATEGORY_TABLES: dict[SlugUmbrella, str] = {
+    "service": "service_categories",
+    "event": "event_categories",
+}
+
+
+class SlugCategoryPresentationOut(StrictModel):
+    umbrella: SlugUmbrella
+    category_slug: str
+    slug: str
+    icon_public_id: str | None = None
+    banner_public_id: str | None = None
+    banner_title_i18n: dict[str, str] = Field(default_factory=dict)
+    banner_description_i18n: dict[str, str] = Field(default_factory=dict)
+    updated_at: str | None = None
+
+
+def row_to_slug_presentation(row: dict[str, Any]) -> SlugCategoryPresentationOut:
+    slug = str(row.get("category_slug"))
+    updated_at = row.get("updated_at")
+    return SlugCategoryPresentationOut(
+        umbrella=row["umbrella"],  # type: ignore[arg-type]
+        category_slug=slug,
+        slug=slug,
+        icon_public_id=row.get("icon_public_id") or None,
+        banner_public_id=row.get("banner_public_id") or None,
+        banner_title_i18n=_copy_map(row.get("banner_title_i18n")),
+        banner_description_i18n=_copy_map(row.get("banner_description_i18n")),
+        updated_at=str(updated_at) if updated_at else None,
+    )
+
+
+def is_slug_category_visible(category: dict[str, Any]) -> bool:
+    """Match customer browse rules for service/event taxonomy rows."""
+    if category.get("status") != "published":
+        return False
+    if category.get("show_in_customer") is False:
+        return False
+    if "is_active" in category and category.get("is_active") is False:
+        return False
+    return True
+
+
+def load_slug_presentations(
+    client: Any, umbrella: SlugUmbrella, *, public_only: bool
+) -> list[SlugCategoryPresentationOut]:
+    try:
+        rows = _rows(
+            client.table(SLUG_TABLE)
+            .select(SLUG_PRESENTATION_COLUMNS)
+            .eq("umbrella", umbrella)
+            .execute()
+        )
+    except Exception as exc:
+        if _is_missing_table(exc):
+            logger.warning("%s table missing; migration not applied yet", SLUG_TABLE)
+            return []
+        raise
+    if not rows:
+        return []
+    slugs = sorted({str(row.get("category_slug")) for row in rows if row.get("category_slug")})
+    table = SLUG_CATEGORY_TABLES[umbrella]
+    categories = _rows(client.table(table).select("*").in_("slug", slugs).execute())
+    visible: dict[str, str] = {}
+    for category in categories:
+        if public_only and not is_slug_category_visible(category):
+            continue
+        slug = category.get("slug")
+        if isinstance(slug, str):
+            visible[slug] = slug
+    result: list[SlugCategoryPresentationOut] = []
+    for row in rows:
+        slug = str(row.get("category_slug"))
+        if slug not in visible:
+            continue
+        result.append(row_to_slug_presentation(row))
+    result.sort(key=lambda item: item.slug)
+    return result
+
+
+def list_public_slug_presentations(
+    client: Any,
+    umbrella: SlugUmbrella,
+    *,
+    use_cache: bool = True,
+    store: Any | None = None,
+) -> list[SlugCategoryPresentationOut]:
+    cache_key = f"{SLUG_PRESENTATIONS_CACHE_KEY}:{umbrella}"
+    if use_cache:
+        cached = get_cached_json(cache_key, store=store)
+        if isinstance(cached, list):
+            try:
+                return [SlugCategoryPresentationOut.model_validate(item) for item in cached]
+            except Exception:
+                pass
+
+    presentations = load_slug_presentations(client, umbrella, public_only=True)
+    if use_cache:
+        set_cached_json(
+            cache_key,
+            [item.model_dump(mode="json") for item in presentations],
+            ttl_seconds=PRESENTATIONS_CACHE_TTL_SECONDS,
+            store=store,
+        )
+    return presentations
+
+
+def invalidate_public_slug_presentations_cache(
+    umbrella: SlugUmbrella | None = None, store: Any | None = None
+) -> None:
+    umbrellas: tuple[SlugUmbrella, ...] = (umbrella,) if umbrella else ("service", "event")
+    for item in umbrellas:
+        try:
+            set_cached_json(
+                f"{SLUG_PRESENTATIONS_CACHE_KEY}:{item}", None, ttl_seconds=1, store=store
+            )
+        except Exception:  # pragma: no cover
+            logger.warning("slug presentation cache bust failed for %s", item, exc_info=True)
