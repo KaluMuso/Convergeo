@@ -132,7 +132,7 @@
       "title": "Vos coordonnées",
       "subtitle": "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
       "phoneLabel": "Numéro de téléphone",
-      "phoneHelp": "MTN, Airtel ou Zamtel — nous l'utiliserons pour confirmer votre livraison.",
+      "phoneHelp": "MTN ou Airtel — nous l'utiliserons pour confirmer votre livraison.",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Indicatif du pays",
       "nationalNumber": "Numéro de mobile",
@@ -263,7 +263,10 @@
         "overCap": "Votre commande fait {total}. Pour payer à l'arrivée, retirez des articles ou passez de petites commandes de {cap} maximum.",
         "editCart": "Modifier le panier"
       },
-      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets."
+      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "Vérifiez votre commande",

@@ -17,14 +17,17 @@ from collections.abc import Callable, Generator
 import psycopg
 import pytest
 from app.errors import AppError
+from app.services.offers import apply as apply_mod
 from app.services.offers.apply import expand_cart_lines_for_order
 from app.services.offers.returns_guard import assert_not_offer_gift
+from app.services.offers.service_bookings import PendingServiceLine
 from app.services.orders.create import (
     CartLineInput,
     VendorFulfilmentInput,
     create_orders_atomic,
 )
 from app.services.orders.state import ActorRole, OrderEvent, transition_order
+from app.services.rfq.engagement import AcceptResult
 from app.services.stock.claim import claim_reservation
 from app.supabase_client import SupabaseServiceClient
 from tests.rls.conftest import PgConn, apply_migrations, seed_matrix_fixtures
@@ -724,3 +727,188 @@ class TestPerCustomerLimitRaceProof:
         assert any(line.offer_id == offer_id for line in lines)
         place()
         assert self._redemptions(db, offer_id) == 1
+
+
+def _bookable_service(conn: PgConn, *, price: int, vendor: str = VENDOR_A) -> str:
+    service_id = str(uuid.uuid4())
+    result = conn.run(
+        f"""
+        INSERT INTO public.services (
+          id, vendor_id, category, title, description, service_area, from_price_ngwee, status,
+          bookable, booking_price_ngwee
+        ) VALUES (
+          '{service_id}', '{vendor}', 'photography', 'Shoot {service_id[:4]}', 'Shoot',
+          'Lusaka', {price}, 'active', true, {price}
+        );
+        """
+    )
+    assert result.ok, result.error
+    return service_id
+
+
+def _service_bundle_offer(conn: PgConn, listing_id: str, service_id: str, price: int) -> str:
+    offer_id = str(uuid.uuid4())
+    result = conn.run(
+        f"""
+        INSERT INTO public.offers
+          (id, vendor_id, offer_type, status, title, bundle_pricing, bundle_price_ngwee)
+        VALUES ('{offer_id}', '{VENDOR_A}', 'bundle', 'active', 'Frame + shoot',
+                'fixed_price', {price});
+        INSERT INTO public.offer_items (offer_id, role, item_kind, listing_id, sort_order)
+        VALUES ('{offer_id}', 'anchor', 'product', '{listing_id}', 0);
+        INSERT INTO public.offer_items (offer_id, role, item_kind, service_id, sort_order)
+        VALUES ('{offer_id}', 'addon', 'service', '{service_id}', 1);
+        """
+    )
+    assert result.ok, result.error
+    return offer_id
+
+
+@pytest.mark.usefixtures("db_url_env")
+class TestBundleWithServiceOrders:
+    """Product side of a bundle that contains a service: priced against the open booking."""
+
+    @pytest.fixture(autouse=True)
+    def _no_leftover_limits(self, db: PgConn) -> None:
+        # Offers left by earlier classes would route pricing through the per-customer
+        # limit query, which the minimal _PgClient test double cannot run.
+        db.run("UPDATE public.offers SET status = 'archived' WHERE status = 'active';")
+
+    def _book(
+        self, db: PgConn, offer_id: str, service_id: str, *, final: int, listed: int
+    ) -> tuple[AcceptResult, PendingServiceLine]:
+        from app.services.offers.service_bookings import ServiceBookingPrice
+        from app.services.rfq.engagement import accept_quote
+
+        job_id, quote_id = str(uuid.uuid4()), str(uuid.uuid4())
+        seeded = db.run(
+            f"""
+            INSERT INTO public.jobs (id, customer_id, category, description, status)
+            VALUES ('{job_id}', '{CUSTOMER_ID}', 'photography', 'Bundle', 'open');
+            INSERT INTO public.job_quotes (id, job_id, provider_vendor_id, amount_ngwee, status)
+            VALUES ('{quote_id}', '{job_id}', '{VENDOR_A}', {final}, 'submitted');
+            """
+        )
+        assert seeded.ok, seeded.error
+
+        class _Svc:
+            client: object = None
+
+        booked = accept_quote(
+            _Svc(),
+            job_id=job_id,
+            quote_id=quote_id,
+            customer_id=CUSTOMER_ID,
+            offer=ServiceBookingPrice(
+                offer_id=offer_id,
+                service_id=service_id,
+                list_total_ngwee=listed,
+                final_total_ngwee=final,
+                snapshot={
+                    "kind": "service",
+                    "service_id": service_id,
+                    "line_list_total_ngwee": listed,
+                    "line_final_total_ngwee": final,
+                },
+            ),
+        )
+        return booked, PendingServiceLine(
+            order_item_id=booked.deposit_order_item_id,  
+            offer_id=offer_id,
+            service_id=service_id,
+            vendor_id=VENDOR_A,
+            list_total_ngwee=listed,
+            final_total_ngwee=final,
+        )
+
+    def _pay(self, db: PgConn, booked: AcceptResult) -> None:
+        payment_id = str(uuid.uuid4())
+        result = db.run(
+            f"""
+            INSERT INTO public.payments
+              (id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status)
+            VALUES ('{payment_id}', '{booked.checkout_group_id}', 'lenco', 'mtn',
+                    'pay-{payment_id[:8]}', {booked.deposit_ngwee}, 'success');
+            UPDATE public.checkout_groups SET status = 'completed'
+            WHERE id = '{booked.checkout_group_id}';
+            """
+        )
+        assert result.ok, result.error
+
+    def test_unpaid_booking_cannot_discount_the_product_order(
+        self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        product = _listing(db, price=40_000)
+        svc = _bookable_service(db, price=60_000)
+        offer_id = _service_bundle_offer(db, product, svc, 80_000)
+        _booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
+        with pytest.raises(AppError) as exc:
+            _place(db, service, [(product, 1, 40_000)])
+        assert exc.value.code == "offers.service_booking_unpaid"
+
+    def test_product_line_is_priced_against_the_booking_and_consumes_it_once(
+        self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        product = _listing(db, price=40_000)
+        svc = _bookable_service(db, price=60_000)
+        offer_id = _service_bundle_offer(db, product, svc, 80_000)
+        booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        self._pay(db, booked)
+        monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
+
+        session_id, expanded = _place(db, service, [(product, 1, 40_000)])
+
+        # Bundle price = booked service + product side, to the ngwee.
+        assert 48_000 + sum(line.qty * line.unit_price_ngwee for line in expanded) == 80_000
+        order_id = _order_id(db, session_id)
+        snapshot = json.loads(
+            _scalar(
+                db,
+                "SELECT offer_snapshot::text FROM public.order_items "
+                f"WHERE order_id='{order_id}' LIMIT 1",
+            )
+        )
+        assert snapshot["service_order_item_id"] == booked.deposit_order_item_id  
+        # Commission on the product order reads the discounted unit price.
+        commission = json.loads(
+            _scalar(
+                db, f"SELECT commission_snapshot::text FROM public.orders WHERE id='{order_id}'"
+            )
+        )
+        assert sum(line["line_total_ngwee"] for line in commission["lines"]) == 32_000
+
+        # The same booking cannot discount a second order (nor can a replayed pricing).
+        with pytest.raises(AppError) as exc:
+            _place(db, service, [(product, 1, 40_000)])
+        assert exc.value.code == "offers.service_booking_used"
+        assert exc.value.http_status == 409
+
+    def test_cancelled_or_unpaid_expired_booking_cannot_discount_a_new_order(
+        self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        product = _listing(db, price=40_000)
+        svc = _bookable_service(db, price=60_000)
+        offer_id = _service_bundle_offer(db, product, svc, 80_000)
+        booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        self._pay(db, booked)
+        db.run(
+            f"UPDATE public.orders SET status = 'cancelled' "
+            f"WHERE id = '{booked.order_id}';"  
+        )
+        monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
+        with pytest.raises(AppError) as exc:
+            _place(db, service, [(product, 1, 40_000)])
+        assert exc.value.code == "offers.service_booking_unavailable"
+        assert exc.value.http_status == 409
+
+    def test_without_an_open_booking_the_product_pays_list_price(
+        self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        product = _listing(db, price=40_000)
+        svc = _bookable_service(db, price=60_000)
+        _service_bundle_offer(db, product, svc, 80_000)
+        monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [])
+        _session, expanded = _place(db, service, [(product, 1, 40_000)])
+        assert sum(line.qty * line.unit_price_ngwee for line in expanded) == 40_000
+        assert all(line.offer_id is None for line in expanded)
