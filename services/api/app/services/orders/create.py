@@ -18,6 +18,7 @@ from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import sql_literal
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
+from app.services.pilot_limits import enforce_pilot_limits
 from app.services.stock.claim import run_sql_script, sql_uuid
 
 _UUID_RE = re.compile(
@@ -1353,6 +1354,12 @@ def create_orders_atomic(
     session_subtotal = int(session.get("subtotal_ngwee", 0))
     session_delivery_fee = int(session.get("delivery_fee_ngwee", 0))
     session_total = int(session.get("total_ngwee", 0))
+    enforce_pilot_limits(
+        client,
+        customer_id=customer_id,
+        checkout_group_id=session_id,
+        total_ngwee=session_total,
+    )
     session_discount = int(session.get("discount_ngwee") or 0)
     if coupon is not None:
         _validate_coupon_plan(coupon, session_discount=session_discount, cart_lines=cart_lines)

@@ -266,7 +266,10 @@
         "overCap": "Your order is {total}. To pay when it arrives, remove some items, or make smaller orders of {cap} or less.",
         "editCart": "Edit cart"
       },
-      "codNotForTickets": "Cash on delivery is not available when your order includes event tickets."
+      "codNotForTickets": "Cash on delivery is not available when your order includes event tickets.",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "Review your order",
