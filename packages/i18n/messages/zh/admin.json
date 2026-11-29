@@ -244,6 +244,19 @@
     "categories": {
       "title": "分类树",
       "subtitle": "对分类重新排序、切换禁止状态，并安全地移动子树。",
+      "umbrellaNavLabel": "目录区域",
+      "umbrellaTabs": {
+        "product": "商品分类",
+        "service": "服务分类",
+        "event": "活动分类"
+      },
+      "productAllowedHelp": "允许时，商家可在该分类下发布商品，顾客可在浏览中看到。禁止时，菜单中隐藏；已有商品仍保持可见。",
+      "taxonomyAllowedHelp": "允许时，该分类对顾客和商家发布。屏蔽时，选择器和浏览中隐藏；已有商品和活动仍可查看。",
+      "moveError": "无法移动此分类。请确认没有将其移动到其子分类之下。",
+      "taxonomyStatus": {
+        "draft": "草稿 — 发布前不在应用中显示。",
+        "blocked": "已屏蔽"
+      },
       "name": "名称",
       "path": "路径",
       "prohibited": "禁止",

@@ -187,6 +187,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Admin category icon / banner / banner copy (20261128190000).
     "PUT /config/categories/{category_id}/presentation": ADMIN_WRITE,
     "DELETE /config/categories/{category_id}/presentation": ADMIN_WRITE,
+    "GET /config/taxonomy-presentations": ADMIN_WRITE,
+    "PUT /config/taxonomy-presentations/{umbrella}/{node_id}": ADMIN_WRITE,
+    "DELETE /config/taxonomy-presentations/{umbrella}/{node_id}": ADMIN_WRITE,
     "POST /config/category-media/sign": ADMIN_WRITE,
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,

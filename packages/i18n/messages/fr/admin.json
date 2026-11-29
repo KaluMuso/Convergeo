@@ -244,6 +244,19 @@
     "categories": {
       "title": "Arborescence des catégories",
       "subtitle": "Réorganisez les catégories, activez ou désactivez l'interdiction, et déplacez les sous-arborescences en toute sécurité.",
+      "umbrellaNavLabel": "Zone du catalogue",
+      "umbrellaTabs": {
+        "product": "Catégories produits",
+        "service": "Catégories services",
+        "event": "Catégories événements"
+      },
+      "productAllowedHelp": "Si autorisée, les vendeurs peuvent publier dans cette catégorie et les clients la voient en navigation. Si interdite, elle disparaît des menus ; les annonces existantes restent visibles.",
+      "taxonomyAllowedHelp": "Si autorisée, la catégorie est publiée pour les clients et les vendeurs. Si bloquée, elle est masquée des sélecteurs et de la navigation ; les annonces et événements existants restent accessibles.",
+      "moveError": "Impossible de déplacer cette catégorie. Vérifiez qu'elle n'est pas placée sous l'un de ses propres enfants.",
+      "taxonomyStatus": {
+        "draft": "Brouillon — non affichée dans les applications tant qu'elle n'est pas publiée.",
+        "blocked": "Bloquée"
+      },
       "name": "Nom",
       "path": "Chemin",
       "prohibited": "Interdit",

@@ -161,6 +161,7 @@ FORWARD = [
     "20261128120000_vendor_delivery_terms_audit.sql",
     # Admin category icon / banner / banner copy (additive table, documented down).
     "20261128190000_category_presentations.sql",
+    "20261129100000_taxonomy_presentations.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

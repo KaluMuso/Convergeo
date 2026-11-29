@@ -140,9 +140,15 @@ function CategoryMediaPicker({ kind, label, hint, value, onChange }: MediaPicker
   );
 }
 
+type PresentationPaths = {
+  put: string;
+  delete: string;
+};
+
 type EditorProps = {
   category: CategoryNode;
   presentation: CategoryPresentation | undefined;
+  presentationPaths?: PresentationPaths;
   onSaved: (presentation: CategoryPresentation | null) => void;
   onClose: () => void;
 };
@@ -150,9 +156,13 @@ type EditorProps = {
 export function CategoryPresentationEditor({
   category,
   presentation,
+  presentationPaths,
   onSaved,
   onClose,
 }: EditorProps) {
+  const putPath = presentationPaths?.put ?? `/admin/config/categories/${category.id}/presentation`;
+  const deletePath =
+    presentationPaths?.delete ?? `/admin/config/categories/${category.id}/presentation`;
   const t = useTranslations("admin.config.categories.look");
   const [draft, setDraft] = useState<CategoryPresentationDraft>(() =>
     draftFromPresentation(presentation),
@@ -194,10 +204,10 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await configApi.request<CategoryPresentation>(
-        `/admin/config/categories/${category.id}/presentation`,
-        { method: "PUT", body: JSON.stringify(draftToPayload(draft)) },
-      );
+      const saved = await configApi.request<CategoryPresentation>(putPath, {
+        method: "PUT",
+        body: JSON.stringify(draftToPayload(draft)),
+      });
       onSaved(saved);
     } catch {
       setSaveError(t("saveFailed"));
@@ -214,7 +224,7 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      await configApi.request(`/admin/config/categories/${category.id}/presentation`, {
+      await configApi.request(deletePath, {
         method: "DELETE",
       });
       onSaved(null);

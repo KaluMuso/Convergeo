@@ -320,6 +320,19 @@
     "categories": {
       "title": "Category tree",
       "subtitle": "Reorder categories, toggle prohibition, and move subtrees safely.",
+      "umbrellaNavLabel": "Catalog area",
+      "umbrellaTabs": {
+        "product": "Product categories",
+        "service": "Service categories",
+        "event": "Event categories"
+      },
+      "productAllowedHelp": "When allowed, vendors can list in this category and shoppers see it in browse. When prohibited, it is hidden from menus; existing listings stay live.",
+      "taxonomyAllowedHelp": "When allowed, the category is published for customers and vendors. When blocked, it is hidden from pickers and browse; existing listings and events stay readable.",
+      "moveError": "Could not move this category. Check it is not under one of its own children.",
+      "taxonomyStatus": {
+        "draft": "Draft — not shown in the apps until published.",
+        "blocked": "Blocked"
+      },
       "name": "Name",
       "path": "Path",
       "prohibited": "Prohibited",

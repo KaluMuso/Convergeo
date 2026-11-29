@@ -190,6 +190,8 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261128120000",
     # Admin category presentation (additive, documented down).
     "20261128190000",
+    # Service/event taxonomy presentation (additive, documented down).
+    "20261129100000",
 ]
 
 
@@ -295,7 +297,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     service_archetypes = ["20261128090000"]
     archetype_seed = ["20261128100000"]
     vendor_delivery_audit = ["20261128120000"]
-    category_presentation = ["20261128190000"]
+    category_presentation = ["20261128190000", "20261129100000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

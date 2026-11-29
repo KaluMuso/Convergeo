@@ -14,11 +14,11 @@ not need a vendor profile (the vendor ``/media/sign`` route requires one).
 from __future__ import annotations
 
 import time
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, get_current_user
+from app.core.auth import CurrentUser, get_current_user, load_admin_permissions
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.media.cloudinary_signing import DEFAULT_ALLOWED_FORMATS, build_signed_params
@@ -32,8 +32,14 @@ from app.services.categories.presentation import (
     load_presentations,
     row_to_presentation,
 )
+from app.services.categories.taxonomy_presentation import (
+    TaxonomyPresentationUmbrella,
+    delete_taxonomy_presentation,
+    load_taxonomy_presentations,
+    upsert_taxonomy_presentation,
+)
 from app.settings import Settings, get_settings
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 presentation_router = APIRouter(prefix="/config", tags=["admin-config"])
@@ -235,6 +241,86 @@ async def sign_category_media_upload(
         folder=str(signed["folder"]),
         allowed_formats=str(signed["allowed_formats"]),
         max_file_size=int(signed["max_file_size"]),
+    )
+
+
+def _require_taxonomy_presentation_umbrella(
+    umbrella: str, user: CurrentUser, service_client: Any
+) -> TaxonomyPresentationUmbrella:
+    if umbrella not in ("service", "event"):
+        raise AppError(
+            code="validation_error",
+            message="umbrella must be service or event",
+            http_status=422,
+        )
+    if user.roles & {"superadmin", "admin"}:
+        return cast(TaxonomyPresentationUmbrella, umbrella)
+    if umbrella == "event" and "events.manage" in load_admin_permissions(user, service_client):
+        return cast(TaxonomyPresentationUmbrella, umbrella)
+    raise AppError(code="forbidden", message="Insufficient admin permissions", http_status=403)
+
+
+@presentation_router.get(
+    "/taxonomy-presentations",
+    response_model=list[CategoryPresentationOut],
+)
+async def list_taxonomy_presentations(
+    umbrella: Annotated[str, Query()],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[CategoryPresentationOut]:
+    resolved = _require_taxonomy_presentation_umbrella(umbrella, user, service_client)
+    return load_taxonomy_presentations(service_client.client, resolved, public_only=False)
+
+
+@presentation_router.put(
+    "/taxonomy-presentations/{umbrella}/{node_id}",
+    response_model=CategoryPresentationOut,
+)
+async def upsert_taxonomy_presentation_route(
+    umbrella: str,
+    node_id: str,
+    body: CategoryPresentationUpsert,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> CategoryPresentationOut:
+    resolved = _require_taxonomy_presentation_umbrella(umbrella, current_user, service_client)
+    before_rows = load_taxonomy_presentations(service_client.client, resolved, public_only=False)
+    before = next((row for row in before_rows if row.category_id == node_id), None)
+    saved = upsert_taxonomy_presentation(
+        service_client.client,
+        resolved,
+        node_id,
+        body,
+        actor=current_user.id,
+    )
+    recorder.record(
+        action="config.taxonomy_presentation.upsert",
+        entity_type="taxonomy_presentation",
+        entity_id=f"{resolved}:{node_id}",
+        before=before.model_dump(mode="json") if before else None,
+        after=saved.model_dump(mode="json"),
+    )
+    return saved
+
+
+@presentation_router.delete("/taxonomy-presentations/{umbrella}/{node_id}", status_code=204)
+async def delete_taxonomy_presentation_route(
+    umbrella: str,
+    node_id: str,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> None:
+    resolved = _require_taxonomy_presentation_umbrella(umbrella, current_user, service_client)
+    before = delete_taxonomy_presentation(service_client.client, resolved, node_id)
+    recorder.record(
+        action="config.taxonomy_presentation.delete",
+        entity_type="taxonomy_presentation",
+        entity_id=f"{resolved}:{node_id}",
+        before=before,
+        after=None,
     )
 
 

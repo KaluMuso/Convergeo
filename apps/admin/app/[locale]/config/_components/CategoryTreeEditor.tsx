@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { configApi, type CategoryNode } from "./api";
+import { treeDepthStyle, treeNestClass } from "./category-tree-depth";
 import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
 
 import type { CategoryPresentation } from "./category-presentation-api";
@@ -133,14 +134,24 @@ export function CategoryTreeEditor() {
     const index = siblings.findIndex((item) => item.id === node.id);
     const rootCandidates = childrenByParent.get(null) ?? [];
 
+    const nest = treeNestClass(depth);
+    const depthStyle = treeDepthStyle(depth);
+
     return (
       <li key={node.id} className="space-y-2">
         <div
-          className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-          style={{ marginLeft: depth * 12 }}
+          className={`flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between ${nest}`}
+          style={depthStyle}
         >
           <div>
-            <p className="text-sm font-medium text-text">{node.name}</p>
+            <p className="text-sm font-medium text-text">
+              {depth > 0 ? (
+                <span className="mr-1 text-muted" aria-hidden="true">
+                  {"└"}
+                </span>
+              ) : null}
+              {node.name}
+            </p>
             <p className="font-mono text-xs text-muted">{node.path}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -172,7 +183,7 @@ export function CategoryTreeEditor() {
             <label className="inline-flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={node.prohibited}
+                checked={!node.prohibited}
                 onChange={() => void toggleProhibited(node)}
               />
               {node.prohibited ? t("common.prohibited") : t("common.allowed")}
@@ -196,9 +207,12 @@ export function CategoryTreeEditor() {
             </select>
           </div>
         </div>
+        <p className="text-xs text-muted" style={depthStyle}>
+          {t("productAllowedHelp")}
+        </p>
 
         {editingLookId === node.id ? (
-          <div style={{ marginLeft: depth * 12 }}>
+          <div style={depthStyle} className={nest}>
             <CategoryPresentationEditor
               category={node}
               presentation={look}
@@ -211,7 +225,7 @@ export function CategoryTreeEditor() {
         {moveChildrenId === node.id ? (
           <div
             className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
-            style={{ marginLeft: depth * 12 }}
+            style={depthStyle}
           >
             <p>{t("categories.moveChildrenPrompt")}</p>
             <button

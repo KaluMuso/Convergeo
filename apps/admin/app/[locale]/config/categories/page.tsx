@@ -2,7 +2,7 @@ import { LOCALES } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
 import { adminNavPageMetadata } from "../../../../lib/admin-page-metadata";
-import { CategoryTreeEditor } from "../_components/CategoryTreeEditor";
+import { CategoryUmbrellaTabs } from "../_components/CategoryUmbrellaTabs";
 import { ConfigPageShell } from "../_components/ConfigPageShell";
 
 import type { Metadata } from "next";
@@ -31,7 +31,7 @@ export default async function CategoriesConfigPage({ params }: PageProps) {
       titleKey="categories.title"
       subtitleKey="categories.subtitle"
     >
-      <CategoryTreeEditor />
+      <CategoryUmbrellaTabs />
     </ConfigPageShell>
   );
 }

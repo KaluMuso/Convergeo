@@ -1357,6 +1357,42 @@ export type Database = {
           },
         ]
       }
+      taxonomy_presentations: {
+        Row: {
+          banner_description_i18n: Json
+          banner_public_id: string | null
+          banner_title_i18n: Json
+          created_at: string
+          icon_public_id: string | null
+          node_id: string
+          umbrella: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          created_at?: string
+          icon_public_id?: string | null
+          node_id: string
+          umbrella: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          created_at?: string
+          icon_public_id?: string | null
+          node_id?: string
+          umbrella?: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       category_product_policies: {
         Row: {
           allowed_product_classes: string[]

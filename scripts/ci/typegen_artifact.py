@@ -138,6 +138,8 @@ POST_REPAIR_ORDER = [
     "20261128120000",
     # Admin category icon / banner / banner copy (additive table, documented down).
     "20261128190000",
+    # Service/event taxonomy presentation (additive, documented down).
+    "20261129100000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]
