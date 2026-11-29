@@ -16,9 +16,9 @@ the n8n / UptimeRobot environment only.
 
 | #   | Monitor                | Type            | Target                                 | Interval | Up =                                               |
 | --- | ---------------------- | --------------- | -------------------------------------- | -------- | -------------------------------------------------- |
-| 1   | Customer locale health | HTTP(s) keyword | `https://vergeo5.com/en/health`        | 1 min    | HTTP 200 + body contains `ok`                      |
+| 1   | Customer locale health | HTTP(s) keyword | `https://www.vergeo5.com/en/health`    | 1 min    | HTTP 200 + body contains `ok`                      |
 | 2   | Vendor locale health   | HTTP(s) keyword | `https://vendor.vergeo5.com/en/health` | 1 min    | HTTP 200 + body contains `ok`                      |
-| 3   | Admin locale health    | HTTP(s)         | `https://admin.vergeo5.com/en/health`  | 5 min    | HTTP 200 / 401 (Access/IP)                         |
+| 3   | Admin (Access gate)    | HTTP(s)         | `https://admin.vergeo5.com/en/health`  | 5 min    | HTTP 302 to `*.cloudflareaccess.com` (do NOT follow; accept 2xx/3xx) |
 | 4   | API healthz            | HTTP(s) keyword | `https://api.vergeo5.com/healthz`      | 1 min    | HTTP 200 + body contains `ok`                      |
 | 5   | API readyz             | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 1 min    | HTTP 200 + body contains `"status":"ok"`           |
 | 6   | API search embedding   | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 5 min    | HTTP 200 + body contains `"search_embedding":"ok"` |
@@ -37,6 +37,20 @@ Notes:
   not a full API outage. Pair with `GET /search?q=…` and confirm `degraded:true` + non-empty
   results when investigating.
 - "Down" for paging = **2 consecutive** failed checks (see error budget).
+
+---
+
+## Pilot setup: email alerts first (no WhatsApp dependency)
+
+WhatsApp sends are not delivering yet, so for the pilot the primary alert contact is plain
+**email**. In UptimeRobot create the free account (no card), then:
+
+1. My Settings > Alert Contacts > add **E-mail** `alerts@mail.vergeo5.com` (or the founder's
+   own inbox; confirm the verification mail). Attach it to every monitor, Down and Up.
+2. Create monitors 1, 2, 3, 4 and 5 from the table above (free tier = 5-minute interval,
+   which is fine for the pilot; 2 consecutive failures pages within about 10 minutes).
+3. For monitor 3 (admin) turn OFF "follow redirects" so the Cloudflare Access 302 counts as up.
+4. Optional later: add the webhook contact below for the n8n WhatsApp path once F5 lands.
 
 ---
 
