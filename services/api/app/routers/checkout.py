@@ -1316,13 +1316,13 @@ async def create_checkout_session(
         # as a ticket bought alone; a failure leaves no hold behind.
         try:
             claim_session_holds(
-                service.client,
+                service,
                 checkout_group_id=session_id,
                 customer_id=current_user.id,
                 lines=ticket_lines,
             )
             reserve_ticket_gmv(
-                service.client,
+                service,
                 checkout_group_id=session_id,
                 organiser_vendor_id=ticket_lines[0].vendor_id,
                 event_id=ticket_lines[0].event_id,
