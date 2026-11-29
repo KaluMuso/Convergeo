@@ -606,7 +606,7 @@ def test_dispute_or_admin_refund_of_a_consumed_booking_is_allowed_and_logged() -
     assert inserted["after"]["set_discount_borne_by"] == "vendor"
 
 
-def test_override_does_not_fail_the_refund_when_the_audit_write_fails() -> None:
+def test_override_fails_the_refund_when_the_audit_write_fails() -> None:
     from app.services.offers.returns_guard import assert_service_booking_not_consumed
 
     users = [
@@ -614,7 +614,30 @@ def test_override_does_not_fail_the_refund_when_the_audit_write_fails() -> None:
     ]
     client = refund_client(users)
     client.client.table.return_value.insert.return_value.execute.side_effect = RuntimeError("x")
-    assert_service_booking_not_consumed(client, "order-1", allow_override=True)
+    with pytest.raises(AppError) as exc:
+        assert_service_booking_not_consumed(client, "order-1", allow_override=True, actor="a")
+    assert exc.value.code == "offers.service_booking_override_audit_failed"
+
+
+def test_override_actor_is_recorded() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    users = [
+        {"id": "u", "orders": {"status": "placed", "checkout_groups": {"status": "completed"}}}
+    ]
+    client = refund_client(users)
+    assert_service_booking_not_consumed(client, "order-1", allow_override=True, actor="admin-9")
+    assert client.client.table.return_value.insert.call_args.args[0]["actor"] == "admin-9"
+
+
+def test_unpaid_cancel_job_skips_a_consumed_booking_instead_of_looping(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from app.routers import internal_order_jobs as jobs
+
+    def boom(**_: Any) -> None:
+        raise AppError(code="offers.service_booking_in_use", message="x", http_status=409)
+
+    monkeypatch.setattr(jobs, "transition_order", boom)
+    assert jobs._process_unpaid_cancel(["o1", "o2"], 24) == (0, 2)
 
 
 def test_self_service_refund_stays_blocked_without_the_override() -> None:

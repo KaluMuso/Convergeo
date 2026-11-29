@@ -145,7 +145,15 @@ def _log_override(
     }
     if actor:
         row["actor"] = actor
+    # The override is only allowed with a record: a failed audit write fails the
+    # refund before any money moves (the guard runs ahead of every write).
     try:
         service_client.client.table("audit_log").insert(row).execute()
-    except Exception:  # noqa: BLE001 - the refund must not fail on a log write
+    except Exception as exc:
         logger.exception("offers.service_booking_override audit write failed")
+        raise AppError(
+            code="offers.service_booking_override_audit_failed",
+            message="Could not record the bundle service booking override; nothing refunded",
+            http_status=503,
+            details={"message_key": "offers.errors.overrideAuditFailed"},
+        ) from exc
