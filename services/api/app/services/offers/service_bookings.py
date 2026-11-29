@@ -15,10 +15,16 @@ Money rules (all integer ngwee, same engine, same largest-remainder allocation):
   cart, checkout and placement never re-allocate it. If the live prices have
   drifted so the engine would no longer reproduce that exact share, the offer is
   skipped for the cart (customer pays list for the other lines) — fail safe.
+* A booking stands in for the service only once its deposit is PAID (checkout
+  group completed). An unpaid / expired / abandoned / cancelled booking never
+  discounts anything, so the set cannot keep a discount for a service nobody paid.
 * One booking pairs with ONE set of the other members. A booking is *pending*
   until an order that priced a set from it is placed (its lines carry
-  ``offer_snapshot.service_order_item_id``); it stops counting when its order is
-  cancelled, its checkout expired / was abandoned, or after ``PENDING_WINDOW``.
+  ``offer_snapshot.service_order_item_id``). A customer may hold one open booking
+  per offer at a time (paid and unconsumed, or unpaid and not yet expired), so a
+  service-only discount cannot be repeated: the next one needs the set bought.
+* Once a set has consumed a booking, the service order cannot be cancelled or
+  rejected (orders/state.py): the booked share and the set are one bundle.
 """
 
 from __future__ import annotations
@@ -26,7 +32,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.errors import AppError
@@ -48,8 +53,6 @@ from app.services.offers.store import (
 
 logger = logging.getLogger(__name__)
 
-#: How long an open offer booking keeps standing in for the service of its bundle.
-PENDING_WINDOW = timedelta(hours=48)
 #: Key of the engine line for a booking that is being created right now.
 NEW_BOOKING_KEY = f"{SERVICE_LINE_PREFIX}new"
 TICKET_KEY_PREFIX = "ticket:"
@@ -68,16 +71,6 @@ def _int(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value
-
-
-def _parse_ts(value: object) -> datetime | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,10 +154,16 @@ def _consumed_service_items(rows: Iterable[dict[str, Any]]) -> set[str]:
     return consumed
 
 
+def booking_is_paid(order: object) -> bool:
+    """Deposit collected: the booking's checkout group completed (payment success)."""
+    group = order.get("checkout_groups") if isinstance(order, dict) else None
+    return isinstance(group, dict) and group.get("status") == "completed"
+
+
 def pending_service_lines_from_rows(
-    rows: list[dict[str, Any]], *, now: datetime | None = None
+    rows: list[dict[str, Any]], *, require_paid: bool = True
 ) -> list[PendingServiceLine]:
-    moment = now or datetime.now(UTC)
+    """Open, unconsumed offer bookings. ``require_paid`` False also lists unpaid ones."""
     consumed = _consumed_service_items(rows)
     pending: list[PendingServiceLine] = []
     for row in rows:
@@ -178,8 +177,7 @@ def pending_service_lines_from_rows(
             or str(row.get("id")) in consumed
         ):
             continue
-        created = _parse_ts(order.get("created_at"))
-        if created is None or moment - created > PENDING_WINDOW:
+        if require_paid and not booking_is_paid(order):
             continue
         service_id = snapshot.get("service_id")
         listed = _int(snapshot.get("line_list_total_ngwee"))
@@ -402,7 +400,7 @@ def price_service_booking(
         if used.get(offer.id, 0) >= limit:
             raise _offer_error("offers.limit_reached", "You have already used this offer")
     rows = _customer_offer_item_rows(client, customer_id=customer_id, offer_ids=[offer.id])
-    if pending_service_lines_from_rows(rows):
+    if pending_service_lines_from_rows(rows, require_paid=False):
         raise _offer_error(
             "offers.service_booking_pending",
             "Finish the bundle you already booked this service for first",

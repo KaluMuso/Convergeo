@@ -768,6 +768,12 @@ def _service_bundle_offer(conn: PgConn, listing_id: str, service_id: str, price:
 class TestBundleWithServiceOrders:
     """Product side of a bundle that contains a service: priced against the open booking."""
 
+    @pytest.fixture(autouse=True)
+    def _no_leftover_limits(self, db: PgConn) -> None:
+        # Offers left by earlier classes would route pricing through the per-customer
+        # limit query, which the minimal _PgClient test double cannot run.
+        db.run("UPDATE public.offers SET status = 'archived' WHERE status = 'active';")
+
     def _book(
         self, db: PgConn, offer_id: str, service_id: str, *, final: int, listed: int
     ) -> tuple[AcceptResult, PendingServiceLine]:
@@ -815,6 +821,32 @@ class TestBundleWithServiceOrders:
             final_total_ngwee=final,
         )
 
+    def _pay(self, db: PgConn, booked: AcceptResult) -> None:
+        payment_id = str(uuid.uuid4())
+        result = db.run(
+            f"""
+            INSERT INTO public.payments
+              (id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status)
+            VALUES ('{payment_id}', '{booked.checkout_group_id}', 'lenco', 'mtn',
+                    'pay-{payment_id[:8]}', {booked.deposit_ngwee}, 'success');
+            UPDATE public.checkout_groups SET status = 'completed'
+            WHERE id = '{booked.checkout_group_id}';
+            """
+        )
+        assert result.ok, result.error
+
+    def test_unpaid_booking_cannot_discount_the_product_order(
+        self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        product = _listing(db, price=40_000)
+        svc = _bookable_service(db, price=60_000)
+        offer_id = _service_bundle_offer(db, product, svc, 80_000)
+        _booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
+        with pytest.raises(AppError) as exc:
+            _place(db, service, [(product, 1, 40_000)])
+        assert exc.value.code == "offers.service_booking_unpaid"
+
     def test_product_line_is_priced_against_the_booking_and_consumes_it_once(
         self, db: PgConn, service: SupabaseServiceClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -822,6 +854,7 @@ class TestBundleWithServiceOrders:
         svc = _bookable_service(db, price=60_000)
         offer_id = _service_bundle_offer(db, product, svc, 80_000)
         booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        self._pay(db, booked)
         monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
 
         session_id, expanded = _place(db, service, [(product, 1, 40_000)])
@@ -858,6 +891,7 @@ class TestBundleWithServiceOrders:
         svc = _bookable_service(db, price=60_000)
         offer_id = _service_bundle_offer(db, product, svc, 80_000)
         booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
+        self._pay(db, booked)
         db.run(
             f"UPDATE public.orders SET status = 'cancelled' "
             f"WHERE id = '{booked.order_id}';"  

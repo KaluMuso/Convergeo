@@ -268,6 +268,21 @@ class TestBundleServiceBooking:
         assert again.replayed is False
 
 
+def _pay(db: PgConn, booked: AcceptResult) -> None:
+    payment_id = str(uuid.uuid4())
+    result = db.run(
+        f"""
+        INSERT INTO public.payments
+          (id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status)
+        VALUES ('{payment_id}', '{booked.checkout_group_id}', 'lenco', 'mtn',
+                'pay-{payment_id[:8]}', {booked.deposit_ngwee}, 'success');
+        UPDATE public.checkout_groups SET status = 'completed'
+        WHERE id = '{booked.checkout_group_id}';
+        """
+    )
+    assert result.ok, result.error
+
+
 def _guard(db: PgConn, item_id: str, customer_id: str = CUSTOMER) -> str | None:
     script = (
         "BEGIN;\n"
@@ -315,10 +330,17 @@ def _consume(db: PgConn, offer_id: str, booking_item_id: str) -> str:
 
 
 class TestConsumeGuard:
-    def test_open_unused_booking_passes(self, db: PgConn, db_url_env: None) -> None:
+    def test_open_unused_paid_booking_passes(self, db: PgConn, db_url_env: None) -> None:
         offer_id = _offer(db, _vendor(db))
         booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
         assert _guard(db, booked.deposit_order_item_id) is None
+
+    def test_unpaid_booking_cannot_discount_a_set(self, db: PgConn, db_url_env: None) -> None:
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        error = _guard(db, booked.deposit_order_item_id)
+        assert error is not None and "FIXA_OFFER_SERVICE_UNPAID" in error
 
     def test_cancelled_booking_is_unavailable(self, db: PgConn, db_url_env: None) -> None:
         offer_id = _offer(db, _vendor(db))
@@ -346,6 +368,7 @@ class TestConsumeGuard:
     def test_a_booking_prices_only_one_set(self, db: PgConn, db_url_env: None) -> None:
         offer_id = _offer(db, _vendor(db))
         booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
         _consume(db, offer_id, booked.deposit_order_item_id)
         error = _guard(db, booked.deposit_order_item_id)
         assert error is not None and "FIXA_OFFER_SERVICE_USED" in error
@@ -358,6 +381,7 @@ class TestConsumeGuard:
     ) -> None:
         offer_id = _offer(db, _vendor(db))
         booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
         product_order = _consume(db, offer_id, booked.deposit_order_item_id)
         assert "SERVICE_USED" in (_guard(db, booked.deposit_order_item_id) or "")
         db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{product_order}';")
@@ -365,9 +389,54 @@ class TestConsumeGuard:
         assert _guard(db, booked.deposit_order_item_id) is None
 
 
+class TestServiceCancelAfterPlacement:
+    def test_consumed_service_order_cannot_be_cancelled_until_the_set_is_cancelled(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        from app.services.orders.state import ActorRole, OrderEvent, transition_order
+
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
+        product_order = _consume(db, offer_id, booked.deposit_order_item_id)
+        with pytest.raises(AppError) as exc:
+            transition_order(
+                order_id=booked.order_id,
+                event=OrderEvent.CANCEL,
+                actor_role=ActorRole.ADMIN,
+                actor_id=OTHER_CUSTOMER,
+                note="cancel after placement",
+            )
+        assert exc.value.code in {"offers.service_booking_in_use", "forbidden"}
+        status = db.run(f"SELECT status FROM public.orders WHERE id = '{booked.order_id}';")
+        assert status.rows == ["placed"]
+        # Sanity: with the set order cancelled the guard no longer fires (SQL level).
+        db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{product_order}';")
+        assert _guard(db, booked.deposit_order_item_id) is None
+
+
+def test_old_paid_unconsumed_booking_still_blocks_a_repeat_service_only_discount(
+    db: PgConn, db_url_env: None
+) -> None:
+    offer_id = _offer(db, _vendor(db))
+    booked, _, _ = _book(db, offer_id)
+    _pay(db, booked)
+    db.run(
+        f"UPDATE public.orders SET created_at = now() - interval '10 days' "
+        f"WHERE id = '{booked.order_id}';"
+    )
+    job_id, quote_id = _booking(db, CUSTOMER, _vendor(db))
+    with pytest.raises(AppError) as exc:
+        accept_quote(
+            _SERVICE, job_id=job_id, quote_id=quote_id, customer_id=CUSTOMER, offer=_price(offer_id)
+        )
+    assert exc.value.code == "offers.service_booking_pending"
+
+
 def test_pending_rows_helper_matches_what_the_database_stores(db: PgConn, db_url_env: None) -> None:
     offer_id = _offer(db, _vendor(db))
     booked, _, _ = _book(db, offer_id)
+    _pay(db, booked)
     stored = db.run(
         f"""
         SELECT json_build_object(

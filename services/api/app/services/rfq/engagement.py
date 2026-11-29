@@ -304,14 +304,10 @@ def _offer_booking_guard_sql(offer_id: str, customer_sql: str) -> str:
     """Inside the accept tx: lock the offer, require it live, one open booking per customer.
 
     An open booking = this customer's non-cancelled service_deposit item of the offer,
-    checkout not expired / abandoned, younger than the pending window, and not yet
+    checkout not expired / abandoned, and not yet
     consumed by an order that priced the other members from it.
     """
-    # Local import: the window constant lives with the pricing rules.
-    from app.services.offers.service_bookings import PENDING_WINDOW
-
     offer_sql = sql_uuid(offer_id, "offer_id")
-    hours = int(PENDING_WINDOW.total_seconds() // 3600)
     return f"""
 DO $offer$
 BEGIN
@@ -334,7 +330,6 @@ BEGIN
     AND ord.customer_id = {customer_sql}
     AND ord.status <> 'cancelled'
     AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned')
-    AND ord.created_at > timezone('utc', now()) - interval '{hours} hours'
     AND NOT EXISTS (
       SELECT 1
       FROM public.order_items used

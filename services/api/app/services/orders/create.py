@@ -211,8 +211,9 @@ _OFFER_GIFT_MARKER = "FIXA_OFFER_GIFT_UNAVAILABLE"
 _OFFER_LIMIT_MARKER = "FIXA_OFFER_LIMIT_REACHED"
 _OFFER_SERVICE_UNAVAILABLE_MARKER = "FIXA_OFFER_SERVICE_UNAVAILABLE"
 _OFFER_SERVICE_USED_MARKER = "FIXA_OFFER_SERVICE_USED"
+_OFFER_SERVICE_UNPAID_MARKER = "FIXA_OFFER_SERVICE_UNPAID"
 _OFFER_ERROR_RE = re.compile(
-    r"FIXA_OFFER_(?P<kind>EXPIRED|GIFT_UNAVAILABLE|LIMIT_REACHED|SERVICE_UNAVAILABLE|SERVICE_USED):"
+    r"FIXA_OFFER_(?P<kind>EXPIRED|GIFT_UNAVAILABLE|LIMIT_REACHED|SERVICE_UNAVAILABLE|SERVICE_USED|SERVICE_UNPAID):"
     r"(?P<offer_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
     re.IGNORECASE,
 )
@@ -309,7 +310,7 @@ def _service_booking_ids(
 
 
 def _consume_service_bookings_sql(service_item_ids: Iterable[str], customer_sql: str) -> list[str]:
-    """Abort unless each consumed service booking is still open and not yet used.
+    """Abort unless each consumed service booking is open, PAID and not yet used.
 
     Runs right after the offer row locks, so two simultaneous placements of the
     same booking serialise on the offer and the second sees the first's lines.
@@ -332,6 +333,18 @@ BEGIN
     AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned');
   IF NOT FOUND THEN
     RAISE EXCEPTION '{_OFFER_SERVICE_UNAVAILABLE_MARKER}:%', {sql_literal(item_id)};
+  END IF;
+  -- The booking discounts the set only once its deposit is collected.
+  PERFORM 1
+  FROM public.order_items oi
+  JOIN public.orders ord ON ord.id = oi.order_id
+  WHERE oi.id = {item_sql}
+    AND EXISTS (
+      SELECT 1 FROM public.payments p
+      WHERE p.checkout_group_id = ord.checkout_group_id AND p.status = 'success'
+    );
+  IF NOT FOUND THEN
+    RAISE EXCEPTION '{_OFFER_SERVICE_UNPAID_MARKER}:%', {sql_literal(item_id)};
   END IF;
   PERFORM 1
   FROM public.order_items oi
@@ -1687,6 +1700,10 @@ WHERE id = {session_sql};
                 "SERVICE_UNAVAILABLE": (
                     "offers.service_booking_unavailable",
                     "The service booking for a bundle in your cart is no longer open",
+                ),
+                "SERVICE_UNPAID": (
+                    "offers.service_booking_unpaid",
+                    "Pay for the bundle's service booking before checking out the rest",
                 ),
                 "SERVICE_USED": (
                     "offers.service_booking_used",

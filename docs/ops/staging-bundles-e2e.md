@@ -49,11 +49,11 @@ Checks on each order (same for A to D):
 Cannot run on staging today. Sequence once staging has this change:
 
 1. Vendor makes a bookable service (fixed booking price K60) and a bundle: anchor product K40 + add-on service K60, fixed price K80.
-2. Customer puts the product in the cart. `POST /services/{id}/book` with `offer_id`. Expect: `total_job_ngwee` 48,000 (the service's pro-rata share), `offer_discount_ngwee` 12,000, commission 12% of 48,000.
-3. Customer checks out the cart: product line is 32,000. 48,000 + 32,000 = 80,000, the bundle price.
+2. Customer puts the product in the cart. `POST /services/{id}/book` with `offer_id`, then pays the deposit (a booking only discounts the set once paid, so this needs the payment rail). Expect: `total_job_ngwee` 48,000 (the service's pro-rata share), `offer_discount_ngwee` 12,000, commission 12% of 48,000.
+3. Customer checks out the cart (409 `offers.service_booking_unpaid` if the deposit is not paid): product line is 32,000. 48,000 + 32,000 = 80,000, the bundle price.
 4. Second checkout using the same booking is refused (409 `offers.service_booking_used`). Booking the service again before the first is used is refused (409 `offers.service_booking_pending`).
-5. Cancel the service order: product order can no longer use it (409 `offers.service_booking_unavailable`).
-6. Service payment needs the payment rail, so the deposit stays unpaid on staging until Lenco sandbox is confirmed. Everything above is verifiable on the unpaid order.
+5. Cancelling or refunding the service order after the set is placed is refused (409 `offers.service_booking_in_use`); cancel the set order first.
+6. Because the deposit must be paid, Test E also needs the Lenco sandbox confirmed. Until then only the booking price, commission and the guards on the unpaid booking can be checked.
 
 ## What cannot be tested on staging today, and why
 

@@ -295,15 +295,15 @@ def row(**over: Any) -> dict[str, Any]:
             "vendor_id": VENDOR,
             "status": "placed",
             "created_at": (NOW - timedelta(hours=1)).isoformat(),
-            "checkout_groups": {"status": "pending"},
+            "checkout_groups": {"status": "completed"},
         },
     }
     base.update(over)
     return base
 
 
-def open_rows(*rows: dict[str, Any]) -> list[sb.PendingServiceLine]:
-    return sb.pending_service_lines_from_rows(list(rows), now=NOW)
+def open_rows(*rows: dict[str, Any], require_paid: bool = True) -> list[sb.PendingServiceLine]:
+    return sb.pending_service_lines_from_rows(list(rows), require_paid=require_paid)
 
 
 def test_fresh_open_booking_counts() -> None:
@@ -315,21 +315,31 @@ def test_fresh_open_booking_counts() -> None:
     )
 
 
-def test_cancelled_expired_stale_or_malformed_bookings_do_not_count() -> None:
+def test_cancelled_expired_unpaid_or_malformed_bookings_do_not_count() -> None:
     cancelled = row()
     cancelled["orders"] = {**cancelled["orders"], "status": "cancelled"}
     expired = row()
     expired["orders"] = {**expired["orders"], "checkout_groups": {"status": "expired"}}
     abandoned = row()
     abandoned["orders"] = {**abandoned["orders"], "checkout_groups": {"status": "abandoned"}}
-    stale = row()
-    stale["orders"] = {
-        **stale["orders"],
-        "created_at": (NOW - sb.PENDING_WINDOW - timedelta(minutes=1)).isoformat(),
-    }
+    unpaid = row()
+    unpaid["orders"] = {**unpaid["orders"], "checkout_groups": {"status": "pending"}}
     bad_snapshot = row(offer_snapshot={"kind": "service", "service_id": SERVICE})
     not_service = row(item_kind="product")
-    assert open_rows(cancelled, expired, abandoned, stale, bad_snapshot, not_service) == []
+    assert open_rows(cancelled, expired, abandoned, unpaid, bad_snapshot, not_service) == []
+
+
+def test_unpaid_booking_never_stands_in_but_still_blocks_a_second_booking() -> None:
+    unpaid = row()
+    unpaid["orders"] = {**unpaid["orders"], "checkout_groups": {"status": "pending"}}
+    assert open_rows(unpaid) == []
+    assert len(open_rows(unpaid, require_paid=False)) == 1
+
+
+def test_an_old_paid_unconsumed_booking_stays_open_so_it_cannot_be_repeated() -> None:
+    old = row()
+    old["orders"] = {**old["orders"], "created_at": (NOW - timedelta(days=30)).isoformat()}
+    assert len(open_rows(old)) == 1
 
 
 def test_a_booking_already_used_by_an_open_order_does_not_count_again() -> None:
@@ -471,13 +481,18 @@ def test_per_customer_limit_is_enforced(booking_env: dict[str, Any]) -> None:
     assert price().final_total_ngwee == 48_000
 
 
-def test_second_open_booking_is_refused(booking_env: dict[str, Any]) -> None:
-    booking_env["rows"] = [row()]
-    monkeypatch_now = datetime.now(UTC) - timedelta(minutes=5)
-    booking_env["rows"][0]["orders"]["created_at"] = monkeypatch_now.isoformat()
-    with pytest.raises(AppError) as exc:
-        price()
-    assert exc.value.code == "offers.service_booking_pending"
+def test_second_open_booking_is_refused_even_if_old_or_unpaid(booking_env: dict[str, Any]) -> None:
+    for status, age in (("completed", timedelta(days=30)), ("pending", timedelta(minutes=5))):
+        existing = row()
+        existing["orders"] = {
+            **existing["orders"],
+            "created_at": (NOW - age).isoformat(),
+            "checkout_groups": {"status": status},
+        }
+        booking_env["rows"] = [existing]
+        with pytest.raises(AppError) as exc:
+            price()
+        assert exc.value.code == "offers.service_booking_pending"
 
 
 def test_discount_beyond_the_admin_cap_is_not_applied_to_a_booking(
@@ -530,3 +545,41 @@ def test_free_gift_is_still_refused() -> None:
     with pytest.raises(AppError) as exc:
         assert_not_offer_gift(client, "i")
     assert exc.value.code == "returns.offer_gift_not_returnable"
+
+
+# ---------------------------------------------------------------------------
+# A consumed booking cannot be refunded while the set order stands
+# ---------------------------------------------------------------------------
+
+
+def refund_client(users: list[dict[str, Any]]) -> MagicMock:
+    client = MagicMock()
+    table = client.client.table.return_value
+    table.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"id": BOOKING_ITEM, "item_kind": "service_deposit", "offer_id": OFFER}]
+    )
+    table.select.return_value.eq.return_value.neq.return_value.execute.return_value = MagicMock(
+        data=users
+    )
+    return client
+
+
+def test_refund_of_a_consumed_service_booking_is_refused() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    users = [
+        {"id": "u", "orders": {"status": "placed", "checkout_groups": {"status": "completed"}}}
+    ]
+    with pytest.raises(AppError) as exc:
+        assert_service_booking_not_consumed(refund_client(users), "order-1")
+    assert exc.value.code == "offers.service_booking_in_use"
+
+
+def test_refund_allowed_when_the_set_was_cancelled_or_never_placed() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    assert_service_booking_not_consumed(refund_client([]), "order-1")
+    expired = [
+        {"id": "u", "orders": {"status": "placed", "checkout_groups": {"status": "expired"}}}
+    ]
+    assert_service_booking_not_consumed(refund_client(expired), "order-1")

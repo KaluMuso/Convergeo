@@ -21,6 +21,7 @@ from app.services.escrow.release_accounting import (
 )
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
+from app.services.offers.returns_guard import assert_service_booking_not_consumed
 from app.services.payouts.gate import (
     REFUND_UNAVAILABLE_PAYOUTS_DISABLED,
     assert_customer_refund_allowed,
@@ -835,6 +836,7 @@ def execute_refund(
             return _result_from_existing(existing)
         if status in AWAITING_PROVIDER_STATUSES:
             return _result_from_existing(existing)
+    assert_service_booking_not_consumed(service_client, order_id)
     # Payout kill switch backstop (every caller): nothing below may write ledger
     # legs, a refund row or a customer payout row while payouts are disabled.
     assert_customer_refund_allowed(surface="execute_refund", details={"order_id": order_id})

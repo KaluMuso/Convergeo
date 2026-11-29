@@ -60,3 +60,38 @@ def assert_not_offer_gift(service_client: Any, order_item_id: str) -> None:
             http_status=409,
             details={"message_key": "returns.errors.offerServiceNotReturnable"},
         )
+
+
+def assert_service_booking_not_consumed(service_client: Any, order_id: str) -> None:
+    """No refund of a bundle's service order while a set order still rides on it.
+
+    The other members keep their share of the bundle discount only while the booked
+    service stands, so the service is refunded only after the set order is cancelled.
+    """
+    items = _rows(
+        service_client.client.table("order_items")
+        .select("id, item_kind, offer_id")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    for item in items:
+        if item.get("item_kind") != "service_deposit" or item.get("offer_id") is None:
+            continue
+        users = _rows(
+            service_client.client.table("order_items")
+            .select("id, orders!inner(status, checkout_groups(status))")
+            .eq("offer_snapshot->>service_order_item_id", str(item["id"]))
+            .neq("orders.status", "cancelled")
+            .execute()
+        )
+        for user in users:
+            order = user.get("orders")
+            group = order.get("checkout_groups") if isinstance(order, dict) else None
+            if isinstance(group, dict) and group.get("status") in ("expired", "abandoned"):
+                continue
+            raise AppError(
+                code="offers.service_booking_in_use",
+                message="This service booking is part of a bundle order and cannot be refunded",
+                http_status=409,
+                details={"message_key": "offers.service_booking_in_use"},
+            )
