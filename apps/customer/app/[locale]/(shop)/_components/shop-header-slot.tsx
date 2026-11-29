@@ -2,6 +2,7 @@ import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
+import { isComingSoon } from "../../../../lib/pilot-verticals";
 import { NotificationBellIsland } from "../../_components/notification-bell-island";
 
 import { buildMegaMenuLabels } from "./mega-menu/labels";
@@ -81,7 +82,10 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
         featuredPromo: t("shop.featuredPromo"),
         featuredPromoCta: t("shop.featuredPromoCta"),
         fallbackCategoryRoots: fallbackCategoryRootLabels(t),
-        megaMenu: buildMegaMenuLabels(t),
+        megaMenu: buildMegaMenuLabels(t, {
+          servicesComingSoon: isComingSoon("services"),
+          eventsComingSoon: isComingSoon("events"),
+        }),
         directory: t("shop.directory"),
         services: t("shop.services"),
         events: t("shop.events"),

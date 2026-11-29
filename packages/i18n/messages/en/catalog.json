@@ -257,6 +257,28 @@
     },
     "dealsRail": {
       "title": "Today's deals"
+    },
+    "newShopsRail": {
+      "title": "New shops joining this week"
+    }
+  },
+  "pilot": {
+    "comingSoonBadge": "Coming soon",
+    "browseProducts": "Browse products",
+    "emptyActions": {
+      "browseCategories": "Browse categories",
+      "askVergeo": "Ask Vergeo5",
+      "becomeVendor": "Become a vendor"
+    },
+    "services": {
+      "title": "Services are coming soon",
+      "body": "During the pilot you can shop products from verified sellers. Bookings and quotes will open here soon.",
+      "homeBody": "Bookings open soon. For now, browse products from verified shops."
+    },
+    "events": {
+      "title": "Events are coming soon",
+      "body": "Ticket sales are not open in the pilot yet. Browse shops and products while we onboard organisers.",
+      "homeBody": "Ticketing opens soon. Discover products and new shops in the meantime."
     }
   },
   "pdp": {

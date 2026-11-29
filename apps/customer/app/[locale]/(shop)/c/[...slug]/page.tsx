@@ -12,7 +12,9 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { buildPilotEmptyActions } from "../../../../../lib/pilot-labels";
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-url";
+import { BrowseEmptyActions } from "../../_components/pilot/browse-empty-actions";
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { categoryPlpRobots } from "../../../../../lib/seo/category-listing-eligibility";
 import { BackToTop } from "../../_components/back-to-top";
@@ -428,6 +430,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               title={t("plp.emptyTitle")}
               body={t("plp.emptyBody")}
               data-testid="plp-empty"
+              action={<BrowseEmptyActions locale={locale} labels={buildPilotEmptyActions(t)} />}
             />
           ) : (
             <PlpBrowseClient

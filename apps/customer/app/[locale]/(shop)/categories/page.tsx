@@ -14,6 +14,9 @@ import { resolveCategoriesBrowseView } from "./categories-view";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
+import { buildPilotEmptyActions } from "@/lib/pilot-labels";
+
+import { BrowseEmptyActions } from "../_components/pilot/browse-empty-actions";
 
 export const revalidate = 300;
 
@@ -114,6 +117,7 @@ export default async function CategoriesPage({ params }: PageProps) {
           body={t("browseCategories.emptyBody")}
           illustration="no-products"
           data-testid="categories-empty"
+          action={<BrowseEmptyActions locale={locale} labels={buildPilotEmptyActions(t)} />}
         />
       ) : (
         <EmptyState

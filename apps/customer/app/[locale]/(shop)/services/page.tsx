@@ -11,6 +11,7 @@ import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
+import { ComingSoonPanel } from "../_components/pilot/coming-soon-panel";
 
 import { ServiceGrid, type ServiceBrowseItem } from "./_components/service-grid";
 import { SERVICE_VERTICALS } from "./_components/service-verticals";
@@ -19,6 +20,8 @@ import { VerticalFilterChips } from "./_components/vertical-filter-chips";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
+import { buildComingSoonPanelLabels } from "@/lib/pilot-labels";
+import { isComingSoon } from "@/lib/pilot-verticals";
 
 export const revalidate = 60;
 
@@ -135,6 +138,19 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
     messages: { catalog: catalogMessages },
     namespace: "catalog",
   }) as ServicesTranslator;
+
+  if (isComingSoon("services")) {
+    return (
+      <CustomerRouteShell width="full" className="flex flex-col gap-8 pb-8">
+        <PageHeader title={t("browse.title")} subtitle={t("browse.subtitle")} />
+        <ComingSoonPanel
+          locale={locale}
+          kind="services"
+          labels={buildComingSoonPanelLabels(tCatalog, "services")}
+        />
+      </CustomerRouteShell>
+    );
+  }
   const category = parseCategory(query.category);
   const area = query.area ?? "";
   const page = parseBrowsePage(query.page);

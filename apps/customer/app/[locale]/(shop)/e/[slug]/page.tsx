@@ -15,6 +15,9 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
+import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
+import { isComingSoon } from "../../../../../lib/pilot-verticals";
+import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
@@ -309,6 +312,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
     );
   }
   const event = eventResult.data as EventDetail;
+  const eventsPilotComingSoon = isComingSoon("events");
   const stickyPriceLine = event.is_free
     ? t("detail.free")
     : event.min_price_ngwee
@@ -479,25 +483,36 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
         </div>
 
         <aside className="order-first flex flex-col gap-4 lg:order-none lg:sticky lg:top-24 lg:h-fit">
-          <EventRefundPolicy
-            refundPolicyKey={event.refund_policy_key}
-            labels={{
-              heading: t("detail.refund.heading"),
-              platform_standard: t("detail.refund.platform_standard"),
-              no_refunds: t("detail.refund.no_refunds"),
-              flexible: t("detail.refund.flexible"),
-              unknown: t("detail.refund.unknown"),
-            }}
-          />
-          <TicketPicker
-            eventSlug={event.slug}
-            instances={event.instances}
-            ticketTypes={event.ticket_types}
-            isSoldOut={event.is_sold_out}
-            eventAccessProof={eventAccessProof}
-            platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
-            platformFeeBps={event.platform_fee_bps ?? null}
-          />
+          {eventsPilotComingSoon ? (
+            <ComingSoonPanel
+              locale={locale}
+              kind="events"
+              labels={buildComingSoonPanelLabels(tCatalog, "events")}
+              testId="event-detail-coming-soon"
+            />
+          ) : (
+            <>
+              <EventRefundPolicy
+                refundPolicyKey={event.refund_policy_key}
+                labels={{
+                  heading: t("detail.refund.heading"),
+                  platform_standard: t("detail.refund.platform_standard"),
+                  no_refunds: t("detail.refund.no_refunds"),
+                  flexible: t("detail.refund.flexible"),
+                  unknown: t("detail.refund.unknown"),
+                }}
+              />
+              <TicketPicker
+                eventSlug={event.slug}
+                instances={event.instances}
+                ticketTypes={event.ticket_types}
+                isSoldOut={event.is_sold_out}
+                eventAccessProof={eventAccessProof}
+                platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
+                platformFeeBps={event.platform_fee_bps ?? null}
+              />
+            </>
+          )}
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
@@ -544,17 +559,19 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
           />
         </Suspense>
       ) : null}
-      <EventPageSticky
-        priceLine={stickyPriceLine}
-        isSoldOut={event.is_sold_out}
-        isFree={event.is_free}
-        labels={{
-          ariaLabel: t("detail.stickyCta.ariaLabel"),
-          cta: t("detail.getTickets"),
-          free: t("detail.free"),
-          soldOut: t("detail.soldOut"),
-        }}
-      />
+      {eventsPilotComingSoon ? null : (
+        <EventPageSticky
+          priceLine={stickyPriceLine}
+          isSoldOut={event.is_sold_out}
+          isFree={event.is_free}
+          labels={{
+            ariaLabel: t("detail.stickyCta.ariaLabel"),
+            cta: t("detail.getTickets"),
+            free: t("detail.free"),
+            soldOut: t("detail.soldOut"),
+          }}
+        />
+      )}
     </article>
   );
 }

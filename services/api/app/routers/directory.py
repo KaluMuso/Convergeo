@@ -83,6 +83,7 @@ class DirectoryVendorItem(BaseModel):
     rating_avg: float | None = None
     rating_count: int = 0
     listing_count: int = 0
+    created_at: datetime | None = None
 
 
 class DirectoryListResponse(BaseModel):
@@ -660,6 +661,7 @@ def _build_directory_item(
         rating_avg=rating_avg,
         rating_count=rating_count,
         listing_count=listing_count,
+        created_at=row.get("created_at"),
     )
 
 
@@ -713,7 +715,7 @@ def list_directory_vendors(
         client.table("vendors")
         .select(
             "id, slug, display_name, description, logo_url, status, kyc_tier, commercial_tier, "
-            "preferred_badge, vendor_locations(landmark, lat, lng, hours)"
+            "preferred_badge, created_at, vendor_locations(landmark, lat, lng, hours)"
         )
         .eq("status", "active")
         .order("display_name")

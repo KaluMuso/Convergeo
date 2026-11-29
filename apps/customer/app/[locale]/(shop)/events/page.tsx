@@ -21,8 +21,12 @@ import {
   type EventCategory,
   type EventDateWindow,
 } from "../_components/events/event-taxonomy";
+import { ComingSoonPanel } from "../_components/pilot/coming-soon-panel";
 
 import type { Metadata } from "next";
+
+import { buildComingSoonPanelLabels } from "@/lib/pilot-labels";
+import { isComingSoon } from "@/lib/pilot-verticals";
 
 export const revalidate = 60;
 
@@ -209,6 +213,20 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
     messages: { catalog: catalogMessages },
     namespace: "catalog",
   }) as EventsTranslator;
+
+  if (isComingSoon("events")) {
+    return (
+      <div className="motion-rise mx-auto flex w-full max-w-[1400px] flex-col gap-8 pb-8">
+        <PageHeader title={t("browse.title")} subtitle={t("browse.subtitle")} />
+        <ComingSoonPanel
+          locale={locale}
+          kind="events"
+          labels={buildComingSoonPanelLabels(tCatalog, "events")}
+        />
+      </div>
+    );
+  }
+
   const dateWindow = parseDateWindow(query.date_window);
   const category = parseCategory(query.category);
   const onDate = parseOnDate(query.on_date);

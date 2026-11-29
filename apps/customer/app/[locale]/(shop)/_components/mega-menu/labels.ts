@@ -77,6 +77,9 @@ export type MegaMenuLabels = {
   serviceVerticals: Record<string, string>;
   eventCategories: Record<string, string>;
   fallbackRoots: Record<string, string>;
+  servicesComingSoon: boolean;
+  eventsComingSoon: boolean;
+  comingSoonPane: string;
 };
 
 type Translator = {
@@ -84,8 +87,13 @@ type Translator = {
   raw: (key: string) => unknown;
 };
 
+type PilotNavFlags = {
+  servicesComingSoon: boolean;
+  eventsComingSoon: boolean;
+};
+
 /** Build the flat label bundle from a `nav`-namespace translator. */
-export function buildMegaMenuLabels(t: Translator): MegaMenuLabels {
+export function buildMegaMenuLabels(t: Translator, pilot: PilotNavFlags): MegaMenuLabels {
   const m = (key: string) => t(`megaMenu.${key}`);
   const raw = (key: string) => String(t.raw(`megaMenu.${key}`));
   const serviceVerticals: Record<string, string> = {};
@@ -136,6 +144,9 @@ export function buildMegaMenuLabels(t: Translator): MegaMenuLabels {
     serviceVerticals,
     eventCategories,
     fallbackRoots,
+    servicesComingSoon: pilot.servicesComingSoon,
+    eventsComingSoon: pilot.eventsComingSoon,
+    comingSoonPane: m("comingSoonPane"),
   };
 }
 
