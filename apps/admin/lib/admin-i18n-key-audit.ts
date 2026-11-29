@@ -145,8 +145,9 @@ function recordLiteralObjectValues(
 ): void {
   const re = new RegExp(`const\\s+${objectName}[\\s\\S]*?=\\s*\\{([\\s\\S]*?)\\n\\}`, "m");
   const match = re.exec(source);
-  if (!match) return;
-  for (const value of match[1].matchAll(/:\s*["']([^"']+)["']/g)) {
+  const objectBody = match?.[1];
+  if (!objectBody) return;
+  for (const value of objectBody.matchAll(/:\s*["']([^"']+)["']/g)) {
     out.add(parseMessageRef(namespace, `${prefix}.${value[1] as string}`));
   }
 }
