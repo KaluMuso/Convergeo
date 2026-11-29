@@ -34,10 +34,9 @@ async def test_cookieless_read_resolves_unminted_owner(monkeypatch: pytest.Monke
     assert "set-cookie" not in response.headers
 
 
-@pytest.mark.asyncio
-async def test_cookieless_get_cart_returns_an_empty_cart_without_database_access() -> None:
+def test_cookieless_get_cart_returns_an_empty_cart_without_database_access() -> None:
     owner = cart.CartOwner(cart_id=None, user_id=None, guest_token=None, is_guest=True)
-    result = await cart.get_cart(owner, _settings(), _request())
+    result = cart.get_cart(owner, _settings(), _request())
     assert result.cart_id == cart.UNMINTED_GUEST_CART_ID
     assert result.items == []
     assert result.subtotal_ngwee == 0
