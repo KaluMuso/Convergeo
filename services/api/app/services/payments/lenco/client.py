@@ -164,6 +164,51 @@ def _envelope_error_code(envelope: dict[str, Any]) -> str | None:
     return str(raw) if raw else None
 
 
+_REDACT_EMAIL_RE = re.compile(r"[^\s@\"]+@[^\s@\"]+")
+_REDACT_DIGITS_RE = re.compile(r"\+?\d[\d\s-]{5,}\d")
+_REDACT_TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{24,}")
+_ERROR_BODY_LOG_LIMIT = 400
+
+
+def redact_lenco_error_body(envelope: dict[str, Any]) -> str:
+    """Compact, redacted form of a Lenco error envelope for logs.
+
+    Keeps message, errorCode and field-level reasons so a 400 can be diagnosed, but
+    masks phone/account numbers (runs of 7+ digits), emails and long token-like
+    strings, and truncates. Never includes request headers or the request body.
+    """
+    try:
+        text = json.dumps(envelope, default=str, ensure_ascii=True, sort_keys=True)
+    except (TypeError, ValueError):
+        text = str(envelope)
+    text = _REDACT_EMAIL_RE.sub("[email]", text)
+    text = _REDACT_DIGITS_RE.sub("[digits]", text)
+    text = _REDACT_TOKEN_RE.sub("[token]", text)
+    return text[:_ERROR_BODY_LOG_LIMIT]
+
+
+def _log_lenco_error(
+    *,
+    method: str,
+    path: str,
+    http_status: int,
+    envelope: dict[str, Any],
+    reference: str | None,
+) -> None:
+    logger.warning(
+        "lenco_request_rejected",
+        extra={
+            "event": "lenco_request_rejected",
+            "method": method,
+            "path": redact_lenco_error_body({"path": path})[:120],
+            "http_status": http_status,
+            "error_code": _envelope_error_code(envelope),
+            "reference": reference,
+            "error_body": redact_lenco_error_body(envelope),
+        },
+    )
+
+
 class LencoClient:
     """Low-level async HTTP client for the Lenco REST API."""
 
@@ -282,6 +327,15 @@ class LencoClient:
                 )
 
             envelope = cast(dict[str, Any], body)
+
+            if response.status_code >= 400:
+                _log_lenco_error(
+                    method=method,
+                    path=path,
+                    http_status=response.status_code,
+                    envelope=envelope,
+                    reference=reference,
+                )
 
             if response.status_code >= 500:
                 if allow_retry and attempt < attempts - 1:

@@ -585,9 +585,7 @@ async def test_http_200_failed_collection_is_authoritative_result() -> None:
     )
     strategy = LencoStrategy(LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL))
 
-    result = await strategy.query_status(
-        QueryStatusRequest(reference="ord-order-1-attempt-1")
-    )
+    result = await strategy.query_status(QueryStatusRequest(reference="ord-order-1-attempt-1"))
 
     assert result.outcome == ProviderOutcome.FAILED
     assert result.status == "failed"
@@ -620,9 +618,7 @@ async def test_reference_not_found_is_authoritative_result(status_code: int) -> 
 
 async def test_malformed_status_is_invalid_observation_with_reference() -> None:
     http = httpx.AsyncClient(
-        transport=_make_transport(
-            lambda _request: httpx.Response(200, content=b"not-json")
-        ),
+        transport=_make_transport(lambda _request: httpx.Response(200, content=b"not-json")),
         base_url=BASE_URL,
     )
     client = LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
@@ -679,3 +675,50 @@ async def test_payout_timeout_retains_reference_and_possible_acceptance() -> Non
     assert exc_info.value.reference == "pay-timeout-1"
     assert exc_info.value.observation_uncertain is True
     assert exc_info.value.dispatch_may_have_succeeded is True
+
+
+async def test_payout_400_logs_redacted_error_body(caplog: pytest.LogCaptureFixture) -> None:
+    def bad_request(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "status": False,
+                "message": "accountId is invalid for phone 0961111111",
+                "errorCode": "03",
+                "data": {"owner": "someone@example.test", "key": "A" * 32},
+            },
+        )
+
+    http = httpx.AsyncClient(transport=_make_transport(bad_request), base_url=BASE_URL)
+    client = LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
+
+    with caplog.at_level("WARNING"), pytest.raises(LencoClientError):
+        await client.initiate_momo_payout(
+            LencoMomoPayoutRequest(
+                reference="pay-bad-1",
+                amount_ngwee=5000,
+                account_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                phone="0961111111",
+                operator="mtn",
+            )
+        )
+
+    records = [r for r in caplog.records if getattr(r, "event", "") == "lenco_request_rejected"]
+    assert len(records) == 1
+    record = records[0]
+    assert record.http_status == 400  # type: ignore[attr-defined]
+    assert record.error_code == "03"  # type: ignore[attr-defined]
+    assert record.reference == "pay-bad-1"  # type: ignore[attr-defined]
+    body = record.error_body  # type: ignore[attr-defined]
+    assert "accountId is invalid" in body
+    assert "0961111111" not in body
+    assert "someone@example.test" not in body
+    assert "A" * 24 not in body
+    assert TOKEN not in body
+
+
+def test_redact_lenco_error_body_truncates() -> None:
+    from app.services.payments.lenco.client import redact_lenco_error_body
+
+    out = redact_lenco_error_body({"message": "x" * 2000})
+    assert len(out) <= 400
