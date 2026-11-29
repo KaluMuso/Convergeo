@@ -28,6 +28,7 @@ from app.services.payments.state import (
     lenco_collection_status_to_payment_status,
     validate_query_collection_observation,
 )
+from app.services.pilot_limits import enforce_pilot_limits, load_pilot_limits
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,6 +228,31 @@ def require_payments_enabled(*, rail: str, reference: str) -> None:
         raise gate.PaymentsDisabledError()
 
 
+def _enforce_pilot_limits_for_group(
+    service_client: ServiceRoleClient, checkout_group_id: str
+) -> None:
+    """Pilot spending limits at payment initiation (no-op while no limit is configured)."""
+    client = service_client.client
+    if not load_pilot_limits(client).any_set:
+        return
+    response = (
+        client.table("checkout_groups")
+        .select("customer_id, total_ngwee")
+        .eq("id", checkout_group_id)
+        .maybe_single()
+        .execute()
+    )
+    row = _single_row(response)
+    if row is None:
+        return  # claim_payable_payment reports the missing group
+    enforce_pilot_limits(
+        client,
+        customer_id=str(row["customer_id"]),
+        checkout_group_id=checkout_group_id,
+        total_ngwee=int(row["total_ngwee"]),
+    )
+
+
 def claim_payment_attempt(
     service_client: ServiceRoleClient,
     *,
@@ -244,6 +270,8 @@ def claim_payment_attempt(
     validated terminal provider failure permits a new attempt. No SELECT fallback.
     """
     require_payments_enabled(rail=rail, reference=checkout_group_id)
+    if not resume:  # resuming an in-flight attempt must never be blocked mid-payment
+        _enforce_pilot_limits_for_group(service_client, checkout_group_id)
     response = service_client.client.rpc(
         "claim_payable_payment",
         {
