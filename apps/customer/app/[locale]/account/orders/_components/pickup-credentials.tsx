@@ -38,12 +38,14 @@ export function PickupCredentialsBlock({ pickup, labels }: PickupCredentialsBloc
               <p className="text-sm font-medium text-display-ink">{labels.qrLabel}</p>
               {/* Real scannable QR (inline SVG, rendered on the server). The vendor scanner
                   posts the decoded string as-is, so the QR value is the raw token. */}
-              <QrCode
-                value={pickup.qr_token}
-                title={labels.qrLabel}
-                size={200}
-                className="mx-auto rounded border border-border bg-white"
-              />
+              <div data-pickup-qr={pickup.qr_token}>
+                <QrCode
+                  value={pickup.qr_token}
+                  title={labels.qrLabel}
+                  size={200}
+                  className="mx-auto rounded border border-border bg-white"
+                />
+              </div>
             </div>
           ) : null}
           {pickup.pin ? (
