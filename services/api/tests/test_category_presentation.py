@@ -424,7 +424,7 @@ def test_public_read_degrades_when_table_missing(store: FakeStore) -> None:
 )
 def test_public_id_outside_category_folder_rejected(field: str, public_id: str) -> None:
     with pytest.raises(ValidationError, match="category image upload"):
-        CategoryPresentationUpsert(**{field: public_id})
+        CategoryPresentationUpsert.model_validate({field: public_id})
 
 
 @pytest.mark.parametrize(
