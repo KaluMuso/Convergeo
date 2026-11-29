@@ -38,7 +38,15 @@ describe("PickupCredentialsBlock", () => {
 
   it("shows no QR or PIN for gift orders (payer never sees credentials)", () => {
     render(
-      <PickupCredentialsBlock pickup={{ stub: false, sent_to_recipient: true }} labels={labels} />,
+      <PickupCredentialsBlock
+        pickup={{
+          qr_token: null,
+          pin: null,
+          stub: false,
+          sent_to_recipient: true,
+        }}
+        labels={labels}
+      />,
     );
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("Sent to recipient")).toBeInTheDocument();
