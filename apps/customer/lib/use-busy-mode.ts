@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import {
-  fetchBusyModeClient,
-  NORMAL_BUSY_MODE,
-  type BusyMode,
-} from "./busy-mode";
+import { fetchBusyModeClient, NORMAL_BUSY_MODE, type BusyMode } from "./busy-mode";
 
 /**
  * Current busy mode. Starts as "normal" (`ready: false`) so the first paint never

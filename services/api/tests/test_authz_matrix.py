@@ -140,6 +140,8 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/catalog/listings/{listing_id}"),
         ("GET", "/categories"),
         ("GET", "/categories/events"),
+        # Published category banner/icon presentation; anonymous read, no PII.
+        ("GET", "/categories/presentation"),
         ("GET", "/categories/services"),
         # M17-P03 Vergeo Clips read surface. Public by design — the feed is a
         # discovery surface and its detail page is shareable/OG-rendered — and

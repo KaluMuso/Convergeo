@@ -18,12 +18,7 @@ export function parseBusyMode(payload: unknown): BusyMode {
   }
   const record = payload as Record<string, unknown>;
   const level = record.level;
-  if (
-    typeof level !== "number" ||
-    !Number.isInteger(level) ||
-    level < 0 ||
-    level > 4
-  ) {
+  if (typeof level !== "number" || !Number.isInteger(level) || level < 0 || level > 4) {
     return NORMAL_BUSY_MODE;
   }
   const features = Array.isArray(record.paused_features)
