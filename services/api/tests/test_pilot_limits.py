@@ -156,6 +156,16 @@ def test_platform_cap_counts_everyone() -> None:
     with pytest.raises(AppError) as exc:
         check(client, 100_001)
     assert exc.value.code == "checkout.pilot_daily_limit_platform"
+    assert "limit_ngwee" not in exc.value.details
+    assert "remaining_ngwee" not in exc.value.details
+    assert "300000" not in exc.value.message
+
+
+def test_invalid_config_value_logs_warning(caplog: pytest.LogCaptureFixture) -> None:
+    client = FakeClient({ORDER_KEY: "K1000"})
+    with caplog.at_level("WARNING"):
+        check(client, 999_999_999)  # limit off, but operator is told
+    assert any(ORDER_KEY in r.getMessage() for r in caplog.records)
 
 
 def test_day_boundary_is_lusaka_midnight() -> None:

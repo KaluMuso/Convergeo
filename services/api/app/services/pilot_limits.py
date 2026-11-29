@@ -22,6 +22,7 @@ when a limit is configured; with no limits set it performs a single config read.
 
 from __future__ import annotations
 
+import logging
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
@@ -39,6 +40,7 @@ _COUNTED_GROUP_STATUSES = ("pending", "completed")
 _CACHE_TTL_SECONDS = 30.0
 _cache: tuple[float, PilotLimits] | None = None
 _lock = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,8 +67,11 @@ def clear_pilot_limits_cache() -> None:
         _cache = None
 
 
-def _limit_value(raw: Any) -> int | None:
+def _limit_value(raw: Any, key: str = "") -> int | None:
+    if raw is None:
+        return None
     if isinstance(raw, bool):
+        logger.warning("pilot limit %s ignored: invalid value %r", key, raw)
         return None
     if isinstance(raw, int):
         value = raw
@@ -74,8 +79,10 @@ def _limit_value(raw: Any) -> int | None:
         try:
             value = int(raw.strip())
         except ValueError:
+            logger.warning("pilot limit %s ignored: invalid value %r", key, raw)
             return None
     else:
+        logger.warning("pilot limit %s ignored: invalid value %r", key, raw)
         return None
     return value if value > 0 else None
 
@@ -96,7 +103,10 @@ def load_pilot_limits(client: Any) -> PilotLimits:
     response = (
         client.table("platform_config").select("key, value").in_("key", list(_KEYS)).execute()
     )
-    by_key = {str(row.get("key")): _limit_value(row.get("value")) for row in _rows(response)}
+    by_key = {
+        str(row.get("key")): _limit_value(row.get("value"), str(row.get("key")))
+        for row in _rows(response)
+    }
     limits = PilotLimits(
         max_order_ngwee=by_key.get(ORDER_KEY),
         max_daily_customer_ngwee=by_key.get(DAILY_CUSTOMER_KEY),
@@ -194,13 +204,14 @@ def enforce_pilot_limits(
                     "We have reached our pilot's daily ordering limit. Please try again tomorrow."
                 )
                 key = "checkout.payment.pilotPlatformLimit"
+            # Never expose the platform cap or today's platform volume to customers.
+            details: dict[str, Any] = {"message_key": key}
+            if scope == "customer":
+                details["limit_ngwee"] = daily_cap
+                details["remaining_ngwee"] = max(daily_cap - spent, 0)
             raise AppError(
                 code=f"checkout.pilot_daily_limit_{scope}",
                 message=message,
                 http_status=422,
-                details={
-                    "message_key": key,
-                    "limit_ngwee": daily_cap,
-                    "remaining_ngwee": max(daily_cap - spent, 0),
-                },
+                details=details,
             )
