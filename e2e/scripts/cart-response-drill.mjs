@@ -925,6 +925,21 @@ try {
       } catch {}
     };
     mark("cart-drill-step:guest_bootstrap_fetch");
+    // A cookieless GET /cart no longer mints a guest cart (#1049), so mint one the
+    // way a shopper does: a cart mutation. Revalidate changes no lines, so the cart
+    // stays empty and no /cart/items POST is made, keeping the drill's POST count.
+    // The query string only labels this bootstrap call; the API ignores it.
+    const minted = await fetch(`${url}/cart/revalidate?bootstrap=guest`, {
+      method: "POST",
+      credentials: "include",
+    });
+    try {
+      const status = minted.status;
+      if (Number.isSafeInteger(status) && status >= 100 && status <= 599)
+        mark(`cart-drill-status:guest:${status}`);
+    } catch {}
+    mark("cart-drill-step:guest_bootstrap_http");
+    if (!minted.ok) throw new Error("cart bootstrap failed");
     const response = await fetch(`${url}/cart`, { credentials: "include" });
     try {
       const status = response.status;
