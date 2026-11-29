@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Escrow & payments",
-        "body": "Customer payments are collected through Lenco and held in escrow — in a Lenco-managed account, not paid to the vendor — until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
+        "body": "Customer payments are held by Vergeo5 through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
       },
       "pricing": {
         "heading": "Pricing & currency",

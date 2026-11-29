@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Séquestre et paiements",
-        "body": "Les paiements des clients sont collectés via Lenco et conservés sous séquestre — sur un compte géré par Lenco, sans être versés au vendeur — jusqu'à ce que votre commande soit livrée et que vous la confirmiez, ou que la fenêtre de litige se clôture. Convergeo tient un grand livre de plateforme faisant foi pour chaque versement et paiement. Le Mobile Money (MTN, Airtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
+        "body": "Les paiements des clients sont conservés par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et ne sont pas versés au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée. Convergeo tient un grand livre de plateforme faisant foi pour chaque versement et paiement. Le Mobile Money (MTN, Airtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
       },
       "pricing": {
         "heading": "Tarification et devise",
