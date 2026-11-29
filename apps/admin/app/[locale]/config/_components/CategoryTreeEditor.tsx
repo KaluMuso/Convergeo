@@ -169,13 +169,17 @@ export function CategoryTreeEditor() {
             >
               {t("categories.moveDown")}
             </button>
-            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+            <label
+              className="inline-flex min-h-11 items-center gap-2 text-sm"
+              title={t("categories.prohibitedHint")}
+            >
               <input
                 type="checkbox"
                 checked={node.prohibited}
                 onChange={() => void toggleProhibited(node)}
+                aria-describedby="category-prohibited-help"
               />
-              {node.prohibited ? t("common.prohibited") : t("common.allowed")}
+              {t("categories.prohibitedLabel")}
             </label>
             <select
               className="min-h-11 rounded-md border border-border px-2 text-sm"
@@ -254,5 +258,12 @@ export function CategoryTreeEditor() {
 
   const roots = childrenByParent.get(null) ?? [];
 
-  return <ul className="space-y-3">{roots.map((node) => renderNode(node, 0))}</ul>;
+  return (
+    <div className="space-y-3">
+      <p id="category-prohibited-help" className="text-sm text-muted">
+        {t("categories.prohibitedHint")}
+      </p>
+      <ul className="space-y-3">{roots.map((node) => renderNode(node, 0))}</ul>
+    </div>
+  );
 }

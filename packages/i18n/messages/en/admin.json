@@ -319,6 +319,8 @@
     },
     "categories": {
       "title": "Category tree",
+      "prohibitedLabel": "Prohibited",
+      "prohibitedHint": "Tick to block this category: vendors cannot list products in it, and any attempt is flagged for review. Unticked means vendors may list here (normal).",
       "subtitle": "Reorder categories, toggle prohibition, and move subtrees safely.",
       "name": "Name",
       "path": "Path",
