@@ -21,10 +21,10 @@
 --    pg_catalog built-ins and schema-qualified names (auth.role()).
 --
 -- Down (reversible):
---   grant execute on function public.guard_stock_location_identity() to public;
+--   grant execute on function public.guard_stock_location_identity() to anon, authenticated;
 --   grant execute on function public.vendor_licence_is_valid(uuid, text) to anon, authenticated;
 --   alter function private.points_ledger_append_only() reset search_path;
---   alter function public.guard_rate_counters_mutation() set search_path = public, extensions;
+--   alter function public.guard_rate_counters_mutation() reset search_path;
 --   alter function public.vendor_listings_made_in_zambia_guard() reset search_path;
 
 -- 1a. Trigger guard: nobody but the owner/service role may call it directly.

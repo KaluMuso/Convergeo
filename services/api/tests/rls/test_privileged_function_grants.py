@@ -122,6 +122,15 @@ def test_vendor_licence_is_valid_is_backend_only(
     assert _client_grantees(db, "vendor_licence_is_valid") == []
 
 
+def test_vendor_licence_is_valid_service_role_keeps_execute(db: PgConn) -> None:
+    result = db.run(
+        "SELECT has_function_privilege('service_role', "
+        "'public.vendor_licence_is_valid(uuid, text)', 'EXECUTE')"
+    )
+    assert result.ok, result.error
+    assert result.rows == ["t"]
+
+
 def test_rls_helper_functions_stay_callable_by_anon(as_anon: RoleSession) -> None:
     """S12: these run inside anon-evaluated RLS policies, so EXECUTE must remain."""
     for expr in (
