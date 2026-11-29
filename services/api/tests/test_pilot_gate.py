@@ -100,6 +100,7 @@ def _client(flags: dict[str, bool]) -> TestClient:
                 "budget_band": "flexible",
             },
         ),
+        ("post", f"/jobs/{UUID}/quotes/{UUID}/accept", {}),
         ("post", "/rfq", {"service_id": UUID, "requested_details": "Need a quote for painting"}),
         (
             "post",

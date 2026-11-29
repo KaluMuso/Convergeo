@@ -59,6 +59,7 @@ from app.services.logistics.delivery_pricing import (
 from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
 from app.services.payments.state import expire_checkout_group_if_unpaid
+from app.services.pilot_gate import require_events_live
 from app.services.rfq.listing_cart_authority import (
     fetch_rfq_threads_for_items,
     is_rfq_pinned_line,
@@ -1210,6 +1211,8 @@ async def create_checkout_session(
     cart_id = str(cart["id"])
     items = _fetch_cart_items(user_client, cart_id)
     ticket_lines = load_cart_ticket_lines(cart_id, client=service.client)
+    if ticket_lines:
+        require_events_live(service)
     if not items and not ticket_lines:
         raise AppError(
             code="checkout.cart_empty",
