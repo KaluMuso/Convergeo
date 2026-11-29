@@ -132,9 +132,7 @@ class InMemoryOutboxStore:
         self.profiles: dict[str, dict[str, Any]] = {}
         self.user_emails: dict[str, str] = {}
         # Mirror the supabase client's auth.admin surface used by lookup_user_email.
-        self.auth = SimpleNamespace(
-            admin=SimpleNamespace(get_user_by_id=self._get_user_by_id)
-        )
+        self.auth = SimpleNamespace(admin=SimpleNamespace(get_user_by_id=self._get_user_by_id))
 
     def _get_user_by_id(self, user_id: str) -> SimpleNamespace:
         email = self.user_emails.get(user_id)
@@ -194,8 +192,7 @@ class InMemoryOutboxStore:
             rows = [
                 row
                 for row in rows
-                if row.get("next_retry_at") is None
-                or _parse_ts(row["next_retry_at"]) <= now
+                if row.get("next_retry_at") is None or _parse_ts(row["next_retry_at"]) <= now
             ]
 
         if order:
@@ -428,9 +425,7 @@ async def test_sms_adapter_truncates_overlength_message() -> None:
         return httpx.Response(
             201,
             json={
-                "SMSMessageData": {
-                    "Recipients": [{"status": "Success", "number": "+260971234567"}]
-                }
+                "SMSMessageData": {"Recipients": [{"status": "Success", "number": "+260971234567"}]}
             },
         )
 
@@ -485,7 +480,6 @@ async def test_email_adapter_sends_resend_payload() -> None:
     client = httpx.AsyncClient(transport=transport)
     adapter = ResendEmailAdapter(
         api_key="re_test",
-        from_email="notifications@vergeo5.com",
         client=client,
     )
     message = OutboxMessage(
@@ -524,7 +518,7 @@ async def test_email_adapter_tag_values_are_resend_safe_for_every_template() -> 
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     adapter = ResendEmailAdapter(
-        api_key="re_test", from_email="notifications@vergeo5.com", client=client
+        api_key="re_test", client=client
     )
     for template in EMAIL_TEMPLATES:
         message = OutboxMessage(
@@ -560,7 +554,6 @@ async def test_resend_adapter_logs_422_response_body(
     client = httpx.AsyncClient(transport=transport)
     adapter = ResendEmailAdapter(
         api_key="re_secret_test_key",
-        from_email="notifications@vergeo5.com",
         client=client,
     )
     message = OutboxMessage(
@@ -582,17 +575,17 @@ async def test_resend_adapter_logs_422_response_body(
     assert result.failure_kind == FailureKind.PERMANENT
     assert result.message == "Resend HTTP 422"
 
-    failure_records = [r for r in caplog.records if r.getMessage() == "Resend send failed"]
+    failure_records = [
+        r for r in caplog.records if r.getMessage().startswith("Resend send failed:")
+    ]
     assert len(failure_records) == 1
     record = failure_records[0]
-    assert record.http_status == 422  # type: ignore[attr-defined]
-    assert "validation_error" in record.resend_error  # type: ignore[attr-defined]
-    assert "status=422" in record.resend_error  # type: ignore[attr-defined]
-    assert record.recipient == "b***@example.com"  # type: ignore[attr-defined]
+    msg = record.getMessage()
+    assert "validation_error" in msg
+    assert "status=422" in msg
+    assert "to=b***@example.com" in msg
 
-    combined = " ".join(
-        f"{r.getMessage()} {getattr(r, 'resend_error', '')}" for r in caplog.records
-    )
+    combined = " ".join(r.getMessage() for r in caplog.records)
     assert "buyer@example.com" not in combined
     assert "re_secret_test_key" not in combined
     assert "Bearer" not in combined
@@ -760,7 +753,7 @@ def test_render_sms_body_covers_lifecycle_templates() -> None:
     for template in SMS_TEMPLATES:
         body = render_sms_body(template, payload)
         assert body is not None
-        assert body.startswith("Convergeo")
+        assert body.startswith("Vergeo5")
     assert "ord-77" in (render_sms_body("order_confirmed", payload) or "")
     assert "K1500.00" in (render_sms_body("payment_received", payload) or "")
     assert render_sms_body("unknown_template", payload) is None
@@ -800,7 +793,7 @@ def test_service_quote_accepted_renders_on_sms_and_email_fallback() -> None:
     # SMS/email use ngwee_to_major_str (no thousands grouping); WhatsApp uses formatK.
     sms_body = render_sms_body("service_quote_accepted", payload)
     assert sms_body is not None
-    assert sms_body.startswith("Convergeo")
+    assert sms_body.startswith("Vergeo5")
     assert "K1250.00" in sms_body  # deposit
     assert "K2500.00" in sms_body  # total
 

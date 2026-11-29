@@ -16,11 +16,16 @@ import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-ur
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { categoryPlpRobots } from "../../../../../lib/seo/category-listing-eligibility";
 import { BackToTop } from "../../_components/back-to-top";
+import { CategoryBanner } from "../../_components/category-banner";
+import {
+  fetchCategoryPresentations,
+  resolveCategoryBanner,
+} from "../../_components/category-presentation";
 import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
-import { buildCatalogQuery } from "../../_components/plp/catalog-query";
+import { buildCatalogQuery, buildDisplaySearchParams } from "../../_components/plp/catalog-query";
 import { ChildCategoryNav } from "../../_components/plp/child-category-nav";
 import {
   catalogDeliveryLabels,
@@ -206,7 +211,10 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
   const categoryPath = slugToCategoryPath(slug);
-  const categoriesResult = await fetchCategoriesResult();
+  const [categoriesResult, presentations] = await Promise.all([
+    fetchCategoriesResult(),
+    fetchCategoryPresentations(),
+  ]);
   const categoryName =
     categoryDisplayName(
       categoriesResult.ok ? categoriesResult.categories : [],
@@ -216,7 +224,8 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const catalog = await fetchCatalog(queryString);
   const catalogUnavailable = catalog === null;
 
-  const filterState = decodePlpFilters(new URLSearchParams(queryString));
+  const displaySearchParams = buildDisplaySearchParams(resolvedSearch);
+  const filterState = decodePlpFilters(displaySearchParams);
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
 
@@ -248,6 +257,11 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
       ? categoryTree.map((entry) => ({ slug: entry.slug, name: entry.name }))
       : []);
   const childParentParts = activeNav ? [activeNav.slug] : [];
+  // Admin-set banner for the category being browsed (none on the "all" page).
+  const categoryBanner =
+    leafSlug && leafSlug !== "all"
+      ? resolveCategoryBanner(presentations.get(leafSlug), locale)
+      : null;
 
   const facetLabels = {
     heading: t("plp.facets.heading"),
@@ -308,7 +322,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   ]);
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
-  const activeSearchParams = new URLSearchParams(queryString);
+  const activeSearchParams = displaySearchParams;
 
   return (
     // Shop layout already provides the page <main> landmark — avoid nesting.
@@ -323,6 +337,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           { key: "category", label: categoryName },
         ]}
       />
+      {categoryBanner ? <CategoryBanner banner={categoryBanner} /> : null}
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-h1 text-display-ink">
           {t("plp.title", { category: categoryName })}

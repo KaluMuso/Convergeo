@@ -18,6 +18,7 @@ from app.core.ratelimit_policies import PUBLIC_DISCOVERY_READ, TELEMETRY_VIEWS
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services import busy_mode
 from app.services.home_feed.models import AdEventBatch, AdEventResult, HomeFeedPage
 from app.services.home_feed.resolver import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, build_feed_page
 from app.services.home_feed.stream import (
@@ -30,6 +31,7 @@ from app.services.home_feed.stream import (
 from app.services.offers.badges import listing_badges
 from app.settings import get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,8 @@ router = APIRouter(prefix="/home", tags=["home-feed"])
 FEED_CACHE_TTL_SECONDS = 30
 FEED_CACHE_PREFIX = "home:feed:v1:"
 STREAM_CACHE_PREFIX = "home:stream:v1:"
+#: Ordered-stream snapshot shared by every cursor page (see services/home_feed/stream.py).
+STREAM_SNAPSHOT_TTL_SECONDS = 60
 SUPPORTED_LOCALES = frozenset({"en", "bem", "nya", "fr", "zh"})
 
 
@@ -105,22 +109,34 @@ async def home_feed(
     )
     safe_locale = locale if locale in SUPPORTED_LOCALES else "en"
     user_id = await _optional_user_id(request)
-    cache_key = f"{FEED_CACHE_PREFIX}{safe_locale}:{page_size}:{cursor or '0'}"
-
+    if user_id is not None and busy_mode.feature_paused(
+        supabase, busy_mode.Feature.PERSONALISED_FEED
+    ):
+        # Busy mode (lean+): serve everyone the cached guest feed.
+        user_id = None
+    cache_key: str | None = None
     if user_id is None:
+        cache_key = f"{FEED_CACHE_PREFIX}{safe_locale}:{page_size}:{cursor or '0'}:anon"
+    elif cursor is not None:
+        cache_key = f"{FEED_CACHE_PREFIX}{safe_locale}:{page_size}:{cursor}:uid:{user_id}"
+
+    if cache_key is not None:
         cached = get_cached_json(cache_key)
         if isinstance(cached, dict):
             try:
                 page = HomeFeedPage.model_validate(cached)
-                response.headers["Cache-Control"] = (
-                    f"public, s-maxage={FEED_CACHE_TTL_SECONDS}, stale-while-revalidate=60"
-                )
+                if user_id is None:
+                    response.headers["Cache-Control"] = (
+                        f"public, s-maxage={FEED_CACHE_TTL_SECONDS}, stale-while-revalidate=60"
+                    )
+                else:
+                    response.headers["Cache-Control"] = "private, no-store"
                 return page
             except Exception:
                 pass
 
-    try:
-        page = build_feed_page(
+    def _build() -> HomeFeedPage:
+        built = build_feed_page(
             supabase.client,
             cursor=cursor,
             page_size=page_size,
@@ -128,16 +144,23 @@ async def home_feed(
             user_id=user_id,
             now=datetime.now(UTC),
         )
+        _attach_offer_badges(
+            supabase.client,
+            [listing for section in built.sections for listing in section.listings],
+        )
+        return built
+
+    try:
+        # Blocking Supabase calls: keep them off the event loop.
+        page = await run_in_threadpool(_build)
     except ValueError as exc:
         raise AppError(
             code="validation_error", message="Invalid feed cursor", http_status=422
         ) from exc
-    _attach_offer_badges(
-        supabase.client, [listing for section in page.sections for listing in section.listings]
-    )
 
-    if user_id is None:
+    if cache_key is not None:
         set_cached_json(cache_key, page.model_dump(mode="json"), ttl_seconds=FEED_CACHE_TTL_SECONDS)
+    if user_id is None:
         response.headers["Cache-Control"] = (
             f"public, s-maxage={FEED_CACHE_TTL_SECONDS}, stale-while-revalidate=60"
         )
@@ -147,7 +170,7 @@ async def home_feed(
 
 
 @router.get("/stream", response_model=HomeStreamPage)
-async def home_stream(
+def home_stream(
     request: Request,
     response: Response,
     supabase: Annotated[Any, Depends(get_supabase_client)],
@@ -176,7 +199,12 @@ async def home_stream(
             return page
         except Exception:
             pass
-    page = build_stream_page(supabase.client, cursor=cursor, limit=limit)
+    page = build_stream_page(
+        supabase.client,
+        cursor=cursor,
+        limit=limit,
+        snapshot_ttl_seconds=STREAM_SNAPSHOT_TTL_SECONDS,
+    )
     _attach_offer_badges(supabase.client, list(page.items))
     set_cached_json(cache_key, page.model_dump(mode="json"), ttl_seconds=FEED_CACHE_TTL_SECONDS)
     response.headers["Cache-Control"] = cache_control
