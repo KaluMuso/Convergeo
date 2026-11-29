@@ -132,7 +132,7 @@
       "title": "Vos coordonnées",
       "subtitle": "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
       "phoneLabel": "Numéro de téléphone",
-      "phoneHelp": "MTN, Airtel ou Zamtel — nous l'utiliserons pour confirmer votre livraison.",
+      "phoneHelp": "MTN ou Airtel — nous l'utiliserons pour confirmer votre livraison.",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Indicatif du pays",
       "nationalNumber": "Numéro de mobile",

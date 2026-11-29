@@ -1502,7 +1502,7 @@
       "link": "⚠ Change payout method",
       "back": "⚠ ← Bweleleni to payouts",
       "title": "⚠ Payout method",
-      "intro": "Type an MTN, Airtel or Zamtel number in your name. We check the name with Lenco before we save it.",
+      "intro": "Type an MTN or Airtel number in your name. We check the name with Lenco before we save it.",
       "msisdnLabel": "Mobile money number",
       "msisdnPlaceholder": "e.g. 0977123456",
       "railLabel": "Network",
