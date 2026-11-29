@@ -153,6 +153,14 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /ads/placements": ADMIN_WRITE,
     "PATCH /ads/placements/{placement_id}": ADMIN_WRITE,
     "POST /ads/placements/{placement_id}/transition": ADMIN_WRITE,
+    # Admin category manager (admin_taxonomy.py). Image signing mints Cloudinary slots.
+    "POST /catalog/taxonomy": ADMIN_WRITE,
+    "POST /catalog/taxonomy/image/sign": SENSITIVE_WRITE,
+    "POST /catalog/taxonomy/{umbrella}/reorder": ADMIN_WRITE,
+    "PATCH /catalog/taxonomy/{umbrella}/{node_id}": ADMIN_WRITE,
+    "POST /catalog/taxonomy/{umbrella}/{node_id}/status": ADMIN_WRITE,
+    "POST /catalog/taxonomy/{umbrella}/{node_id}/move": ADMIN_WRITE,
+    "DELETE /catalog/taxonomy/{umbrella}/{node_id}": ADMIN_WRITE,
     "POST /catalog/listings/{entity_id}/moderate": ADMIN_WRITE,
     "POST /catalog/listings/{entity_id}/restore": ADMIN_WRITE,
     "PATCH /catalog/listings/{entity_id}": ADMIN_WRITE,
@@ -179,6 +187,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,
     "PATCH /config/flags/{flag}": ADMIN_WRITE,
+    "PUT /config/busy-mode": ADMIN_WRITE,
     # Courier dispatch v1 (admin_dispatch.py). The handover-code endpoint is
     # SENSITIVE (brute-force surface) and additionally enforces a tighter
     # per-admin ceiling in-router plus a per-dispatch lockout in the service.
@@ -236,6 +245,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PUT /admin/roles/{key}/users/{user_id}": ADMIN_WRITE,
     "DELETE /admin/roles/{key}/users/{user_id}": ADMIN_WRITE,
     "POST /admin/events/{event_id}/high-value-verify": ADMIN_WRITE,
+    "POST /admin/event-sponsors/{event_id}/review": ADMIN_WRITE,
     "POST /admin/event-advance-debts/repayments": PAYMENT_WRITE,
     # 2026-11 governance: scoped operator tools and admin account lifecycle.
     "PATCH /admin/services/{service_id}/status": ADMIN_WRITE,
@@ -535,8 +545,11 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /vendor/intake/sessions/{session_id}/submit": SENSITIVE_WRITE,
     "POST /vendor/listings": STANDARD_WRITE,
     # Service packages (docs/plan/service-packages.md).
-    "PUT /vendor/services/{service_id}/packages/{tier}": STANDARD_WRITE,
-    "POST /vendor/services/{service_id}/packages/{tier}/archive": STANDARD_WRITE,
+    "POST /vendor/services/{service_id}/packages": STANDARD_WRITE,
+    "PUT /vendor/services/{service_id}/packages/{package_id}": STANDARD_WRITE,
+    "DELETE /vendor/services/{service_id}/packages/{package_id}": STANDARD_WRITE,
+    "POST /vendor/services/{service_id}/packages/reorder": STANDARD_WRITE,
+    "POST /vendor/services/{service_id}/packages/{package_id}/archive": STANDARD_WRITE,
     "PATCH /vendors/{vendor_id}/status": ADMIN_WRITE,
     "POST /vendor/listings/{listing_id}/images": STANDARD_WRITE,
     "POST /vendor/listings/{listing_id}/pause": STANDARD_WRITE,
