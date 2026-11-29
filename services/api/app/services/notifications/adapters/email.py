@@ -619,6 +619,14 @@ class ResendEmailAdapter:
                 message="missing email recipient",
             )
 
+        if message.template and message.template not in EMAIL_TEMPLATES:
+            # Never render an unknown template as a payment receipt to a real person.
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message=f"no email template for {message.template}",
+            )
+
         locale = str(message.payload.get("locale") or "en")
         subject, html_body, subject_key, body_key = render_email_html(
             message.template,

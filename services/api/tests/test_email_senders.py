@@ -117,3 +117,31 @@ def test_vendor_weekly_digest_email_renders_real_digest_not_a_receipt() -> None:
     assert "12 orders" in subject and "K3480.00" in subject
     assert "Kabwe &lt;Phones&gt;" in body
     assert "K2900.00" in body and "receipt" not in body.lower()
+
+
+@pytest.mark.asyncio
+async def test_unknown_email_template_fails_permanently_instead_of_sending_a_receipt() -> None:
+    import httpx
+    from app.services.notifications.adapters.base import FailureKind, OutboxMessage
+    from app.services.notifications.adapters.email import ResendEmailAdapter
+
+    calls: list[int] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, json={"id": "x"})
+
+    adapter = ResendEmailAdapter(
+        api_key="re_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    result = await adapter.send(
+        OutboxMessage(
+            id="m1",
+            dedupe_key="abandoned_cart:c1:email",
+            channel="email",
+            template="abandoned_cart_recovery",
+            payload={"email": "a@example.com"},
+        )
+    )
+    assert result.success is False and result.failure_kind is FailureKind.PERMANENT
+    assert calls == []
