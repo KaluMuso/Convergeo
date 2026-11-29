@@ -876,6 +876,30 @@ try {
       browserDiagnostic.externalRequests = externalRequests;
       routeFailure = true;
       if (!browserDiagnostic.routeFailureObserved) {
+        // Bounded detail for the first failing request only: method, path (no
+        // query string), error class and a short message. Diagnostic output only.
+        try {
+          const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+          const method = String(request.method()).toUpperCase();
+          const errorName = error instanceof Error ? error.name : "";
+          const detail = {
+            stage: routeStage,
+            method: methods.includes(method) ? method : "OTHER",
+            resource_type: String(request.resourceType())
+              .replace(/[^a-z]/g, "")
+              .slice(0, 20),
+            origin_kind: url.origin === origin ? "web" : url.origin === api ? "api" : "other",
+            path: url.pathname.replace(/[^\x20-\x7e]/g, "?").slice(0, 120),
+            navigation:
+              typeof request.isNavigationRequest === "function" && request.isNavigationRequest(),
+            error_name: /^[A-Za-z]{1,40}$/.test(errorName) ? errorName : "other",
+            error_message: String(error instanceof Error ? error.message : error)
+              .replace(/\?[^\s"')]*/g, "?")
+              .replace(/[^\x20-\x7e]/g, " ")
+              .slice(0, 160),
+          };
+          console.log(`cart-drill-route-failure-detail: ${JSON.stringify(detail)}`);
+        } catch {}
         if (
           routeStage === "native_commit_check" &&
           [
