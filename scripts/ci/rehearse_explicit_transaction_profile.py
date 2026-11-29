@@ -157,6 +157,8 @@ REVIEWED_SUFFIX = (
     "20261128120000_vendor_delivery_terms_audit.sql",
     # Admin category icon / banner / banner copy (additive table, documented down).
     "20261128190000_category_presentations.sql",
+    # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
+    "20261129110000_scrub_pickup_pin_outbox.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -751,9 +753,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 209 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 210 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 209 source migrations",
+            "disposable copy does not match 210 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -839,7 +841,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 209 migrations",
+                        "error: disposable failure cleanup could not restore 210 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1209,7 +1211,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 209 migrations"
+                    "normal full replay did not restore 210 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")
