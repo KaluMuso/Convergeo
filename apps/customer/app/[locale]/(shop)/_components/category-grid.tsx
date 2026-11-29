@@ -84,7 +84,7 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
 
   return (
     <section aria-labelledby="home-categories-heading" className="motion-rise flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="v-fab-clear flex items-baseline justify-between gap-3">
         <h2
           id="home-categories-heading"
           className="font-display text-h3 font-bold text-display-ink"
@@ -106,7 +106,11 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
       >
         {categories.map((category, index) => {
           const fill = pastelForIndex(index);
-          const imagePublicId = imageMap.get(category.slug) ?? defaultCategoryImage(category.slug);
+          // Campaign art (merch payload) > admin-set icon > built-in photography.
+          const imagePublicId =
+            imageMap.get(category.slug) ??
+            category.icon_public_id ??
+            defaultCategoryImage(category.slug);
 
           return (
             <li key={category.id} className="w-20 shrink-0 snap-start md:w-auto">

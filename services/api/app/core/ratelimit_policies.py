@@ -184,9 +184,14 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /account/profile": STANDARD_WRITE,
     "PATCH /cart/items/{listing_id}": CART_WRITE,
     "PATCH /config/categories/{category_id}": ADMIN_WRITE,
+    # Admin category icon / banner / banner copy (20261128190000).
+    "PUT /config/categories/{category_id}/presentation": ADMIN_WRITE,
+    "DELETE /config/categories/{category_id}/presentation": ADMIN_WRITE,
+    "POST /config/category-media/sign": ADMIN_WRITE,
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,
     "PATCH /config/flags/{flag}": ADMIN_WRITE,
+    "PUT /config/busy-mode": ADMIN_WRITE,
     # Courier dispatch v1 (admin_dispatch.py). The handover-code endpoint is
     # SENSITIVE (brute-force surface) and additionally enforces a tighter
     # per-admin ceiling in-router plus a per-dispatch lockout in the service.
@@ -224,6 +229,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /vendor/listings/{listing_id}/images/reorder": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/stock": STANDARD_WRITE,
     "PATCH /vendor/profile": STANDARD_WRITE,
+    # Shop-wide free-delivery terms (money-adjacent). Enforced in-router
+    # (vendor_delivery._limit), keyed by user.
+    "PATCH /vendor/delivery-terms": SENSITIVE_WRITE,
     "PATCH /vendor/services/{service_id}": STANDARD_WRITE,
     "POST /account/addresses": STANDARD_WRITE,
     "POST /account/delete": SENSITIVE_WRITE,
