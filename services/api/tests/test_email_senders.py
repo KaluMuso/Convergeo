@@ -17,16 +17,16 @@ from app.services.notifications.adapters.email import (
 )
 
 EXPECTED = {
-    "order_confirmed": ("Vergeo5 Orders <orders@mail.vergeo5.com>", "[Vergeo5 Order] "),
-    "vendor_new_order": ("Vergeo5 Orders <orders@mail.vergeo5.com>", "[Vergeo5 Order] "),
-    "ticket_issued": ("Vergeo5 Orders <orders@mail.vergeo5.com>", "[Vergeo5 Order] "),
-    "payment_receipt": ("Vergeo5 Payments <payments@mail.vergeo5.com>", "[Vergeo5 Payment] "),
-    "payment_failed": ("Vergeo5 Payments <payments@mail.vergeo5.com>", "[Vergeo5 Payment] "),
-    "payout_sent": ("Vergeo5 Payments <payments@mail.vergeo5.com>", "[Vergeo5 Payment] "),
-    "payout_failed": ("Vergeo5 Payments <payments@mail.vergeo5.com>", "[Vergeo5 Payment] "),
-    "kyc_approved": ("Vergeo5 Vendors <vendors@mail.vergeo5.com>", "[Vergeo5 Vendor] "),
-    "kyc_rejected": ("Vergeo5 Vendors <vendors@mail.vergeo5.com>", "[Vergeo5 Vendor] "),
-    "business_verified": ("Vergeo5 Vendors <vendors@mail.vergeo5.com>", "[Vergeo5 Vendor] "),
+    "order_confirmed": ("Vergeo5 Orders <orders@vergeo5.com>", "[Vergeo5 Order] "),
+    "vendor_new_order": ("Vergeo5 Orders <orders@vergeo5.com>", "[Vergeo5 Order] "),
+    "ticket_issued": ("Vergeo5 Orders <orders@vergeo5.com>", "[Vergeo5 Order] "),
+    "payment_receipt": ("Vergeo5 Payments <payments@vergeo5.com>", "[Vergeo5 Payment] "),
+    "payment_failed": ("Vergeo5 Payments <payments@vergeo5.com>", "[Vergeo5 Payment] "),
+    "payout_sent": ("Vergeo5 Payments <payments@vergeo5.com>", "[Vergeo5 Payment] "),
+    "payout_failed": ("Vergeo5 Payments <payments@vergeo5.com>", "[Vergeo5 Payment] "),
+    "kyc_approved": ("Vergeo5 Vendors <vendors@vergeo5.com>", "[Vergeo5 Vendor] "),
+    "kyc_rejected": ("Vergeo5 Vendors <vendors@vergeo5.com>", "[Vergeo5 Vendor] "),
+    "business_verified": ("Vergeo5 Vendors <vendors@vergeo5.com>", "[Vergeo5 Vendor] "),
 }
 
 
@@ -79,13 +79,13 @@ async def test_resend_payload_uses_stream_sender_and_support_reply_to(
 
 def test_from_env_reads_domain_and_reply_to(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
-    monkeypatch.setenv("RESEND_SENDER_DOMAIN", "vergeo5.com")
+    monkeypatch.setenv("RESEND_SENDER_DOMAIN", "mail.vergeo5.com")
     monkeypatch.setenv("RESEND_REPLY_TO", "help@vergeo5.com")
     adapter = ResendEmailAdapter.from_env()
-    assert adapter.sender_domain == "vergeo5.com"
+    assert adapter.sender_domain == "mail.vergeo5.com"
     assert adapter.reply_to == "help@vergeo5.com"
     assert email_stream_for("payout_sent").sender(adapter.sender_domain) == (
-        "Vergeo5 Payments <payments@vergeo5.com>"
+        "Vergeo5 Payments <payments@mail.vergeo5.com>"
     )
 
 
@@ -94,5 +94,5 @@ def test_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESEND_SENDER_DOMAIN", "")
     monkeypatch.delenv("RESEND_REPLY_TO", raising=False)
     adapter = ResendEmailAdapter.from_env()
-    assert adapter.sender_domain == "mail.vergeo5.com"
+    assert adapter.sender_domain == "vergeo5.com"
     assert adapter.reply_to == "support@vergeo5.com"

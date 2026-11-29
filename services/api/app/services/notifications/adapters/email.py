@@ -23,7 +23,10 @@ RESEND_API_KEY_ENV = "RESEND_API_KEY"
 RESEND_SENDER_DOMAIN_ENV = "RESEND_SENDER_DOMAIN"
 RESEND_REPLY_TO_ENV = "RESEND_REPLY_TO"
 RESEND_API_URL = "https://api.resend.com/emails"
-DEFAULT_SENDER_DOMAIN = "mail.vergeo5.com"
+# vergeo5.com is already verified in Resend. Switch to mail.vergeo5.com by setting
+# RESEND_SENDER_DOMAIN=mail.vergeo5.com once that subdomain shows Verified in Resend;
+# an unverified sender domain makes every send fail with 403.
+DEFAULT_SENDER_DOMAIN = "vergeo5.com"
 DEFAULT_REPLY_TO = "support@vergeo5.com"
 
 
@@ -566,7 +569,6 @@ class ResendEmailAdapter:
         api_key = os.environ.get(RESEND_API_KEY_ENV, "").strip()
         if not api_key:
             raise ValueError(f"{RESEND_API_KEY_ENV} is required")
-        # The sender domain must be verified in Resend. Rollback: RESEND_SENDER_DOMAIN=vergeo5.com.
         sender_domain = (
             os.environ.get(RESEND_SENDER_DOMAIN_ENV, "").strip() or DEFAULT_SENDER_DOMAIN
         )
