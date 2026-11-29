@@ -161,6 +161,8 @@ FORWARD = [
     "20261128120000_vendor_delivery_terms_audit.sql",
     # Admin category icon / banner / banner copy (additive table, documented down).
     "20261128190000_category_presentations.sql",
+    # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
+    "20261129090000_vendor_devices_barcode.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

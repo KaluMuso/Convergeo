@@ -1,9 +1,7 @@
 -- Vendor mobile app support: push device tokens + per-vendor barcodes.
 --
--- UNNUMBERED on purpose: it must be renamed to <timestamp>_vendor_devices_barcode.sql and
--- registered in every migration inventory only AFTER the migration chain (#973 to #996)
--- has landed. Until then it lives in supabase/pending/ so replay, typegen and the
--- migration count are untouched.
+-- Numbered 20261129090000 for the 29 Nov 2026 production db push (ships with
+-- 20261129100000_vendor_price_change_batches).
 --
 --   public.device_tokens       Expo push tokens, one row per physical device token.
 --   public.vendor_listings.barcode   optional retail barcode, unique per vendor.

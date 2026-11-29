@@ -448,7 +448,7 @@ def test_migration_never_grants_the_token_column_to_clients() -> None:
         pathlib.Path(__file__)
         .resolve()
         .parents[3]
-        .joinpath("supabase/pending/UNNUMBERED_vendor_devices_barcode.sql")
+        .joinpath("supabase/migrations/20261129090000_vendor_devices_barcode.sql")
         .read_text()
     )
     assert not re.search(

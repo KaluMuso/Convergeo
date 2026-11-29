@@ -177,6 +177,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261128120000",
     # Admin category presentation (additive, documented down).
     "20261128190000",
+    # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
+    "20261129090000",
 }
 
 
