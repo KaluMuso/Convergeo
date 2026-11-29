@@ -92,7 +92,8 @@ async def analytics_ingest_stats() -> dict[str, Any]:
     dependencies=[Depends(require_internal_analytics_token)],
 )
 async def analytics_v2_retention_tick() -> dict[str, Any]:
-    """analytics_v2 retention (1A-07): no-op unless ``analytics_v2_rollups`` is ON.
+    """analytics_v2 retention (1A-07): no-op unless ``analytics_v2_collect`` or
+    ``analytics_v2_rollups`` is ON.
 
     Deletes raw v2 events past 30 days, purges stale listing-view dedup keys (2 days)
     collapses raw search terms past 30 days to their normalized form and deletes
@@ -100,7 +101,12 @@ async def analytics_v2_retention_tick() -> dict[str, Any]:
     ``complete=false`` means the next tick continues. Also applies the OD-10
     ``analytics_search_daily`` retention (below-k terms 30 days, met-k 13 months).
     """
-    if not await analytics_flags.flag_enabled_async(analytics_flags.ROLLUPS_FLAG):
+    # Purge runs when raw v2 events are being collected OR rollups are on: collecting
+    # without purging would keep person-linked raw events past the 30-day DPA window.
+    if not (
+        await analytics_flags.flag_enabled_async(analytics_flags.ROLLUPS_FLAG)
+        or await analytics_flags.flag_enabled_async(analytics_flags.COLLECT_FLAG)
+    ):
         return {"skipped": "flag_off"}
     result = await to_thread.run_sync(sweep_v2_retention)
     links_purged, links_complete = await to_thread.run_sync(purge_expired_links)
