@@ -207,3 +207,18 @@ def test_retention_tick_purges_links_only_when_rollups_flag_on(
     on = client.post("/internal/analytics/v2-retention-tick", headers=token)
     assert on.json()["session_links_purged"] == 4
     assert on.json()["complete"] is True
+
+
+def test_retention_tick_purges_when_only_collect_flag_on(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DPA: collecting raw v2 events without rollups must still purge them at 30 days."""
+    token = {"X-Internal-Token": "dev-internal-analytics"}
+    sweep = MagicMock(return_value=V2RetentionResult(5, 7, 1, complete=True))
+    monkeypatch.setattr(internal_mod, "sweep_v2_retention", sweep)
+    monkeypatch.setattr(internal_mod, "purge_expired_links", MagicMock(return_value=(0, True)))
+    analytics_flags.override_for_tests(analytics_flags.ROLLUPS_FLAG, False)
+    analytics_flags.override_for_tests(analytics_flags.COLLECT_FLAG, True)
+    on = client.post("/internal/analytics/v2-retention-tick", headers=token)
+    assert on.json()["event_log_deleted"] == 5
+    sweep.assert_called_once()

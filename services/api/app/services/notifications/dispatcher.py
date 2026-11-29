@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
 )
+from app.services.notifications.adapters.whatsapp import whatsapp_configured
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
     is_pending_dispatch,
@@ -102,6 +103,12 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "points_earned": TemplateClass.MARKETING,
     "vendor_weekly_digest": TemplateClass.MARKETING,
 }
+
+
+#: WhatsApp-first marketing digests that have an email template but no SMS body. While
+#: WhatsApp credentials are not configured they go straight to email (no SMS leg, no
+#: guaranteed-to-fail WhatsApp attempt). The in-app notification is enqueued separately.
+EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset({"vendor_weekly_digest"})
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -468,6 +475,20 @@ class NotificationDispatcher:
                 payload=payload_dict,
             )
             return "skipped"
+
+        if (
+            channel == "whatsapp"
+            and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
+            and not whatsapp_configured()
+        ):
+            if not channel_enabled("email", notif_prefs):
+                self.mark_suppressed(
+                    row_id,
+                    reason="whatsapp_unavailable_email_opt_out",
+                    payload=payload_dict,
+                )
+                return "skipped"
+            channel = "email"
 
         adapter = self._adapters.get(channel)
         if adapter is None:
