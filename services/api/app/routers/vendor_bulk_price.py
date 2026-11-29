@@ -9,6 +9,8 @@ original result.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from typing import Annotated, Any, Literal
 
@@ -36,6 +38,7 @@ router = APIRouter(
 )
 
 AdjustmentKind = Literal["delta_ngwee", "percent_bps"]
+_ID_CHUNK = 50  # keeps the PostgREST ?id=in.(...) URL short
 _MAX_DELTA_NGWEE = 100_000_000
 _MIN_PERCENT_BPS = -9_999
 _MAX_PERCENT_BPS = 100_000
@@ -45,6 +48,7 @@ _RPC_ERRORS: dict[str, tuple[str, int]] = {
     "BP002": ("bulk_price_listing_not_found", 422),
     "BP003": ("bulk_price_operation_reused", 409),
     "BP004": ("bulk_price_invalid_items", 422),
+    "BP005": ("bulk_price_guard_failed", 422),
 }
 
 
@@ -110,6 +114,19 @@ def _load_listings(
 ) -> dict[str, dict[str, Any]]:
     # Scoped to the caller's vendor in the query itself: another vendor's listing never even
     # loads, and is reported exactly like a missing one.
+    found: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(listing_ids), _ID_CHUNK):
+        found.update(
+            _load_listing_chunk(service_client, vendor_id, listing_ids[start : start + _ID_CHUNK])
+        )
+    return found
+
+
+def _load_listing_chunk(
+    service_client: ServiceRoleClient,
+    vendor_id: str,
+    listing_ids: list[str],
+) -> dict[str, dict[str, Any]]:
     response = (
         service_client.client.table("vendor_listings")
         .select(
@@ -154,6 +171,20 @@ def _compute_rows(
     )
 
 
+def request_hash(body: BulkPriceRequest) -> str:
+    """Fingerprint of what the vendor asked for: sorted unique listing ids, kind and value."""
+    canonical = json.dumps(
+        {
+            "listing_ids": sorted({lid.lower() for lid in body.listing_ids}),
+            "adjustment_kind": body.adjustment_kind,
+            "adjustment_value": body.adjustment_value,
+        },
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 def _lines_from_rpc(data: dict[str, Any]) -> list[BulkPriceLine]:
     return [
         BulkPriceLine(
@@ -189,7 +220,7 @@ def _existing_batch(
 ) -> dict[str, Any] | None:
     rows = _rows(
         service_client.client.table("vendor_price_change_batches")
-        .select("id, adjustment_kind, adjustment_value, listing_count, applied_count")
+        .select("id, request_hash, applied_count")
         .eq("vendor_id", vendor_id)
         .eq("operation_id", operation_id)
         .execute()
@@ -202,11 +233,7 @@ def _replay_response(
     batch: dict[str, Any],
     body: BulkPriceApplyRequest,
 ) -> BulkPriceApplyResponse:
-    if (
-        batch["adjustment_kind"] != body.adjustment_kind
-        or int(batch["adjustment_value"]) != body.adjustment_value
-        or int(batch["listing_count"]) != len(set(body.listing_ids))
-    ):
+    if batch["request_hash"] != request_hash(body):
         raise AppError(
             code="bulk_price_operation_reused",
             message="operation_id was already used for a different request",
@@ -281,6 +308,7 @@ async def apply_bulk_price(
             },
         )
 
+    # Sorted so overlapping batches take row locks in one global order (no deadlocks).
     items = [
         {
             "listing_id": row.listing_id,
@@ -289,7 +317,7 @@ async def apply_bulk_price(
             "new_price_ngwee": row.new_price_ngwee,
             "warnings": row.warnings,
         }
-        for row in rows
+        for row in sorted(rows, key=lambda row: row.listing_id)
     ]
     try:
         response = service_client.client.rpc(
@@ -300,6 +328,7 @@ async def apply_bulk_price(
                 "p_operation_id": body.operation_id,
                 "p_adjustment_kind": body.adjustment_kind,
                 "p_adjustment_value": body.adjustment_value,
+                "p_request_hash": request_hash(body),
                 "p_items": items,
             },
         ).execute()

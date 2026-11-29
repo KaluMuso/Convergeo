@@ -67,6 +67,7 @@ class Query:
         return self
 
     def in_(self, col: str, vals: list[Any]) -> Query:
+        self.fake.in_sizes.append(len(vals))
         self.filters.append(("in", col, vals))
         return self
 
@@ -134,6 +135,8 @@ class FakeClient:
         }
         self.direct_writes: list[tuple[str, str]] = []
         self.rpc_calls: list[dict[str, Any]] = []
+        self.lock_order: list[str] = []
+        self.in_sizes: list[int] = []
         self.fail_rpc_on_row: int | None = None
         self.rpc_error_code: str = "BP001"
 
@@ -181,11 +184,7 @@ class FakeClient:
             None,
         )
         if found is not None:
-            if (
-                found["adjustment_kind"] != p["p_adjustment_kind"]
-                or found["adjustment_value"] != p["p_adjustment_value"]
-                or found["listing_count"] != len(p["p_items"])
-            ):
+            if found["request_hash"] != p["p_request_hash"]:
                 raise RpcError("BP003")
             return self._result(found, items, replay=True)
         snapshot = copy.deepcopy(self.tables)  # one "transaction"
@@ -195,13 +194,15 @@ class FakeClient:
                 "vendor_id": p["p_vendor_id"],
                 "actor_user_id": p["p_actor_user_id"],
                 "operation_id": p["p_operation_id"],
+                "request_hash": p["p_request_hash"],
                 "adjustment_kind": p["p_adjustment_kind"],
                 "adjustment_value": p["p_adjustment_value"],
                 "listing_count": len(p["p_items"]),
                 "applied_count": 0,
             }
             batches.append(batch)
-            for index, item in enumerate(p["p_items"]):
+            for index, item in enumerate(sorted(p["p_items"], key=lambda i: i["listing_id"])):
+                self.lock_order.append(item["listing_id"])
                 row = next(
                     (
                         r
@@ -212,6 +213,16 @@ class FakeClient:
                 )
                 if row is None:
                     raise RpcError("BP002")
+                if (
+                    row["status"] not in ("draft", "active", "paused")
+                    or row.get("price_tiers")
+                    or row.get("pricing_mode", "fixed") != "fixed"
+                    or (
+                        row.get("compare_at_ngwee") is not None
+                        and row["compare_at_ngwee"] <= item["new_price_ngwee"]
+                    )
+                ):
+                    raise RpcError("BP005")
                 if row["price_ngwee"] != item["old_price_ngwee"] or self.fail_rpc_on_row == index:
                     raise RpcError(self.rpc_error_code)
                 row["price_ngwee"] = item["new_price_ngwee"]
@@ -568,3 +579,65 @@ def test_bad_inputs_are_rejected_before_any_write(
 ) -> None:
     assert vendor_a.post(APPLY, headers=H, json=payload).status_code in (400, 422)
     assert fake.rpc_calls == []
+
+
+# ------------------------------------------------------- review fixes (a), (b), (c), (d)
+def test_same_operation_id_with_a_different_listing_set_is_not_a_replay(
+    vendor_a: TestClient, fake: FakeClient
+) -> None:
+    # Same kind, value and listing count as the first call, but another set of listings.
+    assert vendor_a.post(APPLY, headers=H, json=_body([L1, L2])).status_code == 200
+    r = vendor_a.post(APPLY, headers=H, json=_body([L1, L_CMP], value=500))
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "bulk_price_operation_reused"
+    assert fake.price(L_CMP) == 5_000  # untouched
+
+
+def test_listing_order_and_duplicates_do_not_change_the_request_fingerprint(
+    vendor_a: TestClient, fake: FakeClient
+) -> None:
+    first = vendor_a.post(APPLY, headers=H, json=_body([L1, L2])).json()
+    again = vendor_a.post(APPLY, headers=H, json=_body([L2, L1, L2]))
+    assert again.status_code == 200
+    assert again.json()["idempotent_replay"] is True
+    assert again.json()["batch_id"] == first["batch_id"]
+
+
+def test_guards_are_rechecked_inside_the_transaction(
+    vendor_a: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = vendor_bulk_price._compute_rows
+
+    def racing(*args: Any, **kwargs: Any) -> Any:
+        rows = real(*args, **kwargs)
+        for listing in fake.tables["vendor_listings"]:  # changes after the API read it
+            if listing["id"] == L2:
+                listing["status"] = "removed"
+            if listing["id"] == L1:
+                listing["price_tiers"] = [{"min_qty": 5, "price_ngwee": 100}]
+        return rows
+
+    monkeypatch.setattr(vendor_bulk_price, "_compute_rows", racing)
+    r = vendor_a.post(APPLY, headers=H, json=_body([L1, L2]))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "bulk_price_guard_failed"
+    assert fake.price(L1) == 10_000 and fake.price(L2) == 20_000
+    assert fake.tables["vendor_price_change_batches"] == []
+
+
+def test_rows_are_sent_and_locked_in_listing_id_order(
+    vendor_a: TestClient, fake: FakeClient
+) -> None:
+    assert vendor_a.post(APPLY, headers=H, json=_body([L2, L1])).status_code == 200
+    sent = [item["listing_id"] for item in fake.rpc_calls[0]["p_items"]]
+    assert sent == sorted(sent)
+    assert fake.lock_order == sorted(fake.lock_order)
+
+
+def test_two_hundred_ids_are_looked_up_in_small_chunks(
+    vendor_a: TestClient, fake: FakeClient
+) -> None:
+    ids = [str(uuid4()) for _ in range(199)] + [L1]
+    r = vendor_a.post(PREVIEW, headers=H, json=_body(ids, op=None))
+    assert r.status_code == 200 and len(r.json()["lines"]) == 200
+    assert fake.in_sizes and max(fake.in_sizes) <= 50
+    assert sum(fake.in_sizes) == 200

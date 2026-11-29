@@ -629,7 +629,7 @@
     "20261128120000_vendor_delivery_terms_audit.sql": "0fcafbe4401ff67943c480a46b17236800e4356ff1a854f7bc8ecb08e87bb341",
     "20261128190000_category_presentations.sql": "cdbcdb237cc762e3a2a6c08bbe2c13ec0acc3073099998537dc320fb9a69d95a",
     "20261129090000_vendor_devices_barcode.sql": "91c7e8a10c884c2a24f3fc747a58161913c7d0d7c9c56e33d3d725f13bfe0fce",
-    "20261129100000_vendor_price_change_batches.sql": "474aa5f4e8c88d4993d023b9cfeb37c3d06db84840d63aff44947dcbbbeaf88f"
+    "20261129100000_vendor_price_change_batches.sql": "2d69bfd333438135361916621ed9cc08aaf0f899fdf3091d3f6edd8171916f3d"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
