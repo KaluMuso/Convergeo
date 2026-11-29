@@ -710,3 +710,78 @@ async def test_explicit_recipient_id_wins_over_owner_user_id(
 
     assert stats.sent == 1
     assert noop.sent[0].payload["email"] == "buyer@example.com"
+
+
+def _seed_digest_row(store: InMemoryOutboxStore) -> None:
+    store.user_emails["owner-1"] = "vendor@example.com"
+    store.profiles["owner-1"] = {
+        "id": "owner-1",
+        "phone": "+260970000001",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    row = enqueue_outbox_row(
+        store,
+        event_type="vendor_weekly_digest",
+        entity_id="vendor-1-2026-W48",
+        channel="whatsapp",
+        template="vendor_weekly_digest",
+        payload={"recipient_id": "owner-1", "shop_name": "Kabwe Phones", "orders": 2},
+    )
+    assert row is not None
+
+
+@pytest.mark.asyncio
+async def test_vendor_digest_goes_to_email_when_whatsapp_not_configured(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("WHATSAPP_TOKEN", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"):
+        monkeypatch.delenv(name, raising=False)
+    _seed_digest_row(store)
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 11, 30, 6, 0, tzinfo=UTC))
+
+    assert (stats.sent, stats.failed, stats.retried) == (1, 0, 0)
+    assert [m.channel for m in noop.sent] == ["email"]
+    assert noop.sent[0].payload["email"] == "vendor@example.com"
+    assert not any(r["channel"] == "sms" for r in store.outbox.values())
+
+
+@pytest.mark.asyncio
+async def test_vendor_digest_stays_on_whatsapp_when_configured(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    _seed_digest_row(store)
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 11, 30, 6, 0, tzinfo=UTC))
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["whatsapp"]
+
+
+@pytest.mark.asyncio
+async def test_vendor_digest_suppressed_when_email_opted_out_and_whatsapp_off(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("WHATSAPP_TOKEN", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"):
+        monkeypatch.delenv(name, raising=False)
+    _seed_digest_row(store)
+    store.profiles["owner-1"]["notif_prefs"] = {"email": False, "sms": False}
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 11, 30, 6, 0, tzinfo=UTC))
+
+    assert (stats.sent, stats.failed) == (0, 0)
+    assert noop.sent == []
+    row = next(iter(store.outbox.values()))
+    assert row["payload"]["suppression_reason"] == "whatsapp_unavailable_email_opt_out"

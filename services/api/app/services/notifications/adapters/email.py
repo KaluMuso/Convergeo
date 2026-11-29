@@ -338,6 +338,23 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             ),
         },
     },
+    "vendor_weekly_digest": {
+        "en": {
+            "subject_key": "notifications.email.vendor_weekly_digest.subject",
+            "subject": "Your Vergeo5 week: {digest_orders} orders, K{digest_sales} in sales",
+            "body_key": "notifications.email.vendor_weekly_digest.body",
+            "body": (
+                "<p>Your week on Vergeo5, {shop_name}:</p>"
+                "<p><strong>Orders:</strong> {digest_orders}<br>"
+                "<strong>Sales:</strong> K{digest_sales}<br>"
+                "<strong>Top item:</strong> {digest_top_item}<br>"
+                "<strong>New followers:</strong> {digest_followers}<br>"
+                "<strong>Actions waiting for you:</strong> {digest_pending}<br>"
+                "<strong>Next payout:</strong> {digest_payout}</p>"
+                "<p>Open the vendor app for the full picture.</p>"
+            ),
+        },
+    },
     "payout_sent": {
         "en": {
             "subject_key": "notifications.email.payout_sent.subject",
@@ -396,6 +413,8 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
     "ticket_issued": ORDERS_STREAM,
     "dispute_opened": ORDERS_STREAM,
     "dispute_resolved": ORDERS_STREAM,
+    # Weekly seller digest (WhatsApp-first; email when WhatsApp is not configured).
+    "vendor_weekly_digest": VENDORS_STREAM,
 }
 
 
@@ -482,6 +501,22 @@ def render_email_html(
             html.escape(line) for line in str(payload.get("dispatch_message") or "").splitlines()
         ),
     }
+    next_payout = payload.get("next_payout_ngwee")
+    vars_map.update(
+        {
+            "shop_name": html.escape(str(payload.get("shop_name") or "your shop")),
+            "digest_orders": html.escape(str(payload.get("orders") or 0)),
+            "digest_sales": html.escape(_ngwee_field(payload, "sales_ngwee")),
+            "digest_top_item": html.escape(str(payload.get("top_item") or "-")),
+            "digest_followers": html.escape(str(payload.get("new_followers") or 0)),
+            "digest_pending": html.escape(str(payload.get("pending_actions") or 0)),
+            "digest_payout": (
+                f"K{html.escape(_ngwee_field(payload, 'next_payout_ngwee'))}"
+                if isinstance(next_payout, int)
+                else "-"
+            ),
+        }
+    )
     stream = email_stream_for(template_name)
     subject = f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}"
     body = strings["body"].format(**vars_map)

@@ -96,3 +96,24 @@ def test_from_env_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     adapter = ResendEmailAdapter.from_env()
     assert adapter.sender_domain == "vergeo5.com"
     assert adapter.reply_to == "support@vergeo5.com"
+
+
+def test_vendor_weekly_digest_email_renders_real_digest_not_a_receipt() -> None:
+    from app.services.notifications.adapters.email import render_email_html
+
+    subject, body, _, _ = render_email_html(
+        "vendor_weekly_digest",
+        payload={
+            "shop_name": "Kabwe <Phones>",
+            "orders": 12,
+            "sales_ngwee": 348000,
+            "top_item": "Samsung A15 case",
+            "new_followers": 4,
+            "pending_actions": 1,
+            "next_payout_ngwee": 290000,
+        },
+    )
+    assert subject.startswith("[Vergeo5 Vendor] ")
+    assert "12 orders" in subject and "K3480.00" in subject
+    assert "Kabwe &lt;Phones&gt;" in body
+    assert "K2900.00" in body and "receipt" not in body.lower()
