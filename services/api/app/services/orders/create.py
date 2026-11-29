@@ -209,8 +209,10 @@ _CLASS_E_CAPACITY_ERROR_RE = re.compile(
 _OFFER_EXPIRED_MARKER = "FIXA_OFFER_EXPIRED"
 _OFFER_GIFT_MARKER = "FIXA_OFFER_GIFT_UNAVAILABLE"
 _OFFER_LIMIT_MARKER = "FIXA_OFFER_LIMIT_REACHED"
+_OFFER_SERVICE_UNAVAILABLE_MARKER = "FIXA_OFFER_SERVICE_UNAVAILABLE"
+_OFFER_SERVICE_USED_MARKER = "FIXA_OFFER_SERVICE_USED"
 _OFFER_ERROR_RE = re.compile(
-    r"FIXA_OFFER_(?P<kind>EXPIRED|GIFT_UNAVAILABLE|LIMIT_REACHED):"
+    r"FIXA_OFFER_(?P<kind>EXPIRED|GIFT_UNAVAILABLE|LIMIT_REACHED|SERVICE_UNAVAILABLE|SERVICE_USED):"
     r"(?P<offer_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
     re.IGNORECASE,
 )
@@ -278,6 +280,7 @@ BEGIN
     JOIN public.orders ord ON ord.id = oi.order_id
     LEFT JOIN public.checkout_groups cg ON cg.id = ord.checkout_group_id
     WHERE oi.offer_id = {offer_sql}
+      AND oi.item_kind <> 'service_deposit'
       AND ord.customer_id = {customer_sql}
       AND ord.status <> 'cancelled'
       AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned');
@@ -287,6 +290,62 @@ BEGIN
   END IF;
 END
 $offer$;
+"""
+        )
+    return statements
+
+
+def _service_booking_ids(
+    lines: Iterable[CartLineInput], ticket_lines: Iterable[Any] = ()
+) -> list[str]:
+    """Open service bookings (order item ids) that the priced lines consumed."""
+    found: set[str] = set()
+    for line in [*lines, *ticket_lines]:
+        snapshot = getattr(line, "offer_snapshot", None)
+        linked = snapshot.get("service_order_item_id") if isinstance(snapshot, dict) else None
+        if isinstance(linked, str) and linked:
+            found.add(linked)
+    return sorted(found)
+
+
+def _consume_service_bookings_sql(service_item_ids: Iterable[str], customer_sql: str) -> list[str]:
+    """Abort unless each consumed service booking is still open and not yet used.
+
+    Runs right after the offer row locks, so two simultaneous placements of the
+    same booking serialise on the offer and the second sees the first's lines.
+    """
+    statements: list[str] = []
+    for item_id in sorted(set(service_item_ids)):
+        item_sql = sql_uuid(item_id, "service_order_item_id")
+        statements.append(
+            f"""
+DO $svc$
+BEGIN
+  PERFORM 1
+  FROM public.order_items oi
+  JOIN public.orders ord ON ord.id = oi.order_id
+  LEFT JOIN public.checkout_groups cg ON cg.id = ord.checkout_group_id
+  WHERE oi.id = {item_sql}
+    AND oi.item_kind = 'service_deposit'
+    AND ord.customer_id = {customer_sql}
+    AND ord.status <> 'cancelled'
+    AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION '{_OFFER_SERVICE_UNAVAILABLE_MARKER}:%', {sql_literal(item_id)};
+  END IF;
+  PERFORM 1
+  FROM public.order_items oi
+  JOIN public.orders ord ON ord.id = oi.order_id
+  LEFT JOIN public.checkout_groups cg ON cg.id = ord.checkout_group_id
+  WHERE oi.offer_snapshot ->> 'service_order_item_id' = {sql_literal(item_id)}
+    AND oi.item_kind <> 'service_deposit'
+    AND ord.status <> 'cancelled'
+    AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned');
+  IF FOUND THEN
+    RAISE EXCEPTION '{_OFFER_SERVICE_USED_MARKER}:%', {sql_literal(item_id)};
+  END IF;
+END
+$svc$;
 """
         )
     return statements
@@ -1413,6 +1472,14 @@ def create_orders_atomic(
             customer_sql,
         )
     )
+    statements.extend(
+        _consume_service_bookings_sql(
+            _service_booking_ids(
+                cart_lines, ticket_order.lines if ticket_order is not None else []
+            ),
+            customer_sql,
+        )
+    )
     for order, vendor_lines in planned_orders:
         order_sql = sql_uuid(order.order_id, "order_id")
         vendor_sql = sql_uuid(order.vendor_id, "vendor_id")
@@ -1616,6 +1683,14 @@ WHERE id = {session_sql};
                 "LIMIT_REACHED": (
                     "offers.limit_reached",
                     "You have already used this offer the maximum number of times",
+                ),
+                "SERVICE_UNAVAILABLE": (
+                    "offers.service_booking_unavailable",
+                    "The service booking for a bundle in your cart is no longer open",
+                ),
+                "SERVICE_USED": (
+                    "offers.service_booking_used",
+                    "The service booking for a bundle in your cart was already used",
                 ),
             }.get(kind, ("offers.expired", "An offer in your cart is no longer available"))
             raise AppError(

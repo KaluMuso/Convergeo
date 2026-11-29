@@ -22,13 +22,16 @@ import json
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from app.errors import AppError
 from app.services.commissions.engine import compute_order_commission
 from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.stock.claim import sql_uuid
+
+if TYPE_CHECKING:
+    from app.services.offers.service_bookings import ServiceBookingPrice
 
 # Deposit percentage is admin-tunable via platform_config; whole-percent integer.
 CONFIG_KEY_DEPOSIT_PCT = "service_deposit_pct"
@@ -68,6 +71,8 @@ class AcceptResult:
     commission_ngwee: int
     commission_rate_bps: int
     replayed: bool
+    #: Bundle discount already inside ``total_job_ngwee`` (0 = no offer).
+    offer_discount_ngwee: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,7 +244,8 @@ def _load_existing_accept(quote_id: str) -> AcceptResult | None:
 SELECT
   cg.id::text || '|' || o.id::text || '|' || o.vendor_id::text
   || '|' || oi.id::text || '|' || oi.unit_price_ngwee::text
-  || '|' || ois.job_id::text || '|' || o.commission_snapshot::text
+  || '|' || ois.job_id::text || '|' || oi.offer_discount_ngwee::text
+  || '|' || o.commission_snapshot::text
 FROM public.checkout_groups cg
 JOIN public.orders o ON o.checkout_group_id = cg.id
 JOIN public.order_items oi ON oi.order_id = o.id AND oi.item_kind = 'service_deposit'
@@ -251,10 +257,19 @@ LIMIT 1;
     if not result.ok or not result.rows:
         return None
     # commission_snapshot is JSON (may contain '|'); split off the fixed prefix fields only.
-    parts = result.rows[0].split("|", 6)
-    if len(parts) != 7:
+    parts = result.rows[0].split("|", 7)
+    if len(parts) != 8:
         return None
-    checkout_group_id, order_id, vendor_id, item_id, deposit_raw, job_id, snapshot_raw = parts
+    (
+        checkout_group_id,
+        order_id,
+        vendor_id,
+        item_id,
+        deposit_raw,
+        job_id,
+        discount_raw,
+        snapshot_raw,
+    ) = parts
     snapshot = _parse_snapshot(snapshot_raw)
     commission = compute_order_commission(snapshot)
     total = _snapshot_total_ngwee(snapshot)
@@ -272,7 +287,82 @@ LIMIT 1;
         commission_ngwee=commission.commission_ngwee,
         commission_rate_bps=int(snapshot.get("rate_bps", DEFAULT_SERVICE_COMMISSION_BPS)),
         replayed=True,
+        offer_discount_ngwee=int(discount_raw) if discount_raw.isdigit() else 0,
     )
+
+
+_OFFER_BOOKING_ERRORS = {
+    "FIXA_OFFER_EXPIRED": ("offers.expired", "This offer is no longer available"),
+    "FIXA_OFFER_SERVICE_PENDING": (
+        "offers.service_booking_pending",
+        "Finish the bundle you already booked this service for first",
+    ),
+}
+
+
+def _offer_booking_guard_sql(offer_id: str, customer_sql: str) -> str:
+    """Inside the accept tx: lock the offer, require it live, one open booking per customer.
+
+    An open booking = this customer's non-cancelled service_deposit item of the offer,
+    checkout not expired / abandoned, younger than the pending window, and not yet
+    consumed by an order that priced the other members from it.
+    """
+    # Local import: the window constant lives with the pricing rules.
+    from app.services.offers.service_bookings import PENDING_WINDOW
+
+    offer_sql = sql_uuid(offer_id, "offer_id")
+    hours = int(PENDING_WINDOW.total_seconds() // 3600)
+    return f"""
+DO $offer$
+BEGIN
+  PERFORM 1 FROM public.offers o
+  WHERE o.id = {offer_sql}
+    AND o.status = 'active'
+    AND NOT o.paused_by_admin
+    AND o.starts_at <= timezone('utc', now())
+    AND (o.ends_at IS NULL OR o.ends_at > timezone('utc', now()))
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'FIXA_OFFER_EXPIRED:%', {sql_literal(offer_id)};
+  END IF;
+  PERFORM 1
+  FROM public.order_items oi
+  JOIN public.orders ord ON ord.id = oi.order_id
+  LEFT JOIN public.checkout_groups cg ON cg.id = ord.checkout_group_id
+  WHERE oi.offer_id = {offer_sql}
+    AND oi.item_kind = 'service_deposit'
+    AND ord.customer_id = {customer_sql}
+    AND ord.status <> 'cancelled'
+    AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned')
+    AND ord.created_at > timezone('utc', now()) - interval '{hours} hours'
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.order_items used
+      JOIN public.orders used_ord ON used_ord.id = used.order_id
+      LEFT JOIN public.checkout_groups used_cg ON used_cg.id = used_ord.checkout_group_id
+      WHERE used.offer_snapshot ->> 'service_order_item_id' = oi.id::text
+        AND used.item_kind <> 'service_deposit'
+        AND used_ord.status <> 'cancelled'
+        AND coalesce(used_cg.status, '') NOT IN ('expired', 'abandoned')
+    );
+  IF FOUND THEN
+    RAISE EXCEPTION 'FIXA_OFFER_SERVICE_PENDING:%', {sql_literal(offer_id)};
+  END IF;
+END
+$offer$;
+"""
+
+
+def _offer_guard_error(error: str | None) -> AppError | None:
+    for marker, (code, message) in _OFFER_BOOKING_ERRORS.items():
+        if error and marker in error:
+            return AppError(
+                code=code,
+                message=message,
+                http_status=409,
+                details={"message_key": code, "retry": False},
+            )
+    return None
 
 
 def accept_quote(
@@ -281,8 +371,14 @@ def accept_quote(
     job_id: str,
     quote_id: str,
     customer_id: str,
+    offer: ServiceBookingPrice | None = None,
 ) -> AcceptResult:
     """Accept a quote → create the deposit money spine (one order, single snapshot).
+
+    ``offer`` (direct booking of a bundle's service only): the quote amount is
+    already the bundle-allocated price, so deposit, escrow and the 12% commission
+    snapshot all read what is paid; the offer terms are frozen on the deposit
+    item and the offer row is locked + re-checked inside the transaction.
 
     Owner-scoped: only the job's customer may accept. Idempotent per quote via the
     checkout-group idempotency key. The deposit is charged through the standard M08
@@ -360,6 +456,25 @@ def accept_quote(
     quote_sql = sql_uuid(quote_id, "quote_id")
     snapshot_sql = _sql_json(snapshot)
 
+    offer_guard_sql = ""
+    offer_columns_sql = ""
+    offer_values_sql = ""
+    if offer is not None:
+        if offer.final_total_ngwee != total_job_ngwee:
+            raise AppError(
+                code="offers.invalid_allocation",
+                message="Offer pricing does not match the quote",
+                http_status=409,
+            )
+        offer_guard_sql = _offer_booking_guard_sql(offer.offer_id, customer_sql)
+        offer_columns_sql = (
+            ", offer_id, offer_snapshot, list_unit_price_ngwee, offer_discount_ngwee"
+        )
+        offer_values_sql = (
+            f", {sql_uuid(offer.offer_id, 'offer_id')}, {_sql_json(offer.snapshot)}::jsonb"
+            f", {int(offer.list_total_ngwee)}, {int(offer.discount_ngwee)}"
+        )
+
     dedupe_key = build_dedupe_key(ACCEPT_OUTBOX_EVENT, f"{job_id}:{quote_id}", OUTBOX_CHANNEL)
     payload = {
         "job_id": job_id,
@@ -403,10 +518,11 @@ INSERT INTO public.orders (
   {order_sql}, {cg_sql}, {vendor_sql}, {customer_sql}, 'placed', '{SERVICE_FULFILMENT}',
   0, false, {snapshot_sql}::jsonb
 );
+{offer_guard_sql}
 INSERT INTO public.order_items (
-  id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot
+  id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot{offer_columns_sql}
 ) VALUES (
-  {item_sql}, {order_sql}, 'service_deposit', 1, {deposit_ngwee}, NULL
+  {item_sql}, {order_sql}, 'service_deposit', 1, {deposit_ngwee}, NULL{offer_values_sql}
 );
 INSERT INTO public.order_item_services (order_item_id, job_id, quote_id)
 VALUES ({item_sql}, {job_sql}, {quote_sql});
@@ -431,6 +547,9 @@ COMMIT;
         replay = _load_existing_accept(quote_id)
         if replay is not None and replay.job_id == job_id:
             return replay
+        offer_error = _offer_guard_error(result.error)
+        if offer_error is not None:
+            raise offer_error
         if result.error and result.error.splitlines()[0].strip() == QUOTE_EXPIRED_AT_ACCEPT_ERROR:
             raise AppError(
                 code="invalid_transition",
@@ -458,6 +577,7 @@ COMMIT;
         commission_ngwee=commission_ngwee,
         commission_rate_bps=rate_bps,
         replayed=False,
+        offer_discount_ngwee=offer.discount_ngwee if offer is not None else 0,
     )
 
 

@@ -4,6 +4,12 @@ The gift was priced 0, so it carries no refundable value; its reference value
 lives on the line (``list_unit_price_ngwee``) for the vendor. When the paid
 parent line is returned, the gift travels back with it; the vendor return
 queue lists it (``bundled_gifts`` in returns/lane1.py) with that value.
+
+The service line of a bundle (``service_deposit`` / ``service_balance`` priced by
+an offer) is not a goods return either: it is a booking whose escrow is settled by
+the service cancel / dispute path, at the amount actually paid. Letting it into the
+goods-return lanes would refund the bundle-allocated price while the other members
+keep their share of the discount, so the guard refuses it.
 """
 
 from __future__ import annotations
@@ -22,10 +28,14 @@ def _rows(response: Any) -> list[dict[str, Any]]:
     return []
 
 
+SERVICE_ITEM_KINDS = frozenset({"service_deposit", "service_balance"})
+
+
 def assert_not_offer_gift(service_client: Any, order_item_id: str) -> None:
+    """Guard of the goods-return lanes: no free gift alone, no offer-priced service line."""
     rows = _rows(
         service_client.client.table("order_items")
-        .select("id, is_offer_gift, offer_parent_item_id")
+        .select("id, is_offer_gift, offer_parent_item_id, item_kind, offer_id")
         .eq("id", order_item_id)
         .execute()
     )
@@ -38,4 +48,15 @@ def assert_not_offer_gift(service_client: Any, order_item_id: str) -> None:
                 "message_key": "returns.errors.offerGiftNotReturnable",
                 "parent_order_item_id": rows[0].get("offer_parent_item_id"),
             },
+        )
+    if (
+        rows
+        and rows[0].get("item_kind") in SERVICE_ITEM_KINDS
+        and rows[0].get("offer_id") is not None
+    ):
+        raise AppError(
+            code="returns.offer_service_not_returnable",
+            message="A bundle service booking is cancelled or disputed, not returned",
+            http_status=409,
+            details={"message_key": "returns.errors.offerServiceNotReturnable"},
         )
