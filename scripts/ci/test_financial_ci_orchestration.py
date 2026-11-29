@@ -100,9 +100,10 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: service packages open list.
         # + 1 reviewed: service archetypes.
         # + 1 reviewed: lock vendor payout columns and client inserts.
+        # + 1 reviewed: vendor free-delivery terms audit (minimum order).
         # + 1 reviewed: admin category presentation.
-        self.assertEqual(len(runner.FORWARD), 81)
-        self.assertEqual(len(set(runner.FORWARD)), 81)
+        self.assertEqual(len(runner.FORWARD), 82)
+        self.assertEqual(len(set(runner.FORWARD)), 82)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)
