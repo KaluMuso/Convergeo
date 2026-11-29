@@ -175,6 +175,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261128100000",
     # Vendor free-delivery terms + minimum order + audit triggers (additive, atomic).
     "20261128120000",
+    # Admin category presentation (additive, documented down).
+    "20261128190000",
 }
 
 
