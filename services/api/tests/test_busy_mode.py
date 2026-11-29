@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import pathlib
 from typing import Any
 from unittest.mock import MagicMock
@@ -171,9 +170,7 @@ def test_set_level_upserts_audits_and_clears_cache() -> None:
     assert busy_mode.get_level(client) == 0  # warm the cache
     recorder = MagicMock()
 
-    out = asyncio.run(
-        admin_config.set_busy_mode(admin_config.BusyModeUpdate(level=3), recorder, client)
-    )
+    out = admin_config.set_busy_mode(admin_config.BusyModeUpdate(level=3), recorder, client)
 
     assert out.level == 3 and out.label == "lean"
     assert client.upserts[0]["key"] == "busy_mode_level"
