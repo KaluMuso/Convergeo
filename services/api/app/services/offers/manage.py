@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from app.errors import AppError
 from app.schemas.offers import (
@@ -96,18 +96,24 @@ def load_targets(client: Any, items: list[dict[str, Any]]) -> dict[str, dict[str
     if service_ids:
         for row in _rows(
             client.table("services")
-            .select("id, vendor_id, title, from_price_ngwee, status")
+            .select("id, vendor_id, title, from_price_ngwee, status, bookable, booking_price_ngwee")
             .in_("id", service_ids)
             .execute()
         ):
+            booking_price = row.get("booking_price_ngwee")
+            bookable = (
+                row.get("bookable") is True and isinstance(booking_price, int) and booking_price > 0
+            )
+            # A bookable service is priced at its fixed booking price (what the
+            # booking flow charges); otherwise the "from" price is a reference only.
+            reference = booking_price if bookable else row.get("from_price_ngwee")
             out[str(row["id"])] = {
                 "kind": "service",
                 "vendor_id": str(row.get("vendor_id")),
                 "title": row.get("title"),
-                "unit_price_ngwee": row.get("from_price_ngwee")
-                if isinstance(row.get("from_price_ngwee"), int)
-                else None,
+                "unit_price_ngwee": reference if isinstance(reference, int) else None,
                 "available": row.get("status") != "paused",
+                "bookable": bookable,
             }
     if event_ids:
         # Reference price of an event = its cheapest paid ticket type (the
@@ -159,6 +165,21 @@ def assert_items_owned(
                 http_status=403,
                 details={
                     "message_key": "vendor.offers.errors.itemForbidden",
+                    "ref_id": item.ref_id,
+                },
+            )
+        if (
+            target["kind"] == "service"
+            and body.offer_type == "bundle"
+            and not target.get("bookable", False)
+        ):
+            # A bundle service is booked at its fixed price through /services/{id}/book.
+            raise AppError(
+                code="offers.service_not_bookable",
+                message="A bundle service must be bookable at a fixed price",
+                http_status=422,
+                details={
+                    "message_key": "vendor.offers.errors.serviceNotBookable",
                     "ref_id": item.ref_id,
                 },
             )
@@ -274,7 +295,11 @@ def preview_offer(
     for index, (ref, role, qty) in enumerate(basket):
         price = targets.get(ref, {}).get("unit_price_ngwee")
         target_kind = targets.get(ref, {}).get("kind")
-        if not isinstance(price, int) or price <= 0 or target_kind not in ("product", "event"):
+        if (
+            not isinstance(price, int)
+            or price <= 0
+            or target_kind not in ("product", "event", "service")
+        ):
             continue
         key = f"preview-{index}"
         roles[key] = role
@@ -285,7 +310,7 @@ def preview_offer(
                 vendor_id=vendor_id,
                 qty=qty,
                 unit_price_ngwee=price,
-                item_kind="event" if target_kind == "event" else "product",
+                item_kind=target_kind,
             )
         )
     if not lines:
@@ -409,7 +434,21 @@ def to_offer_out(
         per_customer_limit=row.get("per_customer_limit"),
         paused_by_admin=bool(row.get("paused_by_admin")),
         live=offer_is_live(row, moment),
-        cart_applicable=all(i.item_kind == "product" for i in item_outs),
+        cart_applicable=OfferDef(
+            id=str(row["id"]),
+            vendor_id=str(row["vendor_id"]),
+            offer_type=row["offer_type"],
+            title="",
+            items=tuple(
+                OfferItemDef(
+                    role=cast(Any, i.role),
+                    item_kind=cast(Any, i.item_kind),
+                    ref_id=i.ref_id,
+                    qty=i.qty,
+                )
+                for i in item_outs
+            ),
+        ).cart_applicable,
         items=item_outs,
         created_at=_parse_dt(row.get("created_at")),
         updated_at=_parse_dt(row.get("updated_at")),
