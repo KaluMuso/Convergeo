@@ -156,7 +156,7 @@ class FakeClient:
         return Query(self, name)
 
     def price(self, lid: str) -> int:
-        return next(r["price_ngwee"] for r in self.tables["vendor_listings"] if r["id"] == lid)
+        return int(next(r["price_ngwee"] for r in self.tables["vendor_listings"] if r["id"] == lid))
 
     def rpc(self, name: str, params: dict[str, Any]) -> Any:
         assert name == "apply_vendor_bulk_price"
@@ -288,7 +288,9 @@ def customer(
     yield from _make_client(monkeypatch, fake, USER_A, frozenset({"customer"}))
 
 
-def _body(ids: list[str], value: int = 500, kind: str = "delta_ngwee", op: str | None = OP) -> dict:
+def _body(
+    ids: list[str], value: int = 500, kind: str = "delta_ngwee", op: str | None = OP
+) -> dict[str, Any]:
     body: dict[str, Any] = {"listing_ids": ids, "adjustment_kind": kind, "adjustment_value": value}
     if op is not None:
         body["operation_id"] = op
@@ -326,7 +328,9 @@ def test_compute_percent_adjustment_in_ngwee() -> None:
     )
 
 
-def _rows(fake: FakeClient, ids: list[str], value: int = 500, kind: str = "delta_ngwee") -> list:
+def _rows(
+    fake: FakeClient, ids: list[str], value: int = 500, kind: str = "delta_ngwee"
+) -> list[Any]:
     listings = {r["id"]: r for r in fake.tables["vendor_listings"]}
     return build_bulk_price_rows(
         listing_ids=ids,
@@ -380,13 +384,12 @@ def test_below_typical_price_is_a_warning_not_a_block(fake: FakeClient) -> None:
 
 
 def test_single_edit_and_bulk_share_one_guard_implementation() -> None:
-    assert vendor_listings_manage.assert_compare_at_above_price is (
-        price_guards.assert_compare_at_above_price
-    )
-    assert vendor_listings_manage.assert_listing_editable is price_guards.assert_listing_editable
-    assert bulk_price.assert_compare_at_above_price is price_guards.assert_compare_at_above_price
-    assert bulk_price.assert_listing_editable is price_guards.assert_listing_editable
-    assert bulk_price.assert_price_allowed is price_guards.assert_price_allowed
+    for module in (vendor_listings_manage, bulk_price):
+        assert vars(module)["assert_compare_at_above_price"] is (
+            price_guards.assert_compare_at_above_price
+        )
+        assert vars(module)["assert_listing_editable"] is price_guards.assert_listing_editable
+    assert vars(bulk_price)["assert_price_allowed"] is price_guards.assert_price_allowed
 
 
 # ------------------------------------------------------------------------------ preview

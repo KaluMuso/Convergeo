@@ -3442,6 +3442,23 @@ EXPECTATIONS: TableExpectations = {
             "phone_discovery",
         )
     },
+    # Vendor mobile push devices (pending vendor_devices_barcode): owner-only SELECT on
+    # non-secret columns (the token column is not granted); every write is the API's
+    # service role. Anon has no grant.
+    "device_tokens": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    # Vendor bulk price edit audit (20261129100000): owner SELECT only; every write is the
+    # apply_vendor_bulk_price function called by the API's service role.
+    "vendor_price_change_batches": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    "vendor_price_change_batch_items": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
     # Free events / services (#813): SELECT-only grants with owner, organiser /
     # provider and admin read policies; writes go through the API (service role).
     "event_rsvps": {
