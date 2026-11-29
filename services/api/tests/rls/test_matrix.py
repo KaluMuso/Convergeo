@@ -2973,6 +2973,8 @@ EXPECTATIONS: TableExpectations = {
     "ad_placement_daily_stats": client_invisible(),
     # Admin catalog control holds (20261123100000): service-role only.
     "catalog_moderation_holds": client_invisible(),
+    # Admin category icon / banner / copy (20261128190000): service-role only.
+    "category_presentations": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
@@ -3514,7 +3516,14 @@ EXPECTATIONS: TableExpectations = {
                 )
             },
         }
-        for table in ("vendor_plans", "vendor_plan_assignments", "vendor_plan_overrides")
+        for table in (
+            "vendor_plans",
+            "vendor_plan_assignments",
+            "vendor_plan_overrides",
+            # Vendor sourcing hub (20261127100000): owner/admin read, API-only writes.
+            "import_requests",
+            "import_request_quotes",
+        )
     },
     # Shared canonical product photos (20261116110100): public read of ACTIVE
     # products' photos (same visibility as the product); no client writes.

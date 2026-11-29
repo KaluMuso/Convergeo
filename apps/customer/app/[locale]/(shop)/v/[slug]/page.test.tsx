@@ -157,17 +157,40 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("Business Home SEO metadata", () => {
   it("is ISR-cached and indexable with the shop's own name, canonical and sign", async () => {
     expect(revalidate).toBe(3600);
     const metadata = await generateMetadata({ params: params() });
-    expect(metadata.title).toBe("Mama Chanda's Kitchen on Convergeo");
+    expect(metadata.title).toBe("Mama Chanda's Kitchen on Vergeo5");
     expect(metadata.robots).toEqual({ index: true, follow: true });
     expect(String(metadata.alternates?.canonical)).toContain("/en/v/mama-chanda");
     expect(metadata.openGraph?.images).toEqual(["https://res.cloudinary.com/demo/logo.png"]);
     expect(metadata.openGraph?.description).toBe("Home cooking in Kabwata since 2012.");
+  });
+
+  it("resolves a Cloudinary public id logo to an absolute image URL for previews", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ...PROFILE,
+              vendor: { ...PROFILE.vendor, logo_url: "vendors/mama/logo" },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    const metadata = await generateMetadata({ params: params() });
+    const images = metadata.openGraph?.images as string[];
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatch(/^https?:\/\//);
+    expect(images[0]).toContain("vendors/mama/logo");
   });
 
   it("noindexes a missing business", async () => {
@@ -215,7 +238,7 @@ describe("Business Home page", () => {
     expect(jsonLd?.textContent).toContain('"addressCountry":"ZM"');
     expect(screen.getByRole("region", { name: "Find us" })).toHaveTextContent("08:00–17:00");
     expect(
-      screen.getByText("Only customers who bought here through Convergeo can leave a review."),
+      screen.getByText("Only customers who bought here through Vergeo5 can leave a review."),
     ).toBeInTheDocument();
     // Flags off / nothing live: no clips row, no offers block, no empty Events tab.
     expect(screen.queryByTestId("bh-clips")).toBeNull();

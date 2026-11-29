@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.main import create_app
 from app.routers.events_public import (
     LUSAKA_TZ,
+    _fetch_event_by_slug,
     build_browse_response,
     build_detail_response,
     instance_in_window,
@@ -112,7 +113,7 @@ class FakeQuery:
         self._maybe_single = True
         return self
 
-    def execute(self) -> FakeResponse:
+    def execute(self) -> FakeResponse | None:
         rows = self.store.query(self.table, self._filters)
         if self._order:
             column, desc = self._order
@@ -125,7 +126,8 @@ class FakeQuery:
 
             rows = sorted(rows, key=sort_key, reverse=desc)
         if self._maybe_single:
-            return FakeResponse(rows[0] if rows else None)
+            # Match postgrest-py 2.x: zero rows → None (not FakeResponse(None)).
+            return FakeResponse(rows[0]) if rows else None
         return FakeResponse(rows)
 
 
@@ -658,6 +660,33 @@ def test_get_event_not_found(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "event.not_found"
 
 
+def test_get_event_not_found_when_maybe_single_returns_none(client: TestClient) -> None:
+    """postgrest-py returns None (not a response object) for zero-row maybe_single()."""
+
+    class _NullExecuteQuery:
+        def select(self, *_args: Any, **_kwargs: Any) -> _NullExecuteQuery:
+            return self
+
+        def eq(self, *_args: Any, **_kwargs: Any) -> _NullExecuteQuery:
+            return self
+
+        def maybe_single(self) -> _NullExecuteQuery:
+            return self
+
+        def execute(self) -> None:
+            return None
+
+    class _NullClient:
+        def table(self, _name: str) -> _NullExecuteQuery:
+            return _NullExecuteQuery()
+
+    assert _fetch_event_by_slug(_NullClient(), "ghost-event") is None
+    with pytest.raises(AppError) as exc_info:
+        build_detail_response(_NullClient(), "ghost-event")
+    assert exc_info.value.http_status == 404
+    assert exc_info.value.code == "event.not_found"
+
+
 # --- Wave A / M10-P10: visibility gating + private-event access code ---------
 
 
@@ -819,3 +848,55 @@ def test_neighbourhood_filter_matches_landmark(store: FakeSupabaseStore) -> None
     assert "tonight-gig" in {item.slug for item in hits.items}
     misses = build_browse_response(store, neighbourhood="Woodlands", ref=REF_THURSDAY)
     assert "tonight-gig" not in {item.slug for item in misses.items}
+
+
+def test_detail_and_browse_expose_archetype(store: FakeSupabaseStore) -> None:
+    # Derived from category; details are validated on read.
+    store.events[0]["category_slug"] = "concerts"
+    store.events[0]["archetype_details"] = {"stages": ["Main"]}
+    detail = build_detail_response(store, "tonight-gig")
+    assert detail.archetype == "concert"
+    assert detail.archetype_details == {"stages": ["Main"]}
+    # Organiser override wins over the category.
+    store.events[0]["archetype"] = "religious"
+    store.events[0]["archetype_details"] = {
+        "sponsors": [
+            {"name": "Mosi", "status": "approved"},
+            {"name": "Hidden", "status": "pending"},
+        ]
+    }
+    detail = build_detail_response(store, "tonight-gig")
+    assert detail.archetype == "religious"
+    # Only admin-approved sponsors reach the public payload.
+    assert [s["name"] for s in detail.archetype_details["sponsors"]] == ["Mosi"]
+
+
+def test_detail_degrades_junk_archetype_details(store: FakeSupabaseStore) -> None:
+    store.events[0]["archetype_details"] = {"sponsors": [{"name": "x", "link_url": "javascript:1"}]}
+    assert build_detail_response(store, "tonight-gig").archetype_details == {}
+
+
+def test_detail_without_archetype_columns_is_generic(store: FakeSupabaseStore) -> None:
+    detail = build_detail_response(store, "tonight-gig")
+    assert detail.archetype == "generic"
+    assert detail.archetype_details == {}
+
+
+def test_browse_filters_archetype_free_and_price(store: FakeSupabaseStore) -> None:
+    store.events[0]["category_slug"] = "concerts"  # tonight-gig, K500
+    store.events[1]["category_slug"] = "church"  # weekend-market, K1500
+    items = build_browse_response(store, archetype="concert", ref=REF_THURSDAY).items
+    assert {i.slug for i in items} == {"tonight-gig"}
+    assert items[0].archetype == "concert"
+    free = build_browse_response(store, free_only=True, ref=REF_THURSDAY).items
+    assert {i.slug for i in free} == {"free-meetup"}
+    cheap = build_browse_response(store, price_max_ngwee=60000, ref=REF_THURSDAY).items
+    assert "tonight-gig" in {i.slug for i in cheap}
+    assert "weekend-market" not in {i.slug for i in cheap}
+
+
+def test_list_events_endpoint_accepts_new_filters(client: TestClient) -> None:
+    response = client.get("/events?archetype=concert&free=true&price_max=1000")
+    assert response.status_code == 200
+    assert response.json()["archetypes"]
+    assert client.get("/events?archetype=bogus").status_code == 422
