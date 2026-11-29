@@ -132,7 +132,7 @@
       "title": "您的联系方式",
       "subtitle": "我们会通过 WhatsApp 或短信把订单消息发到这个号码。",
       "phoneLabel": "手机号码",
-      "phoneHelp": "MTN、Airtel 或 Zamtel——我们将用它确认您的配送。",
+      "phoneHelp": "MTN 或 Airtel——我们将用它确认您的配送。",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "国家/地区代码",
       "nationalNumber": "手机号码",
@@ -263,7 +263,10 @@
         "overCap": "您的订单是 {total}。如要货到付款，请移除一些商品，或分成每单不超过 {cap} 的小订单。",
         "editCart": "编辑购物车"
       },
-      "codNotForTickets": "订单包含活动门票时，不支持货到付款。"
+      "codNotForTickets": "订单包含活动门票时，不支持货到付款。",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "确认您的订单",

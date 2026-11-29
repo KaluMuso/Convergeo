@@ -21,6 +21,7 @@ LA2 = "a2000000-0000-4000-8000-000000000002"
 LA3 = "a3000000-0000-4000-8000-000000000003"
 LB1 = "b1000000-0000-4000-8000-000000000001"
 SERVICE_A = "5a000000-0000-4000-8000-000000000001"
+SERVICE_BOOKABLE = "5b000000-0000-4000-8000-000000000002"
 
 
 class FakeQuery:
@@ -182,6 +183,17 @@ def fake() -> FakeClient:
             "title": "Facial",
             "status": "active",
             "from_price_ngwee": 15_000,
+        }
+    )
+    client.table("services").rows.append(
+        {
+            "id": SERVICE_BOOKABLE,
+            "vendor_id": VENDOR_A,
+            "title": "Photo shoot",
+            "status": "active",
+            "from_price_ngwee": 10_000,
+            "bookable": True,
+            "booking_price_ngwee": 20_000,
         }
     )
     return client
@@ -365,6 +377,71 @@ def test_service_trigger_gift_offer_is_allowed_but_not_cart_applicable(api: Test
     res = api.post("/vendor/offers", json=body, headers=H())
     assert res.status_code == 201, res.text
     assert res.json()["cart_applicable"] is False
+
+
+def service_bundle_body(**over: Any) -> dict[str, Any]:
+    body = bundle_body(
+        title="Frame + shoot",
+        bundle_pricing="fixed_price",
+        addon_percent_off=None,
+        bundle_price_ngwee=20_000,
+        items=[
+            {"role": "anchor", "item_kind": "product", "ref_id": LA1},
+            {"role": "addon", "item_kind": "service", "ref_id": SERVICE_BOOKABLE},
+        ],
+    )
+    body.update(over)
+    return body
+
+
+def test_bundle_with_a_bookable_service_is_cart_applicable(api: TestClient) -> None:
+    res = api.post("/vendor/offers", json=service_bundle_body(), headers=H())
+    assert res.status_code == 201, res.text
+    assert res.json()["cart_applicable"] is True
+
+
+def test_bundle_service_must_be_bookable_at_a_fixed_price(api: TestClient) -> None:
+    items = [
+        {"role": "anchor", "item_kind": "product", "ref_id": LA1},
+        {"role": "addon", "item_kind": "service", "ref_id": SERVICE_A},  # not bookable
+    ]
+    res = api.post("/vendor/offers", json=service_bundle_body(items=items), headers=H())
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "offers.service_not_bookable"
+
+
+def test_bundle_allows_only_one_service_booked_once(api: TestClient) -> None:
+    two = [
+        {"role": "anchor", "item_kind": "service", "ref_id": SERVICE_BOOKABLE},
+        {"role": "addon", "item_kind": "service", "ref_id": SERVICE_A},
+    ]
+    assert api.post(
+        "/vendor/offers", json=service_bundle_body(items=two), headers=H()
+    ).status_code == 422
+    twice = [
+        {"role": "anchor", "item_kind": "product", "ref_id": LA1},
+        {"role": "addon", "item_kind": "service", "ref_id": SERVICE_BOOKABLE, "qty": 2},
+    ]
+    assert api.post(
+        "/vendor/offers", json=service_bundle_body(items=twice), headers=H()
+    ).status_code == 422
+
+
+def test_preview_prices_the_service_line_with_the_rest_of_the_set(api: TestClient) -> None:
+    # Product 10_000 + service booking price 20_000 = 30_000 list; bundle price 21_000.
+    res = api.post(
+        "/vendor/offers/preview",
+        json=service_bundle_body(bundle_price_ngwee=21_000),
+        headers=H(),
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["applies"] is True
+    assert body["list_total_ngwee"] == 30_000
+    assert body["pay_ngwee"] == 21_000
+    kinds = {line["ref_id"]: line for line in body["lines"]}
+    assert kinds[SERVICE_BOOKABLE]["list_total_ngwee"] == 20_000
+    assert sum(line["final_total_ngwee"] for line in body["lines"]) == 21_000
 
 
 def test_gift_stock_cannot_drop_below_reserved(api: TestClient, fake: FakeClient) -> None:

@@ -153,7 +153,7 @@
       "title": "Amashiwi yenu",
       "subtitle": "Tukatungila uku pakuti mutume updates pa WhatsApp nangu SMS.",
       "phoneLabel": "Nambala ya mobile",
-      "phoneHelp": "⚠ MTN, Airtel, or Zamtel — we'll use it to confirm your delivery.",
+      "phoneHelp": "⚠ MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Code ya calo",
       "nationalNumber": "Nambala ya mobile",
@@ -276,7 +276,10 @@
         "overCap": "Order yenu yonse ni {total}. Pa kulipila cash on delivery, fumyamo ifintu fimo nangu tumeni ama-order ayalekanalekana aya {cap} nangu panono.",
         "editCart": "Lungikeni cart"
       },
-      "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets."
+      "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets.",
+      "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "pending": {
       "cancelledBody": "Mwakana mobile money prompt. Mungawesha limbi nangu saleni payment method yambi pa checkout.",

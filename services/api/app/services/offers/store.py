@@ -253,7 +253,7 @@ def customer_offer_use_counts(
     rows = _rows(
         client.table("order_items")
         .select(
-            "offer_id, order_id, orders!inner(customer_id, status, checkout_group_id, "
+            "offer_id, order_id, item_kind, orders!inner(customer_id, status, checkout_group_id, "
             "checkout_groups(status))"
         )
         .in_("offer_id", ids)
@@ -263,6 +263,10 @@ def customer_offer_use_counts(
     )
     seen: dict[str, set[str]] = {}
     for row in rows:
+        if row.get("item_kind") == "service_deposit":
+            # The booking of a bundle's service is half of ONE redemption; the
+            # order that prices the other members is what counts.
+            continue
         order = row.get("orders")
         group = order.get("checkout_groups") if isinstance(order, dict) else None
         if isinstance(group, dict) and group.get("status") in ("expired", "abandoned"):

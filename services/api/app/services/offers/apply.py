@@ -13,9 +13,14 @@ from app.services.offers.allocation import split_line_units
 from app.services.offers.engine import (
     GiftOutcome,
     OfferApplication,
+    OfferDef,
     PricedCart,
     PricingLine,
-    price_cart,
+)
+from app.services.offers.service_bookings import (
+    PendingServiceLine,
+    load_pending_service_lines,
+    price_with_service_lines,
 )
 from app.services.offers.store import load_offers_for_pricing
 from app.services.orders.create import CartLineInput
@@ -41,6 +46,19 @@ TICKET_KEY_PREFIX = "ticket:"
 
 def ticket_key(line: TicketCartLine) -> str:
     return f"{TICKET_KEY_PREFIX}{line.id}"
+
+
+def _pending_service_lines(
+    client: Any, customer_id: str | None, offers: list[OfferDef]
+) -> list[PendingServiceLine]:
+    """Open offer bookings that stand in for a bundle's service; fail closed."""
+    if customer_id is None:
+        return []
+    try:
+        return load_pending_service_lines(client, customer_id=customer_id, offers=offers)
+    except Exception:
+        logger.warning("offers.pending_service_lines_failed", exc_info=True)
+        return []
 
 
 def price_line_views(
@@ -99,7 +117,12 @@ def price_unified(
         )
         for t in tickets
     ]
-    priced = price_cart(lines, offers, max_discount_pct=cap)
+    priced = price_with_service_lines(
+        lines,
+        offers,
+        _pending_service_lines(client, customer_id, offers),
+        max_discount_pct=cap,
+    )
     if not priced.applications:
         return views, ticket_lines, None
     snapshots = {a.offer_id: a.snapshot for a in priced.applications}
@@ -198,29 +221,30 @@ def expand_unified_for_order(
     offers, cap = loaded
     if not offers:
         return cart_lines, ticket_lines, None
-    priced = price_cart(
-        [
-            PricingLine(
-                key=line.cart_item_id,
-                listing_id=line.listing_id,
-                vendor_id=line.vendor_id,
-                qty=line.qty,
-                unit_price_ngwee=line.unit_price_ngwee,
-            )
-            for line in eligible
-        ]
-        + [
-            PricingLine(
-                key=ticket_key(t),
-                listing_id=t.event_id,
-                vendor_id=t.vendor_id,
-                qty=t.qty,
-                unit_price_ngwee=t.unit_price_ngwee,
-                item_kind="event",
-            )
-            for t in tickets
-        ],
+    lines = [
+        PricingLine(
+            key=line.cart_item_id,
+            listing_id=line.listing_id,
+            vendor_id=line.vendor_id,
+            qty=line.qty,
+            unit_price_ngwee=line.unit_price_ngwee,
+        )
+        for line in eligible
+    ] + [
+        PricingLine(
+            key=ticket_key(t),
+            listing_id=t.event_id,
+            vendor_id=t.vendor_id,
+            qty=t.qty,
+            unit_price_ngwee=t.unit_price_ngwee,
+            item_kind="event",
+        )
+        for t in tickets
+    ]
+    priced = price_with_service_lines(
+        lines,
         offers,
+        _pending_service_lines(client, customer_id, offers),
         max_discount_pct=cap,
     )
     if not priced.applications:

@@ -295,10 +295,25 @@ def test_unified_cart_applicability_by_kind() -> None:
         "bundle", (OfferItemDef("anchor", "product", L1), OfferItemDef("addon", "event", EVENT))
     ).cart_applicable
     assert offer("buy_n_pay_m", (OfferItemDef("eligible", "event", EVENT),)).cart_applicable
-    # Services are not in the unified cart yet; a product gift needs a product trigger.
-    assert not offer(
+    # A bundle may hold ONE service (booked at qty 1 on its own flow); nothing else may.
+    assert offer(
         "bundle", (OfferItemDef("anchor", "product", L1), OfferItemDef("addon", "service", L2))
     ).cart_applicable
+    assert not offer(
+        "bundle",
+        (
+            OfferItemDef("anchor", "product", L1),
+            OfferItemDef("addon", "service", L2),
+            OfferItemDef("addon", "service", L3),
+        ),
+    ).cart_applicable
+    assert not offer(
+        "bundle", (OfferItemDef("anchor", "product", L1), OfferItemDef("addon", "service", L2, 2))
+    ).cart_applicable
+    assert not offer(
+        "buy_n_pay_m", (OfferItemDef("eligible", "service", L2),)
+    ).cart_applicable
+    # A product gift needs a product trigger.
     assert not offer(
         "free_gift",
         (OfferItemDef("trigger", "event", EVENT), OfferItemDef("reward", "product", GIFT)),
