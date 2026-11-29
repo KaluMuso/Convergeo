@@ -173,6 +173,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261128090000",
     # Seed archetype service verticals into the admin-controlled taxonomy (additive, idempotent).
     "20261128100000",
+    # Vendor free-delivery terms + minimum order + audit triggers (additive, atomic).
+    "20261128120000",
 }
 
 

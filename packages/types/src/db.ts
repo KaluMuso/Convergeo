@@ -10288,6 +10288,7 @@ export type Database = {
           display_name: string
           free_delivery_all: boolean
           free_delivery_method: string
+          free_delivery_min_ngwee: number
           id: string
           is_primary_branch: boolean
           kyc_tier: number | null
@@ -10320,6 +10321,7 @@ export type Database = {
           display_name: string
           free_delivery_all?: boolean
           free_delivery_method?: string
+          free_delivery_min_ngwee?: number
           id?: string
           is_primary_branch?: boolean
           kyc_tier?: number | null
@@ -10352,6 +10354,7 @@ export type Database = {
           display_name?: string
           free_delivery_all?: boolean
           free_delivery_method?: string
+          free_delivery_min_ngwee?: number
           id?: string
           is_primary_branch?: boolean
           kyc_tier?: number | null

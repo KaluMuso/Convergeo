@@ -37,13 +37,10 @@ export function BusyModeEditor() {
   const apply = async () => {
     setSaving(true);
     try {
-      const data = await configApi.request<BusyMode>(
-        "/admin/config/busy-mode",
-        {
-          method: "PUT",
-          body: JSON.stringify({ level: selected }),
-        },
-      );
+      const data = await configApi.request<BusyMode>("/admin/config/busy-mode", {
+        method: "PUT",
+        body: JSON.stringify({ level: selected }),
+      });
       setCurrent(data.level);
       emitToastKey("configSaved", { type: "success" });
     } catch {
@@ -96,9 +93,7 @@ export function BusyModeEditor() {
               <span className="block text-sm font-medium text-text">
                 {t(`busyMode.level${level}`)}
               </span>
-              <span className="block text-xs text-muted">
-                {t(`busyMode.level${level}Body`)}
-              </span>
+              <span className="block text-xs text-muted">{t(`busyMode.level${level}Body`)}</span>
             </span>
           </label>
         ))}
