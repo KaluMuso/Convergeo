@@ -638,6 +638,33 @@ BEGIN
      AND NOT o.cod THEN
     RAISE EXCEPTION 'ORDER_PAYMENT_IN_FLIGHT';
   END IF;
+  -- A bundle's service booking that a set has consumed cannot be cancelled or rejected
+  -- by the customer or vendor: the other members keep their share of the bundle
+  -- discount only while it stands. An admin cancel (also how a resolved dispute
+  -- cancels) is never blocked, so the customer's money is not stranded; it is
+  -- audit-logged and the set's discount is then the vendor's cost.
+  IF {str(cancellation).lower()} AND EXISTS (
+    SELECT 1
+    FROM public.order_items svc
+    JOIN public.order_items used
+      ON used.offer_snapshot ->> 'service_order_item_id' = svc.id::text
+     AND used.item_kind <> 'service_deposit'
+    JOIN public.orders used_ord ON used_ord.id = used.order_id
+    LEFT JOIN public.checkout_groups used_cg ON used_cg.id = used_ord.checkout_group_id
+    WHERE svc.order_id = o.id
+      AND svc.item_kind = 'service_deposit'
+      AND used_ord.status <> 'cancelled'
+      AND coalesce(used_cg.status, '') NOT IN ('expired', 'abandoned')
+  ) THEN
+    IF {str(actor_role == ActorRole.ADMIN).lower()} THEN
+      INSERT INTO public.audit_log(actor,action,entity_type,entity_id,after)
+      VALUES ({actor_sql},'offers.service_booking_override','order',o.id,
+        jsonb_build_object('event','{event.value}','reason',{sql_literal(note)},
+          'set_discount_borne_by','vendor'));
+    ELSE
+      RAISE EXCEPTION 'ORDER_OFFER_SERVICE_IN_USE';
+    END IF;
+  END IF;
   IF {str(cancellation).lower()} AND has_money AND NOT o.cod THEN
     IF NOT {str(refund_authority).lower()} THEN
       RAISE EXCEPTION 'ORDER_REFUND_AUTHORITY_REQUIRED';
@@ -686,6 +713,13 @@ COMMIT;
             )
         if "ORDER_REFUND_AUTHORITY_REQUIRED" in error:
             raise RefundPathRequiredError()
+        if "ORDER_OFFER_SERVICE_IN_USE" in error:
+            raise AppError(
+                code="offers.service_booking_in_use",
+                message="This service booking is part of a bundle order and cannot be cancelled",
+                http_status=409,
+                details={"message_key": "offers.service_booking_in_use"},
+            )
         if "ORDER_PAYMENT_IN_FLIGHT" in error:
             raise PaymentInFlightError(
                 from_status=from_status,
