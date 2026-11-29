@@ -52,7 +52,7 @@ Cannot run on staging today. Sequence once staging has this change:
 2. Customer puts the product in the cart. `POST /services/{id}/book` with `offer_id`, then pays the deposit (a booking only discounts the set once paid, so this needs the payment rail). Expect: `total_job_ngwee` 48,000 (the service's pro-rata share), `offer_discount_ngwee` 12,000, commission 12% of 48,000.
 3. Customer checks out the cart (409 `offers.service_booking_unpaid` if the deposit is not paid): product line is 32,000. 48,000 + 32,000 = 80,000, the bundle price.
 4. Second checkout using the same booking is refused (409 `offers.service_booking_used`). Booking the service again before the first is used is refused (409 `offers.service_booking_pending`).
-5. Cancelling or refunding the service order after the set is placed is refused (409 `offers.service_booking_in_use`); cancel the set order first.
+5. A customer or vendor cancelling or refunding the service order after the set is placed is refused (409 `offers.service_booking_in_use`); cancel the set order first. An admin cancel or a resolved dispute is not blocked, so the customer's money is never stranded: it is audit-logged (`offers.service_booking_override`) and the set keeps its discount as the vendor's cost.
 6. Because the deposit must be paid, Test E also needs the Lenco sandbox confirmed. Until then only the booking price, commission and the guards on the unpaid booking can be checked.
 
 ## What cannot be tested on staging today, and why

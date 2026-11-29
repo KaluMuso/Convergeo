@@ -322,6 +322,9 @@ def _consume_service_bookings_sql(service_item_ids: Iterable[str], customer_sql:
             f"""
 DO $svc$
 BEGIN
+  -- Lock the booking's order row first: a concurrent cancel (transition_order locks
+  -- the same row FOR UPDATE) then serialises with this placement, so a cancel cannot
+  -- slip in between the checks below and the set's insert.
   PERFORM 1
   FROM public.order_items oi
   JOIN public.orders ord ON ord.id = oi.order_id
@@ -330,7 +333,8 @@ BEGIN
     AND oi.item_kind = 'service_deposit'
     AND ord.customer_id = {customer_sql}
     AND ord.status <> 'cancelled'
-    AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned');
+    AND coalesce(cg.status, '') NOT IN ('expired', 'abandoned')
+  FOR UPDATE OF ord;
   IF NOT FOUND THEN
     RAISE EXCEPTION '{_OFFER_SERVICE_UNAVAILABLE_MARKER}:%', {sql_literal(item_id)};
   END IF;

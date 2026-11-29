@@ -815,6 +815,8 @@ def execute_refund(
     delivery_fee_ngwee_override: int | None = None,
     ignore_coupon_share: bool = False,
     from_suspense: bool = False,
+    override_service_booking_block: bool = False,
+    override_actor: str | None = None,
 ) -> RefundExecutionResult:
     """Execute or return an existing refund for a caller source_key (double-execution guarded).
 
@@ -836,7 +838,15 @@ def execute_refund(
             return _result_from_existing(existing)
         if status in AWAITING_PROVIDER_STATUSES:
             return _result_from_existing(existing)
-    assert_service_booking_not_consumed(service_client, order_id)
+    # Customer/vendor self-service refunds wait for the set order; an admin or a
+    # resolved dispute (override) is let through, audit-logged.
+    assert_service_booking_not_consumed(
+        service_client,
+        order_id,
+        allow_override=override_service_booking_block,
+        actor=override_actor,
+        reason=f"refund lane {lane} dispute {dispute_id}" if dispute_id else f"refund lane {lane}",
+    )
     # Payout kill switch backstop (every caller): nothing below may write ledger
     # legs, a refund row or a customer payout row while payouts are disabled.
     assert_customer_refund_allowed(surface="execute_refund", details={"order_id": order_id})

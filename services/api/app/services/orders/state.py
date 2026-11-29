@@ -638,8 +638,11 @@ BEGIN
      AND NOT o.cod THEN
     RAISE EXCEPTION 'ORDER_PAYMENT_IN_FLIGHT';
   END IF;
-  -- A bundle's service booking that a set has consumed cannot be cancelled or rejected:
-  -- the other members keep their share of the bundle discount only while it stands.
+  -- A bundle's service booking that a set has consumed cannot be cancelled or rejected
+  -- by the customer or vendor: the other members keep their share of the bundle
+  -- discount only while it stands. An admin cancel (also how a resolved dispute
+  -- cancels) is never blocked, so the customer's money is not stranded; it is
+  -- audit-logged and the set's discount is then the vendor's cost.
   IF {str(cancellation).lower()} AND EXISTS (
     SELECT 1
     FROM public.order_items svc
@@ -653,7 +656,14 @@ BEGIN
       AND used_ord.status <> 'cancelled'
       AND coalesce(used_cg.status, '') NOT IN ('expired', 'abandoned')
   ) THEN
-    RAISE EXCEPTION 'ORDER_OFFER_SERVICE_IN_USE';
+    IF {str(actor_role == ActorRole.ADMIN).lower()} THEN
+      INSERT INTO public.audit_log(actor,action,entity_type,entity_id,after)
+      VALUES ({actor_sql},'offers.service_booking_override','order',o.id,
+        jsonb_build_object('event','{event.value}','reason',{sql_literal(note)},
+          'set_discount_borne_by','vendor'));
+    ELSE
+      RAISE EXCEPTION 'ORDER_OFFER_SERVICE_IN_USE';
+    END IF;
   END IF;
   IF {str(cancellation).lower()} AND has_money AND NOT o.cod THEN
     IF NOT {str(refund_authority).lower()} THEN

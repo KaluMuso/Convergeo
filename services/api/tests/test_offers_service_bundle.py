@@ -583,3 +583,46 @@ def test_refund_allowed_when_the_set_was_cancelled_or_never_placed() -> None:
         {"id": "u", "orders": {"status": "placed", "checkout_groups": {"status": "expired"}}}
     ]
     assert_service_booking_not_consumed(refund_client(expired), "order-1")
+
+
+def test_dispute_or_admin_refund_of_a_consumed_booking_is_allowed_and_logged() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    users = [
+        {
+            "id": "u",
+            "order_id": "set-order",
+            "orders": {"status": "delivered", "checkout_groups": {"status": "completed"}},
+        }
+    ]
+    client = refund_client(users)
+    assert_service_booking_not_consumed(
+        client, "order-1", allow_override=True, actor="admin-1", reason="dispute"
+    )
+    inserted = client.client.table.return_value.insert.call_args.args[0]
+    assert inserted["action"] == "offers.service_booking_override"
+    assert inserted["entity_id"] == "order-1"
+    assert inserted["after"]["set_order_id"] == "set-order"
+    assert inserted["after"]["set_discount_borne_by"] == "vendor"
+
+
+def test_override_does_not_fail_the_refund_when_the_audit_write_fails() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    users = [
+        {"id": "u", "orders": {"status": "placed", "checkout_groups": {"status": "completed"}}}
+    ]
+    client = refund_client(users)
+    client.client.table.return_value.insert.return_value.execute.side_effect = RuntimeError("x")
+    assert_service_booking_not_consumed(client, "order-1", allow_override=True)
+
+
+def test_self_service_refund_stays_blocked_without_the_override() -> None:
+    from app.services.offers.returns_guard import assert_service_booking_not_consumed
+
+    users = [
+        {"id": "u", "orders": {"status": "delivered", "checkout_groups": {"status": "completed"}}}
+    ]
+    with pytest.raises(AppError) as exc:
+        assert_service_booking_not_consumed(refund_client(users), "order-1")
+    assert exc.value.code == "offers.service_booking_in_use"

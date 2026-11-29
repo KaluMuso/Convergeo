@@ -389,8 +389,11 @@ class TestConsumeGuard:
         assert _guard(db, booked.deposit_order_item_id) is None
 
 
+ADMIN = "66666666-6666-6666-6666-666666666666"
+
+
 class TestServiceCancelAfterPlacement:
-    def test_consumed_service_order_cannot_be_cancelled_until_the_set_is_cancelled(
+    def test_customer_cannot_cancel_a_consumed_service_order(
         self, db: PgConn, db_url_env: None
     ) -> None:
         from app.services.orders.state import ActorRole, OrderEvent, transition_order
@@ -403,16 +406,91 @@ class TestServiceCancelAfterPlacement:
             transition_order(
                 order_id=booked.order_id,
                 event=OrderEvent.CANCEL,
-                actor_role=ActorRole.ADMIN,
-                actor_id=OTHER_CUSTOMER,
+                actor_role=ActorRole.CUSTOMER,
+                actor_id=CUSTOMER,
                 note="cancel after placement",
             )
-        assert exc.value.code in {"offers.service_booking_in_use", "forbidden"}
+        assert exc.value.code == "offers.service_booking_in_use"
         status = db.run(f"SELECT status FROM public.orders WHERE id = '{booked.order_id}';")
         assert status.rows == ["placed"]
-        # Sanity: with the set order cancelled the guard no longer fires (SQL level).
+        # With the set order cancelled the guard no longer fires (SQL level).
         db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{product_order}';")
         assert _guard(db, booked.deposit_order_item_id) is None
+
+    def test_admin_cancel_is_not_blocked_and_is_audit_logged(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        from app.services.orders.state import ActorRole, OrderEvent, transition_order
+
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
+        product_order = _consume(db, offer_id, booked.deposit_order_item_id)
+        transition_order(
+            order_id=booked.order_id,
+            event=OrderEvent.CANCEL,
+            actor_role=ActorRole.ADMIN,
+            actor_id=ADMIN,
+            note="dispute resolved: refund the service",
+            refund_path=True,
+        )
+        status = db.run(f"SELECT status FROM public.orders WHERE id = '{booked.order_id}';")
+        assert status.rows == ["cancelled"]
+        logged = db.run(
+            "SELECT count(*) FROM public.audit_log "
+            f"WHERE action = 'offers.service_booking_override' AND entity_id = '{booked.order_id}';"
+        )
+        assert logged.rows == ["1"]
+        # The set order keeps what it paid: it is untouched by the service cancel.
+        kept = db.run(f"SELECT status FROM public.orders WHERE id = '{product_order}';")
+        assert kept.rows == ["placed"]
+
+    def test_set_delivered_then_service_disputed_and_refunded(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        """Set order delivered, service then disputed: the admin cancel is not blocked."""
+        from app.services.orders.state import ActorRole, OrderEvent, transition_order
+
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
+        product_order = _consume(db, offer_id, booked.deposit_order_item_id)
+        db.run(f"UPDATE public.orders SET status = 'delivered' WHERE id = '{product_order}';")
+        # The customer's own cancel is still refused while the delivered set stands.
+        with pytest.raises(AppError) as exc:
+            transition_order(
+                order_id=booked.order_id,
+                event=OrderEvent.CANCEL,
+                actor_role=ActorRole.CUSTOMER,
+                actor_id=CUSTOMER,
+                note="cancel",
+            )
+        assert exc.value.code == "offers.service_booking_in_use"
+        # The dispute outcome (an admin cancel on the refund path) goes through.
+        transition_order(
+            order_id=booked.order_id,
+            event=OrderEvent.CANCEL,
+            actor_role=ActorRole.ADMIN,
+            actor_id=ADMIN,
+            note="dispute resolved: refund",
+            refund_path=True,
+        )
+        status = db.run(f"SELECT status FROM public.orders WHERE id = '{booked.order_id}';")
+        assert status.rows == ["cancelled"]
+        kept = db.run(f"SELECT status FROM public.orders WHERE id = '{product_order}';")
+        assert kept.rows == ["delivered"]
+
+
+class TestPlacementLocksTheBookingOrder:
+    def test_guard_takes_a_row_lock_on_the_booking_order(self) -> None:
+        sql = "\n".join(
+            _consume_service_bookings_sql([str(uuid.uuid4())], sql_uuid(CUSTOMER, "customer_id"))
+        )
+        assert "FOR UPDATE OF ord" in sql
+        # The lock comes before the paid and used checks.
+        assert sql.index("FOR UPDATE OF ord") < sql.index("OFFER_SERVICE_UNPAID") or (
+            sql.index("FOR UPDATE OF ord") < sql.index("payments p")
+        )
 
 
 def test_old_paid_unconsumed_booking_still_blocks_a_repeat_service_only_discount(
