@@ -114,6 +114,15 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "products.manage": frozenset(
         {
             # Admin catalog control (T4): listings.
+            # Admin category manager (taxonomy).
+            "DELETE /admin/catalog/taxonomy/{umbrella}/{node_id}",
+            "GET /admin/catalog/taxonomy",
+            "PATCH /admin/catalog/taxonomy/{umbrella}/{node_id}",
+            "POST /admin/catalog/taxonomy",
+            "POST /admin/catalog/taxonomy/image/sign",
+            "POST /admin/catalog/taxonomy/{umbrella}/reorder",
+            "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/move",
+            "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/status",
             "GET /admin/catalog/listings",
             "PATCH /admin/catalog/listings/{entity_id}",
             "POST /admin/catalog/listings/{entity_id}/moderate",
@@ -140,6 +149,9 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/catalog/vendors/{entity_id}/moderate",
             "POST /admin/catalog/vendors/{entity_id}/restore",
             # Multi-branch review (#807): mapped to vendors.manage in auth.py.
+            # Event sponsor approval queue (founder decision, 27 Nov).
+            "GET /admin/event-sponsors",
+            "POST /admin/event-sponsors/{event_id}/review",
             "GET /admin/branches",
             "GET /admin/branches/flags",
             "GET /admin/branches/{branch_id}",
@@ -280,6 +292,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
 MODERATOR_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): moderators hold products.manage and vendors.manage.
+        "DELETE /admin/catalog/taxonomy/{umbrella}/{node_id}",
+        "GET /admin/catalog/taxonomy",
+        "PATCH /admin/catalog/taxonomy/{umbrella}/{node_id}",
+        "POST /admin/catalog/taxonomy",
+        "POST /admin/catalog/taxonomy/image/sign",
+        "POST /admin/catalog/taxonomy/{umbrella}/reorder",
+        "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/move",
+        "POST /admin/catalog/taxonomy/{umbrella}/{node_id}/status",
         "GET /admin/catalog/listings",
         "GET /admin/catalog/vendors",
         "PATCH /admin/catalog/listings/{entity_id}",
@@ -354,7 +374,13 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/clips",
         "GET /admin/clips/reports",
         "GET /admin/clips/{clip_id}",
+        "GET /admin/config/busy-mode",
         "GET /admin/config/categories",
+        # Category icon / banner / banner copy (20261128190000): same as the tree.
+        "GET /admin/config/categories/presentations",
+        "PUT /admin/config/categories/{category_id}/presentation",
+        "DELETE /admin/config/categories/{category_id}/presentation",
+        "POST /admin/config/category-media/sign",
         "GET /admin/config/commissions",
         "GET /admin/config/delivery-zones",
         "GET /admin/config/flags",
@@ -401,6 +427,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/config/delivery-zones/{zone_key}",
         "PATCH /admin/config/flags/{flag}",
         "PATCH /admin/config/platform/{key}",
+        "PUT /admin/config/busy-mode",
         "POST /admin/ai-spend/reset-kill-switch",
         "POST /admin/clip-analytics/reset-kill-switch",
         "POST /admin/clip-pilot/vendors",
@@ -445,6 +472,7 @@ CONTROL_MUTATIONS: frozenset[str] = frozenset(
         "PATCH /admin/config/commissions/{category_key}",
         "PATCH /admin/config/platform/{key}",
         "PATCH /admin/config/flags/{flag}",
+        "PUT /admin/config/busy-mode",
     }
 )
 
