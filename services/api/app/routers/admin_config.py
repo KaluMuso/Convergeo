@@ -593,7 +593,7 @@ def _busy_out(level: int) -> BusyModeOut:
 
 
 @config_router.get("/busy-mode", response_model=BusyModeOut)
-async def get_busy_mode(
+def get_busy_mode(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> BusyModeOut:
     # Read straight from the table (not the 30 s cache) so admins see what is stored.
@@ -601,7 +601,7 @@ async def get_busy_mode(
 
 
 @config_router.put("/busy-mode", response_model=BusyModeOut)
-async def set_busy_mode(
+def set_busy_mode(
     body: BusyModeUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
     service_client: Annotated[Any, Depends(get_supabase_client)],
