@@ -458,8 +458,9 @@ def _match_landmark_zone(landmark: str) -> str | None:
     """Zone for a typed landmark with no GPS, independent of word order.
 
     1. "Band A/B/C" typed outright wins; several different ones -> the farthest band.
-    2. Otherwise the longest area phrase wins; equal-length phrases in different bands
-       -> the farthest band (never "whichever was typed first").
+    2. Otherwise every area name found is considered and the farthest band among them
+       wins ("Matero, near Cairo Road" is Band B), so the quote never depends on the
+       order or length of the words typed and never under-quotes the courier.
     3. Otherwise generic words (central, cbd, mid-ring, outer), farthest band on a clash.
     """
     text = _normalise_landmark(landmark)
@@ -468,10 +469,7 @@ def _match_landmark_zone(landmark: str) -> str | None:
         return _farthest_band(explicit)
     found = {re.sub(r"\s+", " ", m.group(0)) for m in _AREA_PATTERN.finditer(text)}
     if found:
-        longest = max(len(word) for word in found)
-        return _farthest_band(
-            [_AREA_ZONE_BY_KEYWORD[word] for word in found if len(word) == longest]
-        )
+        return _farthest_band([_AREA_ZONE_BY_KEYWORD[word] for word in found])
     generic = [zone for zone, pattern in _GENERIC_BAND_PATTERNS if pattern.search(text)]
     if generic:
         return _farthest_band(generic)
