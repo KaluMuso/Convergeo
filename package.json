@@ -22,6 +22,7 @@
     "format:staged:test": "node --test scripts/format-staged.test.mjs",
     "perf:lighthouse": "node scripts/ci/lighthouse-runner.mjs",
     "perf:lighthouse:test": "node --test scripts/ci/lighthouse-runner.test.mjs scripts/ci/perf-content-readiness.test.mjs",
+    "i18n:bem-nya-gap-report": "node scripts/i18n/generate-bem-nya-gap-report.mjs",
     "test:next-font": "node --test scripts/ci/test_next_font_extensionless.cjs"
   },
   "devDependencies": {
