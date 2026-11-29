@@ -11,6 +11,7 @@ hold was claimed, then voided. The raw client below deliberately has no
 from __future__ import annotations
 
 from collections.abc import Generator
+from contextlib import ExitStack
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -43,8 +44,9 @@ class _Query:
 class _RawClient:
     """Supabase-client stand-in: only ``.table`` (no ``.client`` attribute)."""
 
-    def __init__(self) -> None:
+    def __init__(self, tier: int | None = None) -> None:
         self.inserts: list[tuple[str, Any]] = []
+        self.tier = tier
 
     def table(self, name: str) -> Any:
         client = self
@@ -55,9 +57,12 @@ class _RawClient:
                 return self
 
         if name == "vendors":
-            return _T({"id": VENDOR_ID, "status": "active", "kyc_tier": 1})
+            return _T({"id": VENDOR_ID, "status": "active", "kyc_tier": self.tier})
         if name == "kyc_records":
-            return _T([])
+            if self.tier is None:
+                return _T([])
+            rec = {"id": "r1", "vendor_id": VENDOR_ID, "tier": self.tier, "status": "approved"}
+            return _T([rec])
         return _T([])
 
 
@@ -81,56 +86,112 @@ def client() -> Generator[tuple[TestClient, SimpleNamespace], None, None]:
     app.dependency_overrides.clear()
 
 
+LINE = TicketCartLine(
+    id="dddddddd-dddd-dddd-dddd-dddddddddddd",
+    ticket_type_id="11111111-aaaa-aaaa-aaaa-111111111111",
+    instance_id="22222222-aaaa-aaaa-aaaa-222222222222",
+    event_id=EVENT_ID,
+    vendor_id=VENDOR_ID,
+    qty=1,
+    unit_price_ngwee=10_000,
+    event_title="Gig",
+    type_name="GA",
+    kind="paid",
+    fee_payer="buyer",
+)
+
+
+def _post_session(
+    http: TestClient, run_sql: Any, *, expect_stop: bool
+) -> tuple[Any, MagicMock, MagicMock, MagicMock]:
+    """POST a ticket-only cart; stub only DB/IO edges, keep hold + GMV + KYC real."""
+    claim = MagicMock(return_value=SimpleNamespace(claimed=True, ticket_ids=["t1"]))
+    release = MagicMock()
+    expire = MagicMock()
+    ck = "app.routers.checkout."
+    with ExitStack() as stack:
+        stack.enter_context(patch(ck + "get_user_client", return_value=MagicMock()))
+        stack.enter_context(patch(ck + "_fetch_active_cart_by_user", return_value={"id": CART_ID}))
+        stack.enter_context(patch(ck + "_fetch_cart_items", return_value=[]))
+        stack.enter_context(patch(ck + "load_cart_ticket_lines", return_value=[LINE]))
+        stack.enter_context(patch(ck + "require_purchasable"))
+        stack.enter_context(patch(ck + "fetch_listings_for_items", return_value={}))
+        stack.enter_context(patch(ck + "_rederive_line_prices", return_value=[]))
+        stack.enter_context(patch(ck + "_build_line_views", return_value=[]))
+        stack.enter_context(
+            patch(ck + "price_unified", side_effect=lambda lv, tl, *a, **k: (lv, tl, None))
+        )
+        stack.enter_context(patch(ck + "_supersede_own_pending_sessions"))
+        stack.enter_context(patch(ck + "get_reservation_ttl_minutes", return_value=15))
+        stack.enter_context(patch(ck + "expire_checkout_group_if_unpaid", expire))
+        stack.enter_context(patch(ck + "_release_session_holds", release))
+        stack.enter_context(patch(ck + "_fetch_vendor_names", side_effect=_Stop))
+        stack.enter_context(patch("app.services.tickets.inventory.claim_ticket", claim))
+        stack.enter_context(patch("app.services.cart.tickets._insert_holds"))
+        stack.enter_context(patch("app.services.cart.tickets.run_sql_script", side_effect=run_sql))
+        stack.enter_context(
+            patch("app.services.events.gmv_reservation.run_sql_script", side_effect=run_sql)
+        )
+        stack.enter_context(
+            patch("app.services.events.gmv_cap.run_sql_script", side_effect=run_sql)
+        )
+        spy = stack.enter_context(
+            patch.object(eligibility, "_load_vendor_row", wraps=eligibility._load_vendor_row)
+        )
+        if expect_stop:
+            with pytest.raises(_Stop):
+                http.post("/checkout/session")
+            return None, claim, spy, release
+        return http.post("/checkout/session"), claim, spy, release
+
+
+def _sql_recorder(sql: list[str], *, reject: bool = False) -> Any:
+    def _run(script: str, *a: Any, **k: Any) -> Any:
+        sql.append(script)
+        if reject and "app.gmv_reservation_accepted" in script:
+            return SimpleNamespace(ok=False, error="organiser_gmv_cap_exceeded", rows=[])
+        return SimpleNamespace(ok=True, error=None, rows=["0"])
+
+    return _run
+
+
 def test_ticket_session_reserves_gmv_with_service_wrapper(
     client: tuple[TestClient, SimpleNamespace],
 ) -> None:
     http, service = client
-    line = TicketCartLine(
-        id="dddddddd-dddd-dddd-dddd-dddddddddddd",
-        ticket_type_id="11111111-aaaa-aaaa-aaaa-111111111111",
-        instance_id="22222222-aaaa-aaaa-aaaa-222222222222",
-        event_id=EVENT_ID,
-        vendor_id=VENDOR_ID,
-        qty=1,
-        unit_price_ngwee=10_000,
-        event_title="Gig",
-        type_name="GA",
-        kind="paid",
-        fee_payer="buyer",
-    )
     sql: list[str] = []
-
-    def _run_sql(script: str, *a: Any, **k: Any) -> Any:
-        sql.append(script)
-        return SimpleNamespace(ok=True, error=None, rows=["0"])
-
-    claim = MagicMock(return_value=SimpleNamespace(claimed=True, ticket_ids=["t1"]))
-    ck = "app.routers.checkout."
-    with (
-        patch(ck + "get_user_client", return_value=MagicMock()),
-        patch(ck + "_fetch_active_cart_by_user", return_value={"id": CART_ID}),
-        patch(ck + "_fetch_cart_items", return_value=[]),
-        patch(ck + "load_cart_ticket_lines", return_value=[line]),
-        patch(ck + "require_purchasable"),
-        patch(ck + "fetch_listings_for_items", return_value={}),
-        patch(ck + "_rederive_line_prices", return_value=[]),
-        patch(ck + "_build_line_views", return_value=[]),
-        patch(ck + "price_unified", side_effect=lambda lv, tl, *a, **k: (lv, tl, None)),
-        patch(ck + "_supersede_own_pending_sessions"),
-        patch(ck + "get_reservation_ttl_minutes", return_value=15),
-        patch("app.services.tickets.inventory.claim_ticket", claim),
-        patch("app.services.cart.tickets._insert_holds"),
-        patch("app.services.cart.tickets.run_sql_script", side_effect=_run_sql),
-        patch("app.services.events.gmv_reservation.run_sql_script", side_effect=_run_sql),
-        patch(ck + "_fetch_vendor_names", side_effect=_Stop),
-        patch(ck + "_release_session_holds"),
-        patch.object(eligibility, "_load_vendor_row", wraps=eligibility._load_vendor_row) as spy,
-    ):
-        with pytest.raises(_Stop):
-            http.post("/checkout/session")
+    _, claim, spy, _ = _post_session(http, _sql_recorder(sql), expect_stop=True)
 
     # Past the GMV reservation: no AttributeError, and the reservation SQL ran.
     assert claim.called
     assert any("app.gmv_reservation_accepted" in s for s in sql)
     # Eligibility got the wrapper, not the raw client.
     assert spy.call_args.args[0] is service
+
+
+def test_ticket_session_over_cap_returns_403_and_releases_hold(
+    client: tuple[TestClient, SimpleNamespace],
+) -> None:
+    http, service = client
+    sql: list[str] = []
+    resp, claim, _, release = _post_session(
+        http, _sql_recorder(sql, reject=True), expect_stop=False
+    )
+
+    assert resp.status_code == 403
+    assert "organiser_gmv_cap_exceeded" in resp.text
+    assert claim.called
+    release.assert_called_once()  # the claimed hold is not left behind
+    audits = [row for table, row in service.client.inserts if table == "audit_log"]
+    assert audits and audits[0]["action"] == "organiser_t1_gmv_cap_exceeded"
+
+
+def test_ticket_session_tier2_organiser_skips_gmv_reservation(
+    client: tuple[TestClient, SimpleNamespace],
+) -> None:
+    http, service = client
+    service.client.tier = 2
+    sql: list[str] = []
+    _post_session(http, _sql_recorder(sql, reject=True), expect_stop=True)
+
+    assert not any("app.gmv_reservation_accepted" in s for s in sql)
