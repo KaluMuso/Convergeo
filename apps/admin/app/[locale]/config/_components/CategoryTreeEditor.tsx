@@ -201,6 +201,11 @@ export function CategoryTreeEditor() {
           <div style={{ marginLeft: depth * 12 }}>
             <CategoryPresentationEditor
               category={node}
+              parentName={
+                node.parent_id
+                  ? (rows.find((row) => row.id === node.parent_id)?.name ?? null)
+                  : null
+              }
               presentation={look}
               onSaved={(saved) => handleLookSaved(node.id, saved)}
               onClose={() => setEditingLookId(null)}

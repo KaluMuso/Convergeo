@@ -8,6 +8,8 @@ export const MAX_BANNER_DESCRIPTION_CHARS = 160;
 
 export type LocaleCopy = Partial<Record<PresentationLocale, string>>;
 
+export type NativeReviewMap = Partial<Record<"bem" | "nya", "draft" | "reviewed">>;
+
 export type CategoryPresentation = {
   category_id: string;
   slug: string;
@@ -15,6 +17,8 @@ export type CategoryPresentation = {
   banner_public_id: string | null;
   banner_title_i18n: LocaleCopy;
   banner_description_i18n: LocaleCopy;
+  banner_title_native_review?: NativeReviewMap;
+  banner_description_native_review?: NativeReviewMap;
   updated_at?: string | null;
 };
 
@@ -23,6 +27,8 @@ export type CategoryPresentationDraft = {
   banner_public_id: string;
   banner_title_i18n: LocaleCopy;
   banner_description_i18n: LocaleCopy;
+  banner_title_native_review: NativeReviewMap;
+  banner_description_native_review: NativeReviewMap;
 };
 
 export type DraftProblem =
@@ -38,6 +44,8 @@ export function emptyDraft(): CategoryPresentationDraft {
     banner_public_id: "",
     banner_title_i18n: {},
     banner_description_i18n: {},
+    banner_title_native_review: {},
+    banner_description_native_review: {},
   };
 }
 
@@ -52,6 +60,8 @@ export function draftFromPresentation(
     banner_public_id: presentation.banner_public_id ?? "",
     banner_title_i18n: { ...presentation.banner_title_i18n },
     banner_description_i18n: { ...presentation.banner_description_i18n },
+    banner_title_native_review: { ...(presentation.banner_title_native_review ?? {}) },
+    banner_description_native_review: { ...(presentation.banner_description_native_review ?? {}) },
   };
 }
 
@@ -109,5 +119,7 @@ export function draftToPayload(draft: CategoryPresentationDraft) {
     banner_public_id: draft.banner_public_id || null,
     banner_title_i18n: cleanCopy(draft.banner_title_i18n),
     banner_description_i18n: cleanCopy(draft.banner_description_i18n),
+    banner_title_native_review: draft.banner_title_native_review,
+    banner_description_native_review: draft.banner_description_native_review,
   };
 }

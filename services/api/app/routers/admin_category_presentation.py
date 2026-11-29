@@ -136,6 +136,8 @@ async def upsert_category_presentation(
         "banner_public_id": body.banner_public_id,
         "banner_title_i18n": body.banner_title_i18n,
         "banner_description_i18n": body.banner_description_i18n,
+        "banner_title_native_review": body.banner_title_native_review,
+        "banner_description_native_review": body.banner_description_native_review,
         "updated_by": current_user.id,
     }
     rows = _rows(

@@ -8,6 +8,7 @@ import { downscaleImageFile, uploadSignedImage } from "../../../../lib/admin-ima
 import { adminPrimaryButtonSmClass } from "../../_components/admin-primary-button";
 
 import { configApi, type CategoryNode } from "./api";
+import { CategoryAiAssistPanel } from "./CategoryAiAssistPanel";
 import {
   charCount,
   draftFromPresentation,
@@ -142,6 +143,7 @@ function CategoryMediaPicker({ kind, label, hint, value, onChange }: MediaPicker
 
 type EditorProps = {
   category: CategoryNode;
+  parentName: string | null;
   presentation: CategoryPresentation | undefined;
   onSaved: (presentation: CategoryPresentation | null) => void;
   onClose: () => void;
@@ -149,6 +151,7 @@ type EditorProps = {
 
 export function CategoryPresentationEditor({
   category,
+  parentName,
   presentation,
   onSaved,
   onClose,
@@ -242,6 +245,14 @@ export function CategoryPresentationEditor({
         </h3>
         <p className="text-xs text-muted">{t("panelSubtitle")}</p>
       </div>
+
+      <CategoryAiAssistPanel
+        category={category}
+        parentName={parentName}
+        draft={draft}
+        onDraftChange={setDraft}
+        locale={locale}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <CategoryMediaPicker
