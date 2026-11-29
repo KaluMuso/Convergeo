@@ -177,6 +177,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261128120000",
     # Admin category presentation (additive, documented down).
     "20261128190000",
+    # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
+    "20261129110000",
 }
 
 
