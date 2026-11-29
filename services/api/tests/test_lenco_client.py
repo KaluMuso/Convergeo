@@ -585,9 +585,7 @@ async def test_http_200_failed_collection_is_authoritative_result() -> None:
     )
     strategy = LencoStrategy(LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL))
 
-    result = await strategy.query_status(
-        QueryStatusRequest(reference="ord-order-1-attempt-1")
-    )
+    result = await strategy.query_status(QueryStatusRequest(reference="ord-order-1-attempt-1"))
 
     assert result.outcome == ProviderOutcome.FAILED
     assert result.status == "failed"
@@ -620,9 +618,7 @@ async def test_reference_not_found_is_authoritative_result(status_code: int) -> 
 
 async def test_malformed_status_is_invalid_observation_with_reference() -> None:
     http = httpx.AsyncClient(
-        transport=_make_transport(
-            lambda _request: httpx.Response(200, content=b"not-json")
-        ),
+        transport=_make_transport(lambda _request: httpx.Response(200, content=b"not-json")),
         base_url=BASE_URL,
     )
     client = LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
@@ -679,3 +675,80 @@ async def test_payout_timeout_retains_reference_and_possible_acceptance() -> Non
     assert exc_info.value.reference == "pay-timeout-1"
     assert exc_info.value.observation_uncertain is True
     assert exc_info.value.dispatch_may_have_succeeded is True
+
+
+def _payout_request() -> LencoMomoPayoutRequest:
+    return LencoMomoPayoutRequest(
+        reference="pay-0b1c2d3e-4f50-bad-1",
+        amount_ngwee=5000,
+        account_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        phone="0961111111",
+        operator="mtn",
+    )
+
+
+def _client_returning(status: int, payload: dict[str, Any]) -> LencoClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json=payload)
+
+    http = httpx.AsyncClient(transport=_make_transport(handler), base_url=BASE_URL)
+    return LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
+
+
+async def test_payout_400_logs_redacted_error_body_through_json_formatter(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.logging import JsonFormatter
+
+    client = _client_returning(
+        400,
+        {
+            "status": False,
+            "message": "accountId is invalid for phone (096) 111.1111, otp 123456, "
+            "Account name John Banda",
+            "errorCode": "03",
+            "data": {
+                "owner": "someone@example.test",
+                "key": "test-not-a-real-token-000",
+                "errors": {"accountId": "bad"},
+            },
+        },
+    )
+
+    with caplog.at_level("INFO"), pytest.raises(LencoClientError):
+        await client.initiate_momo_payout(_payout_request())
+
+    records = [r for r in caplog.records if "lenco_request_rejected" in r.getMessage()]
+    assert len(records) == 1
+    line = JsonFormatter().format(records[0])
+    payload = json.loads(line)
+    assert payload["status_code"] == 400
+    assert payload["method"] == "POST"
+    msg = payload["message"]
+    assert "status=400" in msg
+    assert "code=03" in msg
+    # the raw reference and path survive intact for correlation
+    assert "pay-0b1c2d3e-4f50-bad-1" in msg
+    assert "accountId is invalid" in msg
+    for leaked in ("0961111111", "111.1111", "123456", "John", "Banda", "someone@example.test"):
+        assert leaked not in msg
+    assert "test-not-a-real-token" not in msg
+
+
+async def test_not_found_is_logged_at_info_not_warning(caplog: pytest.LogCaptureFixture) -> None:
+    client = _client_returning(404, {"status": False, "message": "not found", "errorCode": "11"})
+
+    with caplog.at_level("INFO"):
+        await client.query_transfer_status("pay-missing-1")
+
+    records = [r for r in caplog.records if "lenco_request_rejected" in r.getMessage()]
+    assert records
+    assert all(r.levelname == "INFO" for r in records)
+
+
+def test_redact_lenco_error_body_truncates_and_ignores_unlisted_fields() -> None:
+    from app.services.payments.lenco.client import redact_lenco_error_body
+
+    out = redact_lenco_error_body({"message": "x" * 2000, "secret": "do-not-log-this-value"})
+    assert len(out) <= 400
+    assert "do-not-log" not in out
