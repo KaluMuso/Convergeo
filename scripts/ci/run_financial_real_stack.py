@@ -163,6 +163,8 @@ FORWARD = [
     "20261128190000_category_presentations.sql",
     # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
     "20261129090000_vendor_devices_barcode.sql",
+    # S12: revoke client EXECUTE on 2 definer helpers + pin search_path (additive, documented down).
+    "20261129180000_sec_s12_function_hardening.sql",
     # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
     "20261129200000_pilot_services_events_flags.sql",
 ]
@@ -546,7 +548,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 211 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 212 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")
