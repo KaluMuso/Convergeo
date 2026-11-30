@@ -3,10 +3,7 @@ import { Badge } from "@vergeo/ui/src/badge";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
-import {
-  buildCanonicalAlternates,
-  buildLocaleCanonical,
-} from "@vergeo/ui/src/seo/json-ld";
+import { buildCanonicalAlternates, buildLocaleCanonical } from "@vergeo/ui/src/seo/json-ld";
 import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -19,10 +16,7 @@ import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import {
-  isPilotAreaLive,
-  PilotComingSoon,
-} from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
@@ -37,17 +31,12 @@ import { ServiceReviewsSection } from "./_components/service-reviews-section";
 
 const ServicePortfolioGallery = dynamic(
   () =>
-    import("./_components/service-portfolio-gallery").then(
-      (mod) => mod.ServicePortfolioGallery,
-    ),
+    import("./_components/service-portfolio-gallery").then((mod) => mod.ServicePortfolioGallery),
   { loading: () => null },
 );
 
 const ServicePageSticky = dynamic(
-  () =>
-    import("./_components/service-page-sticky").then(
-      (mod) => mod.ServicePageSticky,
-    ),
+  () => import("./_components/service-page-sticky").then((mod) => mod.ServicePageSticky),
   { loading: () => null },
 );
 
@@ -86,9 +75,7 @@ type ServicesTranslator = {
   (key: string, values?: Record<string, string | number>): string;
 };
 
-async function getServicesTranslator(
-  locale: string,
-): Promise<ServicesTranslator> {
+async function getServicesTranslator(locale: string): Promise<ServicesTranslator> {
   const baseMessages = await getMessages();
   const servicesMessages = await loadNamespace(locale as Locale, "services");
   const messages = {
@@ -115,18 +102,14 @@ type ServiceReviewsPayload = {
   rating_count: number;
 };
 
-async function fetchServiceReviews(
-  serviceId: string,
-): Promise<ServiceReviewsPayload> {
+async function fetchServiceReviews(serviceId: string): Promise<ServiceReviewsPayload> {
   const empty: ServiceReviewsPayload = {
     items: [],
     rating_avg: null,
     rating_count: 0,
   };
   try {
-    const url = absoluteApiUrl(
-      `/service-reviews?service_id=${encodeURIComponent(serviceId)}`,
-    );
+    const url = absoluteApiUrl(`/service-reviews?service_id=${encodeURIComponent(serviceId)}`);
     if (!url) {
       return empty;
     }
@@ -142,9 +125,7 @@ async function fetchServiceReviews(
   }
 }
 
-type ResponseTier = NonNullable<
-  ServiceDetail["provider"]["response_time_tier"]
->;
+type ResponseTier = NonNullable<ServiceDetail["provider"]["response_time_tier"]>;
 
 function responseTimeLine(
   t: ServicesTranslator,
@@ -153,9 +134,7 @@ function responseTimeLine(
   if (!tier) {
     return null;
   }
-  return t(
-    `detail.responseTime.${tier}` as `detail.responseTime.${ResponseTier}`,
-  );
+  return t(`detail.responseTime.${tier}` as `detail.responseTime.${ResponseTier}`);
 }
 
 function badgeVariant(tier: ServiceDetail["provider"]["response_time_tier"]) {
@@ -172,9 +151,7 @@ export function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const result = await fetchServiceDetail(slug);
   const t = await getServicesTranslator(locale);
@@ -327,33 +304,21 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           <div className="flex flex-col justify-center gap-5 p-6 md:p-10 lg:p-12">
             <div className="flex flex-wrap items-center gap-2">
               {tier ? (
-                <Badge
-                  variant={badgeVariant(tier)}
-                  label={t(`badges.${tier}` as "badges.fast")}
-                />
+                <Badge variant={badgeVariant(tier)} label={t(`badges.${tier}` as "badges.fast")} />
               ) : null}
               {service.provider.preferred_badge ? (
                 <Badge variant="public" label={t("browse.preferredBadge")} />
               ) : null}
-              {service.is_free ? (
-                <Badge variant="free" label={t("detail.free")} />
-              ) : null}
+              {service.is_free ? <Badge variant="free" label={t("detail.free")} /> : null}
             </div>
             <div className="space-y-3">
-              <h1 className="font-display text-hero text-display-ink">
-                {service.title}
-              </h1>
+              <h1 className="font-display text-hero text-display-ink">{service.title}</h1>
               {service.service_area ? (
                 <p className="text-sm text-text-2">{service.service_area}</p>
               ) : null}
-              <p className="text-lg font-semibold text-text">
-                {stickyPriceLine}
-              </p>
+              <p className="text-lg font-semibold text-text">{stickyPriceLine}</p>
               {responseLine ? (
-                <p
-                  className="text-sm text-text-2"
-                  data-testid="service-response-time"
-                >
+                <p className="text-sm text-text-2" data-testid="service-response-time">
                   {responseLine}
                 </p>
               ) : null}
@@ -382,14 +347,8 @@ export default async function ServiceDetailPage({ params }: PageProps) {
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-8">
           {service.description ? (
-            <section
-              className="flex flex-col gap-3"
-              aria-labelledby="service-about-heading"
-            >
-              <h2
-                id="service-about-heading"
-                className="font-display text-h2 text-display-ink"
-              >
+            <section className="flex flex-col gap-3" aria-labelledby="service-about-heading">
+              <h2 id="service-about-heading" className="font-display text-h2 text-display-ink">
                 {t("detail.about")}
               </h2>
               <p className="max-w-3xl text-body leading-relaxed text-text-2">
@@ -414,14 +373,8 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           />
 
           {service.includes.length > 0 ? (
-            <section
-              className="flex flex-col gap-3"
-              aria-labelledby="service-included-heading"
-            >
-              <h2
-                id="service-included-heading"
-                className="font-display text-h2 text-display-ink"
-              >
+            <section className="flex flex-col gap-3" aria-labelledby="service-included-heading">
+              <h2 id="service-included-heading" className="font-display text-h2 text-display-ink">
                 {t("detail.whatsIncluded")}
               </h2>
               <ul className="grid list-none gap-2 p-0 sm:grid-cols-2">
@@ -446,8 +399,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
               publicIds={service.portfolio_images}
               labels={{
                 heading: t("detail.portfolio"),
-                formatImageAlt: (position) =>
-                  t("detail.imageAlt", { position }),
+                formatImageAlt: (position) => t("detail.imageAlt", { position }),
                 lightbox: {
                   open: t("detail.portfolioLightbox.open"),
                   dialog: t("detail.portfolioLightbox.dialog"),
@@ -463,9 +415,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           ) : null}
 
           <ServiceHowItWorks
-            showEscrow={Boolean(
-              service.bookable && service.booking_price_ngwee,
-            )}
+            showEscrow={Boolean(service.bookable && service.booking_price_ngwee)}
             labels={{
               heading: t("detail.howItWorks.heading"),
               step1: t("detail.howItWorks.step1"),
@@ -480,10 +430,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
               className="rounded-lg border border-border bg-bg-2 p-5"
               aria-labelledby="service-area-heading"
             >
-              <h2
-                id="service-area-heading"
-                className="font-display text-h3 text-display-ink"
-              >
+              <h2 id="service-area-heading" className="font-display text-h3 text-display-ink">
                 {t("detail.serviceArea")}
               </h2>
               <p className="mt-2 text-sm text-text-2">{service.service_area}</p>

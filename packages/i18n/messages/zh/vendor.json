@@ -1603,6 +1603,10 @@
         "title": "代码已过期",
         "body": "客户可能有更新的取货码。请让其刷新订单页面或 WhatsApp 消息。"
       },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
+      },
       "forbidden": {
         "title": "非您的订单",
         "body": "此次取货属于其他商家。请仅扫描您店铺的订单。"

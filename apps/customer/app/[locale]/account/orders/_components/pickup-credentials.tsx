@@ -1,3 +1,5 @@
+import { QrCode } from "@vergeo/ui/src/qr";
+
 import type { PickupCredentials } from "./orders-api";
 
 export type PickupCredentialsLabels = {
@@ -34,12 +36,16 @@ export function PickupCredentialsBlock({ pickup, labels }: PickupCredentialsBloc
           {pickup.qr_token ? (
             <div className="space-y-1">
               <p className="text-sm font-medium text-display-ink">{labels.qrLabel}</p>
-              <p
-                aria-label={labels.qrLabel}
-                className="break-all rounded bg-bg-2 p-3 font-mono text-xs text-display-ink"
-              >
-                {pickup.qr_token}
-              </p>
+              {/* Real scannable QR (inline SVG, rendered on the server). The vendor scanner
+                  posts the decoded string as-is, so the QR value is the raw token. */}
+              <div data-pickup-qr={pickup.qr_token}>
+                <QrCode
+                  value={pickup.qr_token}
+                  title={labels.qrLabel}
+                  size={200}
+                  className="mx-auto rounded border border-border bg-white"
+                />
+              </div>
             </div>
           ) : null}
           {pickup.pin ? (

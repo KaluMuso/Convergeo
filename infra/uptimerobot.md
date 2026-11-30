@@ -14,14 +14,14 @@ the n8n / UptimeRobot environment only.
 
 ## Monitors
 
-| #   | Monitor                | Type            | Target                                 | Interval | Up =                                               |
-| --- | ---------------------- | --------------- | -------------------------------------- | -------- | -------------------------------------------------- |
-| 1   | Customer locale health | HTTP(s) keyword | `https://www.vergeo5.com/en/health`    | 1 min    | HTTP 200 + body contains `ok`                      |
-| 2   | Vendor locale health   | HTTP(s) keyword | `https://vendor.vergeo5.com/en/health` | 1 min    | HTTP 200 + body contains `ok`                      |
+| #   | Monitor                | Type            | Target                                 | Interval | Up =                                                                 |
+| --- | ---------------------- | --------------- | -------------------------------------- | -------- | -------------------------------------------------------------------- |
+| 1   | Customer locale health | HTTP(s) keyword | `https://www.vergeo5.com/en/health`    | 1 min    | HTTP 200 + body contains `ok`                                        |
+| 2   | Vendor locale health   | HTTP(s) keyword | `https://vendor.vergeo5.com/en/health` | 1 min    | HTTP 200 + body contains `ok`                                        |
 | 3   | Admin (Access gate)    | HTTP(s)         | `https://admin.vergeo5.com/en/health`  | 5 min    | HTTP 302 to `*.cloudflareaccess.com` (do NOT follow; accept 2xx/3xx) |
-| 4   | API healthz            | HTTP(s) keyword | `https://api.vergeo5.com/healthz`      | 1 min    | HTTP 200 + body contains `ok`                      |
-| 5   | API readyz             | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 1 min    | HTTP 200 + body contains `"status":"ok"`           |
-| 6   | API search embedding   | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 5 min    | HTTP 200 + body contains `"search_embedding":"ok"` |
+| 4   | API healthz            | HTTP(s) keyword | `https://api.vergeo5.com/healthz`      | 1 min    | HTTP 200 + body contains `ok`                                        |
+| 5   | API readyz             | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 1 min    | HTTP 200 + body contains `"status":"ok"`                             |
+| 6   | API search embedding   | HTTP(s) keyword | `https://api.vergeo5.com/readyz`       | 5 min    | HTTP 200 + body contains `"search_embedding":"ok"`                   |
 
 Notes:
 
