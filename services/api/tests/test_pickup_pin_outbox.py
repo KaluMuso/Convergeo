@@ -323,11 +323,11 @@ def _patch_verify(
             "token_version": 1,
         },
     )
-    monkeypatch.setattr(
-        v,
-        "_reserve_pin_attempt",
-        lambda *_a: (calls.__setitem__("failures", calls["failures"] + 1), locked_seconds)[1],
-    )
+    def _reserve(*_a: Any) -> int:
+        calls["failures"] += 1
+        return locked_seconds
+
+    monkeypatch.setattr(v, "_reserve_pin_attempt", _reserve)
     monkeypatch.setattr(
         v, "_verify_pickup", lambda **_k: calls.__setitem__("verified", calls["verified"] + 1)
     )
@@ -392,7 +392,11 @@ def test_reservation_is_one_serialised_transaction(monkeypatch: pytest.MonkeyPat
         rows = ["0"]
         error = ""
 
-    monkeypatch.setattr(v, "run_sql_script", lambda s: (seen.append(s), _Res())[1])
+    def _run(script: str) -> _Res:
+        seen.append(script)
+        return _Res()
+
+    monkeypatch.setattr(v, "run_sql_script", _run)
     assert v._reserve_pin_attempt(ORDER_ID, VENDOR) == 0
     script = seen[0]
     assert script.index("pg_advisory_xact_lock") < script.index("INSERT INTO public.audit_log")
