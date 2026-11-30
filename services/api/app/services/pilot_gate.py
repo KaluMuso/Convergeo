@@ -1,8 +1,8 @@
 """Pilot gate: services and events stay "coming soon" until their background jobs are on.
 
 Two feature flags (``feature_flags`` table, default OFF, seeded by
-``supabase/pending/UNNUMBERED_pilot_services_events_flags.sql``) hold the money-moving customer
-entry points of those mountains closed:
+``supabase/migrations/20261129200000_pilot_services_events_flags.sql``) hold the
+money-moving customer entry points of those mountains closed:
 
 * ``services_live`` — booking a service, requesting a free service, posting a job, and
   sending a service RFQ.

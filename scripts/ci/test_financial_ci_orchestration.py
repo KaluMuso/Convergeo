@@ -103,8 +103,9 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: vendor free-delivery terms audit (minimum order).
         # + 1 reviewed: admin category presentation.
         # + 1 reviewed: vendor push devices and barcode.
-        self.assertEqual(len(runner.FORWARD), 83)
-        self.assertEqual(len(set(runner.FORWARD)), 83)
+        # + 1 reviewed: pilot services/events coming-soon flags.
+        self.assertEqual(len(runner.FORWARD), 84)
+        self.assertEqual(len(set(runner.FORWARD)), 84)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)
