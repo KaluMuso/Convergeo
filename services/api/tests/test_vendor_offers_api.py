@@ -880,3 +880,34 @@ def test_admin_pause_blocked_while_a_paid_service_booking_is_open(
     assert api.post(f"/admin/offers/{offer_id}/pause", json={}, headers=H()).status_code == 200
     _with_open_booking(monkeypatch, True)
     assert api.post(f"/admin/offers/{offer_id}/unpause", json={}, headers=H()).status_code == 200
+
+
+def test_admin_force_pause_needs_a_reason_and_is_audited(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bundle_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, True)
+    no_reason = api.post(f"/admin/offers/{offer_id}/pause", json={"force": True}, headers=H())
+    assert no_reason.status_code == 400
+    assert no_reason.json()["error"]["code"] == "offers.override_reason_required"
+    forced = api.post(
+        f"/admin/offers/{offer_id}/pause",
+        json={"force": True, "reason": "Reported as fraud"},
+        headers=H(),
+    )
+    assert forced.status_code == 200, forced.text
+    assert next(r for r in fake.table("offers").rows if r["id"] == offer_id)["paused_by_admin"]
+    audit = [r for r in fake.table("audit_log").rows if r.get("entity_id") == offer_id]
+    assert audit[-1]["action"] == "offer.admin_pause_override"
+    assert "Reported as fraud" in str(audit[-1])
+
+
+def test_vendor_cannot_force_past_the_guard(api: TestClient) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    res = api.post(
+        f"/admin/offers/{offer_id}/pause", json={"force": True, "reason": "x"}, headers=H()
+    )
+    assert res.status_code in (401, 403)
