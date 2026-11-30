@@ -27,6 +27,7 @@ from app.services.coupons.store import (
     flag_enabled,
 )
 from app.services.logistics.delivery_pricing import DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
+from app.services.pilot_gate import events_live, services_live
 from fastapi import APIRouter, Depends, Response
 from pydantic import Field
 
@@ -131,6 +132,9 @@ class PublicStorefrontConfigResponse(StrictModel):
     coupons_enabled: bool = False
     gift_orders_enabled: bool = False
     birthday_greetings_enabled: bool = False
+    # Pilot gate: services and events are "coming soon" until these flags are ON.
+    services_live: bool = False
+    events_live: bool = False
 
 
 def _read_config_int(client: Any, key: str, default: int) -> int:
@@ -170,6 +174,8 @@ async def get_public_storefront_config(
         coupons_enabled=flag_enabled(service_client, COUPONS_FLAG),
         gift_orders_enabled=flag_enabled(service_client, GIFT_ORDERS_FLAG),
         birthday_greetings_enabled=flag_enabled(service_client, BIRTHDAY_FLAG),
+        services_live=services_live(service_client),
+        events_live=events_live(service_client),
     )
 
 

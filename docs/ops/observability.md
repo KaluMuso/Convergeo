@@ -80,6 +80,12 @@ added to each app's `connect-src`. No other CSP directive changed.
 
 ---
 
+### Vendor Expo app (`kalumuso/vergeo5-vendor-app`)
+
+`@sentry/react-native` (errors only, scrubbed, no tracing) via `src/lib/sentry.ts`. No-op unless
+`EXPO_PUBLIC_SENTRY_DSN` is set at EAS build time (plus optional `EXPO_PUBLIC_SENTRY_ENVIRONMENT`,
+`EXPO_PUBLIC_SENTRY_RELEASE`). Source-map upload (`SENTRY_AUTH_TOKEN`) is a later step.
+
 ## 2. Structured logs
 
 The API already emits one JSON object per line (`services/api/app/logging.py`,
