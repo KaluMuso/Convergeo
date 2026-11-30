@@ -12,7 +12,7 @@ import { type AdminDecisionType, type DisputeDetail, disputesApi } from "./api";
 
 type DecisionPanelProps = {
   detail: DisputeDetail;
-  onDecided: () => void;
+  onDecided: (outcome?: "escalated") => void;
 };
 
 const RAILS = ["mtn", "airtel", "zamtel"] as const;
@@ -65,10 +65,15 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         method: "POST",
         body: JSON.stringify({ note: escalateNote.trim() }),
       });
-      setMessage(t("escalateSuccess"));
       setEscalateNote("");
-      onDecided();
-    } catch {
+      // The parent reloads in place and shows the "moved to review" notice.
+      onDecided("escalated");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Another admin already moved it: reload so the panel matches the server.
+        onDecided();
+        return;
+      }
       setError(t("escalateFailure"));
     } finally {
       setSubmitting(false);
@@ -87,6 +92,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
           <span>{t("escalateNote")}</span>
           <textarea
             className="min-h-24 w-full rounded-md border border-border p-2"
+            maxLength={2000}
             value={escalateNote}
             onChange={(event) => setEscalateNote(event.target.value)}
           />
@@ -187,7 +193,10 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         : 0;
 
   return (
-    <section className="space-y-4 rounded-md border border-border p-4">
+    <section
+      className="space-y-4 rounded-md border border-border p-4"
+      data-testid="dispute-decision-form"
+    >
       <h2 className="text-sm font-semibold text-text">{t("title")}</h2>
       <p className="text-sm text-muted">{t("subtitle")}</p>
 

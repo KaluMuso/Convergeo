@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ApiError } from "@vergeo/config";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,12 +32,12 @@ function detail(status: string): DisputeDetail {
   } as unknown as DisputeDetail;
 }
 
-async function mount(status: string, onDecided = vi.fn()) {
+async function mount(status: string, onDecided = vi.fn(), decidable = true) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => {
-    root.render(<DecisionPanel detail={detail(status)} onDecided={onDecided} />);
+    root.render(<DecisionPanel detail={{ ...detail(status), decidable }} onDecided={onDecided} />);
   });
   return { host, onDecided };
 }
@@ -54,7 +55,7 @@ describe("DecisionPanel escalation", () => {
       const { host } = await mount(status);
       expect(host.querySelector('[data-testid="dispute-escalate"]')).not.toBeNull();
       expect(host.textContent).toContain("escalate");
-      expect(host.textContent).not.toContain("review");
+      expect(host.querySelector('[data-testid="dispute-decision-form"]')).toBeNull();
       expect(request).not.toHaveBeenCalled();
     },
   );
@@ -81,12 +82,59 @@ describe("DecisionPanel escalation", () => {
     expect(JSON.parse((request.mock.calls[0]?.[1] as { body: string }).body)).toEqual({
       note: "needs admin review",
     });
-    expect(onDecided).toHaveBeenCalled();
+    expect(onDecided).toHaveBeenCalledWith("escalated");
   });
 
   it("shows the decision form once under_review", async () => {
     const { host } = await mount("under_review");
     expect(host.querySelector('[data-testid="dispute-escalate"]')).toBeNull();
-    expect(host.textContent).toContain("review");
+    expect(host.querySelector('[data-testid="dispute-decision-form"]')).not.toBeNull();
+  });
+
+  it.each(["rejected", "resolved_release"])("shows neither step when %s", async (status) => {
+    const { host } = await mount(status, vi.fn(), false);
+    expect(host.querySelector('[data-testid="dispute-escalate"]')).toBeNull();
+    expect(host.querySelector('[data-testid="dispute-decision-form"]')).toBeNull();
+  });
+
+  async function typeNote(host: HTMLElement) {
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(area, "note");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  it("shows an error and does not refresh when escalate fails", async () => {
+    request.mockRejectedValue(new Error("boom"));
+    const { host, onDecided } = await mount("open");
+    await typeNote(host);
+    await act(async () => (host.querySelector("button") as HTMLButtonElement).click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("escalateFailure");
+    expect(onDecided).not.toHaveBeenCalled();
+  });
+
+  it("reloads on a 409 (already escalated by another admin)", async () => {
+    request.mockRejectedValue(
+      new ApiError("dispute_invalid_transition", "conflict", { status: 409 }),
+    );
+    const { host, onDecided } = await mount("open");
+    await typeNote(host);
+    await act(async () => (host.querySelector("button") as HTMLButtonElement).click());
+    expect(onDecided).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("disables the button while the request is pending", async () => {
+    let resolve!: (v: unknown) => void;
+    request.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { host } = await mount("open");
+    await typeNote(host);
+    const button = host.querySelector("button") as HTMLButtonElement;
+    await act(async () => button.click());
+    expect(button.disabled).toBe(true);
+    await act(async () => resolve({}));
+    expect(button.disabled).toBe(false);
   });
 });

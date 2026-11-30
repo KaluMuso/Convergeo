@@ -1367,8 +1367,8 @@
         "escalateNote": "Escalation note (required)",
         "escalateNoteRequired": "An escalation note is required.",
         "escalate": "Escalate to review",
-        "escalateSuccess": "Dispute moved to review. You can now record a decision.",
-        "escalateFailure": "Could not escalate the dispute."
+        "escalateFailure": "Could not escalate the dispute.",
+        "escalateSuccess": "Dispute moved to review. You can now record a decision."
       }
     }
   },
