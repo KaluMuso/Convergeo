@@ -36,7 +36,8 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
-from app.services.offers.store import max_active_offers
+from app.services.offers.service_bookings import assert_no_open_paid_bookings
+from app.services.offers.store import _parse_ts, max_active_offers
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/vendor/offers", tags=["vendor-offers"])
@@ -280,6 +281,29 @@ def create_offer(
     return _render(service_client, load_offer_rows(service_client.client, offer_id=offer_id))[0]
 
 
+def _offer_terms_changed(
+    offer_id: str,
+    before: dict[str, Any],
+    before_items: list[dict[str, Any]],
+    body: OfferWriteRequest,
+) -> bool:
+    """True when the bundle price or its item set differs from what is stored."""
+    keys = ("bundle_pricing", "addon_percent_off", "bundle_price_ngwee")
+    if any(before.get(k) != getattr(body, k) for k in keys):
+        return True
+    # A moved window can switch the bundle off just as a pause does.
+    if _parse_ts(before.get("ends_at")) != body.ends_at:
+        return True
+    if body.starts_at is not None and _parse_ts(before.get("starts_at")) != body.starts_at:
+        return True
+    cols = ("role", "item_kind", "listing_id", "service_id", "event_id", "qty")
+
+    def norm(rows: list[dict[str, Any]]) -> list[tuple[str, ...]]:
+        return sorted(tuple(str(r.get(c)) for c in cols) for r in rows)
+
+    return norm(before_items) != norm(_item_rows(offer_id, body))
+
+
 @router.patch("/{offer_id}", response_model=OfferOut)
 def update_offer(
     offer_id: str,
@@ -314,13 +338,18 @@ def update_offer(
     _validated_targets(service_client, body, vendor_id)
     if body.status == "active" and before.get("status") != "active":
         _assert_active_cap(service_client, vendor_id, exclude_offer_id=offer_id)
+    before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
+    if before.get("offer_type") == "bundle" and (
+        (before.get("status") == "active" and body.status != "active")
+        or _offer_terms_changed(offer_id, before, before_items, body)
+    ):
+        assert_no_open_paid_bookings(service_client.client, offer_id)
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
         payload.pop("starts_at")
     service_client.client.table("offers").update(payload).eq("id", offer_id).eq(
         "vendor_id", vendor_id
     ).execute()
-    before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
     service_client.client.table("offer_items").delete().eq("offer_id", offer_id).execute()
     service_client.client.table("offer_items").insert(_item_rows(offer_id, body)).execute()
     _audit(
@@ -344,6 +373,8 @@ def archive_offer(
     vendor_id = _vendor_id(service_client, current_user)
     _rate_limit(service_client, vendor_id)
     before = _own_offer(service_client, offer_id, vendor_id)
+    if before.get("offer_type") == "bundle" and before.get("status") != "archived":
+        assert_no_open_paid_bookings(service_client.client, offer_id)
     service_client.client.table("offers").update(
         {"status": "archived", "updated_by": current_user.id}
     ).eq("id", offer_id).eq("vendor_id", vendor_id).execute()

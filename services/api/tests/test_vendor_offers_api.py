@@ -415,16 +415,18 @@ def test_bundle_allows_only_one_service_booked_once(api: TestClient) -> None:
         {"role": "anchor", "item_kind": "service", "ref_id": SERVICE_BOOKABLE},
         {"role": "addon", "item_kind": "service", "ref_id": SERVICE_A},
     ]
-    assert api.post(
-        "/vendor/offers", json=service_bundle_body(items=two), headers=H()
-    ).status_code == 422
+    assert (
+        api.post("/vendor/offers", json=service_bundle_body(items=two), headers=H()).status_code
+        == 422
+    )
     twice = [
         {"role": "anchor", "item_kind": "product", "ref_id": LA1},
         {"role": "addon", "item_kind": "service", "ref_id": SERVICE_BOOKABLE, "qty": 2},
     ]
-    assert api.post(
-        "/vendor/offers", json=service_bundle_body(items=twice), headers=H()
-    ).status_code == 422
+    assert (
+        api.post("/vendor/offers", json=service_bundle_body(items=twice), headers=H()).status_code
+        == 422
+    )
 
 
 def test_preview_prices_the_service_line_with_the_rest_of_the_set(api: TestClient) -> None:
@@ -655,12 +657,8 @@ def test_admin_offer_routes_follow_the_permission_map(
     assert api.get("/admin/offers", headers=H()).status_code == 200
     res = api.post(f"/admin/offers/{offer_id}/pause", json={}, headers=H())
     assert res.status_code == 200, res.text
-    assert not [
-        r for r in fake.table("audit_log").rows if r.get("action") == "offer.admin_unpause"
-    ]
-    assert api.post(
-        "/admin/offers/not-a-uuid/pause", json={}, headers=H()
-    ).status_code == 404
+    assert not [r for r in fake.table("audit_log").rows if r.get("action") == "offer.admin_unpause"]
+    assert api.post("/admin/offers/not-a-uuid/pause", json={}, headers=H()).status_code == 404
 
 
 def test_card_surfaces_share_server_side_badges(
@@ -740,3 +738,176 @@ def test_card_badges_fail_closed(fake: FakeClient, monkeypatch: pytest.MonkeyPat
     fake.table("offer_items").rows.append({"offer_id": "x", "listing_id": LA1})
     assert badges_mod.listing_badges(fake, [LA1]) == {}
     assert badges_mod.vendor_listing_badges(fake, VENDOR_A) == {}
+
+
+# --- paid service bookings keep the bundle alive -------------------------------------
+
+
+def _paid_booking(offer_id: str) -> list[Any]:
+    from app.services.offers.service_bookings import PendingServiceLine
+
+    return [
+        PendingServiceLine(
+            order_item_id="i-1",
+            offer_id=offer_id,
+            service_id=SERVICE_BOOKABLE,
+            vendor_id=VENDOR_A,
+            list_total_ngwee=6000,
+            final_total_ngwee=4000,
+        )
+    ]
+
+
+def _with_open_booking(monkeypatch: pytest.MonkeyPatch, open_: bool) -> None:
+    monkeypatch.setattr(
+        "app.services.offers.service_bookings.open_paid_service_bookings",
+        lambda _client, *, offer_id: _paid_booking(offer_id) if open_ else [],
+    )
+
+
+def test_archive_blocked_while_a_paid_service_booking_is_open(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    res = api.delete(f"/vendor/offers/{offer_id}", headers=H())
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "offers.open_service_bookings"
+    assert api.get("/vendor/offers", headers=H()).json()["items"][0]["status"] == "active"
+    _with_open_booking(monkeypatch, False)
+    assert api.delete(f"/vendor/offers/{offer_id}", headers=H()).status_code == 200
+
+
+def test_pause_and_reprice_blocked_while_a_paid_service_booking_is_open(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    pause = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    assert pause.status_code == 409
+    assert pause.json()["error"]["code"] == "offers.open_service_bookings"
+    reprice = api.patch(
+        f"/vendor/offers/{offer_id}", json=bundle_body(addon_percent_off=50), headers=H()
+    )
+    assert reprice.status_code == 409
+    # Same terms, still active (e.g. a title edit) is allowed.
+    same = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(title="Renamed"), headers=H())
+    assert same.status_code == 200, same.text
+    assert same.json()["status"] == "active"
+
+
+def test_moving_the_window_is_blocked_and_paused_edits_are_not(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    ended = api.patch(
+        f"/vendor/offers/{offer_id}",
+        json=bundle_body(ends_at="2020-01-01T00:00:00Z"),
+        headers=H(),
+    )
+    assert ended.status_code == 409
+    assert ended.json()["error"]["code"] == "offers.open_service_bookings"
+    _with_open_booking(monkeypatch, False)
+    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    assert paused.status_code == 200, paused.text
+    _with_open_booking(monkeypatch, True)
+    renamed = api.patch(
+        f"/vendor/offers/{offer_id}",
+        json=bundle_body(status="paused", title="Renamed"),
+        headers=H(),
+    )
+    assert renamed.status_code == 200, renamed.text
+
+
+def test_open_service_bookings_count_unconsumed_paid_and_payable() -> None:
+    from app.services.offers.service_bookings import open_paid_service_bookings
+
+    paid: dict[str, Any] = {"id": "i-paid", "offer_id": "o-1", "item_kind": "service_deposit",
+            "offer_snapshot": {"kind": "service", "service_id": "s-1",
+                               "line_list_total_ngwee": 6000, "line_final_total_ngwee": 4000},
+            "orders": {"id": "ord-1", "vendor_id": "v-1", "status": "placed",
+                       "checkout_groups": {"status": "completed"}}}  # fmt: skip
+    unpaid: dict[str, Any] = {**paid, "id": "i-unpaid",
+              "orders": {**paid["orders"], "checkout_groups": {"status": "pending"}}}  # fmt: skip
+    consumed_set = {"id": "i-set", "offer_id": "o-1", "item_kind": "product",
+                    "offer_snapshot": {"service_order_item_id": "i-paid"},
+                    "orders": {"id": "ord-2", "status": "placed",
+                               "checkout_groups": {"status": "completed"}}}  # fmt: skip
+
+    class Q:
+        def __init__(self, rows: list[dict[str, Any]]) -> None:
+            self.rows = rows
+
+        def __getattr__(self, _name: str) -> Any:
+            return lambda *_a, **_k: self
+
+        def execute(self) -> MagicMock:
+            return MagicMock(data=self.rows)
+
+    class C:
+        def __init__(self, rows: list[dict[str, Any]]) -> None:
+            self.rows = rows
+
+        def table(self, _name: str) -> Q:
+            return Q(self.rows)
+
+    assert [
+        p.order_item_id for p in open_paid_service_bookings(C([paid, unpaid]), offer_id="o-1")
+    ] == ["i-paid", "i-unpaid"]
+    assert [
+        p.order_item_id
+        for p in open_paid_service_bookings(C([paid, unpaid, consumed_set]), offer_id="o-1")
+    ] == ["i-unpaid"]
+
+
+def test_admin_pause_blocked_while_a_paid_service_booking_is_open(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bundle_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, True)
+    res = api.post(f"/admin/offers/{offer_id}/pause", json={"note": "check"}, headers=H())
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "offers.open_service_bookings"
+    assert next(r for r in fake.table("offers").rows if r["id"] == offer_id).get(
+        "paused_by_admin"
+    ) in (None, False)
+    # Unpausing is never blocked, and a pause with no open booking still works.
+    _with_open_booking(monkeypatch, False)
+    assert api.post(f"/admin/offers/{offer_id}/pause", json={}, headers=H()).status_code == 200
+    _with_open_booking(monkeypatch, True)
+    assert api.post(f"/admin/offers/{offer_id}/unpause", json={}, headers=H()).status_code == 200
+
+
+def test_admin_force_pause_needs_a_reason_and_is_audited(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bundle_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, True)
+    no_reason = api.post(f"/admin/offers/{offer_id}/pause", json={"force": True}, headers=H())
+    assert no_reason.status_code == 400
+    assert no_reason.json()["error"]["code"] == "offers.override_reason_required"
+    forced = api.post(
+        f"/admin/offers/{offer_id}/pause",
+        json={"force": True, "reason": "Reported as fraud"},
+        headers=H(),
+    )
+    assert forced.status_code == 200, forced.text
+    assert next(r for r in fake.table("offers").rows if r["id"] == offer_id)["paused_by_admin"]
+    audit = [r for r in fake.table("audit_log").rows if r.get("entity_id") == offer_id]
+    assert audit[-1]["action"] == "offer.admin_pause_override"
+    assert "Reported as fraud" in str(audit[-1])
+
+
+def test_vendor_cannot_force_past_the_guard(api: TestClient) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    res = api.post(
+        f"/admin/offers/{offer_id}/pause", json={"force": True, "reason": "x"}, headers=H()
+    )
+    assert res.status_code in (401, 403)

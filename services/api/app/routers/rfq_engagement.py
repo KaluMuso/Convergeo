@@ -9,6 +9,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
+from app.services.pilot_gate import require_services_live
 from app.services.rfq.engagement import accept_quote
 from fastapi import APIRouter, Depends, Request
 
@@ -73,6 +74,7 @@ async def accept_job_quote(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> AcceptQuoteResponse:
     """Owner-scoped accept: create the deposit money spine, hand off to deposit checkout."""
+    require_services_live(service_client)
     _rate_limit_accept(request, current_user.id, service_client)
     result = accept_quote(
         service_client,

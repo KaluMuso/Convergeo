@@ -9,7 +9,9 @@
   },
   "common": {
     "loading": "加载中…",
-    "retry": "重试"
+    "retry": "重试",
+    "servicesComingSoon": "服务即将上线，准备就绪后即可预订。",
+    "eventsComingSoon": "活动即将上线，准备就绪后即可购票。"
   },
   "theme": {
     "label": "主题",
