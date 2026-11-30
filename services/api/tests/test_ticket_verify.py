@@ -15,6 +15,7 @@ from app.errors import AppError
 from app.main import create_app
 from app.routers.ticket_verify import (
     BatchScanItem,
+    OverrideCheckInRequest,
     _load_event_organiser,
     _require_scanner_access,
     build_qr_code,
@@ -32,6 +33,7 @@ from app.services.tickets.purchase import (
 )
 from app.services.tickets.qr import extract_pin_for_holder, seal_pin_storage
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
@@ -1038,3 +1040,55 @@ class TestTicketVerifyManualPinFallback:
         # Refused before any state change: the ticket is still admissible.
         assert _ticket_status(db, ticket_id) == "issued"
         assert not _ticket_checked_in(db, ticket_id)
+
+
+class TestOverrideCheckInRequest:
+    def test_whitespace_only_reason_is_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            OverrideCheckInRequest(
+                ticket_id=str(uuid.uuid4()),
+                event_id=FESTIVAL_EVENT,
+                reason="   ",
+            )
+
+    def test_strips_surrounding_whitespace_before_length_check(self) -> None:
+        body = OverrideCheckInRequest(
+            ticket_id=str(uuid.uuid4()),
+            event_id=FESTIVAL_EVENT,
+            reason="  Lost phone, ID verified  ",
+        )
+        assert body.reason == "Lost phone, ID verified"
+
+
+class TestTicketOverrideHttp:
+    def test_http_whitespace_only_override_reason_returns_422(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _mock_auth(monkeypatch, VENDOR_B_OWNER)
+        monkeypatch.setattr(
+            "app.routers.ticket_verify.bump_rate_counter",
+            lambda **kwargs: (True, 0),
+        )
+
+        service_wrapper = MagicMock()
+        real_client = MagicMock()
+        real_client.table.side_effect = lambda name: _VendorLookupTable(name)
+        service_wrapper.client = real_client
+
+        app = create_app()
+        app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.post(
+                "/tickets/verify/override",
+                headers={"Authorization": f"Bearer {TOKEN_B}"},
+                json={
+                    "ticket_id": str(uuid.uuid4()),
+                    "event_id": FESTIVAL_EVENT,
+                    "instance_id": FESTIVAL_INSTANCE,
+                    "reason": " \t ",
+                },
+            )
+
+        assert response.status_code == 422
