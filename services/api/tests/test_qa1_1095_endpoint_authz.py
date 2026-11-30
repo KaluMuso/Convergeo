@@ -661,7 +661,7 @@ def _call_preview(
     return asyncio.run(
         preview_return(
             order_item_id=order_item_id,
-            lane=lane,  # type: ignore[arg-type]
+            lane=lane,
             current_user=CurrentUser(id=user_id, roles=roles, token="test-not-a-real-token-000"),
             service_client=_Wrapper(fake),
         )
