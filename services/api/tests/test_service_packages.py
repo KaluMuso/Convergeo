@@ -211,6 +211,7 @@ def db() -> FakeClient:
     )
     for name in ("service_packages", "rfq_threads", "rfq_messages", "audit_log", "job_quotes"):
         client.table(name)
+    client.rows("feature_flags").append({"flag": "services_live", "enabled": True})
     return client
 
 

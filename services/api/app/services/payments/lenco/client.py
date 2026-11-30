@@ -164,6 +164,89 @@ def _envelope_error_code(envelope: dict[str, Any]) -> str | None:
     return str(raw) if raw else None
 
 
+_REDACT_EMAIL_RE = re.compile(r"[^\s@\"]+@[^\s@\"]+")
+# Any digit group of 4+ digits, including ones split by spaces, dots, dashes or
+# brackets (phone, account number, OTP/PIN). Short amounts like "13.00" survive.
+_REDACT_DIGITS_RE = re.compile(r"\+?\d(?:[\s().\-]*\d){3,}")
+_REDACT_TOKEN_RE = re.compile(r"[A-Za-z0-9_\-+/=.]{16,}")
+_REDACT_NAME_RE = re.compile(
+    r"(?i)\b(account\s*name|name|holder|owner)\b(\W{0,4})"
+    r"([A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*){0,3})"
+)
+_ERROR_BODY_LOG_LIMIT = 400
+
+
+def _scrub_text(value: str) -> str:
+    value = _REDACT_EMAIL_RE.sub("[email]", value)
+    value = _REDACT_NAME_RE.sub(r"\1\2[name]", value)
+    value = _REDACT_DIGITS_RE.sub("[digits]", value)
+    return _REDACT_TOKEN_RE.sub("[token]", value)
+
+
+def redact_lenco_error_body(envelope: dict[str, Any]) -> str:
+    """Compact, allowlisted and redacted summary of a Lenco error envelope.
+
+    Only the message, error code, the field names under ``data`` and a few reason
+    strings are kept. Every kept string is scrubbed (emails, personal names after a
+    name label, digit groups of 4+ in any phone/account format, long token-like
+    strings) and the result is truncated. Request headers/body are never included.
+    """
+    parts: dict[str, Any] = {}
+    message = envelope.get("message")
+    if isinstance(message, str):
+        parts["message"] = _scrub_text(message)
+    code = envelope.get("errorCode")
+    if code:
+        parts["errorCode"] = _scrub_text(str(code))[:20]
+    data = envelope.get("data")
+    if isinstance(data, dict):
+        parts["dataKeys"] = sorted(_scrub_text(str(k))[:40] for k in data)[:20]
+        reason = data.get("reasonForFailure")
+        if isinstance(reason, str):
+            parts["reason"] = _scrub_text(reason)
+        errors = data.get("errors")
+        if isinstance(errors, dict):
+            parts["errorFields"] = sorted(_scrub_text(str(k))[:40] for k in errors)[:20]
+        elif isinstance(errors, list):
+            parts["errors"] = [_scrub_text(e) for e in errors if isinstance(e, str)][:5]
+    try:
+        text = json.dumps(parts, ensure_ascii=True, sort_keys=True)
+    except (TypeError, ValueError):
+        text = "{}"
+    return text[:_ERROR_BODY_LOG_LIMIT]
+
+
+def _log_lenco_error(
+    *,
+    method: str,
+    path: str,
+    http_status: int,
+    envelope: dict[str, Any],
+    reference: str | None,
+) -> None:
+    """One diagnostic line per rejected response; must never raise into a payment."""
+    try:
+        level = logging.INFO if http_status == 404 else logging.WARNING
+        raw_path = path.split("?", 1)[0]
+        logger.log(
+            level,
+            "lenco_request_rejected method=%s path=%s status=%s code=%s reference=%s body=%s",
+            method,
+            raw_path,
+            http_status,
+            _envelope_error_code(envelope),
+            reference,
+            redact_lenco_error_body(envelope),
+            extra={
+                "event_id": "lenco_request_rejected",
+                "method": method,
+                "status_code": http_status,
+            },
+        )
+    except Exception:  # noqa: BLE001 - diagnostics must never break a payment call
+        return
+
+
 class LencoClient:
     """Low-level async HTTP client for the Lenco REST API."""
 
@@ -282,6 +365,15 @@ class LencoClient:
                 )
 
             envelope = cast(dict[str, Any], body)
+
+            if response.status_code >= 400:
+                _log_lenco_error(
+                    method=method,
+                    path=path,
+                    http_status=response.status_code,
+                    envelope=envelope,
+                    reference=reference,
+                )
 
             if response.status_code >= 500:
                 if allow_retry and attempt < attempts - 1:

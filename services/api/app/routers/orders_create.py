@@ -61,6 +61,7 @@ from app.services.orders.fulfilment import (
 )
 from app.services.orders.n8n_payload import build_order_created_payload, load_customer_mask
 from app.services.orders.ticket_lane import build_ticket_order
+from app.services.pilot_gate import require_events_live
 from app.services.webhooks.n8n_dispatch import schedule_n8n_webhook
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, BackgroundTasks, Depends
@@ -483,6 +484,8 @@ async def create_orders(
         cart_id = str(cart["id"])
         items = _fetch_cart_items(user_client, cart_id)
         ticket_lines = load_cart_ticket_lines(cart_id, client=service.client)
+        if ticket_lines:
+            require_events_live(service)
         if not items and not ticket_lines:
             raise AppError(
                 code="checkout.cart_empty",

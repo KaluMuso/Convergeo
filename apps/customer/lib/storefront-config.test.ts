@@ -18,6 +18,8 @@ describe("parseStorefrontConfig", () => {
       coupons: false,
       giftOrders: false,
       birthdays: false,
+      servicesLive: false,
+      eventsLive: false,
     });
   });
 
@@ -30,6 +32,18 @@ describe("parseStorefrontConfig", () => {
     expect(config.coupons).toBe(true);
     expect(config.giftOrders).toBe(false);
     expect(config.birthdays).toBe(true);
+  });
+
+  it("keeps services and events coming soon unless the flags are explicitly true", () => {
+    expect(parseStorefrontConfig({}).servicesLive).toBe(false);
+    expect(parseStorefrontConfig({ services_live: "true", events_live: 1 })).toMatchObject({
+      servicesLive: false,
+      eventsLive: false,
+    });
+    expect(parseStorefrontConfig({ services_live: true, events_live: true })).toMatchObject({
+      servicesLive: true,
+      eventsLive: true,
+    });
   });
 
   it("nulls missing, float, negative and zero-threshold values", () => {
