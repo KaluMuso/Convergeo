@@ -477,6 +477,22 @@ def test_submit_return_api_success() -> None:
     assert body["fee_breakdown"]["total_ngwee"] == ITEM_NGWEE + DELIVERY_NGWEE
 
 
+def test_submit_return_non_owner_gets_404_not_gift_guard_details() -> None:
+    fake = FakeSupabaseClient()
+    _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
+    fake.tables["order_items"].rows[0]["is_offer_gift"] = True
+    fake.tables["order_items"].rows[0]["offer_parent_item_id"] = "parent-secret"
+    client = _make_client(user_id=CUSTOMER_B_ID, roles=frozenset({"customer"}), fake=fake)
+
+    for lane in (1, 2):
+        response = client.post(
+            "/returns",
+            json={"order_item_id": ORDER_ITEM_A_ID, "lane": lane, "unused_declaration": True},
+        )
+        assert response.status_code == 404
+        assert "parent-secret" not in response.text
+
+
 def test_cas_update_return_status_raises_conflict_on_stale_state() -> None:
     fake = FakeSupabaseClient()
     fake.tables["returns"].rows.append(

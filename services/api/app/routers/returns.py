@@ -14,7 +14,7 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.offers.returns_guard import assert_not_offer_gift
 from app.services.returns import lane1 as lane1_service
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
 logger = logging.getLogger(__name__)
@@ -131,17 +131,21 @@ def _try_import_lane2() -> Any | None:
 @router.get("/preview", response_model=ReturnPreviewResponse)
 async def preview_return(
     order_item_id: str,
-    lane: Lane,
+    # int + bounds (not Literal[1, 2]): a query string "1" is never coerced to a
+    # Literal int, which made every valid request 422 (#1096).
+    lane: Annotated[int, Query(ge=1, le=2)],
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ReturnPreviewResponse:
-    assert_not_offer_gift(service_client, order_item_id)
+    # The gift/service guard runs only after an ownership check (below), so its 409
+    # details (parent item id) never reach a non-owner.
     if lane == 1:
         preview = lane1_service.preview_lane1_breakdown(
             service_client,
             order_item_id=order_item_id,
             customer_id=current_user.id,
         )
+        assert_not_offer_gift(service_client, order_item_id)
         return ReturnPreviewResponse(
             lane=1,
             order_item_id=order_item_id,
@@ -176,6 +180,25 @@ async def preview_return(
         )
 
     try:
+        lane1_service.assert_order_item_owned(
+            service_client,
+            order_item_id=order_item_id,
+            customer_id=current_user.id,
+        )
+    except AppError:
+        # Foreign or unknown item: identical, opaque answer (no ids, no guard details).
+        return ReturnPreviewResponse(
+            lane=2,
+            order_item_id=order_item_id,
+            order_id="",
+            within_window=False,
+            fee_breakdown={},
+            lane2_eligible=False,
+            lane2_reason="owner_mismatch",
+        )
+    assert_not_offer_gift(service_client, order_item_id)
+
+    try:
         result = check_eligibility(
             service_client,
             order_item_id=order_item_id,
@@ -190,6 +213,20 @@ async def preview_return(
             fee_breakdown={},
             lane2_eligible=False,
             lane2_reason="listing_not_returnable",
+        )
+
+    # #1097: only the order's own customer may learn the order id / window status.
+    # An ineligible-by-ownership (or unknown) item gets an opaque, empty response.
+    if result.reason in ("owner_mismatch", "order_item_not_found"):
+        return ReturnPreviewResponse(
+            lane=2,
+            order_item_id=order_item_id,
+            order_id="",
+            within_window=False,
+            fee_breakdown={},
+            lane2_eligible=False,
+            # Same reason for foreign and unknown items: no existence oracle.
+            lane2_reason="owner_mismatch",
         )
 
     order_id = ""
@@ -224,6 +261,12 @@ async def submit_return(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> SubmitReturnResponse:
     _rate_limit_returns(request, current_user.id, service_client)
+    # Ownership first: the gift guard's 409 details must not reach a non-owner.
+    lane1_service.assert_order_item_owned(
+        service_client,
+        order_item_id=body.order_item_id,
+        customer_id=current_user.id,
+    )
     assert_not_offer_gift(service_client, body.order_item_id)
 
     if body.lane == 1:

@@ -52,11 +52,17 @@ class UpstashTtlCacheStore:
         self._rest_url = rest_url.rstrip("/")
         self._rest_token = rest_token
         self._timeout = timeout_seconds
+        # One pooled keep-alive client per store: a fresh httpx.post() per command pays a
+        # TCP+TLS handshake to Upstash on every cache read/write.
+        self._http = httpx.Client(
+            timeout=timeout_seconds,
+            limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=30.0),
+        )
 
     def _command(self, *parts: str) -> Any:
         path = "/".join(quote(part, safe="") for part in parts)
         url = f"{self._rest_url}/{path}"
-        response = httpx.post(
+        response = self._http.post(
             url,
             headers={"Authorization": f"Bearer {self._rest_token}"},
             timeout=self._timeout,
@@ -86,17 +92,24 @@ class UpstashTtlCacheStore:
 
 
 _store: InMemoryTtlCacheStore | None = None
+_upstash_store: UpstashTtlCacheStore | None = None
+_upstash_identity: tuple[str, str] | None = None
 _store_lock = threading.Lock()
 
 
 def _resolve_store(settings: Settings | None = None) -> TtlCacheStore:
     cfg = settings or get_settings()
+    global _store, _upstash_store, _upstash_identity
     if cfg.upstash_redis_rest_url and cfg.upstash_redis_rest_token:
-        return UpstashTtlCacheStore(
-            rest_url=cfg.upstash_redis_rest_url,
-            rest_token=cfg.upstash_redis_rest_token,
-        )
-    global _store
+        identity = (cfg.upstash_redis_rest_url, cfg.upstash_redis_rest_token)
+        with _store_lock:
+            if _upstash_store is None or _upstash_identity != identity:
+                _upstash_store = UpstashTtlCacheStore(
+                    rest_url=cfg.upstash_redis_rest_url,
+                    rest_token=cfg.upstash_redis_rest_token,
+                )
+                _upstash_identity = identity
+            return _upstash_store
     with _store_lock:
         if _store is None:
             _store = InMemoryTtlCacheStore()
@@ -104,9 +117,11 @@ def _resolve_store(settings: Settings | None = None) -> TtlCacheStore:
 
 
 def clear_ttl_cache_store() -> None:
-    global _store
+    global _store, _upstash_store, _upstash_identity
     with _store_lock:
         _store = None
+        _upstash_store = None
+        _upstash_identity = None
 
 
 def get_cached_json(
