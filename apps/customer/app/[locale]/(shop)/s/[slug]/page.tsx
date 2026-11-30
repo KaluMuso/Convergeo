@@ -17,12 +17,12 @@ import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
+import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
+import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import {
   isPilotAreaLive,
   PilotComingSoon,
 } from "../../_components/pilot-coming-soon";
-import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
-import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
