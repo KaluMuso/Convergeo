@@ -2867,6 +2867,7 @@
       "noSaving": "组合价必须低于各商品总价。",
       "tooManyActive": "进行中的优惠已达上限。",
       "giftStockBelowReserved": "赠品库存不能低于已承诺的数量。",
+      "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，再暂停、归档或修改该套装。",
       "typeImmutable": "优惠类型不能更改。",
       "rateLimited": "修改过于频繁，请稍候再试。",
       "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。"

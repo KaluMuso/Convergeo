@@ -2867,6 +2867,7 @@
       "noSaving": "Le prix du lot doit être inférieur au total des articles.",
       "tooManyActive": "Vous avez atteint la limite d'offres actives.",
       "giftStockBelowReserved": "Le stock de cadeaux ne peut pas descendre sous les cadeaux déjà promis.",
+      "openServiceBookings": "Un client a payé un service de ce lot. Attendez qu’il l’utilise avant de mettre en pause, d’archiver ou de modifier le lot.",
       "typeImmutable": "Le type d'offre ne peut pas être modifié.",
       "rateLimited": "Trop de modifications. Patientez une minute et réessayez.",
       "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide."
