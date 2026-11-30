@@ -28,6 +28,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   );
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState("");
+  const [escalateNote, setEscalateNote] = useState("");
   const [partialNgwee, setPartialNgwee] = useState("");
   const [customerMomo, setCustomerMomo] = useState(detail.order.customer_phone ?? "");
   const [customerRail, setCustomerRail] = useState<(typeof RAILS)[number]>("mtn");
@@ -42,6 +43,71 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         <p className="mt-2 text-sm text-muted">{t("alreadyResolved")}</p>
         {detail.admin_decision ? (
           <p className="mt-2 text-sm text-text">{detail.admin_decision}</p>
+        ) : null}
+      </section>
+    );
+  }
+
+  // The backend only accepts a decision from under_review (409 otherwise), so an
+  // open / vendor_responded dispute must be escalated to review first.
+  const needsEscalation = detail.status !== "under_review";
+
+  const escalate = async () => {
+    if (!escalateNote.trim()) {
+      setError(t("escalateNoteRequired"));
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await disputesApi.request(`/disputes/${detail.id}/escalate`, {
+        method: "POST",
+        body: JSON.stringify({ note: escalateNote.trim() }),
+      });
+      setMessage(t("escalateSuccess"));
+      setEscalateNote("");
+      onDecided();
+    } catch {
+      setError(t("escalateFailure"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (needsEscalation) {
+    return (
+      <section
+        className="space-y-3 rounded-md border border-border p-4"
+        data-testid="dispute-escalate"
+      >
+        <h2 className="text-sm font-semibold text-text">{t("title")}</h2>
+        <p className="text-sm text-muted">{t("escalateIntro")}</p>
+        <label className="block space-y-1 text-sm">
+          <span>{t("escalateNote")}</span>
+          <textarea
+            className="min-h-24 w-full rounded-md border border-border p-2"
+            value={escalateNote}
+            onChange={(event) => setEscalateNote(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={submitting}
+          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-60"
+          onClick={() => void escalate()}
+        >
+          {t("escalate")}
+        </button>
+        {message ? (
+          <p role="status" className="text-sm text-success">
+            {message}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
         ) : null}
       </section>
     );
@@ -174,7 +240,11 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
 
       {decision === "partial_refund" ? (
         <label className="block space-y-1 text-sm">
-          <span>{t("partialAmount", { max: formatK(detail.order.order_total_ngwee) })}</span>
+          <span>
+            {t("partialAmount", {
+              max: formatK(detail.order.order_total_ngwee),
+            })}
+          </span>
           {refundNgwee > 0 ? (
             <span className="block font-mono text-xs text-muted">
               {t("amountPreview", { amount: formatK(refundNgwee) })}
@@ -259,10 +329,17 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         data-testid="dispute-confirm"
         summary={
           <div className="space-y-2">
-            <p>{t(`confirmSummary.${decision}`, { amount: formatK(refundNgwee) })}</p>
+            <p>
+              {t(`confirmSummary.${decision}`, {
+                amount: formatK(refundNgwee),
+              })}
+            </p>
             {decision !== "release" ? (
               <p className="font-mono text-xs">
-                {t("refundTo", { momo: customerMomo, rail: t(`rails.${customerRail}`) })}
+                {t("refundTo", {
+                  momo: customerMomo,
+                  rail: t(`rails.${customerRail}`),
+                })}
               </p>
             ) : null}
             <p className="text-xs text-muted">{t("noteRecorded")}</p>
