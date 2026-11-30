@@ -443,7 +443,7 @@
             {
               "keyName": "incident_id",
               "condition": "eq",
-              "keyValue": "={{ $('Apply Dedupe Window').item.json.incident_id }}"
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
             }
           ]
         },
@@ -506,7 +506,7 @@
             {
               "keyName": "incident_id",
               "condition": "eq",
-              "keyValue": "={{ $('Apply Dedupe Window').item.json.incident_id }}"
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
             }
           ]
         },
@@ -701,7 +701,7 @@
         "authentication": "genericCredentialType",
         "contentType": "json",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').item.json.severity + '] ESCALATED, no ack in 10 min - ' + $('Apply Dedupe Window').item.json.category + ' - ' + $('Apply Dedupe Window').item.json.incident_id, text: $('Apply Dedupe Window').item.json.text + '\\n\\nAcknowledge (one tap, link valid 60 minutes from the first alert, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').item.json.ack_token }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').first().json.severity + '] ESCALATED, no ack in 10 min - ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: $('Apply Dedupe Window').first().json.text + '\\n\\nAcknowledge (one tap, link valid 60 minutes from the first alert, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').first().json.ack_token }) }}",
         "method": "POST",
         "options": {
           "timeout": 20000

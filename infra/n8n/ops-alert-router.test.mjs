@@ -194,3 +194,10 @@ test('fail, recover, fail again within 30 minutes alerts again (recovered row is
   assert.equal(node('Mark Recovered').parameters.columns.value.last_seen_ms, 0);
   assert.equal(node('Mark Recovered').parameters.columns.value.recovered, true);
 });
+
+test('nodes after the recovery path never use paired-item .item (items no longer pair there)', () => {
+  const names = ['Recoverable Job?', 'Wait for Recovery', 'Find Later Runs', 'Evaluate Recovery', 'Recovered?', 'Mark Recovered', 'Email Recovered Note',
+    'Wait Remaining Time for Ack', 'Read Ack State', 'Still Unacknowledged?', 'Mark Escalated', 'Escalate Email to Backup'];
+  for (const n of names) assert.doesNotMatch(JSON.stringify(node(n).parameters), /\)\.item\b|\$item\b/, n);
+  assert.match(JSON.stringify(node('Escalate Email to Backup').parameters), /Apply Dedupe Window'\)\.first\(\)/);
+});
