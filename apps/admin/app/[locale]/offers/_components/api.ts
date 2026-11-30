@@ -33,6 +33,8 @@ export type AdminOffer = {
   admin_note: string | null;
   live: boolean;
   cart_applicable: boolean;
+  /** Paid service bookings waiting on this bundle (API may omit until exposed). */
+  open_service_bookings?: number;
 };
 
 export type AdminOfferList = {
@@ -82,14 +84,25 @@ export function listOffers(filters: AdminOfferFilters): Promise<AdminOfferList> 
   return offersApi.request<AdminOfferList>(buildOffersQuery(filters));
 }
 
+export type AdminPauseOptions = {
+  note: string | null;
+  force?: boolean;
+  reason?: string | null;
+};
+
 /** Pause or lift an admin pause. The API writes one audit_log row per call. */
 export function setOfferPaused(
   offerId: string,
   paused: boolean,
-  note: string | null,
+  options: AdminPauseOptions,
 ): Promise<AdminOffer> {
+  const body: Record<string, unknown> = { note: options.note };
+  if (paused && options.force) {
+    body.force = true;
+    body.reason = options.reason ?? null;
+  }
   return offersApi.request<AdminOffer>(
     `/admin/offers/${encodeURIComponent(offerId)}/${paused ? "pause" : "unpause"}`,
-    { method: "POST", body: JSON.stringify({ note }) },
+    { method: "POST", body: JSON.stringify(body) },
   );
 }

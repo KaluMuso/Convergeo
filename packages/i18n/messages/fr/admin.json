@@ -1550,8 +1550,13 @@
     "perCustomerUnlimited": "Pas de limite par client",
     "giftStock": "Cadeaux : {reserved} sur {total} utilisés",
     "note": "Note de l'administration : {note}",
+    "openServiceBookings": "{count, plural, one {# réservation de service payée en cours} other {# réservations de services payées en cours}}",
     "pausedToast": "Offre suspendue.",
     "unpausedToast": "Suspension levée.",
+    "errors": {
+      "openServiceBookings": "Un client a payé un service dans ce lot. Attendez qu'il l'utilise, ou forcez la suspension avec un motif écrit.",
+      "overrideReasonRequired": "Saisissez un motif avant de forcer la suspension malgré une réservation en cours."
+    },
     "filters": {
       "label": "Filtrer les offres",
       "state": "État",
@@ -1594,7 +1599,10 @@
       "submitting": "Enregistrement…",
       "confirmPause": "Suspendre l'offre",
       "confirmUnpause": "Lever la suspension",
-      "failure": "Impossible de mettre à jour l'offre. Réessayez."
+      "failure": "Impossible de mettre à jour l'offre. Réessayez.",
+      "forcePauseLabel": "Forcer la suspension (dérogation auditée)",
+      "forcePauseReasonLabel": "Motif de dérogation (obligatoire)",
+      "forcePauseReasonPlaceholder": "Pourquoi ce lot doit-il s'arrêter maintenant ?"
     }
   },
   "coupons": {

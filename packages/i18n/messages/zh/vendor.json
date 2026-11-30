@@ -2870,8 +2870,10 @@
       "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，再暂停、归档或修改该套装。",
       "typeImmutable": "优惠类型不能更改。",
       "rateLimited": "修改过于频繁，请稍候再试。",
-      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。"
-    }
+      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。",
+      "overrideReasonRequired": "此操作需要填写原因。"
+    },
+    "openServiceBookings": "{count, plural, other {有 # 笔已付款的服务预约尚未使用——请先等客户使用后再暂停、归档或改价。}}"
   },
   "coupons": {
     "meta": {

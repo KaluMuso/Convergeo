@@ -2947,8 +2947,10 @@
       "openServiceBookings": "A customer has paid for a service in this bundle. Wait until they use it before you pause, archive or change the bundle.",
       "typeImmutable": "The offer type cannot be changed.",
       "rateLimited": "Too many changes. Wait a minute and try again.",
-      "perCustomerLimitInvalid": "Enter a whole number from 1 to 1,000, or leave it blank."
-    }
+      "perCustomerLimitInvalid": "Enter a whole number from 1 to 1,000, or leave it blank.",
+      "overrideReasonRequired": "A reason is required for this action."
+    },
+    "openServiceBookings": "{count, plural, one {# open paid service booking — wait until the customer uses it before you pause, archive or change pricing.} other {# open paid service bookings — wait until customers use them before you pause, archive or change pricing.}}"
   },
   "coupons": {
     "meta": {
