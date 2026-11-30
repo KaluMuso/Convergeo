@@ -323,9 +323,10 @@ def _patch_verify(
             "token_version": 1,
         },
     )
-    monkeypatch.setattr(v, "_pin_lock_seconds_remaining", lambda _oid: locked_seconds)
     monkeypatch.setattr(
-        v, "_record_pin_failure", lambda *_a: calls.__setitem__("failures", calls["failures"] + 1)
+        v,
+        "_reserve_pin_attempt",
+        lambda *_a: (calls.__setitem__("failures", calls["failures"] + 1), locked_seconds)[1],
     )
     monkeypatch.setattr(
         v, "_verify_pickup", lambda **_k: calls.__setitem__("verified", calls["verified"] + 1)
@@ -359,13 +360,13 @@ def test_locked_order_rejects_even_the_correct_pin(monkeypatch: pytest.MonkeyPat
     assert exc.value.http_status == 429
     assert exc.value.details["retry_after_seconds"] == 600
     assert exc.value.details["message_key"] == "vendor.scan.errors.pinLocked"
-    assert calls["verified"] == 0 and calls["failures"] == 0
+    assert calls["verified"] == 0
 
 
 def test_correct_pin_when_not_locked_verifies(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _patch_verify(monkeypatch, locked_seconds=0, pin_ok=True)
     _by_pin("123456")
-    assert calls["verified"] == 1 and calls["failures"] == 0
+    assert calls["verified"] == 1 and calls["failures"] == 1  # attempt reserved first
 
 
 def test_lock_lookup_error_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -378,4 +379,33 @@ def test_lock_lookup_error_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(v, "run_sql_script", lambda _s: _Res())
     with pytest.raises(RuntimeError):
-        v._pin_lock_seconds_remaining(ORDER_ID)
+        v._reserve_pin_attempt(ORDER_ID, VENDOR)
+
+
+def test_reservation_is_one_serialised_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.pickup import verify as v
+
+    seen: list[str] = []
+
+    class _Res:
+        ok = True
+        rows = ["0"]
+        error = ""
+
+    monkeypatch.setattr(v, "run_sql_script", lambda s: (seen.append(s), _Res())[1])
+    assert v._reserve_pin_attempt(ORDER_ID, VENDOR) == 0
+    script = seen[0]
+    assert script.index("pg_advisory_xact_lock") < script.index("INSERT INTO public.audit_log")
+    assert script.strip().startswith("BEGIN;") and script.strip().endswith("COMMIT;")
+
+
+def test_reservation_reports_seconds_when_locked(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.pickup import verify as v
+
+    class _Res:
+        ok = True
+        rows = ["421"]
+        error = ""
+
+    monkeypatch.setattr(v, "run_sql_script", lambda _s: _Res())
+    assert v._reserve_pin_attempt(ORDER_ID, VENDOR) == 421
