@@ -221,6 +221,7 @@ def _set_pause(
             "admin_note": after.get("admin_note"),
             **({"override_reason": (body.reason or "").strip()} if override else {}),
         },
+        reason=(body.reason or "").strip() or None if override else None,
     )
     return _render(service_client.client, [after])[0]
 
