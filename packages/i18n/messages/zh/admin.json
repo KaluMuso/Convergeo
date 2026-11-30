@@ -1304,7 +1304,13 @@
         "payoutsOffTitle": "Refunds are disabled for the pilot",
         "refundTo": "Refund to {momo} ({rail})",
         "refundUnavailablePayoutsDisabled": "Refunds are unavailable while payouts are disabled. No money was moved — choose Release to vendor or try again once payouts are enabled.",
-        "review": "Review decision"
+        "review": "Review decision",
+        "escalate": "Escalate to review",
+        "escalateFailure": "Could not escalate the dispute.",
+        "escalateIntro": "This dispute must be moved to review before a decision can be recorded. Escalating does not move any money.",
+        "escalateNote": "Escalation note (required)",
+        "escalateNoteRequired": "An escalation note is required.",
+        "escalateSuccess": "Dispute moved to review. You can now record a decision."
       }
     }
   },
