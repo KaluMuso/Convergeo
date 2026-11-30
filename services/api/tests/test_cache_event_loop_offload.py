@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -111,3 +112,179 @@ def _empty_page() -> Any:
     from app.services.home_feed.models import HomeFeedPage
 
     return HomeFeedPage(sections=[], next_cursor=None)
+
+
+def test_feed_serves_stale_copy_and_refreshes_in_background(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fresh key expired but stale copy exists: no synchronous build, one refresh."""
+    from app.routers import home_feed
+
+    stale_payload = _empty_page().model_dump(mode="json")
+    store: dict[str, Any] = {}
+    store[f"{home_feed.FEED_STALE_PREFIX}en:4:0:anon"] = stale_payload
+    refreshed = threading.Event()
+    build_calls: list[bool] = []
+
+    def fake_build(*_a: Any, **_k: Any) -> Any:
+        build_calls.append(_on_event_loop())
+        refreshed.set()
+        return _empty_page()
+
+    monkeypatch.setattr(home_feed, "_rate_limit", lambda *a, **k: None)
+    monkeypatch.setattr(home_feed, "get_cached_json", lambda key: store.get(key))
+    monkeypatch.setattr(
+        home_feed, "set_cached_json", lambda key, value, **_k: store.__setitem__(key, value)
+    )
+    monkeypatch.setattr(home_feed, "build_feed_page", fake_build)
+    monkeypatch.setattr(home_feed, "_attach_offer_badges", lambda *a, **k: None)
+
+    response = client.get("/home/feed")
+    assert response.status_code == 200
+    assert "public" in response.headers["cache-control"]
+    assert refreshed.wait(5), "background refresh never ran"
+    assert build_calls == [False]
+    # refresh wrote both the fresh and the stale key
+    assert f"{home_feed.FEED_CACHE_PREFIX}en:4:0:anon" in store
+
+
+def test_feed_without_stale_copy_builds_synchronously(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import home_feed
+
+    store: dict[str, Any] = {}
+    monkeypatch.setattr(home_feed, "_rate_limit", lambda *a, **k: None)
+    monkeypatch.setattr(home_feed, "get_cached_json", lambda key: store.get(key))
+    monkeypatch.setattr(
+        home_feed, "set_cached_json", lambda key, value, **_k: store.__setitem__(key, value)
+    )
+    monkeypatch.setattr(home_feed, "build_feed_page", lambda *a, **k: _empty_page())
+    monkeypatch.setattr(home_feed, "_attach_offer_badges", lambda *a, **k: None)
+    assert client.get("/home/feed").status_code == 200
+    assert f"{home_feed.FEED_STALE_PREFIX}en:4:0:anon" in store
+
+
+def test_current_user_checks_run_off_the_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+
+    from app.core import auth
+
+    seen: dict[str, bool] = {}
+
+    def fake_verify(_token: str, _settings: Any) -> dict[str, Any]:
+        seen["verify"] = _on_event_loop()
+        return {"sub": "00000000-0000-0000-0000-000000000001"}
+
+    def fake_roles(_uid: str, _svc: Any) -> frozenset[str]:
+        seen["roles"] = _on_event_loop()
+        return frozenset({"customer"})
+
+    monkeypatch.setattr(auth, "verify_supabase_jwt", fake_verify)
+    monkeypatch.setattr(auth, "_load_user_roles", fake_roles)
+    monkeypatch.setattr(auth, "get_supabase_service_client", lambda: MagicMock())
+    request = MagicMock()
+    request.headers = {"Authorization": "Bearer test-not-a-real-token-000"}
+    request.state = types.SimpleNamespace()
+    user = asyncio.run(auth.get_current_user(request, MagicMock()))
+    assert user.id.endswith("1")
+    assert seen == {"verify": False, "roles": False}
+
+
+def test_signed_in_feed_never_reads_the_stale_anonymous_copy(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    from app.routers import home_feed
+
+    reads: list[str] = []
+    monkeypatch.setattr(home_feed, "_rate_limit", lambda *a, **k: None)
+    monkeypatch.setattr(
+        home_feed, "get_current_user", _async_return(types.SimpleNamespace(id="user-1"))
+    )
+    monkeypatch.setattr("app.services.busy_mode.feature_paused", lambda *a, **k: False)
+    monkeypatch.setattr(home_feed, "get_cached_json", lambda key: reads.append(key))
+    monkeypatch.setattr(home_feed, "set_cached_json", lambda *a, **k: None)
+    monkeypatch.setattr(home_feed, "build_feed_page", lambda *a, **k: _empty_page())
+    monkeypatch.setattr(home_feed, "_attach_offer_badges", lambda *a, **k: None)
+    response = client.get(
+        "/home/feed", headers={"Authorization": "Bearer test-not-a-real-token-000"}
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    assert not any(home_feed.FEED_STALE_PREFIX in key for key in reads)
+    assert not any(key.endswith(":anon") for key in reads)
+
+
+def _async_return(value: Any) -> Any:
+    async def _inner(*_a: Any, **_k: Any) -> Any:
+        return value
+
+    return _inner
+
+
+def test_refresh_is_single_flight_across_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.routers import home_feed
+
+    started = threading.Event()
+    release = threading.Event()
+    builds: list[str] = []
+    monkeypatch.setattr(home_feed, "_store_feed_page", lambda *a, **k: None)
+
+    def slow_build() -> Any:
+        builds.append("x")
+        started.set()
+        release.wait(5)
+        return _empty_page()
+
+    home_feed._refresh_feed_in_background("home:feed:v1:en:4:0:anon", slow_build)  # noqa: SLF001
+    assert started.wait(5)
+    home_feed._refresh_feed_in_background("home:feed:v1:en:4:0:anon", slow_build)  # noqa: SLF001
+    home_feed._refresh_feed_in_background("home:feed:v1:en:4:9:anon", slow_build)  # noqa: SLF001
+    release.set()
+    for thread in threading.enumerate():
+        if thread.name == "home-feed-refresh":
+            thread.join(5)
+    assert builds == ["x"]
+
+
+def test_failed_refresh_keeps_stale_and_frees_the_slot(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.routers import home_feed
+
+    stored: list[str] = []
+    monkeypatch.setattr(home_feed, "_store_feed_page", lambda key, _p: stored.append(key))
+
+    def boom() -> Any:
+        raise RuntimeError("db down")
+
+    home_feed._refresh_feed_in_background("home:feed:v1:en:4:0:anon", boom)  # noqa: SLF001
+    for thread in threading.enumerate():
+        if thread.name == "home-feed-refresh":
+            thread.join(5)
+    assert stored == []  # nothing overwritten: the stale copy keeps serving
+    # slot released → the next request can retry
+    home_feed._refresh_feed_in_background("home:feed:v1:en:4:0:anon", _empty_page)  # noqa: SLF001
+    for thread in threading.enumerate():
+        if thread.name == "home-feed-refresh":
+            thread.join(5)
+    assert stored == ["home:feed:v1:en:4:0:anon"]
+
+
+def test_invalid_token_still_returns_the_same_401(monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+
+    from app.core import auth
+    from app.errors import AppError
+
+    def reject(_token: str, _settings: Any) -> dict[str, Any]:
+        raise AppError(code="unauthorized", message="Invalid token", http_status=401)
+
+    monkeypatch.setattr(auth, "verify_supabase_jwt", reject)
+    request = MagicMock()
+    request.headers = {"Authorization": "Bearer test-not-a-real-token-000"}
+    request.state = types.SimpleNamespace()
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(auth.get_current_user(request, MagicMock()))
+    assert excinfo.value.http_status == 401
+    assert excinfo.value.code == "unauthorized"

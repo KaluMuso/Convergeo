@@ -19,6 +19,7 @@ INTERNAL_TRIGGER_GUARDS: tuple[str, ...] = (
     "guard_dispatch_requests_update",
     "audit_dispatch_requests_status",
     "guard_dispatch_request_events_append_only",
+    "guard_stock_location_identity",
 )
 
 SERVICE_ROLE_ONLY_RPCS: tuple[tuple[str, str], ...] = (
@@ -28,6 +29,7 @@ SERVICE_ROLE_ONLY_RPCS: tuple[tuple[str, str], ...] = (
         "'2026-08', 0::bigint, 0, 0::bigint, 1000000::bigint",
     ),
     ("reset_clip_kill_switch", "'2026-08'"),
+    ("vendor_licence_is_valid", "'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'general'"),
 )
 
 VENDOR_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -108,12 +110,59 @@ def test_private_is_verified_business_not_client_callable(db: PgConn) -> None:
     assert result.rows == []
 
 
-def test_vendor_licence_is_valid_remains_public_rpc(as_anon: RoleSession) -> None:
-    """Boolean badge RPC — intentionally callable (0084)."""
+def test_vendor_licence_is_valid_is_backend_only(
+    as_anon: RoleSession, db: PgConn
+) -> None:
+    """S12: badge is served by the API (service role); clients cannot call the RPC."""
     result = as_anon.execute(
         f"SELECT public.vendor_licence_is_valid('{VENDOR_A}'::uuid, 'general')"
     )
+    assert not result.ok
+    assert "permission denied" in (result.error or "").lower()
+    assert _client_grantees(db, "vendor_licence_is_valid") == []
+
+
+def test_vendor_licence_is_valid_service_role_keeps_execute(db: PgConn) -> None:
+    result = db.run(
+        "SELECT has_function_privilege('service_role', "
+        "'public.vendor_licence_is_valid(uuid, text)', 'EXECUTE')"
+    )
     assert result.ok, result.error
+    assert result.rows == ["t"]
+
+
+def test_rls_helper_functions_stay_callable_by_anon(as_anon: RoleSession) -> None:
+    """S12: these run inside anon-evaluated RLS policies, so EXECUTE must remain."""
+    for expr in (
+        f"public.clip_vendor_in_pilot('{VENDOR_A}'::uuid)",
+        "public.product_class_customer_released('A')",
+    ):
+        result = as_anon.execute(f"SELECT {expr}")
+        assert result.ok, result.error
+
+
+@pytest.mark.parametrize(
+    "schema, routine",
+    [
+        ("private", "points_ledger_append_only"),
+        ("public", "guard_rate_counters_mutation"),
+        ("public", "vendor_listings_made_in_zambia_guard"),
+    ],
+)
+def test_s12_functions_have_pinned_search_path(
+    db: PgConn, schema: str, routine: str
+) -> None:
+    result = db.run(
+        f"""
+        SELECT coalesce(array_to_string(p.proconfig, ','), '')
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = '{schema}' AND p.proname = '{routine}'
+        """
+    )
+    assert result.ok, result.error
+    assert result.rows
+    assert "search_path=" in result.rows[0]
 
 
 def test_vendor_follower_count_authenticated_only(
