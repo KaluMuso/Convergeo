@@ -2511,7 +2511,7 @@ vendor.payouts.eyebrow,vendor,Money,same-as-en,same-as-en,P3
 vendor.payouts.history.status.failed,vendor,Didn't go through,same-as-en,same-as-en,P3
 vendor.payouts.history.status.paid,vendor,Sent,same-as-en,same-as-en,P3
 vendor.payouts.history.status.processing,vendor,Sending,same-as-en,same-as-en,P3
-vendor.payouts.method.intro,vendor,"Type an MTN, Airtel or Zamtel number in your name. We check the name with Lenco before we save it.",same-as-en,same-as-en,P3
+vendor.payouts.method.intro,vendor,Type an MTN or Airtel number in your name. We check the name with Lenco before we save it.,same-as-en,same-as-en,P3
 vendor.payouts.method.msisdnLabel,vendor,Mobile money number,same-as-en,same-as-en,P3
 vendor.payouts.method.msisdnPlaceholder,vendor,e.g. 0977123456,same-as-en,same-as-en,P3
 vendor.payouts.method.otpHelp,vendor,We emailed you a 6-digit code. Enter it below to confirm this change.,same-as-en,same-as-en,P3
@@ -4360,6 +4360,12 @@ admin.disputes.detail.decision.confirmSummary.release,admin,Release the escrowed
 admin.disputes.detail.decision.confirmTitle,admin,Confirm dispute decision,missing,missing,P4
 admin.disputes.detail.decision.customerMomo,admin,Customer Mobile Money number,missing,missing,P4
 admin.disputes.detail.decision.customerRail,admin,Mobile Money rail,missing,missing,P4
+admin.disputes.detail.decision.escalate,admin,Escalate to review,missing,missing,P4
+admin.disputes.detail.decision.escalateFailure,admin,Could not escalate the dispute.,missing,missing,P4
+admin.disputes.detail.decision.escalateIntro,admin,This dispute must be moved to review before a decision can be recorded. Escalating does not move any money.,missing,missing,P4
+admin.disputes.detail.decision.escalateNote,admin,Escalation note (required),missing,missing,P4
+admin.disputes.detail.decision.escalateNoteRequired,admin,An escalation note is required.,missing,missing,P4
+admin.disputes.detail.decision.escalateSuccess,admin,Dispute moved to review. You can now record a decision.,missing,missing,P4
 admin.disputes.detail.decision.failure,admin,Could not record decision.,missing,missing,P4
 admin.disputes.detail.decision.fullRefund,admin,Full refund to customer,missing,missing,P4
 admin.disputes.detail.decision.momoRequired,admin,Customer Mobile Money number is required.,missing,missing,P4
@@ -5816,7 +5822,7 @@ legal.footer.links.returns,admin,Returns & refunds,missing,missing,P4
 legal.footer.links.sell,admin,Start selling,missing,missing,P4
 legal.footer.links.terms,admin,Terms of service,missing,missing,P4
 legal.footer.links.vendorAgreement,admin,Vendor agreement,missing,missing,P4
-legal.footer.paymentNote,admin,Mobile Money (MTN or Airtel) · Zamtel · Card,missing,missing,P4
+legal.footer.paymentNote,admin,Mobile Money (MTN or Airtel) · Card,missing,missing,P4
 legal.footer.sellHeading,admin,Sell on Vergeo5,missing,missing,P4
 legal.onThisPage,admin,On this page,missing,missing,P4
 legal.privacy.description,admin,"How Convergeo collects, uses, and protects your personal data under the Zambia Data Protection Act.",missing,missing,P4
@@ -5826,13 +5832,13 @@ legal.privacy.sections.children.body,admin,Convergeo is not directed at children
 legal.privacy.sections.children.heading,admin,Children,missing,missing,P4
 legal.privacy.sections.contact.body,admin,Privacy questions or DPA requests: contact us through the Help centre. We respond within statutory timeframes.,missing,missing,P4
 legal.privacy.sections.contact.heading,admin,Contact,missing,missing,P4
-legal.privacy.sections.controller.body,admin,"Convergeo operates vergeo5.com and is the data controller for personal data processed through the customer app, subject to applicable Zambian law.",missing,missing,P4
+legal.privacy.sections.controller.body,admin,"Convergeo operates vergeo5.com and is the data controller for personal data processed through the customer app, subject to applicable Zambian law. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005.",missing,missing,P4
 legal.privacy.sections.controller.heading,admin,Data controller,missing,missing,P4
 legal.privacy.sections.cookies.body,admin,We use essential cookies for sessions and security. Analytics (e.g. GA4) may be used with consent where required. You can manage preferences in your browser.,missing,missing,P4
 legal.privacy.sections.cookies.heading,admin,Cookies & analytics,missing,missing,P4
 legal.privacy.sections.dataCollected.body,admin,"We collect account details (phone, email, name), order and payment references, delivery addresses (landmark + GPS where provided), device and usage data, communications (WhatsApp, SMS, email), and KYC documents for vendors. Payment card data is handled by Lenco's hosted widget — we do not store full card numbers.",missing,missing,P4
 legal.privacy.sections.dataCollected.heading,admin,Data we collect,missing,missing,P4
-legal.privacy.sections.dataRights.body,admin,"You may request access, correction, export, or deletion of your personal data. Use your <link>account data settings</link> to submit export or deletion requests. Note: this route is planned — full data export and deletion flows will ship in a future account release (M04-P06). Some data must be retained for legal or financial obligations.",missing,missing,P4
+legal.privacy.sections.dataRights.body,admin,"You may request access, correction, export, or deletion of your personal data. Use your <link>account data settings</link> to download a copy of your data or to delete your account. Some data must be retained for legal or financial obligations.",missing,missing,P4
 legal.privacy.sections.dataRights.heading,admin,Your data rights,missing,missing,P4
 legal.privacy.sections.introduction.body,admin,"Convergeo respects your privacy. This policy explains what data we collect, why we collect it, how long we keep it, and your rights under the Zambia Data Protection Act (DPA).",missing,missing,P4
 legal.privacy.sections.introduction.heading,admin,Introduction,missing,missing,P4
@@ -5842,7 +5848,7 @@ legal.privacy.sections.retention.body,admin,Account data is kept while your acco
 legal.privacy.sections.retention.heading,admin,Retention,missing,missing,P4
 legal.privacy.sections.security.body,admin,"We use encryption in transit, row-level security on database tables, server-side secrets, and access controls. Sensitive documents (KYC, invoices) are stored in private buckets with strict access rules.",missing,missing,P4
 legal.privacy.sections.security.heading,admin,Security,missing,missing,P4
-legal.privacy.sections.sharing.body,admin,"We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (WhatsApp Cloud API, Africa's Talking, Resend), cloud hosts (Supabase, Vercel, OCI), and authorities when legally required. All processors are bound by contract.",missing,missing,P4
+legal.privacy.sections.sharing.body,admin,"We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (WhatsApp Cloud API, Africa's Talking, Resend), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), and with authorities when legally required. All processors are bound by contract.",missing,missing,P4
 legal.privacy.sections.sharing.heading,admin,Sharing,missing,missing,P4
 legal.privacy.sections.use.body,admin,"We use your data to operate the marketplace, process payments and escrow, deliver notifications, improve search and recommendations, comply with law, and resolve disputes. We do not sell your personal data.",missing,missing,P4
 legal.privacy.sections.use.heading,admin,How we use data,missing,missing,P4
@@ -5870,9 +5876,9 @@ legal.returns.title,admin,Returns & refunds,missing,missing,P4
 legal.terms.description,admin,"How Convergeo works for buyers and sellers in Zambia — escrow, payments, and platform rules.",missing,missing,P4
 legal.terms.sections.changes.body,admin,We may update these terms. Material changes will be noted on this page with an updated date. Continued use after changes constitutes acceptance.,missing,missing,P4
 legal.terms.sections.changes.heading,admin,Changes,missing,missing,P4
-legal.terms.sections.contact.body,admin,Questions about these terms? Contact us through the Help centre or support channels listed in the app.,missing,missing,P4
+legal.terms.sections.contact.body,admin,"Questions about these terms? Contact us through the Help centre or email support@vergeo5.com. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005.",missing,missing,P4
 legal.terms.sections.contact.heading,admin,Contact,missing,missing,P4
-legal.terms.sections.escrow.body,admin,"Customer payments are collected through Lenco and held in a Lenco-managed escrow account until delivery is confirmed or the dispute window closes. Convergeo maintains a platform ledger of record for releases and payouts — we do not pool customer funds in our own bank account. Mobile money (MTN, Airtel, Zamtel) and card payments are supported where available.",missing,missing,P4
+legal.terms.sections.escrow.body,admin,"Customer payments are held by Vergeo5 through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available.",missing,missing,P4
 legal.terms.sections.escrow.heading,admin,Escrow & payments,missing,missing,P4
 legal.terms.sections.introduction.body,admin,"Vergeo5 (vergeo5.com) is operated by Convergeo, the company behind it. It is a mobile-first marketplace connecting buyers and vendors across Zambia. By using our customer app, you agree to these terms. If you do not agree, please do not use the platform.",missing,missing,P4
 legal.terms.sections.introduction.heading,admin,Introduction,missing,missing,P4
@@ -5924,7 +5930,7 @@ legal.vendorAgreement.sections.kyc.body,admin,Vendors must complete identity ver
 legal.vendorAgreement.sections.kyc.heading,admin,KYC & compliance,missing,missing,P4
 legal.vendorAgreement.sections.listing.body,admin,"Listings must be accurate, priced in ZMW, and include clear photos (up to 8 per listing). You are responsible for fulfilment, delivery updates, and customer communication. Misleading listings may be removed.",missing,missing,P4
 legal.vendorAgreement.sections.listing.heading,admin,Listing standards,missing,missing,P4
-legal.vendorAgreement.sections.payouts.body,admin,Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Payouts are sent via Lenco API: mobile money typically within 5 minutes; bank transfers within 24–36 hours. Marketing promise: paid out in minutes on mobile money — always within 48 hours.,missing,missing,P4
+legal.vendorAgreement.sections.payouts.body,admin,Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Payouts are sent via Lenco to your registered payout method within 48 hours of release; Mobile Money payouts usually arrive within minutes and bank transfers within 24–36 hours.,missing,missing,P4
 legal.vendorAgreement.sections.payouts.heading,admin,Payouts & settlement,missing,missing,P4
 legal.vendorAgreement.sections.prohibited.body,admin,"You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). Launch categories are limited to approved departments — see platform category tree.",missing,missing,P4
 legal.vendorAgreement.sections.prohibited.heading,admin,Prohibited items,missing,missing,P4
