@@ -1127,13 +1127,28 @@
       ]
     },
     {
-      "id": "cfaeaf46-f77c-54fa-b668-a881506e5799",
-      "name": "Wait 2 min for Recovery",
+      "id": "bb41defb-18b2-5666-9c87-184c380d4829",
+      "name": "Recovery Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Recovery window = one run interval of the failed job + about 1 minute, capped at 8 so escalation stays at 10 minutes total.\n// Unknown jobs get 2 minutes (1-minute-job default). Jobs slower than ~7 minutes cannot be seen in time and escalate as before.\nconst ev = $('Apply Dedupe Window').first().json;\nconst INTERVALS = [\n  [/payment sweeper/i, 5], [/event.*refund/i, 5], [/webhook drain/i, 1], [/ticket.*issue|issue.*ticket/i, 1],\n  [/ticket.*(release|hold)|release.*ticket/i, 2], [/payout/i, 15], [/reconcil/i, 30],\n];\nconst hit = INTERVALS.find(function (r) { return r[0].test(String(ev.workflow_name || '')); });\nconst interval = hit ? hit[1] : 1;\nconst minutes = Math.min(8, interval + 1);\nreturn [{ json: { recovery_wait_min: minutes, ack_wait_min: 10 - minutes } }];"
+      },
+      "position": [
+        1950,
+        300
+      ]
+    },
+    {
+      "id": "544a4495-932f-5586-aebf-ff00288d9e81",
+      "name": "Wait for Recovery",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "parameters": {
         "resume": "timeInterval",
-        "amount": 2,
+        "amount": "={{ $json.recovery_wait_min }}",
         "unit": "minutes"
       },
       "position": [
@@ -1339,13 +1354,13 @@
       "credentials": null
     },
     {
-      "id": "d7e4f68a-f1a5-504d-be9f-15dad26baaf7",
-      "name": "Wait 8 more min for Ack",
+      "id": "37a82217-ef7e-532e-bd1b-77659ca7a194",
+      "name": "Wait Remaining Time for Ack",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "parameters": {
         "resume": "timeInterval",
-        "amount": 8,
+        "amount": "={{ $('Recovery Window').first().json.ack_wait_min }}",
         "unit": "minutes"
       },
       "position": [
@@ -1666,7 +1681,7 @@
       "main": [
         [
           {
-            "node": "Wait 2 min for Recovery",
+            "node": "Recovery Window",
             "type": "main",
             "index": 0
           }
@@ -1680,7 +1695,18 @@
         ]
       ]
     },
-    "Wait 2 min for Recovery": {
+    "Recovery Window": {
+      "main": [
+        [
+          {
+            "node": "Wait for Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Recovery": {
       "main": [
         [
           {
@@ -1735,7 +1761,7 @@
         ]
       ]
     },
-    "Wait 8 more min for Ack": {
+    "Wait Remaining Time for Ack": {
       "main": [
         [
           {
@@ -1757,7 +1783,7 @@
         ],
         [
           {
-            "node": "Wait 8 more min for Ack",
+            "node": "Wait Remaining Time for Ack",
             "type": "main",
             "index": 0
           }

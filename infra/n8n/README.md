@@ -74,10 +74,10 @@ docker compose restart n8n
 
 `ops-alert-router.json` is the source copy of the production "Ops alert router" (error workflow).
 Rule (King, 30 Nov 2026): money jobs still alert on the FIRST failure. For a P0 `money_job_failure`
-the router waits 2 minutes, then looks up the failed workflow's executions (n8n API credential
+the router waits one run interval of that job plus 1 minute (2 min for 1-minute jobs, 6 min for the 5-minute sweeper and event refunds, capped at 8), then looks up the failed workflow's executions (n8n API credential
 `n8n API (ops recovery, read-only)`, placeholder id in the JSON). If a run that started after the
 failure succeeded and none failed, the incident is marked recovered, a "RECOVERED" note is emailed and
-escalation is skipped. Otherwise it waits 8 more minutes and follows the unchanged ack/escalation chain
+escalation is skipped. Otherwise it waits the remainder and follows the unchanged ack/escalation chain
 (10 minutes total). Background ticks keep the 2nd-failure rule; nothing else changed.
 
 Apply on STAGING first: create the read-only n8n API credential, add boolean `recovered` and string

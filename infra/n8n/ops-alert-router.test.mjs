@@ -40,23 +40,36 @@ test('workflow ships inactive with the pinned shape', () => {
 
 test('P0 money failures branch into the recovery check; other P0 keep the 10 minute wait', () => {
   assert.deepEqual(next('P0?'), ['Money Job?']);
-  assert.deepEqual(next('Money Job?', 0), ['Wait 2 min for Recovery']);
+  assert.deepEqual(next('Money Job?', 0), ['Recovery Window']);
+  assert.deepEqual(next('Recovery Window'), ['Wait for Recovery']);
   assert.deepEqual(next('Money Job?', 1), ['Wait 10 min for Ack']);
 });
 
-test('recovery wait is about 2 minutes and total time to escalation stays 10 minutes', () => {
-  const w2 = node('Wait 2 min for Recovery').parameters;
-  const w8 = node('Wait 8 more min for Ack').parameters;
-  assert.equal(w2.unit, 'minutes');
-  assert.equal(w8.unit, 'minutes');
-  assert.equal(w2.amount + w8.amount, 10);
-  assert.equal(w2.amount, 2);
+const windowFor = (name) => runCode('Recovery Window', { 'Apply Dedupe Window': [{ workflow_name: name }] })[0].json;
+
+test('recovery window is one run interval plus 1 minute, and total time to escalation stays 10 minutes', () => {
+  assert.equal(node('Wait for Recovery').parameters.unit, 'minutes');
+  assert.match(node('Wait for Recovery').parameters.amount, /recovery_wait_min/);
+  assert.equal(node('Wait Remaining Time for Ack').parameters.unit, 'minutes');
   assert.equal(node('Wait 10 min for Ack').parameters.amount, 10);
+  for (const [name, mins] of [['Webhook Drain Tick', 2], ['Ticket Issue Tick', 2], ['Payment Sweeper Tick', 6], ['Event Cancellation Refund Jobs Tick', 6], ['Mystery job', 2]]) {
+    const w = windowFor(name);
+    assert.equal(w.recovery_wait_min, mins, name);
+    assert.equal(w.recovery_wait_min + w.ack_wait_min, 10, name);
+  }
+});
+
+test('slow jobs are capped so escalation is never delayed past 10 minutes', () => {
+  for (const name of ['Vendor Payout Batch and Retry', 'Reconciliation Poller & Daily Report']) {
+    const w = windowFor(name);
+    assert.equal(w.recovery_wait_min, 8);
+    assert.equal(w.ack_wait_min, 2);
+  }
 });
 
 test('not recovered: falls through to the unchanged ack and escalation chain', () => {
-  assert.deepEqual(next('Recovered?', 1), ['Wait 8 more min for Ack']);
-  assert.deepEqual(next('Wait 8 more min for Ack'), ['Read Ack State']);
+  assert.deepEqual(next('Recovered?', 1), ['Wait Remaining Time for Ack']);
+  assert.deepEqual(next('Wait Remaining Time for Ack'), ['Read Ack State']);
   assert.deepEqual(next('Read Ack State'), ['Still Unacknowledged?']);
   assert.deepEqual(next('Still Unacknowledged?'), ['Mark Escalated']);
   assert.deepEqual(next('Mark Escalated'), ['Escalate Email to Backup']);
