@@ -20,6 +20,7 @@ from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.vendor_plans.canonical_photos import load_canonical_images
 from app.services.vendor_plans.resolver import shared_photos_enabled
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -1273,7 +1274,9 @@ async def catalog_listings(
         "limit": str(limit),
     }
     filters = decode_plp_filters(raw_params)
-    payload = list_catalog(supabase.client, filters)
+    # list_catalog does blocking Supabase/Upstash I/O (the candidate build is several
+    # sequential queries on a cache miss): keep it off the event loop.
+    payload = await run_in_threadpool(list_catalog, supabase.client, filters)
     response.headers["Vary"] = "Authorization"
     authorization = request.headers.get("Authorization", "")
     if authorization.startswith("Bearer "):
