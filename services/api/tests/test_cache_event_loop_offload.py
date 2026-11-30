@@ -22,6 +22,7 @@ def test_upstash_store_is_reused_and_pooled(monkeypatch: pytest.MonkeyPatch) -> 
     second = ttl_cache._resolve_store(settings)
     assert first is second
     assert isinstance(first, ttl_cache.UpstashTtlCacheStore)
+    assert isinstance(second, ttl_cache.UpstashTtlCacheStore)
     assert first._http is second._http  # noqa: SLF001
 
     settings.upstash_redis_rest_token = "test-not-a-real-token-111"  # noqa: S105
