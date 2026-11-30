@@ -15,10 +15,9 @@ Rows created after #1112 carry `dispatch={"state":"never_sent"}` and need none o
 2. Cancel the held payout row (it has no ledger legs; confirm none exist first).
 3. Run `POST /internal/payouts/execute` again. The new row gets the marker and a fresh name check.
 
-## Only if recreating is not possible: set the marker once
-Only with proof it was never sent:
-1. Look the transfer up at Lenco by the row's `lenco_reference`; it must return "not found". Any other answer means stop and treat it as possibly sent.
-2. Confirm `provider_reference`, `provider_status` and `last_error` are absent from `resolve_snapshot`.
-3. Set `resolve_snapshot.dispatch = {"state":"never_sent"}` and `retry_attempts = 0` once, clear the hold, then run `POST /internal/payouts/retry`.
+## Setting the marker by hand no longer works
+Since the destination pin (#1113), held rows created before it lack the pinned
+destination and fail closed (`destination_changed_after_hold`) even with
+`never_sent` set. Cancel and recreate is the only path; never clear a hold in SQL.
 
-Never do this on prod without King's OK. Fix a name mismatch by correcting KYC `legal_name`, not by clearing the hold in SQL.
+Fix a name mismatch by correcting KYC `legal_name`, not by clearing the hold in SQL.
