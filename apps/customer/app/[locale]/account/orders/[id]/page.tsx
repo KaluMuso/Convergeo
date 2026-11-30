@@ -504,10 +504,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               <dd className="font-mono text-display-ink">{formatK(order.delivery_fee_ngwee)}</dd>
             </div>
             {order.discount_ngwee && order.discount_ngwee > 0 ? (
-              <div className="flex justify-between gap-3 text-success">
-                <dt>{t("detail.discount")}</dt>
-                <dd className="font-mono">−{formatK(order.discount_ngwee)}</dd>
-              </div>
+              <p className="text-sm font-medium text-success" data-testid="order-you-saved">
+                {t("detail.youSaved", {
+                  amount: formatK(order.discount_ngwee),
+                })}
+              </p>
             ) : null}
             <div className="flex justify-between gap-3 font-medium">
               <dt className="text-display-ink">{t("detail.total")}</dt>

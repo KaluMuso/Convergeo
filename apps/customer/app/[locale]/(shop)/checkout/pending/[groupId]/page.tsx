@@ -63,6 +63,7 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
       helpBody: t("checkout.pending.cod.helpBody"),
       contactCta: t("checkout.pending.cod.contactCta"),
       continueShopping: t("checkout.pending.cod.continueShopping"),
+      youSaved: t("checkout.pending.cod.youSaved"),
     },
     viewOrder: t("checkout.pending.viewOrder"),
     ticketUnavailableBody: t("checkout.pending.ticketUnavailableBody"),

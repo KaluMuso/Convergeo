@@ -357,7 +357,8 @@
         "helpTitle": "Need to change or cancel?",
         "helpBody": "Contact us with your order number before it is sent out.",
         "contactCta": "Contact us",
-        "continueShopping": "Continue shopping"
+        "continueShopping": "Continue shopping",
+        "youSaved": "You saved {amount}"
       }
     },
     "ussd": {
