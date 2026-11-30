@@ -59,6 +59,18 @@ class LencoClientError(PaymentProviderError):
         )
 
 
+class LencoResponseModel(StrictModel):
+    """Base for models parsed from Lenco replies.
+
+    Types and required fields stay strict (a missing field, wrong type or unknown
+    status literal still fails validation), but unknown extra fields are ignored so
+    that additive provider changes (e.g. ``extra_data``, ``completed_at``) cannot turn
+    an accepted transfer into a parse error. Request models stay ``extra="forbid"``.
+    """
+
+    model_config = ConfigDict(strict=True, extra="ignore")
+
+
 # --- Collections ---
 
 
@@ -71,7 +83,7 @@ class LencoCollectionRequest(StrictModel):
     bearer: Literal["customer", "merchant"] = "customer"
 
 
-class LencoMobileMoneyDetails(StrictModel):
+class LencoMobileMoneyDetails(LencoResponseModel):
     country: str
     phone: str
     operator: str
@@ -79,7 +91,7 @@ class LencoMobileMoneyDetails(StrictModel):
     operator_transaction_id: str | None = None
 
 
-class LencoCollectionData(StrictModel):
+class LencoCollectionData(LencoResponseModel):
     id: str
     initiated_at: str
     completed_at: str | None = None
@@ -100,7 +112,7 @@ class LencoCollectionData(StrictModel):
     card_details: dict[str, Any] | None = None
 
 
-class LencoCollectionResponse(StrictModel):
+class LencoCollectionResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoCollectionData | None = None
@@ -110,7 +122,7 @@ class LencoCollectionResponse(StrictModel):
 # --- Status query ---
 
 
-class LencoCollectionStatusResponse(StrictModel):
+class LencoCollectionStatusResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoCollectionData | None = None
@@ -126,11 +138,11 @@ class LencoResolveMobileMoneyRequest(StrictModel):
     country: str = "zm"
 
 
-class LencoResolveMobileMoneyData(StrictModel):
+class LencoResolveMobileMoneyData(LencoResponseModel):
     account_name: str
 
 
-class LencoResolveMobileMoneyResponse(StrictModel):
+class LencoResolveMobileMoneyResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoResolveMobileMoneyData | None = None
@@ -143,11 +155,11 @@ class LencoResolveBankAccountRequest(StrictModel):
     country: str = "zm"
 
 
-class LencoResolveBankAccountData(StrictModel):
+class LencoResolveBankAccountData(LencoResponseModel):
     account_name: str
 
 
-class LencoResolveBankAccountResponse(StrictModel):
+class LencoResolveBankAccountResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoResolveBankAccountData | None = None
@@ -181,19 +193,7 @@ class LencoBankPayoutRequest(StrictModel):
     transfer_recipient_id: str | None = None
 
 
-class _LencoTolerantModel(StrictModel):
-    """Lenco *response* models: strict on the fields we use, tolerant of extras.
-
-    Lenco adds fields to real responses (initiated_at, completed_at,
-    extra_data, source, top-level success, ...). Rejecting them made a transfer
-    that Lenco had already accepted look like a failed parse. Request models
-    stay extra="forbid".
-    """
-
-    model_config = ConfigDict(strict=True, extra="ignore")
-
-
-class LencoTransferData(_LencoTolerantModel):
+class LencoTransferData(LencoResponseModel):
     id: str
     amount: str
     fee: str | None = None
@@ -207,14 +207,14 @@ class LencoTransferData(_LencoTolerantModel):
     credit_account: dict[str, Any] | None = None
 
 
-class LencoTransferResponse(_LencoTolerantModel):
+class LencoTransferResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoTransferData | None = None
     error_code: str | None = None
 
 
-class LencoTransferStatusResponse(_LencoTolerantModel):
+class LencoTransferStatusResponse(LencoResponseModel):
     status: bool
     message: str
     data: LencoTransferData | None = None
@@ -224,7 +224,7 @@ class LencoTransferStatusResponse(_LencoTolerantModel):
 # --- Error envelope ---
 
 
-class LencoErrorEnvelope(StrictModel):
+class LencoErrorEnvelope(LencoResponseModel):
     status: bool
     message: str
     data: dict[str, Any] | None = None

@@ -677,52 +677,128 @@ async def test_payout_timeout_retains_reference_and_possible_acceptance() -> Non
     assert exc_info.value.dispatch_may_have_succeeded is True
 
 
-def test_transfer_response_ignores_extra_fields_lenco_sends() -> None:
-    """Real Lenco replies carry extra fields; they must not fail the parse."""
-    from app.services.payments.lenco.models import (
-        LencoTransferResponse,
-        LencoTransferStatusResponse,
+# --- Unknown-field tolerance (sandbox transfer reply carried extra fields) ---
+
+
+def _realistic_transfer_reply(**data_overrides: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "id": "44444444-4444-4444-4444-444444444444",
+        "amount": "178.00",
+        "fee": "0.00",
+        "currency": "ZMW",
+        "reference": "rfd-test-0001",
+        "lencoReference": "260100001",
+        "accountId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "status": "pending",
+        "reasonForFailure": None,
+        "narration": "Refund",
+        "creditAccount": {"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+        # Fields Lenco returns that our model does not declare:
+        "initiatedAt": "2026-11-30T04:58:00Z",
+        "completedAt": None,
+        "extraData": {"note": "unmodelled"},
+        "source": "api",
+    }
+    data.update(data_overrides)
+    return {"status": True, "success": True, "message": "Transfer initiated", "data": data}
+
+
+def _payout_request(reference: str = "rfd-test-0001") -> LencoMomoPayoutRequest:
+    return LencoMomoPayoutRequest(
+        reference=reference,
+        amount_ngwee=17800,
+        account_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        phone="0961111111",
+        operator="mtn",
     )
 
-    body = {
-        "status": True,
-        "success": True,
-        "message": "Transfer initiated",
-        "data": {
-            "id": "tr-test-0001",
-            "amount": "178.00",
-            "currency": "ZMW",
-            "reference": "rfd-test-reference",
-            "lenco_reference": "lenco-test-ref",
-            "status": "pending",
-            "initiated_at": "2026-11-30T04:58:07Z",
-            "completed_at": None,
-            "extra_data": {"anything": "goes"},
-            "source": "api",
-        },
-    }
-    created = LencoTransferResponse.model_validate(body)
-    assert created.data is not None and created.data.status == "pending"
-    assert LencoTransferStatusResponse.model_validate(body).data is not None
+
+def _client_for(body: dict[str, Any]) -> LencoClient:
+    http = httpx.AsyncClient(
+        transport=_make_transport(lambda _request: httpx.Response(200, json=body)),
+        base_url=BASE_URL,
+    )
+    return LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
 
 
-def test_transfer_response_still_rejects_wrong_types_on_known_fields() -> None:
-    import pytest
-    from app.services.payments.lenco.models import LencoTransferResponse
-    from pydantic import ValidationError
+async def test_transfer_reply_with_unknown_fields_parses() -> None:
+    client = _client_for(_realistic_transfer_reply())
 
-    with pytest.raises(ValidationError):
-        LencoTransferResponse.model_validate(
-            {
-                "status": True,
-                "message": "ok",
-                "data": {
-                    "id": "t",
-                    "amount": 178,
-                    "currency": "ZMW",
-                    "reference": "r",
-                    "lenco_reference": "l",
-                    "status": "pending",
-                },
-            }
+    response = await client.initiate_momo_payout(_payout_request())
+
+    assert response.data is not None
+    assert response.data.reference == "rfd-test-0001"
+    assert response.data.status == "pending"
+    assert response.data.amount == "178.00"
+    assert response.data.id == "44444444-4444-4444-4444-444444444444"
+
+
+async def test_transfer_status_reply_with_unknown_fields_parses() -> None:
+    client = _client_for(_realistic_transfer_reply(status="successful"))
+
+    result = await client.query_transfer_status("rfd-test-0001")
+
+    assert result.outcome == ProviderOutcome.SUCCESSFUL
+    assert result.reference == "rfd-test-0001"
+
+
+async def test_collection_status_reply_with_unknown_fields_parses() -> None:
+    body = json.loads(json.dumps(COLLECTION_FIXTURE))
+    body["success"] = True
+    body["data"]["extraData"] = {"x": 1}
+    body["data"]["mobileMoneyDetails"]["newField"] = "y"
+    client = _client_for(body)
+
+    result = await client.query_collection_status("ord-order-1-attempt-1")
+
+    assert result.reference == "ord-order-1-attempt-1"
+
+
+@pytest.mark.parametrize("missing", ["status", "reference", "amount", "id", "currency"])
+async def test_transfer_reply_missing_required_field_still_fails(missing: str) -> None:
+    body = _realistic_transfer_reply()
+    del body["data"][missing]
+    client = _client_for(body)
+
+    with pytest.raises(ValueError):
+        await client.initiate_momo_payout(_payout_request())
+
+
+async def test_transfer_reply_unknown_status_still_fails() -> None:
+    client = _client_for(_realistic_transfer_reply(status="mystery"))
+
+    with pytest.raises(ValueError):
+        await client.initiate_momo_payout(_payout_request())
+
+
+async def test_transfer_status_unknown_status_is_invalid_observation() -> None:
+    client = _client_for(_realistic_transfer_reply(status="mystery"))
+
+    with pytest.raises(LencoClientError) as exc_info:
+        await client.query_transfer_status("rfd-test-0001")
+
+    assert exc_info.value.kind == ProviderErrorKind.INVALID_OBSERVATION
+    assert exc_info.value.observation_uncertain is True
+
+
+async def test_transfer_status_missing_reference_is_invalid_observation() -> None:
+    body = _realistic_transfer_reply()
+    del body["data"]["reference"]
+    client = _client_for(body)
+
+    with pytest.raises(LencoClientError) as exc_info:
+        await client.query_transfer_status("rfd-test-0001")
+
+    assert exc_info.value.kind == ProviderErrorKind.INVALID_OBSERVATION
+
+
+def test_request_models_still_forbid_unknown_fields() -> None:
+    with pytest.raises(ValueError):
+        LencoMomoPayoutRequest(
+            reference="rfd-test-0001",
+            amount_ngwee=100,
+            account_id="a",
+            phone="0961111111",
+            operator="mtn",
+            bogus="x",  # type: ignore[call-arg]
         )
