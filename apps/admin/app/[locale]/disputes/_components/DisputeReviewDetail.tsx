@@ -25,22 +25,29 @@ export function DisputeReviewDetail({ locale, disputeId }: DisputeReviewDetailPr
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setPermissionDenied(false);
-    try {
-      const data = await disputesApi.request<DisputeDetail>(`/admin/disputes/${disputeId}`);
-      setDetail(data);
-    } catch (err) {
-      const failure = resolveQueueLoadFailure(err);
-      setPermissionDenied(failure.permissionDenied);
-      setError(t(failure.messageKey));
-      setDetail(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [disputeId, t]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (silent = false) => {
+      // A silent reload keeps the current detail mounted (no loading flash), so
+      // a notice set by an action stays visible.
+      if (!silent) setLoading(true);
+      setError(null);
+      setPermissionDenied(false);
+      try {
+        const data = await disputesApi.request<DisputeDetail>(`/admin/disputes/${disputeId}`);
+        setDetail(data);
+      } catch (err) {
+        const failure = resolveQueueLoadFailure(err);
+        setPermissionDenied(failure.permissionDenied);
+        setError(t(failure.messageKey));
+        setDetail(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [disputeId, t],
+  );
 
   useEffect(() => {
     void load();
@@ -102,7 +109,18 @@ export function DisputeReviewDetail({ locale, disputeId }: DisputeReviewDetailPr
         <ContextPanel locale={locale} order={detail.order} />
       </section>
 
-      <DecisionPanel detail={detail} onDecided={() => void load()} />
+      {notice ? (
+        <p role="status" className="text-sm text-success">
+          {notice}
+        </p>
+      ) : null}
+      <DecisionPanel
+        detail={detail}
+        onDecided={(outcome) => {
+          setNotice(outcome === "escalated" ? t("decision.escalateSuccess") : null);
+          void load(true);
+        }}
+      />
     </div>
   );
 }
