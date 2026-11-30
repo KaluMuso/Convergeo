@@ -638,6 +638,10 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             git rev-parse --verify --quiet refs/remotes/origin/master >/dev/null
             gitleaks_log_opts="${CANDIDATE_SHA} refs/remotes/origin/master"
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            # Nightly safety net (not a PR gate): scan every ref so a leak that
+            # only lives on a side branch is still surfaced within a day.
+            gitleaks_log_opts="--all"
           else
             gitleaks_log_opts="${CANDIDATE_SHA}"
           fi
