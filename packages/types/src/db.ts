@@ -2423,6 +2423,64 @@ export type Database = {
         }
         Relationships: []
       }
+      device_tokens: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          id: string
+          last_seen_at: string
+          platform: string
+          revoked_at: string | null
+          token: string
+          user_id: string
+          vendor_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform: string
+          revoked_at?: string | null
+          token: string
+          user_id: string
+          vendor_id: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          revoked_at?: string | null
+          token?: string
+          user_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_tokens_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "device_tokens_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dispatch_handover_codes: {
         Row: {
           code: string
@@ -9726,6 +9784,7 @@ export type Database = {
       vendor_listings: {
         Row: {
           attributes: Json
+          barcode: string | null
           category_id: string | null
           compare_at_ngwee: number | null
           condition: string
@@ -9776,6 +9835,7 @@ export type Database = {
         }
         Insert: {
           attributes?: Json
+          barcode?: string | null
           category_id?: string | null
           compare_at_ngwee?: number | null
           condition: string
@@ -9826,6 +9886,7 @@ export type Database = {
         }
         Update: {
           attributes?: Json
+          barcode?: string | null
           category_id?: string | null
           compare_at_ngwee?: number | null
           condition?: string

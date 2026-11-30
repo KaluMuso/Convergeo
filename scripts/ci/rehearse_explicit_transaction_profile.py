@@ -157,6 +157,8 @@ REVIEWED_SUFFIX = (
     "20261128120000_vendor_delivery_terms_audit.sql",
     # Admin category icon / banner / banner copy (additive table, documented down).
     "20261128190000_category_presentations.sql",
+    # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
+    "20261129090000_vendor_devices_barcode.sql",
     "20261129180000_taxonomy_slug_presentations.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
@@ -752,9 +754,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 210 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 211 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 210 source migrations",
+            "disposable copy does not match 211 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
