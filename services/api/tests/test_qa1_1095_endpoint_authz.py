@@ -777,6 +777,30 @@ class TestReturnsPreviewHandler:
             _call_preview(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES)
         assert exc_info.value.http_status == 409
 
+    @pytest.mark.parametrize("lane", [1, 2])
+    def test_non_owner_gets_no_gift_guard_details(
+        self, returns_world: FakeSupabase, lane: int
+    ) -> None:
+        returns_world.table("order_items").rows[0]["is_offer_gift"] = True
+        returns_world.table("order_items").rows[0]["offer_parent_item_id"] = "parent-secret"
+        try:
+            data = _call_preview(returns_world, user_id=CUSTOMER_B, roles=CUSTOMER_ROLES, lane=lane)
+        except AppError as exc:
+            assert exc.http_status == 404
+            return
+        assert data.order_id == ""
+
+    def test_lane2_unknown_item_same_reason_as_foreign(self, returns_world: FakeSupabase) -> None:
+        data = _call_preview(
+            returns_world,
+            user_id=CUSTOMER_A,
+            roles=CUSTOMER_ROLES,
+            lane=2,
+            order_item_id="eeeeeeee-eeee-eeee-eeee-0000000000ff",
+        )
+        assert data.lane2_reason == "owner_mismatch"
+        assert data.order_id == ""
+
     def test_read_only_preview_does_not_mutate(self, returns_world: FakeSupabase) -> None:
         def snapshot() -> str:
             return json.dumps(

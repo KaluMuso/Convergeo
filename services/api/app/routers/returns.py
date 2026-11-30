@@ -137,13 +137,15 @@ async def preview_return(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ReturnPreviewResponse:
-    assert_not_offer_gift(service_client, order_item_id)
+    # The gift/service guard runs only after an ownership check (below), so its 409
+    # details (parent item id) never reach a non-owner.
     if lane == 1:
         preview = lane1_service.preview_lane1_breakdown(
             service_client,
             order_item_id=order_item_id,
             customer_id=current_user.id,
         )
+        assert_not_offer_gift(service_client, order_item_id)
         return ReturnPreviewResponse(
             lane=1,
             order_item_id=order_item_id,
@@ -204,8 +206,10 @@ async def preview_return(
             within_window=False,
             fee_breakdown={},
             lane2_eligible=False,
-            lane2_reason=result.reason,
+            # Same reason for foreign and unknown items: no existence oracle.
+            lane2_reason="owner_mismatch",
         )
+    assert_not_offer_gift(service_client, order_item_id)
 
     order_id = ""
     load_order_item = getattr(lane2, "_load_order_item_context", None)
