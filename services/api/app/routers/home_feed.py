@@ -43,15 +43,16 @@ FEED_CACHE_PREFIX = "home:feed:v1:"
 #: Long-lived copy of each anonymous page. When the 30s entry expires we serve this
 #: immediately and rebuild in the background, so no shopper waits on a cache miss.
 FEED_STALE_PREFIX = "home:feed:stale:v1:"
-FEED_STALE_TTL_SECONDS = 600
+FEED_STALE_TTL_SECONDS = 180  # staleness bound: a suspended listing lingers ≤ ~3 min + CDN 30s
 STREAM_CACHE_PREFIX = "home:stream:v1:"
 #: Ordered-stream snapshot shared by every cursor page (see services/home_feed/stream.py).
 STREAM_SNAPSHOT_TTL_SECONDS = 60
 SUPPORTED_LOCALES = frozenset({"en", "bem", "nya", "fr", "zh"})
 
 
-_REFRESHING: set[str] = set()
-_REFRESHING_GUARD = threading.Lock()
+#: One background rebuild in flight per process, whichever page it is for: a burst of
+#: expired pages must not fan out into many parallel heavy builds. Others keep serving stale.
+_REFRESH_SLOT = threading.Lock()
 
 
 def _store_feed_page(cache_key: str, page: HomeFeedPage) -> None:
@@ -66,11 +67,9 @@ def _store_feed_page(cache_key: str, page: HomeFeedPage) -> None:
 
 
 def _refresh_feed_in_background(cache_key: str, build: Any) -> None:
-    """Rebuild one anonymous page off-request; at most one rebuild per key per process."""
-    with _REFRESHING_GUARD:
-        if cache_key in _REFRESHING:
-            return
-        _REFRESHING.add(cache_key)
+    """Rebuild one anonymous page off-request; at most one rebuild in flight per process."""
+    if not _REFRESH_SLOT.acquire(blocking=False):
+        return
 
     def _run() -> None:
         try:
@@ -78,10 +77,13 @@ def _refresh_feed_in_background(cache_key: str, build: Any) -> None:
         except Exception:  # noqa: BLE001 — stale copy keeps serving; next request retries.
             logger.warning("home feed background refresh failed", exc_info=True)
         finally:
-            with _REFRESHING_GUARD:
-                _REFRESHING.discard(cache_key)
+            _REFRESH_SLOT.release()
 
-    threading.Thread(target=_run, name="home-feed-refresh", daemon=True).start()
+    try:
+        threading.Thread(target=_run, name="home-feed-refresh", daemon=True).start()
+    except Exception:
+        _REFRESH_SLOT.release()
+        raise
 
 
 async def _optional_user_id(request: Request) -> str | None:
