@@ -91,6 +91,7 @@ class _Wrapper:
 @pytest.fixture
 def fake() -> FakeClient:
     client = FakeClient()
+    client.table("feature_flags").rows.append({"flag": "services_live", "enabled": True})
     client.table("services").rows.append(
         {
             "id": SERVICE_ID,

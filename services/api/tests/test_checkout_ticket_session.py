@@ -44,9 +44,10 @@ class _Query:
 class _RawClient:
     """Supabase-client stand-in: only ``.table`` (no ``.client`` attribute)."""
 
-    def __init__(self, tier: int | None = None) -> None:
+    def __init__(self, tier: int | None = None, *, events_live: bool = True) -> None:
         self.inserts: list[tuple[str, Any]] = []
         self.tier = tier
+        self.events_live = events_live
 
     def table(self, name: str) -> Any:
         client = self
@@ -56,6 +57,8 @@ class _RawClient:
                 client.inserts.append((name, row))
                 return self
 
+        if name == "feature_flags":
+            return _T({"enabled": client.events_live})
         if name == "vendors":
             return _T({"id": VENDOR_ID, "status": "active", "kyc_tier": self.tier})
         if name == "kyc_records":
@@ -195,3 +198,18 @@ def test_ticket_session_tier2_organiser_skips_gmv_reservation(
     _post_session(http, _sql_recorder(sql, reject=True), expect_stop=True)
 
     assert not any("app.gmv_reservation_accepted" in s for s in sql)
+
+
+def test_ticket_session_refused_while_events_coming_soon(
+    client: tuple[TestClient, SimpleNamespace],
+) -> None:
+    """Pilot gate: a cart holding tickets cannot start checkout while events_live is OFF."""
+    http, service = client
+    service.client.events_live = False
+    sql: list[str] = []
+    response, claim, _, _ = _post_session(http, _sql_recorder(sql), expect_stop=False)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "pilot.coming_soon"
+    assert not claim.called  # no ticket hold taken
+    assert sql == []  # no GMV reservation
