@@ -205,6 +205,18 @@ def pending_service_lines_from_rows(
     return pending
 
 
+def open_paid_service_bookings(client: Any, *, offer_id: str) -> list[PendingServiceLine]:
+    """Paid, unconsumed bookings (any customer) that wait for ``offer_id``'s set."""
+    rows = _rows(
+        client.table("order_items")
+        .select(_ITEM_SELECT)
+        .eq("offer_id", offer_id)
+        .neq("orders.status", "cancelled")
+        .execute()
+    )
+    return pending_service_lines_from_rows(rows, require_paid=True)
+
+
 def load_pending_service_lines(
     client: Any, *, customer_id: str, offers: list[OfferDef]
 ) -> list[PendingServiceLine]:
