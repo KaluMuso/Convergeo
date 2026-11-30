@@ -69,3 +69,17 @@ cd infra
 docker compose logs -f n8n
 docker compose restart n8n
 ```
+
+## Ops alert router: money-job auto-recovery
+
+`ops-alert-router.json` is the source copy of the production "Ops alert router" (error workflow).
+Rule (King, 30 Nov 2026): money jobs still alert on the FIRST failure. For a P0 `money_job_failure`
+the router waits 2 minutes, then looks up the failed workflow's executions (n8n API credential
+`n8n API (ops recovery, read-only)`, placeholder id in the JSON). If a run that started after the
+failure succeeded and none failed, the incident is marked recovered, a "RECOVERED" note is emailed and
+escalation is skipped. Otherwise it waits 8 more minutes and follows the unchanged ack/escalation chain
+(10 minutes total). Background ticks keep the 2nd-failure rule; nothing else changed.
+
+Apply on STAGING first: create the read-only n8n API credential, add boolean `recovered` and string
+`recovered_at` columns to the `ops_alert_incidents` data table, import the JSON, bind credentials, then
+force a failing money job and a transient failure. Test: `node --test infra/n8n/ops-alert-router.test.mjs`.
