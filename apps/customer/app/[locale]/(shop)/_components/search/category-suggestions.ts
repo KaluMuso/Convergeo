@@ -19,7 +19,11 @@ export function buildTopCategorySuggestions(
   return categories
     .filter(
       (row) =>
-        row.parent_id === null && !row.prohibited && row.slug && row.name,
+        row.parent_id === null &&
+        !row.prohibited &&
+        row.has_listings !== false &&
+        row.slug &&
+        row.name,
     )
     .sort((left, right) => left.position - right.position)
     .slice(0, limit)

@@ -90,6 +90,7 @@ async function defaultLoadCategories(labels: CategoryMegaMenuLabels): Promise<Na
       position: row.position,
       parent_id: row.parent_id,
       prohibited: row.prohibited,
+      has_listings: row.has_listings,
     }));
     return buildCategoryTree(records);
   } catch {
