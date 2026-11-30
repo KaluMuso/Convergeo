@@ -1631,3 +1631,115 @@ async def test_destination_changed_after_hold_is_not_sent(
     assert snapshot["held"] is True
     assert snapshot["hold_reason"] == "destination_changed_after_hold"
     assert snapshot["dispatch"] == {"state": "never_sent"}
+
+
+def _vendor_row(fake_client: FakeSupabaseClient) -> dict[str, Any]:
+    return next(r for r in fake_client.tables["vendors"].rows if r["id"] == VENDOR_ID)
+
+
+@pytest.mark.asyncio
+async def test_cleared_hold_with_payout_number_override_sends_once_to_override(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """vendors.payout_msisdn is what the name check pinned, so it is what gets paid."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    _vendor_row(fake_client).update({"payout_msisdn": "0973333333", "payout_rail": "mtn"})
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    assert row["resolve_snapshot"]["phone"] == "0973333333"
+    momo_payout = _echo_transfer()
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+
+    with patch("app.services.payouts.retry._post_payout_ledger"):
+        outcome = await retry_payout_row(
+            service_client,
+            row,
+            query_transfer_status=query_client,
+            initiate_momo_payout=momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+        )
+
+    assert outcome == "completed"
+    momo_payout.assert_awaited_once()
+    assert momo_payout.await_args is not None
+    assert momo_payout.await_args.args[0].phone.endswith("973333333")
+
+
+@pytest.mark.asyncio
+async def test_override_changed_after_hold_is_not_sent(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    _vendor_row(fake_client).update({"payout_msisdn": "0973333333", "payout_rail": "mtn"})
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    _vendor_row(fake_client)["payout_msisdn"] = "0974444444"
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["hold_reason"] == "destination_changed_after_hold"
+
+
+@pytest.mark.asyncio
+async def test_payout_method_pause_blocks_cleared_hold_send(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    _vendor_row(fake_client)["payout_hold_until"] = "2999-01-01T00:00:00+00:00"
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "skipped"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["dispatch"] == {"state": "never_sent"}
+
+
+@pytest.mark.asyncio
+async def test_vendor_row_missing_destination_pins_fails_closed(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A vendor row created before pinning cannot prove what was name-checked."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    for key in ("account_number", "bank_id"):
+        row["resolve_snapshot"].pop(key)
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
