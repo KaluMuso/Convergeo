@@ -630,6 +630,7 @@
     "20261128190000_category_presentations.sql": "cdbcdb237cc762e3a2a6c08bbe2c13ec0acc3073099998537dc320fb9a69d95a",
     "20261129090000_vendor_devices_barcode.sql": "91c7e8a10c884c2a24f3fc747a58161913c7d0d7c9c56e33d3d725f13bfe0fce",
     "20261129100000_vendor_price_change_batches.sql": "2d69bfd333438135361916621ed9cc08aaf0f899fdf3091d3f6edd8171916f3d",
+    "20261129110000_scrub_pickup_pin_outbox.sql": "405cf79fdf5fb6f4d92d7bf75ba69fb23ca442862431f8368b745430691dce18",
     "20261129180000_sec_s12_function_hardening.sql": "924b438b68e8c90b6a7c190f58a5ceff75a8da97fa190ff4b06c9f995486b63a",
     "20261129200000_pilot_services_events_flags.sql": "f29b2d34b8e524d7a3f1fc37226ddc7663bda2fdacdbd36036ec82b61d638193"
   },
@@ -647,7 +648,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "0d7535170614c1e0ffc162bd4749ea2a0072018e5ae1172d401620c3df54e537",
+    "scripts/ci/run_financial_real_stack.py": "ecf55fd8ce35546072860b9e895b749aaa602d12f812a7de197852613cf0eafe",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",
