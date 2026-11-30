@@ -179,6 +179,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261128190000",
     # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
     "20261129090000",
+    # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
+    "20261129200000",
 }
 
 

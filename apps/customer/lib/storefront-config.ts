@@ -13,6 +13,9 @@ export type StorefrontConfig = {
   coupons: boolean;
   giftOrders: boolean;
   birthdays: boolean;
+  /** Pilot gate: false = services / events show "coming soon" and are not bookable. */
+  servicesLive: boolean;
+  eventsLive: boolean;
 };
 
 export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -21,6 +24,8 @@ export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   coupons: false,
   giftOrders: false,
   birthdays: false,
+  servicesLive: false,
+  eventsLive: false,
 };
 
 function nonNegativeInt(value: unknown): number | null {
@@ -40,6 +45,8 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
     coupons: record.coupons_enabled === true,
     giftOrders: record.gift_orders_enabled === true,
     birthdays: record.birthday_greetings_enabled === true,
+    servicesLive: record.services_live === true,
+    eventsLive: record.events_live === true,
   };
 }
 
