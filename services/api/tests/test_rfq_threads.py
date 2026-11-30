@@ -140,7 +140,9 @@ class FakeClient:
             "vendors": FakeTable("vendors"),
             "rfq_threads": FakeTable("rfq_threads"),
             "rfq_messages": FakeTable("rfq_messages"),
+            "feature_flags": FakeTable("feature_flags"),
         }
+        self.tables["feature_flags"].rows.append({"flag": "services_live", "enabled": True})
 
     def table(self, name: str) -> FakeTable:
         return self.tables[name]

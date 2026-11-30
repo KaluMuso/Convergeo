@@ -9,6 +9,7 @@ to ``private, no-store``.
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -39,10 +40,50 @@ router = APIRouter(prefix="/home", tags=["home-feed"])
 
 FEED_CACHE_TTL_SECONDS = 30
 FEED_CACHE_PREFIX = "home:feed:v1:"
+#: Long-lived copy of each anonymous page. When the 30s entry expires we serve this
+#: immediately and rebuild in the background, so no shopper waits on a cache miss.
+FEED_STALE_PREFIX = "home:feed:stale:v1:"
+FEED_STALE_TTL_SECONDS = 180  # staleness bound: a suspended listing lingers ≤ ~3 min + CDN 30s
 STREAM_CACHE_PREFIX = "home:stream:v1:"
 #: Ordered-stream snapshot shared by every cursor page (see services/home_feed/stream.py).
 STREAM_SNAPSHOT_TTL_SECONDS = 60
 SUPPORTED_LOCALES = frozenset({"en", "bem", "nya", "fr", "zh"})
+
+
+#: One background rebuild in flight per process, whichever page it is for: a burst of
+#: expired pages must not fan out into many parallel heavy builds. Others keep serving stale.
+_REFRESH_SLOT = threading.Lock()
+
+
+def _store_feed_page(cache_key: str, page: HomeFeedPage) -> None:
+    payload = page.model_dump(mode="json")
+    set_cached_json(cache_key, payload, ttl_seconds=FEED_CACHE_TTL_SECONDS)
+    if cache_key.endswith(":anon"):
+        set_cached_json(
+            f"{FEED_STALE_PREFIX}{cache_key.removeprefix(FEED_CACHE_PREFIX)}",
+            payload,
+            ttl_seconds=FEED_STALE_TTL_SECONDS,
+        )
+
+
+def _refresh_feed_in_background(cache_key: str, build: Any) -> None:
+    """Rebuild one anonymous page off-request; at most one rebuild in flight per process."""
+    if not _REFRESH_SLOT.acquire(blocking=False):
+        return
+
+    def _run() -> None:
+        try:
+            _store_feed_page(cache_key, build())
+        except Exception:  # noqa: BLE001 — stale copy keeps serving; next request retries.
+            logger.warning("home feed background refresh failed", exc_info=True)
+        finally:
+            _REFRESH_SLOT.release()
+
+    try:
+        threading.Thread(target=_run, name="home-feed-refresh", daemon=True).start()
+    except Exception:
+        _REFRESH_SLOT.release()
+        raise
 
 
 async def _optional_user_id(request: Request) -> str | None:
@@ -100,7 +141,10 @@ async def home_feed(
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     locale: Annotated[str, Query(max_length=8)] = "en",
 ) -> HomeFeedPage:
-    _rate_limit(
+    # Every call below is blocking I/O (Supabase RPC, Upstash HTTP): run them in the
+    # threadpool so one slow request cannot stall the whole event loop.
+    await run_in_threadpool(
+        _rate_limit,
         request,
         supabase.client,
         scope=PUBLIC_DISCOVERY_READ.scope,
@@ -109,8 +153,8 @@ async def home_feed(
     )
     safe_locale = locale if locale in SUPPORTED_LOCALES else "en"
     user_id = await _optional_user_id(request)
-    if user_id is not None and busy_mode.feature_paused(
-        supabase, busy_mode.Feature.PERSONALISED_FEED
+    if user_id is not None and await run_in_threadpool(
+        busy_mode.feature_paused, supabase, busy_mode.Feature.PERSONALISED_FEED
     ):
         # Busy mode (lean+): serve everyone the cached guest feed.
         user_id = None
@@ -121,7 +165,7 @@ async def home_feed(
         cache_key = f"{FEED_CACHE_PREFIX}{safe_locale}:{page_size}:{cursor}:uid:{user_id}"
 
     if cache_key is not None:
-        cached = get_cached_json(cache_key)
+        cached = await run_in_threadpool(get_cached_json, cache_key)
         if isinstance(cached, dict):
             try:
                 page = HomeFeedPage.model_validate(cached)
@@ -150,6 +194,21 @@ async def home_feed(
         )
         return built
 
+    if cache_key is not None and user_id is None:
+        stale_key = f"{FEED_STALE_PREFIX}{cache_key.removeprefix(FEED_CACHE_PREFIX)}"
+        stale = await run_in_threadpool(get_cached_json, stale_key)
+        if isinstance(stale, dict):
+            try:
+                stale_page = HomeFeedPage.model_validate(stale)
+            except Exception:  # noqa: BLE001 — unreadable stale copy: build synchronously.
+                stale_page = None
+            if stale_page is not None:
+                _refresh_feed_in_background(cache_key, _build)
+                response.headers["Cache-Control"] = (
+                    f"public, s-maxage={FEED_CACHE_TTL_SECONDS}, stale-while-revalidate=60"
+                )
+                return stale_page
+
     try:
         # Blocking Supabase calls: keep them off the event loop.
         page = await run_in_threadpool(_build)
@@ -159,7 +218,7 @@ async def home_feed(
         ) from exc
 
     if cache_key is not None:
-        set_cached_json(cache_key, page.model_dump(mode="json"), ttl_seconds=FEED_CACHE_TTL_SECONDS)
+        await run_in_threadpool(_store_feed_page, cache_key, page)
     if user_id is None:
         response.headers["Cache-Control"] = (
             f"public, s-maxage={FEED_CACHE_TTL_SECONDS}, stale-while-revalidate=60"
