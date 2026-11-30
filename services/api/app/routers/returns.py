@@ -243,6 +243,12 @@ async def submit_return(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> SubmitReturnResponse:
     _rate_limit_returns(request, current_user.id, service_client)
+    # Ownership first: the gift guard's 409 details must not reach a non-owner.
+    lane1_service.assert_order_item_owned(
+        service_client,
+        order_item_id=body.order_item_id,
+        customer_id=current_user.id,
+    )
     assert_not_offer_gift(service_client, body.order_item_id)
 
     if body.lane == 1:
