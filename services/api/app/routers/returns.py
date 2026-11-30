@@ -180,6 +180,25 @@ async def preview_return(
         )
 
     try:
+        lane1_service.assert_order_item_owned(
+            service_client,
+            order_item_id=order_item_id,
+            customer_id=current_user.id,
+        )
+    except AppError:
+        # Foreign or unknown item: identical, opaque answer (no ids, no guard details).
+        return ReturnPreviewResponse(
+            lane=2,
+            order_item_id=order_item_id,
+            order_id="",
+            within_window=False,
+            fee_breakdown={},
+            lane2_eligible=False,
+            lane2_reason="owner_mismatch",
+        )
+    assert_not_offer_gift(service_client, order_item_id)
+
+    try:
         result = check_eligibility(
             service_client,
             order_item_id=order_item_id,
@@ -209,7 +228,6 @@ async def preview_return(
             # Same reason for foreign and unknown items: no existence oracle.
             lane2_reason="owner_mismatch",
         )
-    assert_not_offer_gift(service_client, order_item_id)
 
     order_id = ""
     load_order_item = getattr(lane2, "_load_order_item_context", None)

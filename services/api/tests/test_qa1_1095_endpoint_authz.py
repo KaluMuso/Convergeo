@@ -789,6 +789,14 @@ class TestReturnsPreviewHandler:
             assert exc.http_status == 404
             return
         assert data.order_id == ""
+        assert data.lane2_reason == "owner_mismatch"
+        assert "parent-secret" not in data.model_dump_json()
+
+    def test_owner_gift_item_still_409_on_lane2_preview(self, returns_world: FakeSupabase) -> None:
+        returns_world.table("order_items").rows[0]["is_offer_gift"] = True
+        with pytest.raises(AppError) as exc_info:
+            _call_preview(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES, lane=2)
+        assert exc_info.value.http_status == 409
 
     def test_lane2_unknown_item_same_reason_as_foreign(self, returns_world: FakeSupabase) -> None:
         data = _call_preview(
