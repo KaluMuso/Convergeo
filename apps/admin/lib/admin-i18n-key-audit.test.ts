@@ -10,6 +10,7 @@ import {
   collectAdminUsedKeys,
   findMissingRefs,
   loadCatalog,
+  MIN_ADMIN_I18N_KEYS,
   parseMessageRef,
   type MessageRef,
 } from "./admin-i18n-key-audit";
@@ -28,8 +29,11 @@ describe("admin i18n key audit", () => {
   });
 
   it("covers ConfigPageShell tab labels and config page title keys", () => {
-    const en = loadCatalog(MESSAGES_ROOT, "admin", "en");
-    const { keys } = collectAdminUsedKeys(en);
+    const catalogs = {
+      admin: loadCatalog(MESSAGES_ROOT, "admin", "en"),
+      services: loadCatalog(MESSAGES_ROOT, "services", "en"),
+    };
+    const { keys } = collectAdminUsedKeys(catalogs);
     const has = (ref: MessageRef) =>
       [...keys].some((k) => k.catalog === ref.catalog && k.path === ref.path);
     expect(has(parseMessageRef("admin.config", "nav.categories"))).toBe(true);
@@ -41,6 +45,14 @@ describe("admin i18n key audit", () => {
 
   it("has no missing EN messages for statically used keys (CI gate)", () => {
     const result = auditAdminI18n(MESSAGES_ROOT);
+    expect(
+      result.unsupportedTemplates,
+      `add expandTemplate support for:\n${result.unsupportedTemplates.join("\n")}`,
+    ).toEqual([]);
+    expect(
+      result.used.size,
+      `extractor sanity (scanned ${result.filesScanned} files)`,
+    ).toBeGreaterThan(MIN_ADMIN_I18N_KEYS);
     expect(
       result.missingEn,
       `missing EN keys (scanned ${result.filesScanned} files, ${result.used.size} keys)`,

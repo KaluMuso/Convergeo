@@ -1,13 +1,10 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-// Execute the TypeScript audit collector (Node imports the transpiled test output is awkward;
-// shell out to a tiny inline vitest helper instead).
-import { spawnSync } from "node:child_process";
 
 function loadJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -36,7 +33,7 @@ function setLeaf(tree, path, value) {
 }
 
 const auditJs = `
-import { auditAdminI18n, loadCatalog } from './apps/admin/lib/admin-i18n-key-audit.ts';
+import { auditAdminI18n } from './apps/admin/lib/admin-i18n-key-audit.ts';
 const root = '${join(ROOT, "packages/i18n/messages")}';
 const result = auditAdminI18n(root);
 console.log(JSON.stringify({

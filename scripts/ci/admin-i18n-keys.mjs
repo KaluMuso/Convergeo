@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Blocking admin i18n gate: every key used in apps/admin must resolve in EN.
-// Optionally backfills FR/ZH admin.json leaves from EN for used keys (--sync-locales).
+// Blocking admin i18n gate: every key used in apps/admin must resolve in EN/FR/ZH.
+// Invoked from perf.yml (with i18n-lint); excluded from turbo vitest so it does not run twice in CI.
+// After adding EN admin keys, run with --sync-locales to backfill fr/zh admin.json or the parity test fails.
 //
 //   node scripts/ci/admin-i18n-keys.mjs
 //   node scripts/ci/admin-i18n-keys.mjs --sync-locales
+//   pnpm admin:i18n-keys -- --sync-locales
 
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -14,7 +16,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const vitest = spawnSync(
   "pnpm",
   ["--filter", "admin", "exec", "vitest", "run", "lib/admin-i18n-key-audit.test.ts"],
-  { cwd: ROOT, stdio: "inherit", env: process.env },
+  {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: { ...process.env, VITEST_ADMIN_I18N_GATE: "1" },
+  },
 );
 
 if (vitest.status !== 0) {
