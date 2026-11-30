@@ -181,6 +181,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261129090000",
     # S12: revoke client EXECUTE on 2 definer helpers + pin search_path (additive, documented down).
     "20261129180000",
+    # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
+    "20261129200000",
 }
 
 
