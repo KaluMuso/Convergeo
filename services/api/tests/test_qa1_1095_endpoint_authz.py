@@ -661,7 +661,7 @@ def _call_preview(
     return asyncio.run(
         preview_return(
             order_item_id=order_item_id,
-            lane=lane,  # type: ignore[arg-type]
+            lane=lane,
             current_user=CurrentUser(id=user_id, roles=roles, token="test-not-a-real-token-000"),
             service_client=_Wrapper(fake),
         )
@@ -672,14 +672,6 @@ CUSTOMER_ROLES = frozenset({"customer"})
 
 
 class TestReturnsPreviewHttp:
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "BUG #1095: GET /returns/preview?lane=1 returns 422 for every valid request: "
-            "`lane: Literal[1, 2]` as a query param is never coerced from the string '1' "
-            "(pydantic literal_error), so the customer return form cannot load a preview"
-        ),
-    )
     def test_owner_lane1_preview_over_http_returns_200(self, returns_world: FakeSupabase) -> None:
         client = _make_client(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES)
         response = _preview(client)
@@ -768,14 +760,6 @@ class TestReturnsPreviewHandler:
         assert data.lane2_reason == "owner_mismatch"
         assert data.fee_breakdown == {}
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "BUG #1095 (IDOR info leak): lane=2 preview for ANOTHER customer's order item "
-            "returns 200 with the victim's order_id and within_window; must be 403/404 or "
-            "an empty order_id"
-        ),
-    )
     def test_lane2_other_customer_does_not_learn_order_id(
         self, returns_world: FakeSupabase
     ) -> None:
@@ -792,6 +776,38 @@ class TestReturnsPreviewHandler:
         with pytest.raises(AppError) as exc_info:
             _call_preview(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES)
         assert exc_info.value.http_status == 409
+
+    @pytest.mark.parametrize("lane", [1, 2])
+    def test_non_owner_gets_no_gift_guard_details(
+        self, returns_world: FakeSupabase, lane: int
+    ) -> None:
+        returns_world.table("order_items").rows[0]["is_offer_gift"] = True
+        returns_world.table("order_items").rows[0]["offer_parent_item_id"] = "parent-secret"
+        try:
+            data = _call_preview(returns_world, user_id=CUSTOMER_B, roles=CUSTOMER_ROLES, lane=lane)
+        except AppError as exc:
+            assert exc.http_status == 404
+            return
+        assert data.order_id == ""
+        assert data.lane2_reason == "owner_mismatch"
+        assert "parent-secret" not in data.model_dump_json()
+
+    def test_owner_gift_item_still_409_on_lane2_preview(self, returns_world: FakeSupabase) -> None:
+        returns_world.table("order_items").rows[0]["is_offer_gift"] = True
+        with pytest.raises(AppError) as exc_info:
+            _call_preview(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES, lane=2)
+        assert exc_info.value.http_status == 409
+
+    def test_lane2_unknown_item_same_reason_as_foreign(self, returns_world: FakeSupabase) -> None:
+        data = _call_preview(
+            returns_world,
+            user_id=CUSTOMER_A,
+            roles=CUSTOMER_ROLES,
+            lane=2,
+            order_item_id="eeeeeeee-eeee-eeee-eeee-0000000000ff",
+        )
+        assert data.lane2_reason == "owner_mismatch"
+        assert data.order_id == ""
 
     def test_read_only_preview_does_not_mutate(self, returns_world: FakeSupabase) -> None:
         def snapshot() -> str:
