@@ -1491,7 +1491,7 @@
       "link": "更改收款号码",
       "back": "← 返回收入",
       "title": "收款方式 — 收款号码",
-      "intro": "输入您名下的 MTN、Airtel 或 Zamtel 号码。保存前我们会通过 Lenco 核对名字。",
+      "intro": "输入您名下的 MTN 或 Airtel 号码。保存前我们会通过 Lenco 核对名字。",
       "msisdnLabel": "移动钱包号码",
       "msisdnPlaceholder": "例如：0977123456",
       "railLabel": "运营商",
