@@ -35,7 +35,8 @@ class _Flags:
 
         def eq(_col: str, value: str) -> MagicMock:
             state["flag"] = value
-            return chain.return_value
+            result: MagicMock = chain.return_value
+            return result
 
         def execute() -> MagicMock:
             if isinstance(flags, Exception):
