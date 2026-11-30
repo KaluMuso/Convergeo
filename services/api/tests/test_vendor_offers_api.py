@@ -796,7 +796,31 @@ def test_pause_and_reprice_blocked_while_a_paid_service_booking_is_open(
     assert same.json()["status"] == "active"
 
 
-def test_open_paid_service_bookings_counts_only_paid_unconsumed() -> None:
+def test_moving_the_window_is_blocked_and_paused_edits_are_not(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    ended = api.patch(
+        f"/vendor/offers/{offer_id}",
+        json=bundle_body(ends_at="2020-01-01T00:00:00Z"),
+        headers=H(),
+    )
+    assert ended.status_code == 409
+    assert ended.json()["error"]["code"] == "offers.open_service_bookings"
+    _with_open_booking(monkeypatch, False)
+    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    assert paused.status_code == 200, paused.text
+    _with_open_booking(monkeypatch, True)
+    renamed = api.patch(
+        f"/vendor/offers/{offer_id}",
+        json=bundle_body(status="paused", title="Renamed"),
+        headers=H(),
+    )
+    assert renamed.status_code == 200, renamed.text
+
+
+def test_open_service_bookings_count_unconsumed_paid_and_payable() -> None:
     from app.services.offers.service_bookings import open_paid_service_bookings
 
     paid: dict[str, Any] = {"id": "i-paid", "offer_id": "o-1", "item_kind": "service_deposit",
@@ -830,8 +854,11 @@ def test_open_paid_service_bookings_counts_only_paid_unconsumed() -> None:
 
     assert [
         p.order_item_id for p in open_paid_service_bookings(C([paid, unpaid]), offer_id="o-1")
-    ] == ["i-paid"]
-    assert open_paid_service_bookings(C([paid, unpaid, consumed_set]), offer_id="o-1") == []
+    ] == ["i-paid", "i-unpaid"]
+    assert [
+        p.order_item_id
+        for p in open_paid_service_bookings(C([paid, unpaid, consumed_set]), offer_id="o-1")
+    ] == ["i-unpaid"]
 
 
 def test_admin_pause_blocked_while_a_paid_service_booking_is_open(

@@ -37,7 +37,7 @@ from app.services.offers.manage import (
     to_offer_out,
 )
 from app.services.offers.service_bookings import assert_no_open_paid_bookings
-from app.services.offers.store import max_active_offers
+from app.services.offers.store import _parse_ts, max_active_offers
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/vendor/offers", tags=["vendor-offers"])
@@ -291,6 +291,11 @@ def _offer_terms_changed(
     keys = ("bundle_pricing", "addon_percent_off", "bundle_price_ngwee")
     if any(before.get(k) != getattr(body, k) for k in keys):
         return True
+    # A moved window can switch the bundle off just as a pause does.
+    if _parse_ts(before.get("ends_at")) != body.ends_at:
+        return True
+    if body.starts_at is not None and _parse_ts(before.get("starts_at")) != body.starts_at:
+        return True
     cols = ("role", "item_kind", "listing_id", "service_id", "event_id", "qty")
 
     def norm(rows: list[dict[str, Any]]) -> list[tuple[str, ...]]:
@@ -335,7 +340,8 @@ def update_offer(
         _assert_active_cap(service_client, vendor_id, exclude_offer_id=offer_id)
     before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
     if before.get("offer_type") == "bundle" and (
-        body.status != "active" or _offer_terms_changed(offer_id, before, before_items, body)
+        (before.get("status") == "active" and body.status != "active")
+        or _offer_terms_changed(offer_id, before, before_items, body)
     ):
         assert_no_open_paid_bookings(service_client.client, offer_id)
     payload = {**_header_payload(body), "updated_by": current_user.id}
