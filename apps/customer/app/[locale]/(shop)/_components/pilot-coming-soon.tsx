@@ -16,13 +16,7 @@ export async function isPilotAreaLive(area: PilotArea): Promise<boolean> {
   return area === "services" ? config.servicesLive : config.eventsLive;
 }
 
-export async function PilotComingSoon({
-  locale,
-  area,
-}: {
-  locale: string;
-  area: PilotArea;
-}) {
+export async function PilotComingSoon({ locale, area }: { locale: string; area: PilotArea }) {
   const messages = await loadNamespace(locale as Locale, "common");
   const t = createTranslator({ locale, messages, namespace: "common" });
   return (

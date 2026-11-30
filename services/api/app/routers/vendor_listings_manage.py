@@ -30,6 +30,10 @@ from app.services.listings.field_errors import (
     listing_field_error,
     map_listing_db_error,
 )
+from app.services.listings.price_guards import (
+    assert_compare_at_above_price,
+    assert_listing_editable,
+)
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
 from app.services.stock.revalidate import CartLineSnapshot, RevalidateResult, revalidate_lines
@@ -45,7 +49,6 @@ ListingStatus = Literal["draft", "active", "paused"]
 UsedGrade = Literal["used_excellent", "used_good", "used_fair", "parts_not_working"]
 FulfilmentOption = Literal["lusaka_delivery", "pickup_shop", "pickup_nationwide"]
 DEFAULT_FULFILMENT_OPTIONS: tuple[FulfilmentOption, ...] = ("lusaka_delivery", "pickup_shop")
-EDITABLE_LISTING_STATUSES = frozenset({"draft", "active", "paused"})
 OPEN_ORDER_STATUSES = frozenset(
     {"placed", "confirmed", "processing", "ready", "shipped", "delivered"}
 )
@@ -420,15 +423,7 @@ def _assert_listing_owned_by_vendor(
         )
 
 
-def _assert_listing_editable(listing: dict[str, Any], *, listing_id: str) -> None:
-    status = str(listing.get("status", ""))
-    if status not in EDITABLE_LISTING_STATUSES:
-        raise AppError(
-            code="listing_not_editable",
-            message="Listing status does not allow edits",
-            http_status=409,
-            details={"listing_id": listing_id, "status": status},
-        )
+_assert_listing_editable = assert_listing_editable
 
 
 def _listing_has_open_orders(service_client: ServiceRoleClient, listing_id: str) -> bool:
@@ -709,15 +704,9 @@ def _apply_listing_update(
         if "compare_at_ngwee" in update_payload
         else listing.get("compare_at_ngwee")
     )
-    if new_compare_at is not None:
-        effective_price = int(update_payload.get("price_ngwee", old_price))
-        if int(new_compare_at) <= effective_price:
-            raise AppError(
-                code="invalid_compare_at",
-                message="compare_at_ngwee must be greater than price_ngwee",
-                http_status=422,
-                details={"message_key": "vendor.listings.errors.submitFailed"},
-            )
+    assert_compare_at_above_price(
+        new_compare_at, int(update_payload.get("price_ngwee", old_price))
+    )
     price_changed = (
         (body.price_ngwee is not None and int(body.price_ngwee) != old_price)
         or "price_tiers" in body.model_fields_set
