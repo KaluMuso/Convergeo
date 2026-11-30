@@ -75,6 +75,27 @@ def _has_never_sent_provenance(snapshot: dict[str, Any]) -> bool:
     )
 
 
+def _destination_changed_since_check(
+    snapshot: dict[str, Any], profile: VendorPayoutProfile
+) -> bool:
+    """True if the vendor's current destination differs from the one name-checked.
+
+    A held row is cleared later; if the payout number/bank changed in between, the
+    name check no longer covers where the money would go. Customer refunds carry no
+    name check (no `matched` key) and are exempt.
+    """
+    if "matched" not in snapshot:
+        return False
+    current = {
+        "phone": profile.phone,
+        "operator": profile.operator,
+        "rail": profile.rail,
+        "account_number": profile.account_number,
+        "bank_id": profile.bank_id,
+    }
+    return any(key in snapshot and snapshot[key] != value for key, value in current.items())
+
+
 def _payout_destination_profile(
     service_client: ServiceRoleClient,
     *,
@@ -332,6 +353,21 @@ async def retry_payout_row(
             payout_row=payout_row,
             snapshot=snapshot,
         )
+        if _destination_changed_since_check(snapshot, profile):
+            # Nothing was sent: keep never_sent, stay held, and require a fresh
+            # name check (cancel and recreate the payout) before any send.
+            _update_payout_row(
+                service_client,
+                payout_id,
+                {
+                    "resolve_snapshot": {
+                        **snapshot,
+                        "held": True,
+                        "hold_reason": "destination_changed_after_hold",
+                    }
+                },
+            )
+            return "manual"
         claimed = _claim_first_dispatch(
             service_client,
             payout_row=payout_row,
