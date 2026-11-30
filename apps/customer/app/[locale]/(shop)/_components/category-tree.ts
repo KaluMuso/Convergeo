@@ -20,12 +20,14 @@ export type CategoryRecord = {
   position: number;
   parent_id: string | null;
   prohibited: boolean;
+  /**
+   * From GET /categories: false when the category (and all descendants) have no live listings.
+   * Customer navigation hides those; undefined/null (unknown) keeps the row.
+   */
+  has_listings?: boolean | null;
 };
 
-function byPosition(
-  left: { position: number },
-  right: { position: number },
-): number {
+function byPosition(left: { position: number }, right: { position: number }): number {
   return left.position - right.position;
 }
 
@@ -41,7 +43,8 @@ function isUsableRecord(row: CategoryRecord): boolean {
     Number.isFinite(row.position) &&
     (row.parent_id === null || typeof row.parent_id === "string") &&
     typeof row.prohibited === "boolean" &&
-    !row.prohibited
+    !row.prohibited &&
+    row.has_listings !== false
   );
 }
 
@@ -101,9 +104,7 @@ export function categoryDisplayName(
   if (!slug) {
     return "";
   }
-  const match = rows.find(
-    (row) => row.slug === slug && row.name.trim().length > 0,
-  );
+  const match = rows.find((row) => row.slug === slug && row.name.trim().length > 0);
   if (match) {
     return match.name.trim();
   }

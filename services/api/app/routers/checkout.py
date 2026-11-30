@@ -360,12 +360,22 @@ def _keyword_pattern(keywords: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(rf"(?<![a-z0-9])(?:{alternation})(?![a-z0-9])")
 
 
-# Explicit band words a customer or operator types. Checked first, in this order.
+# Band words a customer or operator types. "Band X" is an explicit instruction and beats
+# area names. The generic words ("central", "outer", ...) only apply when no area name
+# matched, so "Chalala, near Central Hospital" stays Band C.
 _EXPLICIT_BAND_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("lusaka_a", ("band a", "central", "cbd")),
-    ("lusaka_b", ("band b", "mid-ring")),
-    ("lusaka_c", ("band c", "outer")),
+    ("lusaka_a", ("band a",)),
+    ("lusaka_b", ("band b",)),
+    ("lusaka_c", ("band c",)),
 )
+_GENERIC_BAND_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("lusaka_a", ("central", "cbd")),
+    ("lusaka_b", ("mid-ring",)),
+    ("lusaka_c", ("outer",)),
+)
+# When one landmark points at several bands with equal weight, the farther band wins so the
+# answer never depends on the order the words were typed (and never under-quotes the courier).
+_BAND_RANK = {"lusaka_a": 0, "lusaka_b": 1, "lusaka_c": 2}
 # Area names by band (docs/ops/lusaka-delivery-reference-prices.md section 4/5).
 # Bare "garden" and "levy" are left out on purpose: they false-match inside other names.
 _AREA_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -427,6 +437,9 @@ _AREA_KEYWORDS: dict[str, tuple[str, ...]] = {
 _EXPLICIT_BAND_PATTERNS = tuple(
     (zone, _keyword_pattern(words)) for zone, words in _EXPLICIT_BAND_KEYWORDS
 )
+_GENERIC_BAND_PATTERNS = tuple(
+    (zone, _keyword_pattern(words)) for zone, words in _GENERIC_BAND_KEYWORDS
+)
 # One pattern over every area name so the longest phrase wins wherever it appears.
 _AREA_ZONE_BY_KEYWORD = {word: zone for zone, words in _AREA_KEYWORDS.items() for word in words}
 _AREA_PATTERN = _keyword_pattern(tuple(_AREA_ZONE_BY_KEYWORD))
@@ -437,15 +450,29 @@ def _normalise_landmark(landmark: str) -> str:
     return " ".join(lowered.split())
 
 
+def _farthest_band(zones: list[str]) -> str:
+    return max(zones, key=lambda zone: _BAND_RANK.get(zone, -1))
+
+
 def _match_landmark_zone(landmark: str) -> str | None:
-    """Zone for a typed landmark with no GPS; whole-word, longest area phrase first."""
+    """Zone for a typed landmark with no GPS, independent of word order.
+
+    1. "Band A/B/C" typed outright wins; several different ones -> the farthest band.
+    2. Otherwise every area name found is considered and the farthest band among them
+       wins ("Matero, near Cairo Road" is Band B), so the quote never depends on the
+       order or length of the words typed and never under-quotes the courier.
+    3. Otherwise generic words (central, cbd, mid-ring, outer), farthest band on a clash.
+    """
     text = _normalise_landmark(landmark)
-    for zone_key, pattern in _EXPLICIT_BAND_PATTERNS:
-        if pattern.search(text):
-            return zone_key
-    found = [re.sub(r"\s+", " ", m.group(0)) for m in _AREA_PATTERN.finditer(text)]
+    explicit = [zone for zone, pattern in _EXPLICIT_BAND_PATTERNS if pattern.search(text)]
+    if explicit:
+        return _farthest_band(explicit)
+    found = {re.sub(r"\s+", " ", m.group(0)) for m in _AREA_PATTERN.finditer(text)}
     if found:
-        return _AREA_ZONE_BY_KEYWORD[max(found, key=len)]
+        return _farthest_band([_AREA_ZONE_BY_KEYWORD[word] for word in found])
+    generic = [zone for zone, pattern in _GENERIC_BAND_PATTERNS if pattern.search(text)]
+    if generic:
+        return _farthest_band(generic)
     return None
 
 
@@ -1316,13 +1343,13 @@ async def create_checkout_session(
         # as a ticket bought alone; a failure leaves no hold behind.
         try:
             claim_session_holds(
-                service.client,
+                service,
                 checkout_group_id=session_id,
                 customer_id=current_user.id,
                 lines=ticket_lines,
             )
             reserve_ticket_gmv(
-                service.client,
+                service,
                 checkout_group_id=session_id,
                 organiser_vendor_id=ticket_lines[0].vendor_id,
                 event_id=ticket_lines[0].event_id,
