@@ -217,6 +217,21 @@ def open_paid_service_bookings(client: Any, *, offer_id: str) -> list[PendingSer
     return pending_service_lines_from_rows(rows, require_paid=True)
 
 
+def assert_no_open_paid_bookings(client: Any, offer_id: str) -> None:
+    """Refuse a change that would strand a paid bundle service booking.
+
+    A customer who paid a bundle's service deposit keeps the bundle price until
+    they use the booking, so pausing, archiving or repricing the bundle waits.
+    """
+    if open_paid_service_bookings(client, offer_id=offer_id):
+        raise AppError(
+            code="offers.open_service_bookings",
+            message="A customer has paid for a service in this bundle. Wait until it is used.",
+            http_status=409,
+            details={"message_key": "vendor.offers.errors.openServiceBookings"},
+        )
+
+
 def load_pending_service_lines(
     client: Any, *, customer_id: str, offers: list[OfferDef]
 ) -> list[PendingServiceLine]:

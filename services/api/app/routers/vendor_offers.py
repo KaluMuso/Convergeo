@@ -36,7 +36,7 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
-from app.services.offers.service_bookings import open_paid_service_bookings
+from app.services.offers.service_bookings import assert_no_open_paid_bookings
 from app.services.offers.store import max_active_offers
 from fastapi import APIRouter, Depends
 
@@ -281,21 +281,6 @@ def create_offer(
     return _render(service_client, load_offer_rows(service_client.client, offer_id=offer_id))[0]
 
 
-def _assert_no_open_paid_bookings(service_client: _ServiceRoleClient, offer_id: str) -> None:
-    """A customer who paid a bundle's service deposit keeps the bundle price.
-
-    Pausing, archiving or repricing the bundle before they use the booking would
-    strand the paid deposit without its discount, so those changes wait.
-    """
-    if open_paid_service_bookings(service_client.client, offer_id=offer_id):
-        raise AppError(
-            code="offers.open_service_bookings",
-            message="A customer has paid for a service in this bundle. Wait until it is used.",
-            http_status=409,
-            details={"message_key": "vendor.offers.errors.openServiceBookings"},
-        )
-
-
 def _offer_terms_changed(
     offer_id: str,
     before: dict[str, Any],
@@ -352,7 +337,7 @@ def update_offer(
     if before.get("offer_type") == "bundle" and (
         body.status != "active" or _offer_terms_changed(offer_id, before, before_items, body)
     ):
-        _assert_no_open_paid_bookings(service_client, offer_id)
+        assert_no_open_paid_bookings(service_client.client, offer_id)
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
         payload.pop("starts_at")
@@ -383,7 +368,7 @@ def archive_offer(
     _rate_limit(service_client, vendor_id)
     before = _own_offer(service_client, offer_id, vendor_id)
     if before.get("offer_type") == "bundle" and before.get("status") != "archived":
-        _assert_no_open_paid_bookings(service_client, offer_id)
+        assert_no_open_paid_bookings(service_client.client, offer_id)
     service_client.client.table("offers").update(
         {"status": "archived", "updated_by": current_user.id}
     ).eq("id", offer_id).eq("vendor_id", vendor_id).execute()

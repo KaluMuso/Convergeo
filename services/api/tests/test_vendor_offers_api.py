@@ -760,7 +760,7 @@ def _paid_booking(offer_id: str) -> list[Any]:
 
 def _with_open_booking(monkeypatch: pytest.MonkeyPatch, open_: bool) -> None:
     monkeypatch.setattr(
-        "app.routers.vendor_offers.open_paid_service_bookings",
+        "app.services.offers.service_bookings.open_paid_service_bookings",
         lambda _client, *, offer_id: _paid_booking(offer_id) if open_ else [],
     )
 
@@ -832,3 +832,24 @@ def test_open_paid_service_bookings_counts_only_paid_unconsumed() -> None:
         p.order_item_id for p in open_paid_service_bookings(C([paid, unpaid]), offer_id="o-1")
     ] == ["i-paid"]
     assert open_paid_service_bookings(C([paid, unpaid, consumed_set]), offer_id="o-1") == []
+
+
+def test_admin_pause_blocked_while_a_paid_service_booking_is_open(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bundle_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, True)
+    res = api.post(f"/admin/offers/{offer_id}/pause", json={"note": "check"}, headers=H())
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "offers.open_service_bookings"
+    assert next(r for r in fake.table("offers").rows if r["id"] == offer_id).get(
+        "paused_by_admin"
+    ) in (None, False)
+    # Unpausing is never blocked, and a pause with no open booking still works.
+    _with_open_booking(monkeypatch, False)
+    assert api.post(f"/admin/offers/{offer_id}/pause", json={}, headers=H()).status_code == 200
+    _with_open_booking(monkeypatch, True)
+    assert api.post(f"/admin/offers/{offer_id}/unpause", json={}, headers=H()).status_code == 200

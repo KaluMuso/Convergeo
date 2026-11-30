@@ -23,6 +23,7 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
+from app.services.offers.service_bookings import assert_no_open_paid_bookings
 from app.services.offers.store import offer_is_live
 from fastapi import APIRouter, Depends, Query
 
@@ -176,6 +177,8 @@ def _set_pause(
     recorder: AdminAuditRecorder,
 ) -> AdminOfferOut:
     loaded = _load(service_client.client, offer_id)
+    if paused and loaded.get("offer_type") == "bundle":
+        assert_no_open_paid_bookings(service_client.client, offer_id)
     # Snapshot before the write: the audit row must record the prior values.
     before = {
         "paused_by_admin": loaded.get("paused_by_admin"),
