@@ -585,9 +585,7 @@ async def test_http_200_failed_collection_is_authoritative_result() -> None:
     )
     strategy = LencoStrategy(LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL))
 
-    result = await strategy.query_status(
-        QueryStatusRequest(reference="ord-order-1-attempt-1")
-    )
+    result = await strategy.query_status(QueryStatusRequest(reference="ord-order-1-attempt-1"))
 
     assert result.outcome == ProviderOutcome.FAILED
     assert result.status == "failed"
@@ -620,9 +618,7 @@ async def test_reference_not_found_is_authoritative_result(status_code: int) -> 
 
 async def test_malformed_status_is_invalid_observation_with_reference() -> None:
     http = httpx.AsyncClient(
-        transport=_make_transport(
-            lambda _request: httpx.Response(200, content=b"not-json")
-        ),
+        transport=_make_transport(lambda _request: httpx.Response(200, content=b"not-json")),
         base_url=BASE_URL,
     )
     client = LencoClient(http_client=http, token=TOKEN, base_url=BASE_URL)
@@ -679,3 +675,54 @@ async def test_payout_timeout_retains_reference_and_possible_acceptance() -> Non
     assert exc_info.value.reference == "pay-timeout-1"
     assert exc_info.value.observation_uncertain is True
     assert exc_info.value.dispatch_may_have_succeeded is True
+
+
+def test_transfer_response_ignores_extra_fields_lenco_sends() -> None:
+    """Real Lenco replies carry extra fields; they must not fail the parse."""
+    from app.services.payments.lenco.models import (
+        LencoTransferResponse,
+        LencoTransferStatusResponse,
+    )
+
+    body = {
+        "status": True,
+        "success": True,
+        "message": "Transfer initiated",
+        "data": {
+            "id": "tr-test-0001",
+            "amount": "178.00",
+            "currency": "ZMW",
+            "reference": "rfd-test-reference",
+            "lenco_reference": "lenco-test-ref",
+            "status": "pending",
+            "initiated_at": "2026-11-30T04:58:07Z",
+            "completed_at": None,
+            "extra_data": {"anything": "goes"},
+            "source": "api",
+        },
+    }
+    created = LencoTransferResponse.model_validate(body)
+    assert created.data is not None and created.data.status == "pending"
+    assert LencoTransferStatusResponse.model_validate(body).data is not None
+
+
+def test_transfer_response_still_rejects_wrong_types_on_known_fields() -> None:
+    import pytest
+    from app.services.payments.lenco.models import LencoTransferResponse
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        LencoTransferResponse.model_validate(
+            {
+                "status": True,
+                "message": "ok",
+                "data": {
+                    "id": "t",
+                    "amount": 178,
+                    "currency": "ZMW",
+                    "reference": "r",
+                    "lenco_reference": "l",
+                    "status": "pending",
+                },
+            }
+        )

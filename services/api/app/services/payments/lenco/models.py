@@ -7,6 +7,7 @@ from typing import Any, Literal, NoReturn
 
 from app.schemas.base import NgweeInt, PaymentReference, RefundReference, StrictModel
 from app.services.payments.base import PaymentProviderError, ProviderErrorKind
+from pydantic import ConfigDict
 
 CollectionOperator = Literal["mtn", "airtel", "zamtel"]
 PayoutOperator = Literal["mtn", "airtel", "zamtel"]
@@ -180,7 +181,19 @@ class LencoBankPayoutRequest(StrictModel):
     transfer_recipient_id: str | None = None
 
 
-class LencoTransferData(StrictModel):
+class _LencoTolerantModel(StrictModel):
+    """Lenco *response* models: strict on the fields we use, tolerant of extras.
+
+    Lenco adds fields to real responses (initiated_at, completed_at,
+    extra_data, source, top-level success, ...). Rejecting them made a transfer
+    that Lenco had already accepted look like a failed parse. Request models
+    stay extra="forbid".
+    """
+
+    model_config = ConfigDict(strict=True, extra="ignore")
+
+
+class LencoTransferData(_LencoTolerantModel):
     id: str
     amount: str
     fee: str | None = None
@@ -194,14 +207,14 @@ class LencoTransferData(StrictModel):
     credit_account: dict[str, Any] | None = None
 
 
-class LencoTransferResponse(StrictModel):
+class LencoTransferResponse(_LencoTolerantModel):
     status: bool
     message: str
     data: LencoTransferData | None = None
     error_code: str | None = None
 
 
-class LencoTransferStatusResponse(StrictModel):
+class LencoTransferStatusResponse(_LencoTolerantModel):
     status: bool
     message: str
     data: LencoTransferData | None = None
