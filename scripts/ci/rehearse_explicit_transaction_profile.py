@@ -159,6 +159,8 @@ REVIEWED_SUFFIX = (
     "20261128190000_category_presentations.sql",
     # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
     "20261129090000_vendor_devices_barcode.sql",
+    # Vendor bulk price edit: audit tables + atomic apply function (additive, documented down).
+    "20261129100000_vendor_price_change_batches.sql",
     # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
     "20261129110000_scrub_pickup_pin_outbox.sql",
     # S12: revoke client EXECUTE on 2 definer helpers + pin search_path (additive, documented down).
@@ -759,7 +761,7 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 213 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 214 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
             "disposable copy does not match 213 source migrations",
             code="SOURCE_MISMATCH",
