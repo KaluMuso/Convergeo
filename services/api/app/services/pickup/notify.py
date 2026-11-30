@@ -90,3 +90,7 @@ def resolve_pickup_secrets(client: Any, payload: dict[str, Any]) -> dict[str, An
     resolved["pickup_pin"] = pin
     resolved["pickup_details"] = f"PIN {pin}"
     return resolved
+
+
+# The PIN is derived at send time and never written back to the outbox row;
+# see PIN_REF_KEY and the dispatcher for the retry and suppression paths.
