@@ -1631,6 +1631,25 @@ async def test_destination_changed_after_hold_is_not_sent(
     assert snapshot["held"] is True
     assert snapshot["hold_reason"] == "destination_changed_after_hold"
     assert snapshot["dispatch"] == {"state": "never_sent"}
+    audit = [
+        r
+        for r in fake_client.tables["audit_log"].rows
+        if r["action"] == "payout.destination_changed_after_hold"
+    ]
+    assert len(audit) == 1
+    assert audit[0]["entity_id"] == str(row["id"])
+    assert audit[0]["after"]["needs_review"] is True
+
+    # Held now, so a later sweep skips quietly: no second alert.
+    again = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=query_client,
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+    assert again == "skipped"
+    assert len(fake_client.tables["audit_log"].rows) == 1
 
 
 def _vendor_row(fake_client: FakeSupabaseClient) -> dict[str, Any]:
