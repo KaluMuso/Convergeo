@@ -1,6 +1,6 @@
 {
   "name": "Ops alert router (production)",
-  "description": "Shared error workflow: redact, P0/P1/P2, 30-min dedupe, email operators, P0 escalation after 10 min. Background ticks alert on 2nd gateway failure in a row; money jobs on 1st, but a money job whose very next run succeeds within ~2 min is auto-resolved with a recovered note and not escalated. Mute via ops_alert_mute.",
+  "description": "Shared error workflow: redact, P0/P1/P2, 30-min dedupe, email operators, P0 escalation after 10 min. Background ticks alert on 2nd gateway failure in a row; money jobs on 1st. A money job from an allowlisted single-trigger workflow whose next run succeeds within one run interval + 1 min is auto-resolved with a recovered note and not escalated. Mute via ops_alert_mute.",
   "active": false,
   "nodes": [
     {
@@ -82,7 +82,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const ev = $('Normalise and Redact').first().json;\n// King 28 Nov 2026:\n// - Background ticks (stock sweeper, ticket issue, ticket hold release, notification dispatch) alert only on the\n//   2nd gateway/connection failure in a row (502/503/504/ECONNREFUSED/ECONNRESET within 6 min).\n// - Everything else, including every money job (payment sweeper, reconciliation, webhook drain, payouts), alerts on the FIRST failure.\n// - Planned restarts: a row in data table ops_alert_mute with until_ms in the future records incidents without emailing.\n//   Mutes longer than 30 minutes ahead are ignored, so a mute can never silence alerts for long.\nconst HOLD_WINDOW_MS = 6 * 60 * 1000;\nconst MAX_MUTE_MS = 30 * 60 * 1000;\nconst BACKGROUND_TICKS = {\n  'F25zEWiPoIveARys|Stock sweeper tick': 1,\n  'Dxv8wGBvzkkru5uq|Issue Paid Ticket Orders': 1,\n  'sevKtX1AmimQCWsG|Notification dispatch tick': 1,\n  'vSBWJ110nBIQMasy|Release Stale Ticket Holds': 1,\n};\nconst TRANSIENT = /^(HTTP_502|HTTP_503|HTTP_504|ECONNREFUSED|ECONNRESET)$/;\nconst holdable = ev.source === 'n8n_error_trigger' && BACKGROUND_TICKS[ev.workflow_id + '|' + ev.node_name] === 1 && TRANSIENT.test(String(ev.error_class));\nconst muted = $('Find Active Mute').all().map(function (i) { return i.json || {}; }).some(function (m) {\n  const u = Number(m.until_ms || 0);\n  return m.id !== undefined && u > ev.occurred_ms && u <= ev.occurred_ms + MAX_MUTE_MS;\n});\nconst rows = $input.all().map(function (i) { return i.json || {}; }).filter(function (r) { return r.id !== undefined && r.fingerprint === ev.fingerprint; });\nfunction held() { return [{ json: Object.assign({}, ev, { is_new: true, hold: true, muted: muted, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }]; }\nif (rows.length) {\n  const r = rows[0];\n  const wasHeld = String(r.held) === 'true';\n  if (!wasHeld) {\n    return [{ json: Object.assign({}, ev, { is_new: false, hold: false, muted: muted, existing_row_id: r.id, existing_incident_id: r.incident_id, occurrences: Number(r.occurrences || 1) + 1 }) }];\n  }\n  if (muted) return held();\n  if (ev.occurred_ms - Number(r.last_seen_ms || 0) <= HOLD_WINDOW_MS) {\n    const summary = ev.summary + ' - failed twice in a row';\n    const text = String(ev.text).replace('Impact: ' + ev.summary, 'Impact: ' + summary);\n    return [{ json: Object.assign({}, ev, { summary: summary, text: text, is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 2 }) }];\n  }\n}\nif (muted || holdable) return held();\nreturn [{ json: Object.assign({}, ev, { is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }];"
+        "jsCode": "const ev = $('Normalise and Redact').first().json;\n// King 28 Nov 2026:\n// - Background ticks (stock sweeper, ticket issue, ticket hold release, notification dispatch) alert only on the\n//   2nd gateway/connection failure in a row (502/503/504/ECONNREFUSED/ECONNRESET within 6 min).\n// - Everything else, including every money job (payment sweeper, reconciliation, webhook drain, payouts), alerts on the FIRST failure.\n// - Planned restarts: a row in data table ops_alert_mute with until_ms in the future records incidents without emailing.\n//   Mutes longer than 30 minutes ahead are ignored, so a mute can never silence alerts for long.\nconst HOLD_WINDOW_MS = 6 * 60 * 1000;\nconst MAX_MUTE_MS = 30 * 60 * 1000;\nconst BACKGROUND_TICKS = {\n  'F25zEWiPoIveARys|Stock sweeper tick': 1,\n  'Dxv8wGBvzkkru5uq|Issue Paid Ticket Orders': 1,\n  'sevKtX1AmimQCWsG|Notification dispatch tick': 1,\n  'vSBWJ110nBIQMasy|Release Stale Ticket Holds': 1,\n};\nconst TRANSIENT = /^(HTTP_502|HTTP_503|HTTP_504|ECONNREFUSED|ECONNRESET)$/;\nconst holdable = ev.source === 'n8n_error_trigger' && BACKGROUND_TICKS[ev.workflow_id + '|' + ev.node_name] === 1 && TRANSIENT.test(String(ev.error_class));\nconst muted = $('Find Active Mute').all().map(function (i) { return i.json || {}; }).some(function (m) {\n  const u = Number(m.until_ms || 0);\n  return m.id !== undefined && u > ev.occurred_ms && u <= ev.occurred_ms + MAX_MUTE_MS;\n});\nconst rows = $input.all().map(function (i) { return i.json || {}; }).filter(function (r) { return r.id !== undefined && r.fingerprint === ev.fingerprint && String(r.recovered) !== 'true'; });\nfunction held() { return [{ json: Object.assign({}, ev, { is_new: true, hold: true, muted: muted, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }]; }\nif (rows.length) {\n  const r = rows[0];\n  const wasHeld = String(r.held) === 'true';\n  if (!wasHeld) {\n    return [{ json: Object.assign({}, ev, { is_new: false, hold: false, muted: muted, existing_row_id: r.id, existing_incident_id: r.incident_id, occurrences: Number(r.occurrences || 1) + 1 }) }];\n  }\n  if (muted) return held();\n  if (ev.occurred_ms - Number(r.last_seen_ms || 0) <= HOLD_WINDOW_MS) {\n    const summary = ev.summary + ' - failed twice in a row';\n    const text = String(ev.text).replace('Impact: ' + ev.summary, 'Impact: ' + summary);\n    return [{ json: Object.assign({}, ev, { summary: summary, text: text, is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 2 }) }];\n  }\n}\nif (muted || holdable) return held();\nreturn [{ json: Object.assign({}, ev, { is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }];"
       }
     },
     {
@@ -1134,10 +1134,41 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Recovery window = one run interval of the failed job + about 1 minute, capped at 8 so escalation stays at 10 minutes total.\n// Unknown jobs get 2 minutes (1-minute-job default). Jobs slower than ~7 minutes cannot be seen in time and escalate as before.\nconst ev = $('Apply Dedupe Window').first().json;\nconst INTERVALS = [\n  [/payment sweeper/i, 5], [/event.*refund/i, 5], [/webhook drain/i, 1], [/ticket.*issue|issue.*ticket/i, 1],\n  [/ticket.*(release|hold)|release.*ticket/i, 2], [/payout/i, 15], [/reconcil/i, 30],\n];\nconst hit = INTERVALS.find(function (r) { return r[0].test(String(ev.workflow_name || '')); });\nconst interval = hit ? hit[1] : 1;\nconst minutes = Math.min(8, interval + 1);\nreturn [{ json: { recovery_wait_min: minutes, ack_wait_min: 10 - minutes } }];"
+        "jsCode": "// Auto-recovery is only attempted for jobs we can tell apart. Executions are listed per WORKFLOW, so a workflow with several\n// triggers (C1MpTNjrfLACMG3f payment crons, zkIe2zW72qp5fcli nudges) could look recovered because a sibling trigger succeeded.\n// Only single-trigger money workflows listed here are eligible: id -> run interval in minutes. Everything else escalates as before.\nconst RECOVERABLE = {\n  Dxv8wGBvzkkru5uq: 1, // [PROD] Ticket Issue Tick\n  vSBWJ110nBIQMasy: 2, // [PROD] Ticket Release Tick\n  F25zEWiPoIveARys: 2, // Vergeo5 - reservation sweeper\n};\nconst ev = $('Apply Dedupe Window').first().json;\nconst interval = Object.prototype.hasOwnProperty.call(RECOVERABLE, ev.workflow_id) ? RECOVERABLE[ev.workflow_id] : 0;\n// Window = one run interval + about 1 minute, capped at 8 so escalation stays at 10 minutes in total.\nconst minutes = interval > 0 ? Math.min(8, interval + 1) : 0;\nreturn [{ json: { eligible: interval > 0, recovery_wait_min: minutes, ack_wait_min: 10 - minutes } }];"
       },
       "position": [
         1950,
+        300
+      ]
+    },
+    {
+      "id": "eb6224e3-831e-5e10-bc6b-f597bdfee1b8",
+      "name": "Recoverable Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "aff018b6-e49d-5ef5-8770-537eb4a29216",
+              "leftValue": "={{ String($json.eligible) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "position": [
+        2080,
         300
       ]
     },
@@ -1152,34 +1183,41 @@
         "unit": "minutes"
       },
       "position": [
-        2080,
-        300
+        2210,
+        200
       ],
       "webhookId": "557fe119-08c1-5334-ad63-965cf2a0f4aa"
     },
     {
-      "id": "ebc659ce-df90-56e7-b649-7cdbe3d8fd99",
-      "name": "Find Later Successes",
-      "type": "n8n-nodes-base.n8n",
-      "typeVersion": 1,
+      "id": "d458f948-a2c6-5119-be8c-19c282a872fa",
+      "name": "Find Later Runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
       "parameters": {
-        "resource": "execution",
-        "operation": "getAll",
-        "returnAll": false,
-        "limit": 20,
-        "filters": {
-          "workflowId": {
-            "__rl": true,
-            "mode": "id",
-            "value": "={{ $('Apply Dedupe Window').item.json.workflow_id }}"
-          },
-          "status": "success"
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "method": "GET",
+        "url": "={{ ($env.N8N_PUBLIC_API_URL || 'http://localhost:5678') + '/api/v1/executions' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "workflowId",
+              "value": "={{ $('Apply Dedupe Window').first().json.workflow_id }}"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
         },
-        "requestOptions": {}
+        "options": {
+          "timeout": 15000
+        }
       },
       "position": [
-        2340,
-        300
+        2470,
+        200
       ],
       "credentials": {
         "n8nApi": {
@@ -1187,39 +1225,8 @@
           "name": "n8n API (ops recovery, read-only)"
         }
       },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "89a2c153-b040-57f5-8fbf-f6db70a7ddfb",
-      "name": "Find Later Errors",
-      "type": "n8n-nodes-base.n8n",
-      "typeVersion": 1,
-      "parameters": {
-        "resource": "execution",
-        "operation": "getAll",
-        "returnAll": false,
-        "limit": 20,
-        "filters": {
-          "workflowId": {
-            "__rl": true,
-            "mode": "id",
-            "value": "={{ $('Apply Dedupe Window').item.json.workflow_id }}"
-          },
-          "status": "error"
-        },
-        "requestOptions": {}
-      },
-      "position": [
-        2600,
-        300
-      ],
-      "credentials": {
-        "n8nApi": {
-          "id": "REPLACE_WITH_N8N_API_CREDENTIAL",
-          "name": "n8n API (ops recovery, read-only)"
-        }
-      },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
     },
     {
       "id": "da294130-b737-5452-a6fa-ca3c71aa2273",
@@ -1229,12 +1236,13 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// King 30 Nov 2026: a money job that fails once and whose very next run succeeds within ~2 minutes is auto-resolved.\n// Recovered only when (a) this is a real n8n job failure, (b) at least one run STARTED after the failure was detected\n// finished with status success, and (c) no run started after the failure finished in error. Anything else escalates as before.\nconst ev = $('Apply Dedupe Window').first().json;\nconst rows = function (name) { return $(name).all().map(function (i) { return i.json || {}; }).filter(function (r) { return r.id !== undefined && r.id !== null && r.id !== ''; }); };\nconst failedId = String(ev.execution_id || '');\nconst after = function (r) {\n  const t = Date.parse(r.startedAt || '');\n  return String(r.id) !== failedId && Number.isFinite(t) && t > Number(ev.occurred_ms);\n};\nconst okRuns = rows('Find Later Successes').filter(after);\nconst errRuns = rows('Find Later Errors').filter(after);\nconst eligible = ev.source === 'n8n_error_trigger' && ev.category === 'money_job_failure' && ev.workflow_id && ev.workflow_id !== 'unknown';\nlet recovered = false;\nlet reason = 'not_eligible';\nif (eligible) {\n  if (errRuns.length > 0) reason = 'later_run_failed';\n  else if (okRuns.length === 0) reason = 'no_successful_run_yet';\n  else { recovered = true; reason = 'next_run_succeeded'; }\n}\nreturn [{ json: { recovered: recovered, reason: reason, incident_id: ev.incident_id, recovered_at: new Date().toISOString(), later_success_runs: okRuns.length, later_failed_runs: errRuns.length } }];"
+        "jsCode": "// King 30 Nov 2026: a money job that fails once and whose next run succeeds shortly after is auto-resolved.\n// Fails toward escalating: ANY doubt (lookup error, ineligible job, a later run that is not success, no later run) returns recovered 'false'.\n// Lists every status (success, error, crashed, canceled, running, waiting, new), so an unfinished or crashed run blocks recovery.\ntry {\n  const ev = $('Apply Dedupe Window').first().json;\n  const RECOVERABLE = ['Dxv8wGBvzkkru5uq', 'vSBWJ110nBIQMasy', 'F25zEWiPoIveARys'];\n  const out = function (recovered, reason, extra) {\n    return [{ json: Object.assign({ recovered: recovered ? 'true' : 'false', reason: reason, incident_id: ev.incident_id, recovered_at: new Date().toISOString() }, extra || {}) }];\n  };\n  const eligible = ev.source === 'n8n_error_trigger' && ev.category === 'money_job_failure' && RECOVERABLE.indexOf(ev.workflow_id) !== -1;\n  if (!eligible) return out(false, 'not_eligible');\n  const items = $('Find Later Runs').all().map(function (i) { return i.json || {}; });\n  if (items.some(function (j) { return j.error !== undefined || j.message !== undefined && j.data === undefined && j.id === undefined; })) return out(false, 'lookup_failed');\n  const runs = [];\n  items.forEach(function (j) {\n    if (Array.isArray(j.data)) j.data.forEach(function (r) { runs.push(r); });\n    else if (j.id !== undefined && j.id !== null && j.id !== '') runs.push(j);\n  });\n  const failedId = String(ev.execution_id || '');\n  const later = runs.filter(function (r) {\n    const t = Date.parse(r.startedAt || '');\n    return String(r.id) !== failedId && Number.isFinite(t) && t > Number(ev.occurred_ms);\n  });\n  if (later.length === 0) return out(false, 'no_later_run_yet', { later_runs: 0 });\n  const bad = later.filter(function (r) { return r.status !== 'success'; });\n  if (bad.length > 0) return out(false, 'later_run_not_success', { later_runs: later.length, not_success: bad.length });\n  return out(true, 'next_run_succeeded', { later_runs: later.length });\n} catch (e) {\n  return [{ json: { recovered: 'false', reason: 'evaluation_error' } }];\n}"
       },
       "position": [
-        2860,
-        300
-      ]
+        2730,
+        200
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "id": "2f138158-f6a8-593a-857d-bd7f1f152d1a",
@@ -1251,21 +1259,20 @@
           "conditions": [
             {
               "id": "466fc672-810d-5f7f-afc2-240815eec09c",
-              "leftValue": "={{ $json.recovered }}",
+              "leftValue": "={{ String($json.recovered) }}",
               "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
+                "type": "string",
+                "operation": "equals"
               },
-              "rightValue": ""
+              "rightValue": "true"
             }
           ],
           "combinator": "and"
         }
       },
       "position": [
-        3120,
-        300
+        2990,
+        200
       ]
     },
     {
@@ -1288,7 +1295,7 @@
             {
               "keyName": "incident_id",
               "condition": "eq",
-              "keyValue": "={{ $('Apply Dedupe Window').item.json.incident_id }}"
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
             }
           ]
         },
@@ -1296,7 +1303,8 @@
           "mappingMode": "defineBelow",
           "value": {
             "recovered": true,
-            "recovered_at": "={{ $json.recovered_at }}"
+            "recovered_at": "={{ $json.recovered_at }}",
+            "last_seen_ms": 0
           },
           "schema": [
             {
@@ -1316,14 +1324,24 @@
               "display": true,
               "type": "string",
               "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen_ms",
+              "displayName": "last_seen_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
             }
           ]
         }
       },
       "position": [
-        3380,
-        200
-      ]
+        3250,
+        100
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "id": "b6996f3b-2918-5572-baac-40ff197f389b",
@@ -1334,7 +1352,7 @@
         "authentication": "genericCredentialType",
         "contentType": "json",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert RECOVERED] ' + $('Apply Dedupe Window').item.json.category + ' - ' + $('Apply Dedupe Window').item.json.incident_id, text: 'Recovered, no action needed. ' + $('Apply Dedupe Window').item.json.workflow_name + ' failed once and the next run succeeded within about 2 minutes. Incident ' + $('Apply Dedupe Window').item.json.incident_id + ' was auto-resolved and will not escalate.' }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert RECOVERED] ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: 'Recovered, no action needed. ' + $('Apply Dedupe Window').first().json.workflow_name + ' failed once and the next run succeeded shortly after. Incident ' + $('Apply Dedupe Window').first().json.incident_id + ' was auto-resolved and will not escalate.' }) }}",
         "method": "POST",
         "options": {
           "timeout": 20000
@@ -1344,8 +1362,8 @@
         "url": "https://api.resend.com/emails"
       },
       "position": [
-        3640,
-        200
+        3510,
+        100
       ],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -1360,11 +1378,11 @@
       "typeVersion": 1.1,
       "parameters": {
         "resume": "timeInterval",
-        "amount": "={{ $('Recovery Window').first().json.ack_wait_min }}",
+        "amount": "={{ 10 - Number($('Recovery Window').first().json.recovery_wait_min || 0) }}",
         "unit": "minutes"
       },
       "position": [
-        3380,
+        3250,
         420
       ],
       "webhookId": "d29cfa62-16a9-584f-b845-a92021981e75"
@@ -1699,7 +1717,25 @@
       "main": [
         [
           {
+            "node": "Recoverable Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recoverable Job?": {
+      "main": [
+        [
+          {
             "node": "Wait for Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10 min for Ack",
             "type": "main",
             "index": 0
           }
@@ -1710,25 +1746,14 @@
       "main": [
         [
           {
-            "node": "Find Later Successes",
+            "node": "Find Later Runs",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Find Later Successes": {
-      "main": [
-        [
-          {
-            "node": "Find Later Errors",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Find Later Errors": {
+    "Find Later Runs": {
       "main": [
         [
           {
@@ -1750,28 +1775,6 @@
         ]
       ]
     },
-    "Mark Recovered": {
-      "main": [
-        [
-          {
-            "node": "Email Recovered Note",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Wait Remaining Time for Ack": {
-      "main": [
-        [
-          {
-            "node": "Read Ack State",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Recovered?": {
       "main": [
         [
@@ -1784,6 +1787,35 @@
         [
           {
             "node": "Wait Remaining Time for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Recovered": {
+      "main": [
+        [
+          {
+            "node": "Email Recovered Note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Remaining Time for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Remaining Time for Ack": {
+      "main": [
+        [
+          {
+            "node": "Read Ack State",
             "type": "main",
             "index": 0
           }

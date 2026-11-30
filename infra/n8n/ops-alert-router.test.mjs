@@ -25,45 +25,51 @@ function runCode(name, byNode, input = []) {
 }
 
 const T0 = Date.parse('2026-11-30T10:17:00Z');
+const TICKET_ISSUE = 'Dxv8wGBvzkkru5uq';
+const SWEEPER = 'F25zEWiPoIveARys';
+const MULTI_TRIGGER = 'C1MpTNjrfLACMG3f'; // payment crons: drain 1m + reconcile 30m + sweeper 10m + daily report
 const money = (o = {}) => ({
-  source: 'n8n_error_trigger', category: 'money_job_failure', severity: 'P0', workflow_id: 'wfPayment12345', workflow_name: 'Payment sweeper',
-  node_name: 'Run sweeper', error_class: 'HTTP_503', execution_id: '900', incident_id: 'inc-test-000001', occurred_ms: T0, ...o,
+  source: 'n8n_error_trigger', category: 'money_job_failure', severity: 'P0', workflow_id: TICKET_ISSUE, workflow_name: 'Ticket Issue Tick',
+  node_name: 'Issue', error_class: 'HTTP_503', execution_id: '900', incident_id: 'inc-test-000001', occurred_ms: T0, ...o,
 });
-const run = (id, offsetS, extra = {}) => ({ id: String(id), startedAt: new Date(T0 + offsetS * 1000).toISOString(), ...extra });
-const evalRecovery = (ev, ok, err) =>
-  runCode('Evaluate Recovery', { 'Apply Dedupe Window': [ev], 'Find Later Successes': ok, 'Find Later Errors': err })[0].json;
+const run = (id, offsetS, status = 'success') => ({ id: String(id), status, startedAt: new Date(T0 + offsetS * 1000).toISOString() });
+// n8n public API returns one item shaped { data: [...] }.
+const evalRecovery = (ev, runs, extraItems = []) =>
+  runCode('Evaluate Recovery', { 'Apply Dedupe Window': [ev], 'Find Later Runs': [{ data: runs }, ...extraItems] })[0].json;
+const windowFor = (workflow_id) => runCode('Recovery Window', { 'Apply Dedupe Window': [{ workflow_id }] })[0].json;
 
 test('workflow ships inactive with the pinned shape', () => {
   assert.equal(wf.active, false);
   assert.equal(wf.settings.timezone, 'Africa/Lusaka');
 });
 
-test('P0 money failures branch into the recovery check; other P0 keep the 10 minute wait', () => {
+test('P0 money failures branch into the recovery check; unrecoverable jobs keep the 10 minute wait', () => {
   assert.deepEqual(next('P0?'), ['Money Job?']);
   assert.deepEqual(next('Money Job?', 0), ['Recovery Window']);
-  assert.deepEqual(next('Recovery Window'), ['Wait for Recovery']);
   assert.deepEqual(next('Money Job?', 1), ['Wait 10 min for Ack']);
+  assert.deepEqual(next('Recovery Window'), ['Recoverable Job?']);
+  assert.deepEqual(next('Recoverable Job?', 0), ['Wait for Recovery']);
+  assert.deepEqual(next('Recoverable Job?', 1), ['Wait 10 min for Ack']);
 });
 
-const windowFor = (name) => runCode('Recovery Window', { 'Apply Dedupe Window': [{ workflow_name: name }] })[0].json;
+test('only allowlisted single-trigger workflows are eligible; multi-trigger workflows never auto-resolve', () => {
+  assert.equal(windowFor(TICKET_ISSUE).eligible, true);
+  for (const id of [MULTI_TRIGGER, 'zkIe2zW72qp5fcli', '8uzCqny2vSt8U4M4', 'unknown', '']) assert.equal(windowFor(id).eligible, false, id);
+  // Evaluate Recovery re-checks the allowlist even if a success run exists
+  const r = evalRecovery(money({ workflow_id: MULTI_TRIGGER }), [run(901, 30)]);
+  assert.equal(r.recovered, 'false');
+  assert.equal(r.reason, 'not_eligible');
+});
 
-test('recovery window is one run interval plus 1 minute, and total time to escalation stays 10 minutes', () => {
-  assert.equal(node('Wait for Recovery').parameters.unit, 'minutes');
+test('window is one run interval plus 1 minute and total time to escalation stays 10 minutes', () => {
   assert.match(node('Wait for Recovery').parameters.amount, /recovery_wait_min/);
-  assert.equal(node('Wait Remaining Time for Ack').parameters.unit, 'minutes');
+  assert.equal(node('Wait for Recovery').parameters.unit, 'minutes');
+  assert.match(node('Wait Remaining Time for Ack').parameters.amount, /10 - /);
   assert.equal(node('Wait 10 min for Ack').parameters.amount, 10);
-  for (const [name, mins] of [['Webhook Drain Tick', 2], ['Ticket Issue Tick', 2], ['Payment Sweeper Tick', 6], ['Event Cancellation Refund Jobs Tick', 6], ['Mystery job', 2]]) {
-    const w = windowFor(name);
-    assert.equal(w.recovery_wait_min, mins, name);
-    assert.equal(w.recovery_wait_min + w.ack_wait_min, 10, name);
-  }
-});
-
-test('slow jobs are capped so escalation is never delayed past 10 minutes', () => {
-  for (const name of ['Vendor Payout Batch and Retry', 'Reconciliation Poller & Daily Report']) {
-    const w = windowFor(name);
-    assert.equal(w.recovery_wait_min, 8);
-    assert.equal(w.ack_wait_min, 2);
+  for (const [id, mins] of [[TICKET_ISSUE, 2], [SWEEPER, 3], ['vSBWJ110nBIQMasy', 3]]) {
+    const w = windowFor(id);
+    assert.equal(w.recovery_wait_min, mins, id);
+    assert.equal(w.recovery_wait_min + w.ack_wait_min, 10, id);
   }
 });
 
@@ -77,58 +83,74 @@ test('not recovered: falls through to the unchanged ack and escalation chain', (
 
 test('recovered: marks incident, sends recovered note, never reaches escalation', () => {
   assert.deepEqual(next('Recovered?', 0), ['Mark Recovered']);
-  assert.deepEqual(next('Mark Recovered'), ['Email Recovered Note']);
+  assert.deepEqual(next('Mark Recovered', 0), ['Email Recovered Note']);
   assert.deepEqual(next('Email Recovered Note'), []);
   const reachable = new Set();
-  const walk = (n) => { if (reachable.has(n)) return; reachable.add(n); Object.values(wf.connections[n]?.main ?? []).flat().forEach((c) => walk(c.node)); };
-  walk('Mark Recovered');
+  const walk = (n, out = null) => {
+    if (reachable.has(n)) return;
+    reachable.add(n);
+    (out === null ? Object.values(wf.connections[n]?.main ?? []).flat() : (wf.connections[n]?.main?.[out] ?? [])).forEach((c) => walk(c.node));
+  };
+  walk('Mark Recovered', 0);
   assert.ok(!reachable.has('Mark Escalated') && !reachable.has('Escalate Email to Backup'));
+});
+
+test('failure of the recovery bookkeeping fails toward escalating', () => {
+  assert.equal(node('Mark Recovered').onError, 'continueErrorOutput');
+  assert.deepEqual(next('Mark Recovered', 1), ['Wait Remaining Time for Ack']);
+  assert.equal(node('Find Later Runs').onError, 'continueRegularOutput');
+  assert.equal(node('Evaluate Recovery').onError, 'continueRegularOutput');
+  assert.match(node('Recovered?').parameters.conditions.conditions[0].leftValue, /String\(/);
 });
 
 test('the first failure still emails immediately, before any recovery wait', () => {
   assert.deepEqual(next('Held or Muted?', 1).sort(), ['Email Both Operators', 'P0?']);
 });
 
-test('recovered when the next run succeeds and nothing failed after', () => {
-  const r = evalRecovery(money(), [run(901, 60)], []);
-  assert.equal(r.recovered, true);
+test('recovered when the next run succeeds and nothing else ran badly', () => {
+  const r = evalRecovery(money(), [run(901, 60), run(902, 120)]);
+  assert.equal(r.recovered, 'true');
   assert.equal(r.reason, 'next_run_succeeded');
 });
 
-test('not recovered when no run has succeeded yet', () => {
-  const r = evalRecovery(money(), [], []);
-  assert.equal(r.recovered, false);
-  assert.equal(r.reason, 'no_successful_run_yet');
+test('not recovered when no later run exists', () => {
+  assert.equal(evalRecovery(money(), []).reason, 'no_later_run_yet');
+  assert.equal(evalRecovery(money(), []).recovered, 'false');
 });
 
-test('not recovered when a later run failed, even if another succeeded', () => {
-  const r = evalRecovery(money(), [run(902, 90)], [run(901, 30)]);
-  assert.equal(r.recovered, false);
-  assert.equal(r.reason, 'later_run_failed');
+test('any later run that is not success blocks recovery: error, crashed, running, waiting, canceled, new', () => {
+  for (const status of ['error', 'crashed', 'running', 'waiting', 'canceled', 'new']) {
+    const r = evalRecovery(money(), [run(901, 30), run(902, 60, status)]);
+    assert.equal(r.recovered, 'false', status);
+    assert.equal(r.reason, 'later_run_not_success', status);
+  }
 });
 
-test('runs that started before the failure, or the failed run itself, do not count', () => {
-  const r = evalRecovery(money(), [run(899, -120), run(900, 5), { id: '903', startedAt: 'garbage' }], []);
-  assert.equal(r.recovered, false);
+test('runs that started before the failure, the failed run itself, and bad dates do not count', () => {
+  const r = evalRecovery(money(), [run(899, -120), run(900, 5), { id: '903', status: 'success', startedAt: 'garbage' }]);
+  assert.equal(r.recovered, 'false');
+});
+
+test('a lookup error or malformed result escalates instead of throwing', () => {
+  assert.equal(runCode('Evaluate Recovery', { 'Apply Dedupe Window': [money()], 'Find Later Runs': [{ error: 'ECONNREFUSED' }] })[0].json.reason, 'lookup_failed');
+  assert.equal(runCode('Evaluate Recovery', { 'Apply Dedupe Window': [money()], 'Find Later Runs': [{ message: 'unauthorized' }] })[0].json.recovered, 'false');
+  // lookup node missing entirely: the try/catch still returns recovered false
+  const r = runCode('Evaluate Recovery', { 'Apply Dedupe Window': [money()] })[0].json;
+  assert.equal(r.recovered, 'false');
 });
 
 test('only n8n money job failures can auto-resolve', () => {
-  for (const ev of [money({ category: 'job_failure' }), money({ source: 'ops_event_webhook' }), money({ workflow_id: 'unknown' }), money({ workflow_id: '' })]) {
-    const r = evalRecovery(ev, [run(901, 60)], []);
-    assert.equal(r.recovered, false);
-    assert.equal(r.reason, 'not_eligible');
+  for (const ev of [money({ category: 'job_failure' }), money({ source: 'ops_event_webhook' })]) {
+    assert.equal(evalRecovery(ev, [run(901, 60)]).recovered, 'false');
   }
 });
 
-test('recovery lookups are read-only executions queries scoped to the failed workflow', () => {
-  for (const name of ['Find Later Successes', 'Find Later Errors']) {
-    const p = node(name).parameters;
-    assert.equal(node(name).type, 'n8n-nodes-base.n8n');
-    assert.equal(p.operation, 'getAll');
-    assert.match(p.filters.workflowId.value, /workflow_id/);
-  }
-  assert.equal(node('Find Later Successes').parameters.filters.status, 'success');
-  assert.equal(node('Find Later Errors').parameters.filters.status, 'error');
+test('recovery lookup is a read-only executions query scoped to the failed workflow', () => {
+  const n = node('Find Later Runs');
+  assert.equal(n.parameters.method, 'GET');
+  assert.match(n.parameters.url, /\/api\/v1\/executions/);
+  assert.ok(n.parameters.queryParameters.parameters.some((q) => q.name === 'workflowId' && /workflow_id/.test(q.value)));
+  assert.ok(!n.parameters.queryParameters.parameters.some((q) => q.name === 'status'), 'must not filter by status');
 });
 
 // Guard: the existing alerting rules are untouched.
@@ -157,4 +179,18 @@ test('background ticks still wait for the second transient failure', () => {
 test('escalation email and ack-link flow are still present', () => {
   assert.match(node('Escalate Email to Backup').parameters.jsonBody, /ESCALATED, no ack in 10 min/);
   assert.equal(node('Wait 10 min for Ack').parameters.amount, 10);
+});
+
+test('fail, recover, fail again within 30 minutes alerts again (recovered row is ignored by dedupe)', () => {
+  const ev = base({ workflow_id: TICKET_ISSUE, node_name: 'Issue', error_class: 'HTTP_500', category: 'money_job_failure', fingerprint: 'fp1', occurred_ms: T0 + 5 * 60000 });
+  const recoveredRow = { id: 7, fingerprint: 'fp1', held: 'false', recovered: 'true', last_seen_ms: 0, incident_id: 'inc-old', occurrences: 1 };
+  const again = dedupe(ev, [recoveredRow]);
+  assert.equal(again.is_new, true);
+  assert.equal(again.hold, false);
+  // control: the same row without the recovered flag is a duplicate and would be suppressed
+  const dup = dedupe(ev, [{ ...recoveredRow, recovered: undefined, last_seen_ms: T0 }]);
+  assert.equal(dup.is_new, false);
+  // and the recovery step zeroes last_seen_ms
+  assert.equal(node('Mark Recovered').parameters.columns.value.last_seen_ms, 0);
+  assert.equal(node('Mark Recovered').parameters.columns.value.recovered, true);
 });
