@@ -672,14 +672,6 @@ CUSTOMER_ROLES = frozenset({"customer"})
 
 
 class TestReturnsPreviewHttp:
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "BUG #1095: GET /returns/preview?lane=1 returns 422 for every valid request: "
-            "`lane: Literal[1, 2]` as a query param is never coerced from the string '1' "
-            "(pydantic literal_error), so the customer return form cannot load a preview"
-        ),
-    )
     def test_owner_lane1_preview_over_http_returns_200(self, returns_world: FakeSupabase) -> None:
         client = _make_client(returns_world, user_id=CUSTOMER_A, roles=CUSTOMER_ROLES)
         response = _preview(client)
@@ -768,14 +760,6 @@ class TestReturnsPreviewHandler:
         assert data.lane2_reason == "owner_mismatch"
         assert data.fee_breakdown == {}
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "BUG #1095 (IDOR info leak): lane=2 preview for ANOTHER customer's order item "
-            "returns 200 with the victim's order_id and within_window; must be 403/404 or "
-            "an empty order_id"
-        ),
-    )
     def test_lane2_other_customer_does_not_learn_order_id(
         self, returns_world: FakeSupabase
     ) -> None:
