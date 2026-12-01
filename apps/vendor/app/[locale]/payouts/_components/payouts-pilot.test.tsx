@@ -35,7 +35,7 @@ describe("isVendorPayoutsEnabled", () => {
 });
 
 describe("PayoutsView in the pilot", () => {
-  it("explains payouts are off, shows no balances or buttons, and calls no API", () => {
+  it("explains payouts are off, shows no balances, links only to the payout-number form, and calls no API", () => {
     render(
       <NextIntlClientProvider locale="en" messages={{ vendor: vendorMessages }}>
         <PayoutsView locale="en" payoutsEnabled={false} />
@@ -47,7 +47,11 @@ describe("PayoutsView in the pilot", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/K\d/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/en/payouts/method");
+    expect(screen.queryByText(/WhatsApp/)).not.toBeInTheDocument();
+    expect(screen.getByText(/by email and in the app/)).toBeInTheDocument();
     expect(getBalances).not.toHaveBeenCalled();
   });
 });
