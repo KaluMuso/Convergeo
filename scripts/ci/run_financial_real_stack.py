@@ -173,7 +173,7 @@ FORWARD = [
     "20261129200000_pilot_services_events_flags.sql",
     # Reauth + API rate-limit scopes registered in the manifest (additive, documented down).
     "20261201130000_register_missing_rate_scopes.sql",
-    # QA1-005: pilot unverified contact phone on checkout_groups + flag, default OFF (additive, documented down).
+    # QA1-005: pilot contact phone on checkout_groups + flag, OFF (additive, documented down).
     "20261201150000_checkout_contact_phone.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"

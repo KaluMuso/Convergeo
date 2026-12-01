@@ -202,7 +202,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261129200000",
     # Reauth + API rate-limit scopes registered in the manifest (additive, documented down).
     "20261201130000",
-    # QA1-005: pilot unverified contact phone on checkout_groups + flag, default OFF (additive, documented down).
+    # QA1-005: pilot contact phone on checkout_groups + flag, OFF (additive, documented down).
     "20261201150000",
 ]
 
