@@ -42,6 +42,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(searchQuery),
 }));
 
+vi.mock("../../../../../lib/customer-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../../../lib/customer-session")>();
+  return {
+    ...actual,
+    initializeCustomerSession: vi.fn(() => Promise.resolve()),
+  };
+});
+
 vi.mock("./mini-cart-drawer", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./mini-cart-drawer")>();
   return {

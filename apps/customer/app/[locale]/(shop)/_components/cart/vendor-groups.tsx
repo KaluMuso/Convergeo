@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
@@ -24,6 +25,7 @@ import {
   CartEmptyTrustList,
   CartProvider,
   getCartItemCount,
+  markIdentityBarrier,
   removeCartTicketLine,
   useCartActions,
   useCartStore,
@@ -720,6 +722,15 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
 }
 
 export function CartPageView({ locale, labels }: CartPageViewProps) {
+  // Match CartHost: reconcile identity before the first refresh so we do not
+  // paint from a fast guest read and then stall until the lazy mini-cart chunk
+  // enables the identity barrier (staging showed ~8s on /cart).
+  markIdentityBarrier();
+
+  useEffect(() => {
+    void initializeCustomerSession().catch(() => undefined);
+  }, []);
+
   return (
     <CartProvider>
       {/*
