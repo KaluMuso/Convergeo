@@ -266,7 +266,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body": (
                 "<p>We prepared a landed-cost estimate for <strong>{import_title}</strong>: "
                 "about <strong>K{import_total}</strong> in total.</p>"
-                "<p>This is an estimate, not an offer. Open Source in the Convergeo "
+                "<p>This is an estimate, not an offer. Open Source in the Vergeo5 "
                 "vendor app to see the full breakdown.</p>"
             ),
         },

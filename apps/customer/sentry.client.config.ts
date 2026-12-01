@@ -6,7 +6,7 @@
  * (CLAUDE.md #7: ≤150 KB gz). Scrubbing lives in `@vergeo/observability`.
  */
 import type * as SentryType from "@sentry/nextjs";
-import { resolveEnvironment, resolveReleaseSha, scrub } from "@vergeo/observability";
+import { resolveEnvironment, resolveReleaseSha, scrubOrDrop } from "@vergeo/observability";
 
 /**
  * Initialise the browser SDK with the dynamically-imported Sentry module. Called by
@@ -36,8 +36,9 @@ export function initClientSentry(Sentry: typeof SentryType): void {
         ...(release ? { release_sha: release } : {}),
       },
     },
-    beforeSend: (event) => scrub(event) as typeof event,
-    beforeBreadcrumb: (crumb) => scrub(crumb) as typeof crumb,
+    beforeSend: (event) => scrubOrDrop(event),
+    beforeSendTransaction: (event) => scrubOrDrop(event),
+    beforeBreadcrumb: (crumb) => scrubOrDrop(crumb),
   });
 }
 
