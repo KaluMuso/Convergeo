@@ -5,7 +5,7 @@ import { classifyRecipientStatus, sendAtSms } from "./at_client.ts";
 import { handleSendSmsOtp } from "./index.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
-import { verifySendSmsHook } from "./hook.ts";
+import { otpRecipient, verifySendSmsHook } from "./hook.ts";
 
 const HOOK_SECRET = "v1,whsec_dGhpcyBpcyBhIHZlcnlnZW81IHRlc3Qgc2VjcmV0IQ==";
 const BASE64_SECRET = "dGhpcyBpcyBhIHZlcnlnZW81IHRlc3Qgc2VjcmV0IQ==";
@@ -779,4 +779,33 @@ Deno.test("non-POST hooks cannot read or send an OTP", async () => {
   );
   assertEquals(response.status, 405);
   assertEquals(calls, 0);
+});
+
+Deno.test(
+  "otpRecipient sends a phone-change code to the pending new number when phone is empty",
+  () => {
+    assertEquals(otpRecipient({ phone: "", new_phone: "260971000002" }), "260971000002");
+    assertEquals(otpRecipient({ phone: null, new_phone: "260971000002" }), "260971000002");
+  },
+);
+
+Deno.test(
+  "otpRecipient sends to the pending new number when both phone and new_phone are set",
+  () => {
+    // Account already owns A and asks to switch to B: the code must go to B, never A,
+    // so owning A can't be used to confirm a number the user does not hold.
+    assertEquals(
+      otpRecipient({ phone: "260971000001", new_phone: "260971000002" }),
+      "260971000002",
+    );
+  },
+);
+
+Deno.test("otpRecipient uses phone for a normal phone sign-in", () => {
+  assertEquals(otpRecipient({ phone: "+260971000001" }), "+260971000001");
+  assertEquals(otpRecipient({ phone: "+260971000001", new_phone: "" }), "+260971000001");
+});
+
+Deno.test("otpRecipient rejects a payload with no phone", () => {
+  assertThrows(() => otpRecipient({ phone: "", new_phone: null }), Error);
 });

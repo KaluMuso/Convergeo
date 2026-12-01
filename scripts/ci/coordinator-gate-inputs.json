@@ -670,7 +670,7 @@
     "services/api/tests/rls/test_review_reply_guard.py": "ce37dc42cb7b037a79cdf39afe6738c36ae3ed8f5b906d0a36104a5bb5503cad",
     "services/api/tests/test_cart.py": "5bdab414ca935c672565027e99dfc150b9389c657cef9246ee276438ebd4c66f",
     "services/api/tests/test_cart_merge_price_consent.py": "7659159287cd731f4ab64fdfafd06b121d89398ef96966aa00b24cbbe9cec7ca",
-    "services/api/tests/test_checkout.py": "b5b3b6eda27e40ddb3f862169963326fc367a9923966f27796054cc7f776e1de",
+    "services/api/tests/test_checkout.py": "3ba8196f8375cf97be31a75b4242bb48f27175c8ec4a0871348d845420dc9d07",
     "services/api/tests/test_csv_import.py": "ebeaa13b3102ede13a001b78941d7d8b4afc1cd1946c51d78a1ca569b1d80ae3",
     "services/api/tests/test_db_adapter.py": "33a45e139093aaafaf2f81668a4c47e14cf17460ea659d8c89ba45fbb04bad75",
     "services/api/tests/test_event_release.py": "1a6be3d57e3a2c661486ada789fb74ae7bbe77c958350fee46e166abd8146b90",
