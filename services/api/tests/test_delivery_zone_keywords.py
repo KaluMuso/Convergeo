@@ -67,13 +67,50 @@ def test_keywords_match_whole_words_only(landmark: str) -> None:
     assert _zone(landmark) is None
 
 
-def test_longest_phrase_wins_over_lusaka_and_shorter_area() -> None:
+def test_same_band_names_and_lusaka_suffix_agree() -> None:
     assert _zone("Matero, Lusaka") == "lusaka_b"
     assert _zone("Kafue Road near Chilanga") == "lusaka_c"
 
 
 def test_explicit_band_words_beat_area_names() -> None:
     assert _zone("Band B, Kabulonga") == "lusaka_b"
+
+
+@pytest.mark.parametrize(
+    ("landmark", "expected"),
+    [
+        # Equal-length names in different bands: same answer whichever is typed first.
+        ("Kabwata, Kamwala", "lusaka_b"),
+        ("Kamwala, Kabwata", "lusaka_b"),
+        ("Arcades near Chalala", "lusaka_c"),
+        ("Chalala near Arcades", "lusaka_c"),
+        # Unequal-length names in different bands: farthest band, never the longer phrase.
+        ("Kabulonga road near Matero", "lusaka_b"),
+        ("Matero road near Kabulonga", "lusaka_b"),
+        ("Matero, near Cairo Road", "lusaka_b"),
+        ("Cairo Road, near Matero", "lusaka_b"),
+        # Same band names agree.
+        ("Woodlands, Kabulonga", "lusaka_a"),
+        ("Kabulonga, Woodlands", "lusaka_a"),
+        # Generic band words never beat a real area name.
+        ("Chalala, near Central Hospital", "lusaka_c"),
+        ("Central Hospital, Chalala", "lusaka_c"),
+        ("Matero outer road", "lusaka_b"),
+        # ...but still work alone.
+        ("central", "lusaka_a"),
+        ("Outer ring road", "lusaka_c"),
+        # Conflicting explicit bands: farthest wins, either order.
+        ("Band A or Band C", "lusaka_c"),
+        ("Band C or Band A", "lusaka_c"),
+    ],
+)
+def test_result_does_not_depend_on_word_order(landmark: str, expected: str) -> None:
+    assert _zone(landmark) == expected
+
+
+@pytest.mark.parametrize("landmark", ["", "   ", None, "behind the blue gate"])
+def test_empty_or_unknown_landmark_is_unmatched(landmark: str | None) -> None:
+    assert _zone(landmark) is None
 
 
 def test_gps_wins_over_keywords() -> None:

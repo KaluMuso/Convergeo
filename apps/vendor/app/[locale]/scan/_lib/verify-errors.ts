@@ -4,6 +4,7 @@ export type VerifyErrorKind =
   | "invalid_pin"
   | "already_claimed"
   | "stale_token"
+  | "pin_locked"
   | "forbidden"
   | "generic";
 
@@ -13,6 +14,9 @@ export function classifyVerifyError(code: string, source: "qr" | "pin"): VerifyE
   }
   if (code === "pickup_invalid_pin") {
     return "invalid_pin";
+  }
+  if (code === "pickup_pin_locked") {
+    return "pin_locked";
   }
   if (code === "pickup_already_claimed") {
     return "already_claimed";
@@ -45,6 +49,8 @@ export function verifyErrorMessageKey(kind: VerifyErrorKind): string {
       return "scan.errors.invalidPin";
     case "already_claimed":
       return "scan.errors.alreadyClaimed";
+    case "pin_locked":
+      return "scan.errors.pinLocked";
     case "stale_token":
       return "scan.errors.staleToken";
     case "forbidden":

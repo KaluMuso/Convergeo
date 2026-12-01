@@ -24,6 +24,7 @@ from app.services.orders.state import (
     transition_order,
 )
 from app.services.pickup import issue_pickup_tokens
+from app.services.pickup.notify import PIN_PLACEHOLDER_DETAILS, PIN_REF_KEY, build_pin_ref
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
@@ -192,7 +193,6 @@ def _enqueue_gift_pickup_pin(
     *,
     order_id: str,
     gift: dict[str, Any],
-    pin: str,
     version: int,
 ) -> None:
     from app.services.notifications.dedupe import enqueue_outbox_row
@@ -208,7 +208,8 @@ def _enqueue_gift_pickup_pin(
             "to": gift["recipient_phone"],
             "phone": gift["recipient_phone"],
             "shop_name": gift["shop_name"],
-            "pickup_pin": pin,
+            # Reference only; the dispatcher derives the PIN at send time.
+            PIN_REF_KEY: build_pin_ref(order_id=order_id, version=version),
         },
     )
 
@@ -682,7 +683,6 @@ def ready_for_pickup_vendor_order(
                     service_client,
                     order_id=order_id,
                     gift=gift,
-                    pin=issue_result.pin,
                     version=issue_result.token_version,
                 )
                 emit_order_lifecycle(
@@ -696,14 +696,15 @@ def ready_for_pickup_vendor_order(
                     service_client.client,
                     event="order_ready_pickup",
                     order_row=order_row,
-                    # `pickup_details` is the template's dynamic slot ({{2}} — "pickup
-                    # details / QR link"); it MUST be present or the WhatsApp render
-                    # raises. Carry the single-use PIN so the customer receives it;
-                    # pin/qr also kept for the in-app (M09-P05) + email paths.
+                    # `pickup_details` is the template's dynamic slot ({{2}}); it MUST be
+                    # present or the WhatsApp render raises. The PIN itself is never put
+                    # in the outbox: only a reference, resolved by the dispatcher at send
+                    # time. The QR token is never sent (customer order page only).
                     extra={
-                        "pickup_details": f"PIN {issue_result.pin}",
-                        "pickup_pin": issue_result.pin,
-                        "pickup_qr_token": issue_result.qr_token,
+                        "pickup_details": PIN_PLACEHOLDER_DETAILS,
+                        PIN_REF_KEY: build_pin_ref(
+                            order_id=order_id, version=issue_result.token_version
+                        ),
                     },
                 )
         except Exception:
