@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
 
 type BrandLogoProps = {
   appName: string;
@@ -11,60 +10,36 @@ type BrandLogoProps = {
 };
 
 /**
- * Founder artwork wordmark (`public/brand/`): high-contrast serif CONVERGEO
- * with the glass pinwheel as the "O". The supplied files are opaque (black on
- * white / white on black), so a blend mode drops the solid ground onto any
- * surface: `multiply` erases white on light themes, `screen` erases black on
- * dark. next/image serves a resized WebP, so the header pays a few KB.
+ * Public brand lockup: the glass pinwheel mark (`public/brand/`) followed by the
+ * app name as live text, so the wordmark always reads "Vergeo5" (the public
+ * brand; Convergeo is only the company name) and follows light/dark themes
+ * without blend-mode tricks. The app name comes from i18n (`common.app.name`).
  */
 export function BrandLogo({ appName, compact = false, className }: BrandLogoProps) {
-  const [themeReady, setThemeReady] = useState(false);
-  useEffect(() => {
-    setThemeReady(true);
-  }, []);
-
-  // Artwork ratio ≈ 5.85:1 (1024×175).
-  const height = compact ? 22 : 26;
-  const width = Math.round(height * 5.85);
-  const imgClass = "h-auto w-auto max-w-[9.5rem] sm:max-w-[10.5rem]";
+  const markSize = compact ? 24 : 28;
 
   return (
     <span
-      className={["inline-flex items-center", className].filter(Boolean).join(" ")}
+      className={["inline-flex items-center gap-2", className].filter(Boolean).join(" ")}
       data-testid="brand-logo"
     >
-      {!themeReady ? (
-        <Image
-          src="/brand/convergeo-wordmark-on-light.webp"
-          alt={appName}
-          width={width}
-          height={height}
-          priority
-          className={imgClass}
-          style={{ height }}
-        />
-      ) : (
-        <>
-          <Image
-            src="/brand/convergeo-wordmark-on-light.webp"
-            alt={appName}
-            width={width}
-            height={height}
-            priority
-            className={`${imgClass} mix-blend-multiply dark:hidden`}
-            style={{ height }}
-          />
-          <Image
-            src="/brand/convergeo-wordmark-on-dark.webp"
-            alt={appName}
-            width={width}
-            height={height}
-            loading="lazy"
-            className={`${imgClass} hidden mix-blend-screen dark:block`}
-            style={{ height }}
-          />
-        </>
-      )}
+      <Image
+        src="/brand/convergeo-mark.webp"
+        alt=""
+        width={markSize}
+        height={markSize}
+        priority
+        aria-hidden
+        className="shrink-0 object-contain"
+        style={{ height: markSize, width: markSize }}
+      />
+      <span
+        className={`font-display font-bold leading-none tracking-tight text-current ${
+          compact ? "text-xl" : "text-2xl"
+        }`}
+      >
+        {appName}
+      </span>
     </span>
   );
 }
