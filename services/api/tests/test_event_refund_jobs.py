@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -229,9 +230,35 @@ class FakeTable:
         return FakeQuery(self, []).select(columns)
 
 
+class FakeAuthAdmin:
+    """auth.admin.get_user_by_id stand-in: confirmed phone by default."""
+
+    def __init__(self, phone: str | None, confirmed: bool, error: Exception | None) -> None:
+        self._phone = phone
+        self._confirmed = confirmed
+        self._error = error
+
+    def get_user_by_id(self, _user_id: str) -> Any:
+        if self._error is not None:
+            raise self._error
+        user = SimpleNamespace(
+            phone=self._phone,
+            phone_confirmed_at="2026-12-01T00:00:00Z" if self._confirmed else None,
+        )
+        return SimpleNamespace(user=user)
+
+
 class FakeClient:
-    def __init__(self, tables: dict[str, list[dict[str, Any]]]) -> None:
+    def __init__(
+        self,
+        tables: dict[str, list[dict[str, Any]]],
+        *,
+        auth_phone: str | None = "260971234567",
+        auth_confirmed: bool = True,
+        auth_error: Exception | None = None,
+    ) -> None:
         self.tables = {name: FakeTable(rows) for name, rows in tables.items()}
+        self.auth = SimpleNamespace(admin=FakeAuthAdmin(auth_phone, auth_confirmed, auth_error))
 
     def table(self, name: str) -> FakeTable:
         return self.tables.setdefault(name, FakeTable([]))
@@ -292,6 +319,43 @@ def test_load_customer_refund_destination_resolves_phone_and_rail() -> None:
         customer_id=CUSTOMER_ID,
     )
     assert destination == ("+260971234567", "airtel")
+
+
+def _destination_tables() -> dict[str, list[dict[str, Any]]]:
+    return {
+        "profiles": [{"id": CUSTOMER_ID, "phone": "+260971234567"}],
+        "orders": [{"id": ORDER_ID, "checkout_group_id": GROUP_ID}],
+        "payments": [{"checkout_group_id": GROUP_ID, "status": "success", "rail": "mtn"}],
+    }
+
+
+@pytest.mark.parametrize(
+    "client_kwargs",
+    [
+        {"auth_phone": None, "auth_confirmed": False},  # email-only account
+        {"auth_phone": "260971234567", "auth_confirmed": False},  # pending, never verified
+        {"auth_phone": "260972000000", "auth_confirmed": True},  # profile differs from verified
+        {"auth_error": RuntimeError("gotrue down")},  # fail closed
+    ],
+)
+def test_refund_destination_requires_auth_confirmed_matching_phone(
+    client_kwargs: dict[str, Any],
+) -> None:
+    service = FakeService(FakeClient(_destination_tables(), **client_kwargs))
+    assert (
+        load_customer_refund_destination(service, order_id=ORDER_ID, customer_id=CUSTOMER_ID)
+        is None
+    )
+
+
+def test_refund_destination_accepts_equivalent_phone_formats() -> None:
+    tables = _destination_tables()
+    tables["profiles"] = [{"id": CUSTOMER_ID, "phone": "0971234567"}]
+    service = FakeService(FakeClient(tables, auth_phone="260971234567"))
+    destination = load_customer_refund_destination(
+        service, order_id=ORDER_ID, customer_id=CUSTOMER_ID
+    )
+    assert destination == ("0971234567", "mtn")
 
 
 def test_process_job_needs_destination_when_profile_missing(

@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
 from app.errors import AppError
+from app.services.identity import lookup_confirmed_phone
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.payouts.gate import REFUND_UNAVAILABLE_PAYOUTS_DISABLED, payouts_enabled
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
@@ -250,13 +251,30 @@ def organiser_cancel_refund_amount_ngwee(order_id: str) -> int:
     return max(0, total - partial_refund_jobs_amount_ngwee(order_id))
 
 
+def _phone_digits(value: str) -> str:
+    """Digits only, with a leading local 0 or a bare 9-digit number read as +260."""
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if len(digits) == 10 and digits.startswith("0"):
+        return "260" + digits[1:]
+    if len(digits) == 9:
+        return "260" + digits
+    return digits
+
+
 def load_customer_refund_destination(
     service_client: ServiceRoleClient,
     *,
     order_id: str,
     customer_id: str,
 ) -> tuple[str, CustomerRail] | None:
-    """Resolve MoMo destination from profile phone + successful payment rail."""
+    """Resolve MoMo destination from the verified phone + successful payment rail.
+
+    A refund pays out real money, so the number must be one the customer proved
+    they hold by SMS code: ``auth.users.phone`` with ``phone_confirmed_at`` set.
+    ``profiles.phone`` alone is not trusted (an account owner could write it
+    directly), so the destination is only returned when it matches the confirmed
+    number. Otherwise the job parks as ``needs_destination`` for support.
+    """
     profile = (
         service_client.client.table("profiles")
         .select("phone")
@@ -267,6 +285,9 @@ def load_customer_refund_destination(
     profile_row = getattr(profile, "data", None)
     phone = profile_row.get("phone") if isinstance(profile_row, dict) else None
     if not isinstance(phone, str) or len(phone.strip()) < 8:
+        return None
+    confirmed = lookup_confirmed_phone(service_client, user_id=customer_id)
+    if confirmed is None or _phone_digits(confirmed) != _phone_digits(phone):
         return None
 
     order = (
