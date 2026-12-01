@@ -26,6 +26,7 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     resolve_fallback_channel,
 )
+from app.services.pickup.notify import PinResolveTransientError, resolve_pickup_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -507,12 +508,41 @@ class NotificationDispatcher:
 
         await self._apply_channel_pace(channel, now=now)
 
+        # Pickup PINs are never stored in the outbox: the row carries a reference and
+        # the PIN is derived here, in memory only. `payload_dict` (reference form) is
+        # what every persisting path below (fallback rows, suppression) keeps using.
+        try:
+            send_payload = resolve_pickup_secrets(self.client, payload_dict)
+        except PinResolveTransientError:
+            # Temporary DB/network error: keep the row pending and retry with backoff
+            # (terminal `failed` once attempts are exhausted), never silently drop it.
+            attempts = int(fresh.get("attempts", 0)) + 1
+            if attempts >= self._max_attempts:
+                self.mark_failed(row_id, attempts=attempts)
+                return "failed"
+            self.schedule_retry(
+                row_id,
+                attempts=attempts,
+                next_retry_at=now
+                + timedelta(
+                    seconds=compute_backoff_seconds(
+                        attempts, base_seconds=self._backoff_base_seconds
+                    )
+                ),
+            )
+            return "retried"
+        if send_payload is None:
+            # Token re-issued, order no longer ready, or unresolvable: sending a stale
+            # or missing PIN would mislead the customer. Close the row without sending.
+            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=payload_dict)
+            return "skipped"
+
         message = OutboxMessage(
             id=row_id,
             dedupe_key=str(fresh.get("dedupe_key", "")),
             channel=channel,
             template=fresh.get("template") if isinstance(fresh.get("template"), str) else None,
-            payload=payload_dict,
+            payload=send_payload,
         )
 
         result = await adapter.send(message)

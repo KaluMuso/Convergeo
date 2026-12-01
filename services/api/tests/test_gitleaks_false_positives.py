@@ -15,7 +15,7 @@ CASES = (
         1,
         40,
     ),
-    ("Coordinator source inventory", "scripts/ci/coordinator-gate-inputs.json", 26, 64),
+    ("Coordinator source inventory", "scripts/ci/coordinator-gate-inputs.json", 28, 64),
     ("Published staging API image tag", ".github/workflows/api-image.yml", 1, 40),
 )
 

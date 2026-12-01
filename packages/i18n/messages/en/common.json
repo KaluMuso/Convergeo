@@ -9,7 +9,9 @@
   },
   "common": {
     "loading": "Loading…",
-    "retry": "Try again"
+    "retry": "Try again",
+    "servicesComingSoon": "Services are coming soon. Booking opens when the service team is ready.",
+    "eventsComingSoon": "Events are coming soon. Ticket sales open when the event team is ready."
   },
   "errorPage": {
     "code": "500",

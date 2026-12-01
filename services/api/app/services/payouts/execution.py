@@ -381,7 +381,14 @@ async def execute_vendor_payout(
             amount_ngwee=payout_amount,
             rail=profile.rail,
             lenco_reference=lenco_reference,
-            resolve_snapshot=resolve_result.snapshot,
+            # Held before any Lenco call: record that nothing was ever sent so a
+            # cleared hold dispatches once instead of being looked up as a
+            # possibly-sent transfer and parked as not_found_after_dispatch.
+            resolve_snapshot={
+                **resolve_result.snapshot,
+                "retry_attempts": 0,
+                "dispatch": {"state": "never_sent"},
+            },
             status="pending",
         )
         notify_payout_held(

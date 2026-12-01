@@ -241,6 +241,8 @@ def test_storefront_config_returns_platform_config_values(
         "coupons_enabled": False,
         "gift_orders_enabled": False,
         "birthday_greetings_enabled": False,
+        "services_live": False,
+        "events_live": False,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
 
@@ -272,4 +274,6 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "coupons_enabled": False,
         "gift_orders_enabled": False,
         "birthday_greetings_enabled": False,
+        "services_live": False,
+        "events_live": False,
     }
