@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Generator
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -34,8 +35,15 @@ def _mock_service(
     delivery_fee: int,
     total: int,
     cod_cap: int = COD_CAP,
+    phone_confirmed: bool = True,
 ) -> MagicMock:
     service = MagicMock()
+    service.client.auth.admin.get_user_by_id.return_value = SimpleNamespace(
+        user=SimpleNamespace(
+            phone="260971234567" if phone_confirmed else "",
+            phone_confirmed_at="2026-01-01T00:00:00Z" if phone_confirmed else None,
+        )
+    )
 
     def table_side_effect(name: str) -> MagicMock:
         table = MagicMock()
@@ -149,6 +157,58 @@ class TestPaymentMethodValidationUnit:
         )
         assert rail == "airtel"
         assert payer == "+260971234567"
+
+
+class TestCodNeedsVerifiedPhone:
+    def _post(self, method: str, *, phone_confirmed: bool, total: int = 10_000):  # type: ignore[no-untyped-def]
+        session_id = str(uuid.uuid4())
+        client = _client_with_service(
+            _mock_service(
+                session_id=session_id,
+                subtotal=total,
+                delivery_fee=0,
+                total=total,
+                phone_confirmed=phone_confirmed,
+            )
+        )
+        body = {"session_id": session_id, "method": method}
+        if method == "momo":
+            body.update({"rail": "mtn", "payer_number": "+260971234567"})
+        return client.post(
+            "/checkout/steps/payment",
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            json=body,
+        )
+
+    def test_cod_refused_without_a_confirmed_phone(self) -> None:
+        response = self._post("cod", phone_confirmed=False)
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "checkout.cod_requires_verified_phone"
+
+    def test_cod_allowed_with_a_confirmed_phone(self) -> None:
+        assert self._post("cod", phone_confirmed=True).status_code == 200
+
+    def test_mobile_money_allowed_without_a_confirmed_phone(self) -> None:
+        assert self._post("momo", phone_confirmed=False).status_code == 200
+
+    def test_payment_options_hide_cod_without_a_confirmed_phone(self) -> None:
+        session_id = str(uuid.uuid4())
+        for confirmed, expected in ((False, False), (True, True)):
+            client = _client_with_service(
+                _mock_service(
+                    session_id=session_id,
+                    subtotal=10_000,
+                    delivery_fee=0,
+                    total=10_000,
+                    phone_confirmed=confirmed,
+                )
+            )
+            response = client.get(
+                f"/checkout/steps/payment-options?session_id={session_id}",
+                headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["cod_eligible"] is expected
 
 
 class TestPaymentMethodEndpoint:

@@ -38,6 +38,7 @@ from app.services.cart.tickets import (
 )
 from app.services.cart.totals import cart_subtotal_ngwee, line_total_ngwee
 from app.services.coupons.rules import MIN_PAYABLE_NGWEE
+from app.services.coupons.store import flag_enabled
 from app.services.events.gmv_reservation import release_gmv_reservation
 from app.services.identity import lookup_confirmed_phone
 from app.services.listings.class_rules import listing_lead_time_days
@@ -136,6 +137,8 @@ _LUSAKA_STREET_SUFFIXES: tuple[str, ...] = (
 # platform_config key naming the delivery zone for a typed Lusaka landmark the
 # keyword matcher cannot place. Unset (the default) keeps the strict behaviour.
 FALLBACK_DELIVERY_ZONE_KEY = "delivery_fallback_zone"
+# Pilot: accept an unverified contact phone while SMS codes are not live (default OFF).
+UNVERIFIED_CONTACT_PHONE_FLAG = "checkout_unverified_contact_phone"
 
 
 class ServiceRoleClient(Protocol):
@@ -236,6 +239,8 @@ class SessionStatusResponse(BaseModel):
 
 class ContactStepRequest(BaseModel):
     phone: str | None = Field(default=None, max_length=20)
+    # Needed only for the unverified-contact path (pilot flag): where the number is kept.
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 class PhoneOtpRequest(BaseModel):
@@ -1586,6 +1591,42 @@ async def send_contact_phone_otp(
     )
 
 
+def _save_unverified_contact_phone(
+    service: ServiceRoleClient, user_id: str, body: ContactStepRequest
+) -> ContactStepResponse:
+    """Pilot path (flag on, no SMS-confirmed phone): keep a contact number for calls only.
+
+    The number goes on the checkout group, never on ``profiles.phone``, and nothing that
+    moves money reads it: refunds use the paying Mobile Money number or park for support.
+    """
+    raw = (body.phone or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    normalized = (
+        f"+260{digits[1:]}"
+        if not raw.startswith("+") and len(digits) == 10 and digits.startswith("0")
+        else _normalize_phone(raw)
+    )
+    if not re.fullmatch(r"\+260(7|9)\d{8}", normalized):
+        raise AppError(
+            code="checkout.phone_invalid",
+            message="Enter a valid Zambian mobile number",
+            http_status=422,
+            details={"field": "phone"},
+        )
+    if not body.session_id:
+        raise AppError(
+            code="checkout.session_required",
+            message="A checkout session is required to save a contact phone",
+            http_status=422,
+            details={"field": "session_id"},
+        )
+    _fetch_checkout_group(service, body.session_id, user_id)
+    service.client.table("checkout_groups").update({"contact_phone": normalized}).eq(
+        "id", body.session_id
+    ).eq("customer_id", user_id).execute()
+    return ContactStepResponse(verified=False, phone=normalized, skipped=False)
+
+
 @router.post("/steps/contact", response_model=ContactStepResponse)
 async def validate_contact_step(
     body: ContactStepRequest,
@@ -1610,6 +1651,8 @@ async def validate_contact_step(
     # only when it equals the confirmed one; anything else is replaced or refused.
     confirmed = lookup_confirmed_phone(service, user_id=current_user.id)
     if not confirmed:
+        if flag_enabled(service, UNVERIFIED_CONTACT_PHONE_FLAG):
+            return _save_unverified_contact_phone(service, current_user.id, body)
         raise AppError(
             code="checkout.phone_required",
             message="A verified phone number is required for checkout",

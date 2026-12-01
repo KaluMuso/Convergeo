@@ -187,6 +187,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261129180000",
     # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
     "20261129200000",
+    # Pilot: unverified checkout contact phone column + flag (additive, documented down).
+    "20261201040000",
 }
 
 

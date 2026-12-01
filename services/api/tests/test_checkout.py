@@ -633,6 +633,85 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         profile_table.update.assert_called_once_with({"phone": "+260971000001"})
 
 
+class TestUnverifiedContactPhone(_ContactFlowHelpers):
+    """Pilot flag ``checkout_unverified_contact_phone``: a contact number for calls only."""
+
+    SESSION_ID = "99999999-9999-9999-9999-999999999999"
+
+    def _flagged(
+        self,
+        auth_user: MagicMock,
+        *,
+        flag_on: bool,
+        owns_session: bool = True,
+    ) -> tuple[MagicMock, MagicMock, MagicMock]:
+        service = MagicMock()
+        service.client.auth.admin.get_user_by_id.return_value = auth_user
+        profile_table = _mock_profile_execute(None)
+        flags = MagicMock()
+        flags.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = (
+            MagicMock(data={"enabled": flag_on})
+        )
+        groups = MagicMock()
+        group_chain = groups.select.return_value.eq.return_value.eq.return_value.maybe_single
+        group_chain.return_value.execute.return_value = MagicMock(
+            data={"id": self.SESSION_ID} if owns_session else None
+        )
+        tables = {"profiles": profile_table, "feature_flags": flags, "checkout_groups": groups}
+        service.client.table.side_effect = lambda name: tables[name]
+        return service, profile_table, groups
+
+    def test_flag_off_still_requires_a_verified_phone(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=False)
+        response = self._post(service, {"phone": "971000099", "session_id": self.SESSION_ID})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_required"
+        groups.update.assert_not_called()
+        profile_table.update.assert_not_called()
+
+    def test_flag_on_keeps_the_number_on_the_checkout_group_only(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
+        response = self._post(service, {"phone": "0971000099", "session_id": self.SESSION_ID})
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["verified"] is False
+        assert payload["phone"] == "+260971000099"
+        groups.update.assert_called_once_with({"contact_phone": "+260971000099"})
+        profile_table.update.assert_not_called()
+
+    def test_flag_on_rejects_a_number_that_is_not_a_zambian_mobile(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
+        response = self._post(service, {"phone": "12345", "session_id": self.SESSION_ID})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_invalid"
+        groups.update.assert_not_called()
+
+    def test_flag_on_needs_a_session_to_keep_the_number(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
+        response = self._post(service, {"phone": "971000099"})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.session_required"
+        groups.update.assert_not_called()
+
+    def test_flag_on_refuses_another_customers_session(self) -> None:
+        service, profile_table, groups = self._flagged(
+            self._auth_user(None, False), flag_on=True, owns_session=False
+        )
+        response = self._post(service, {"phone": "971000099", "session_id": self.SESSION_ID})
+        assert response.status_code == 404
+        groups.update.assert_not_called()
+
+    def test_flag_on_does_not_change_the_verified_path(self) -> None:
+        service, profile_table, groups = self._flagged(
+            self._auth_user("260971000099", True), flag_on=True
+        )
+        response = self._post(service, {"session_id": self.SESSION_ID})
+        assert response.status_code == 200
+        assert response.json()["verified"] is True
+        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        groups.update.assert_not_called()
+
+
 class TestContactPhoneOtp:
     def _post(
         self, monkeypatch: pytest.MonkeyPatch, outcome: tuple[int, str], phone: str = "0971000099"
