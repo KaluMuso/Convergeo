@@ -10,6 +10,7 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.pilot_gate import require_services_live
 from app.services.rfq.broadcast import broadcast_job
 from app.services.rfq.engagement import compute_deposit_ngwee, read_service_deposit_pct
 from fastapi import APIRouter, Depends, Request
@@ -242,6 +243,7 @@ async def create_job(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> CreateJobResponse:
+    require_services_live(service_client)
     _rate_limit_jobs(request, current_user.id, service_client)
     _validate_category(body.category)
     _validate_preferred_date(body.preferred_date)

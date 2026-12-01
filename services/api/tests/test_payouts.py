@@ -459,7 +459,61 @@ async def test_resolve_mismatch_held_and_not_sent(
     assert snapshot["held"] is True
     assert snapshot["hold_reason"] == "name_mismatch"
     assert snapshot["matched"] is False
+    # Held before dispatch: explicit never_sent marker, nothing sent to Lenco.
+    assert snapshot["dispatch"] == {"state": "never_sent"}
     assert len(fake_client.tables["notification_outbox"].rows) == 1
+
+
+@pytest.mark.asyncio
+async def test_held_row_skipped_then_cleared_hold_has_never_sent_provenance(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Held-before-dispatch row: sweeper skips it while held (no Lenco lookup, no send);
+    once the hold is cleared it qualifies as a first dispatch, not a looked-up transfer."""
+    from app.services.payouts.retry import _has_never_sent_provenance
+
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    mismatch_resolve = AsyncMock(
+        return_value=ResolveAccountResult(account_name="John Banda", raw={})
+    )
+    momo_payout = AsyncMock()
+    with patch(
+        "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+        return_value=-RELEASED_NGWEE,
+    ):
+        await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=25_000,
+            resolve_account=mismatch_resolve,
+            initiate_momo_payout=momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+
+    row = fake_client.tables["payouts"].rows[0]
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=query_client,
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+    assert outcome == "skipped"
+    query_client.query_transfer_status.assert_not_awaited()
+    momo_payout.assert_not_called()
+
+    cleared = {**row["resolve_snapshot"], "held": False}
+    cleared.pop("hold_reason")
+    assert _has_never_sent_provenance(cleared)
+    # Historical rows with no marker stay "possibly sent" (double-send guard kept).
+    legacy = {k: v for k, v in cleared.items() if k not in {"dispatch", "retry_attempts"}}
+    assert not _has_never_sent_provenance(legacy)
 
 
 @pytest.mark.asyncio
@@ -1463,3 +1517,281 @@ def test_first_dispatch_cas_rechecks_database_marker(
     assert _claim_first_dispatch(service_client, payout_row=row, snapshot=stale,
                                  profile=profile, clock=datetime.now(UTC)) is None
     assert row["resolve_snapshot"]["dispatch"]["state"] == "pending"
+
+
+
+async def _hold_then_clear(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+) -> dict[str, Any]:
+    """Create a name-mismatch held payout, then clear the hold as an operator would."""
+    mismatch_resolve = AsyncMock(
+        return_value=ResolveAccountResult(account_name="John Banda", raw={})
+    )
+    with patch(
+        "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+        return_value=-RELEASED_NGWEE,
+    ):
+        result = await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=25_000,
+            resolve_account=mismatch_resolve,
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+    assert result.outcome == PayoutOutcome.HELD
+    row = fake_client.tables["payouts"].rows[0]
+    row["resolve_snapshot"] = {
+        k: v for k, v in row["resolve_snapshot"].items() if k != "hold_reason"
+    } | {"held": False}
+    return row
+
+
+def _echo_transfer() -> AsyncMock:
+    async def send(request: Any) -> InitiatePayoutResult:
+        return InitiatePayoutResult(
+            reference=request.reference,
+            provider_reference="lenco-held-1",
+            status=TransferStatus.SUCCESSFUL,
+            amount_major="250.00",
+            debit_account_id=request.account_id,
+            destination={
+                "type": "mobile-money",
+                "phone": request.phone,
+                "operator": request.operator,
+            },
+        )
+
+    return AsyncMock(side_effect=send)
+
+
+@pytest.mark.asyncio
+async def test_cleared_hold_dispatches_exactly_once(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Held → hold cleared → sweeper sends once, never looks the transfer up."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    momo_payout = _echo_transfer()
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+
+    with patch("app.services.payouts.retry._post_payout_ledger"):
+        outcomes = [
+            await retry_payout_row(
+                service_client,
+                row,
+                query_transfer_status=query_client,
+                initiate_momo_payout=momo_payout,
+                initiate_bank_payout=bank_payout_mock,
+            )
+            for _ in range(2)
+        ]
+
+    assert outcomes[0] == "completed"
+    assert momo_payout.await_count == 1
+    query_client.query_transfer_status.assert_not_awaited()
+    assert row["status"] == "paid"
+
+
+@pytest.mark.asyncio
+async def test_destination_changed_after_hold_is_not_sent(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The name check covered the old number; a changed number must not be paid unchecked."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    fake_client.tables["kyc_records"].rows[0]["momo_name_match"]["phone"] = "0972222222"
+    momo_payout = _echo_transfer()
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=query_client,
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
+    query_client.query_transfer_status.assert_not_awaited()
+    assert row["status"] == "pending"
+    snapshot = row["resolve_snapshot"]
+    assert snapshot["held"] is True
+    assert snapshot["hold_reason"] == "destination_changed_after_hold"
+    assert snapshot["dispatch"] == {"state": "never_sent"}
+    audit = [
+        r
+        for r in fake_client.tables["audit_log"].rows
+        if r["action"] == "payout.destination_changed_after_hold"
+    ]
+    assert len(audit) == 1
+    assert audit[0]["entity_id"] == str(row["id"])
+    assert audit[0]["after"]["needs_review"] is True
+
+    # Held now, so a later sweep skips quietly: no second alert.
+    again = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=query_client,
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+    assert again == "skipped"
+    assert len(fake_client.tables["audit_log"].rows) == 1
+
+
+def _vendor_row(fake_client: FakeSupabaseClient) -> dict[str, Any]:
+    return next(r for r in fake_client.tables["vendors"].rows if r["id"] == VENDOR_ID)
+
+
+@pytest.mark.asyncio
+async def test_cleared_hold_with_payout_number_override_sends_once_to_override(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """vendors.payout_msisdn is what the name check pinned, so it is what gets paid."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    _vendor_row(fake_client).update({"payout_msisdn": "0973333333", "payout_rail": "mtn"})
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    assert row["resolve_snapshot"]["phone"] == "0973333333"
+    momo_payout = _echo_transfer()
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+
+    with patch("app.services.payouts.retry._post_payout_ledger"):
+        outcome = await retry_payout_row(
+            service_client,
+            row,
+            query_transfer_status=query_client,
+            initiate_momo_payout=momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+        )
+
+    assert outcome == "completed"
+    momo_payout.assert_awaited_once()
+    assert momo_payout.await_args is not None
+    assert momo_payout.await_args.args[0].phone.endswith("973333333")
+
+
+@pytest.mark.asyncio
+async def test_override_changed_after_hold_is_not_sent(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    _vendor_row(fake_client).update({"payout_msisdn": "0973333333", "payout_rail": "mtn"})
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    _vendor_row(fake_client)["payout_msisdn"] = "0974444444"
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["hold_reason"] == "destination_changed_after_hold"
+
+
+@pytest.mark.asyncio
+async def test_payout_method_pause_blocks_cleared_hold_send(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    _vendor_row(fake_client)["payout_hold_until"] = "2999-01-01T00:00:00+00:00"
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "skipped"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["dispatch"] == {"state": "never_sent"}
+
+
+@pytest.mark.asyncio
+async def test_vendor_row_missing_destination_pins_fails_closed(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A vendor row created before pinning cannot prove what was name-checked."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    for key in ("account_number", "bank_id"):
+        row["resolve_snapshot"].pop(key)
+    momo_payout = _echo_transfer()
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=MagicMock(),
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_destination_changed_alert_audit_failure_does_not_change_outcome(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failing audit_log write is logged, never raised; the row is still held and unsent."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    fake_client.tables["kyc_records"].rows[0]["momo_name_match"]["phone"] = "0972222222"
+    momo_payout = _echo_transfer()
+    query_client = MagicMock()
+    query_client.query_transfer_status = AsyncMock()
+
+    def _boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("audit_log unavailable")
+
+    monkeypatch.setattr(fake_client.tables["audit_log"], "insert", _boom)
+
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=query_client,
+        initiate_momo_payout=momo_payout,
+        initiate_bank_payout=bank_payout_mock,
+    )
+
+    assert outcome == "manual"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["hold_reason"] == "destination_changed_after_hold"

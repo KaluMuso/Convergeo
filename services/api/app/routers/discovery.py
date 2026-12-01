@@ -69,7 +69,7 @@ class HomeFeedResponse(HomeFeedPayload):
 
 
 @router.get("/popular-searches", response_model=PopularSearchesResponse)
-async def popular_searches(
+def popular_searches(
     request: Request,
     supabase: Annotated[Any, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=MAX_POPULAR_LIMIT)] = DEFAULT_POPULAR_LIMIT,
@@ -82,7 +82,7 @@ async def popular_searches(
 
 
 @router.get("/trending", response_model=TrendingResponse)
-async def trending_listings(
+def trending_listings(
     request: Request,
     supabase: Annotated[Any, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=MAX_TRENDING_LIMIT)] = DEFAULT_TRENDING_LIMIT,

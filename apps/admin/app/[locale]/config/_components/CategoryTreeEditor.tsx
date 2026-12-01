@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { configApi, type CategoryNode } from "./api";
+import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
 import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
 
 import type { CategoryPresentation } from "./category-presentation-api";
@@ -134,12 +135,18 @@ export function CategoryTreeEditor() {
     const rootCandidates = childrenByParent.get(null) ?? [];
 
     return (
-      <li key={node.id} className="space-y-2">
+      <li key={node.id} className="relative space-y-2">
         <div
-          className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-          style={{ marginLeft: depth * 12 }}
+          className={categoryTreeRowShellClass(depth)}
+          style={categoryTreeInsetStyle(depth)}
+          data-depth={depth}
         >
           <div>
+            {depth > 0 ? (
+              <p className="text-[10px] font-medium uppercase tracking-wide text-muted">
+                {t("categories.subcategoryLevel", { level: depth + 1 })}
+              </p>
+            ) : null}
             <p className="text-sm font-medium text-text">{node.name}</p>
             <p className="font-mono text-xs text-muted">{node.path}</p>
           </div>
@@ -169,14 +176,18 @@ export function CategoryTreeEditor() {
             >
               {t("categories.moveDown")}
             </button>
-            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={node.prohibited}
-                onChange={() => void toggleProhibited(node)}
-              />
-              {node.prohibited ? t("common.prohibited") : t("common.allowed")}
-            </label>
+            <div className="flex flex-col gap-0.5">
+              <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!node.prohibited}
+                  onChange={() => void toggleProhibited(node)}
+                  data-testid={`category-allowed-${node.slug}`}
+                />
+                {t("categories.allowedLabel")}
+              </label>
+              <p className="max-w-xs text-xs text-muted">{t("categories.allowedHint")}</p>
+            </div>
             <select
               className="min-h-11 rounded-md border border-border px-2 text-sm"
               value={node.parent_id ?? ""}
@@ -198,7 +209,7 @@ export function CategoryTreeEditor() {
         </div>
 
         {editingLookId === node.id ? (
-          <div style={{ marginLeft: depth * 12 }}>
+          <div style={categoryTreeInsetStyle(depth)}>
             <CategoryPresentationEditor
               category={node}
               parentName={
@@ -216,7 +227,7 @@ export function CategoryTreeEditor() {
         {moveChildrenId === node.id ? (
           <div
             className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
-            style={{ marginLeft: depth * 12 }}
+            style={categoryTreeInsetStyle(depth)}
           >
             <p>{t("categories.moveChildrenPrompt")}</p>
             <button

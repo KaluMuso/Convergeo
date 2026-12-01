@@ -225,6 +225,10 @@ class OfferPreviewResponse(StrictModel):
 
 class AdminOfferPauseRequest(StrictModel):
     note: str | None = Field(default=None, max_length=500)
+    # Pause a bundle even though a customer holds an open service booking.
+    # Needs a reason and is audit-logged as its own action.
+    force: bool = False
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class OfferBadgeOut(StrictModel):

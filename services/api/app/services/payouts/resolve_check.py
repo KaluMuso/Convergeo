@@ -156,6 +156,10 @@ def _build_snapshot(
         "operator": profile.operator,
         "rail": profile.rail,
         "legal_name": profile.legal_name,
+        # Pin the destination that was actually name-checked; the sweeper refuses
+        # to send a held row to a different destination after the hold clears.
+        "account_number": profile.account_number,
+        "bank_id": profile.bank_id,
         "resolved_name": resolved_name,
         "match_score": match_score,
         "matched": matched,

@@ -22,6 +22,45 @@ export type CategoryPresentation = {
   updated_at?: string | null;
 };
 
+export type SlugCategoryPresentation = {
+  umbrella: "service" | "event";
+  category_slug: string;
+  slug: string;
+  icon_public_id: string | null;
+  banner_public_id: string | null;
+  banner_title_i18n: LocaleCopy;
+  banner_description_i18n: LocaleCopy;
+  updated_at?: string | null;
+};
+
+export type PresentationUmbrella = "product" | "service" | "event";
+
+export function presentationListPath(umbrella: PresentationUmbrella): string {
+  if (umbrella === "product") {
+    return "/admin/config/categories/presentations";
+  }
+  return `/admin/config/taxonomy/${umbrella}/presentations`;
+}
+
+export function presentationWritePath(umbrella: PresentationUmbrella, nodeKey: string): string {
+  if (umbrella === "product") {
+    return `/admin/config/categories/${nodeKey}/presentation`;
+  }
+  return `/admin/config/taxonomy/${umbrella}/${nodeKey}/presentation`;
+}
+
+export function slugPresentationToCategory(row: SlugCategoryPresentation): CategoryPresentation {
+  return {
+    category_id: row.category_slug,
+    slug: row.slug,
+    icon_public_id: row.icon_public_id,
+    banner_public_id: row.banner_public_id,
+    banner_title_i18n: row.banner_title_i18n,
+    banner_description_i18n: row.banner_description_i18n,
+    updated_at: row.updated_at,
+  };
+}
+
 export type CategoryPresentationDraft = {
   icon_public_id: string;
   banner_public_id: string;

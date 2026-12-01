@@ -187,6 +187,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Admin category icon / banner / banner copy (20261128190000).
     "PUT /config/categories/{category_id}/presentation": ADMIN_WRITE,
     "DELETE /config/categories/{category_id}/presentation": ADMIN_WRITE,
+    # Service/event slug taxonomy presentation (20261129180000).
+    "PUT /config/taxonomy/{umbrella}/{category_slug}/presentation": ADMIN_WRITE,
+    "DELETE /config/taxonomy/{umbrella}/{category_slug}/presentation": ADMIN_WRITE,
     "POST /config/category-media/sign": ADMIN_WRITE,
     "GET /config/categories/ai/status": ADMIN_WRITE,
     "GET /config/categories/ai/cost-log": ADMIN_WRITE,
@@ -232,6 +235,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /organiser/ticket-types/{ticket_type_id}": STANDARD_WRITE,
     "PATCH /vendor/intake/sessions/{session_id}/draft": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}": STANDARD_WRITE,
+    "POST /vendor/listings/bulk-price/apply": STANDARD_WRITE,
+    "POST /vendor/listings/bulk-price/preview": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/images/reorder": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/stock": STANDARD_WRITE,
     "PATCH /vendor/profile": STANDARD_WRITE,
@@ -576,6 +581,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /vendor/orders/{order_id}/reject": STANDARD_WRITE,
     "POST /vendor/orders/{order_id}/ship": STANDARD_WRITE,
     "POST /vendor/payouts/method": PAYMENT_WRITE,
+    "POST /vendor/devices": STANDARD_WRITE,
+    "DELETE /vendor/devices/{device_id}": STANDARD_WRITE,
+    "PUT /vendor/listings/{listing_id}/barcode": STANDARD_WRITE,
     "POST /vendor/pickup/verify": SENSITIVE_WRITE,
     "POST /vendor/services": STANDARD_WRITE,
     "PUT /admin/translations/overrides": ADMIN_WRITE,

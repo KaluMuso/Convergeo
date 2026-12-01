@@ -102,8 +102,14 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: lock vendor payout columns and client inserts.
         # + 1 reviewed: vendor free-delivery terms audit (minimum order).
         # + 1 reviewed: admin category presentation.
-        self.assertEqual(len(runner.FORWARD), 82)
-        self.assertEqual(len(set(runner.FORWARD)), 82)
+        # + 1 reviewed: vendor push devices and barcode.
+        # + 1 reviewed: pickup PIN outbox scrub.
+        # + 1 reviewed: pilot services/events coming-soon flags.
+        # + 1 reviewed: S12 function hardening (revoke client EXECUTE, pin search_path).
+        # + 1 reviewed: vendor bulk price edit.
+        # + 1 reviewed: service/event slug-keyed category presentations.
+        self.assertEqual(len(runner.FORWARD), 88)
+        self.assertEqual(len(set(runner.FORWARD)), 88)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)

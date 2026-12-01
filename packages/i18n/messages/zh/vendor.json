@@ -1491,7 +1491,7 @@
       "link": "更改收款号码",
       "back": "← 返回收入",
       "title": "收款方式 — 收款号码",
-      "intro": "输入您名下的 MTN、Airtel 或 Zamtel 号码。保存前我们会通过 Lenco 核对名字。",
+      "intro": "输入您名下的 MTN 或 Airtel 号码。保存前我们会通过 Lenco 核对名字。",
       "msisdnLabel": "移动钱包号码",
       "msisdnPlaceholder": "例如：0977123456",
       "railLabel": "运营商",
@@ -1602,6 +1602,10 @@
       "staleToken": {
         "title": "代码已过期",
         "body": "客户可能有更新的取货码。请让其刷新订单页面或 WhatsApp 消息。"
+      },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
       },
       "forbidden": {
         "title": "非您的订单",
@@ -2863,6 +2867,7 @@
       "noSaving": "组合价必须低于各商品总价。",
       "tooManyActive": "进行中的优惠已达上限。",
       "giftStockBelowReserved": "赠品库存不能低于已承诺的数量。",
+      "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，再暂停、归档或修改该套装。",
       "typeImmutable": "优惠类型不能更改。",
       "rateLimited": "修改过于频繁，请稍候再试。",
       "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。"

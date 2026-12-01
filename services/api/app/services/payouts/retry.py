@@ -8,11 +8,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
+from app.errors import AppError
 from app.services.payments.base import ProviderOutcome, ProviderResult
 from app.services.payments.fees import book_transfer_fee, fee_fields_from_provider_raw
+from app.services.payments.state import SYSTEM_ACTOR_ID
 from app.services.payouts.execution import (
     BankPayoutFn,
     MomoPayoutFn,
+    _apply_vendor_payout_destination,
     _map_transfer_status,
     _notify_vendor_payout,
     _post_payout_ledger,
@@ -20,6 +23,8 @@ from app.services.payouts.execution import (
     _send_lenco_payout,
     _settlement_expectation,
     _update_payout_row,
+    _vendor_payout_method_fields,
+    assert_payout_method_not_held,
     lenco_account_id,
 )
 from app.services.payouts.obligation import (
@@ -29,6 +34,7 @@ from app.services.payouts.obligation import (
     obligation_from_snapshot,
     validate_transfer_observation,
 )
+from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
 from app.services.refunds.state import complete_refund_from_provider_payout
 
@@ -75,6 +81,34 @@ def _has_never_sent_provenance(snapshot: dict[str, Any]) -> bool:
     )
 
 
+_PINNED_DESTINATION_KEYS = ("phone", "operator", "rail", "account_number", "bank_id", "legal_name")
+
+
+def _destination_changed_since_check(
+    snapshot: dict[str, Any], profile: VendorPayoutProfile
+) -> bool:
+    """True unless the destination about to be paid is exactly the one name-checked.
+
+    A held row is cleared later; if the payout number/bank changed in between, the
+    name check no longer covers where the money would go. Fails closed: a vendor row
+    missing any pinned key (created before pinning) is refused too. Only customer
+    refunds, which have no name check, are exempt.
+    """
+    if _is_customer_refund(snapshot):
+        return False
+    current = {
+        "phone": profile.phone,
+        "operator": profile.operator,
+        "rail": profile.rail,
+        "account_number": profile.account_number,
+        "bank_id": profile.bank_id,
+        "legal_name": profile.legal_name,
+    }
+    return any(
+        key not in snapshot or snapshot[key] != current[key] for key in _PINNED_DESTINATION_KEYS
+    )
+
+
 def _payout_destination_profile(
     service_client: ServiceRoleClient,
     *,
@@ -92,7 +126,13 @@ def _payout_destination_profile(
             legal_name="",
             rail=rail,
         )
-    return load_vendor_payout_profile(service_client, str(payout_row["vendor_id"]))
+    vendor_id = str(payout_row["vendor_id"])
+    # Same destination resolution as execute_vendor_payout: the vendors.payout_msisdn /
+    # payout_rail override wins over the KYC number, so the pinned check compares like for like.
+    return _apply_vendor_payout_destination(
+        load_vendor_payout_profile(service_client, vendor_id),
+        _vendor_payout_method_fields(service_client, vendor_id),
+    )
 
 
 class ServiceRoleClient(Protocol):
@@ -332,6 +372,37 @@ async def retry_payout_row(
             payout_row=payout_row,
             snapshot=snapshot,
         )
+        if not _is_customer_refund(snapshot):
+            try:
+                # The 24h payout-method pause applies on this path too.
+                assert_payout_method_not_held(service_client, str(payout_row["vendor_id"]))
+            except AppError as exc:
+                if exc.code == "payout_method_held":
+                    return "skipped"
+                raise
+        if _destination_changed_since_check(snapshot, profile):
+            # Nothing was sent: keep never_sent, stay held, and require a fresh
+            # name check (cancel and recreate the payout) before any send.
+            # Compare-and-set so a concurrent sweeper's claim is never overwritten.
+            service_client.client.table("payouts").update(
+                {
+                    "resolve_snapshot": {
+                        **snapshot,
+                        "held": True,
+                        "hold_reason": "destination_changed_after_hold",
+                    }
+                }
+            ).eq("id", payout_id).eq("status", "pending").eq(
+                "resolve_snapshot->dispatch->>state", "never_sent"
+            ).execute()
+            alert_destination_changed_after_hold(
+                service_client.client,
+                payout_id=payout_id,
+                vendor_id=str(payout_row["vendor_id"]),
+                amount_ngwee=amount_ngwee,
+                actor_id=SYSTEM_ACTOR_ID,
+            )
+            return "manual"
         claimed = _claim_first_dispatch(
             service_client,
             payout_row=payout_row,

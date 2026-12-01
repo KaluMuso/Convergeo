@@ -319,7 +319,17 @@
     },
     "categories": {
       "title": "Category tree",
-      "subtitle": "Reorder categories, toggle prohibition, and move subtrees safely.",
+      "subtitle": "Reorder categories, set icons and banners, and control whether each node is visible in the customer app.",
+      "umbrellaTabsLabel": "Catalog taxonomy",
+      "umbrellaTabs": {
+        "product": "Product categories",
+        "service": "Service categories",
+        "event": "Event categories"
+      },
+      "allowedLabel": "Allowed",
+      "allowedHint": "When off, the category is prohibited: hidden from customer browse, menus, and category pages. Existing product listings stay visible.",
+      "taxonomyAllowedHint": "When off, the category is blocked (or left as draft): hidden from pickers and browse. Existing service or event listings stay visible.",
+      "subcategoryLevel": "Subcategory · level {level}",
       "name": "Name",
       "path": "Path",
       "prohibited": "Prohibited",
@@ -1381,7 +1391,13 @@
         },
         "refundTo": "Refund to {momo} ({rail})",
         "noteRecorded": "Your decision note is saved on the dispute and in the audit log.",
-        "refundUnavailablePayoutsDisabled": "Refunds are unavailable while payouts are disabled. No money was moved — choose Release to vendor or try again once payouts are enabled."
+        "refundUnavailablePayoutsDisabled": "Refunds are unavailable while payouts are disabled. No money was moved — choose Release to vendor or try again once payouts are enabled.",
+        "escalateIntro": "This dispute must be moved to review before a decision can be recorded. Escalating does not move any money.",
+        "escalateNote": "Escalation note (required)",
+        "escalateNoteRequired": "An escalation note is required.",
+        "escalate": "Escalate to review",
+        "escalateFailure": "Could not escalate the dispute.",
+        "escalateSuccess": "Dispute moved to review. You can now record a decision."
       }
     }
   },

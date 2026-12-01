@@ -2975,6 +2975,8 @@ EXPECTATIONS: TableExpectations = {
     "catalog_moderation_holds": client_invisible(),
     # Admin category icon / banner / copy (20261128190000): service-role only.
     "category_presentations": client_invisible(),
+    # Service/event slug presentations (20261129180000): service-role only.
+    "taxonomy_slug_presentations": client_invisible(),
     "admin_ai_cost_log": client_invisible(),
     "admin_ai_spend_monthly": client_invisible(),
     "flash_deals": client_invisible(),
@@ -3443,6 +3445,23 @@ EXPECTATIONS: TableExpectations = {
             "chat_messages",
             "phone_discovery",
         )
+    },
+    # Vendor mobile push devices (pending vendor_devices_barcode): owner-only SELECT on
+    # non-secret columns (the token column is not granted); every write is the API's
+    # service role. Anon has no grant.
+    "device_tokens": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    # Vendor bulk price edit audit (20261129100000): owner SELECT only; every write is the
+    # apply_vendor_bulk_price function called by the API's service role.
+    "vendor_price_change_batches": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    "vendor_price_change_batch_items": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
     },
     # Free events / services (#813): SELECT-only grants with owner, organiser /
     # provider and admin read policies; writes go through the API (service role).

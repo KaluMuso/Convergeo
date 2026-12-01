@@ -1491,7 +1491,7 @@
       "link": "Changer le numéro de réception",
       "back": "← Retour à votre argent",
       "title": "Mode de versement — où nous envoyons votre argent",
-      "intro": "Saisissez un numéro MTN, Airtel ou Zamtel à votre nom. Nous vérifions le nom avec Lenco avant d'enregistrer.",
+      "intro": "Saisissez un numéro MTN ou Airtel à votre nom. Nous vérifions le nom avec Lenco avant d'enregistrer.",
       "msisdnLabel": "Numéro mobile money",
       "msisdnPlaceholder": "ex. 0977123456",
       "railLabel": "Réseau",
@@ -1602,6 +1602,10 @@
       "staleToken": {
         "title": "Code expiré",
         "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+      },
+      "pinLocked": {
+        "title": "Trop de PIN incorrects",
+        "body": "Le retrait par PIN est verrouillé pour cette commande pendant quelques minutes. Demandez au client de montrer le code QR, ou réessayez plus tard."
       },
       "forbidden": {
         "title": "Pas votre commande",
@@ -2863,6 +2867,7 @@
       "noSaving": "Le prix du lot doit être inférieur au total des articles.",
       "tooManyActive": "Vous avez atteint la limite d'offres actives.",
       "giftStockBelowReserved": "Le stock de cadeaux ne peut pas descendre sous les cadeaux déjà promis.",
+      "openServiceBookings": "Un client a payé un service de ce lot. Attendez qu’il l’utilise avant de mettre en pause, d’archiver ou de modifier le lot.",
       "typeImmutable": "Le type d'offre ne peut pas être modifié.",
       "rateLimited": "Trop de modifications. Patientez une minute et réessayez.",
       "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide."
