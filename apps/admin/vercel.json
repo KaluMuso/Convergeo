@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "npx -y turbo-ignore@2.11.11",
   "git": {
     "deploymentEnabled": {
       "hardening/20260924-converged-implementation": false,
