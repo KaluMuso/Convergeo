@@ -350,6 +350,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       needPhone: messages.contact.needPhone,
       savePhone: messages.contact.savePhone,
       saveFailed: messages.contact.saveFailed,
+      phoneTaken: messages.contact.phoneTaken,
     },
     fulfilment: {
       title: messages.fulfilment.title,

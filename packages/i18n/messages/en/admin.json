@@ -2688,8 +2688,13 @@
     "perCustomerUnlimited": "No per-customer limit",
     "giftStock": "Gifts {reserved} of {total} used",
     "note": "Admin note: {note}",
+    "openServiceBookings": "{count, plural, one {# open paid service booking} other {# open paid service bookings}}",
     "pausedToast": "Offer paused.",
     "unpausedToast": "Admin pause lifted.",
+    "errors": {
+      "openServiceBookings": "A customer has paid for a service in this bundle. Wait until they use it, or force-pause with a written reason.",
+      "overrideReasonRequired": "Enter a reason before you force-pause over an open service booking."
+    },
     "filters": {
       "label": "Filter offers",
       "state": "State",
@@ -2732,7 +2737,10 @@
       "submitting": "Saving…",
       "confirmPause": "Pause offer",
       "confirmUnpause": "Lift pause",
-      "failure": "Could not update the offer. Try again."
+      "failure": "Could not update the offer. Try again.",
+      "forcePauseLabel": "Force pause anyway (audited override)",
+      "forcePauseReasonLabel": "Override reason (required)",
+      "forcePauseReasonPlaceholder": "Why must this bundle stop now?"
     }
   },
   "coupons": {

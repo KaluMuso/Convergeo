@@ -116,6 +116,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       needPhone: t("checkout.contact.needPhone"),
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
+      phoneTaken: t("checkout.contact.phoneTaken"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),

@@ -1581,7 +1581,12 @@
         "history": "Chaque versement vers votre numéro mobile money, avec son statut",
         "statement": "Un relevé mensuel téléchargeable"
       },
-      "notify": "Nous vous préviendrons sur WhatsApp avant l'activation des versements."
+      "notify": "Nous vous préviendrons par e-mail et dans l'application avant l'activation des versements.",
+      "setup": {
+        "heading": "Ajoutez dès maintenant votre numéro de versement",
+        "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
+        "cta": "Ajouter ou modifier le numéro de versement"
+      }
     }
   },
   "scan": {
@@ -2761,7 +2766,8 @@
       "loadFailed": "Impossible de charger votre mode de versement.",
       "current": "{rail} mobile money · {number}",
       "none": "Aucun mode de versement pour le moment.",
-      "change": "Changer de mode de versement"
+      "change": "Changer de mode de versement",
+      "pilotLink": "Ajouter ou modifier le numéro de versement"
     },
     "language": {
       "heading": "Langue",
@@ -2915,8 +2921,10 @@
       "openServiceBookings": "Un client a payé un service de ce lot. Attendez qu’il l’utilise avant de mettre en pause, d’archiver ou de modifier le lot.",
       "typeImmutable": "Le type d'offre ne peut pas être modifié.",
       "rateLimited": "Trop de modifications. Patientez une minute et réessayez.",
-      "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide."
-    }
+      "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide.",
+      "overrideReasonRequired": "Un motif est obligatoire pour cette action."
+    },
+    "openServiceBookings": "{count, plural, one {# réservation de service payée en cours — attendez que le client l'utilise avant de mettre en pause, d'archiver ou de modifier le prix.} other {# réservations de services payées en cours — attendez que les clients les utilisent avant de mettre en pause, d'archiver ou de modifier le prix.}}"
   },
   "coupons": {
     "meta": {
