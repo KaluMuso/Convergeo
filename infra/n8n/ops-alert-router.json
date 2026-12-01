@@ -1,0 +1,1834 @@
+{
+  "name": "Ops alert router (production)",
+  "description": "Shared error workflow: redact, P0/P1/P2, 30-min dedupe, email operators, P0 escalation after 10 min. Background ticks alert on 2nd gateway failure in a row; money jobs on 1st. A money job from an allowlisted single-trigger workflow whose next run succeeds within one run interval + 1 min is auto-resolved with a recovered note and not escalated. Mute via ops_alert_mute.",
+  "active": false,
+  "nodes": [
+    {
+      "id": "7eaaeba9-4895-437f-a04c-4c4241bc7780",
+      "name": "On Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "049a026e-166d-48fd-83d2-0991b9695413",
+      "name": "Normalise and Redact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ENV = 'production';\nconst ADMIN_BASE = 'https://admin.vergeo5.com';\nconst MONEY = /(payment|payout|escrow|release|refund|reconcil|sweeper|order|ticket|ledger|lenco)/i;\nfunction scrub(v, max) {\n  let s = String(v == null ? '' : v);\n  s = s.replace(/Bearer\\s+[A-Za-z0-9._~+\\/=-]+/gi, '[token]');\n  s = s.replace(/eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+/g, '[token]');\n  s = s.replace(/[A-Za-z0-9_\\-]{24,}/g, '[token]');\n  s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]');\n  s = s.replace(/(kyc|private-artifacts)\\/\\S*/gi, '[path]');\n  s = s.replace(/\\+?\\d[\\d\\s-]{7,}\\d/g, function (m) { const d = m.replace(/\\D/g, ''); return '***' + d.slice(-3); });\n  s = s.replace(/\\b\\d{4,8}\\b/g, '[code]');\n  return s.replace(/[\\r\\n\\t]+/g, ' ').trim().slice(0, max || 80);\n}\nfunction errorClass(err) {\n  const e = err || {};\n  const code = String(e.code || (e.cause && e.cause.code) || '');\n  const msg = String(e.message || e.description || '');\n  const http = Number(e.httpCode || (e.context && e.context.httpCode) || (msg.match(/\\b([45]\\d\\d)\\b/) || [])[1] || 0);\n  const net = (code + ' ' + msg).match(/ECONNABORTED|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ECONNRESET|EAI_AGAIN/);\n  if (http >= 400 && http <= 599) return { error_class: 'HTTP_' + http, http_status: http };\n  if (net) return { error_class: net[0], http_status: 0 };\n  if (/timeout/i.test(msg)) return { error_class: 'TIMEOUT', http_status: 0 };\n  if (/dead-lettered|manual review|failed item|invalid counters|invalid .* counter/i.test(msg)) return { error_class: 'TICK_COUNTER_ASSERT', http_status: 0 };\n  return { error_class: 'WORKFLOW_ERROR', http_status: 0 };\n}\nfunction incidentId(now) {\n  const p = now.toISOString().replace(/[^0-9]/g, '').slice(0, 12);\n  const r = Math.random().toString(36).replace(/[^a-z0-9]/g, '').slice(0, 6).padEnd(6, '0');\n  return 'inc-' + p + '-' + r;\n}\nconst WEBHOOK_EVENTS = {\n  api_down: ['P0', 'api_down', 'Convergeo API health check failing'],\n  readyz_down: ['P0', 'api_down', 'Convergeo API readiness check failing'],\n  payment_provider_down: ['P0', 'payment_provider_down', 'Payment provider health check failing'],\n  job_failure: ['P1', 'job_failure', 'Scheduled job reported a failure'],\n  api_up: ['P2', 'api_recovered', 'Convergeo API health check recovered'],\n  info: ['P2', 'info', 'Informational ops event'],\n};\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const now = new Date();\n  let ev;\n  if (j.execution || j.trigger) {\n    const exec = j.execution || {};\n    const wf = j.workflow || {};\n    const err = exec.error || (j.trigger && j.trigger.error) || {};\n    const nodeName = scrub((err.node && err.node.name) || exec.lastNodeExecuted || 'n/a', 60);\n    const wfName = scrub(wf.name || 'unknown-workflow', 80);\n    const cls = errorClass(err);\n    const money = MONEY.test(wfName) || MONEY.test(nodeName);\n    ev = { source: 'n8n_error_trigger', workflow_id: scrub(wf.id || 'unknown', 32), workflow_name: wfName, node_name: nodeName,\n      error_class: cls.error_class, http_status: cls.http_status, execution_id: scrub(exec.id || '', 24),\n      severity: money ? 'P0' : 'P1', category: money ? 'money_job_failure' : 'job_failure',\n      summary: (money ? 'Money/lifecycle job failed: ' : 'Scheduled job failed: ') + wfName + ' / ' + nodeName + ' (' + cls.error_class + ')' };\n  } else {\n    const b = (j.body && typeof j.body === 'object') ? j.body : {};\n    let type = String(b.event_type || '').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 32);\n    if (!type && String(b.alertType || '') === '1') type = 'api_down';\n    if (!type && String(b.alertType || '') === '2') type = 'api_up';\n    const map = WEBHOOK_EVENTS[type] || WEBHOOK_EVENTS.info;\n    const monitor = scrub(b.monitor || b.monitorFriendlyName || 'unknown-monitor', 40);\n    ev = { source: 'ops_event_webhook', workflow_id: 'ops-event', workflow_name: 'ops-event-webhook', node_name: monitor,\n      error_class: (WEBHOOK_EVENTS[type] ? type : 'info').toUpperCase(), http_status: 0, execution_id: '',\n      severity: map[0], category: map[1], summary: map[2] + ': ' + monitor };\n  }\n  const id = incidentId(now);\n  const iso = now.toISOString();\n  const fingerprint = [ev.workflow_id, ev.node_name, ev.error_class].join('|').slice(0, 200);\n  const adminLink = ADMIN_BASE + '/en/health?incident=' + id;\n  const head = '[' + ev.severity + '] Convergeo ' + ENV + ' incident ' + id;\n  const text = [head, 'Severity: ' + ev.severity, 'Category: ' + ev.category, 'Impact: ' + ev.summary,\n    'Detected: ' + iso + ' (UTC)', 'Admin: ' + adminLink, '', 'Details stay in n8n and the Admin app; this alert carries no payload.'].join('\\n');\n  out.push({ json: Object.assign({}, ev, { incident_id: id, env: ENV, fingerprint: fingerprint, occurred_at: iso, occurred_ms: now.getTime(),\n    dedupe_cutoff_ms: now.getTime() - 30 * 60 * 1000, admin_link: adminLink, subject: head + ' - ' + ev.category,\n    text: text, wa_text: [head, ev.category + ': ' + ev.summary, iso + ' UTC', adminLink].join('\\n') }) });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "e6bf7927-dcc1-4361-a5d6-235542ec2a99",
+      "name": "Find Recent Alert (30 min)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "fingerprint",
+              "keyValue": "={{ $('Normalise and Redact').first().json.fingerprint }}"
+            },
+            {
+              "condition": "gte",
+              "keyName": "last_seen_ms",
+              "keyValue": "={{ $('Normalise and Redact').first().json.dedupe_cutoff_ms }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1,
+        "orderBy": true,
+        "orderByColumn": "last_seen_ms",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "59f07a6a-d6f7-4c79-85fb-717c4125fb07",
+      "name": "Apply Dedupe Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ev = $('Normalise and Redact').first().json;\n// King 28 Nov 2026:\n// - Background ticks (stock sweeper, ticket issue, ticket hold release, notification dispatch) alert only on the\n//   2nd gateway/connection failure in a row (502/503/504/ECONNREFUSED/ECONNRESET within 6 min).\n// - Everything else, including every money job (payment sweeper, reconciliation, webhook drain, payouts), alerts on the FIRST failure.\n// - Planned restarts: a row in data table ops_alert_mute with until_ms in the future records incidents without emailing.\n//   Mutes longer than 30 minutes ahead are ignored, so a mute can never silence alerts for long.\nconst HOLD_WINDOW_MS = 6 * 60 * 1000;\nconst MAX_MUTE_MS = 30 * 60 * 1000;\nconst BACKGROUND_TICKS = {\n  'F25zEWiPoIveARys|Stock sweeper tick': 1,\n  'Dxv8wGBvzkkru5uq|Issue Paid Ticket Orders': 1,\n  'sevKtX1AmimQCWsG|Notification dispatch tick': 1,\n  'vSBWJ110nBIQMasy|Release Stale Ticket Holds': 1,\n};\nconst TRANSIENT = /^(HTTP_502|HTTP_503|HTTP_504|ECONNREFUSED|ECONNRESET)$/;\nconst holdable = ev.source === 'n8n_error_trigger' && BACKGROUND_TICKS[ev.workflow_id + '|' + ev.node_name] === 1 && TRANSIENT.test(String(ev.error_class));\nconst muted = $('Find Active Mute').all().map(function (i) { return i.json || {}; }).some(function (m) {\n  const u = Number(m.until_ms || 0);\n  return m.id !== undefined && u > ev.occurred_ms && u <= ev.occurred_ms + MAX_MUTE_MS;\n});\nconst rows = $input.all().map(function (i) { return i.json || {}; }).filter(function (r) { return r.id !== undefined && r.fingerprint === ev.fingerprint && String(r.recovered) !== 'true'; });\nfunction held() { return [{ json: Object.assign({}, ev, { is_new: true, hold: true, muted: muted, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }]; }\nif (rows.length) {\n  const r = rows[0];\n  const wasHeld = String(r.held) === 'true';\n  if (!wasHeld) {\n    return [{ json: Object.assign({}, ev, { is_new: false, hold: false, muted: muted, existing_row_id: r.id, existing_incident_id: r.incident_id, occurrences: Number(r.occurrences || 1) + 1 }) }];\n  }\n  if (muted) return held();\n  if (ev.occurred_ms - Number(r.last_seen_ms || 0) <= HOLD_WINDOW_MS) {\n    const summary = ev.summary + ' - failed twice in a row';\n    const text = String(ev.text).replace('Impact: ' + ev.summary, 'Impact: ' + summary);\n    return [{ json: Object.assign({}, ev, { summary: summary, text: text, is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 2 }) }];\n  }\n}\nif (muted || holdable) return held();\nreturn [{ json: Object.assign({}, ev, { is_new: true, hold: false, muted: false, existing_row_id: 0, existing_incident_id: '', occurrences: 1 }) }];"
+      }
+    },
+    {
+      "id": "0fb4d66a-41c4-42fb-808a-a07898c2e2f7",
+      "name": "Is New Incident?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_new }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8f03a93a-5385-4833-9385-8838a7233b85",
+      "name": "Record Incident",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "incident_id": "={{ $json.incident_id }}",
+            "fingerprint": "={{ $json.fingerprint }}",
+            "env": "={{ $json.env }}",
+            "severity": "={{ $json.severity }}",
+            "category": "={{ $json.category }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "node_name": "={{ $json.node_name }}",
+            "error_class": "={{ $json.error_class }}",
+            "summary": "={{ $json.summary }}",
+            "first_seen": "={{ $json.occurred_at }}",
+            "last_seen": "={{ $json.occurred_at }}",
+            "last_seen_ms": "={{ $json.occurred_ms }}",
+            "occurrences": 1,
+            "acked": false,
+            "acked_at": "",
+            "escalated": false,
+            "held": "={{ $json.hold === true }}",
+            "ack_token": "={{ $json.ack_token }}",
+            "ack_expires_ms": "={{ $json.occurred_ms + 3600000 }}",
+            "ack_used": false
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "incident_id",
+              "id": "incident_id",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "fingerprint",
+              "id": "fingerprint",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "env",
+              "id": "env",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "severity",
+              "id": "severity",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "category",
+              "id": "category",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "workflow_name",
+              "id": "workflow_name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "node_name",
+              "id": "node_name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "error_class",
+              "id": "error_class",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "summary",
+              "id": "summary",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "first_seen",
+              "id": "first_seen",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "last_seen",
+              "id": "last_seen",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "last_seen_ms",
+              "id": "last_seen_ms",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "occurrences",
+              "id": "occurrences",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "acked",
+              "id": "acked",
+              "required": false,
+              "type": "boolean"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "acked_at",
+              "id": "acked_at",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "escalated",
+              "id": "escalated",
+              "required": false,
+              "type": "boolean"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "held",
+              "id": "held",
+              "required": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e5f133ae-fb2d-45b5-9a55-007a4d730853",
+      "name": "Count Suppressed Duplicate",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        560
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.existing_row_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "occurrences": "={{ $json.occurrences }}",
+            "last_seen": "={{ $json.occurred_at }}"
+          },
+          "schema": [
+            {
+              "id": "occurrences",
+              "displayName": "occurrences",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen",
+              "displayName": "last_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ec39b304-6846-477e-a17a-1d36ec0dda75",
+      "name": "P0?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Apply Dedupe Window').item.json.severity }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "P0"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c90821ee-2f71-43ad-9acd-cad83d4ce6af",
+      "name": "Wait 10 min for Ack",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1820,
+        420
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "minutes"
+      },
+      "webhookId": "989c42c4-55c7-4a43-8326-95f5f487b126"
+    },
+    {
+      "id": "e83057b7-22aa-4417-a036-2767ab04c86b",
+      "name": "Read Ack State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "incident_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "656a34bd-f3dd-4c19-8711-ba4e2775e343",
+      "name": "Still Unacknowledged?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2340,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.acked) }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2608da48-144a-4a78-be87-cd1e7144849b",
+      "name": "Mark Escalated",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "incident_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "escalated": true
+          },
+          "schema": [
+            {
+              "id": "escalated",
+              "displayName": "escalated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7e7cdf04-97e1-4ca7-8680-f9bc18346e9b",
+      "name": "Validate Ack Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        800
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const b = ($input.first().json && $input.first().json.body) || {};\nconst id = String(b.incident_id || '').trim();\nif (!/^inc-\\d{12}-[a-z0-9]{6}$/.test(id)) { throw new Error('Ack rejected: malformed incident id'); }\nreturn [{ json: { incident_id: id } }];"
+      }
+    },
+    {
+      "id": "d9def223-48f3-4a45-8dfc-28cb11e00ac0",
+      "name": "Mark Incident Acknowledged",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        800
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "incident_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.incident_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "acked": true,
+            "acked_at": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "acked",
+              "displayName": "acked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "acked_at",
+              "displayName": "acked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "21a9e6ff-11ac-444e-a9c5-ee3415983f55",
+      "name": "Sticky Note 3aca396a",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        150
+      ],
+      "parameters": {
+        "content": "## Ops alert router (production)\nAlerts go by email only, via the Resend web API (credential **Resend Ops Alerts**, api.resend.com). Recipients: convergeozambia@gmail.com and prosper2kaluba@gmail.com.\nWhatsApp DMs (WAHA) were removed 28 Nov 2026; WhatsApp returns later through the official Cloud API.\nDedupe: data table ops_alert_incidents, keyed workflow|node|error_class, 30-minute window. P0 with no ack after 10 min sends an ESCALATED email.\nSMTP was dropped: the Hetzner box cannot reach Resend SMTP ports (timeouts).\nMessages carry only: incident id, env, severity, category, timestamp, short impact summary, Admin link.",
+        "color": 4,
+        "width": 560,
+        "height": 420
+      }
+    },
+    {
+      "id": "d06c3a44-b059-4bd7-a7c4-cdeeb32757f1",
+      "name": "API Health Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "authentication": "basicAuth",
+        "httpMethod": "POST",
+        "options": {
+          "noResponseBody": true
+        },
+        "path": "ops-event",
+        "responseMode": "onReceived"
+      },
+      "notes": "Owner input: create and bind a NEW basic-auth credential 'Ops Event Webhook Auth'. Never reuse an internal API token.",
+      "webhookId": "d1a90bbb-e756-47e1-837c-b5879e198bf1",
+      "disabled": true
+    },
+    {
+      "id": "e60d4781-e4ae-4718-a434-c8d88cd2e015",
+      "name": "Acknowledge Incident Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        800
+      ],
+      "parameters": {
+        "authentication": "basicAuth",
+        "httpMethod": "POST",
+        "options": {
+          "noResponseBody": true
+        },
+        "path": "ops-ack",
+        "responseMode": "onReceived"
+      },
+      "notes": "Owner input: bind the same NEW 'Ops Event Webhook Auth' basic-auth credential.",
+      "webhookId": "4ea7c58c-48bf-4c0b-9c84-ed5affcfc32e",
+      "disabled": false
+    },
+    {
+      "id": "a4099571-c47c-41a0-985f-628dc0d78c7c",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').item.json.severity + '] ' + $('Apply Dedupe Window').item.json.category + ' - ' + $('Apply Dedupe Window').item.json.incident_id, text: $('Apply Dedupe Window').item.json.text + (['P0','P1'].includes($('Apply Dedupe Window').item.json.severity) ? '\\n\\nAcknowledge (one tap, link valid 60 minutes, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').item.json.ack_token : '') }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.resend.com/emails"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f9e99bd2-c393-4ef6-9913-f5a33d086ec4",
+      "name": "Escalate Email to Backup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        320
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').first().json.severity + '] ESCALATED, no ack in 10 min - ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: $('Apply Dedupe Window').first().json.text + '\\n\\nAcknowledge (one tap, link valid 60 minutes from the first alert, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').first().json.ack_token }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.resend.com/emails"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true
+    },
+    {
+      "id": "6d791558-318b-4a58-bc70-4c889758998b",
+      "name": "Find Active Mute",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        390,
+        460
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "ops_alert_mute",
+          "mode": "id",
+          "value": "EWzv5yvf3t07chNx"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "gte",
+              "keyName": "until_ms",
+              "keyValue": "={{ $now.toMillis() }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": false
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "489b72dd-ea3a-44a4-8196-2d49159aef74",
+      "name": "Held or Muted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1430,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Apply Dedupe Window').item.json.hold }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          }
+        }
+      }
+    },
+    {
+      "id": "0140444a-c5e5-4d32-b00f-6aa6b55dd837",
+      "name": "Generate Ack Token",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1170,
+        120
+      ],
+      "parameters": {
+        "action": "generate",
+        "dataPropertyName": "ack_token",
+        "encodingType": "hex",
+        "stringLength": 64
+      }
+    },
+    {
+      "id": "8d014227-57c1-44e2-9e4b-af035544ce0c",
+      "name": "Ack Link (open)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1100
+      ],
+      "parameters": {
+        "authentication": "none",
+        "httpMethod": "GET",
+        "options": {
+          "ignoreBots": true
+        },
+        "path": "ops-ack-link",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "50feb717-1b52-4c7c-aa59-9a7fb2066a6b"
+    },
+    {
+      "id": "61838ce9-b4b9-4195-832e-bfa9375d2370",
+      "name": "Find Ack Token (open)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        1100
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "ops_alert_incidents",
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "ack_token",
+              "keyValue": "={{ /^[0-9a-f]{64}$/.test(String(($json.query || {}).t || '')) ? $json.query.t : 'no-token' }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": false
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c383a58a-0227-482a-9ea4-cbc6e8b3ca02",
+      "name": "Build Confirm Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        1100
+      ],
+      "parameters": {
+        "jsCode": "// GET never changes anything: Gmail and other link scanners pre-open links.\nconst esc = function (s) { return String(s == null ? '' : s).replace(/[&<>\"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]; }); };\nconst page = function (body) { return '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Vergeo5 alert</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:24px 16px;background:#f4f5f7;color:#111}main{max-width:440px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:8px 0}.k{color:#555;font-size:14px}button{width:100%;min-height:48px;font-size:17px;font-weight:600;border:0;border-radius:10px;background:#0b6b3a;color:#fff;margin-top:16px}code{word-break:break-all}</style></head><body><main>' + body + '</main></body></html>'; };\nconst q = $('Ack Link (open)').first().json.query || {};\nconst t = String(q.t || '');\nconst r = $input.first().json || {};\nconst found = /^[0-9a-f]{64}$/.test(t) && r.id !== undefined && r.ack_token === t;\nlet body;\nif (!found) {\n  body = '<h1>Link not recognised</h1><p>This acknowledge link is not valid. Use the link in the latest alert email.</p>';\n} else if (String(r.ack_used) === 'true' || String(r.acked) === 'true') {\n  body = '<h1>Already acknowledged</h1><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p><p class=\"k\">Acknowledged at ' + esc(r.acked_at) + '</p>';\n} else if (Number(r.ack_expires_ms || 0) < Date.now()) {\n  body = '<h1>Link expired</h1><p>Acknowledge links last 60 minutes. The incident is still open in n8n.</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>';\n} else {\n  body = '<h1>Acknowledge this alert?</h1><p><strong>' + esc(r.severity) + '</strong> &middot; ' + esc(r.category) + '</p><p class=\"k\">' + esc(r.summary) + '</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code><br>First seen ' + esc(r.first_seen) + ' (UTC)</p><form method=\"post\" action=\"/webhook/ops-ack-link\"><input type=\"hidden\" name=\"t\" value=\"' + esc(t) + '\"><button type=\"submit\">Acknowledge</button></form><p class=\"k\">This stops the 10-minute escalation email. It does not fix anything.</p>';\n}\nreturn [{ json: { html: page(body) } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "e3bafd2c-46c9-4e54-af97-e49ed2fe1dc7",
+      "name": "Ack Link (confirm)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1340
+      ],
+      "parameters": {
+        "authentication": "none",
+        "httpMethod": "POST",
+        "options": {
+          "ignoreBots": true
+        },
+        "path": "ops-ack-link",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "9c35bf58-5bd2-477a-b385-33a590c41b58"
+    },
+    {
+      "id": "cf0d6ae8-f8ea-468a-ac79-6d950f622831",
+      "name": "Find Ack Token (confirm)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        1340
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "ops_alert_incidents",
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "ack_token",
+              "keyValue": "={{ /^[0-9a-f]{64}$/.test(String(($json.body || {}).t || '')) ? $json.body.t : 'no-token' }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": false
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dc327cad-6aa6-4da9-a073-9b41068aed3e",
+      "name": "Check Ack Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        1340
+      ],
+      "parameters": {
+        "jsCode": "const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>\"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]; }); };\nconst page = function (body) { return '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Vergeo5 alert</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:24px 16px;background:#f4f5f7;color:#111}main{max-width:440px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:8px 0}.k{color:#555;font-size:14px}code{word-break:break-all}</style></head><body><main>' + body + '</main></body></html>'; };\nconst b = $('Ack Link (confirm)').first().json.body || {};\nconst t = String(b.t || '');\nconst r = $input.first().json || {};\nconst found = /^[0-9a-f]{64}$/.test(t) && r.id !== undefined && r.ack_token === t;\nconst used = found && (String(r.ack_used) === 'true' || String(r.acked) === 'true');\nconst expired = found && Number(r.ack_expires_ms || 0) < Date.now();\nconst ok = found && !used && !expired;\nlet html = '';\nif (!found) html = page('<h1>Link not recognised</h1><p>Nothing was changed.</p>');\nelse if (used) html = page('<h1>Already acknowledged</h1><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>');\nelse if (expired) html = page('<h1>Link expired</h1><p>Nothing was changed. Acknowledge links last 60 minutes.</p>');\nelse html = page('<h1>Acknowledged</h1><p>No escalation email will be sent for this incident.</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>');\nreturn [{ json: { ok: ok, row_id: ok ? r.id : 0, incident_id: r.incident_id || '', html: html } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "bf71d332-972d-4846-8a4c-423ce7260e8e",
+      "name": "Token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        1340
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          }
+        }
+      }
+    },
+    {
+      "id": "f3370bc6-b0b7-4077-8538-3aeae7a49342",
+      "name": "Mark Acked via Link",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        1260
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "acked",
+              "id": "acked",
+              "required": false,
+              "type": "boolean"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "acked_at",
+              "id": "acked_at",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "ack_used",
+              "id": "ack_used",
+              "required": false,
+              "type": "boolean"
+            }
+          ],
+          "value": {
+            "ack_used": true,
+            "acked": true,
+            "acked_at": "={{ $now.toISO() }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "ops_alert_incidents",
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "id",
+              "keyValue": "={{ $json.row_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "resource": "row"
+      }
+    },
+    {
+      "id": "b7d60fd7-4798-4788-90b1-6928438a0262",
+      "name": "Ack Done Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        1260
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { html: $('Check Ack Token').first().json.html } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "21939b06-4a65-4467-be78-dae16241e49d",
+      "name": "Respond Ack Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1560,
+        1200
+      ],
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              },
+              {
+                "name": "X-Frame-Options",
+                "value": "DENY"
+              }
+            ]
+          }
+        },
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}"
+      }
+    },
+    {
+      "id": "85ab7d89-d7bb-59ce-ac18-ec9aa2586eca",
+      "name": "Money Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "801b80bf-49e2-5de1-8e19-47be10b87d49",
+              "leftValue": "={{ $('Apply Dedupe Window').item.json.category }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "money_job_failure"
+            },
+            {
+              "id": "c10a4a42-3ba7-5029-abf2-953d1fd05c72",
+              "leftValue": "={{ $('Apply Dedupe Window').item.json.source }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "n8n_error_trigger"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "position": [
+        1820,
+        420
+      ]
+    },
+    {
+      "id": "bb41defb-18b2-5666-9c87-184c380d4829",
+      "name": "Recovery Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Auto-recovery is only attempted for jobs we can tell apart. Executions are listed per WORKFLOW, so a workflow with several\n// triggers (C1MpTNjrfLACMG3f payment crons, zkIe2zW72qp5fcli nudges) could look recovered because a sibling trigger succeeded.\n// Only single-trigger money workflows listed here are eligible: id -> run interval in minutes. Everything else escalates as before.\nconst RECOVERABLE = {\n  Dxv8wGBvzkkru5uq: 1, // [PROD] Ticket Issue Tick\n  vSBWJ110nBIQMasy: 2, // [PROD] Ticket Release Tick\n  F25zEWiPoIveARys: 2, // Vergeo5 - reservation sweeper\n};\nconst ev = $('Apply Dedupe Window').first().json;\nconst interval = Object.prototype.hasOwnProperty.call(RECOVERABLE, ev.workflow_id) ? RECOVERABLE[ev.workflow_id] : 0;\n// Window = one run interval + about 1 minute, capped at 8 so escalation stays at 10 minutes in total.\nconst minutes = interval > 0 ? Math.min(8, interval + 1) : 0;\nreturn [{ json: { eligible: interval > 0, recovery_wait_min: minutes, ack_wait_min: 10 - minutes } }];"
+      },
+      "position": [
+        1950,
+        300
+      ]
+    },
+    {
+      "id": "eb6224e3-831e-5e10-bc6b-f597bdfee1b8",
+      "name": "Recoverable Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "aff018b6-e49d-5ef5-8770-537eb4a29216",
+              "leftValue": "={{ String($json.eligible) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "position": [
+        2080,
+        300
+      ]
+    },
+    {
+      "id": "544a4495-932f-5586-aebf-ff00288d9e81",
+      "name": "Wait for Recovery",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.recovery_wait_min }}",
+        "unit": "minutes"
+      },
+      "position": [
+        2210,
+        200
+      ],
+      "webhookId": "557fe119-08c1-5334-ad63-965cf2a0f4aa"
+    },
+    {
+      "id": "d458f948-a2c6-5119-be8c-19c282a872fa",
+      "name": "Find Later Runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "method": "GET",
+        "url": "={{ ($env.N8N_PUBLIC_API_URL || 'http://localhost:5678') + '/api/v1/executions' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "workflowId",
+              "value": "={{ $('Apply Dedupe Window').first().json.workflow_id }}"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        2470,
+        200
+      ],
+      "credentials": {
+        "n8nApi": {
+          "id": "REPLACE_WITH_N8N_API_CREDENTIAL",
+          "name": "n8n API (ops recovery, read-only)"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "da294130-b737-5452-a6fa-ca3c71aa2273",
+      "name": "Evaluate Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// King 30 Nov 2026: a money job that fails once and whose next run succeeds shortly after is auto-resolved.\n// Fails toward escalating: ANY doubt (lookup error, ineligible job, a later run that is not success, no later run) returns recovered 'false'.\n// Lists every status (success, error, crashed, canceled, running, waiting, new), so an unfinished or crashed run blocks recovery.\ntry {\n  const ev = $('Apply Dedupe Window').first().json;\n  const RECOVERABLE = ['Dxv8wGBvzkkru5uq', 'vSBWJ110nBIQMasy', 'F25zEWiPoIveARys'];\n  const out = function (recovered, reason, extra) {\n    return [{ json: Object.assign({ recovered: recovered ? 'true' : 'false', reason: reason, incident_id: ev.incident_id, recovered_at: new Date().toISOString() }, extra || {}) }];\n  };\n  const eligible = ev.source === 'n8n_error_trigger' && ev.category === 'money_job_failure' && RECOVERABLE.indexOf(ev.workflow_id) !== -1;\n  if (!eligible) return out(false, 'not_eligible');\n  const items = $('Find Later Runs').all().map(function (i) { return i.json || {}; });\n  if (items.some(function (j) { return j.error !== undefined || j.message !== undefined && j.data === undefined && j.id === undefined; })) return out(false, 'lookup_failed');\n  const runs = [];\n  items.forEach(function (j) {\n    if (Array.isArray(j.data)) j.data.forEach(function (r) { runs.push(r); });\n    else if (j.id !== undefined && j.id !== null && j.id !== '') runs.push(j);\n  });\n  const failedId = String(ev.execution_id || '');\n  const later = runs.filter(function (r) {\n    const t = Date.parse(r.startedAt || '');\n    return String(r.id) !== failedId && Number.isFinite(t) && t > Number(ev.occurred_ms);\n  });\n  if (later.length === 0) return out(false, 'no_later_run_yet', { later_runs: 0 });\n  const bad = later.filter(function (r) { return r.status !== 'success'; });\n  if (bad.length > 0) return out(false, 'later_run_not_success', { later_runs: later.length, not_success: bad.length });\n  return out(true, 'next_run_succeeded', { later_runs: later.length });\n} catch (e) {\n  return [{ json: { recovered: 'false', reason: 'evaluation_error' } }];\n}"
+      },
+      "position": [
+        2730,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "2f138158-f6a8-593a-857d-bd7f1f152d1a",
+      "name": "Recovered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "466fc672-810d-5f7f-afc2-240815eec09c",
+              "leftValue": "={{ String($json.recovered) }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "position": [
+        2990,
+        200
+      ]
+    },
+    {
+      "id": "e7a99469-24cc-5f72-a6b4-6764a1dd1afb",
+      "name": "Mark Recovered",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YWiJaZ5Nc7GHu5zC",
+          "cachedResultName": "ops_alert_incidents"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "incident_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Apply Dedupe Window').first().json.incident_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "recovered": true,
+            "recovered_at": "={{ $json.recovered_at }}",
+            "last_seen_ms": 0
+          },
+          "schema": [
+            {
+              "id": "recovered",
+              "displayName": "recovered",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recovered_at",
+              "displayName": "recovered_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen_ms",
+              "displayName": "last_seen_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "position": [
+        3250,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "b6996f3b-2918-5572-baac-40ff197f389b",
+      "name": "Email Recovered Note",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert RECOVERED] ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: 'Recovered, no action needed. ' + $('Apply Dedupe Window').first().json.workflow_name + ' failed once and the next run succeeded shortly after. Incident ' + $('Apply Dedupe Window').first().json.incident_id + ' was auto-resolved and will not escalate.' }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://api.resend.com/emails"
+      },
+      "position": [
+        3510,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": null
+    },
+    {
+      "id": "37a82217-ef7e-532e-bd1b-77659ca7a194",
+      "name": "Wait Remaining Time for Ack",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ 10 - Number($('Recovery Window').first().json.recovery_wait_min || 0) }}",
+        "unit": "minutes"
+      },
+      "position": [
+        3250,
+        420
+      ],
+      "webhookId": "d29cfa62-16a9-584f-b845-a92021981e75"
+    }
+  ],
+  "connections": {
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Normalise and Redact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Recent Alert (30 min)": {
+      "main": [
+        [
+          {
+            "node": "Apply Dedupe Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Dedupe Window": {
+      "main": [
+        [
+          {
+            "node": "Is New Incident?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Incident?": {
+      "main": [
+        [
+          {
+            "node": "Generate Ack Token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count Suppressed Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P0?": {
+      "main": [
+        [
+          {
+            "node": "Money Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 min for Ack": {
+      "main": [
+        [
+          {
+            "node": "Read Ack State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ack State": {
+      "main": [
+        [
+          {
+            "node": "Still Unacknowledged?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still Unacknowledged?": {
+      "main": [
+        [
+          {
+            "node": "Mark Escalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Ack Request": {
+      "main": [
+        [
+          {
+            "node": "Mark Incident Acknowledged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Health Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise and Redact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge Incident Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Ack Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Escalated": {
+      "main": [
+        [
+          {
+            "node": "Escalate Email to Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise and Redact": {
+      "main": [
+        [
+          {
+            "node": "Find Active Mute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Active Mute": {
+      "main": [
+        [
+          {
+            "node": "Find Recent Alert (30 min)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Incident": {
+      "main": [
+        [
+          {
+            "node": "Held or Muted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Held or Muted?": {
+      "main": [
+        null,
+        [
+          {
+            "node": "P0?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Ack Token": {
+      "main": [
+        [
+          {
+            "node": "Record Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ack Link (open)": {
+      "main": [
+        [
+          {
+            "node": "Find Ack Token (open)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Ack Token (open)": {
+      "main": [
+        [
+          {
+            "node": "Build Confirm Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Confirm Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Ack Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ack Link (confirm)": {
+      "main": [
+        [
+          {
+            "node": "Find Ack Token (confirm)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Ack Token (confirm)": {
+      "main": [
+        [
+          {
+            "node": "Check Ack Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Ack Token": {
+      "main": [
+        [
+          {
+            "node": "Token OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token OK?": {
+      "main": [
+        [
+          {
+            "node": "Mark Acked via Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Ack Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Acked via Link": {
+      "main": [
+        [
+          {
+            "node": "Ack Done Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ack Done Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Ack Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Money Job?": {
+      "main": [
+        [
+          {
+            "node": "Recovery Window",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10 min for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recovery Window": {
+      "main": [
+        [
+          {
+            "node": "Recoverable Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recoverable Job?": {
+      "main": [
+        [
+          {
+            "node": "Wait for Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10 min for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Recovery": {
+      "main": [
+        [
+          {
+            "node": "Find Later Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Later Runs": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Recovery": {
+      "main": [
+        [
+          {
+            "node": "Recovered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recovered?": {
+      "main": [
+        [
+          {
+            "node": "Mark Recovered",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Remaining Time for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Recovered": {
+      "main": [
+        [
+          {
+            "node": "Email Recovered Note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Remaining Time for Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Remaining Time for Ack": {
+      "main": [
+        [
+          {
+            "node": "Read Ack State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "availableInMCP": true
+  },
+  "tags": []
+}
