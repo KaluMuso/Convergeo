@@ -3220,8 +3220,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts start soon",
-        "body": "We are not paying out through the app during the pilot. Your sales are still tracked — open Payouts to see how money works for now."
+        "title": "Versements quotidiens par notre équipe",
+        "body": "Pendant la phase pilote, notre équipe vous verse vos gains une fois par jour, dès K200 libérés. Vergeo5 prend en charge les frais de versement. Ouvrez Versements pour ajouter votre numéro."
       }
     },
     "jobs": {

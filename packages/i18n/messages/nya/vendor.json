@@ -3297,8 +3297,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts start soon",
-        "body": "We are not paying out through the app during the pilot. Your sales are still tracked — open Payouts to see how money works for now."
+        "title": "Payouts are paid daily by our team",
+        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
       }
     },
     "jobs": {
