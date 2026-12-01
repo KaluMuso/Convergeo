@@ -331,6 +331,7 @@
       "codTitle": "已下单 — 货到付款",
       "codBody": "请准备好 {amount} 现金，订单送到时交给骑手。",
       "codCta": "查看我的订单",
+      "youSaved": "您节省了 {amount}",
       "cancelledTitle": "付款已取消",
       "cancelledBody": "您在手机上拒绝了付款。请返回重试，或换一种付款方式。",
       "cancelledCta": "返回付款",

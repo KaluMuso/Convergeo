@@ -287,6 +287,7 @@
       "cancelledTitle": "Payment yacotsedwa",
       "codBody": "Khalani ndi {amount} mu cash pamene order yanu ifika. Courier wathu adzatenga payment pa delivery.",
       "codCta": "Onani zinthu za order",
+      "youSaved": "⚠ You saved {amount}",
       "codTitle": "Order yaiyikidwa — lipirani pa delivery",
       "confirmingBody": "Talandira signal ya payment ndipo tikutsimikiza order yanu. Izi si final paid confirmation — onani order status pa escrow updates.",
       "confirmingTitle": "Tikutsimikiza payment yanu",

@@ -334,6 +334,7 @@
       "codTitle": "Order placed — pay when it arrives",
       "codBody": "Have {amount} in cash ready. Pay the rider when your order arrives.",
       "codCta": "See my order",
+      "youSaved": "You saved {amount}",
       "cancelledTitle": "Payment stopped",
       "cancelledBody": "You said no on your phone. Go back and try again, or choose another way to pay.",
       "cancelledCta": "Go back and pay",

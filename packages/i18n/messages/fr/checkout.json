@@ -331,6 +331,7 @@
       "codTitle": "Commande passée — payez à l'arrivée",
       "codBody": "Préparez {amount} en espèces. Payez le livreur à l'arrivée de la commande.",
       "codCta": "Voir ma commande",
+      "youSaved": "Vous avez économisé {amount}",
       "cancelledTitle": "Paiement arrêté",
       "cancelledBody": "Vous avez refusé sur le téléphone. Revenez en arrière pour réessayer ou choisir un autre moyen de paiement.",
       "cancelledCta": "Revenir et payer",
