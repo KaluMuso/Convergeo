@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from app.errors import AppError
 from app.services.payments.base import ProviderOutcome, ProviderResult
 from app.services.payments.fees import book_transfer_fee, fee_fields_from_provider_raw
+from app.services.payments.state import SYSTEM_ACTOR_ID
 from app.services.payouts.execution import (
     BankPayoutFn,
     MomoPayoutFn,
@@ -33,6 +34,7 @@ from app.services.payouts.obligation import (
     obligation_from_snapshot,
     validate_transfer_observation,
 )
+from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
 from app.services.refunds.state import complete_refund_from_provider_payout
 
@@ -393,6 +395,13 @@ async def retry_payout_row(
             ).eq("id", payout_id).eq("status", "pending").eq(
                 "resolve_snapshot->dispatch->>state", "never_sent"
             ).execute()
+            alert_destination_changed_after_hold(
+                service_client.client,
+                payout_id=payout_id,
+                vendor_id=str(payout_row["vendor_id"]),
+                amount_ngwee=amount_ngwee,
+                actor_id=SYSTEM_ACTOR_ID,
+            )
             return "manual"
         claimed = _claim_first_dispatch(
             service_client,
