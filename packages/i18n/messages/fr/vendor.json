@@ -256,6 +256,29 @@
       "cameraError": "Impossible d'ouvrir la caméra. Autorisez l'accès dans votre navigateur, ou importez une photo.",
       "invalidFileType": "Choisissez une image JPEG, PNG ou WebP.",
       "fileTooLarge": "Image trop volumineuse. Choisissez un fichier de moins de 10 Mo.",
+      "errors": {
+        "invalid_type": "Choisissez une image JPEG, PNG ou WebP.",
+        "too_large": "Image trop volumineuse. Choisissez un fichier de moins de 10 Mo.",
+        "encode_failed": "Impossible de lire cette image. Essayez une autre photo.",
+        "blurry_document": "Cette photo est floue. Reprenez-la à la lumière du jour, sans bouger."
+      },
+      "help": {
+        "heading": "Ce que nous attendons de vos photos",
+        "privacy": "Vos pièces sont stockées dans un coffre privé. Seuls les agents Vergeo5 qui valident les vendeurs y ont accès — pas les acheteurs ni les autres vendeurs.",
+        "formats": "Formats acceptés : JPEG, PNG ou WebP, jusqu'à {maxMb} Mo chacun.",
+        "goodScan": "Une bonne photo est nette, bien éclairée, avec les quatre coins visibles et sans reflet.",
+        "rejected": "En cas de refus, nous expliquons pourquoi dans l'appli. Corrigez seulement ce qui est signalé et renvoyez — sans tout recommencer.",
+        "docs": {
+          "nrc": {
+            "title": "Photo du NRC",
+            "body": "Le recto de votre carte d'identité verte (NRC). Le nom doit correspondre à votre mobile money."
+          },
+          "selfie": {
+            "title": "Photo du visage",
+            "body": "Un selfie net pour faire correspondre votre visage à la NRC. Sans chapeau ni lunettes de soleil."
+          }
+        }
+      },
       "uploadFailed": "La photo n'est pas partie. Vérifiez votre connexion et réessayez.",
       "uploaded": "Enregistré",
       "nrcDone": "Photo NRC enregistrée",
@@ -270,7 +293,7 @@
     },
     "review": {
       "heading": "Vérifier et envoyer",
-      "intro": "Vérifiez vos informations. Nous répondons en général sous un jour ouvré.",
+      "intro": "Vérifiez vos informations puis envoyez. Vous verrez le résultat dans l'appli quand la vérification est terminée.",
       "businessSection": "Entreprise",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -354,7 +377,7 @@
         },
         "review": {
           "title": "Contrôle par Vergeo5",
-          "why": "Notre équipe vérifie tout, en général sous 1 jour ouvré, et vous informe du résultat."
+          "why": "Notre équipe vérifie vos documents et vous informe du résultat dans l'appli."
         }
       },
       "states": {
@@ -411,7 +434,29 @@
       "minimum_required": "Gardez au moins {count} vraie photo tant que ce produit est en vente.",
       "retry": "Réessayer",
       "duplicate": "Cette photo figure déjà sur l'annonce.",
-      "dedupCanonical": "Cette photo est déjà la photo principale du produit : les acheteurs la voient sur votre annonce. Inutile de la téléverser à nouveau."
+      "dedupCanonical": "Cette photo est déjà la photo principale du produit : les acheteurs la voient sur votre annonce. Inutile de la téléverser à nouveau.",
+      "guidance": {
+        "heading": "Conseils photo",
+        "dismiss": "Masquer",
+        "examplesLabel": "Bon vs flou",
+        "goodLabel": "Bon",
+        "badLabel": "Trop sombre / flou",
+        "goodAlt": "Exemple de photo produit nette sur fond uni",
+        "tips": {
+          "background": "Fond uni pour que le produit ressort.",
+          "light": "La lumière du jour est idéale — évitez l'ombre dense et les reflets.",
+          "angles": "Montrez face, dos, étiquettes et défauts éventuels.",
+          "limit": "Jusqu'à {max} photos.",
+          "cover": "La première photo est la couverture dans la recherche.",
+          "clean": "Pas de texte, autocollants ni filigrane.",
+          "minSize": "Photo nette d'au moins {minEdge}px sur le plus grand côté."
+        }
+      },
+      "errors": {
+        "invalid_type": "Choisissez une image JPEG, PNG, WebP ou AVIF.",
+        "too_large": "Cette photo dépasse 10 Mo. Choisissez un fichier plus petit.",
+        "blurry_document": "Photo trop petite ou floue. Reprenez-la à la lumière du jour."
+      }
     },
     "meta": {
       "title": "Ajouter un produit — Vergeo5 Vendeur",
@@ -1536,7 +1581,12 @@
         "history": "Chaque versement vers votre numéro mobile money, avec son statut",
         "statement": "Un relevé mensuel téléchargeable"
       },
-      "notify": "Nous vous préviendrons sur WhatsApp avant l'activation des versements."
+      "notify": "Nous vous préviendrons par e-mail et dans l'application avant l'activation des versements.",
+      "setup": {
+        "heading": "Ajoutez dès maintenant votre numéro de versement",
+        "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
+        "cta": "Ajouter ou modifier le numéro de versement"
+      }
     }
   },
   "scan": {
@@ -1602,6 +1652,10 @@
       "staleToken": {
         "title": "Code expiré",
         "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+      },
+      "pinLocked": {
+        "title": "Trop de PIN incorrects",
+        "body": "Le retrait par PIN est verrouillé pour cette commande pendant quelques minutes. Demandez au client de montrer le code QR, ou réessayez plus tard."
       },
       "forbidden": {
         "title": "Pas votre commande",
@@ -2712,7 +2766,8 @@
       "loadFailed": "Impossible de charger votre mode de versement.",
       "current": "{rail} mobile money · {number}",
       "none": "Aucun mode de versement pour le moment.",
-      "change": "Changer de mode de versement"
+      "change": "Changer de mode de versement",
+      "pilotLink": "Ajouter ou modifier le numéro de versement"
     },
     "language": {
       "heading": "Langue",
@@ -2866,8 +2921,10 @@
       "openServiceBookings": "Un client a payé un service de ce lot. Attendez qu’il l’utilise avant de mettre en pause, d’archiver ou de modifier le lot.",
       "typeImmutable": "Le type d'offre ne peut pas être modifié.",
       "rateLimited": "Trop de modifications. Patientez une minute et réessayez.",
-      "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide."
-    }
+      "perCustomerLimitInvalid": "Saisissez un nombre entier de 1 à 1 000, ou laissez vide.",
+      "overrideReasonRequired": "Un motif est obligatoire pour cette action."
+    },
+    "openServiceBookings": "{count, plural, one {# réservation de service payée en cours — attendez que le client l'utilise avant de mettre en pause, d'archiver ou de modifier le prix.} other {# réservations de services payées en cours — attendez que les clients les utilisent avant de mettre en pause, d'archiver ou de modifier le prix.}}"
   },
   "coupons": {
     "meta": {

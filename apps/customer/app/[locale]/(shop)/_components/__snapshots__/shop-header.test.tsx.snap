@@ -32,32 +32,26 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
           href="/en"
         >
           <span
-            class="inline-flex items-center min-w-0 max-w-[8.25rem]"
+            class="inline-flex items-center gap-2 min-w-0 max-w-[8.25rem]"
             data-testid="brand-logo"
           >
             <img
-              alt="Vergeo5"
-              class="h-auto w-auto max-w-[9.5rem] sm:max-w-[10.5rem] mix-blend-multiply dark:hidden"
+              alt=""
+              aria-hidden="true"
+              class="shrink-0 object-contain"
               data-nimg="1"
               decoding="async"
-              height="22"
-              src="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=384&q=75"
-              srcset="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=256&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=384&q=75 2x"
-              style="color: transparent; height: 22px;"
-              width="129"
+              height="24"
+              src="/_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=48&q=75"
+              srcset="/_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=32&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=48&q=75 2x"
+              style="color: transparent; height: 24px; width: 24px;"
+              width="24"
             />
-            <img
-              alt="Vergeo5"
-              class="h-auto w-auto max-w-[9.5rem] sm:max-w-[10.5rem] hidden mix-blend-screen dark:block"
-              data-nimg="1"
-              decoding="async"
-              height="22"
-              loading="lazy"
-              src="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=384&q=75"
-              srcset="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=256&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=384&q=75 2x"
-              style="color: transparent; height: 22px;"
-              width="129"
-            />
+            <span
+              class="font-display font-bold leading-none tracking-tight text-current text-xl"
+            >
+              Vergeo5
+            </span>
           </span>
         </a>
       </div>
@@ -148,32 +142,26 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
         href="/en"
       >
         <span
-          class="inline-flex items-center"
+          class="inline-flex items-center gap-2"
           data-testid="brand-logo"
         >
           <img
-            alt="Vergeo5"
-            class="h-auto w-auto max-w-[9.5rem] sm:max-w-[10.5rem] mix-blend-multiply dark:hidden"
+            alt=""
+            aria-hidden="true"
+            class="shrink-0 object-contain"
             data-nimg="1"
             decoding="async"
-            height="26"
-            src="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=384&q=75"
-            srcset="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=256&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-light.webp&w=384&q=75 2x"
-            style="color: transparent; height: 26px;"
-            width="152"
+            height="28"
+            src="/_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=64&q=75"
+            srcset="/_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=32&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-mark.webp&w=64&q=75 2x"
+            style="color: transparent; height: 28px; width: 28px;"
+            width="28"
           />
-          <img
-            alt="Vergeo5"
-            class="h-auto w-auto max-w-[9.5rem] sm:max-w-[10.5rem] hidden mix-blend-screen dark:block"
-            data-nimg="1"
-            decoding="async"
-            height="26"
-            loading="lazy"
-            src="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=384&q=75"
-            srcset="/_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=256&q=75 1x, /_next/image?url=%2Fbrand%2Fconvergeo-wordmark-on-dark.webp&w=384&q=75 2x"
-            style="color: transparent; height: 26px;"
-            width="152"
-          />
+          <span
+            class="font-display font-bold leading-none tracking-tight text-current text-2xl"
+          >
+            Vergeo5
+          </span>
         </span>
       </a>
     </div>

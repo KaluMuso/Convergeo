@@ -256,6 +256,29 @@
       "cameraError": "无法打开相机。请在浏览器中允许相机权限，或改上传照片。",
       "invalidFileType": "请选择 JPEG、PNG 或 WebP 图片。",
       "fileTooLarge": "图片太大，请选择小于 10 MB 的文件。",
+      "errors": {
+        "invalid_type": "请选择 JPEG、PNG 或 WebP 图片。",
+        "too_large": "图片太大，请选择小于 10 MB 的文件。",
+        "encode_failed": "无法读取该图片，请换一张照片。",
+        "blurry_document": "照片模糊。请在光线充足处重拍并保持手机稳定。"
+      },
+      "help": {
+        "heading": "我们需要什么样的照片",
+        "privacy": "证件照片存放在私密空间，只有 Vergeo5 审核卖家的人员可以查看，买家和其他卖家看不到。",
+        "formats": "支持 JPEG、PNG 或 WebP，每张不超过 {maxMb} MB。",
+        "goodScan": "清晰、光线充足，证件四角完整，卡面无反光。",
+        "rejected": "若未通过，我们会在应用中说明原因。按提示修改后重新提交即可，无需从头开始。",
+        "docs": {
+          "nrc": {
+            "title": "NRC 照片",
+            "body": "赞比亚绿色身份证（NRC）正面，姓名须与移动钱包一致。"
+          },
+          "selfie": {
+            "title": "人脸照片",
+            "body": "清晰的自拍，用于与 NRC 比对。请勿戴帽子或墨镜。"
+          }
+        }
+      },
       "uploadFailed": "照片没有发送成功。请检查网络后重试。",
       "uploaded": "已保存",
       "nrcDone": "NRC 照片已保存",
@@ -270,7 +293,7 @@
     },
     "review": {
       "heading": "核对并提交",
-      "intro": "请核对信息。我们通常一个工作日内回复。",
+      "intro": "请核对信息后提交。核验完成后您可在应用中查看结果。",
       "businessSection": "商户",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -354,7 +377,7 @@
         },
         "review": {
           "title": "Vergeo5 审核",
-          "why": "我们的团队会核查所有资料，通常在 1 个工作日内完成，并告知您结果。"
+          "why": "我们的团队会核查您的证件，并在应用中告知结果。"
         }
       },
       "states": {
@@ -411,7 +434,29 @@
       "minimum_required": "商品在售时，至少保留 {count} 张实拍照片。",
       "retry": "重试",
       "duplicate": "该照片已在此商品中。",
-      "dedupCanonical": "该照片已是产品主图，买家会在您的商品中看到它，无需重复上传。"
+      "dedupCanonical": "该照片已是产品主图，买家会在您的商品中看到它，无需重复上传。",
+      "guidance": {
+        "heading": "拍照提示",
+        "dismiss": "隐藏提示",
+        "examplesLabel": "好图与模糊对比",
+        "goodLabel": "合格",
+        "badLabel": "过暗 / 模糊",
+        "goodAlt": "示例：简洁背景下的清晰商品照片",
+        "tips": {
+          "background": "使用简洁背景，突出商品。",
+          "light": "自然光最佳，避免强阴影和反光。",
+          "angles": "拍摄正面、背面、标签及瑕疵。",
+          "limit": "最多 {max} 张照片。",
+          "cover": "第一张照片是搜索中展示的封面。",
+          "clean": "不要加水印、贴纸或文字。",
+          "minSize": "最长边至少 {minEdge}px，画面清晰。"
+        }
+      },
+      "errors": {
+        "invalid_type": "请选择 JPEG、PNG、WebP 或 AVIF 图片。",
+        "too_large": "照片超过 10 MB，请换较小的文件。",
+        "blurry_document": "照片太小或不够清晰，请在光线充足处重拍。"
+      }
     },
     "meta": {
       "title": "添加商品 — Vergeo5 卖家",
@@ -1536,7 +1581,12 @@
         "history": "每一笔转入您移动钱包号码的付款及其状态",
         "statement": "可下载的月度对账单"
       },
-      "notify": "开通付款前，我们会通过 WhatsApp 通知您。"
+      "notify": "开通付款前，我们会通过电子邮件和应用内通知您。",
+      "setup": {
+        "heading": "现在添加您的收款号码",
+        "body": "请现在添加您的移动支付号码。我们会核对号码名称与您已验证的姓名是否一致，然后等待 24 小时后才可使用。在付款功能开启之前，不会向该号码转账。",
+        "cta": "添加或更改收款号码"
+      }
     }
   },
   "scan": {
@@ -1602,6 +1652,10 @@
       "staleToken": {
         "title": "代码已过期",
         "body": "客户可能有更新的取货码。请让其刷新订单页面或 WhatsApp 消息。"
+      },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
       },
       "forbidden": {
         "title": "非您的订单",
@@ -2712,7 +2766,8 @@
       "loadFailed": "无法加载您的结算方式。",
       "current": "{rail} 移动支付 · {number}",
       "none": "尚未设置结算方式。",
-      "change": "更改结算方式"
+      "change": "更改结算方式",
+      "pilotLink": "添加或更改收款号码"
     },
     "language": {
       "heading": "语言",
@@ -2866,8 +2921,10 @@
       "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，再暂停、归档或修改该套装。",
       "typeImmutable": "优惠类型不能更改。",
       "rateLimited": "修改过于频繁，请稍候再试。",
-      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。"
-    }
+      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。",
+      "overrideReasonRequired": "此操作需要填写原因。"
+    },
+    "openServiceBookings": "{count, plural, other {有 # 笔已付款的服务预约尚未使用——请先等客户使用后再暂停、归档或改价。}}"
   },
   "coupons": {
     "meta": {

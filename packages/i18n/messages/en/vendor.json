@@ -256,6 +256,29 @@
       "cameraError": "We could not open your camera. Allow camera access in your browser, or upload a photo instead.",
       "invalidFileType": "Choose a JPEG, PNG or WebP image.",
       "fileTooLarge": "That image is too large. Choose a file under 10 MB.",
+      "errors": {
+        "invalid_type": "Choose a JPEG, PNG or WebP image.",
+        "too_large": "That image is too large. Choose a file under 10 MB.",
+        "encode_failed": "We could not read that image. Try another photo.",
+        "blurry_document": "This photo looks blurry. Retake it in good light and hold the phone still."
+      },
+      "help": {
+        "heading": "What we need from your photos",
+        "privacy": "Your ID photos are stored in a private vault. Only Vergeo5 staff who review sellers can see them — buyers and other sellers cannot.",
+        "formats": "Accepted: JPEG, PNG or WebP, up to {maxMb} MB each.",
+        "goodScan": "A good photo is sharp, well lit, and shows the whole document with all four corners visible. No glare on the card.",
+        "rejected": "If we reject your application, we tell you why in the app. Fix only what we flag and send again — you do not start over.",
+        "docs": {
+          "nrc": {
+            "title": "NRC photo",
+            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+          },
+          "selfie": {
+            "title": "Face photo",
+            "body": "A clear selfie so we can match your face to the NRC. No hat or sunglasses."
+          }
+        }
+      },
       "uploadFailed": "The photo didn't send. Check your internet and try again.",
       "uploaded": "Saved",
       "nrcDone": "NRC photo saved",
@@ -270,7 +293,7 @@
     },
     "review": {
       "heading": "Check and send",
-      "intro": "Check your details. We usually reply within one working day.",
+      "intro": "Check your details, then send. You will see the result in the app when your ID check is finished.",
       "businessSection": "Business",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -354,7 +377,7 @@
         },
         "review": {
           "title": "Check by Vergeo5",
-          "why": "Our team checks everything, usually within 1 working day, and lets you know the result."
+          "why": "Our team checks your documents and lets you know the result in the app."
         }
       },
       "states": {
@@ -411,7 +434,29 @@
       "minimum_required": "Keep at least {count} real photo while this product is for sale.",
       "retry": "Retry",
       "duplicate": "This photo is already on the listing.",
-      "dedupCanonical": "This photo is already the product's main photo, so shoppers see it on your listing. No need to upload it again."
+      "dedupCanonical": "This photo is already the product's main photo, so shoppers see it on your listing. No need to upload it again.",
+      "guidance": {
+        "heading": "Photo tips",
+        "dismiss": "Hide tips",
+        "examplesLabel": "Good vs blurry example",
+        "goodLabel": "Good",
+        "badLabel": "Too dark / blurry",
+        "goodAlt": "Example of a clear product photo on a plain background",
+        "tips": {
+          "background": "Use a plain background so buyers see the product.",
+          "light": "Daylight works best — avoid deep shade and glare.",
+          "angles": "Show front, back, labels and any wear or damage.",
+          "limit": "You can add up to {max} photos.",
+          "cover": "The first photo is the cover buyers see in search.",
+          "clean": "No text overlays, stickers or watermarks.",
+          "minSize": "Use a sharp photo at least {minEdge}px on the longest side."
+        }
+      },
+      "errors": {
+        "invalid_type": "Choose a JPEG, PNG, WebP or AVIF image.",
+        "too_large": "That photo is over 10 MB. Pick a smaller file.",
+        "blurry_document": "This photo is too small or soft to show clearly. Retake it in good light."
+      }
     },
     "meta": {
       "title": "Add a product — Vergeo5 Seller",
@@ -1552,7 +1597,12 @@
         "history": "Every payout to your mobile-money number, with its status",
         "statement": "A monthly statement you can download"
       },
-      "notify": "We'll tell you on WhatsApp before payouts are switched on."
+      "notify": "We'll tell you by email and in the app before payouts are switched on.",
+      "setup": {
+        "heading": "Add your payout number now",
+        "body": "Add your mobile money number now so it is ready. We check that the name on it matches your verified name, then wait 24 hours before it can be used. Nothing is sent to it until payouts are switched on.",
+        "cta": "Add or change payout number"
+      }
     }
   },
   "scan": {
@@ -1622,6 +1672,10 @@
       "staleToken": {
         "title": "Code expired",
         "body": "The customer may have a newer pickup code. Ask them to refresh their order page or WhatsApp message."
+      },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
       },
       "forbidden": {
         "title": "Not your order",
@@ -2280,7 +2334,7 @@
       "acceptBody": "You will refund {amount} for {title}. This cannot be undone.",
       "acceptCta": "Yes, refund buyer",
       "contestTitle": "Contest this return?",
-      "contestBody": "Convergeo will review {title} with your evidence and the buyer's photos.",
+      "contestBody": "Vergeo5 will review {title} with your evidence and the buyer's photos.",
       "contestCta": "Send to admin review",
       "cancel": "Cancel"
     },
@@ -2752,7 +2806,8 @@
       "loadFailed": "Could not load your payout method.",
       "current": "{rail} mobile money · {number}",
       "none": "No payout method yet.",
-      "change": "Change payout method"
+      "change": "Change payout method",
+      "pilotLink": "Add or change payout number"
     },
     "language": {
       "heading": "Language",
@@ -2943,8 +2998,10 @@
       "openServiceBookings": "A customer has paid for a service in this bundle. Wait until they use it before you pause, archive or change the bundle.",
       "typeImmutable": "The offer type cannot be changed.",
       "rateLimited": "Too many changes. Wait a minute and try again.",
-      "perCustomerLimitInvalid": "Enter a whole number from 1 to 1,000, or leave it blank."
-    }
+      "perCustomerLimitInvalid": "Enter a whole number from 1 to 1,000, or leave it blank.",
+      "overrideReasonRequired": "A reason is required for this action."
+    },
+    "openServiceBookings": "{count, plural, one {# open paid service booking — wait until the customer uses it before you pause, archive or change pricing.} other {# open paid service bookings — wait until customers use them before you pause, archive or change pricing.}}"
   },
   "coupons": {
     "meta": {

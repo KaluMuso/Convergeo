@@ -154,7 +154,8 @@
       "skippedLoggedIn": "使用您账户的电话号码",
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
-      "saveFailed": "We couldn't continue. Check your network and try again."
+      "saveFailed": "We couldn't continue. Check your network and try again.",
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number."
     },
     "fulfilment": {
       "title": "送货还是自取？",

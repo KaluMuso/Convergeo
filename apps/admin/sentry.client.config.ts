@@ -3,7 +3,7 @@
  * Lazy-loaded via `app/sentry-init.tsx`. Drops console/http breadcrumbs.
  */
 import type * as SentryType from "@sentry/nextjs";
-import { resolveEnvironment, resolveReleaseSha, scrub } from "@vergeo/observability";
+import { resolveEnvironment, resolveReleaseSha, scrubOrDrop } from "@vergeo/observability";
 
 export function initClientSentry(Sentry: typeof SentryType): void {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
@@ -29,12 +29,13 @@ export function initClientSentry(Sentry: typeof SentryType): void {
         ...(release ? { release_sha: release } : {}),
       },
     },
-    beforeSend: (event) => scrub(event) as typeof event,
+    beforeSend: (event) => scrubOrDrop(event),
+    beforeSendTransaction: (event) => scrubOrDrop(event),
     beforeBreadcrumb: (crumb) => {
       if (crumb.category === "console" || crumb.category === "xhr" || crumb.category === "fetch") {
         return null;
       }
-      return scrub(crumb) as typeof crumb;
+      return scrubOrDrop(crumb);
     },
   });
 }

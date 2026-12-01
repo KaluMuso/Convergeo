@@ -524,17 +524,6 @@ async function fetchRevalidateNotices(context?: CartRequestContext): Promise<Cha
   }
 }
 
-async function loadCartWithNotices(
-  context: CartRequestContext,
-): Promise<{ cart: CartResponse; notices: ChangeNotice[] }> {
-  const cart = await cartRequest<CartResponse>("/cart", {}, context);
-  if (cart.notices && cart.notices.length > 0) {
-    return { cart, notices: cart.notices };
-  }
-  const notices = await fetchRevalidateNotices(context);
-  return { cart, notices };
-}
-
 let cartMutationVersion = 0;
 let cartReadVersion = 0;
 
@@ -656,14 +645,30 @@ export async function refreshCart(): Promise<CartResponse | null> {
   const readVersion = ++cartReadVersion;
   setStoreState({ loading: true, loadError: false });
   try {
-    const { cart, notices } = await loadCartWithNotices(context);
-    if (
-      contextIsCurrent(context) &&
-      version === cartMutationVersion &&
-      readVersion === cartReadVersion
-    ) {
-      setStoreState({ cart, notices, loading: false, loadError: false });
+    const cart = await cartRequest<CartResponse>("/cart", {}, context);
+    let notices: ChangeNotice[] =
+      cart.notices && cart.notices.length > 0 && cart.notices.every(isChangeNotice)
+        ? cart.notices
+        : [];
+
+    const publishIfCurrent = (patch: { notices: ChangeNotice[] }) => {
+      if (
+        contextIsCurrent(context) &&
+        version === cartMutationVersion &&
+        readVersion === cartReadVersion
+      ) {
+        setStoreState({ cart, notices: patch.notices, loading: false, loadError: false });
+      }
+    };
+
+    publishIfCurrent({ notices });
+
+    if (notices.length === 0) {
+      const revalidated = await fetchRevalidateNotices(context);
+      publishIfCurrent({ notices: revalidated });
+      notices = revalidated;
     }
+
     return cart;
   } catch {
     if (

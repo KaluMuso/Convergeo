@@ -19,18 +19,11 @@ import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import {
-  isPilotAreaLive,
-  PilotComingSoon,
-} from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
-import {
-  EventJsonLd,
-  isEventIndexable,
-  type EventJsonLdInput,
-} from "./_components/event-jsonld";
+import { EventJsonLd, isEventIndexable, type EventJsonLdInput } from "./_components/event-jsonld";
 import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
 import { isPastEventInstance } from "./_lib/instance-time";
@@ -40,8 +33,7 @@ import type { Metadata } from "next";
 export const revalidate = 300;
 
 const EventPageSticky = dynamic(
-  () =>
-    import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
+  () => import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
   { loading: () => null },
 );
 
@@ -147,11 +139,7 @@ async function getCatalogTranslator(locale: string) {
   }) as EventsTranslator;
 }
 
-async function loadEvent(
-  slug: string,
-  privateGate: boolean,
-  accessProof: string | null,
-) {
+async function loadEvent(slug: string, privateGate: boolean, accessProof: string | null) {
   return fetchEventDetail(slug, { accessProof, privateGate });
 }
 
@@ -207,10 +195,7 @@ function eventImageUrls(images: string[]): string[] {
   return resolveCloudinaryImageUrls(images);
 }
 
-function toEventJsonLdInput(
-  event: EventDetail,
-  locale: string,
-): EventJsonLdInput {
+function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInput {
   return {
     name: event.title,
     slug: event.slug,
@@ -236,20 +221,12 @@ function toEventJsonLdInput(
   };
 }
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const query = await searchParams;
   const privateGate =
-    query.private === "1" ||
-    Boolean((await cookies()).get(eventAccessCookieName(slug)));
-  const eventResult = await loadEvent(
-    slug,
-    privateGate,
-    await eventAccessProofFor(slug),
-  );
+    query.private === "1" || Boolean((await cookies()).get(eventAccessCookieName(slug)));
+  const eventResult = await loadEvent(slug, privateGate, await eventAccessProofFor(slug));
   const t = await getEventsTranslator(locale);
 
   if (eventResult.kind !== "event") {
@@ -304,17 +281,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function EventDetailPage({
-  params,
-  searchParams,
-}: PageProps) {
+export default async function EventDetailPage({ params, searchParams }: PageProps) {
   const { locale, slug } = await params;
   const query = await searchParams;
   setRequestLocale(locale);
   const cookieStore = await cookies();
   const privateGate =
-    query.private === "1" ||
-    Boolean(cookieStore.get(eventAccessCookieName(slug)));
+    query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
   const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
     getEventsTranslator(locale),
     getCatalogTranslator(locale),
@@ -322,8 +295,7 @@ export default async function EventDetailPage({
     isPilotAreaLive("events"),
   ]);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
-  if (eventResult.kind === "private_access")
-    return <PrivateEventAccess slug={slug} />;
+  if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
   if (eventResult.kind === "not_found") notFound();
   if (eventResult.kind === "unavailable") {
     return (
@@ -382,12 +354,8 @@ export default async function EventDetailPage({
         <div className="absolute inset-0 flex items-end bg-gradient-to-t from-panel via-panel/80 to-transparent p-6 md:p-10 lg:p-12">
           <div className="max-w-4xl space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              {event.is_sold_out ? (
-                <Badge variant="sold_out" label={t("detail.soldOut")} />
-              ) : null}
-              {event.is_free ? (
-                <Badge variant="free" label={t("detail.free")} />
-              ) : null}
+              {event.is_sold_out ? <Badge variant="sold_out" label={t("detail.soldOut")} /> : null}
+              {event.is_free ? <Badge variant="free" label={t("detail.free")} /> : null}
               {event.age_restriction ? (
                 <Badge
                   variant="public"
@@ -395,15 +363,11 @@ export default async function EventDetailPage({
                 />
               ) : null}
             </div>
-            <h1 className="font-display text-hero text-panel-text">
-              {event.title}
-            </h1>
+            <h1 className="font-display text-hero text-panel-text">{event.title}</h1>
             <div className="flex flex-col gap-1 text-sm text-panel-muted sm:flex-row sm:flex-wrap sm:gap-x-5">
               {featuredInstance ? (
                 <>
-                  <p>
-                    {formatInstanceDate(featuredInstance.starts_at, locale)}
-                  </p>
+                  <p>{formatInstanceDate(featuredInstance.starts_at, locale)}</p>
                   <EventCountdown
                     startsAt={featuredInstance.starts_at}
                     endsAt={featuredInstance.ends_at}
@@ -433,30 +397,16 @@ export default async function EventDetailPage({
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-8">
           {event.description ? (
-            <section
-              className="flex flex-col gap-3"
-              aria-labelledby="event-about-heading"
-            >
-              <h2
-                id="event-about-heading"
-                className="font-display text-h2 text-display-ink"
-              >
+            <section className="flex flex-col gap-3" aria-labelledby="event-about-heading">
+              <h2 id="event-about-heading" className="font-display text-h2 text-display-ink">
                 {t("detail.about")}
               </h2>
-              <p className="max-w-3xl text-body leading-relaxed text-text-2">
-                {event.description}
-              </p>
+              <p className="max-w-3xl text-body leading-relaxed text-text-2">{event.description}</p>
             </section>
           ) : null}
 
-          <section
-            className="flex flex-col gap-4"
-            aria-labelledby="event-dates-heading"
-          >
-            <h2
-              id="event-dates-heading"
-              className="font-display text-h2 text-display-ink"
-            >
+          <section className="flex flex-col gap-4" aria-labelledby="event-dates-heading">
+            <h2 id="event-dates-heading" className="font-display text-h2 text-display-ink">
               {t("detail.dates")}
             </h2>
             <ol className="flex list-none flex-col gap-3 p-0">
@@ -467,10 +417,7 @@ export default async function EventDetailPage({
                     key={instance.id}
                     className="grid gap-3 rounded-lg border border-border bg-surface p-4 shadow-1 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:items-center"
                   >
-                    <span
-                      className="font-display text-h2 text-primary"
-                      aria-hidden="true"
-                    >
+                    <span className="font-display text-h2 text-primary" aria-hidden="true">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div>
@@ -484,12 +431,7 @@ export default async function EventDetailPage({
                         })}
                       </p>
                     </div>
-                    {past ? (
-                      <Badge
-                        variant="public"
-                        label={t("detail.pastInstance")}
-                      />
-                    ) : null}
+                    {past ? <Badge variant="public" label={t("detail.pastInstance")} /> : null}
                   </li>
                 );
               })}
@@ -512,10 +454,7 @@ export default async function EventDetailPage({
               className="rounded-lg border border-border bg-bg-2 p-5"
               aria-labelledby="event-venue-heading"
             >
-              <h2
-                id="event-venue-heading"
-                className="font-display text-h3 text-display-ink"
-              >
+              <h2 id="event-venue-heading" className="font-display text-h3 text-display-ink">
                 {t("detail.venue")}
               </h2>
               {event.venue ? (
@@ -559,9 +498,7 @@ export default async function EventDetailPage({
               ticketTypes={event.ticket_types}
               isSoldOut={event.is_sold_out}
               eventAccessProof={eventAccessProof}
-              platformFeePayer={
-                event.platform_fee_payer === "buyer" ? "buyer" : "organiser"
-              }
+              platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
               platformFeeBps={event.platform_fee_bps ?? null}
             />
           ) : (
@@ -575,25 +512,18 @@ export default async function EventDetailPage({
             <div className="mt-3 flex items-start gap-3">
               {event.organiser.logo_url ? (
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-border bg-bg">
-                  {organiserLogo(
-                    event.organiser.logo_url,
-                    event.organiser.display_name,
-                  )}
+                  {organiserLogo(event.organiser.logo_url, event.organiser.display_name)}
                 </div>
               ) : null}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold text-text">
-                    {event.organiser.display_name}
-                  </p>
+                  <p className="font-semibold text-text">{event.organiser.display_name}</p>
                   {event.organiser.preferred_badge ? (
                     <Badge variant="public" label={t("browse.verified")} />
                   ) : null}
                 </div>
                 {event.organiser.description ? (
-                  <p className="mt-1 text-sm text-text-2">
-                    {event.organiser.description}
-                  </p>
+                  <p className="mt-1 text-sm text-text-2">{event.organiser.description}</p>
                 ) : null}
                 {event.organiser.slug ? (
                   <Link

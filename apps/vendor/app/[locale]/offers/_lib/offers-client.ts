@@ -43,6 +43,8 @@ export type Offer = {
   paused_by_admin: boolean;
   live: boolean;
   cart_applicable: boolean;
+  /** Paid service bookings not yet used on a set order (API may omit until exposed). */
+  open_service_bookings?: number;
   items: OfferItem[];
 };
 

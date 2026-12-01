@@ -243,6 +243,8 @@
     },
     "categories": {
       "title": "分类树",
+      "prohibitedLabel": "禁止",
+      "prohibitedHint": "勾选即禁止此类别：商家不能在其中发布商品，任何尝试都会被标记待审。不勾选表示商家可以正常发布。",
       "subtitle": "对分类重新排序、切换禁止状态，并安全地移动子树。",
       "name": "名称",
       "path": "路径",
@@ -1550,8 +1552,13 @@
     "perCustomerUnlimited": "每位顾客不限次数",
     "giftStock": "赠品已用 {reserved}/{total}",
     "note": "管理员备注：{note}",
+    "openServiceBookings": "{count, plural, other {有 # 笔已付款、尚未使用的服务预约}}",
     "pausedToast": "优惠已暂停。",
     "unpausedToast": "已解除管理员暂停。",
+    "errors": {
+      "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，或填写书面原因后强制暂停。",
+      "overrideReasonRequired": "在存在未完成服务预约时强制暂停，必须先填写原因。"
+    },
     "filters": {
       "label": "筛选优惠",
       "state": "状态",
@@ -1594,7 +1601,10 @@
       "submitting": "正在保存…",
       "confirmPause": "暂停优惠",
       "confirmUnpause": "解除暂停",
-      "failure": "无法更新优惠，请重试。"
+      "failure": "无法更新优惠，请重试。",
+      "forcePauseLabel": "仍要强制暂停（将记入审计）",
+      "forcePauseReasonLabel": "强制暂停原因（必填）",
+      "forcePauseReasonPlaceholder": "为何必须立即停止该套装？"
     }
   },
   "coupons": {
