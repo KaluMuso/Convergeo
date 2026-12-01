@@ -16,6 +16,7 @@ import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
@@ -205,7 +206,11 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     messages: { catalog: catalogMessages },
     namespace: "catalog",
   }) as ServicesTranslator;
-  const [t, result] = await Promise.all([getServicesTranslator(locale), fetchServiceDetail(slug)]);
+  const [t, result, servicesLive] = await Promise.all([
+    getServicesTranslator(locale),
+    fetchServiceDetail(slug),
+    isPilotAreaLive("services"),
+  ]);
 
   if (result.kind === "not_found") notFound();
   if (result.kind === "unavailable") {
@@ -445,7 +450,9 @@ export default async function ServiceDetailPage({ params }: PageProps) {
               reviewCount: t("detail.providerCard.reviewCount", {
                 count: reviewData.rating_count,
               }),
-              starsAria: t("detail.providerCard.starsAria", { rating: "{rating}" }),
+              starsAria: t("detail.providerCard.starsAria", {
+                rating: "{rating}",
+              }),
               viewProfile: t("detail.providerCard.viewProfile"),
             }}
           />
@@ -471,77 +478,89 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           id={SERVICE_SIDEBAR_CTA_ID}
           className="flex flex-col gap-4 lg:sticky lg:top-24 lg:h-fit"
         >
-          {service.is_free ? <RequestFreeService locale={locale} serviceId={service.id} /> : null}
+          {servicesLive ? (
+            <>
+              {service.is_free ? (
+                <RequestFreeService locale={locale} serviceId={service.id} />
+              ) : null}
 
-          {service.bookable && service.booking_price_ngwee ? (
-            <BookService
-              locale={locale}
-              serviceId={service.id}
-              priceNgwee={service.booking_price_ngwee}
-            />
-          ) : null}
+              {service.bookable && service.booking_price_ngwee ? (
+                <BookService
+                  locale={locale}
+                  serviceId={service.id}
+                  priceNgwee={service.booking_price_ngwee}
+                />
+              ) : null}
 
-          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-2">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
-                {t("detail.askForQuote")}
-              </p>
-              <p className="font-display text-h2 text-display-ink">
-                {service.from_price_ngwee !== null
-                  ? t("detail.fromPrice", {
-                      price: formatK(service.from_price_ngwee),
-                    })
-                  : t("detail.askForQuote")}
-              </p>
-            </div>
+              <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-2">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
+                    {t("detail.askForQuote")}
+                  </p>
+                  <p className="font-display text-h2 text-display-ink">
+                    {service.from_price_ngwee !== null
+                      ? t("detail.fromPrice", {
+                          price: formatK(service.from_price_ngwee),
+                        })
+                      : t("detail.askForQuote")}
+                  </p>
+                </div>
 
-            {service.is_free ? null : isQuoteBased ? (
-              <ServiceQuoteCta
-                locale={locale}
-                serviceId={service.id}
-                vendorName={service.provider.display_name}
-                hint={t("detail.requestQuoteHintDirect")}
-                labels={quoteLabels}
-              />
-            ) : (
-              <>
-                <LinkButton
-                  href={quoteHref}
-                  variant="primary"
-                  className="w-full rounded-md text-sm font-semibold"
-                  LinkComponent={Link}
-                >
-                  {t("detail.requestQuote")}
-                </LinkButton>
-                <p className="text-center text-xs text-text-3">{t("detail.requestQuoteHint")}</p>
-              </>
-            )}
-          </section>
+                {service.is_free ? null : isQuoteBased ? (
+                  <ServiceQuoteCta
+                    locale={locale}
+                    serviceId={service.id}
+                    vendorName={service.provider.display_name}
+                    hint={t("detail.requestQuoteHintDirect")}
+                    labels={quoteLabels}
+                  />
+                ) : (
+                  <>
+                    <LinkButton
+                      href={quoteHref}
+                      variant="primary"
+                      className="w-full rounded-md text-sm font-semibold"
+                      LinkComponent={Link}
+                    >
+                      {t("detail.requestQuote")}
+                    </LinkButton>
+                    <p className="text-center text-xs text-text-3">
+                      {t("detail.requestQuoteHint")}
+                    </p>
+                  </>
+                )}
+              </section>
+            </>
+          ) : (
+            <PilotComingSoon locale={locale} area="services" />
+          )}
         </aside>
       </div>
 
-      <ServicePageSticky
-        locale={locale}
-        serviceId={service.id}
-        vendorName={service.provider.display_name}
-        kind={stickyKind}
-        bookingPriceNgwee={service.booking_price_ngwee}
-        quoteHref={quoteHref}
-        quoteLabels={quoteLabels}
-        priceLine={stickyPriceLine}
-        labels={{
-          ariaLabel: t("detail.stickyCta.ariaLabel"),
-          freeCta: t("detail.stickyCta.freeCta"),
-          bookCta: t("detail.stickyCta.bookCta"),
-          quoteCta: t("detail.stickyCta.quoteCta"),
-          freeSubmitting: t("detail.stickyCta.freeSubmitting"),
-          bookSubmitting: t("detail.stickyCta.bookSubmitting"),
-          errors: {
-            authRequired: quoteLabels.errors.signInRequired,
-            generic: quoteLabels.errors.generic,
-          },
-        }}
-      />
+      {servicesLive ? (
+        <ServicePageSticky
+          locale={locale}
+          serviceId={service.id}
+          vendorName={service.provider.display_name}
+          kind={stickyKind}
+          bookingPriceNgwee={service.booking_price_ngwee}
+          quoteHref={quoteHref}
+          quoteLabels={quoteLabels}
+          priceLine={stickyPriceLine}
+          labels={{
+            ariaLabel: t("detail.stickyCta.ariaLabel"),
+            freeCta: t("detail.stickyCta.freeCta"),
+            bookCta: t("detail.stickyCta.bookCta"),
+            quoteCta: t("detail.stickyCta.quoteCta"),
+            freeSubmitting: t("detail.stickyCta.freeSubmitting"),
+            bookSubmitting: t("detail.stickyCta.bookSubmitting"),
+            errors: {
+              authRequired: quoteLabels.errors.signInRequired,
+              generic: quoteLabels.errors.generic,
+            },
+          }}
+        />
+      ) : null}
 
       {/* Founder rule: related items from OTHER shops, not only this one. */}
       {service.provider.slug ? (

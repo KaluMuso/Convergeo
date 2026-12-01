@@ -198,6 +198,20 @@ def _lane1_fee_breakdown(*, item: dict[str, Any], order: dict[str, Any]) -> dict
     }
 
 
+def assert_order_item_owned(
+    service_client: ServiceRoleClient,
+    *,
+    order_item_id: str,
+    customer_id: str,
+) -> None:
+    """404 (identical for missing and foreign items) unless the customer owns the item."""
+    _assert_customer_owns_item(
+        service_client,
+        order_item_id=order_item_id,
+        customer_id=customer_id,
+    )
+
+
 def preview_lane1_breakdown(
     service_client: ServiceRoleClient,
     *,

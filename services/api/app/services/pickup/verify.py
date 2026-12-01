@@ -114,6 +114,58 @@ COMMIT;
     return bool(result.rows)
 
 
+PIN_LOCK_MAX_FAILURES = 5
+PIN_LOCK_WINDOW_MINUTES = 15
+_PIN_FAIL_ACTION = "pickup_pin_failed"
+
+
+def _pin_lock_seconds_remaining(order_id: str) -> int:
+    """Seconds until PIN entry reopens; 0 when not locked.
+
+    Failed attempts are rows in the append-only ``audit_log`` (no new table). The
+    order is locked while it has >= PIN_LOCK_MAX_FAILURES failures in the window and
+    reopens when the oldest of the latest N ages out.
+    """
+    order_sql = sql_uuid(order_id, "order_id")
+    script = f"""
+WITH recent AS (
+  SELECT at FROM public.audit_log
+  WHERE entity_type = 'order'
+    AND entity_id = {order_sql}
+    AND action = '{_PIN_FAIL_ACTION}'
+    AND at > timezone('utc', now()) - interval '{PIN_LOCK_WINDOW_MINUTES} minutes'
+  ORDER BY at DESC
+  LIMIT {PIN_LOCK_MAX_FAILURES}
+)
+SELECT count(*)::text,
+       coalesce(ceil(extract(epoch FROM (
+         min(at) + interval '{PIN_LOCK_WINDOW_MINUTES} minutes' - timezone('utc', now())
+       )))::int, 0)::text
+FROM recent;
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        # Fail closed on a lookup error: never allow unlimited guessing.
+        raise RuntimeError(f"pickup pin lock lookup failed: {result.error}")
+    parts = result.rows[-1].split("|") if result.rows else ["0", "0"]
+    if int(parts[0]) < PIN_LOCK_MAX_FAILURES:
+        return 0
+    return max(int(parts[1]), 1)
+
+
+def _record_pin_failure(order_id: str, actor_id: str) -> None:
+    order_sql = sql_uuid(order_id, "order_id")
+    actor_sql = sql_uuid(actor_id, "actor_id")
+    script = f"""
+INSERT INTO public.audit_log (actor, action, entity_type, entity_id, outcome, reason)
+VALUES ({actor_sql}, '{_PIN_FAIL_ACTION}', 'order', {order_sql}, 'denied',
+        'wrong pickup PIN');
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        raise RuntimeError(f"pickup pin failure record failed: {result.error}")
+
+
 def verify_pickup_by_qr(
     *,
     qr_token: str,
@@ -144,12 +196,25 @@ def verify_pickup_by_pin(
     # Ownership first: a vendor must not learn whether a PIN is right for an
     # order that is not theirs (a 403 for any PIN, never a PIN oracle).
     _assert_vendor_scope(expected_vendor_id=vendor_id, order_vendor_id=str(row["vendor_id"]))
+    remaining = _pin_lock_seconds_remaining(order_id)
+    if remaining > 0:
+        minutes = max(1, -(-remaining // 60))
+        raise AppError(
+            code="pickup_pin_locked",
+            message=f"Too many wrong PINs for this order. Try again in {minutes} minute(s).",
+            http_status=429,
+            details={
+                "message_key": "vendor.scan.errors.pinLocked",
+                "retry_after_seconds": remaining,
+            },
+        )
     pin_hash = row.get("pin_hash")
     if not isinstance(pin_hash, str):
         pin_ok = False
     else:
         pin_ok = verify_pin(pin=pin, order_id=order_id, pin_hash=pin_hash)
     if not pin_ok:
+        _record_pin_failure(order_id, actor_id)
         raise AppError(
             code="pickup_invalid_pin",
             message="Invalid pickup PIN",

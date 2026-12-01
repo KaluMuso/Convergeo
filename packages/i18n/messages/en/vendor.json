@@ -1623,6 +1623,10 @@
         "title": "Code expired",
         "body": "The customer may have a newer pickup code. Ask them to refresh their order page or WhatsApp message."
       },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
+      },
       "forbidden": {
         "title": "Not your order",
         "body": "This pickup belongs to another vendor. Only scan orders from your shop."
