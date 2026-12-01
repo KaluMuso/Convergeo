@@ -555,6 +555,9 @@ test("secret scan stays blocking, pinned, redacted and includes its boundary tes
   );
   const run = step(scanner, "Run gitleaks");
   assert.match(run, /gitleaks detect --source \. --config \.gitleaks\.toml --verbose --redact=100/);
+  assert.match(run, /--log-opts "\$\{gitleaks_log_opts\}"/);
+  assert.match(run, /gitleaks_log_opts="\$\{CANDIDATE_SHA\} refs\/remotes\/origin\/master"/);
+  assert.match(scanner, /fetch-depth: 0/);
   assert.match(run, /exit "\$scanner_status"/);
   assert.doesNotMatch(run, /--exit-code[ =]0|\|\|\s*true|set \+e\s*$/m);
 });
