@@ -28,7 +28,7 @@
   },
   "escrow": {
     "cod": "Lipileni mu cash ilyo mwapokelela order yenu.",
-    "held": "Payment yenu yikwata bwino na Vergeo5 mpaka mupoke order yenu.",
+    "held": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
     "refunded": "Refund ilebwelela ku mobile money wallet yenu.",
     "released": "Indalama shyasuminishwa ku vendor pantu fulfilment.",
     "strip": {
