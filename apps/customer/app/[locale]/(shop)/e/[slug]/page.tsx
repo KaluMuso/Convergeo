@@ -19,6 +19,7 @@ import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
@@ -287,10 +288,11 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const cookieStore = await cookies();
   const privateGate =
     query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
-  const [t, tCatalog, eventAccessProof] = await Promise.all([
+  const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
     getEventsTranslator(locale),
     getCatalogTranslator(locale),
     eventAccessProofFor(slug),
+    isPilotAreaLive("events"),
   ]);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
   if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
@@ -489,15 +491,19 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
               unknown: t("detail.refund.unknown"),
             }}
           />
-          <TicketPicker
-            eventSlug={event.slug}
-            instances={event.instances}
-            ticketTypes={event.ticket_types}
-            isSoldOut={event.is_sold_out}
-            eventAccessProof={eventAccessProof}
-            platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
-            platformFeeBps={event.platform_fee_bps ?? null}
-          />
+          {eventsLive ? (
+            <TicketPicker
+              eventSlug={event.slug}
+              instances={event.instances}
+              ticketTypes={event.ticket_types}
+              isSoldOut={event.is_sold_out}
+              eventAccessProof={eventAccessProof}
+              platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
+              platformFeeBps={event.platform_fee_bps ?? null}
+            />
+          ) : (
+            <PilotComingSoon locale={locale} area="events" />
+          )}
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">

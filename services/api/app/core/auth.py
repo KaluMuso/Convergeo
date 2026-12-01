@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError
 
@@ -104,7 +105,8 @@ async def get_current_user(
     token = _extract_bearer_token(request)
 
     try:
-        claims = verify_supabase_jwt(token, settings)
+        # JWKS fetch / key lookup can block: never on the event loop.
+        claims = await run_in_threadpool(verify_supabase_jwt, token, settings)
     except InvalidTokenError as exc:
         raise AppError(
             code="unauthorized",
@@ -130,7 +132,7 @@ async def get_current_user(
 
     user_id = subject.strip()
     service_client = get_supabase_service_client()
-    roles = _load_user_roles(user_id, service_client)
+    roles = await run_in_threadpool(_load_user_roles, user_id, service_client)
     current_user = CurrentUser(id=user_id, roles=roles, token=token)
 
     setattr(request.state, _CURRENT_USER_STATE_KEY, current_user)

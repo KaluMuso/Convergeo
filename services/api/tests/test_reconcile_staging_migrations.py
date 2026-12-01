@@ -179,7 +179,14 @@ PENDING_REPAIR_VERSIONS = {
     "20261128190000",
     # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
     "20261129090000",
+    # Vendor bulk price edit: audit tables + atomic apply function (additive, documented down).
+    "20261129100000",
+    # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
+    "20261129110000",
+    # S12 hardening + service/event slug presentations (same prefix; filename order).
     "20261129180000",
+    # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
+    "20261129200000",
 }
 
 

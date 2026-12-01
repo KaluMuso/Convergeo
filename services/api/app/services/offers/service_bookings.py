@@ -205,6 +205,37 @@ def pending_service_lines_from_rows(
     return pending
 
 
+def open_paid_service_bookings(client: Any, *, offer_id: str) -> list[PendingServiceLine]:
+    """Open unconsumed bookings (any customer) that wait for ``offer_id``'s set.
+
+    Unpaid but still payable ones count too: a USSD push in flight can complete
+    after the vendor's change, which would strand the booking.
+    """
+    rows = _rows(
+        client.table("order_items")
+        .select(_ITEM_SELECT)
+        .eq("offer_id", offer_id)
+        .neq("orders.status", "cancelled")
+        .execute()
+    )
+    return pending_service_lines_from_rows(rows, require_paid=False)
+
+
+def assert_no_open_paid_bookings(client: Any, offer_id: str) -> None:
+    """Refuse a change that would strand a paid bundle service booking.
+
+    A customer who paid a bundle's service deposit keeps the bundle price until
+    they use the booking, so pausing, archiving or repricing the bundle waits.
+    """
+    if open_paid_service_bookings(client, offer_id=offer_id):
+        raise AppError(
+            code="offers.open_service_bookings",
+            message="A customer has booked a service in this bundle. Wait until it is used.",
+            http_status=409,
+            details={"message_key": "vendor.offers.errors.openServiceBookings"},
+        )
+
+
 def load_pending_service_lines(
     client: Any, *, customer_id: str, offers: list[OfferDef]
 ) -> list[PendingServiceLine]:

@@ -10252,6 +10252,142 @@ export type Database = {
         }
         Relationships: []
       }
+      vendor_price_change_batch_items: {
+        Row: {
+          actor_user_id: string | null
+          batch_id: string
+          created_at: string
+          id: string
+          listing_id: string
+          new_price_ngwee: number
+          old_price_ngwee: number
+          title: string
+          vendor_id: string
+          warnings: string[]
+        }
+        Insert: {
+          actor_user_id?: string | null
+          batch_id: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          new_price_ngwee: number
+          old_price_ngwee: number
+          title?: string
+          vendor_id: string
+          warnings?: string[]
+        }
+        Update: {
+          actor_user_id?: string | null
+          batch_id?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          new_price_ngwee?: number
+          old_price_ngwee?: number
+          title?: string
+          vendor_id?: string
+          warnings?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_price_change_batch_items_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_price_change_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_price_change_batches: {
+        Row: {
+          actor_user_id: string | null
+          adjustment_kind: string
+          adjustment_value: number
+          applied_count: number
+          created_at: string
+          id: string
+          listing_count: number
+          operation_id: string
+          request_hash: string
+          vendor_id: string
+        }
+        Insert: {
+          actor_user_id?: string | null
+          adjustment_kind: string
+          adjustment_value: number
+          applied_count?: number
+          created_at?: string
+          id?: string
+          listing_count?: number
+          operation_id: string
+          request_hash: string
+          vendor_id: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          adjustment_kind?: string
+          adjustment_value?: number
+          applied_count?: number
+          created_at?: string
+          id?: string
+          listing_count?: number
+          operation_id?: string
+          request_hash?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_price_change_batches_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batches_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batches_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_quotas: {
         Row: {
           created_at: string
@@ -10902,6 +11038,18 @@ export type Database = {
           p_note: string
           p_observation: Json
           p_payment_id: string
+        }
+        Returns: Json
+      }
+      apply_vendor_bulk_price: {
+        Args: {
+          p_actor_user_id: string
+          p_adjustment_kind: string
+          p_adjustment_value: number
+          p_items: Json
+          p_operation_id: string
+          p_request_hash: string
+          p_vendor_id: string
         }
         Returns: Json
       }
