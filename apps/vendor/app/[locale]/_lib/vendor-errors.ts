@@ -31,6 +31,21 @@ export function classifyVendorError(error: unknown): VendorLoadError {
   return { kind: "unknown", status: 500, code: "unknown_error" };
 }
 
+/**
+ * Profile GET outcomes when the seller has no shop row yet (common during onboarding)
+ * versus a hard failure. Maps 403/404 from `/vendor/profile` to a no-shop empty state.
+ */
+export function vendorProfileLoadOutcome(error: unknown): "auth" | "no_shop" | "error" {
+  const classified = classifyVendorError(error);
+  if (classified.kind === "auth") {
+    return "auth";
+  }
+  if (classified.kind === "not_found" || classified.kind === "permission") {
+    return "no_shop";
+  }
+  return "error";
+}
+
 export function vendorErrorMessageKey(
   error: unknown,
   scope: "home" | "profile" | "listings" | "onboarding" | "analytics" | "listingsManage",
