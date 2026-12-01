@@ -38,7 +38,7 @@ function Switch({ locale, labels, groupLabels }: Props) {
  * CheckoutShell, whose effects create a product checkout session — that must
  * never run for a ?group= handoff.
  */
-export function CheckoutEntrySkeleton({ labels }: { labels: CheckoutShellLabels }) {
+function EntrySkeleton({ labels }: { labels: CheckoutShellLabels }) {
   return (
     <div className="space-y-6" aria-busy="true" data-testid="checkout-entry-skeleton">
       <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
@@ -71,8 +71,10 @@ export function CheckoutEntrySkeleton({ labels }: { labels: CheckoutShellLabels 
  */
 export function CheckoutEntry(props: Props) {
   return (
-    <Suspense fallback={<CheckoutEntrySkeleton labels={props.labels} />}>
+    <Suspense fallback={<EntrySkeleton labels={props.labels} />}>
       <Switch {...props} />
     </Suspense>
   );
 }
+
+export { EntrySkeleton as CheckoutEntrySkeleton };
