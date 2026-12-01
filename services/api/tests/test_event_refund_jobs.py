@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
@@ -10,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from app.services.db import SqlResult
 from app.services.events.refund_jobs import (
+    MAX_JOB_ATTEMPTS,
     SOURCE_KEY_V1,
     SOURCE_ORGANISER_CANCEL,
     EventRefundJobProcessResult,
@@ -21,6 +23,7 @@ from app.services.events.refund_jobs import (
     sweep_event_refund_jobs,
     sync_event_refund_job_for_refund,
 )
+from app.services.identity import AuthLookupError
 from app.services.refunds.execute import RefundExecutionResult, RefundPhase
 
 EVENT_ID = "e9000000-0000-0000-0000-000000000001"
@@ -142,6 +145,17 @@ class FakeSqlState:
             job_id = JOB_ID
             if job_id in self.jobs:
                 self.jobs[job_id]["status"] = "needs_destination"
+            return SqlResult(ok=True, rows=[])
+
+        requeue = re.search(r"SET status = '(queued|dead)'", normalized)
+        if "UPDATE public.event_refund_jobs" in normalized and requeue:
+            job = self.jobs.get(JOB_ID)
+            if job is not None:
+                job["status"] = requeue.group(1)
+                error = re.search(r"last_error = '([^']*)'", normalized)
+                job["last_error"] = error.group(1) if error else ""
+                retry = re.search(r"next_retry_at = '([^']*)'", normalized)
+                job["next_retry_at"] = retry.group(1) if retry else ""
             return SqlResult(ok=True, rows=[])
 
         if normalized.startswith(
@@ -335,7 +349,6 @@ def _destination_tables() -> dict[str, list[dict[str, Any]]]:
         {"auth_phone": None, "auth_confirmed": False},  # email-only account
         {"auth_phone": "260971234567", "auth_confirmed": False},  # pending, never verified
         {"auth_phone": "260972000000", "auth_confirmed": True},  # profile differs from verified
-        {"auth_error": RuntimeError("gotrue down")},  # fail closed
     ],
 )
 def test_refund_destination_requires_auth_confirmed_matching_phone(
@@ -346,6 +359,92 @@ def test_refund_destination_requires_auth_confirmed_matching_phone(
         load_customer_refund_destination(service, order_id=ORDER_ID, customer_id=CUSTOMER_ID)
         is None
     )
+
+
+def test_refund_destination_auth_outage_raises_instead_of_reporting_unverified() -> None:
+    service = FakeService(FakeClient(_destination_tables(), auth_error=RuntimeError("gotrue down")))
+    with pytest.raises(AuthLookupError):
+        load_customer_refund_destination(service, order_id=ORDER_ID, customer_id=CUSTOMER_ID)
+
+
+def _queued_job(attempts: str = "0") -> dict[str, str]:
+    return {
+        "id": JOB_ID,
+        "event_id": EVENT_ID,
+        "order_id": ORDER_ID,
+        "customer_id": CUSTOMER_ID,
+        "source": SOURCE_ORGANISER_CANCEL,
+        "source_key": SOURCE_KEY_V1,
+        "amount_ngwee": "25000",
+        "status": "queued",
+        "refund_id": "",
+        "payout_id": "",
+        "attempts": attempts,
+        "next_retry_at": "",
+        "last_error": "",
+    }
+
+
+@pytest.mark.parametrize(
+    "client_kwargs",
+    [
+        {"auth_phone": None, "auth_confirmed": False},
+        {"auth_phone": "260971234567", "auth_confirmed": False},
+        {"auth_phone": "260972000000", "auth_confirmed": True},
+    ],
+)
+def test_process_job_parks_unverified_phone_and_never_executes_refund(
+    monkeypatch: pytest.MonkeyPatch, client_kwargs: dict[str, Any]
+) -> None:
+    state = FakeSqlState()
+    state.jobs[JOB_ID] = _queued_job()
+    monkeypatch.setattr("app.services.events.refund_jobs.run_sql_script", state.run)
+    service = FakeService(FakeClient(_destination_tables(), **client_kwargs))
+
+    with patch("app.services.events.refund_jobs.execute_refund") as execute:
+        outcome = process_event_refund_job(service, JOB_ID)
+
+    execute.assert_not_called()
+    assert outcome == EventRefundJobProcessResult(
+        JOB_ID, "needs_destination", "missing_customer_momo"
+    )
+    assert state.jobs[JOB_ID]["status"] == "needs_destination"
+    assert state.jobs[JOB_ID]["refund_id"] == ""
+
+
+def test_process_job_retries_with_backoff_on_auth_outage_and_never_executes_refund(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = FakeSqlState()
+    state.jobs[JOB_ID] = _queued_job()
+    monkeypatch.setattr("app.services.events.refund_jobs.run_sql_script", state.run)
+    service = FakeService(FakeClient(_destination_tables(), auth_error=RuntimeError("gotrue down")))
+
+    with patch("app.services.events.refund_jobs.execute_refund") as execute:
+        outcome = process_event_refund_job(service, JOB_ID)
+
+    execute.assert_not_called()
+    assert outcome.outcome == "retried"
+    assert outcome.reason == "auth_lookup_unavailable"
+    assert state.jobs[JOB_ID]["status"] == "queued"
+    assert state.jobs[JOB_ID]["last_error"] == "auth_lookup_unavailable"
+    assert state.jobs[JOB_ID]["next_retry_at"]
+
+
+def test_process_job_goes_dead_after_max_attempts_of_auth_outage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = FakeSqlState()
+    state.jobs[JOB_ID] = _queued_job(attempts=str(MAX_JOB_ATTEMPTS))
+    monkeypatch.setattr("app.services.events.refund_jobs.run_sql_script", state.run)
+    service = FakeService(FakeClient(_destination_tables(), auth_error=RuntimeError("gotrue down")))
+
+    with patch("app.services.events.refund_jobs.execute_refund") as execute:
+        outcome = process_event_refund_job(service, JOB_ID)
+
+    execute.assert_not_called()
+    assert outcome.outcome == "dead"
+    assert state.jobs[JOB_ID]["status"] == "dead"
 
 
 def test_refund_destination_accepts_equivalent_phone_formats() -> None:

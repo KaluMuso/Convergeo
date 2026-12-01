@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
 from app.errors import AppError
-from app.services.identity import lookup_confirmed_phone
+from app.services.identity import AuthLookupError, lookup_confirmed_phone_strict
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.payouts.gate import REFUND_UNAVAILABLE_PAYOUTS_DISABLED, payouts_enabled
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
@@ -274,6 +274,9 @@ def load_customer_refund_destination(
     ``profiles.phone`` alone is not trusted (an account owner could write it
     directly), so the destination is only returned when it matches the confirmed
     number. Otherwise the job parks as ``needs_destination`` for support.
+
+    Raises ``AuthLookupError`` when Supabase Auth cannot be reached: that is an outage,
+    not an unverified phone, so the caller retries with backoff instead of parking.
     """
     profile = (
         service_client.client.table("profiles")
@@ -286,7 +289,7 @@ def load_customer_refund_destination(
     phone = profile_row.get("phone") if isinstance(profile_row, dict) else None
     if not isinstance(phone, str) or len(phone.strip()) < 8:
         return None
-    confirmed = lookup_confirmed_phone(service_client, user_id=customer_id)
+    confirmed = lookup_confirmed_phone_strict(service_client, user_id=customer_id)
     if confirmed is None or _phone_digits(confirmed) != _phone_digits(phone):
         return None
 
@@ -540,11 +543,23 @@ def process_event_refund_job(
             return EventRefundJobProcessResult(job_id, "skipped", "claim_failed")
         job = _load_job(job_id) or job
 
-    destination = load_customer_refund_destination(
-        service_client,
-        order_id=job["order_id"],
-        customer_id=job["customer_id"],
-    )
+    try:
+        destination = load_customer_refund_destination(
+            service_client,
+            order_id=job["order_id"],
+            customer_id=job["customer_id"],
+        )
+    except AuthLookupError:
+        # Auth outage: the phone's state is unknown, so don't park the job for support.
+        # Nothing has been written yet; re-queue with backoff (dead after max attempts).
+        code = "auth_lookup_unavailable"
+        attempts = int(job.get("attempts") or "0")
+        if attempts >= MAX_JOB_ATTEMPTS:
+            _update_job(job_id, status="dead", last_error=code)
+            return EventRefundJobProcessResult(job_id, "dead", code)
+        retry_at = effective_now + timedelta(seconds=compute_job_retry_backoff_seconds(attempts))
+        _update_job(job_id, status="queued", last_error=code, next_retry_at=retry_at)
+        return EventRefundJobProcessResult(job_id, "retried", code)
     if destination is None:
         _update_job(job_id, status="needs_destination", last_error="missing_customer_momo")
         return EventRefundJobProcessResult(job_id, "needs_destination", "missing_customer_momo")
