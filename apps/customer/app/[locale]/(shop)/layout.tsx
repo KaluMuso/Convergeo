@@ -6,7 +6,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
 import { BottomNavClient } from "./_components/bottom-nav-client";
-import { LazyCartHostSlot } from "./_components/cart/lazy-cart-host-slot";
+import { LazyCartHostSlotOnOtherRoutes } from "./_components/cart/lazy-cart-host-slot-on-other-routes";
 import { LazyInstallPrompt } from "./_components/lazy-install-prompt";
 import { ServiceInfoBar } from "./_components/service-info-bar";
 import { ShopHeaderSlot } from "./_components/shop-header-slot";
@@ -85,7 +85,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
         {children}
       </main>
       <BottomNavClient items={bottomItems} ariaLabel={t("shop.bottomAriaLabel")} locale={locale} />
-      <LazyCartHostSlot locale={locale} />
+      <LazyCartHostSlotOnOtherRoutes locale={locale} />
       {/* Lets a returning PWA user explicitly activate a waiting worker. */}
       <LazyInstallPrompt />
     </NextIntlClientProvider>
