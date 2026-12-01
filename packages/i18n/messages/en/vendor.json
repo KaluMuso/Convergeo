@@ -969,6 +969,17 @@
     "title": "Storefront profile",
     "intro": "This is what buyers see on your directory page. Complete your profile to rank higher.",
     "loading": "Loading profile…",
+    "empty": {
+      "noShop": {
+        "title": "Your shop is not set up yet",
+        "body": "Finish seller onboarding and wait for approval before you can edit your storefront here.",
+        "cta": "View onboarding status"
+      },
+      "partial": {
+        "title": "Finish your storefront",
+        "body": "Buyers see this page in the directory. Add a logo, story, hours, and location so customers trust your shop."
+      }
+    },
     "sections": {
       "basics": "Business details",
       "contact": "Contact",

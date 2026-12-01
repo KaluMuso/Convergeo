@@ -969,6 +969,17 @@
     "title": "Storefront profile",
     "intro": "This is what buyers see on your directory page. Complete your profile to rank higher.",
     "loading": "Ilelodisha profile…",
+    "empty": {
+      "noShop": {
+        "title": "Shop yenu tebati ina setup",
+        "body": "Finish seller onboarding and wait for approval before you can edit storefront yenu apa.",
+        "cta": "View onboarding status"
+      },
+      "partial": {
+        "title": "Finish storefront yenu",
+        "body": "Abagulela bamona page iyi mu directory. Add logo, story, hours na location so customers batu trust shop yenu."
+      }
+    },
     "sections": {
       "basics": "Business details",
       "contact": "Contact",

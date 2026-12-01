@@ -963,6 +963,17 @@
     "title": "Profil de la vitrine",
     "intro": "Voici ce que les acheteurs voient sur votre page d'annuaire. Complétez votre profil pour améliorer votre classement.",
     "loading": "Chargement du profil…",
+    "empty": {
+      "noShop": {
+        "title": "Votre boutique n'est pas encore configurée",
+        "body": "Terminez l'onboarding vendeur et attendez l'approbation avant de pouvoir modifier votre vitrine ici.",
+        "cta": "Voir le statut d'onboarding"
+      },
+      "partial": {
+        "title": "Complétez votre vitrine",
+        "body": "Les acheteurs voient cette page dans l'annuaire. Ajoutez un logo, votre histoire, les horaires et l'emplacement pour inspirer confiance."
+      }
+    },
     "sections": {
       "basics": "Détails de l'entreprise",
       "contact": "Contact",

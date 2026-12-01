@@ -969,6 +969,17 @@
     "title": "Storefront profile",
     "intro": "This is what buyers see on your directory page. Complete your profile to rank higher.",
     "loading": "Ikuyenda profile…",
+    "empty": {
+      "noShop": {
+        "title": "Shop yanu sichinapangidwe",
+        "body": "Malizitsani kulembetsa kwa ogulitsa ndipo dikirani kuvomerezedwa musanathe kukonza storefront apa.",
+        "cta": "Onani mkhalidwe wa onboarding"
+      },
+      "partial": {
+        "title": "Malizitsani storefront yanu",
+        "body": "Ogula amaona tsambali mu ndondomeko. Onjezerani logo, mbiri, nthawi ndi malo kuti makasitomala akhumwire."
+      }
+    },
     "sections": {
       "basics": "Business details",
       "contact": "Contact",
