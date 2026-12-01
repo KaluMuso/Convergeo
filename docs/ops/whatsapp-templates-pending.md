@@ -103,7 +103,7 @@ but that are not yet approved in WhatsApp Manager. Until approval a send fails a
 falls back (SMS → email); the in-app notification is written regardless. Submit each one, then
 move it into `whatsapp-templates.md`. Other branches append to this file — keep one section per template.
 
-## `points_earned` (Marketing — Convergeo Points, flag `loyalty_points`)
+## `points_earned` (Marketing — Vergeo5 Points, flag `loyalty_points`)
 
 - Category: Marketing (quiet hours + consent apply; opt-out honoured).
 - Languages: `en`, `bem_ZM`, `nya_ZM` (bem/nya pending native review).
