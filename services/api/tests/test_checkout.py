@@ -516,7 +516,7 @@ class TestMixedDeliveryPickup:
         assert groups[VENDOR_B]["fulfilment"] == "pickup"
 
 
-class TestGuestOtpContactFlow:
+class _ContactFlowHelpers:
     @staticmethod
     def _auth_user(phone: str | None, confirmed: bool) -> MagicMock:
         user = MagicMock()
@@ -543,6 +543,8 @@ class TestGuestOtpContactFlow:
             json=body,
         )
 
+
+class TestGuestOtpContactFlow(_ContactFlowHelpers):
     def test_contact_step_requires_phone_for_new_guest(self) -> None:
         service, profile_table = self._service(self._auth_user(None, False))
         missing = self._post(service, {})
@@ -550,6 +552,29 @@ class TestGuestOtpContactFlow:
         assert missing.json()["error"]["code"] == "checkout.phone_required"
         profile_table.update.assert_not_called()
 
+    def test_contact_step_saves_phone_after_otp(self) -> None:
+        service, profile_table = self._service(self._auth_user("260971000099", True))
+        response = self._post(service, {"phone": "971000099"})
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["verified"] is True
+        assert payload["phone"] == "+260971000099"
+        assert payload["skipped"] is False
+        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+
+    def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
+        service, profile_table = self._service(
+            self._auth_user("260971000001", True), profile_phone="+260971000001"
+        )
+        response = self._post(service, {})
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["skipped"] is True
+        assert payload["verified"] is True
+        profile_table.update.assert_not_called()
+
+
+class TestContactPhoneVerification(_ContactFlowHelpers):
     def test_contact_step_rejects_unverified_client_phone(self) -> None:
         # Email/Google account: no confirmed phone, so a typed number is refused.
         service, profile_table = self._service(self._auth_user(None, False))
@@ -580,16 +605,6 @@ class TestGuestOtpContactFlow:
         assert response.json()["error"]["code"] == "checkout.phone_mismatch"
         profile_table.update.assert_not_called()
 
-    def test_contact_step_saves_phone_after_otp(self) -> None:
-        service, profile_table = self._service(self._auth_user("260971000099", True))
-        response = self._post(service, {"phone": "971000099"})
-        assert response.status_code == 200
-        payload = response.json()
-        assert payload["verified"] is True
-        assert payload["phone"] == "+260971000099"
-        assert payload["skipped"] is False
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
-
     def test_contact_step_saves_confirmed_phone_without_body(self) -> None:
         # Email account that verified a phone by OTP; client sends nothing.
         service, profile_table = self._service(self._auth_user("260971000099", True))
@@ -597,17 +612,6 @@ class TestGuestOtpContactFlow:
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000099"
         profile_table.update.assert_called_once_with({"phone": "+260971000099"})
-
-    def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
-        service, profile_table = self._service(
-            self._auth_user("260971000001", True), profile_phone="+260971000001"
-        )
-        response = self._post(service, {})
-        assert response.status_code == 200
-        payload = response.json()
-        assert payload["skipped"] is True
-        assert payload["verified"] is True
-        profile_table.update.assert_not_called()
 
     def test_contact_step_ignores_self_written_profile_phone(self) -> None:
         # profiles.phone is owner-writable; an unconfirmed account must not pass on it.
