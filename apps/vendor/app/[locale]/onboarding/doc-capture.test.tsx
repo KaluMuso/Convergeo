@@ -26,6 +26,8 @@ const props = {
   cameraErrorLabel,
   invalidFileTypeLabel: "Choose a JPEG, PNG or WebP image.",
   fileTooLargeLabel: "That image is too large. Choose a file under 10 MB.",
+  imageEncodeFailedLabel: "We could not read that image. Try another photo.",
+  imageBlurryLabel: "This photo looks blurry. Retake it in good light and hold the phone still.",
   onCapture,
 };
 

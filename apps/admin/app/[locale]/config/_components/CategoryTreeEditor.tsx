@@ -136,11 +136,15 @@ export function CategoryTreeEditor() {
     return (
       <li key={node.id} className="space-y-2">
         <div
-          className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-          style={{ marginLeft: depth * 12 }}
+          className={`flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between ${
+            depth === 0 ? "bg-surface" : "bg-[color-mix(in_srgb,var(--text)_4%,var(--surface))]"
+          }`}
+          data-depth={depth}
         >
           <div>
-            <p className="text-sm font-medium text-text">{node.name}</p>
+            <p className={depth === 0 ? "text-sm font-semibold text-text" : "text-sm text-text"}>
+              {node.name}
+            </p>
             <p className="font-mono text-xs text-muted">{node.path}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -169,13 +173,17 @@ export function CategoryTreeEditor() {
             >
               {t("categories.moveDown")}
             </button>
-            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+            <label
+              className="inline-flex min-h-11 items-center gap-2 text-sm"
+              title={t("categories.prohibitedHint")}
+            >
               <input
                 type="checkbox"
                 checked={node.prohibited}
                 onChange={() => void toggleProhibited(node)}
+                aria-describedby="category-prohibited-help"
               />
-              {node.prohibited ? t("common.prohibited") : t("common.allowed")}
+              {t("categories.prohibitedLabel")}
             </label>
             <select
               className="min-h-11 rounded-md border border-border px-2 text-sm"
@@ -198,7 +206,7 @@ export function CategoryTreeEditor() {
         </div>
 
         {editingLookId === node.id ? (
-          <div style={{ marginLeft: depth * 12 }}>
+          <div>
             <CategoryPresentationEditor
               category={node}
               presentation={look}
@@ -209,10 +217,7 @@ export function CategoryTreeEditor() {
         ) : null}
 
         {moveChildrenId === node.id ? (
-          <div
-            className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
-            style={{ marginLeft: depth * 12 }}
-          >
+          <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
             <p>{t("categories.moveChildrenPrompt")}</p>
             <button
               type="button"
@@ -225,7 +230,7 @@ export function CategoryTreeEditor() {
         ) : null}
 
         {(childrenByParent.get(node.id) ?? []).length > 0 ? (
-          <ul className="space-y-2">
+          <ul className="ml-4 space-y-2 border-l-2 border-primary/40 pl-5 sm:ml-6 sm:pl-6">
             {(childrenByParent.get(node.id) ?? []).map((child) => renderNode(child, depth + 1))}
           </ul>
         ) : null}
@@ -254,5 +259,12 @@ export function CategoryTreeEditor() {
 
   const roots = childrenByParent.get(null) ?? [];
 
-  return <ul className="space-y-3">{roots.map((node) => renderNode(node, 0))}</ul>;
+  return (
+    <div className="space-y-3">
+      <p id="category-prohibited-help" className="text-sm text-muted">
+        {t("categories.prohibitedHint")}
+      </p>
+      <ul className="space-y-3">{roots.map((node) => renderNode(node, 0))}</ul>
+    </div>
+  );
 }

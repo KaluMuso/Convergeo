@@ -243,6 +243,8 @@
     },
     "categories": {
       "title": "Arborescence des catégories",
+      "prohibitedLabel": "Interdite",
+      "prohibitedHint": "Cochez pour bloquer cette catégorie : les vendeurs ne peuvent pas y publier de produits et toute tentative est signalée pour examen. Décochée = les vendeurs peuvent publier ici (normal).",
       "subtitle": "Réorganisez les catégories, activez ou désactivez l'interdiction, et déplacez les sous-arborescences en toute sécurité.",
       "name": "Nom",
       "path": "Chemin",
