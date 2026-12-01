@@ -12,11 +12,14 @@ talk to Sentry and never need a DSN. Live capture is founder-gated on a real DSN
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from app.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 # --- Redaction markers (stable — asserted by tests) --------------------------
 REDACTED = "[redacted]"
@@ -73,20 +76,35 @@ _TOKEN_RE = re.compile(
     r"|\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"  # bare JWT
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+# Separator between phone digits: optional ")" then one of space / NBSP / dot / dash / slash / "+"
+# (form-encoded space) / "%20". Keep in lockstep with packages/observability/src/scrub.ts; the
+# shared fixture packages/observability/src/phone-fixtures.json is asserted by both test suites.
+_SEP = r"\)?(?:[ .\-\u00a0/+]|%20)?"
 _PHONE_RE = re.compile(
     r"\+260\d{9}"  # Zambia E.164
     r"|(?<!\d)0\d{9}(?!\d)"  # Zambia local (0977xxxxxx)
     r"|\+\d{10,15}"  # generic international E.164
-    # Formatted numbers (spaces / dashes / dots / brackets); keep in lockstep with scrub.ts
-    r"|\(?(?:\+|00)\d{1,3}\)?(?:[ .\-]?\d){8,12}(?!\d)"  # +260 97 000 0000, (+260) 97-000-0000
-    r"|(?<![\w.])\(?0\d{2,3}\)?[ .\-]\d{3}[ .\-]?\d{3,4}(?!\d)"  # 097-000-0000, (097) 000 0000
-    r"|(?<!\d)260\d{9}(?!\d)"  # 260970000000 (no plus)
+    # +260 97 000 0000, (+260) 97-000-0000, %2B260%20..., 00260 977 ... (00 needs a left boundary)
+    rf"|\(?(?:\+|%2[Bb]|(?<![\w.\-])00)\d{{1,3}}\)?(?:{_SEP}\d){{8,12}}(?!\d)"
+    # any 10-digit local grouping: 097-000-0000, 0977 123 456, (0977) 123 456, 0211 123456
+    rf"|(?<![\w.\-])\(?0(?:{_SEP}\d){{9}}(?!\d)"
+    # 260 977 123 456 and 260977123456 (no plus)
+    rf"|(?<!\d)260(?:{_SEP}\d){{9}}(?!\d)"
 )
+
+
+# Hard cap on any single scrubbed string. The SDK already truncates values to ~1 KB before
+# before_send; this bounds worst-case regex time (EMAIL_RE is quadratic on long email-charset
+# runs) if a longer string ever reaches us. Keep in lockstep with scrub.ts.
+MAX_TEXT_LEN = 8192
+TRUNCATED_MARK = "[truncated]"
 
 
 def _scrub_text(text: str) -> str:
     """Mask PII patterns inside a free-text string. Order matters: tokens first
     (they can embed `.`), then emails, then phone numbers."""
+    if len(text) > MAX_TEXT_LEN:
+        text = text[:MAX_TEXT_LEN] + TRUNCATED_MARK
     text = _TOKEN_RE.sub(TOKEN_MASK, text)
     text = _EMAIL_RE.sub(EMAIL_MASK, text)
     text = _PHONE_RE.sub(PHONE_MASK, text)
@@ -122,14 +140,36 @@ def scrub(obj: Any) -> Any:
     return obj
 
 
-def before_send(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Sentry `before_send` hook — scrub the entire event body."""
-    return scrub(event)  # type: ignore[no-any-return]
+def _scrub_or_drop(payload: dict[str, Any], kind: str) -> dict[str, Any] | None:
+    """Fail closed: if scrubbing raises for ANY reason (deep nesting, bad input, a regex
+    bug), drop the whole event/breadcrumb rather than send it unscrubbed. Never logs the
+    payload."""
+    try:
+        return scrub(payload)  # type: ignore[no-any-return]
+    except Exception:  # noqa: BLE001 - deliberate catch-all, fail closed
+        logger.warning("sentry_scrub_failed_dropped", extra={"kind": kind})
+        return None
 
 
-def before_breadcrumb(crumb: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Sentry `before_breadcrumb` hook — scrub each breadcrumb (message + data)."""
-    return scrub(crumb)  # type: ignore[no-any-return]
+def before_send(
+    event: dict[str, Any], _hint: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Sentry `before_send` hook — scrub the entire event body (None = drop on failure)."""
+    return _scrub_or_drop(event, "event")
+
+
+def before_send_transaction(
+    event: dict[str, Any], _hint: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Same scrubbing for transaction events (only emitted when traces_sample_rate > 0)."""
+    return _scrub_or_drop(event, "transaction")
+
+
+def before_breadcrumb(
+    crumb: dict[str, Any], _hint: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Sentry `before_breadcrumb` hook — scrub each breadcrumb (None = drop on failure)."""
+    return _scrub_or_drop(crumb, "breadcrumb")
 
 
 def bind_request_scope(
@@ -177,6 +217,7 @@ def init_sentry(settings: Settings) -> bool:
         release=release,
         # PII scrubbing invariant — both hooks are mandatory.
         before_send=before_send,  # type: ignore[arg-type]
+        before_send_transaction=before_send_transaction,  # type: ignore[arg-type]
         before_breadcrumb=before_breadcrumb,
         # Never let the SDK attach request bodies / headers / cookies itself.
         send_default_pii=False,
