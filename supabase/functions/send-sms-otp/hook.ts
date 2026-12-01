@@ -27,12 +27,13 @@ export function buildOtpMessage(otp: string): string {
 }
 
 /**
- * Where the code goes. For a phone change (email/Google account adding a
- * number) GoTrue keeps the pending number in `new_phone` and `phone` is empty
- * or the old number; a plain phone sign-in has only `phone`.
+ * Where the code goes. A phone sign-in has `phone`. An email/Google account with
+ * no phone adding one (phone change) has an empty `phone` and the pending number
+ * in `new_phone`. `phone` wins when set so a stale pending change can never
+ * redirect a later sign-in code.
  */
 export function otpRecipient(user: SendSmsHookPayload["user"]): string {
-  const target = (user.new_phone ?? "").trim() || (user.phone ?? "").trim();
+  const target = (user.phone ?? "").trim() || (user.new_phone ?? "").trim();
   if (!target) {
     throw new Error("send-sms hook payload has no phone");
   }

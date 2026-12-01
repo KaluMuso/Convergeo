@@ -781,9 +781,16 @@ Deno.test("non-POST hooks cannot read or send an OTP", async () => {
   assertEquals(calls, 0);
 });
 
-Deno.test("otpRecipient sends a phone-change code to the pending new number", () => {
-  assertEquals(otpRecipient({ phone: "", new_phone: "260971000002" }), "260971000002");
-  assertEquals(otpRecipient({ phone: "260971000001", new_phone: "260971000002" }), "260971000002");
+Deno.test(
+  "otpRecipient sends a phone-change code to the pending new number when phone is empty",
+  () => {
+    assertEquals(otpRecipient({ phone: "", new_phone: "260971000002" }), "260971000002");
+    assertEquals(otpRecipient({ phone: null, new_phone: "260971000002" }), "260971000002");
+  },
+);
+
+Deno.test("otpRecipient never lets a stale pending new_phone redirect a sign-in code", () => {
+  assertEquals(otpRecipient({ phone: "260971000001", new_phone: "260971000002" }), "260971000001");
 });
 
 Deno.test("otpRecipient uses phone for a normal phone sign-in", () => {
