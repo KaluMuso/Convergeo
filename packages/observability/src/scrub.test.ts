@@ -58,6 +58,29 @@ describe("scrub", () => {
     expect(msg).not.toContain(LOCAL_PHONE);
     expect(msg).not.toContain("supersecrettoken");
   });
+
+  it("masks formatted phone numbers (spaces, dashes, dots, brackets)", () => {
+    for (const n of [
+      "+260 97 000 0000",
+      "+260-97-000-0000",
+      "(+260) 97 000 0000",
+      "00260970000000",
+      "260970000000",
+      "097 000 0000",
+      "097-000-0000",
+      "097.000.0000",
+    ]) {
+      const msg = scrub(`call ${n} failed`) as string;
+      expect(msg, n).toContain(PHONE_MASK);
+      expect(msg, n).not.toContain(n);
+    }
+  });
+
+  it("leaves non-phone numbers alone", () => {
+    for (const t of ["ord-20261201-0001", "2026-12-01 00:35:11", "total K1,234.56", "id 0123456"]) {
+      expect(scrub(t)).toBe(t);
+    }
+  });
 });
 
 describe("environment helpers", () => {

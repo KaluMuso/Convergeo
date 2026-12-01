@@ -92,6 +92,27 @@ def test_free_text_patterns_masked_in_event_message() -> None:
     assert PHONE_MASK in scrubbed["logentry"]["message"]
 
 
+def test_formatted_phone_numbers_masked() -> None:
+    formatted = [
+        "+260 97 000 0000",
+        "+260-97-000-0000",
+        "(+260) 97 000 0000",
+        "00260970000000",
+        "260970000000",
+        "097 000 0000",
+        "097-000-0000",
+        "097.000.0000",
+    ]
+    for number in formatted:
+        scrubbed = before_send({"message": f"call {number} failed"})
+        assert number not in scrubbed["message"], number
+        assert PHONE_MASK in scrubbed["message"], number
+
+
+def test_non_phone_numbers_left_alone() -> None:
+    for text in ("ord-20261201-0001", "2026-12-01 00:35:11", "total K1,234.56", "id 0123456"):
+        assert before_send({"message": text})["message"] == text
+
 def test_breadcrumbs_scrubbed() -> None:
     crumb = {
         "category": "http",

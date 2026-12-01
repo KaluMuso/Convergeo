@@ -52,7 +52,18 @@ export const SENSITIVE_KEY_PARTS = [
 
 const TOKEN_RE = /bearer\s+[A-Za-z0-9._-]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/gi;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE_RE = /\+260\d{9}|(?<!\d)0\d{9}(?!\d)|\+\d{10,15}/g;
+const PHONE_RE = new RegExp(
+  [
+    String.raw`\+260\d{9}`,
+    String.raw`(?<!\d)0\d{9}(?!\d)`,
+    String.raw`\+\d{10,15}`,
+    // Formatted numbers (spaces / dashes / dots / brackets) — keep in lockstep with sentry.py.
+    String.raw`\(?(?:\+|00)\d{1,3}\)?(?:[ .\-]?\d){8,12}(?!\d)`,
+    String.raw`(?<![\w.])0\d{2}[ .\-]\d{3}[ .\-]?\d{4}(?!\d)`,
+    String.raw`(?<!\d)260\d{9}(?!\d)`,
+  ].join("|"),
+  "g",
+);
 
 export function scrubText(text: string): string {
   return text
