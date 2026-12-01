@@ -598,7 +598,7 @@ class TestGuestOtpContactFlow:
         assert response.json()["phone"] == "+260971000099"
         profile_table.update.assert_called_once_with({"phone": "+260971000099"})
 
-    def test_contact_step_skips_when_profile_phone_is_the_confirmed_one(self) -> None:
+    def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
         service, profile_table = self._service(
             self._auth_user("260971000001", True), profile_phone="+260971000001"
         )
