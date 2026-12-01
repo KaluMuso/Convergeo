@@ -52,9 +52,29 @@ export const SENSITIVE_KEY_PARTS = [
 
 const TOKEN_RE = /bearer\s+[A-Za-z0-9._-]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/gi;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE_RE = /\+260\d{9}|(?<!\d)0\d{9}(?!\d)|\+\d{10,15}/g;
+// Separator between phone digits: optional ")" then space / NBSP / dot / dash / slash / "+" /
+// "%20". Keep in lockstep with services/api/app/core/sentry.py; both suites assert the shared
+// fixture phone-fixtures.json.
+const SEP = String.raw`\)?(?:[ .\-\u00a0/+]|%20)?`;
+const PHONE_RE = new RegExp(
+  [
+    String.raw`\+260\d{9}`,
+    String.raw`(?<!\d)0\d{9}(?!\d)`,
+    String.raw`\+\d{10,15}`,
+    String.raw`\(?(?:\+|%2[Bb]|(?<![\w.\-])00)\d{1,3}\)?(?:${SEP}\d){8,12}(?!\d)`,
+    String.raw`(?<![\w.\-])\(?0(?:${SEP}\d){9}(?!\d)`,
+    String.raw`(?<!\d)260(?:${SEP}\d){9}(?!\d)`,
+  ].join("|"),
+  "g",
+);
 
-export function scrubText(text: string): string {
+// Hard cap per scrubbed string (bounds regex time; the SDK already truncates ~1 KB values).
+// Keep in lockstep with services/api/app/core/sentry.py.
+export const MAX_TEXT_LEN = 8192;
+const TRUNCATED_MARK = "[truncated]";
+
+export function scrubText(input: string): string {
+  const text = input.length > MAX_TEXT_LEN ? input.slice(0, MAX_TEXT_LEN) + TRUNCATED_MARK : input;
   return text
     .replace(TOKEN_RE, TOKEN_MASK)
     .replace(EMAIL_RE, EMAIL_MASK)
@@ -77,6 +97,18 @@ export function scrub(value: unknown): unknown {
     return out;
   }
   return value;
+}
+
+/**
+ * Fail closed: if scrubbing throws for any reason (deep nesting, bad input), drop the whole
+ * event/breadcrumb (return null) instead of sending it unscrubbed.
+ */
+export function scrubOrDrop<T>(value: T): T | null {
+  try {
+    return scrub(value) as T;
+  } catch {
+    return null;
+  }
 }
 
 /** Resolve immutable release SHA for browser/server labels. */

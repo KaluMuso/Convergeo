@@ -9,6 +9,7 @@ export {
   resolveEnvironment,
   resolveReleaseSha,
   scrub,
+  scrubOrDrop,
   scrubText,
 } from "./scrub";
 export {
