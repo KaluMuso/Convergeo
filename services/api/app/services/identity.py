@@ -62,6 +62,32 @@ def lookup_user_email(service_client: ServiceRoleClient, *, user_id: str) -> str
     return None
 
 
+class AuthLookupError(RuntimeError):
+    """Supabase Auth could not be reached: the phone's state is unknown, not unverified."""
+
+
+def lookup_confirmed_phone_strict(service_client: ServiceRoleClient, *, user_id: str) -> str | None:
+    """Like ``lookup_confirmed_phone`` but a gotrue failure raises ``AuthLookupError``.
+
+    ``None`` still means the user has no SMS-confirmed phone. Use this where an outage
+    must be retried later rather than treated as "unverified" (e.g. refund payouts).
+    """
+    if not user_id:
+        return None
+    try:
+        response = service_client.client.auth.admin.get_user_by_id(user_id)
+    except Exception as exc:
+        logger.exception("auth.users confirmed-phone lookup failed for user %s", user_id)
+        raise AuthLookupError("auth lookup failed") from exc
+    user = getattr(response, "user", None)
+    if getattr(user, "phone_confirmed_at", None) is None:
+        return None
+    phone = getattr(user, "phone", None)
+    if isinstance(phone, str) and phone.strip():
+        return phone.strip()
+    return None
+
+
 def lookup_confirmed_phone(service_client: ServiceRoleClient, *, user_id: str) -> str | None:
     """Return the ``auth.users`` phone only when ``phone_confirmed_at`` is set.
 
