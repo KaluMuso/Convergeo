@@ -27,13 +27,14 @@ export function buildOtpMessage(otp: string): string {
 }
 
 /**
- * Where the code goes. A phone sign-in has `phone`. An email/Google account with
- * no phone adding one (phone change) has an empty `phone` and the pending number
- * in `new_phone`. `phone` wins when set so a stale pending change can never
- * redirect a later sign-in code.
+ * Where the code goes. A phone change (adding or switching a number) has the
+ * pending number in `new_phone`; the code MUST go there, otherwise a user who
+ * owns number A could confirm number B by receiving the code on A. A plain
+ * phone sign-in has no pending change, so it uses `phone`. A stale pending
+ * change only misroutes that same user's own sign-in code, never anyone else's.
  */
 export function otpRecipient(user: SendSmsHookPayload["user"]): string {
-  const target = (user.phone ?? "").trim() || (user.new_phone ?? "").trim();
+  const target = (user.new_phone ?? "").trim() || (user.phone ?? "").trim();
   if (!target) {
     throw new Error("send-sms hook payload has no phone");
   }

@@ -789,9 +789,17 @@ Deno.test(
   },
 );
 
-Deno.test("otpRecipient never lets a stale pending new_phone redirect a sign-in code", () => {
-  assertEquals(otpRecipient({ phone: "260971000001", new_phone: "260971000002" }), "260971000001");
-});
+Deno.test(
+  "otpRecipient sends to the pending new number when both phone and new_phone are set",
+  () => {
+    // Account already owns A and asks to switch to B: the code must go to B, never A,
+    // so owning A can't be used to confirm a number the user does not hold.
+    assertEquals(
+      otpRecipient({ phone: "260971000001", new_phone: "260971000002" }),
+      "260971000002",
+    );
+  },
+);
 
 Deno.test("otpRecipient uses phone for a normal phone sign-in", () => {
   assertEquals(otpRecipient({ phone: "+260971000001" }), "+260971000001");
