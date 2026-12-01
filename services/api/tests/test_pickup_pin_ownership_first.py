@@ -35,6 +35,7 @@ def test_other_vendor_gets_403_for_any_pin(monkeypatch: pytest.MonkeyPatch, pin:
 
 def test_owner_with_wrong_pin_still_gets_invalid_pin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verify_mod, "_fetch_pickup_state", lambda _oid: _state())
+    monkeypatch.setattr(verify_mod, "_reserve_pin_attempt", lambda *_a: 0)
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "s")
     with pytest.raises(AppError) as exc:
         verify_mod.verify_pickup_by_pin(order_id=ORDER, pin="000001", vendor_id=OWNER, actor_id="u")

@@ -2973,6 +2973,8 @@ EXPECTATIONS: TableExpectations = {
     "ad_placement_daily_stats": client_invisible(),
     # Admin catalog control holds (20261123100000): service-role only.
     "catalog_moderation_holds": client_invisible(),
+    # Admin category icon / banner / copy (20261128190000): service-role only.
+    "category_presentations": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
@@ -3440,6 +3442,23 @@ EXPECTATIONS: TableExpectations = {
             "phone_discovery",
         )
     },
+    # Vendor mobile push devices (pending vendor_devices_barcode): owner-only SELECT on
+    # non-secret columns (the token column is not granted); every write is the API's
+    # service role. Anon has no grant.
+    "device_tokens": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    # Vendor bulk price edit audit (20261129100000): owner SELECT only; every write is the
+    # apply_vendor_bulk_price function called by the API's service role.
+    "vendor_price_change_batches": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
+    "vendor_price_change_batch_items": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
     # Free events / services (#813): SELECT-only grants with owner, organiser /
     # provider and admin read policies; writes go through the API (service role).
     "event_rsvps": {
@@ -3507,7 +3526,14 @@ EXPECTATIONS: TableExpectations = {
                 )
             },
         }
-        for table in ("vendor_plans", "vendor_plan_assignments", "vendor_plan_overrides")
+        for table in (
+            "vendor_plans",
+            "vendor_plan_assignments",
+            "vendor_plan_overrides",
+            # Vendor sourcing hub (20261127100000): owner/admin read, API-only writes.
+            "import_requests",
+            "import_request_quotes",
+        )
     },
     # Shared canonical product photos (20261116110100): public read of ACTIVE
     # products' photos (same visibility as the product); no client writes.

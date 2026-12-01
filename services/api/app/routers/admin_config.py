@@ -7,6 +7,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services import busy_mode
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -337,7 +338,7 @@ class CategoryReorderRequest(BaseModel):
 # Commission rates
 # ---------------------------------------------------------------------------
 @config_router.get("/commissions", response_model=list[CommissionRateOut])
-async def list_commission_rates(
+def list_commission_rates(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> list[CommissionRateOut]:
     response = (
@@ -348,7 +349,7 @@ async def list_commission_rates(
 
 
 @config_router.patch("/commissions/{category_key}", response_model=CommissionRateOut)
-async def update_commission_rate(
+def update_commission_rate(
     category_key: str,
     body: CommissionRateUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
@@ -393,7 +394,7 @@ async def update_commission_rate(
 # Delivery zones
 # ---------------------------------------------------------------------------
 @config_router.get("/delivery-zones", response_model=list[DeliveryZoneOut])
-async def list_delivery_zones(
+def list_delivery_zones(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> list[DeliveryZoneOut]:
     response = _table(service_client, "delivery_zones").select("*").order("zone_key").execute()
@@ -402,7 +403,7 @@ async def list_delivery_zones(
 
 
 @config_router.patch("/delivery-zones/{zone_key}", response_model=DeliveryZoneOut)
-async def update_delivery_zone(
+def update_delivery_zone(
     zone_key: str,
     body: DeliveryZoneUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
@@ -456,7 +457,7 @@ async def update_delivery_zone(
 # Platform config
 # ---------------------------------------------------------------------------
 @config_router.get("/platform", response_model=list[PlatformConfigOut])
-async def list_platform_config(
+def list_platform_config(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> list[PlatformConfigOut]:
     response = (
@@ -480,7 +481,7 @@ async def list_platform_config(
 
 
 @config_router.patch("/platform/{key}", response_model=PlatformConfigOut)
-async def update_platform_config(
+def update_platform_config(
     key: str,
     body: PlatformConfigUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
@@ -530,7 +531,7 @@ async def update_platform_config(
 # Feature flags
 # ---------------------------------------------------------------------------
 @config_router.get("/flags", response_model=list[FeatureFlagOut])
-async def list_feature_flags(
+def list_feature_flags(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> list[FeatureFlagOut]:
     response = _table(service_client, "feature_flags").select("*").order("flag").execute()
@@ -539,7 +540,7 @@ async def list_feature_flags(
 
 
 @config_router.patch("/flags/{flag}", response_model=FeatureFlagOut)
-async def update_feature_flag(
+def update_feature_flag(
     flag: str,
     body: FeatureFlagUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
@@ -568,6 +569,62 @@ async def update_feature_flag(
         after=after_row,
     )
     return FeatureFlagOut.model_validate(after_row)
+
+
+# ---------------------------------------------------------------------------
+# Busy mode (level 0-4 overlay; never touches cart/checkout/payments)
+# ---------------------------------------------------------------------------
+class BusyModeOut(BaseModel):
+    level: int
+    label: str
+    paused_features: list[str]
+
+
+class BusyModeUpdate(BaseModel):
+    level: int = Field(ge=busy_mode.MIN_LEVEL, le=busy_mode.MAX_LEVEL)
+
+
+def _busy_out(level: int) -> BusyModeOut:
+    return BusyModeOut(
+        level=level,
+        label=busy_mode.LEVEL_LABELS[level],
+        paused_features=busy_mode.paused_features(level),
+    )
+
+
+@config_router.get("/busy-mode", response_model=BusyModeOut)
+def get_busy_mode(
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> BusyModeOut:
+    # Read straight from the table (not the 30 s cache) so admins see what is stored.
+    return _busy_out(busy_mode._read_level(service_client))
+
+
+@config_router.put("/busy-mode", response_model=BusyModeOut)
+def set_busy_mode(
+    body: BusyModeUpdate,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> BusyModeOut:
+    before_level = busy_mode._read_level(service_client)
+    _table(service_client, "platform_config").upsert(
+        {
+            "key": busy_mode.LEVEL_KEY,
+            "value": body.level,
+            "description": "Busy mode level 0-4 (pauses nice-to-have features only)",
+        },
+        on_conflict="key",
+    ).execute()
+    busy_mode.clear_cache()
+    _audit_mutation(
+        recorder,
+        action="config.busy_mode.update",
+        entity_type="platform_config",
+        entity_id=busy_mode.LEVEL_KEY,
+        before={"key": busy_mode.LEVEL_KEY, "value": before_level},
+        after={"key": busy_mode.LEVEL_KEY, "value": body.level},
+    )
+    return _busy_out(body.level)
 
 
 # ---------------------------------------------------------------------------
@@ -615,7 +672,7 @@ def _descendant_ids(categories: list[dict[str, Any]], root_id: str) -> list[str]
 
 
 @config_router.get("/categories", response_model=list[CategoryOut])
-async def list_categories(
+def list_categories(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> list[CategoryOut]:
     rows = _load_categories(service_client)
@@ -733,7 +790,7 @@ def _apply_category_parent_change(
 
 
 @config_router.patch("/categories/{category_id}", response_model=CategoryOut)
-async def update_category(
+def update_category(
     category_id: UUID,
     body: CategoryUpdate,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
@@ -789,7 +846,7 @@ async def update_category(
 
 
 @config_router.post("/categories/reorder", response_model=list[CategoryOut])
-async def reorder_categories(
+def reorder_categories(
     body: CategoryReorderRequest,
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
     service_client: Annotated[Any, Depends(get_supabase_client)],

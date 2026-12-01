@@ -118,10 +118,11 @@ class OfferWriteRequest(StrictModel):
                 errors["items"] = "exactly_one_anchor"
             elif not 1 <= roles.count("addon") <= MAX_ADDONS:
                 errors["items"] = "addons_required"
-            elif any(i.item_kind == "service" for i in self.items):
-                # Products and event tickets share the unified cart; services
-                # are still booked on their own flow.
-                errors["items"] = "bundle_products_only"
+            elif sum(1 for i in self.items if i.item_kind == "service") > 1:
+                # A service is booked on its own flow, one booking per bundle.
+                errors["items"] = "bundle_one_service_only"
+            elif any(i.item_kind == "service" and i.qty != 1 for i in self.items):
+                errors["items"] = "bundle_service_qty_one"
             if self.bundle_pricing is None:
                 errors["bundle_pricing"] = "required"
             elif self.bundle_pricing == "addon_percent_off":
@@ -224,6 +225,10 @@ class OfferPreviewResponse(StrictModel):
 
 class AdminOfferPauseRequest(StrictModel):
     note: str | None = Field(default=None, max_length=500)
+    # Pause a bundle even though a customer holds an open service booking.
+    # Needs a reason and is audit-logged as its own action.
+    force: bool = False
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class OfferBadgeOut(StrictModel):

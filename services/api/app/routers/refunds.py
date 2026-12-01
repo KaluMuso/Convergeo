@@ -86,6 +86,8 @@ async def admin_execute_refund(
             customer_momo=body.customer_momo,
             dispute_id=str(body.dispute_id) if body.dispute_id else None,
             idempotency_key=body.idempotency_key,
+            override_service_booking_block=True,
+            override_actor=recorder.actor_id,
         )
     except AppError:
         raise

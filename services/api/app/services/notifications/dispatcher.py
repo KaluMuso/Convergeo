@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
 )
+from app.services.notifications.adapters.whatsapp import whatsapp_configured
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
     is_pending_dispatch,
@@ -25,6 +26,7 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     resolve_fallback_channel,
 )
+from app.services.pickup.notify import PinResolveTransientError, resolve_pickup_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +64,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "event_schedule_changed": TemplateClass.TRANSACTIONAL,
     # Never-silent lifecycle events (E1/E4) — transactional, never deferred.
     "rfq_quoted": TemplateClass.TRANSACTIONAL,
+    "import_quote_ready": TemplateClass.TRANSACTIONAL,
     "service_quote_accepted": TemplateClass.TRANSACTIONAL,
     "order_cancelled": TemplateClass.TRANSACTIONAL,
     "payment_failed": TemplateClass.TRANSACTIONAL,
@@ -100,6 +103,12 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "points_earned": TemplateClass.MARKETING,
     "vendor_weekly_digest": TemplateClass.MARKETING,
 }
+
+
+#: WhatsApp-first marketing digests that have an email template but no SMS body. While
+#: WhatsApp credentials are not configured they go straight to email (no SMS leg, no
+#: guaranteed-to-fail WhatsApp attempt). The in-app notification is enqueued separately.
+EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset({"vendor_weekly_digest"})
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -467,6 +476,20 @@ class NotificationDispatcher:
             )
             return "skipped"
 
+        if (
+            channel == "whatsapp"
+            and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
+            and not whatsapp_configured()
+        ):
+            if not channel_enabled("email", notif_prefs):
+                self.mark_suppressed(
+                    row_id,
+                    reason="whatsapp_unavailable_email_opt_out",
+                    payload=payload_dict,
+                )
+                return "skipped"
+            channel = "email"
+
         adapter = self._adapters.get(channel)
         if adapter is None:
             logger.error("No adapter registered for channel", extra={"channel": channel})
@@ -485,12 +508,41 @@ class NotificationDispatcher:
 
         await self._apply_channel_pace(channel, now=now)
 
+        # Pickup PINs are never stored in the outbox: the row carries a reference and
+        # the PIN is derived here, in memory only. `payload_dict` (reference form) is
+        # what every persisting path below (fallback rows, suppression) keeps using.
+        try:
+            send_payload = resolve_pickup_secrets(self.client, payload_dict)
+        except PinResolveTransientError:
+            # Temporary DB/network error: keep the row pending and retry with backoff
+            # (terminal `failed` once attempts are exhausted), never silently drop it.
+            attempts = int(fresh.get("attempts", 0)) + 1
+            if attempts >= self._max_attempts:
+                self.mark_failed(row_id, attempts=attempts)
+                return "failed"
+            self.schedule_retry(
+                row_id,
+                attempts=attempts,
+                next_retry_at=now
+                + timedelta(
+                    seconds=compute_backoff_seconds(
+                        attempts, base_seconds=self._backoff_base_seconds
+                    )
+                ),
+            )
+            return "retried"
+        if send_payload is None:
+            # Token re-issued, order no longer ready, or unresolvable: sending a stale
+            # or missing PIN would mislead the customer. Close the row without sending.
+            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=payload_dict)
+            return "skipped"
+
         message = OutboxMessage(
             id=row_id,
             dedupe_key=str(fresh.get("dedupe_key", "")),
             channel=channel,
             template=fresh.get("template") if isinstance(fresh.get("template"), str) else None,
-            payload=payload_dict,
+            payload=send_payload,
         )
 
         result = await adapter.send(message)

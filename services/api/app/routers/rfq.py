@@ -22,6 +22,7 @@ from app.services.business.access import fetch_business_buyer
 from app.services.moderation.contact_strip import strip_contacts
 from app.services.moderation.prohibited import screen_listing
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.pilot_gate import require_services_live
 from app.services.service_packages import state as package_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, field_validator
@@ -107,12 +108,14 @@ class RfqMessageResponse(StrictModel):
 
 class RfqPackageSnapshot(StrictModel):
     package_id: str
-    tier: str
+    tier: str | None = None
     name: str
     price_ngwee: int | None
     delivery_days: int | None
     revisions: int | None
     includes: list[str]
+    #: Archetype-specific offer attributes the customer saw (docs/plan/service-type-templates.md).
+    attributes: dict[str, Any] = Field(default_factory=dict)
 
 
 class RfqThreadResponse(StrictModel):
@@ -559,6 +562,8 @@ async def create_rfq(
             http_status=422,
             details={},
         )
+    if body.service_id:
+        require_services_live(service_client)  # product RFQs (supplies) stay open
 
     _rate_limit(
         request,

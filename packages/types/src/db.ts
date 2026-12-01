@@ -1246,40 +1246,64 @@ export type Database = {
         Row: {
           commission_key: string
           created_at: string
+          icon: string | null
           id: string
+          image_alt: string | null
+          image_public_id: string | null
           name: string
           parent_id: string | null
           path: string
           position: number
           prohibited: boolean
+          show_in_customer: boolean
+          show_in_vendor: boolean
           slug: string
+          status: Database["public"]["Enums"]["taxonomy_status"]
+          umbrella: Database["public"]["Enums"]["taxonomy_umbrella"]
           updated_at: string
+          updated_by: string | null
           vat_flag: boolean
         }
         Insert: {
           commission_key: string
           created_at?: string
+          icon?: string | null
           id?: string
+          image_alt?: string | null
+          image_public_id?: string | null
           name: string
           parent_id?: string | null
           path: string
           position?: number
           prohibited?: boolean
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug: string
+          status?: Database["public"]["Enums"]["taxonomy_status"]
+          umbrella?: Database["public"]["Enums"]["taxonomy_umbrella"]
           updated_at?: string
+          updated_by?: string | null
           vat_flag?: boolean
         }
         Update: {
           commission_key?: string
           created_at?: string
+          icon?: string | null
           id?: string
+          image_alt?: string | null
+          image_public_id?: string | null
           name?: string
           parent_id?: string | null
           path?: string
           position?: number
           prohibited?: boolean
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug?: string
+          status?: Database["public"]["Enums"]["taxonomy_status"]
+          umbrella?: Database["public"]["Enums"]["taxonomy_umbrella"]
           updated_at?: string
+          updated_by?: string | null
           vat_flag?: boolean
         }
         Relationships: [
@@ -1287,6 +1311,47 @@ export type Database = {
             foreignKeyName: "categories_parent_id_fkey"
             columns: ["parent_id"]
             isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      category_presentations: {
+        Row: {
+          banner_description_i18n: Json
+          banner_public_id: string | null
+          banner_title_i18n: Json
+          category_id: string
+          created_at: string
+          icon_public_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          category_id: string
+          created_at?: string
+          icon_public_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          category_id?: string
+          created_at?: string
+          icon_public_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_presentations_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: true
             referencedRelation: "categories"
             referencedColumns: ["id"]
           },
@@ -2322,6 +2387,64 @@ export type Database = {
         }
         Relationships: []
       }
+      device_tokens: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          id: string
+          last_seen_at: string
+          platform: string
+          revoked_at: string | null
+          token: string
+          user_id: string
+          vendor_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform: string
+          revoked_at?: string | null
+          token: string
+          user_id: string
+          vendor_id: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          revoked_at?: string | null
+          token?: string
+          user_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_tokens_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "device_tokens_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dispatch_handover_codes: {
         Row: {
           code: string
@@ -3050,24 +3173,51 @@ export type Database = {
       event_categories: {
         Row: {
           created_at: string
+          icon: string | null
+          image_alt: string | null
+          image_public_id: string | null
           label_key: string
+          name: string | null
           parent_slug: string | null
+          show_in_customer: boolean
+          show_in_vendor: boolean
           slug: string
           sort: number
+          status: Database["public"]["Enums"]["taxonomy_status"]
+          updated_at: string
+          updated_by: string | null
         }
         Insert: {
           created_at?: string
+          icon?: string | null
+          image_alt?: string | null
+          image_public_id?: string | null
           label_key: string
+          name?: string | null
           parent_slug?: string | null
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug: string
           sort?: number
+          status?: Database["public"]["Enums"]["taxonomy_status"]
+          updated_at?: string
+          updated_by?: string | null
         }
         Update: {
           created_at?: string
+          icon?: string | null
+          image_alt?: string | null
+          image_public_id?: string | null
           label_key?: string
+          name?: string | null
           parent_slug?: string | null
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug?: string
           sort?: number
+          status?: Database["public"]["Enums"]["taxonomy_status"]
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -3952,6 +4102,8 @@ export type Database = {
         Row: {
           access_code_hash: string | null
           age_restriction: number | null
+          archetype: string | null
+          archetype_details: Json
           cancellation_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -3976,6 +4128,7 @@ export type Database = {
           recurrence_until: string | null
           refund_policy_key: string | null
           slug: string
+          sponsor_review_pending: boolean
           status: string
           terms: string | null
           title: string
@@ -3986,6 +4139,8 @@ export type Database = {
         Insert: {
           access_code_hash?: string | null
           age_restriction?: number | null
+          archetype?: string | null
+          archetype_details?: Json
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -4010,6 +4165,7 @@ export type Database = {
           recurrence_until?: string | null
           refund_policy_key?: string | null
           slug: string
+          sponsor_review_pending?: boolean
           status?: string
           terms?: string | null
           title: string
@@ -4020,6 +4176,8 @@ export type Database = {
         Update: {
           access_code_hash?: string | null
           age_restriction?: number | null
+          archetype?: string | null
+          archetype_details?: Json
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -4044,6 +4202,7 @@ export type Database = {
           recurrence_until?: string | null
           refund_policy_key?: string | null
           slug?: string
+          sponsor_review_pending?: boolean
           status?: string
           terms?: string | null
           title?: string
@@ -4374,6 +4533,134 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      import_request_quotes: {
+        Row: {
+          clearing_ngwee: number
+          created_at: string
+          duty_ngwee: number
+          freight_ngwee: number
+          id: string
+          is_estimate: boolean
+          lead_time_days: number | null
+          notes: string | null
+          other_ngwee: number
+          partner_label: string | null
+          product_ngwee: number
+          quoted_by: string | null
+          request_id: string
+          total_ngwee: number | null
+          valid_until: string | null
+        }
+        Insert: {
+          clearing_ngwee: number
+          created_at?: string
+          duty_ngwee: number
+          freight_ngwee: number
+          id?: string
+          is_estimate?: boolean
+          lead_time_days?: number | null
+          notes?: string | null
+          other_ngwee?: number
+          partner_label?: string | null
+          product_ngwee: number
+          quoted_by?: string | null
+          request_id: string
+          total_ngwee?: number | null
+          valid_until?: string | null
+        }
+        Update: {
+          clearing_ngwee?: number
+          created_at?: string
+          duty_ngwee?: number
+          freight_ngwee?: number
+          id?: string
+          is_estimate?: boolean
+          lead_time_days?: number | null
+          notes?: string | null
+          other_ngwee?: number
+          partner_label?: string | null
+          product_ngwee?: number
+          quoted_by?: string | null
+          request_id?: string
+          total_ngwee?: number | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_request_quotes_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "import_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      import_requests: {
+        Row: {
+          created_at: string
+          description: string | null
+          destination_city: string | null
+          id: string
+          image_urls: string[]
+          quantity: number
+          reference_url: string | null
+          requested_by: string | null
+          status: string
+          target_unit_price_ngwee: number | null
+          title: string
+          unit: string
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          destination_city?: string | null
+          id?: string
+          image_urls?: string[]
+          quantity: number
+          reference_url?: string | null
+          requested_by?: string | null
+          status?: string
+          target_unit_price_ngwee?: number | null
+          title: string
+          unit?: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          destination_city?: string | null
+          id?: string
+          image_urls?: string[]
+          quantity?: number
+          reference_url?: string | null
+          requested_by?: string | null
+          status?: string
+          target_unit_price_ngwee?: number | null
+          title?: string
+          unit?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_requests_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "import_requests_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       in_app_notifications: {
         Row: {
@@ -7917,38 +8204,59 @@ export type Database = {
         Row: {
           archetype: string | null
           created_at: string
+          icon: string | null
+          image_alt: string | null
+          image_public_id: string | null
           is_active: boolean
           name: string
           parent_slug: string | null
           path: string
           regulator: string | null
+          show_in_customer: boolean
+          show_in_vendor: boolean
           slug: string
           sort: number
+          status: Database["public"]["Enums"]["taxonomy_status"]
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
           archetype?: string | null
           created_at?: string
+          icon?: string | null
+          image_alt?: string | null
+          image_public_id?: string | null
           is_active?: boolean
           name: string
           parent_slug?: string | null
           path: string
           regulator?: string | null
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug: string
           sort?: number
+          status?: Database["public"]["Enums"]["taxonomy_status"]
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
           archetype?: string | null
           created_at?: string
+          icon?: string | null
+          image_alt?: string | null
+          image_public_id?: string | null
           is_active?: boolean
           name?: string
           parent_slug?: string | null
           path?: string
           regulator?: string | null
+          show_in_customer?: boolean
+          show_in_vendor?: boolean
           slug?: string
           sort?: number
+          status?: Database["public"]["Enums"]["taxonomy_status"]
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -8026,6 +8334,7 @@ export type Database = {
       }
       service_packages: {
         Row: {
+          attributes: Json
           created_at: string
           delivery_days: number
           description: string | null
@@ -8035,12 +8344,14 @@ export type Database = {
           price_ngwee: number | null
           revisions: number | null
           service_id: string
+          sort_order: number
           status: string
-          tier: string
+          tier: string | null
           updated_at: string
           vendor_id: string
         }
         Insert: {
+          attributes?: Json
           created_at?: string
           delivery_days: number
           description?: string | null
@@ -8050,12 +8361,14 @@ export type Database = {
           price_ngwee?: number | null
           revisions?: number | null
           service_id: string
+          sort_order?: number
           status?: string
-          tier: string
+          tier?: string | null
           updated_at?: string
           vendor_id: string
         }
         Update: {
+          attributes?: Json
           created_at?: string
           delivery_days?: number
           description?: string | null
@@ -8065,8 +8378,9 @@ export type Database = {
           price_ngwee?: number | null
           revisions?: number | null
           service_id?: string
+          sort_order?: number
           status?: string
-          tier?: string
+          tier?: string | null
           updated_at?: string
           vendor_id?: string
         }
@@ -8222,6 +8536,8 @@ export type Database = {
       }
       services: {
         Row: {
+          archetype: string | null
+          attributes: Json
           bookable: boolean
           booking_price_ngwee: number | null
           category: string
@@ -8239,6 +8555,8 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
+          archetype?: string | null
+          attributes?: Json
           bookable?: boolean
           booking_price_ngwee?: number | null
           category: string
@@ -8256,6 +8574,8 @@ export type Database = {
           vendor_id: string
         }
         Update: {
+          archetype?: string | null
+          attributes?: Json
           bookable?: boolean
           booking_price_ngwee?: number | null
           category?: string
@@ -9428,6 +9748,7 @@ export type Database = {
       vendor_listings: {
         Row: {
           attributes: Json
+          barcode: string | null
           category_id: string | null
           compare_at_ngwee: number | null
           condition: string
@@ -9442,6 +9763,12 @@ export type Database = {
           id: string
           imei: string | null
           lead_time_days: number | null
+          made_in_zambia_claimed_at: string | null
+          made_in_zambia_reference: string | null
+          made_in_zambia_review_note: string | null
+          made_in_zambia_reviewed_at: string | null
+          made_in_zambia_reviewed_by: string | null
+          made_in_zambia_status: string | null
           mileage_km: number | null
           min_steps: number
           moq: number
@@ -9472,6 +9799,7 @@ export type Database = {
         }
         Insert: {
           attributes?: Json
+          barcode?: string | null
           category_id?: string | null
           compare_at_ngwee?: number | null
           condition: string
@@ -9486,6 +9814,12 @@ export type Database = {
           id?: string
           imei?: string | null
           lead_time_days?: number | null
+          made_in_zambia_claimed_at?: string | null
+          made_in_zambia_reference?: string | null
+          made_in_zambia_review_note?: string | null
+          made_in_zambia_reviewed_at?: string | null
+          made_in_zambia_reviewed_by?: string | null
+          made_in_zambia_status?: string | null
           mileage_km?: number | null
           min_steps?: number
           moq?: number
@@ -9516,6 +9850,7 @@ export type Database = {
         }
         Update: {
           attributes?: Json
+          barcode?: string | null
           category_id?: string | null
           compare_at_ngwee?: number | null
           condition?: string
@@ -9530,6 +9865,12 @@ export type Database = {
           id?: string
           imei?: string | null
           lead_time_days?: number | null
+          made_in_zambia_claimed_at?: string | null
+          made_in_zambia_reference?: string | null
+          made_in_zambia_review_note?: string | null
+          made_in_zambia_reviewed_at?: string | null
+          made_in_zambia_reviewed_by?: string | null
+          made_in_zambia_status?: string | null
           mileage_km?: number | null
           min_steps?: number
           moq?: number
@@ -9875,6 +10216,142 @@ export type Database = {
         }
         Relationships: []
       }
+      vendor_price_change_batch_items: {
+        Row: {
+          actor_user_id: string | null
+          batch_id: string
+          created_at: string
+          id: string
+          listing_id: string
+          new_price_ngwee: number
+          old_price_ngwee: number
+          title: string
+          vendor_id: string
+          warnings: string[]
+        }
+        Insert: {
+          actor_user_id?: string | null
+          batch_id: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          new_price_ngwee: number
+          old_price_ngwee: number
+          title?: string
+          vendor_id: string
+          warnings?: string[]
+        }
+        Update: {
+          actor_user_id?: string | null
+          batch_id?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          new_price_ngwee?: number
+          old_price_ngwee?: number
+          title?: string
+          vendor_id?: string
+          warnings?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_price_change_batch_items_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_price_change_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batch_items_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_price_change_batches: {
+        Row: {
+          actor_user_id: string | null
+          adjustment_kind: string
+          adjustment_value: number
+          applied_count: number
+          created_at: string
+          id: string
+          listing_count: number
+          operation_id: string
+          request_hash: string
+          vendor_id: string
+        }
+        Insert: {
+          actor_user_id?: string | null
+          adjustment_kind: string
+          adjustment_value: number
+          applied_count?: number
+          created_at?: string
+          id?: string
+          listing_count?: number
+          operation_id: string
+          request_hash: string
+          vendor_id: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          adjustment_kind?: string
+          adjustment_value?: number
+          applied_count?: number
+          created_at?: string
+          id?: string
+          listing_count?: number
+          operation_id?: string
+          request_hash?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_price_change_batches_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batches_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_price_change_batches_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_quotas: {
         Row: {
           created_at: string
@@ -10049,6 +10526,7 @@ export type Database = {
           display_name: string
           free_delivery_all: boolean
           free_delivery_method: string
+          free_delivery_min_ngwee: number
           id: string
           is_primary_branch: boolean
           kyc_tier: number | null
@@ -10060,6 +10538,7 @@ export type Database = {
           preferred_badge: boolean
           slug: string
           status: string
+          supplier_types: string[]
           updated_at: string
           whatsapp_msisdn: string | null
         }
@@ -10080,6 +10559,7 @@ export type Database = {
           display_name: string
           free_delivery_all?: boolean
           free_delivery_method?: string
+          free_delivery_min_ngwee?: number
           id?: string
           is_primary_branch?: boolean
           kyc_tier?: number | null
@@ -10091,6 +10571,7 @@ export type Database = {
           preferred_badge?: boolean
           slug: string
           status?: string
+          supplier_types?: string[]
           updated_at?: string
           whatsapp_msisdn?: string | null
         }
@@ -10111,6 +10592,7 @@ export type Database = {
           display_name?: string
           free_delivery_all?: boolean
           free_delivery_method?: string
+          free_delivery_min_ngwee?: number
           id?: string
           is_primary_branch?: boolean
           kyc_tier?: number | null
@@ -10122,6 +10604,7 @@ export type Database = {
           preferred_badge?: boolean
           slug?: string
           status?: string
+          supplier_types?: string[]
           updated_at?: string
           whatsapp_msisdn?: string | null
         }
@@ -10522,6 +11005,18 @@ export type Database = {
         }
         Returns: Json
       }
+      apply_vendor_bulk_price: {
+        Args: {
+          p_actor_user_id: string
+          p_adjustment_kind: string
+          p_adjustment_value: number
+          p_items: Json
+          p_operation_id: string
+          p_request_hash: string
+          p_vendor_id: string
+        }
+        Returns: Json
+      }
       approve_kyc_vendor: {
         Args: {
           p_actor_id: string
@@ -10796,6 +11291,10 @@ export type Database = {
           product_id: string
           status: string
         }[]
+      }
+      is_valid_category_copy: {
+        Args: { copy: Json; max_len: number }
+        Returns: boolean
       }
       is_valid_price_tiers: { Args: { tiers: Json }; Returns: boolean }
       issue_birthday_greeting: {
@@ -11244,6 +11743,8 @@ export type Database = {
         | "WARMA"
         | "TCZ"
         | "OTHER"
+      taxonomy_status: "draft" | "published" | "blocked"
+      taxonomy_umbrella: "product" | "service" | "event" | "wholesale"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -11386,6 +11887,8 @@ export const Constants = {
         "TCZ",
         "OTHER",
       ],
+      taxonomy_status: ["draft", "published", "blocked"],
+      taxonomy_umbrella: ["product", "service", "event", "wholesale"],
     },
   },
 } as const

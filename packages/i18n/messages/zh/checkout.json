@@ -132,7 +132,7 @@
       "title": "您的联系方式",
       "subtitle": "我们会通过 WhatsApp 或短信把订单消息发到这个号码。",
       "phoneLabel": "手机号码",
-      "phoneHelp": "MTN、Airtel 或 Zamtel——我们将用它确认您的配送。",
+      "phoneHelp": "MTN 或 Airtel——我们将用它确认您的配送。",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "国家/地区代码",
       "nationalNumber": "手机号码",
@@ -263,7 +263,10 @@
         "overCap": "您的订单是 {total}。如要货到付款，请移除一些商品，或分成每单不超过 {cap} 的小订单。",
         "editCart": "编辑购物车"
       },
-      "codNotForTickets": "订单包含活动门票时，不支持货到付款。"
+      "codNotForTickets": "订单包含活动门票时，不支持货到付款。",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "确认您的订单",
@@ -381,7 +384,7 @@
       "pendingBody": "正在等待 Lenco 确认。此页面会自动更新。",
       "error": "出了点问题。请检查网络后重试。",
       "widgetUnavailable": "银行卡付款暂时不能用。请用移动钱包，或稍后再试。",
-      "widgetLabel": "Convergeo 订单",
+      "widgetLabel": "Vergeo5 订单",
       "secureNote": "由支付伙伴 Lenco 提供的安全付款页面（符合 PCI 标准）"
     },
     "tickets": {
@@ -394,7 +397,7 @@
       "applying": "正在验证…",
       "remove": "移除",
       "applied": "已使用 {code}：优惠 {amount}",
-      "paidByPlatform": "此优惠由 Convergeo 承担，店铺仍收到全价。",
+      "paidByPlatform": "此优惠由 Vergeo5 承担，店铺仍收到全价。",
       "paidByShop": "此优惠由店铺提供。",
       "prepaidOnly": "优惠券仅适用于移动支付或银行卡，不适用于货到付款。",
       "errors": {
@@ -422,7 +425,7 @@
       "recipientPhoneHelp": "赞比亚手机号码。我们只会就礼物给对方发送一条消息。",
       "message": "礼物留言（可选）",
       "messageHelp": "最多 200 个字符，不含链接。",
-      "consent": "对方已同意为此礼物向 Convergeo 提供电话（以及送货地址）。",
+      "consent": "对方已同意为此礼物向 Vergeo5 提供电话（以及送货地址）。",
       "pickupNote": "自取：取货 PIN 码发送给收礼人，而不是您。",
       "deliveryNote": "送货：请在送货步骤填写收礼人的地标。",
       "privacyNote": "对方信息仅用于此礼物，完成后删除。对方的收据不显示价格。",

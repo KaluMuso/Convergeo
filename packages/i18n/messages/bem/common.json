@@ -1,15 +1,17 @@
 {
   "app": {
-    "name": "Convergeo",
+    "name": "Vergeo5",
     "tagline": "⚠ Zambia's marketplace — pay when it arrives"
   },
   "meta": {
-    "defaultDescription": "Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "Convergeo — Zambia marketplace"
+    "defaultDescription": "Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Vergeo5.",
+    "defaultTitle": "Vergeo5 — Zambia marketplace"
   },
   "common": {
     "loading": "Ilekete…",
-    "retry": "Wesheni limbi"
+    "retry": "Wesheni limbi",
+    "servicesComingSoon": "Ama services yalesa. Ukubuka kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
+    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa."
   },
   "errorPage": {
     "code": "500",
@@ -20,11 +22,11 @@
   "greeting": "Muli shani, {name}!",
   "install": {
     "action": "Instala app",
-    "body": "Longeni Convergeo pa home screen pakuti mwafikemo bwangu no app full-screen.",
+    "body": "Longeni Vergeo5 pa home screen pakuti mwafikemo bwangu no app full-screen.",
     "dismiss": "Nomba te",
-    "title": "Instaleni Convergeo",
+    "title": "Instaleni Vergeo5",
     "updateAction": "Reload uku update",
-    "updateBody": "Version yambi ya Convergeo yaisa."
+    "updateBody": "Version yambi ya Vergeo5 yaisa."
   },
   "offline": {
     "body": "Takwaba connection nomba. Amapeji mwalola kale yakonka — connecteni limbi ukutwala ifyonse.",
@@ -60,10 +62,10 @@
   "utilityBar": {
     "ariaLabel": "Ululimi, contact, no social links",
     "socialAria": "Social media",
-    "facebookAria": "Convergeo pa Facebook",
-    "twitterAria": "Convergeo pa X",
-    "instagramAria": "Convergeo pa Instagram",
-    "emailAria": "Email Convergeo",
+    "facebookAria": "Vergeo5 pa Facebook",
+    "twitterAria": "Vergeo5 pa X",
+    "instagramAria": "Vergeo5 pa Instagram",
+    "emailAria": "Email Vergeo5",
     "countryCode": "ZM"
   },
   "toast": {
@@ -93,8 +95,8 @@
     "label": "Share"
   },
   "fab": {
-    "ask": "⚠ Ask Convergeo",
-    "askTitle": "⚠ Ask Convergeo",
+    "ask": "⚠ Ask Vergeo5",
+    "askTitle": "⚠ Ask Vergeo5",
     "askHint": "Describe what you need — a product, a service or an event.",
     "askPlaceholder": "e.g. solar panel under K3,000 in Lusaka",
     "send": "Ask",
@@ -124,8 +126,8 @@
       "savedAnnounce": "Saved to your list"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Convergeo",
-      "escrow": "Held by Convergeo until you're happy",
+      "ariaLabel": "Why it's safe to buy on Vergeo5",
+      "escrow": "Held by Vergeo5 until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
       "momoCod": "Pay with Mobile Money or cash on delivery"

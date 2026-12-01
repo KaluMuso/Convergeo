@@ -6,6 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../../../../lib/api-base-url", () => ({
   absoluteApiUrl: (path: string) => `https://api.example${path}`,
 }));
+const busyMode = vi.hoisted(() => ({
+  value: { level: 0, pausedFeatures: [] as string[], ready: true },
+}));
+vi.mock("../../../../../lib/use-busy-mode", () => ({
+  useBusyMode: () => busyMode.value,
+}));
 vi.mock("@vergeo/ui/src/media/cloudinary-image-static", () => ({
   CloudinaryImageStatic: ({ alt }: { alt: string }) => <img alt={alt} />,
 }));
@@ -46,6 +52,7 @@ const railsOnly = (fetcher: (url: string, init?: unknown) => unknown) =>
       : fetcher(url, init),
   );
 afterEach(() => {
+  busyMode.value = { level: 0, pausedFeatures: [], ready: true };
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -223,5 +230,18 @@ describe("RelatedProductRails", () => {
       "/en/p/store-item?listing=offer-store-item",
     );
     expect(fetcher.mock.calls.some(([url]) => String(url).includes("related-rails"))).toBe(false);
+  });
+
+  it("renders nothing and makes no API calls when busy mode pauses rails", () => {
+    busyMode.value = {
+      level: 2,
+      pausedFeatures: ["recommendation_rails"],
+      ready: true,
+    };
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const { container } = render(<RelatedProductRails {...props} labels={labels} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

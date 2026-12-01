@@ -212,10 +212,11 @@ def test_vendor_pickup_pin_goes_to_recipient_only(monkeypatch: pytest.MonkeyPatc
         service,
         order_id="o-1",
         gift={"recipient_name": "Mary", "recipient_phone": "+260971234567", "shop_name": "S"},
-        pin="482913",
         version=2,
     )
     assert captured["payload"]["to"] == "+260971234567"
+    assert "482913" not in str(captured["payload"])  # reference only, never the PIN
+    assert "pickup_pin" not in captured["payload"]
     assert "recipient_id" not in captured["payload"]
     assert "482913" not in captured["entity_id"]  # the PIN never lands in a dedupe key
 
@@ -352,6 +353,7 @@ def test_coupon_returned_so_far_is_reread_under_the_money_gate(
         raise _Stop
 
     monkeypatch.setattr(refund_mod, "_find_existing_refund", lambda *_a, **_k: None)
+    monkeypatch.setattr(refund_mod, "assert_service_booking_not_consumed", lambda *_a, **_k: None)
     monkeypatch.setattr(refund_mod, "assert_customer_refund_allowed", lambda **_k: None)
     monkeypatch.setattr(
         refund_mod,

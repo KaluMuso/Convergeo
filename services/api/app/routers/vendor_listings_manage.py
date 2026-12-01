@@ -30,6 +30,10 @@ from app.services.listings.field_errors import (
     listing_field_error,
     map_listing_db_error,
 )
+from app.services.listings.price_guards import (
+    assert_compare_at_above_price,
+    assert_listing_editable,
+)
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
 from app.services.stock.revalidate import CartLineSnapshot, RevalidateResult, revalidate_lines
@@ -45,7 +49,6 @@ ListingStatus = Literal["draft", "active", "paused"]
 UsedGrade = Literal["used_excellent", "used_good", "used_fair", "parts_not_working"]
 FulfilmentOption = Literal["lusaka_delivery", "pickup_shop", "pickup_nationwide"]
 DEFAULT_FULFILMENT_OPTIONS: tuple[FulfilmentOption, ...] = ("lusaka_delivery", "pickup_shop")
-EDITABLE_LISTING_STATUSES = frozenset({"draft", "active", "paused"})
 OPEN_ORDER_STATUSES = frozenset(
     {"placed", "confirmed", "processing", "ready", "shipped", "delivered"}
 )
@@ -88,6 +91,8 @@ class ListingSummary(StrictModel):
     moq: int
     returnable: bool
     return_window_hours: int | None
+    free_delivery: bool = False
+    weight_grams: int | None = None
     status: str
     product_id: str | None
     product_status: str | None = None
@@ -117,6 +122,11 @@ class ListingUpdateRequest(StrictModel):
     moq: int | None = Field(default=None, ge=1)
     returnable: bool | None = None
     return_window_hours: int | None = None
+    #: Vendor-funded free delivery for this listing (the vendor bears the courier fee).
+    free_delivery: bool | None = None
+    #: Shipping weight per unit in grams; null clears it (unknown weight never qualifies
+    #: for automatic free delivery). Mirrors the DB check (1..10,000,000).
+    weight_grams: int | None = Field(default=None, ge=1, le=10_000_000)
     status: ListingStatus | None = None
 
     @field_validator("price_ngwee")
@@ -359,6 +369,8 @@ def _to_listing_summary(row: dict[str, Any]) -> ListingSummary:
         return_window_hours=(
             int(row["return_window_hours"]) if row.get("return_window_hours") is not None else None
         ),
+        free_delivery=row.get("free_delivery") is True,
+        weight_grams=int(row["weight_grams"]) if row.get("weight_grams") is not None else None,
         status=str(row["status"]),
         product_id=str(row["product_id"]) if row.get("product_id") else None,
         product_status=_row_product_status(row),
@@ -378,7 +390,7 @@ def _load_listing(
             "fulfilment_mode, lead_time_days, vendor_capacity_per_week, defect_notes, "
             "condition_detail, fulfilment_options, "
             "stock_mode, stock_qty, wholesale, price_tiers, moq, returnable, "
-            "return_window_hours, status, products(name, status), "
+            "return_window_hours, free_delivery, weight_grams, status, products(name, status), "
             "listing_images(id, listing_id, cloudinary_public_id, position)"
         )
         .eq("id", listing_id)
@@ -411,15 +423,7 @@ def _assert_listing_owned_by_vendor(
         )
 
 
-def _assert_listing_editable(listing: dict[str, Any], *, listing_id: str) -> None:
-    status = str(listing.get("status", ""))
-    if status not in EDITABLE_LISTING_STATUSES:
-        raise AppError(
-            code="listing_not_editable",
-            message="Listing status does not allow edits",
-            http_status=409,
-            details={"listing_id": listing_id, "status": status},
-        )
+_assert_listing_editable = assert_listing_editable
 
 
 def _listing_has_open_orders(service_client: ServiceRoleClient, listing_id: str) -> bool:
@@ -681,6 +685,10 @@ def _apply_listing_update(
         update_payload["returnable"] = body.returnable
     if body.return_window_hours is not None:
         update_payload["return_window_hours"] = body.return_window_hours
+    if body.free_delivery is not None:
+        update_payload["free_delivery"] = body.free_delivery
+    if "weight_grams" in body.model_fields_set:
+        update_payload["weight_grams"] = body.weight_grams
     if body.status is not None:
         update_payload["status"] = body.status
 
@@ -696,15 +704,9 @@ def _apply_listing_update(
         if "compare_at_ngwee" in update_payload
         else listing.get("compare_at_ngwee")
     )
-    if new_compare_at is not None:
-        effective_price = int(update_payload.get("price_ngwee", old_price))
-        if int(new_compare_at) <= effective_price:
-            raise AppError(
-                code="invalid_compare_at",
-                message="compare_at_ngwee must be greater than price_ngwee",
-                http_status=422,
-                details={"message_key": "vendor.listings.errors.submitFailed"},
-            )
+    assert_compare_at_above_price(
+        new_compare_at, int(update_payload.get("price_ngwee", old_price))
+    )
     price_changed = (
         (body.price_ngwee is not None and int(body.price_ngwee) != old_price)
         or "price_tiers" in body.model_fields_set
@@ -786,7 +788,7 @@ def list_vendor_listings(
             "fulfilment_mode, lead_time_days, vendor_capacity_per_week, defect_notes, "
             "condition_detail, fulfilment_options, "
             "stock_mode, stock_qty, wholesale, price_tiers, moq, returnable, "
-            "return_window_hours, status, products(name, status), "
+            "return_window_hours, free_delivery, weight_grams, status, products(name, status), "
             "listing_images(id, listing_id, cloudinary_public_id, position)"
         )
         .eq("vendor_id", vendor_id)
@@ -935,7 +937,7 @@ async def unpause_vendor_listing(
 
 
 @router.delete("/{listing_id}", response_model=ListingDeleteResponse)
-async def delete_vendor_listing(
+def delete_vendor_listing(
     listing_id: str,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],

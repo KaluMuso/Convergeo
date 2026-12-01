@@ -172,6 +172,34 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261126190000",
     # Ask Vergeo answer log + auditor findings (additive tables, trigger-based admin alert).
     "20261127090000",
+    # Vendor sourcing hub (additive, documented down).
+    "20261127100000",
+    # Service packages become an open ordered list, cap 10 (additive, documented down).
+    "20261127120000",
+    # Admin-controlled catalog taxonomy (additive, documented down).
+    "20261127130000",
+    # Event archetype templates: events.archetype + archetype_details (additive, documented down).
+    "20261127150000",
+    # Lock vendor payout columns + client dispute/return inserts (additive).
+    "20261128000000",
+    # Service archetypes + validated attribute blobs (additive, documented down).
+    "20261128090000",
+    # Seed archetype service verticals into the admin-controlled taxonomy (additive, idempotent).
+    "20261128100000",
+    # Vendor free-delivery terms + minimum order + audit triggers (additive, atomic).
+    "20261128120000",
+    # Admin category presentation (additive, documented down).
+    "20261128190000",
+    # Vendor mobile app: push device tokens + per-vendor barcode (additive, documented down).
+    "20261129090000",
+    # Vendor bulk price edit: audit tables + atomic apply function (additive, documented down).
+    "20261129100000",
+    # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
+    "20261129110000",
+    # S12: revoke client EXECUTE on 2 definer helpers + pin search_path (additive, documented down).
+    "20261129180000",
+    # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
+    "20261129200000",
 ]
 
 
@@ -215,7 +243,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 200
+    assert len(sql_files) == len(migrations) == 214
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -269,10 +297,24 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     social_contacts = ["20261124120000"]
     ask_auth_role = ["20261126190000"]
     ask_answer_log = ["20261127090000"]
+    sourcing_hub = ["20261127100000"]
+    packages_open_list = ["20261127120000"]
+    catalog_taxonomy = ["20261127130000"]
+    event_archetypes = ["20261127150000"]
+    lock_vendor_payout = ["20261128000000"]
+    service_archetypes = ["20261128090000"]
+    archetype_seed = ["20261128100000"]
+    vendor_delivery_audit = ["20261128120000"]
+    category_presentation = ["20261128190000"]
+    vendor_devices_barcode = ["20261129090000"]
+    vendor_price_change_batches = ["20261129100000"]
+    pickup_pin_scrub = ["20261129110000"]
+    s12_function_hardening = ["20261129180000"]
+    pilot_flags = ["20261129200000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-61:] == (
+    assert actual_versions[-75:] == (
         repairs
         + post_repair
         + queued_features
@@ -306,6 +348,20 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + social_contacts
         + ask_auth_role
         + ask_answer_log
+        + sourcing_hub
+        + packages_open_list
+        + catalog_taxonomy
+        + event_archetypes
+        + lock_vendor_payout
+        + service_archetypes
+        + archetype_seed
+        + vendor_delivery_audit
+        + category_presentation
+        + vendor_devices_barcode
+        + vendor_price_change_batches
+        + pickup_pin_scrub
+        + s12_function_hardening
+        + pilot_flags
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

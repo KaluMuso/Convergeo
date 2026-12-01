@@ -25,6 +25,7 @@ from app.routers.cart import (
 )
 from app.services.cart.store import fetch_listings_for_items
 from app.services.cart.tickets import MAX_TICKET_QTY, put_ticket_line, remove_ticket_line
+from app.services.pilot_gate import require_events_live
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -73,12 +74,13 @@ def _cart(current_user: CurrentUser, settings: Settings, cart_id: str) -> CartRe
 
 
 @router.post("/tickets", response_model=CartResponse)
-async def put_cart_ticket(
+def put_cart_ticket(
     body: CartTicketInput,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     settings: Annotated[Settings, Depends(get_settings)],
     service: Annotated[Any, Depends(get_supabase_client)],
 ) -> CartResponse:
+    require_events_live(service)
     cart_id = _user_cart_id(current_user, settings)
     put_ticket_line(
         service,
@@ -94,7 +96,7 @@ async def put_cart_ticket(
 
 
 @router.delete("/tickets/{line_id}", response_model=CartResponse)
-async def delete_cart_ticket(
+def delete_cart_ticket(
     line_id: str,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     settings: Annotated[Settings, Depends(get_settings)],

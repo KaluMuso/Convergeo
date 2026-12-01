@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,28 +20,56 @@ from app.services.payments.money import ngwee_to_major_str
 logger = logging.getLogger(__name__)
 
 RESEND_API_KEY_ENV = "RESEND_API_KEY"
-RESEND_FROM_EMAIL_ENV = "RESEND_FROM_EMAIL"
+RESEND_SENDER_DOMAIN_ENV = "RESEND_SENDER_DOMAIN"
+RESEND_REPLY_TO_ENV = "RESEND_REPLY_TO"
 RESEND_API_URL = "https://api.resend.com/emails"
-DEFAULT_FROM_EMAIL = "notifications@vergeo5.com"
+# vergeo5.com is already verified in Resend. Switch to mail.vergeo5.com by setting
+# RESEND_SENDER_DOMAIN=mail.vergeo5.com once that subdomain shows Verified in Resend;
+# an unverified sender domain makes every send fail with 403.
+DEFAULT_SENDER_DOMAIN = "vergeo5.com"
+DEFAULT_REPLY_TO = "support@vergeo5.com"
+
+
+@dataclass(frozen=True)
+class EmailStream:
+    """One filterable mail stream: fixed sender name, mailbox and subject prefix.
+
+    King, 28 Nov 2026: every email we send carries a consistent sender and subject
+    prefix so it can be filtered. Only the sender and prefix are standardised; the
+    friendly subject wording after the prefix stays per template. Ops alerts
+    ("Vergeo5 Alerts" <alerts@...>, "[Vergeo5 Alert P0]") are sent by n8n, not here.
+    """
+
+    display_name: str
+    local_part: str
+    subject_prefix: str
+
+    def sender(self, domain: str) -> str:
+        return f"{self.display_name} <{self.local_part}@{domain}>"
+
+
+ORDERS_STREAM = EmailStream("Vergeo5 Orders", "orders", "[Vergeo5 Order]")
+PAYMENTS_STREAM = EmailStream("Vergeo5 Payments", "payments", "[Vergeo5 Payment]")
+VENDORS_STREAM = EmailStream("Vergeo5 Vendors", "vendors", "[Vergeo5 Vendor]")
 
 EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payment_receipt": {
         "en": {
             "subject_key": "notifications.email.receipt.subject",
-            "subject": "Your Convergeo receipt — order {order_id}",
+            "subject": "Your Vergeo5 receipt — order {order_id}",
             "body_key": "notifications.email.receipt.body",
             "body": (
                 "<p>Thank you for your payment.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Amount:</strong> K{amount}</p>"
-                "<p>Funds are held safely by Convergeo until delivery.</p>"
+                "<p>Funds are held safely by Vergeo5 until delivery.</p>"
             ),
         },
     },
     "order_receipt": {
         "en": {
             "subject_key": "notifications.email.receipt.subject",
-            "subject": "Your Convergeo receipt — order {order_id}",
+            "subject": "Your Vergeo5 receipt — order {order_id}",
             "body_key": "notifications.email.receipt.body",
             "body": (
                 "<p>Thank you for your order.</p>"
@@ -52,18 +81,18 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "kyc_approved": {
         "en": {
             "subject_key": "notifications.email.kyc.approved.subject",
-            "subject": "Your Convergeo vendor verification is approved",
+            "subject": "Your Vergeo5 vendor verification is approved",
             "body_key": "notifications.email.kyc.approved.body",
             "body": (
                 "<p>Good news — your vendor identity verification is approved.</p>"
-                "<p>You can now publish listings and receive payouts on Convergeo.</p>"
+                "<p>You can now publish listings and receive payouts on Vergeo5.</p>"
             ),
         },
     },
     "kyc_rejected": {
         "en": {
             "subject_key": "notifications.email.kyc.rejected.subject",
-            "subject": "Your Convergeo vendor verification needs attention",
+            "subject": "Your Vergeo5 vendor verification needs attention",
             "body_key": "notifications.email.kyc.rejected.body",
             "body": (
                 "<p>We could not approve your vendor verification.</p>"
@@ -75,19 +104,19 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "business_verified": {
         "en": {
             "subject_key": "notifications.email.business.verified.subject",
-            "subject": "Your Convergeo business account is verified",
+            "subject": "Your Vergeo5 business account is verified",
             "body_key": "notifications.email.business.verified.body",
             "body": (
                 "<p>Good news — your business account is verified.</p>"
                 "<p>Business mode is now on: you can browse and buy wholesale "
-                "supplies with tier pricing across Convergeo.</p>"
+                "supplies with tier pricing across Vergeo5.</p>"
             ),
         },
     },
     "business_rejected": {
         "en": {
             "subject_key": "notifications.email.business.rejected.subject",
-            "subject": "Your Convergeo business verification needs attention",
+            "subject": "Your Vergeo5 business verification needs attention",
             "body_key": "notifications.email.business.rejected.body",
             "body": (
                 "<p>We could not verify your business account.</p>"
@@ -101,33 +130,33 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "order_confirmed": {
         "en": {
             "subject_key": "notifications.email.order_confirmed.subject",
-            "subject": "Your Convergeo order {order_id} is confirmed",
+            "subject": "Your Vergeo5 order {order_id} is confirmed",
             "body_key": "notifications.email.order_confirmed.body",
             "body": (
                 "<p>Your order is confirmed.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Total:</strong> K{amount}</p>"
-                "<p>Your money is held safely by Convergeo until delivery.</p>"
+                "<p>Your money is held safely by Vergeo5 until delivery.</p>"
             ),
         },
     },
     "payment_received": {
         "en": {
             "subject_key": "notifications.email.payment_received.subject",
-            "subject": "Payment received — Convergeo order {order_id}",
+            "subject": "Payment received — Vergeo5 order {order_id}",
             "body_key": "notifications.email.payment_received.body",
             "body": (
                 "<p>We received your payment.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Amount:</strong> K{amount}</p>"
-                "<p>Funds are held safely by Convergeo until delivery.</p>"
+                "<p>Funds are held safely by Vergeo5 until delivery.</p>"
             ),
         },
     },
     "order_shipped": {
         "en": {
             "subject_key": "notifications.email.order_shipped.subject",
-            "subject": "Your Convergeo order {order_id} is on its way",
+            "subject": "Your Vergeo5 order {order_id} is on its way",
             "body_key": "notifications.email.order_shipped.body",
             "body": (
                 "<p>Your order is on its way.</p>"
@@ -139,7 +168,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "order_ready_pickup": {
         "en": {
             "subject_key": "notifications.email.order_ready_pickup.subject",
-            "subject": "Your Convergeo order {order_id} is ready for pickup",
+            "subject": "Your Vergeo5 order {order_id} is ready for pickup",
             "body_key": "notifications.email.order_ready_pickup.body",
             "body": (
                 "<p>Your order is ready for pickup.</p>"
@@ -151,18 +180,18 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "order_delivered": {
         "en": {
             "subject_key": "notifications.email.order_delivered.subject",
-            "subject": "Your Convergeo order {order_id} was delivered",
+            "subject": "Your Vergeo5 order {order_id} was delivered",
             "body_key": "notifications.email.order_delivered.body",
             "body": (
                 "<p>Your order {order_id} was delivered.</p>"
-                "<p>Thank you for shopping with Convergeo.</p>"
+                "<p>Thank you for shopping with Vergeo5.</p>"
             ),
         },
     },
     "vendor_new_order": {
         "en": {
             "subject_key": "notifications.email.vendor_new_order.subject",
-            "subject": "New Convergeo order {order_id}",
+            "subject": "New Vergeo5 order {order_id}",
             "body_key": "notifications.email.vendor_new_order.body",
             "body": (
                 "<p>You have a new order.</p>"
@@ -175,12 +204,12 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "rfq_job_broadcast": {
         "en": {
             "subject_key": "notifications.email.rfq_job_broadcast.subject",
-            "subject": "New {category} request on Convergeo",
+            "subject": "New {category} request on Vergeo5",
             "body_key": "notifications.email.rfq_job_broadcast.body",
             "body": (
                 "<p>A customer is looking for {category} near {service_area}.</p>"
                 "<p>{description_preview}</p>"
-                "<p>Open Convergeo to send your quote.</p>"
+                "<p>Open Vergeo5 to send your quote.</p>"
             ),
         },
     },
@@ -189,9 +218,9 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "courier_dispatch_request": {
         "en": {
             "subject_key": "notifications.email.courier_dispatch_request.subject",
-            "subject": "Convergeo delivery request {order_id}",
+            "subject": "Vergeo5 delivery request {order_id}",
             "body_key": "notifications.email.courier_dispatch_request.body",
-            "body": ("<p>New delivery job from Convergeo.</p><p>{dispatch_message}</p>"),
+            "body": ("<p>New delivery job from Vergeo5.</p><p>{dispatch_message}</p>"),
         },
     },
     "dispatch_stale_alert": {
@@ -207,32 +236,45 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "service_quote_accepted": {
         "en": {
             "subject_key": "notifications.email.service_quote_accepted.subject",
-            "subject": "Your Convergeo quote was accepted",
+            "subject": "Your Vergeo5 quote was accepted",
             "body_key": "notifications.email.service_quote_accepted.body",
             "body": (
                 "<p>Good news — a customer accepted your quote.</p>"
                 "<p><strong>Deposit secured:</strong> K{deposit}</p>"
                 "<p><strong>Job total:</strong> K{total}</p>"
-                "<p>The deposit is held safely by Convergeo escrow. "
-                "Open Convergeo to start the job.</p>"
+                "<p>The deposit is held safely by Vergeo5 escrow. "
+                "Open Vergeo5 to start the job.</p>"
             ),
         },
     },
     "rfq_quoted": {
         "en": {
             "subject_key": "notifications.email.rfq_quoted.subject",
-            "subject": "You received a quote on Convergeo",
+            "subject": "You received a quote on Vergeo5",
             "body_key": "notifications.email.rfq_quoted.body",
             "body": (
                 "<p>A provider sent you a quote of <strong>K{quote_price}</strong>.</p>"
-                "<p>Open the Convergeo app to review and accept it.</p>"
+                "<p>Open the Vergeo5 app to review and accept it.</p>"
+            ),
+        },
+    },
+    "import_quote_ready": {
+        "en": {
+            "subject_key": "notifications.email.import_quote_ready.subject",
+            "subject": "Your import quote is ready",
+            "body_key": "notifications.email.import_quote_ready.body",
+            "body": (
+                "<p>We prepared a landed-cost estimate for <strong>{import_title}</strong>: "
+                "about <strong>K{import_total}</strong> in total.</p>"
+                "<p>This is an estimate, not an offer. Open Source in the Vergeo5 "
+                "vendor app to see the full breakdown.</p>"
             ),
         },
     },
     "order_cancelled": {
         "en": {
             "subject_key": "notifications.email.order_cancelled.subject",
-            "subject": "Your Convergeo order {order_id} was cancelled",
+            "subject": "Your Vergeo5 order {order_id} was cancelled",
             "body_key": "notifications.email.order_cancelled.body",
             "body": (
                 "<p>Your order was cancelled.</p>"
@@ -244,7 +286,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payment_failed": {
         "en": {
             "subject_key": "notifications.email.payment_failed.subject",
-            "subject": "Your Convergeo payment did not go through",
+            "subject": "Your Vergeo5 payment did not go through",
             "body_key": "notifications.email.payment_failed.body",
             "body": (
                 "<p>Your payment of K{amount} did not go through.</p>"
@@ -256,11 +298,11 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "order_completed": {
         "en": {
             "subject_key": "notifications.email.order_completed.subject",
-            "subject": "Your Convergeo order {order_id} is complete",
+            "subject": "Your Vergeo5 order {order_id} is complete",
             "body_key": "notifications.email.order_completed.body",
             "body": (
                 "<p>Your order {order_id} is complete.</p>"
-                "<p>Thank you for shopping with Convergeo.</p>"
+                "<p>Thank you for shopping with Vergeo5.</p>"
             ),
         },
     },
@@ -271,7 +313,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.ticket_issued.body",
             "body": (
                 "<p>Your ticket for <strong>{event_title}</strong> is ready.</p>"
-                "<p>Open My tickets in the Convergeo app and show the QR code at the door.</p>"
+                "<p>Open My tickets in the Vergeo5 app and show the QR code at the door.</p>"
             ),
         },
     },
@@ -296,21 +338,38 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             ),
         },
     },
+    "vendor_weekly_digest": {
+        "en": {
+            "subject_key": "notifications.email.vendor_weekly_digest.subject",
+            "subject": "Your Vergeo5 week: {digest_orders} orders, K{digest_sales} in sales",
+            "body_key": "notifications.email.vendor_weekly_digest.body",
+            "body": (
+                "<p>Your week on Vergeo5, {shop_name}:</p>"
+                "<p><strong>Orders:</strong> {digest_orders}<br>"
+                "<strong>Sales:</strong> K{digest_sales}<br>"
+                "<strong>Top item:</strong> {digest_top_item}<br>"
+                "<strong>New followers:</strong> {digest_followers}<br>"
+                "<strong>Actions waiting for you:</strong> {digest_pending}<br>"
+                "<strong>Next payout:</strong> {digest_payout}</p>"
+                "<p>Open the vendor app for the full picture.</p>"
+            ),
+        },
+    },
     "payout_sent": {
         "en": {
             "subject_key": "notifications.email.payout_sent.subject",
-            "subject": "Your Convergeo payout of K{amount} is on its way",
+            "subject": "Your Vergeo5 payout of K{amount} is on its way",
             "body_key": "notifications.email.payout_sent.body",
             "body": (
                 "<p>Your payout of K{amount} is on its way to your {destination_label}.</p>"
-                "<p>It should arrive shortly. Thank you for selling on Convergeo.</p>"
+                "<p>It should arrive shortly. Thank you for selling on Vergeo5.</p>"
             ),
         },
     },
     "payout_failed": {
         "en": {
             "subject_key": "notifications.email.payout_failed.subject",
-            "subject": "Your Convergeo payout of K{amount} could not be sent",
+            "subject": "Your Vergeo5 payout of K{amount} could not be sent",
             "body_key": "notifications.email.payout_failed.body",
             "body": (
                 "<p>Your payout of K{amount} could not be sent.</p>"
@@ -320,6 +379,49 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
         },
     },
 }
+
+
+# Which stream each template belongs to. Every template must be listed (a test
+# enforces it), so a new template cannot silently go out under the wrong sender.
+TEMPLATE_STREAMS: dict[str, EmailStream] = {
+    # Payments, payouts, refunds.
+    "payment_receipt": PAYMENTS_STREAM,
+    "payment_received": PAYMENTS_STREAM,
+    "payment_failed": PAYMENTS_STREAM,
+    "payout_sent": PAYMENTS_STREAM,
+    "payout_failed": PAYMENTS_STREAM,
+    # KYC and vendor/business account.
+    "kyc_approved": VENDORS_STREAM,
+    "kyc_rejected": VENDORS_STREAM,
+    "business_verified": VENDORS_STREAM,
+    "business_rejected": VENDORS_STREAM,
+    # Orders, tickets, services/RFQ, delivery, disputes.
+    "order_receipt": ORDERS_STREAM,
+    "order_confirmed": ORDERS_STREAM,
+    "order_shipped": ORDERS_STREAM,
+    "order_ready_pickup": ORDERS_STREAM,
+    "order_delivered": ORDERS_STREAM,
+    "order_cancelled": ORDERS_STREAM,
+    "order_completed": ORDERS_STREAM,
+    "vendor_new_order": ORDERS_STREAM,
+    "rfq_job_broadcast": ORDERS_STREAM,
+    "rfq_quoted": ORDERS_STREAM,
+    "service_quote_accepted": ORDERS_STREAM,
+    "import_quote_ready": ORDERS_STREAM,
+    "courier_dispatch_request": ORDERS_STREAM,
+    "dispatch_stale_alert": ORDERS_STREAM,
+    "ticket_issued": ORDERS_STREAM,
+    "dispute_opened": ORDERS_STREAM,
+    "dispute_resolved": ORDERS_STREAM,
+    # Weekly seller digest (WhatsApp-first; email when WhatsApp is not configured).
+    "vendor_weekly_digest": VENDORS_STREAM,
+}
+
+
+def email_stream_for(template: str | None) -> EmailStream:
+    """Stream for a template; unknown templates render as payment_receipt, so match that."""
+    name = template if template in EMAIL_TEMPLATES else "payment_receipt"
+    return TEMPLATE_STREAMS.get(name, ORDERS_STREAM)
 
 
 def _format_amount(payload: dict[str, Any]) -> str:
@@ -345,7 +447,10 @@ def render_email_html(
     locale: str = "en",
     payload: dict[str, Any],
 ) -> tuple[str, str, str, str]:
-    """Render subject + HTML from i18n-keyed template registry."""
+    """Render subject + HTML from i18n-keyed template registry.
+
+    The subject carries the stream prefix, e.g. ``[Vergeo5 Order] Your Vergeo5 order ...``.
+    """
     template_name = template or "payment_receipt"
     locale_templates = EMAIL_TEMPLATES.get(template_name, EMAIL_TEMPLATES["payment_receipt"])
     strings = locale_templates.get(locale) or locale_templates["en"]
@@ -374,10 +479,12 @@ def render_email_html(
         "track_url": html.escape(str(payload.get("track_url") or "")),
         "review_url": html.escape(str(payload.get("review_url") or "")),
         "quote_price": html.escape(_ngwee_field(payload, "quote_price_ngwee")),
+        "import_title": html.escape(str(payload.get("title") or "your import request")),
+        "import_total": html.escape(_ngwee_field(payload, "total_ngwee")),
         "refund_detail": html.escape(
             str(payload.get("refund_detail") or "If you already paid, we will handle your refund.")
         ),
-        "retry_url": html.escape(str(payload.get("retry_url") or "open the Convergeo app")),
+        "retry_url": html.escape(str(payload.get("retry_url") or "open the Vergeo5 app")),
         "event_title": html.escape(str(payload.get("event_title") or "your event")),
         "resolution_summary": html.escape(
             str(payload.get("resolution_summary") or "Open the app to see the outcome.")
@@ -394,17 +501,46 @@ def render_email_html(
             html.escape(line) for line in str(payload.get("dispatch_message") or "").splitlines()
         ),
     }
-    subject = strings["subject"].format(**vars_map)
+    next_payout = payload.get("next_payout_ngwee")
+    vars_map.update(
+        {
+            "shop_name": html.escape(str(payload.get("shop_name") or "your shop")),
+            "digest_orders": html.escape(str(payload.get("orders") or 0)),
+            "digest_sales": html.escape(_ngwee_field(payload, "sales_ngwee")),
+            "digest_top_item": html.escape(str(payload.get("top_item") or "-")),
+            "digest_followers": html.escape(str(payload.get("new_followers") or 0)),
+            "digest_pending": html.escape(str(payload.get("pending_actions") or 0)),
+            "digest_payout": (
+                f"K{html.escape(_ngwee_field(payload, 'next_payout_ngwee'))}"
+                if isinstance(next_payout, int)
+                else "-"
+            ),
+        }
+    )
+    stream = email_stream_for(template_name)
+    subject = f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}"
     body = strings["body"].format(**vars_map)
     subject_key = strings["subject_key"]
     body_key = strings["body_key"]
     wrapped = (
         '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
         f"{body}"
-        '<p style="color:#666;font-size:12px">Convergeo · vergeo5.com</p>'
+        '<p style="color:#666;font-size:12px">Vergeo5 · vergeo5.com</p>'
         "</div>"
     )
     return subject, wrapped, subject_key, body_key
+
+
+_RESEND_TAG_INVALID = re.compile(r"[^A-Za-z0-9_-]")
+
+
+def _resend_tag_value(value: str) -> str:
+    """Resend tag names/values allow only ASCII letters, digits, underscore and dash.
+
+    i18n keys like ``notifications.email.kyc.approved.subject`` contain dots and make
+    Resend answer 422 validation_error, so map every other character to ``_``.
+    """
+    return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
 
 
 def _map_resend_error(status_code: int) -> FailureKind:
@@ -459,7 +595,8 @@ class ResendEmailAdapter:
     """Resend email ChannelAdapter with i18n-keyed HTML templates."""
 
     api_key: str
-    from_email: str
+    sender_domain: str = DEFAULT_SENDER_DOMAIN
+    reply_to: str = DEFAULT_REPLY_TO
     client: httpx.AsyncClient | None = None
 
     @classmethod
@@ -467,8 +604,11 @@ class ResendEmailAdapter:
         api_key = os.environ.get(RESEND_API_KEY_ENV, "").strip()
         if not api_key:
             raise ValueError(f"{RESEND_API_KEY_ENV} is required")
-        from_email = os.environ.get(RESEND_FROM_EMAIL_ENV, DEFAULT_FROM_EMAIL).strip()
-        return cls(api_key=api_key, from_email=from_email, client=client)
+        sender_domain = (
+            os.environ.get(RESEND_SENDER_DOMAIN_ENV, "").strip() or DEFAULT_SENDER_DOMAIN
+        )
+        reply_to = os.environ.get(RESEND_REPLY_TO_ENV, "").strip() or DEFAULT_REPLY_TO
+        return cls(api_key=api_key, sender_domain=sender_domain, reply_to=reply_to, client=client)
 
     async def send(self, message: OutboxMessage) -> SendResult:
         to = str(message.payload.get("email") or message.payload.get("to") or "").strip()
@@ -477,6 +617,14 @@ class ResendEmailAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="missing email recipient",
+            )
+
+        if message.template and message.template not in EMAIL_TEMPLATES:
+            # Never render an unknown template as a payment receipt to a real person.
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message=f"no email template for {message.template}",
             )
 
         locale = str(message.payload.get("locale") or "en")
@@ -496,14 +644,18 @@ class ResendEmailAdapter:
                     "Content-Type": "application/json",
                 },
                 json={
-                    "from": self.from_email,
+                    "from": email_stream_for(message.template).sender(self.sender_domain),
                     "to": [to],
+                    "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
                     "tags": [
-                        {"name": "template", "value": message.template or "payment_receipt"},
-                        {"name": "subject_key", "value": subject_key},
-                        {"name": "body_key", "value": body_key},
+                        {
+                            "name": "template",
+                            "value": _resend_tag_value(message.template or "payment_receipt"),
+                        },
+                        {"name": "subject_key", "value": _resend_tag_value(subject_key)},
+                        {"name": "body_key", "value": _resend_tag_value(body_key)},
                     ],
                 },
             )
@@ -511,15 +663,11 @@ class ResendEmailAdapter:
                 failure_kind = _map_resend_error(response.status_code)
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(
-                    "Resend send failed",
+                    f"Resend send failed: {error_detail} to={_mask_email_address(to)}",
                     extra={
                         "channel": "email",
                         "template": message.template,
                         "dedupe_key": message.dedupe_key,
-                        "recipient": _mask_email_address(to),
-                        "http_status": response.status_code,
-                        "failure_kind": failure_kind,
-                        "resend_error": error_detail,
                     },
                 )
                 return SendResult(

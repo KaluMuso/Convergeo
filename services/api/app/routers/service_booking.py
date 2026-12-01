@@ -14,6 +14,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
+from app.services.pilot_gate import require_services_live
 from app.services.rfq.booking import create_booking
 from app.services.rfq.free_booking import (
     FreeBooking,
@@ -27,6 +28,8 @@ from pydantic import Field
 
 router = APIRouter(tags=["service-booking"])
 
+_UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+
 
 class _ServiceRoleClient(Protocol):
     @property
@@ -36,6 +39,8 @@ class _ServiceRoleClient(Protocol):
 class BookServiceRequest(StrictModel):
     idempotency_key: str = Field(min_length=8, max_length=128)
     note: str | None = Field(default=None, max_length=2000)
+    #: A live bundle that contains this service: book at its share of the bundle price.
+    offer_id: str | None = Field(default=None, pattern=_UUID_PATTERN)
 
 
 class BookingResponse(StrictModel):
@@ -50,6 +55,8 @@ class BookingResponse(StrictModel):
     balance_ngwee: int
     commission_ngwee: int
     replayed: bool
+    #: Bundle discount already inside ``total_job_ngwee`` (0 when no offer).
+    offer_discount_ngwee: int = 0
 
 
 def _rate_limit_book(request: Request, user_id: str, service_client: _ServiceRoleClient) -> None:
@@ -91,6 +98,7 @@ async def book_service(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> BookingResponse:
     """Book a bookable service at its fixed price → deposit money spine + checkout."""
+    require_services_live(service_client)
     _rate_limit_book(request, current_user.id, service_client)
     result = create_booking(
         service_client,
@@ -98,6 +106,7 @@ async def book_service(
         customer_id=current_user.id,
         idempotency_key=body.idempotency_key,
         note=body.note,
+        offer_id=body.offer_id.lower() if body.offer_id else None,
     )
     return BookingResponse(
         job_id=result.job_id,
@@ -111,6 +120,7 @@ async def book_service(
         balance_ngwee=result.balance_ngwee,
         commission_ngwee=result.commission_ngwee,
         replayed=result.replayed,
+        offer_discount_ngwee=result.offer_discount_ngwee,
     )
 
 
@@ -178,6 +188,7 @@ async def request_free_service(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> FreeBookingResponse:
     """Request a free service: straight to a booking request (no quote, no payment)."""
+    require_services_live(service_client)
     _rate_limit_book(request, current_user.id, service_client)
     return _free_out(
         request_free_booking(

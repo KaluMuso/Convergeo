@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError
 
@@ -104,7 +105,8 @@ async def get_current_user(
     token = _extract_bearer_token(request)
 
     try:
-        claims = verify_supabase_jwt(token, settings)
+        # JWKS fetch / key lookup can block: never on the event loop.
+        claims = await run_in_threadpool(verify_supabase_jwt, token, settings)
     except InvalidTokenError as exc:
         raise AppError(
             code="unauthorized",
@@ -130,7 +132,7 @@ async def get_current_user(
 
     user_id = subject.strip()
     service_client = get_supabase_service_client()
-    roles = _load_user_roles(user_id, service_client)
+    roles = await run_in_threadpool(_load_user_roles, user_id, service_client)
     current_user = CurrentUser(id=user_id, roles=roles, token=token)
 
     setattr(request.state, _CURRENT_USER_STATE_KEY, current_user)
@@ -186,6 +188,8 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("DELETE", "/admin/products/{product_id}/images/{image_id}"): "products.manage",
     ("GET", "/admin/services"): ("services.read", "services.manage"),
     ("GET", "/admin/inventory"): "inventory.read",
+    ("GET", "/admin/event-sponsors"): "vendors.manage",
+    ("POST", "/admin/event-sponsors/{event_id}/review"): "vendors.manage",
     ("GET", "/admin/branches"): "vendors.manage",
     ("GET", "/admin/branches/flags"): "vendors.manage",
     ("GET", "/admin/branches/{branch_id}"): "vendors.manage",
@@ -195,6 +199,13 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/admin/branches/flags/{flag_id}/resolve"): "vendors.manage",
     ("POST", "/admin/branches/businesses/{business_id}/pacra"): "vendors.manage",
     # Extras request queue (catalogue prices + trials stay admin-only).
+    # Import request queue (vendor sourcing hub): data only, no money.
+    ("GET", "/admin/import-requests"): "vendors.manage",
+    ("POST", "/admin/import-requests/{request_id}/status"): "vendors.manage",
+    ("POST", "/admin/import-requests/{request_id}/quotes"): "vendors.manage",
+    # Made in Zambia claim review (vendor sourcing hub): claimed -> approved/rejected.
+    ("GET", "/admin/made-in-zambia-claims"): "vendors.manage",
+    ("POST", "/admin/made-in-zambia-claims/{listing_id}/decision"): "vendors.manage",
     ("GET", "/admin/extras/requests"): "vendors.manage",
     ("POST", "/admin/extras/requests/{request_id}/transition"): "vendors.manage",
     ("GET", "/admin/vendors"): "vendors.manage",
@@ -245,6 +256,16 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     # Admin catalog control (admin_catalog_control.py). Services mutations have no
     # rbac grant on purpose: the permission set only has ``services.read`` and a
     # new ``services.manage`` is left to the RBAC audit — admin/superadmin only.
+    # Admin category manager (admin_taxonomy.py). Event/service umbrellas are further
+    # gated in-handler (events.manage / unrestricted admin).
+    ("GET", "/admin/catalog/taxonomy"): "products.manage",
+    ("POST", "/admin/catalog/taxonomy"): "products.manage",
+    ("POST", "/admin/catalog/taxonomy/image/sign"): "products.manage",
+    ("POST", "/admin/catalog/taxonomy/{umbrella}/reorder"): "products.manage",
+    ("PATCH", "/admin/catalog/taxonomy/{umbrella}/{node_id}"): "products.manage",
+    ("POST", "/admin/catalog/taxonomy/{umbrella}/{node_id}/status"): "products.manage",
+    ("POST", "/admin/catalog/taxonomy/{umbrella}/{node_id}/move"): "products.manage",
+    ("DELETE", "/admin/catalog/taxonomy/{umbrella}/{node_id}"): "products.manage",
     ("GET", "/admin/catalog/listings"): "products.manage",
     ("POST", "/admin/catalog/listings/{entity_id}/moderate"): "products.manage",
     ("POST", "/admin/catalog/listings/{entity_id}/restore"): "products.manage",

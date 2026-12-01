@@ -876,6 +876,30 @@ try {
       browserDiagnostic.externalRequests = externalRequests;
       routeFailure = true;
       if (!browserDiagnostic.routeFailureObserved) {
+        // Bounded detail for the first failing request only: method, path (no
+        // query string), error class and a short message. Diagnostic output only.
+        try {
+          const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+          const method = String(request.method()).toUpperCase();
+          const errorName = error instanceof Error ? error.name : "";
+          const detail = {
+            stage: routeStage,
+            method: methods.includes(method) ? method : "OTHER",
+            resource_type: String(request.resourceType())
+              .replace(/[^a-z]/g, "")
+              .slice(0, 20),
+            origin_kind: url.origin === origin ? "web" : url.origin === api ? "api" : "other",
+            path: url.pathname.replace(/[^\x20-\x7e]/g, "?").slice(0, 120),
+            navigation:
+              typeof request.isNavigationRequest === "function" && request.isNavigationRequest(),
+            error_name: /^[A-Za-z]{1,40}$/.test(errorName) ? errorName : "other",
+            error_message: String(error instanceof Error ? error.message : error)
+              .replace(/\?[^\s"')]*/g, "?")
+              .replace(/[^\x20-\x7e]/g, " ")
+              .slice(0, 160),
+          };
+          console.log(`cart-drill-route-failure-detail: ${JSON.stringify(detail)}`);
+        } catch {}
         if (
           routeStage === "native_commit_check" &&
           [
@@ -925,6 +949,21 @@ try {
       } catch {}
     };
     mark("cart-drill-step:guest_bootstrap_fetch");
+    // A cookieless GET /cart no longer mints a guest cart (#1049), so mint one the
+    // way a shopper does: a cart mutation. Revalidate changes no lines, so the cart
+    // stays empty and no /cart/items POST is made, keeping the drill's POST count.
+    // The query string only labels this bootstrap call; the API ignores it.
+    const minted = await fetch(`${url}/cart/revalidate?bootstrap=guest`, {
+      method: "POST",
+      credentials: "include",
+    });
+    try {
+      const status = minted.status;
+      if (Number.isSafeInteger(status) && status >= 100 && status <= 599)
+        mark(`cart-drill-status:guest:${status}`);
+    } catch {}
+    mark("cart-drill-step:guest_bootstrap_http");
+    if (!minted.ok) throw new Error("cart bootstrap failed");
     const response = await fetch(`${url}/cart`, { credentials: "include" });
     try {
       const status = response.status;

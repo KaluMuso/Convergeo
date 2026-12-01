@@ -17,6 +17,7 @@ from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
     WHATSAPP_API_VERSION_ENV,
+    WHATSAPP_PHONE_NUMBER_ID_ENV,
     WHATSAPP_TOKEN_ENV,
     TemplateRenderError,
     build_cloud_api_template,
@@ -67,6 +68,20 @@ def _resolve_phone_number_id(phone_env: str) -> str:
 def _resolve_api_version() -> str:
     raw = os.environ.get(WHATSAPP_API_VERSION_ENV, DEFAULT_API_VERSION)
     return raw.strip() or DEFAULT_API_VERSION
+
+
+def whatsapp_configured() -> bool:
+    """True when the Cloud API credentials are present (token + phone number id).
+
+    Env-only check, no network. Used to route WhatsApp-first digests to email while
+    WhatsApp is not live, instead of letting every row fail permanently.
+    """
+    token = (
+        os.environ.get(WHATSAPP_TOKEN_ENV, "").strip()
+        or os.environ.get(WHATSAPP_ACCESS_TOKEN_ENV, "").strip()
+    )
+    phone_number_id = os.environ.get(WHATSAPP_PHONE_NUMBER_ID_ENV, "").strip()
+    return bool(token and phone_number_id)
 
 
 def classify_whatsapp_error(

@@ -1,18 +1,45 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildCategoryTree,
-  isMalformedCategoryPayload,
-} from "../_components/category-tree";
-import {
-  classifyCategoriesQueryError,
-  logCategoriesLoadFailure,
-} from "../_components/merch-data";
+import { buildCategoryTree, isMalformedCategoryPayload } from "../_components/category-tree";
+import { classifyCategoriesQueryError, logCategoriesLoadFailure } from "../_components/merch-data";
 
 import { resolveCategoriesBrowseView } from "./categories-view";
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("empty categories are hidden from customer browse", () => {
+  const row = (id: string, parent: string | null, has: boolean | null | undefined) => ({
+    id,
+    name: id,
+    slug: id,
+    position: 1,
+    parent_id: parent,
+    prohibited: false,
+    has_listings: has,
+  });
+
+  it("drops categories with has_listings=false but keeps unknown ones", () => {
+    const tree = buildCategoryTree([
+      row("electronics", null, true),
+      row("phones", "electronics", true),
+      row("tvs", "electronics", false),
+      row("fashion", null, false),
+      row("home", null, undefined),
+      row("garden", null, null),
+    ]);
+    expect(tree.map((t) => t.slug)).toEqual(["electronics", "home", "garden"]);
+    expect(tree[0]?.children.map((c) => c.slug)).toEqual(["phones"]);
+  });
+
+  it("resolves to the empty state when every category is empty", () => {
+    const view = resolveCategoriesBrowseView({
+      ok: true,
+      categories: [{ ...row("fashion", null, false), path: "fashion" }],
+    });
+    expect(view).toEqual({ kind: "empty" });
+  });
 });
 
 describe("categories browse tree (CUST-03)", () => {
@@ -149,18 +176,14 @@ describe("resolveCategoriesBrowseView", () => {
   });
 
   it("maps config failures distinctly from empty", () => {
-    expect(
-      resolveCategoriesBrowseView({ ok: false, reason: "config" }),
-    ).toEqual({
+    expect(resolveCategoriesBrowseView({ ok: false, reason: "config" })).toEqual({
       kind: "unavailable",
       reason: "config",
     });
   });
 
   it("maps malformed payloads distinctly from empty", () => {
-    expect(
-      resolveCategoriesBrowseView({ ok: false, reason: "malformed" }),
-    ).toEqual({
+    expect(resolveCategoriesBrowseView({ ok: false, reason: "malformed" })).toEqual({
       kind: "unavailable",
       reason: "malformed",
     });
@@ -169,12 +192,10 @@ describe("resolveCategoriesBrowseView", () => {
 
 describe("categories load classification + logging", () => {
   it("classifies JWT / permission errors as unauthorized", () => {
-    expect(
-      classifyCategoriesQueryError({ code: "PGRST301", status: 401 }),
-    ).toBe("unauthorized");
-    expect(
-      classifyCategoriesQueryError({ message: "JWT expired", status: 401 }),
-    ).toBe("unauthorized");
+    expect(classifyCategoriesQueryError({ code: "PGRST301", status: 401 })).toBe("unauthorized");
+    expect(classifyCategoriesQueryError({ message: "JWT expired", status: 401 })).toBe(
+      "unauthorized",
+    );
     expect(
       classifyCategoriesQueryError({
         message: "permission denied",
@@ -186,19 +207,14 @@ describe("categories load classification + logging", () => {
   it("classifies missing Supabase env as config", () => {
     expect(
       classifyCategoriesQueryError({
-        message:
-          "Missing required environment variable: NEXT_PUBLIC_SUPABASE_URL",
+        message: "Missing required environment variable: NEXT_PUBLIC_SUPABASE_URL",
       }),
     ).toBe("config");
   });
 
   it("classifies other query failures as upstream", () => {
-    expect(
-      classifyCategoriesQueryError({ code: "PGRST002", status: 500 }),
-    ).toBe("upstream");
-    expect(classifyCategoriesQueryError({ message: "connection reset" })).toBe(
-      "upstream",
-    );
+    expect(classifyCategoriesQueryError({ code: "PGRST002", status: 500 })).toBe("upstream");
+    expect(classifyCategoriesQueryError({ message: "connection reset" })).toBe("upstream");
   });
 
   it("detects wholly malformed payloads", () => {
@@ -219,9 +235,7 @@ describe("categories load classification + logging", () => {
   });
 
   it("emits structured failure logs without secrets or row payloads", () => {
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     logCategoriesLoadFailure({
       reason: "upstream",
@@ -238,16 +252,13 @@ describe("categories load classification + logging", () => {
       code: "PGRST002",
       status: 503,
     });
-    expect(JSON.stringify(payload)).not.toMatch(
-      /supabase|service_role|anon|cookie|Bearer/i,
-    );
+    expect(JSON.stringify(payload)).not.toMatch(/supabase|service_role|anon|cookie|Bearer/i);
   });
 });
 
 describe("browseCategories i18n distinguishes empty vs unavailable", () => {
   it("keeps English empty and unavailable copy distinct", async () => {
-    const catalog =
-      await import("../../../../../../packages/i18n/messages/en/catalog.json");
+    const catalog = await import("../../../../../../packages/i18n/messages/en/catalog.json");
     const browse = catalog.default.browseCategories;
     expect(browse.emptyTitle).not.toEqual(browse.unavailableTitle);
     expect(browse.emptyBody).not.toEqual(browse.unavailableBody);
@@ -256,8 +267,7 @@ describe("browseCategories i18n distinguishes empty vs unavailable", () => {
   });
 
   it("keeps French empty and unavailable copy distinct", async () => {
-    const catalog =
-      await import("../../../../../../packages/i18n/messages/fr/catalog.json");
+    const catalog = await import("../../../../../../packages/i18n/messages/fr/catalog.json");
     const browse = catalog.default.browseCategories;
     expect(browse.emptyTitle).not.toEqual(browse.unavailableTitle);
     expect(browse.emptyBody).not.toEqual(browse.unavailableBody);

@@ -5,8 +5,8 @@
   "footer": {
     "legalHeading": "Legal",
     "helpHeading": "Help",
-    "sellHeading": "Sell on Convergeo",
-    "paymentNote": "Mobile Money (MTN or Airtel) · Zamtel · Card",
+    "sellHeading": "Sell on Vergeo5",
+    "paymentNote": "Mobile Money (MTN or Airtel) · Card",
     "copyright": "© {year} {appName}. All rights reserved.",
     "links": {
       "terms": "Terms of service",
@@ -24,7 +24,7 @@
     "sections": {
       "introduction": {
         "heading": "Introduction",
-        "body": "Convergeo (vergeo5.com) is a mobile-first marketplace connecting buyers and vendors across Zambia. By using our customer app, you agree to these terms. If you do not agree, please do not use the platform."
+        "body": "Vergeo5 (vergeo5.com) is operated by Convergeo, the company behind it. It is a mobile-first marketplace connecting buyers and vendors across Zambia. By using our customer app, you agree to these terms. If you do not agree, please do not use the platform."
       },
       "marketplace": {
         "heading": "Marketplace role",
@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Escrow & payments",
-        "body": "Customer payments are collected through Lenco and held in a Lenco-managed escrow account until delivery is confirmed or the dispute window closes. Convergeo maintains a platform ledger of record for releases and payouts — we do not pool customer funds in our own bank account. Mobile money (MTN, Airtel, Zamtel) and card payments are supported where available."
+        "body": "Customer payments are held by Vergeo5 through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
       },
       "pricing": {
         "heading": "Pricing & currency",
@@ -60,7 +60,7 @@
       },
       "contact": {
         "heading": "Contact",
-        "body": "Questions about these terms? Contact us through the Help centre or support channels listed in the app."
+        "body": "Questions about these terms? Contact us through the Help centre or email support@vergeo5.com. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005."
       }
     }
   },
@@ -74,7 +74,7 @@
       },
       "controller": {
         "heading": "Data controller",
-        "body": "Convergeo operates vergeo5.com and is the data controller for personal data processed through the customer app, subject to applicable Zambian law."
+        "body": "Convergeo operates vergeo5.com and is the data controller for personal data processed through the customer app, subject to applicable Zambian law. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005."
       },
       "dataCollected": {
         "heading": "Data we collect",
@@ -90,7 +90,7 @@
       },
       "sharing": {
         "heading": "Sharing",
-        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (WhatsApp Cloud API, Africa's Talking, Resend), cloud hosts (Supabase, Vercel, OCI), and authorities when legally required. All processors are bound by contract."
+        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (WhatsApp Cloud API, Africa's Talking, Resend), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), and with authorities when legally required. All processors are bound by contract."
       },
       "retention": {
         "heading": "Retention",
@@ -102,7 +102,7 @@
       },
       "dataRights": {
         "heading": "Your data rights",
-        "body": "You may request access, correction, export, or deletion of your personal data. Use your <link>account data settings</link> to submit export or deletion requests. Note: this route is planned — full data export and deletion flows will ship in a future account release (M04-P06). Some data must be retained for legal or financial obligations."
+        "body": "You may request access, correction, export, or deletion of your personal data. Use your <link>account data settings</link> to download a copy of your data or to delete your account. Some data must be retained for legal or financial obligations."
       },
       "cookies": {
         "heading": "Cookies & analytics",
@@ -178,7 +178,7 @@
       },
       "payouts": {
         "heading": "Payouts & settlement",
-        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Payouts are sent via Lenco API: mobile money typically within 5 minutes; bank transfers within 24–36 hours. Marketing promise: paid out in minutes on mobile money — always within 48 hours."
+        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Payouts are sent via Lenco to your registered payout method within 48 hours of release; Mobile Money payouts usually arrive within minutes and bank transfers within 24–36 hours."
       },
       "listing": {
         "heading": "Listing standards",

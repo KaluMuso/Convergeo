@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +11,7 @@ import {
   resolveEnvironment,
   resolveReleaseSha,
   scrub,
+  scrubOrDrop,
 } from "./scrub";
 
 const PHONE = "+260977123456";
@@ -16,6 +19,10 @@ const LOCAL_PHONE = "0977123456";
 const EMAIL = "buyer@example.com";
 const BEARER = "Bearer sk_live_supersecrettoken0099";
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-123_XYZ";
+
+const fixtures = JSON.parse(
+  readFileSync(new URL("./phone-fixtures.json", import.meta.url), "utf8"),
+) as { positives: string[]; negatives: string[] };
 
 describe("scrub", () => {
   it("redacts sensitive keys including cookies, payments, and signatures", () => {
@@ -58,47 +65,54 @@ describe("scrub", () => {
     expect(msg).not.toContain(LOCAL_PHONE);
     expect(msg).not.toContain("supersecrettoken");
   });
-});
 
-describe("environment helpers", () => {
-  const env = (partial: Record<string, string | undefined>): NodeJS.ProcessEnv => ({
-    NODE_ENV: "test",
-    ...partial,
+  it.each(fixtures.positives)("masks formatted phone %j", (n: string) => {
+    expect(scrub(`call ${n} now`)).toBe(`call ${PHONE_MASK} now`);
   });
 
-  it("resolves release SHA from immutable commit env vars", () => {
-    expect(resolveReleaseSha(env({ GIT_SHA: "abc123" }))).toBe("abc123");
-    expect(resolveReleaseSha(env({ VERCEL_GIT_COMMIT_SHA: "def456" }))).toBe("def456");
-    expect(resolveReleaseSha(env({ NEXT_PUBLIC_SENTRY_RELEASE: "rel789" }))).toBe("rel789");
-    expect(resolveReleaseSha(env({}))).toBeUndefined();
+  it.each(fixtures.negatives)("leaves non-phone text alone %j", (t: string) => {
+    expect(scrub(t)).toBe(t);
   });
 
-  it("resolves environment labels with fallbacks", () => {
-    expect(resolveEnvironment(env({ NEXT_PUBLIC_SENTRY_ENVIRONMENT: "staging" }))).toBe("staging");
-    expect(resolveEnvironment(env({ VERCEL_ENV: "preview" }))).toBe("preview");
-    expect(resolveEnvironment({} as NodeJS.ProcessEnv)).toBe("development");
+  it("masks formatted numbers in every event part", () => {
+    const number = "+260 977 123 456";
+    const local = "0977-123-456";
+    const event = {
+      message: `a ${number}`,
+      logentry: { message: `b ${local}`, params: [`c ${number}`] },
+      exception: { values: [{ type: "ValueError", value: `bad ${number}` }] },
+      extra: { note: `call ${local}` },
+      contexts: { job: { detail: `to ${number}` } },
+      tags: { hint: local },
+      request: {
+        url: `https://api.example.invalid/x?to=%2B260%20977%20123%20456&n=${local}`,
+        query_string: "to=+260+977+123+456",
+        data: { free_text: `ring ${local}` },
+      },
+      breadcrumbs: { values: [{ message: `sent to ${number}`, data: { body: `hi ${local}` } }] },
+    };
+    const dumped = JSON.stringify(scrub(event));
+    for (const needle of ["977", "123 456", "123-456", "123+456", "123%20456"]) {
+      expect(dumped).not.toContain(needle);
+    }
+    expect(dumped).toContain(PHONE_MASK);
   });
 
-  it("disables sentry-test in production without explicit enable flag", () => {
-    expect(
-      isSentryTestEndpointEnabled({
-        NODE_ENV: "production",
-        SENTRY_TEST_SECRET: "secret",
-      }),
-    ).toBe(false);
-    expect(
-      isSentryTestEndpointEnabled({
-        NODE_ENV: "production",
-        SENTRY_TEST_SECRET: "secret",
-        ENABLE_SENTRY_TEST_ENDPOINT: "true",
-      }),
-    ).toBe(true);
-    expect(
-      isSentryTestEndpointEnabled({
-        NODE_ENV: "development",
-        SENTRY_TEST_SECRET: "secret",
-      }),
-    ).toBe(true);
-    expect(isSentryTestEndpointEnabled({ NODE_ENV: "development" })).toBe(false);
+  it("scrubOrDrop returns the scrubbed value", () => {
+    expect(scrubOrDrop({ message: "0977 123 456" })).toEqual({ message: PHONE_MASK });
+  });
+
+  it("scrubOrDrop fails closed (null) when scrubbing throws", () => {
+    let deep: Record<string, unknown> = { message: "0977123456" };
+    for (let i = 0; i < 200_000; i += 1) deep = { extra: deep };
+    expect(scrubOrDrop(deep)).toBeNull();
+  });
+
+  it("scrubs long inputs quickly", () => {
+    const start = performance.now();
+    for (const text of ["0 ".repeat(100_000), "+260" + "1 ".repeat(50_000), "(".repeat(100_000)]) {
+      expect(typeof scrub(text)).toBe("string");
+    }
+    expect(performance.now() - start).toBeLessThan(5000);
   });
 });

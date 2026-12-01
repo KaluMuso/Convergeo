@@ -12,6 +12,7 @@ from app.services.branches.context import scope_owner_vendor_query
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
 from app.services.refunds.math import compute_lane1_refund
 
@@ -97,6 +98,34 @@ def _load_order_item_context(
     return row
 
 
+def _delivery_already_refunded(
+    service_client: ServiceRoleClient, *, order_id: str, own_source_key: str
+) -> bool:
+    """True when another active refund on this order already returned the delivery fee.
+
+    Lane 1 refunds the full delivery fee with the first returned item; later item
+    returns must not refund it again (the cumulative refund cap would reject them).
+    """
+    rows = (
+        service_client.client.table("refunds")
+        .select("source_key, status, breakdown")
+        .eq("order_id", order_id)
+        .execute()
+    ).data or []
+    for r in rows:
+        if str(r.get("status")) not in ACTIVE_REFUND_STATUSES:
+            continue
+        if r.get("source_key") == own_source_key:
+            continue
+        breakdown = r.get("breakdown")
+        delivery = breakdown.get("delivery_fee_ngwee") if isinstance(breakdown, dict) else None
+        # Only a refund that actually returned delivery counts (an item-only or
+        # late-collection refund does not).
+        if isinstance(delivery, int) and not isinstance(delivery, bool) and delivery > 0:
+            return True
+    return False
+
+
 def _load_order_row(service_client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
@@ -167,6 +196,20 @@ def _lane1_fee_breakdown(*, item: dict[str, Any], order: dict[str, Any]) -> dict
         "total_ngwee": amounts.refund_ngwee,
         "return_shipping_charged_to": "vendor",
     }
+
+
+def assert_order_item_owned(
+    service_client: ServiceRoleClient,
+    *,
+    order_item_id: str,
+    customer_id: str,
+) -> None:
+    """404 (identical for missing and foreign items) unless the customer owns the item."""
+    _assert_customer_owns_item(
+        service_client,
+        order_item_id=order_item_id,
+        customer_id=customer_id,
+    )
 
 
 def preview_lane1_breakdown(
@@ -358,8 +401,9 @@ def _load_vendor_for_owner(service_client: ServiceRoleClient, owner_user_id: str
     response = (
         scope_owner_vendor_query(
             service_client.client.table("vendors")
-        .select("id, owner_user_id")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
@@ -475,6 +519,14 @@ def vendor_accept_lane1_return(
         # preview) rather than the whole order, so a single-item return on a
         # multi-item order no longer refunds the items the customer keeps.
         item_ngwee_override=_item_ngwee(item),
+        # Delivery is refunded once per order: zero it when an earlier refund took it.
+        delivery_fee_ngwee_override=(
+            0
+            if _delivery_already_refunded(
+                service_client, order_id=order_id, own_source_key=f"return-{return_id}-refund"
+            )
+            else None
+        ),
     )
 
     return_shipping_ngwee = _load_return_shipping_ngwee(service_client, order=order)

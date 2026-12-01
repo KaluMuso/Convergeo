@@ -132,7 +132,7 @@
       "title": "Vos coordonnées",
       "subtitle": "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
       "phoneLabel": "Numéro de téléphone",
-      "phoneHelp": "MTN, Airtel ou Zamtel — nous l'utiliserons pour confirmer votre livraison.",
+      "phoneHelp": "MTN ou Airtel — nous l'utiliserons pour confirmer votre livraison.",
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Indicatif du pays",
       "nationalNumber": "Numéro de mobile",
@@ -263,7 +263,10 @@
         "overCap": "Votre commande fait {total}. Pour payer à l'arrivée, retirez des articles ou passez de petites commandes de {cap} maximum.",
         "editCart": "Modifier le panier"
       },
-      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets."
+      "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
+      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
     },
     "review": {
       "title": "Vérifiez votre commande",
@@ -381,7 +384,7 @@
       "pendingBody": "Nous attendons la confirmation de Lenco. Cette page se met à jour toute seule.",
       "error": "Un problème est survenu. Vérifiez votre connexion et réessayez.",
       "widgetUnavailable": "Le paiement par carte ne fonctionne pas pour le moment. Essayez le mobile money ou réessayez plus tard.",
-      "widgetLabel": "Commande Convergeo",
+      "widgetLabel": "Commande Vergeo5",
       "secureNote": "Page de carte sécurisée par Lenco, notre partenaire de paiement (conforme PCI)"
     },
     "tickets": {
@@ -394,7 +397,7 @@
       "applying": "Vérification…",
       "remove": "Retirer",
       "applied": "{code} appliqué : {amount} de remise",
-      "paidByPlatform": "Convergeo paie cette remise. La boutique reçoit son prix complet.",
+      "paidByPlatform": "Vergeo5 paie cette remise. La boutique reçoit son prix complet.",
       "paidByShop": "Cette remise est offerte par la boutique.",
       "prepaidOnly": "Les coupons fonctionnent avec le mobile money ou la carte, pas le paiement à la livraison.",
       "errors": {
@@ -422,7 +425,7 @@
       "recipientPhoneHelp": "Un numéro mobile zambien. Nous lui envoyons un seul message à propos du cadeau.",
       "message": "Message (facultatif)",
       "messageHelp": "200 caractères maximum. Pas de liens.",
-      "consent": "Cette personne a accepté de partager son téléphone (et son adresse, pour la livraison) avec Convergeo pour ce cadeau.",
+      "consent": "Cette personne a accepté de partager son téléphone (et son adresse, pour la livraison) avec Vergeo5 pour ce cadeau.",
       "pickupNote": "Retrait : nous lui envoyons le code PIN de retrait, pas à vous.",
       "deliveryNote": "Livraison : indiquez son repère à l'étape de livraison.",
       "privacyNote": "Ses données servent uniquement à ce cadeau et sont supprimées ensuite. Son reçu n'affiche aucun prix.",

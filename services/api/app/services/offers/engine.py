@@ -46,7 +46,9 @@ ItemRole = Literal["trigger", "reward", "anchor", "addon", "eligible"]
 ItemKind = Literal["product", "service", "event"]
 
 TYPE_ORDER: dict[str, int] = {"bundle": 0, "buy_n_pay_m": 1, "bxgy": 2, "free_gift": 3}
-DEFAULT_MAX_DISCOUNT_PCT = 90
+DEFAULT_MAX_DISCOUNT_PCT = 50
+#: Key prefix of the engine line standing in for an open service booking.
+SERVICE_LINE_PREFIX = "svc:"
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,12 +96,18 @@ class OfferDef:
 
     @property
     def cart_applicable(self) -> bool:
-        """True when the unified cart can honour it: products and event tickets
-        only (no service item) and any reward is a product."""
+        """True when checkout can honour it: products and event tickets in the
+        unified cart, plus (bundle only) one service booked at qty 1; any
+        reward is a product."""
         if self.offer_type in ("bxgy", "free_gift"):
             # A free product gift ships in a goods order with its own fulfilment
             # choice; a ticket-triggered gift is not applied in this slice.
             return all(item.item_kind == "product" for item in self.items)
+        if self.offer_type == "bundle":
+            services = [item for item in self.items if item.item_kind == "service"]
+            if len(services) > 1 or any(item.qty != 1 for item in services):
+                return False
+            return True
         return all(item.item_kind in ("product", "event") for item in self.items)
 
 
