@@ -1,0 +1,47 @@
+{
+  "phase": "after",
+  "profile": "Fast-3G/360×740 mobile",
+  "runs": 3,
+  "routes": [
+    {
+      "path": "/en",
+      "performance": 93,
+      "accessibility": 100,
+      "seo": 83,
+      "bestPractices": 92,
+      "lcpMs": 1208
+    },
+    {
+      "path": "/en/c/electronics",
+      "performance": 81,
+      "accessibility": 100,
+      "seo": 83,
+      "bestPractices": 100,
+      "lcpMs": 4638
+    },
+    {
+      "path": "/en/cart",
+      "performance": 75,
+      "accessibility": 100,
+      "seo": 58,
+      "bestPractices": 96,
+      "lcpMs": 4594
+    },
+    {
+      "path": "/en/p/smartphone-x1",
+      "performance": 81,
+      "accessibility": 100,
+      "seo": 83,
+      "bestPractices": 100,
+      "lcpMs": 4633
+    },
+    {
+      "path": "/en/search",
+      "performance": 84,
+      "accessibility": 100,
+      "seo": 50,
+      "bestPractices": 100,
+      "lcpMs": 1213
+    }
+  ]
+}
