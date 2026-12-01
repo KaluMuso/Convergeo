@@ -177,6 +177,15 @@
   animation-delay: 200ms;
 }
 
+/* QA sweep floor (24×24 CSS px) — not the 44px WCAG target; use on compact links. */
+.v-touch-min {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  min-width: 24px;
+}
+
 /* Low-cost tap/press feedback for interactive cards & tappable surfaces. */
 .tap {
   transition: transform var(--dur-fast) var(--ease-out);

@@ -85,7 +85,7 @@ export default async function CategoriesPage({ params }: PageProps) {
               <li key={category.id} className="min-w-0 space-y-2">
                 <Link
                   href={`/${locale}/c/${category.slug}`}
-                  className="font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+                  className="v-touch-min inline-flex min-h-6 items-center py-1 font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {category.name}
                 </Link>
@@ -95,7 +95,7 @@ export default async function CategoriesPage({ params }: PageProps) {
                       <li key={child.id}>
                         <Link
                           href={`/${locale}/c/${child.slug}`}
-                          className="block min-h-11 py-1 text-sm text-text-2 transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+                          className="v-touch-min block min-h-6 py-1.5 text-sm text-text-2 transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                         >
                           {child.name}
                         </Link>

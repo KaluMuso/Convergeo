@@ -1,0 +1,607 @@
+{
+  "schema": "qa1-customer-anon-sweep-v1",
+  "sweptAt": "2026-12-01T01:03:17.314Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "minTapPx": 24,
+  "viewports": [
+    "360x800",
+    "390x844",
+    "430x932",
+    "768x1024",
+    "1024x768",
+    "1280x800",
+    "1440x900",
+    "1920x1080"
+  ],
+  "routes": ["/en", "/en/categories", "/en/search", "/en/cart", "/en/account", "/en/help"],
+  "pages": [
+    {
+      "route": "/en",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/categories",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/search",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/cart",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/account",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [
+        {
+          "tag": "a",
+          "w": 121,
+          "h": 17,
+          "label": "Create an account"
+        }
+      ],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 1
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "360x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "390x844",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "430x932",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "768x1024",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "1024x768",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "1280x800",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "1440x900",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    },
+    {
+      "route": "/en/help",
+      "viewport": "1920x1080",
+      "status": 200,
+      "brokenImages": [],
+      "undersizedTapTargets": [],
+      "counts": {
+        "brokenImages": 0,
+        "undersizedTapTargets": 0
+      }
+    }
+  ],
+  "totals": {
+    "brokenImages": 0,
+    "undersizedTapTargets": 8
+  }
+}
