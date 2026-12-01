@@ -1603,7 +1603,8 @@
         "body": "Add your mobile money number now so it is ready. We check that the name on it matches your verified name, then wait 24 hours before it can be used. Nothing is sent to it until payouts are switched on.",
         "cta": "Add or change payout number"
       }
-    }
+    },
+    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
   },
   "scan": {
     "meta": {

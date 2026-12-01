@@ -156,6 +156,9 @@ function LivePayoutsView({ locale }: { locale: string }) {
         <p className="text-sm text-text-2">{t("payouts.eyebrow")}</p>
         <h1 className="font-display text-2xl font-semibold">{t("payouts.title")}</h1>
         <p className="text-sm text-text-2">{t("payouts.intro")}</p>
+        <p className="text-sm text-text-2" data-testid="payouts-fee-note">
+          {t("payouts.feeNote")}
+        </p>
       </header>
 
       {balances?.payouts_paused ? (
