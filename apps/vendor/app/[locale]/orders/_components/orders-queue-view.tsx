@@ -10,6 +10,12 @@ import { VendorGrid } from "../../_components/vendor-page";
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import {
+  filterVendorQueueByStatus,
+  vendorQueueCounts,
+  visibleVendorQueueOrders,
+  type VendorQueueStatusFilter,
+} from "../_lib/queue-display-model";
 
 import { OrderCard } from "./order-card";
 import { DispatchCutoffBanner, useDispatchCutoff } from "./order-guidance";
@@ -71,7 +77,9 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const cutoff = useDispatchCutoff();
-  const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [statusFilter, setStatusFilter] = useState<VendorQueueStatusFilter>(
+    (initialStatus as VendorQueueStatusFilter) || "needs_action",
+  );
   const [orders, setOrders] = useState<OrderQueueItem[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -93,26 +101,27 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
         setLoading(true);
       }
       try {
-        const [dashboard, queue] = await Promise.all([
+        const [dashboard, queueAll] = await Promise.all([
           queueClient.getDashboard(),
-          queueClient.listQueue(statusFilter),
+          queueClient.listQueue("all"),
         ]);
+        const visible = visibleVendorQueueOrders(queueAll);
+        const queue = filterVendorQueueByStatus(visible, statusFilter);
         setOrders(queue);
-        setCounts(dashboard.queue_counts);
+        setCounts(vendorQueueCounts(visible));
         setError(null);
         setOffline(false);
         writeQueueCache({
           saved_at: new Date().toISOString(),
           dashboard,
-          queue,
+          queue: visible,
         });
       } catch {
         const cached = readQueueCache();
         if (cached?.queue) {
-          setOrders(cached.queue);
-          if (cached.dashboard) {
-            setCounts(cached.dashboard.queue_counts);
-          }
+          const visible = visibleVendorQueueOrders(cached.queue);
+          setOrders(filterVendorQueueByStatus(visible, statusFilter));
+          setCounts(vendorQueueCounts(visible));
           setOffline(true);
           setError(null);
         } else {
@@ -129,12 +138,11 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
   useEffect(() => {
     const cached = readQueueCache();
     if (cached?.queue) {
-      setOrders(cached.queue);
-      if (cached.dashboard) {
-        setCounts(cached.dashboard.queue_counts);
-      }
+      const visible = visibleVendorQueueOrders(cached.queue);
+      setOrders(filterVendorQueueByStatus(visible, statusFilter));
+      setCounts(vendorQueueCounts(visible));
     }
-  }, []);
+  }, [statusFilter]);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -212,7 +220,7 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
                     : "border-border bg-surface text-text"
                 }`}
                 aria-pressed={active}
-                onClick={() => setStatusFilter(filter.key)}
+                onClick={() => setStatusFilter(filter.key as VendorQueueStatusFilter)}
               >
                 {filter.label}
                 {typeof badge === "number" && badge > 0 ? ` (${badge})` : ""}
