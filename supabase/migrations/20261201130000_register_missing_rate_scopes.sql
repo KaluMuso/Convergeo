@@ -11,6 +11,7 @@
 --   social_discover_phones   routers/contacts.py DISCOVER_POLICY
 --   social_read              routers/contacts.py READ_POLICY
 --   social_write             routers/contacts.py WRITE_POLICY
+--   geo_search_vendor        routers/geo.py RATE_SCOPE (fail-open today; silences a warning per call)
 --
 -- rate_counters_scope_check is rebuilt from the FULL manifest (same pattern as
 -- 20261124120000_social_contacts.sql section 9).
@@ -19,7 +20,7 @@
 --   delete from private.rate_counter_scope_manifest where scope in (
 --     'reauth_otp_verify', 'write_cart', 'write_checkout_step',
 --     'analytics_identify_user', 'social_discover_phones', 'social_read',
---     'social_write');
+--     'social_write', 'geo_search_vendor');
 --   -- then rebuild rate_counters_scope_check from the manifest (block below).
 
 insert into private.rate_counter_scope_manifest (scope) values
@@ -29,7 +30,8 @@ insert into private.rate_counter_scope_manifest (scope) values
   ('analytics_identify_user'),
   ('social_discover_phones'),
   ('social_read'),
-  ('social_write')
+  ('social_write'),
+  ('geo_search_vendor')
 on conflict (scope) do nothing;
 
 do $$

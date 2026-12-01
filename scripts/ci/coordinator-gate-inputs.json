@@ -633,7 +633,7 @@
     "20261129110000_scrub_pickup_pin_outbox.sql": "405cf79fdf5fb6f4d92d7bf75ba69fb23ca442862431f8368b745430691dce18",
     "20261129180000_sec_s12_function_hardening.sql": "924b438b68e8c90b6a7c190f58a5ceff75a8da97fa190ff4b06c9f995486b63a",
     "20261129200000_pilot_services_events_flags.sql": "f29b2d34b8e524d7a3f1fc37226ddc7663bda2fdacdbd36036ec82b61d638193",
-    "20261201130000_register_missing_rate_scopes.sql": "c6e619da70e76bb207271459a92b7d8d5f7c47142b532ea6b2a2a1f65c2dfadd"
+    "20261201130000_register_missing_rate_scopes.sql": "0c34727855a4b96e9552c36a930daff94ca5a63767c203aeb698137f7fc04003"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

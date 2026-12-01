@@ -18,7 +18,11 @@ _INSERT = re.compile(
     r"insert\s+into\s+private\.rate_counter_scope_manifest\s*(?:\(scope\))?\s*values(.*?)(?:on\s+conflict|;)",
     re.IGNORECASE | re.DOTALL,
 )
-_LITERAL = re.compile(r"""scope\s*=\s*["']([a-z0-9_:.\-]+)["']""")
+# `scope="x"` keyword arguments, plus module constants such as `RATE_SCOPE = "x"` or
+# `SEND_RATE_SCOPE: Final = "x"` (upper-case names only, so other `scope` variables are skipped).
+_LITERAL = re.compile(
+    r"""(?:scope\s*=|\b[A-Z_]*SCOPE[A-Z_]*\s*(?::[^=\n]+)?=)\s*["']([a-z0-9_:.\-]+)["']"""
+)
 
 
 def _manifest_scopes() -> set[str]:
