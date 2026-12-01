@@ -4,7 +4,7 @@ begin;
 
 set local search_path to public, extensions, auth;
 
-select extensions.plan(25);
+select extensions.plan(27);
 
 -- Seed fixtures with service_role (bypasses RLS); assertions run as client roles.
 set local role service_role;
@@ -208,6 +208,19 @@ select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
 select extensions.throws_ok(
   $$update public.profiles set deleted_at = timezone('utc', now()) where id = '11111111-1111-1111-1111-111111111111'$$,
   'P0001'
+);
+
+select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
+select extensions.throws_ok(
+  $$update public.profiles set phone = '+260971000099' where id = '11111111-1111-1111-1111-111111111111'$$,
+  'P0001'
+);
+
+-- Re-saving the unchanged phone alongside another edit still works.
+select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
+select extensions.lives_ok(
+  $$update public.profiles set display_name = 'Owner Again', phone = phone where id = '11111111-1111-1111-1111-111111111111'$$,
+  'owner can update other columns without changing phone'
 );
 
 -- ---------------------------------------------------------------------------
