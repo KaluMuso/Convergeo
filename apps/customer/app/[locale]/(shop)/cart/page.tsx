@@ -1,14 +1,18 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
+import { PageHeader } from "@vergeo/ui/src/page-header";
+import dynamic from "next/dynamic";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
-import { Suspense } from "react";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
-import { CartPageSkeleton } from "../_components/cart/cart-page-skeleton";
-import { CartPageView, type CartPageLabels } from "../_components/cart/vendor-groups";
+import { type CartPageLabels } from "../_components/cart/vendor-groups";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
 import type { Metadata } from "next";
+
+const CartPageView = dynamic(() =>
+  import("../_components/cart/vendor-groups").then((mod) => mod.CartPageView),
+);
 
 export async function generateMetadata({
   params,
@@ -163,9 +167,8 @@ export default async function CartPage({ params }: CartPageProps) {
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-6 lg:max-w-5xl">
-      <Suspense fallback={<CartPageSkeleton loadingLabel={labels.loading} />}>
-        <CartPageView locale={locale} labels={labels} />
-      </Suspense>
+      <PageHeader title={labels.title} className="border-0 pb-2" data-testid="cart-page-header" />
+      <CartPageView locale={locale} labels={labels} />
     </div>
   );
 }

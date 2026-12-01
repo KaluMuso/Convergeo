@@ -431,7 +431,10 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   const labels = buildCheckoutLabels(locale, messages);
 
   return (
-    <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+    <div className="lg:mx-auto lg:w-full lg:max-w-2xl space-y-6">
+      <h1 id="checkout-page-title" className="font-display text-h1 text-display-ink">
+        {labels.pageTitle}
+      </h1>
       <CheckoutShell locale={locale} labels={labels} />
     </div>
   );

@@ -5,7 +5,6 @@ import { Button } from "@vergeo/ui/src/button";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { IconChevronDown } from "@vergeo/ui/src/icons";
 import { LinkButton } from "@vergeo/ui/src/link-button";
-import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -453,6 +452,9 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   }, [refresh]);
 
   useEffect(() => {
+    if (loading && !cart) {
+      return;
+    }
     let active = true;
     void fetchStorefrontConfigClient().then((config) => {
       if (active) {
@@ -462,7 +464,7 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [cart, loading]);
 
   const handleQtyChange = useCallback(
     async (listingId: string, qty: number) => {
@@ -539,7 +541,6 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   if (loadError && !cart) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title={labels.title} className="border-0 pb-0" />
         <CartLoadError
           labels={labels}
           onRetry={() => {
@@ -553,7 +554,6 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   if (!loading && (!cart || itemCount === 0)) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title={labels.title} className="border-0 pb-0" />
         <CartEmptyState locale={locale} labels={labels} />
       </div>
     );
@@ -562,12 +562,14 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:items-start lg:gap-8">
       <div className="flex min-w-0 flex-col gap-4">
-        <PageHeader
-          title={labels.title}
-          subtitle={cart ? tCheckout("cart.itemCount", { count: itemCount }) : undefined}
-          className="border-0 pb-2"
-          data-testid="cart-page-header"
-        />
+        {cart ? (
+          <p
+            className="font-body text-sm text-text-2 -mt-2"
+            data-testid="cart-page-header-subtitle"
+          >
+            {tCheckout("cart.itemCount", { count: itemCount })}
+          </p>
+        ) : null}
 
         {stockNotice ? (
           <p

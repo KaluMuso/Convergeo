@@ -6,14 +6,13 @@ import { Skeleton } from "@vergeo/ui/src/skeleton";
  */
 export function CartPageSkeleton({ loadingLabel }: { loadingLabel?: string }) {
   return (
-    <div data-testid="cart-loading" aria-busy="true">
+    <div data-testid="cart-loading" aria-busy="true" className="flex flex-col gap-4">
       {loadingLabel ? (
-        <p className="sr-only" aria-live="polite">
+        <p className="font-body text-sm text-text-2" aria-live="polite" role="status">
           {loadingLabel}
         </p>
       ) : null}
       <div className="flex flex-col gap-3 motion-stagger" aria-hidden="true">
-        <Skeleton shape="line" width="12rem" height="1.75rem" />
         {[0, 1].map((groupIndex) => (
           <section key={groupIndex} className="flex flex-col gap-3">
             <Skeleton shape="line" width="10rem" />
