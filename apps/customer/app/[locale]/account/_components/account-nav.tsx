@@ -30,6 +30,8 @@ type AccountNavProps = {
   locale: string;
   labels: AccountNavLabels;
   showPeople?: boolean;
+  /** Off when ``loyalty_points`` is disabled — the rewards route intentionally 404s. */
+  showRewards?: boolean;
 };
 
 type NavItem = {
@@ -63,7 +65,12 @@ function isActivePath(pathname: string, href: string, key: NavItem["key"]): bool
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AccountNav({ locale, labels, showPeople = false }: AccountNavProps) {
+export function AccountNav({
+  locale,
+  labels,
+  showPeople = false,
+  showRewards = false,
+}: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollFade, setScrollFade] = useState<ScrollFade>({
@@ -139,6 +146,9 @@ export function AccountNav({ locale, labels, showPeople = false }: AccountNavPro
           className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-nowrap lg:gap-1.5"
         >
           {NAV_ITEMS.map((item) => {
+            if (item.key === "rewards" && !showRewards) {
+              return null;
+            }
             if (item.key === "people" && (!showPeople || !labels.people)) {
               return null;
             }
