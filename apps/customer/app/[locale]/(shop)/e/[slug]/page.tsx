@@ -17,10 +17,10 @@ import { Suspense } from "react";
 import { eventAccessCookieName } from "../../../../../lib/event-access";
 import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
-import { isComingSoon } from "../../../../../lib/pilot-verticals";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
 import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
@@ -290,10 +290,11 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const cookieStore = await cookies();
   const privateGate =
     query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
-  const [t, tCatalog, eventAccessProof] = await Promise.all([
+  const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
     getEventsTranslator(locale),
     getCatalogTranslator(locale),
     eventAccessProofFor(slug),
+    isPilotAreaLive("events"),
   ]);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
   if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
@@ -312,7 +313,6 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
     );
   }
   const event = eventResult.data as EventDetail;
-  const eventsPilotComingSoon = isComingSoon("events");
   const stickyPriceLine = event.is_free
     ? t("detail.free")
     : event.min_price_ngwee
@@ -483,35 +483,33 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
         </div>
 
         <aside className="order-first flex flex-col gap-4 lg:order-none lg:sticky lg:top-24 lg:h-fit">
-          {eventsPilotComingSoon ? (
+          <EventRefundPolicy
+            refundPolicyKey={event.refund_policy_key}
+            labels={{
+              heading: t("detail.refund.heading"),
+              platform_standard: t("detail.refund.platform_standard"),
+              no_refunds: t("detail.refund.no_refunds"),
+              flexible: t("detail.refund.flexible"),
+              unknown: t("detail.refund.unknown"),
+            }}
+          />
+          {eventsLive ? (
+            <TicketPicker
+              eventSlug={event.slug}
+              instances={event.instances}
+              ticketTypes={event.ticket_types}
+              isSoldOut={event.is_sold_out}
+              eventAccessProof={eventAccessProof}
+              platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
+              platformFeeBps={event.platform_fee_bps ?? null}
+            />
+          ) : (
             <ComingSoonPanel
               locale={locale}
               kind="events"
               labels={buildComingSoonPanelLabels(tCatalog, "events")}
               testId="event-detail-coming-soon"
             />
-          ) : (
-            <>
-              <EventRefundPolicy
-                refundPolicyKey={event.refund_policy_key}
-                labels={{
-                  heading: t("detail.refund.heading"),
-                  platform_standard: t("detail.refund.platform_standard"),
-                  no_refunds: t("detail.refund.no_refunds"),
-                  flexible: t("detail.refund.flexible"),
-                  unknown: t("detail.refund.unknown"),
-                }}
-              />
-              <TicketPicker
-                eventSlug={event.slug}
-                instances={event.instances}
-                ticketTypes={event.ticket_types}
-                isSoldOut={event.is_sold_out}
-                eventAccessProof={eventAccessProof}
-                platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
-                platformFeeBps={event.platform_fee_bps ?? null}
-              />
-            </>
           )}
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
@@ -559,7 +557,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
           />
         </Suspense>
       ) : null}
-      {eventsPilotComingSoon ? null : (
+      {eventsLive ? (
         <EventPageSticky
           priceLine={stickyPriceLine}
           isSoldOut={event.is_sold_out}
@@ -571,7 +569,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             soldOut: t("detail.soldOut"),
           }}
         />
-      )}
+      ) : null}
     </article>
   );
 }

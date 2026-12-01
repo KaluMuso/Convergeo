@@ -14,10 +14,10 @@ import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
-import { isComingSoon } from "../../../../../lib/pilot-verticals";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
 import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { BookService } from "./_components/book-service";
@@ -208,7 +208,11 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     messages: { catalog: catalogMessages },
     namespace: "catalog",
   }) as ServicesTranslator;
-  const [t, result] = await Promise.all([getServicesTranslator(locale), fetchServiceDetail(slug)]);
+  const [t, result, servicesLive] = await Promise.all([
+    getServicesTranslator(locale),
+    fetchServiceDetail(slug),
+    isPilotAreaLive("services"),
+  ]);
 
   if (result.kind === "not_found") notFound();
   if (result.kind === "unavailable") {
@@ -225,7 +229,6 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     );
   }
   const service = result.data as ServiceDetail;
-  const servicesPilotComingSoon = isComingSoon("services");
 
   const reviewData = await fetchServiceReviews(service.id);
   const tier = service.provider.response_time_tier;
@@ -449,7 +452,9 @@ export default async function ServiceDetailPage({ params }: PageProps) {
               reviewCount: t("detail.providerCard.reviewCount", {
                 count: reviewData.rating_count,
               }),
-              starsAria: t("detail.providerCard.starsAria", { rating: "{rating}" }),
+              starsAria: t("detail.providerCard.starsAria", {
+                rating: "{rating}",
+              }),
               viewProfile: t("detail.providerCard.viewProfile"),
             }}
           />
@@ -475,14 +480,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           id={SERVICE_SIDEBAR_CTA_ID}
           className="flex flex-col gap-4 lg:sticky lg:top-24 lg:h-fit"
         >
-          {servicesPilotComingSoon ? (
-            <ComingSoonPanel
-              locale={locale}
-              kind="services"
-              labels={buildComingSoonPanelLabels(tCatalog, "services")}
-              testId="service-detail-coming-soon"
-            />
-          ) : (
+          {servicesLive ? (
             <>
               {service.is_free ? (
                 <RequestFreeService locale={locale} serviceId={service.id} />
@@ -535,11 +533,18 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 )}
               </section>
             </>
+          ) : (
+            <ComingSoonPanel
+              locale={locale}
+              kind="services"
+              labels={buildComingSoonPanelLabels(tCatalog, "services")}
+              testId="service-detail-coming-soon"
+            />
           )}
         </aside>
       </div>
 
-      {servicesPilotComingSoon ? null : (
+      {servicesLive ? (
         <ServicePageSticky
           locale={locale}
           serviceId={service.id}
@@ -562,7 +567,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             },
           }}
         />
-      )}
+      ) : null}
 
       {/* Founder rule: related items from OTHER shops, not only this one. */}
       {service.provider.slug ? (

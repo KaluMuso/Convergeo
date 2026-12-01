@@ -193,7 +193,9 @@ class FakeSupabaseClient:
             "platform_config": FakeTable(),
             "rate_counters": FakeTable(),
             "service_payment_obligations": FakeTable(),
+            "feature_flags": FakeTable(),
         }
+        self.tables["feature_flags"].rows.append({"flag": "services_live", "enabled": True})
 
     @property
     def client(self) -> FakeSupabaseClient:

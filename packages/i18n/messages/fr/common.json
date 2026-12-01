@@ -9,7 +9,9 @@
   },
   "common": {
     "loading": "Chargement…",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "servicesComingSoon": "Les services arrivent bientôt. La réservation ouvrira dès que tout sera prêt.",
+    "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt."
   },
   "errorPage": {
     "code": "500",

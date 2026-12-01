@@ -1623,6 +1623,10 @@
         "title": "Code expired",
         "body": "The customer may have a newer pickup code. Ask them to refresh their order page or WhatsApp message."
       },
+      "pinLocked": {
+        "title": "Too many wrong PINs",
+        "body": "Pickup by PIN is locked for this order for a few minutes. Ask the customer to show the QR code instead, or try again later."
+      },
       "forbidden": {
         "title": "Not your order",
         "body": "This pickup belongs to another vendor. Only scan orders from your shop."
@@ -2940,6 +2944,7 @@
       "noSaving": "⚠ The bundle price must be below the items' total.",
       "tooManyActive": "⚠ You have reached the limit of active offers.",
       "giftStockBelowReserved": "⚠ Gift stock cannot go below the gifts already promised.",
+      "openServiceBookings": "⚠ A customer has paid for a service in this bundle. Wait until they use it before you pause, archive or change the bundle.",
       "typeImmutable": "⚠ The offer type cannot be changed.",
       "rateLimited": "⚠ Too many changes. Wait a minute and try again.",
       "perCustomerLimitInvalid": "⚠ Enter a whole number from 1 to 1,000, or leave it blank."

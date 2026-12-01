@@ -13,9 +13,11 @@ from typing import Annotated, Any, Literal, Protocol
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
+from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.schemas.offers import AdminOfferPauseRequest, OfferOut
+from app.services.offers import service_bookings
 from app.services.offers.manage import (
     load_items_for,
     load_offer_rows,
@@ -23,6 +25,7 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
+from app.services.offers.service_bookings import assert_no_open_paid_bookings
 from app.services.offers.store import offer_is_live
 from fastapi import APIRouter, Depends, Query
 
@@ -176,6 +179,23 @@ def _set_pause(
     recorder: AdminAuditRecorder,
 ) -> AdminOfferOut:
     loaded = _load(service_client.client, offer_id)
+    override = False
+    if paused and loaded.get("offer_type") == "bundle":
+        if body.force:
+            if not (body.reason or "").strip():
+                raise AppError(
+                    code="offers.override_reason_required",
+                    message="Give a reason to pause over an open service booking.",
+                    http_status=400,
+                    details={"message_key": "admin.offers.errors.overrideReasonRequired"},
+                )
+            override = bool(
+                service_bookings.open_paid_service_bookings(
+                    service_client.client, offer_id=offer_id
+                )
+            )
+        else:
+            assert_no_open_paid_bookings(service_client.client, offer_id)
     # Snapshot before the write: the audit row must record the prior values.
     before = {
         "paused_by_admin": loaded.get("paused_by_admin"),
@@ -186,14 +206,22 @@ def _set_pause(
     ).eq("id", offer_id).execute()
     after = _load(service_client.client, offer_id)
     recorder.record(
-        action="offer.admin_pause" if paused else "offer.admin_unpause",
+        action=(
+            "offer.admin_pause_override"
+            if override
+            else "offer.admin_pause"
+            if paused
+            else "offer.admin_unpause"
+        ),
         entity_type="offer",
         entity_id=offer_id,
         before=before,
         after={
             "paused_by_admin": after.get("paused_by_admin"),
             "admin_note": after.get("admin_note"),
+            **({"override_reason": (body.reason or "").strip()} if override else {}),
         },
+        reason=(body.reason or "").strip() or None if override else None,
     )
     return _render(service_client.client, [after])[0]
 
