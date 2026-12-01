@@ -256,6 +256,29 @@
       "cameraError": "We could not open your camera. Allow camera access in your browser, or upload a photo instead.",
       "invalidFileType": "Choose a JPEG, PNG or WebP image.",
       "fileTooLarge": "That image is too large. Choose a file under 10 MB.",
+      "errors": {
+        "invalid_type": "Choose a JPEG, PNG or WebP image.",
+        "too_large": "That image is too large. Choose a file under 10 MB.",
+        "encode_failed": "We could not read that image. Try another photo.",
+        "blurry_document": "This photo looks blurry. Retake it in good light and hold the phone still."
+      },
+      "help": {
+        "heading": "What we need from your photos",
+        "privacy": "Your ID photos are stored in a private vault. Only Vergeo5 staff who review sellers can see them — buyers and other sellers cannot.",
+        "formats": "Accepted: JPEG, PNG or WebP, up to {maxMb} MB each.",
+        "goodScan": "A good photo is sharp, well lit, and shows the whole document with all four corners visible. No glare on the card.",
+        "rejected": "If we reject your application, we tell you why on WhatsApp and in the app. Fix only what we flag and send again — you do not start over.",
+        "docs": {
+          "nrc": {
+            "title": "NRC photo",
+            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+          },
+          "selfie": {
+            "title": "Face photo",
+            "body": "A clear selfie so we can match your face to the NRC. No hat or sunglasses."
+          }
+        }
+      },
       "uploadFailed": "The photo didn't send. Check your internet and try again.",
       "uploaded": "Saved",
       "nrcDone": "NRC photo saved",
@@ -270,7 +293,7 @@
     },
     "review": {
       "heading": "Check and send",
-      "intro": "Check your details. We usually reply within one working day.",
+      "intro": "Check your details, then send. We message you on WhatsApp when your ID check is finished.",
       "businessSection": "Business",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -354,7 +377,7 @@
         },
         "review": {
           "title": "Check by Vergeo5",
-          "why": "Our team checks everything, usually within 1 working day, and lets you know the result."
+          "why": "Our team checks your documents and lets you know the result on WhatsApp and in the app."
         }
       },
       "states": {
@@ -411,7 +434,29 @@
       "minimum_required": "Keep at least {count} real photo while this product is for sale.",
       "retry": "Retry",
       "duplicate": "This photo is already on the listing.",
-      "dedupCanonical": "This photo is already the product's main photo, so shoppers see it on your listing. No need to upload it again."
+      "dedupCanonical": "This photo is already the product's main photo, so shoppers see it on your listing. No need to upload it again.",
+      "guidance": {
+        "heading": "Photo tips",
+        "dismiss": "Hide tips",
+        "examplesLabel": "Good vs blurry example",
+        "goodLabel": "Good",
+        "badLabel": "Too dark / blurry",
+        "goodAlt": "Example of a clear product photo on a plain background",
+        "tips": {
+          "background": "Use a plain background so buyers see the product.",
+          "light": "Daylight works best — avoid deep shade and glare.",
+          "angles": "Show front, back, labels and any wear or damage.",
+          "limit": "You can add up to {max} photos.",
+          "cover": "The first photo is the cover buyers see in search.",
+          "clean": "No text overlays, stickers or watermarks.",
+          "minSize": "Use a sharp photo at least {minEdge}px on the longest side."
+        }
+      },
+      "errors": {
+        "invalid_type": "Choose a JPEG, PNG, WebP or AVIF image.",
+        "too_large": "That photo is over 10 MB. Pick a smaller file.",
+        "blurry_document": "This photo is too small or soft to show clearly. Retake it in good light."
+      }
     },
     "meta": {
       "title": "Add a product — Vergeo5 Seller",
