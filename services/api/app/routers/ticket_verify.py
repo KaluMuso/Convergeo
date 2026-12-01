@@ -23,7 +23,7 @@ from app.services.orders.audit import run_sql_script
 from app.services.orders.state import sql_uuid
 from app.services.tickets.qr import verify_pin as qr_verify_pin
 from fastapi import APIRouter, Depends, Request
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 router = APIRouter(prefix="/tickets", tags=["ticket-verify"])
 
@@ -931,7 +931,7 @@ class OverrideCheckInRequest(StrictModel):
     ticket_id: str
     event_id: str
     instance_id: str | None = None
-    reason: str = Field(min_length=3, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
 def override_and_check_in_ticket(

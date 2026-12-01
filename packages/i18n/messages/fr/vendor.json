@@ -1581,7 +1581,12 @@
         "history": "Chaque versement vers votre numéro mobile money, avec son statut",
         "statement": "Un relevé mensuel téléchargeable"
       },
-      "notify": "Nous vous préviendrons sur WhatsApp avant l'activation des versements."
+      "notify": "Nous vous préviendrons par e-mail et dans l'application avant l'activation des versements.",
+      "setup": {
+        "heading": "Ajoutez dès maintenant votre numéro de versement",
+        "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
+        "cta": "Ajouter ou modifier le numéro de versement"
+      }
     }
   },
   "scan": {
@@ -2761,7 +2766,8 @@
       "loadFailed": "Impossible de charger votre mode de versement.",
       "current": "{rail} mobile money · {number}",
       "none": "Aucun mode de versement pour le moment.",
-      "change": "Changer de mode de versement"
+      "change": "Changer de mode de versement",
+      "pilotLink": "Ajouter ou modifier le numéro de versement"
     },
     "language": {
       "heading": "Langue",
