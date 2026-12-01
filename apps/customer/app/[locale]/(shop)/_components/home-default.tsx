@@ -417,7 +417,10 @@ export function HomeProductRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 shrink-0 py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -498,7 +501,10 @@ export function HomeServicesRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 shrink-0 py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -594,7 +600,10 @@ export function HomeVendorsRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 shrink-0 py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
           {viewAllLabel}
         </Link>
       </div>

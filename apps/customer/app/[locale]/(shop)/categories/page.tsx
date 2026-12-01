@@ -85,7 +85,7 @@ export default async function CategoriesPage({ params }: PageProps) {
               <li key={category.id} className="min-w-0 space-y-2">
                 <Link
                   href={`/${locale}/c/${category.slug}`}
-                  className="font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
+                  className="inline-flex min-h-6 items-center py-0.5 font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {category.name}
                 </Link>

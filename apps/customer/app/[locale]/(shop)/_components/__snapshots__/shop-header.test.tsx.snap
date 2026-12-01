@@ -7,7 +7,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
   data-testid="shop-header"
 >
   <a
-    class="sr-only rounded bg-primary text-sm font-medium text-[var(--primary-btn-fg)] focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4"
+    class="absolute left-2 top-2 z-[100] flex min-h-6 min-w-6 -translate-y-[120vh] items-center rounded bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)] focus:translate-y-0 focus:min-h-11 focus:px-4 focus:shadow-focusRing"
     href="#shop-main"
   >
     Skip to content
@@ -28,7 +28,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
         />
         <a
           aria-label="Vergeo5"
-          class="inline-flex shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing min-w-0 max-w-[46%]"
+          class="inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing min-w-0 max-w-[46%]"
           href="/en"
         >
           <span
@@ -144,7 +144,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
       </span>
       <a
         aria-label="Vergeo5"
-        class="inline-flex shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing"
+        class="inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing"
         href="/en"
       >
         <span
