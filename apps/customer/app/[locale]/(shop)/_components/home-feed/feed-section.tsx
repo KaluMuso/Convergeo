@@ -4,6 +4,7 @@ import { ServiceCard } from "@vergeo/ui/src/service-card";
 import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import Link from "next/link";
 
+import { feedCardImagePublicId } from "../demo-listing";
 import { ListingGrid } from "../plp/listing-grid";
 
 import { AdTracker } from "./ad-tracker";
@@ -78,6 +79,7 @@ export function FeedAdCard({
 }) {
   const href = localizeHref(ad.cta_href, locale);
   const sponsoredBy = labels.sponsoredBy.replace("{advertiser}", ad.advertiser_name);
+  const adImage = feedCardImagePublicId(ad.image_public_id);
   return (
     <AdTracker placementId={ad.placement_id}>
       <a
@@ -88,14 +90,23 @@ export function FeedAdCard({
         className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-surface no-underline shadow-1 sm:flex-row"
       >
         <div className="relative w-full sm:w-2/5">
-          <CloudinaryImageStatic
-            publicId={ad.image_public_id}
-            alt=""
-            width={variant === "carousel" ? 960 : 640}
-            ratio="16/9"
-            sizes="(max-width: 640px) 100vw, 40vw"
-            className="h-full w-full object-cover"
-          />
+          {adImage ? (
+            <CloudinaryImageStatic
+              publicId={adImage}
+              alt=""
+              width={variant === "carousel" ? 960 : 640}
+              ratio="16/9"
+              sizes="(max-width: 640px) 100vw, 40vw"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              className="h-full w-full object-cover"
+              data-image-stage
+              style={{ aspectRatio: "16/9", width: "100%" }}
+              aria-hidden
+            />
+          )}
           <span className="absolute left-2 top-2 rounded-pill bg-surface px-2 py-0.5 text-xs font-semibold text-text shadow-1">
             {labels.sponsored}
           </span>
@@ -178,36 +189,42 @@ export function FeedSectionView({
       <section aria-labelledby={headingId} className="home-rail flex flex-col gap-2">
         {header}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {section.services.map((service) => (
-            <Link
-              key={service.id}
-              href={`/${locale}/s/${service.slug}`}
-              className="min-w-0 no-underline"
-            >
-              <ServiceCard
-                title={service.title}
-                providerLabel={labels.provider.replace("{provider}", service.provider.display_name)}
-                media={
-                  service.portfolio_images[0] ? (
-                    <CloudinaryImageStatic
-                      publicId={service.portfolio_images[0]}
-                      alt={service.title}
-                      width={360}
-                      ratio="3/2"
-                      sizes="(max-width: 360px) 50vw, (max-width: 720px) 33vw, 25vw"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : undefined
-                }
-                rating={0}
-                reviewCount={0}
-                noReviewsLabel={labels.noReviews}
-                fromNgwee={service.from_price_ngwee ?? undefined}
-                fromPriceLabel={service.from_price_ngwee !== null ? labels.fromPrice : undefined}
-                ctaLabel={labels.viewService}
-              />
-            </Link>
-          ))}
+          {section.services.map((service) => {
+            const portfolioImage = feedCardImagePublicId(service.portfolio_images[0]);
+            return (
+              <Link
+                key={service.id}
+                href={`/${locale}/s/${service.slug}`}
+                className="min-w-0 no-underline"
+              >
+                <ServiceCard
+                  title={service.title}
+                  providerLabel={labels.provider.replace(
+                    "{provider}",
+                    service.provider.display_name,
+                  )}
+                  media={
+                    portfolioImage ? (
+                      <CloudinaryImageStatic
+                        publicId={portfolioImage}
+                        alt={service.title}
+                        width={360}
+                        ratio="3/2"
+                        sizes="(max-width: 360px) 50vw, (max-width: 720px) 33vw, 25vw"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : undefined
+                  }
+                  rating={0}
+                  reviewCount={0}
+                  noReviewsLabel={labels.noReviews}
+                  fromNgwee={service.from_price_ngwee ?? undefined}
+                  fromPriceLabel={service.from_price_ngwee !== null ? labels.fromPrice : undefined}
+                  ctaLabel={labels.viewService}
+                />
+              </Link>
+            );
+          })}
         </div>
       </section>
     );
@@ -229,41 +246,44 @@ export function FeedSectionView({
       <section aria-labelledby={headingId} className="home-rail flex flex-col gap-2">
         {header}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {section.events.map((event) => (
-            <Link
-              key={event.id}
-              href={`/${locale}/e/${event.slug}`}
-              className="min-w-0 no-underline"
-            >
-              <EventCard
-                title={event.title}
-                dateLabel={
-                  event.next_starts_at ? dateFormat.format(new Date(event.next_starts_at)) : ""
-                }
-                venueLabel={event.venue ?? ""}
-                isFree={event.is_free}
-                freeLabel={labels.free}
-                ngwee={event.min_price_ngwee ?? undefined}
-                spotsFilled={event.spots_sold}
-                spotsTotal={event.spots_total}
-                capacityLabel={labels.eventCapacity
-                  .replace("{filled}", String(event.spots_sold))
-                  .replace("{total}", String(event.spots_total))}
-                ctaLabel={labels.viewEvent}
-                media={
-                  event.images[0] ? (
-                    <CloudinaryImageStatic
-                      publicId={event.images[0]}
-                      alt={event.title}
-                      width={360}
-                      ratio="16/9"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : undefined
-                }
-              />
-            </Link>
-          ))}
+          {section.events.map((event) => {
+            const eventImage = feedCardImagePublicId(event.images[0]);
+            return (
+              <Link
+                key={event.id}
+                href={`/${locale}/e/${event.slug}`}
+                className="min-w-0 no-underline"
+              >
+                <EventCard
+                  title={event.title}
+                  dateLabel={
+                    event.next_starts_at ? dateFormat.format(new Date(event.next_starts_at)) : ""
+                  }
+                  venueLabel={event.venue ?? ""}
+                  isFree={event.is_free}
+                  freeLabel={labels.free}
+                  ngwee={event.min_price_ngwee ?? undefined}
+                  spotsFilled={event.spots_sold}
+                  spotsTotal={event.spots_total}
+                  capacityLabel={labels.eventCapacity
+                    .replace("{filled}", String(event.spots_sold))
+                    .replace("{total}", String(event.spots_total))}
+                  ctaLabel={labels.viewEvent}
+                  media={
+                    eventImage ? (
+                      <CloudinaryImageStatic
+                        publicId={eventImage}
+                        alt={event.title}
+                        width={360}
+                        ratio="16/9"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : undefined
+                  }
+                />
+              </Link>
+            );
+          })}
         </div>
       </section>
     );

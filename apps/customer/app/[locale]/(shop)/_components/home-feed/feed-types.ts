@@ -5,6 +5,8 @@
  */
 import { repairServiceVerticalHref } from "../../../../../lib/shop-internal-href";
 
+import { feedCardImagePublicId } from "../demo-listing";
+
 import type { OfferBadge, OfferBadgeLabels } from "../offers/offer-badge";
 import type { CatalogListing } from "../plp/listing-grid";
 
@@ -172,7 +174,7 @@ export function mapFeedListing(item: FeedListingWire): CatalogListing {
     oldNgwee: item.compare_at_ngwee ?? undefined,
     condition: item.condition,
     inStock: item.in_stock,
-    imagePublicId: item.image_public_id,
+    imagePublicId: feedCardImagePublicId(item.image_public_id),
     rating: item.rating,
     reviewCount: item.review_count,
     distanceM: item.distance_m,
