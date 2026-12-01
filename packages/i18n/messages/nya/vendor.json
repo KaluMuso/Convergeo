@@ -267,7 +267,7 @@
         "privacy": "Your ID photos are stored in a private vault. Only Vergeo5 staff who review sellers can see them — buyers and other sellers cannot.",
         "formats": "Accepted: JPEG, PNG or WebP, up to {maxMb} MB each.",
         "goodScan": "A good photo is sharp, well lit, and shows the whole document with all four corners visible. No glare on the card.",
-        "rejected": "If we reject your application, we tell you why on WhatsApp and in the app. Fix only what we flag and send again — you do not start over.",
+        "rejected": "If we reject your application, we tell you why in the app. Fix only what we flag and send again — you do not start over.",
         "docs": {
           "nrc": {
             "title": "NRC photo",

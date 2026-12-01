@@ -267,7 +267,7 @@
         "privacy": "证件照片存放在私密空间，只有 Vergeo5 审核卖家的人员可以查看，买家和其他卖家看不到。",
         "formats": "支持 JPEG、PNG 或 WebP，每张不超过 {maxMb} MB。",
         "goodScan": "清晰、光线充足，证件四角完整，卡面无反光。",
-        "rejected": "若未通过，我们会在 WhatsApp 和应用中说明原因。按提示修改后重新提交即可，无需从头开始。",
+        "rejected": "若未通过，我们会在应用中说明原因。按提示修改后重新提交即可，无需从头开始。",
         "docs": {
           "nrc": {
             "title": "NRC 照片",
@@ -293,7 +293,7 @@
     },
     "review": {
       "heading": "核对并提交",
-      "intro": "请核对信息后提交。核验完成后我们会通过 WhatsApp 通知您。",
+      "intro": "请核对信息后提交。核验完成后您可在应用中查看结果。",
       "businessSection": "商户",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -377,7 +377,7 @@
         },
         "review": {
           "title": "Vergeo5 审核",
-          "why": "我们的团队会核查您的证件，并在 WhatsApp 和应用中告知结果。"
+          "why": "我们的团队会核查您的证件，并在应用中告知结果。"
         }
       },
       "states": {

@@ -267,7 +267,7 @@
         "privacy": "Your ID photos are stored in a private vault. Only Vergeo5 staff who review sellers can see them — buyers and other sellers cannot.",
         "formats": "Accepted: JPEG, PNG or WebP, up to {maxMb} MB each.",
         "goodScan": "A good photo is sharp, well lit, and shows the whole document with all four corners visible. No glare on the card.",
-        "rejected": "If we reject your application, we tell you why on WhatsApp and in the app. Fix only what we flag and send again — you do not start over.",
+        "rejected": "If we reject your application, we tell you why in the app. Fix only what we flag and send again — you do not start over.",
         "docs": {
           "nrc": {
             "title": "NRC photo",
@@ -293,7 +293,7 @@
     },
     "review": {
       "heading": "Check and send",
-      "intro": "Check your details, then send. We message you on WhatsApp when your ID check is finished.",
+      "intro": "Check your details, then send. You will see the result in the app when your ID check is finished.",
       "businessSection": "Business",
       "businessNameLabel": "Business name",
       "businessCategoryLabel": "Main category",
@@ -377,7 +377,7 @@
         },
         "review": {
           "title": "Check by Vergeo5",
-          "why": "Our team checks your documents and lets you know the result on WhatsApp and in the app."
+          "why": "Our team checks your documents and lets you know the result in the app."
         }
       },
       "states": {
