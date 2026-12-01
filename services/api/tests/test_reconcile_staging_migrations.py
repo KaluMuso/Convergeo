@@ -187,8 +187,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261129180000",
     # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
     "20261129200000",
-    # Pilot: unverified checkout contact phone column + flag (additive, documented down).
-    "20261201040000",
+    # Reauth + API rate-limit scopes registered in the manifest (additive, documented down).
+    "20261201130000",
+    # QA1-005: pilot unverified contact phone on checkout_groups + flag, default OFF (additive, documented down).
+    "20261201150000",
 }
 
 
