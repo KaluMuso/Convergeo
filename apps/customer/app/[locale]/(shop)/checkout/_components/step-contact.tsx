@@ -171,6 +171,9 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
 
   if (session?.access_token) {
     const accessToken = session.access_token;
+    // Email/Google accounts have no confirmed phone. Never save a typed number:
+    // text a code with Supabase's phone-change flow and only continue once the
+    // API sees the number confirmed on the account.
     const handleSaveAccountPhone = async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       setErrorMessage(null);
@@ -182,14 +185,65 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setErrorMessage(labels.invalidPhone);
         return;
       }
+      const e164 = formatE164(countryCode, nationalNumber);
       setLoading(true);
       try {
-        await completeContactStep(accessToken, formatE164(countryCode, nationalNumber));
+        const supabase = await getBrowserClient();
+        const { error } = await supabase.auth.updateUser({ phone: e164 });
+        if (!mountedRef.current) return;
+        if (error) {
+          const parsed = parseAuthError(error);
+          setErrorMessage(
+            parsed.code === "throttled" && parsed.retryAfterSeconds
+              ? labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds))
+              : labels.sendFailed,
+          );
+          return;
+        }
+        setPhone(e164);
+        setPhase("otp");
       } catch {
-        if (mountedRef.current) setErrorMessage(labels.saveFailed);
+        if (mountedRef.current) setErrorMessage(labels.sendFailed);
       } finally {
         if (mountedRef.current) setLoading(false);
       }
+    };
+    const handleVerifyAccountOtp = async (otpCode: string) => {
+      if (otpCode.length !== 6 || verifyingRef.current) return;
+      verifyingRef.current = true;
+      setErrorMessage(null);
+      setLoading(true);
+      try {
+        const supabase = await getBrowserClient();
+        const { error } = await supabase.auth.verifyOtp({
+          phone,
+          token: otpCode,
+          type: "phone_change",
+        });
+        if (error) {
+          const parsed = parseAuthError(error);
+          if (parsed.code === "wrong_code") setErrorMessage(labels.wrongCode);
+          else if (parsed.code === "expired") setErrorMessage(labels.expired);
+          else if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
+            setErrorMessage(
+              labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)),
+            );
+          } else setErrorMessage(labels.generic);
+          return;
+        }
+        // The server reads the confirmed phone from the account; send no number.
+        await completeContactStep(accessToken);
+      } catch {
+        if (mountedRef.current) setErrorMessage(labels.generic);
+      } finally {
+        verifyingRef.current = false;
+        if (mountedRef.current) setLoading(false);
+      }
+    };
+    const handleResendAccountOtp = async () => {
+      const supabase = await getBrowserClient();
+      const { error } = await supabase.auth.updateUser({ phone });
+      if (error) throw error;
     };
     const retryAccountContact = async () => {
       setErrorMessage(null);
@@ -207,6 +261,65 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         if (mountedRef.current) setLoading(false);
       }
     };
+
+    if (needsPhone && phase === "otp") {
+      return (
+        <div className="space-y-4" data-testid="checkout-contact-verify-phone">
+          {showIntro ? <ContactStepIntro labels={labels} /> : null}
+          <OtpField
+            value={code}
+            onChange={setCode}
+            onComplete={(value) => {
+              void handleVerifyAccountOtp(value);
+            }}
+            disabled={loading}
+            ariaLabel={labels.otpAria}
+            getDigitAriaLabel={(index) =>
+              labels.otpDigit.replace("{position}", String(index + 1)).replace("{total}", "6")
+            }
+          />
+          {errorMessage ? (
+            <p role="alert" className="text-center font-body text-sm text-danger">
+              {errorMessage}
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            loading={loading}
+            loadingLabel={labels.loading}
+            disabled={code.length !== 6}
+            onClick={() => {
+              void handleVerifyAccountOtp(code);
+            }}
+          >
+            {labels.verifyOtp}
+          </Button>
+          <ResendCountdown
+            cooldownSeconds={RESEND_COOLDOWN_SECONDS}
+            onResend={handleResendAccountOtp}
+            resendLabel={labels.resend}
+            resendInLabel={labels.resendIn}
+            loadingLabel={labels.loading}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            className="w-full"
+            loadingLabel={labels.loading}
+            onClick={() => {
+              setPhase("phone");
+              setCode("");
+              setErrorMessage(null);
+            }}
+          >
+            {labels.changePhone}
+          </Button>
+        </div>
+      );
+    }
 
     if (needsPhone) {
       return (
@@ -259,7 +372,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               loading={loading}
               loadingLabel={labels.loading}
             >
-              {labels.savePhone}
+              {labels.sendOtp}
             </Button>
           </form>
         </div>

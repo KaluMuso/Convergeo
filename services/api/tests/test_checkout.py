@@ -169,7 +169,7 @@ def _insert_checkout_group(
           '{session_id}', '{CUSTOMER_ID}', '{idem_suffix}-{session_id}',
           10000, 0, 10000, '{status}'
         );
-        """
+        """,
     )
 
 
@@ -185,7 +185,7 @@ def _insert_cart_with_items(
         INSERT INTO public.carts (id, user_id, status)
         VALUES ('{cart_id}', '{CUSTOMER_ID}', 'active')
         ON CONFLICT (id) DO NOTHING;
-        """
+        """,
     )
     for listing_id, qty, unit_price in items:
         item_id = str(uuid.uuid4())
@@ -197,7 +197,7 @@ def _insert_cart_with_items(
             ) VALUES (
               '{item_id}', '{cart_id}', '{listing_id}', {qty}, {unit_price}, false
             );
-            """
+            """,
         )
 
 
@@ -220,7 +220,7 @@ def _insert_tracked_listing(
           'new', 'tracked', {stock_qty}, 'active'
         )
         ON CONFLICT (id) DO NOTHING;
-        """
+        """,
     )
 
 
@@ -464,7 +464,7 @@ class TestMixedDeliveryPickup:
             ) VALUES (
               '{session_id}', '{CUSTOMER_ID}', 'mixed-{session_id}', 35000, 0, 35000
             );
-            """
+            """,
         )
 
         cart_items = [
@@ -517,38 +517,84 @@ class TestMixedDeliveryPickup:
 
 
 class TestGuestOtpContactFlow:
-    def test_contact_step_requires_phone_for_new_guest(self) -> None:
-        service = MagicMock()
-        service.client.table.return_value = _mock_profile_execute(None)
-        client = _make_client(service)
+    @staticmethod
+    def _auth_user(phone: str | None, confirmed: bool) -> MagicMock:
+        user = MagicMock()
+        user.phone = phone
+        user.phone_confirmed_at = "2026-12-01T00:00:00Z" if confirmed else None
+        return MagicMock(user=user)
 
-        missing = client.post(
-            "/checkout/steps/contact",
-            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-            json={},
-        )
-        assert missing.status_code == 422
-        assert missing.json()["error"]["code"] == "checkout.phone_required"
-
-    def test_contact_step_saves_phone_after_otp(self) -> None:
+    def _service(self, auth_user: MagicMock | Exception) -> tuple[MagicMock, MagicMock]:
         service = MagicMock()
         profile_table = _mock_profile_execute(None)
-        update_chain = MagicMock()
-        profile_table.update.return_value.eq.return_value = update_chain
         service.client.table.return_value = profile_table
-        client = _make_client(service)
+        if isinstance(auth_user, Exception):
+            service.client.auth.admin.get_user_by_id.side_effect = auth_user
+        else:
+            service.client.auth.admin.get_user_by_id.return_value = auth_user
+        return service, profile_table
 
-        response = client.post(
+    def _post(self, service: MagicMock, body: dict[str, str]) -> Any:
+        return _make_client(service).post(
             "/checkout/steps/contact",
             headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-            json={"phone": "971000099"},
+            json=body,
         )
 
+    def test_contact_step_requires_phone_for_new_guest(self) -> None:
+        service, profile_table = self._service(self._auth_user(None, False))
+        missing = self._post(service, {})
+        assert missing.status_code == 422
+        assert missing.json()["error"]["code"] == "checkout.phone_required"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_rejects_unverified_client_phone(self) -> None:
+        # Email/Google account: no confirmed phone, so a typed number is refused.
+        service, profile_table = self._service(self._auth_user(None, False))
+        response = self._post(service, {"phone": "971000099"})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_required"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_rejects_phone_not_yet_confirmed(self) -> None:
+        # A phone-change OTP was requested but never verified.
+        service, profile_table = self._service(self._auth_user("260971000099", False))
+        response = self._post(service, {"phone": "971000099"})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_required"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_fails_closed_when_auth_lookup_errors(self) -> None:
+        service, profile_table = self._service(RuntimeError("gotrue down"))
+        response = self._post(service, {"phone": "971000099"})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_required"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_rejects_phone_that_differs_from_verified(self) -> None:
+        service, profile_table = self._service(self._auth_user("260971000099", True))
+        response = self._post(service, {"phone": "971111111"})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_mismatch"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_saves_phone_after_otp(self) -> None:
+        service, profile_table = self._service(self._auth_user("260971000099", True))
+        response = self._post(service, {"phone": "971000099"})
         assert response.status_code == 200
         payload = response.json()
         assert payload["verified"] is True
         assert payload["phone"] == "+260971000099"
         assert payload["skipped"] is False
+        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+
+    def test_contact_step_saves_confirmed_phone_without_body(self) -> None:
+        # Email account that verified a phone by OTP; client sends nothing.
+        service, profile_table = self._service(self._auth_user("260971000099", True))
+        response = self._post(service, {})
+        assert response.status_code == 200
+        assert response.json()["phone"] == "+260971000099"
+        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
 
     def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
         service = MagicMock()
@@ -628,7 +674,7 @@ class TestReservationClaimOnSessionInit:
                               '{group_id}', '{customer_id}', '{idem}',
                               {subtotal}, {delivery}, {total}, '{status}'
                             );
-                            """
+                            """,
                         )
                         return MagicMock(execute=MagicMock(return_value=MagicMock(data=[payload])))
 
@@ -730,7 +776,7 @@ class TestExpiryReturnsCartNotice:
               '{_load_ids()["listings"]["phone_a"]}', '{session_id}', 1,
               timezone('utc', now()) - interval '1 minute'
             );
-            """
+            """,
         )
 
         client = _make_client(get_supabase_service_client())
@@ -769,7 +815,7 @@ class TestExpiryReturnsCartNotice:
             INSERT INTO public.stock_reservations (
               listing_id, checkout_group_id, qty, expires_at
             ) VALUES ('{listing_id}', '{session_id}', 1, {future});
-            """
+            """,
         )
 
         cart_id = str(uuid.uuid4())

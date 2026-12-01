@@ -37,6 +37,7 @@ from app.services.cart.tickets import (
 from app.services.cart.totals import cart_subtotal_ngwee, line_total_ngwee
 from app.services.coupons.rules import MIN_PAYABLE_NGWEE
 from app.services.events.gmv_reservation import release_gmv_reservation
+from app.services.identity import lookup_confirmed_phone
 from app.services.listings.class_rules import listing_lead_time_days
 from app.services.logistics.area_pricing import (
     Area,
@@ -1515,15 +1516,26 @@ async def validate_contact_step(
     if existing_phone:
         return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
 
-    if not body.phone:
+    # Only a phone Supabase Auth has confirmed by SMS OTP (phone sign-in, or an
+    # OTP-verified phone change for email/Google accounts) may land on the
+    # profile. A client-supplied number is never trusted on its own.
+    confirmed = lookup_confirmed_phone(service, user_id=current_user.id)
+    if not confirmed:
         raise AppError(
             code="checkout.phone_required",
-            message="Phone number is required for checkout",
+            message="A verified phone number is required for checkout",
             http_status=422,
             details={"field": "phone"},
         )
 
-    normalized = _normalize_phone(body.phone)
+    normalized = _normalize_phone(confirmed)
+    if body.phone and _normalize_phone(body.phone) != normalized:
+        raise AppError(
+            code="checkout.phone_mismatch",
+            message="Phone does not match the verified number on your account",
+            http_status=422,
+            details={"field": "phone"},
+        )
     service.client.table("profiles").update({"phone": normalized}).eq(
         "id", current_user.id
     ).execute()
