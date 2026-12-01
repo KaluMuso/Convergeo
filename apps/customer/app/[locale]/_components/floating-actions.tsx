@@ -25,6 +25,8 @@ type FloatingActionsProps = {
   /** The site footer. Rendered inline on most pages; on home it is hidden and
    * opened as an overlay sheet so infinite scroll never collides with it. */
   footer: ReactNode;
+  /** When false, the caller already renders the footer (avoids remount CLS). */
+  inlineFooter?: boolean;
 };
 
 /* Minimal Web Speech API typing (Chrome/Edge/Safari expose webkitSpeechRecognition). */
@@ -86,7 +88,12 @@ export function isFabLiftedPath(pathname: string, locale: string): boolean {
  * Bottom-right floating actions: Ask Vergeo (typed or dictated) and, on the
  * home feed, a toggle that opens the footer as an overlay sheet.
  */
-export function FloatingActions({ locale, labels, footer }: FloatingActionsProps) {
+export function FloatingActions({
+  locale,
+  labels,
+  footer,
+  inlineFooter = true,
+}: FloatingActionsProps) {
   const pathname = usePathname() ?? `/${locale}`;
   const router = useRouter();
   const home = isHomePath(pathname, locale);
@@ -190,7 +197,7 @@ export function FloatingActions({ locale, labels, footer }: FloatingActionsProps
 
   return (
     <>
-      {home || auth ? null : footer}
+      {inlineFooter && !home && !auth ? footer : null}
 
       <div
         className={[
