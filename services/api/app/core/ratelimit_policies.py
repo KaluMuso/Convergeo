@@ -226,6 +226,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /organiser/ticket-types/{ticket_type_id}": STANDARD_WRITE,
     "PATCH /vendor/intake/sessions/{session_id}/draft": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}": STANDARD_WRITE,
+    "POST /vendor/listings/bulk-price/apply": STANDARD_WRITE,
+    "POST /vendor/listings/bulk-price/preview": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/images/reorder": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/stock": STANDARD_WRITE,
     "PATCH /vendor/profile": STANDARD_WRITE,

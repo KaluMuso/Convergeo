@@ -46,7 +46,7 @@ ItemRole = Literal["trigger", "reward", "anchor", "addon", "eligible"]
 ItemKind = Literal["product", "service", "event"]
 
 TYPE_ORDER: dict[str, int] = {"bundle": 0, "buy_n_pay_m": 1, "bxgy": 2, "free_gift": 3}
-DEFAULT_MAX_DISCOUNT_PCT = 90
+DEFAULT_MAX_DISCOUNT_PCT = 50
 #: Key prefix of the engine line standing in for an open service booking.
 SERVICE_LINE_PREFIX = "svc:"
 
