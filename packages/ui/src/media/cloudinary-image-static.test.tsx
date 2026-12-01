@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CloudinaryImageStatic } from "./cloudinary-image-static";
@@ -70,6 +70,20 @@ describe("CloudinaryImageStatic", () => {
     const img = screen.getByRole("img", { name: "Product" });
     expect(img).toHaveAttribute("width", "360");
     expect(img).toHaveAttribute("height", "270");
+  });
+
+  it("marks the image broken on load error so the stage placeholder shows", () => {
+    render(
+      <CloudinaryImageStatic
+        publicId="staging-synthetic/missing-hero"
+        alt="Product photo"
+        cloudName="test-cloud"
+      />,
+    );
+
+    const img = screen.getByRole("img", { name: "Product photo" });
+    fireEvent.error(img);
+    expect(img).toHaveAttribute("data-broken", "true");
   });
 
   it("shows a labelled fallback when cloud name is missing", () => {

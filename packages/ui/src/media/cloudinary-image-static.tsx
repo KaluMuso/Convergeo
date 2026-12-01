@@ -1,4 +1,5 @@
 import { cldLqipUrl, cldSrcSet, cldUrl } from "./cloudinary-url";
+import { CloudinaryStageImg } from "./cloudinary-stage-img";
 
 import type { CSSProperties } from "react";
 
@@ -106,8 +107,13 @@ export function CloudinaryImageStatic({
   return (
     // `data-image-stage` paints a neutral stage + glyph behind the image and
     // hides alt text if the request fails (see base.css), without client JS.
-    <div className={className} style={containerStyle} data-testid="cloudinary-image-box" data-image-stage>
-      <img
+    <div
+      className={className}
+      style={containerStyle}
+      data-testid="cloudinary-image-box"
+      data-image-stage
+    >
+      <CloudinaryStageImg
         src={src}
         srcSet={cldSrcSet(publicId, { cloudName })}
         sizes={sizes}

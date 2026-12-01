@@ -127,6 +127,7 @@ export function ListingGrid({
         ratio="4/3"
         priority={priority}
         sizes={LISTING_MEDIA_SIZES}
+        fallbackLabel={labels.mediaEmpty}
         className="h-full w-full object-cover"
       />
     ) : undefined;
