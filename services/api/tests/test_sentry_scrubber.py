@@ -102,6 +102,10 @@ def test_formatted_phone_numbers_masked() -> None:
         "097 000 0000",
         "097-000-0000",
         "097.000.0000",
+        "(097) 000 0000",
+        "(097)-000-0000",
+        "0970 000 000",
+        "0970-000-000",
     ]
     for number in formatted:
         scrubbed = before_send({"message": f"call {number} failed"})

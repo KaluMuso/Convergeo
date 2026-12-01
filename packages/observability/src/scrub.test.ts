@@ -69,6 +69,10 @@ describe("scrub", () => {
       "097 000 0000",
       "097-000-0000",
       "097.000.0000",
+      "(097) 000 0000",
+      "(097)-000-0000",
+      "0970 000 000",
+      "0970-000-000",
     ]) {
       const msg = scrub(`call ${n} failed`) as string;
       expect(msg, n).toContain(PHONE_MASK);

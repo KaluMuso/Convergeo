@@ -59,7 +59,7 @@ const PHONE_RE = new RegExp(
     String.raw`\+\d{10,15}`,
     // Formatted numbers (spaces / dashes / dots / brackets) — keep in lockstep with sentry.py.
     String.raw`\(?(?:\+|00)\d{1,3}\)?(?:[ .\-]?\d){8,12}(?!\d)`,
-    String.raw`(?<![\w.])0\d{2}[ .\-]\d{3}[ .\-]?\d{4}(?!\d)`,
+    String.raw`(?<![\w.])\(?0\d{2,3}\)?[ .\-]\d{3}[ .\-]?\d{3,4}(?!\d)`,
     String.raw`(?<!\d)260\d{9}(?!\d)`,
   ].join("|"),
   "g",
