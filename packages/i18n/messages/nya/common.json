@@ -9,7 +9,9 @@
   },
   "common": {
     "loading": "Ikuyenda…",
-    "retry": "Yesaninso"
+    "retry": "Yesaninso",
+    "servicesComingSoon": "Ntchito (services) zikubwera posachedwa. Kusungitsa kutsegulidwa zonse zikakonzeka.",
+    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka."
   },
   "errorPage": {
     "code": "500",

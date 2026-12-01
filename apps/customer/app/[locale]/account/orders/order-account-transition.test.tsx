@@ -136,7 +136,11 @@ vi.mock("./_components/orders-api", () => ({
           },
         ],
         timeline: [],
-        pickup: { qr_token: `Private pickup QR ${account}`, pin: null, stub: false },
+        pickup: {
+          qr_token: `Private pickup QR ${account}`,
+          pin: null,
+          stub: false,
+        },
         invoice: null,
         related_orders: [],
       };
@@ -153,8 +157,12 @@ vi.mock("./[id]/_components/confirm-received", () => ({
     <button data-order-action={orderId}>Confirm</button>
   ),
 }));
-vi.mock("./[id]/_components/review-prompt", () => ({ ReviewPromptBlock: () => null }));
-vi.mock("./[id]/_components/report-problem", () => ({ ReportProblemBlock: () => null }));
+vi.mock("./[id]/_components/review-prompt", () => ({
+  ReviewPromptBlock: () => null,
+}));
+vi.mock("./[id]/_components/report-problem", () => ({
+  ReportProblemBlock: () => null,
+}));
 vi.mock("./[id]/_components/order-post-delivery-actions", () => ({
   OrderPostDeliveryActions: () => null,
 }));
@@ -164,12 +172,19 @@ vi.mock("./_components/order-timeline", () => ({ OrderTimeline: () => null }));
 import OrderDetailPage from "./[id]/page";
 import OrdersPage from "./page";
 
+/** The pickup QR is an SVG image; its wrapper carries the encoded value for isolation checks. */
+const pickupQr = (value: string) => document.querySelector(`[data-pickup-qr="${value}"]`);
+
 const listParams = Promise.resolve({ locale: "en" });
 const detailParams = (id: string) => Promise.resolve({ locale: "en", id });
 
 function publish() {
   act(() => {
-    auth.snapshot = { session: auth.session, loading: auth.loading, generation: auth.generation };
+    auth.snapshot = {
+      session: auth.session,
+      loading: auth.loading,
+      generation: auth.generation,
+    };
     auth.listeners.forEach((listener) => listener());
   });
 }
@@ -214,20 +229,20 @@ it("order detail hides A pickup QR, item, and action on B transition; fresh B re
   publish();
   const staleA = await OrderDetailPage({ params: detailParams("order-A") });
   const view = render(staleA);
-  expect(screen.getByText("Private pickup QR A")).toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).not.toBeNull();
   expect(view.container.querySelector('[data-order-action="order-A"]')).not.toBeNull();
 
   auth.session = { user: { id: "B" }, access_token: "token-B" };
   auth.generation = 2;
   auth.serverAccount = "B";
   publish();
-  expect(screen.queryByText("Private pickup QR A")).not.toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).toBeNull();
   expect(screen.queryByText(/Private item A/)).not.toBeInTheDocument();
   expect(view.container.querySelector('[data-order-action="order-A"]')).toBeNull();
   view.rerender(await OrderDetailPage({ params: detailParams("order-B") }));
-  expect(screen.getByText("Private pickup QR B")).toBeInTheDocument();
+  expect(pickupQr("Private pickup QR B")).not.toBeNull();
   view.rerender(staleA);
-  expect(screen.queryByText("Private pickup QR A")).not.toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).toBeNull();
 });
 
 it("orders list and detail hide A on signout and after denied B refresh", async () => {
@@ -238,7 +253,7 @@ it("orders list and detail hide A on signout and after denied B refresh", async 
   auth.generation = 2;
   publish();
   expect(screen.queryAllByText(/Private vendor A/)).toHaveLength(0);
-  expect(screen.queryByText("Private pickup QR A")).not.toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).toBeNull();
   expect(list.container.querySelector('a[href$="order-A"]')).toBeNull();
   expect(detail.container.querySelector('[data-order-action="order-A"]')).toBeNull();
 
@@ -247,11 +262,13 @@ it("orders list and detail hide A on signout and after denied B refresh", async 
   auth.serverAccount = "B";
   auth.denyB = true;
   publish();
-  await expect(OrdersPage({ params: listParams })).rejects.toMatchObject({ status: 403 });
+  await expect(OrdersPage({ params: listParams })).rejects.toMatchObject({
+    status: 403,
+  });
   await expect(OrderDetailPage({ params: detailParams("order-A") })).rejects.toMatchObject({
     status: 403,
   });
-  expect(screen.queryByText("Private pickup QR A")).not.toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).toBeNull();
 });
 
 it("same-account token refresh keeps both order pages visible without router refresh", async () => {
@@ -261,7 +278,7 @@ it("same-account token refresh keeps both order pages visible without router ref
   auth.session = { user: { id: "A" }, access_token: "token-A-new" };
   publish();
   expect(screen.getAllByText(/Private vendor A/).length).toBeGreaterThan(0);
-  expect(screen.getByText("Private pickup QR A")).toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).not.toBeNull();
   expect(mocks.refresh).not.toHaveBeenCalled();
 });
 
@@ -270,7 +287,7 @@ it("SSR includes authenticated order content and a late A mount under B stays hi
   const listA = await OrdersPage({ params: listParams });
   const detailA = await OrderDetailPage({ params: detailParams("order-A") });
   expect(renderToString(listA)).toContain("Private vendor A");
-  expect(renderToString(detailA)).toContain("Private pickup QR A");
+  expect(renderToString(detailA)).toContain('data-pickup-qr="Private pickup QR A"');
 
   auth.session = { user: { id: "B" }, access_token: "token-B" };
   auth.generation = 2;
@@ -279,5 +296,5 @@ it("SSR includes authenticated order content and a late A mount under B stays hi
   const detail = render(detailA);
   expect(list.container.querySelector('a[href$="order-A"]')).toBeNull();
   expect(detail.container.querySelector('[data-order-action="order-A"]')).toBeNull();
-  expect(screen.queryByText("Private pickup QR A")).not.toBeInTheDocument();
+  expect(pickupQr("Private pickup QR A")).toBeNull();
 });
