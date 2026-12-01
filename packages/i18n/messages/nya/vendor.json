@@ -2284,7 +2284,7 @@
       "acceptBody": "You will refund {amount} for {title}. This cannot be undone.",
       "acceptCta": "Yes, refund buyer",
       "contestTitle": "Contest this return?",
-      "contestBody": "Convergeo will review {title} with your evidence and the buyer's photos.",
+      "contestBody": "Vergeo5 will review {title} with your evidence and the buyer's photos.",
       "contestCta": "Send to admin review",
       "cancel": "Cancel"
     },
