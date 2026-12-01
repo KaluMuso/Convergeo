@@ -21,6 +21,7 @@ import {
   type OrderItem,
   type OrderSummary,
 } from "../_components/orders-api";
+import { formatOrderSavingsAmount, OrderSavingsLine } from "../_components/order-savings-line";
 import { PickupCredentialsBlock } from "../_components/pickup-credentials";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
@@ -504,9 +505,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               <dd className="font-mono text-display-ink">{formatK(order.delivery_fee_ngwee)}</dd>
             </div>
             {order.discount_ngwee && order.discount_ngwee > 0 ? (
-              <div className="flex justify-between gap-3 text-success">
-                <dt>{t("detail.discount")}</dt>
-                <dd className="font-mono">−{formatK(order.discount_ngwee)}</dd>
+              <div className="flex justify-end">
+                <OrderSavingsLine discountNgwee={order.discount_ngwee}>
+                  {t("detail.youSaved", {
+                    amount: formatOrderSavingsAmount(order.discount_ngwee, locale),
+                  })}
+                </OrderSavingsLine>
               </div>
             ) : null}
             <div className="flex justify-between gap-3 font-medium">
