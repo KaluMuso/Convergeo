@@ -933,6 +933,13 @@ class OverrideCheckInRequest(StrictModel):
     instance_id: str | None = None
     reason: str = Field(min_length=3, max_length=500)
 
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _strip_override_reason(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
 
 def override_and_check_in_ticket(
     *,

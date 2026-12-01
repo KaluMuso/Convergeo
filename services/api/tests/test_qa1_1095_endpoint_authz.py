@@ -577,13 +577,6 @@ class TestTicketOverrideStateAndInput:
         assert response.status_code != 200
         assert not any("DROP TABLE" in s for s in db.scripts)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "BUG #1095: reason min_length=3 is checked before .strip(); a whitespace-only "
-            "reason ('   ') passes validation and is stored as an empty audit reason"
-        ),
-    )
     def test_whitespace_only_reason_rejected(
         self, ticket_world: tuple[FakeSupabase, FakeTicketDb]
     ) -> None:
@@ -592,6 +585,16 @@ class TestTicketOverrideStateAndInput:
         response = _post_override(client, _override_body(reason="     "))
         assert response.status_code == 422
         assert db.tickets[TICKET_A]["status"] == "issued"
+
+    def test_padded_valid_reason_still_checks_in(
+        self, ticket_world: tuple[FakeSupabase, FakeTicketDb]
+    ) -> None:
+        fake, db = ticket_world
+        client = _make_client(fake, user_id=OWNER_A, roles=frozenset({"vendor"}))
+        reason = "  Customer lost phone, ID verified at gate  "
+        response = _post_override(client, _override_body(reason=reason))
+        assert response.status_code == 200, response.text
+        assert db.tickets[TICKET_A]["status"] == "checked_in"
 
     def test_rate_limited_is_429_and_does_not_check_in(
         self, ticket_world: tuple[FakeSupabase, FakeTicketDb]
