@@ -20,14 +20,18 @@ function isAuthPath(pathname: string): boolean {
  * idle so it never competes with LCP or counts toward first-load JS.
  * Until then the footer renders inline (off home) exactly as before.
  */
+type FloatingActionsModule = {
+  FloatingActions: ComponentType<Props & { inlineFooter?: boolean }>;
+};
+
 export function LazyFloatingActions({ locale, labels, footer }: Props) {
   const pathname = usePathname() ?? `/${locale}`;
-  const [Loaded, setLoaded] = useState<ComponentType<Props> | null>(null);
+  const [Loaded, setLoaded] = useState<FloatingActionsModule["FloatingActions"] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      void import("./floating-actions").then((mod) => {
+      void import("./floating-actions").then((mod: FloatingActionsModule) => {
         if (!cancelled) setLoaded(() => mod.FloatingActions);
       });
     };
@@ -49,8 +53,19 @@ export function LazyFloatingActions({ locale, labels, footer }: Props) {
     };
   }, []);
 
-  if (Loaded) {
-    return <Loaded locale={locale} labels={labels} footer={footer} />;
-  }
-  return isHomePath(pathname, locale) || isAuthPath(pathname) ? null : <>{footer}</>;
+  const renderInlineFooter = !isHomePath(pathname, locale) && !isAuthPath(pathname);
+
+  return (
+    <>
+      {renderInlineFooter ? footer : null}
+      {Loaded ? (
+        <Loaded
+          locale={locale}
+          labels={labels}
+          footer={footer}
+          inlineFooter={!renderInlineFooter}
+        />
+      ) : null}
+    </>
+  );
 }

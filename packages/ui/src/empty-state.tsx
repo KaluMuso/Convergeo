@@ -77,19 +77,16 @@ export function EmptyState({
           {icon ?? <DefaultEmptyIcon />}
         </div>
       )}
-      <h3
-        style={{
-          margin: 0,
-          fontFamily: "var(--font-display)",
-          fontSize: "1.25rem",
-          fontWeight: 700,
-          color: "var(--display-ink)",
-        }}
-      >
-        {title}
-      </h3>
+      <h2 className="m-0 font-display text-h3 text-display-ink">{title}</h2>
       {body ? (
-        <p style={{ margin: 0, fontSize: "var(--fs-body)", maxWidth: "26rem", lineHeight: 1.55 }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "var(--fs-body)",
+            maxWidth: "26rem",
+            lineHeight: 1.55,
+          }}
+        >
           {body}
         </p>
       ) : null}

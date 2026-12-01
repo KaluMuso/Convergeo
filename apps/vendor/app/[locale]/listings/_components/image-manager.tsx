@@ -7,6 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloudinaryImage } from "../../../../../../packages/ui/src/media/cloudinary-image";
 import { UploadDropzone } from "../../../../../../packages/ui/src/media/upload-dropzone";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import {
+  type ListingImageValidationProblem,
+  validateListingImageFile,
+} from "../_lib/listing-image-validate";
+
+import { ListingPhotoGuidance } from "./listing-photo-guidance";
 
 export const MAX_LISTING_IMAGES = 8;
 export const DOWNSCALE_MAX_EDGE = 1600;
@@ -221,12 +227,20 @@ export function imageErrorNotice(error: unknown, t: Translate): string | null {
   return t("listings.images.limit_reached");
 }
 
+function listingClientErrorMessage(problem: ListingImageValidationProblem, t: Translate): string {
+  const key = `listings.images.errors.${problem}` as const;
+  return t(key);
+}
+
 function uploadErrorDetail(caught: unknown, fileName: string, t: Translate): string {
   const limitNotice = imageErrorNotice(caught, t);
   if (limitNotice) {
     return limitNotice;
   }
   if (caught instanceof ApiError) {
+    if (caught.code === "file_too_large") {
+      return listingClientErrorMessage("too_large", t);
+    }
     return t("listings.images.upload_error_with_name", {
       name: fileName,
       detail: caught.message,
@@ -326,6 +340,16 @@ export function ImageManager({
           };
 
           try {
+            const clientProblem = await validateListingImageFile(sourceFile);
+            if (clientProblem) {
+              const message = listingClientErrorMessage(clientProblem, t);
+              setPendingUploads((current) =>
+                current.map((item, itemIndex) =>
+                  itemIndex === index ? { ...item, error: message, progress: 0 } : item,
+                ),
+              );
+              continue;
+            }
             const downscaled = await downscaleImageFile(sourceFile);
             // Dedup (flag `shared_canonical_photos`): skip bytes we already hold.
             const contentSha256 = await sha256Hex(downscaled);
@@ -517,6 +541,8 @@ export function ImageManager({
         <p>{t("listings.images.intro", { count: totalCount, max: MAX_LISTING_IMAGES })}</p>
       </header>
 
+      <ListingPhotoGuidance />
+
       {localImages.length > 0 ? (
         <ul
           data-testid="listing-image-list"
@@ -624,6 +650,22 @@ export function ImageManager({
         <p role="alert" data-testid="image-limit-notice">
           {rejectNotice}
         </p>
+      ) : null}
+
+      {pendingUploads.some((upload) => upload.error) ? (
+        <ul
+          className="m-0 list-none p-0"
+          style={{ display: "grid", gap: "var(--sp-2)" }}
+          data-testid="listing-image-upload-errors"
+        >
+          {pendingUploads
+            .filter((upload) => upload.error)
+            .map((upload) => (
+              <li key={upload.key} role="alert" className="text-sm text-danger">
+                {upload.file.name}: {upload.error}
+              </li>
+            ))}
+        </ul>
       ) : null}
 
       {pendingUploads.some((upload) => upload.error) ? (

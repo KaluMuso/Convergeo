@@ -16,6 +16,8 @@ type DocCaptureProps = {
   cameraErrorLabel: string;
   invalidFileTypeLabel: string;
   fileTooLargeLabel: string;
+  imageEncodeFailedLabel: string;
+  imageBlurryLabel: string;
   onCapture: (file: File) => void;
   disabled?: boolean;
   facingMode?: "user" | "environment";
@@ -51,6 +53,8 @@ export function DocCapture({
   cameraErrorLabel,
   invalidFileTypeLabel,
   fileTooLargeLabel,
+  imageEncodeFailedLabel,
+  imageBlurryLabel,
   onCapture,
   disabled = false,
   facingMode = "environment",
@@ -207,6 +211,25 @@ export function DocCapture({
     [fileTooLargeLabel, invalidFileTypeLabel],
   );
 
+  const inlineErrorMessage = useCallback(
+    (code: string) => {
+      if (code === "too_large") {
+        return fileTooLargeLabel;
+      }
+      if (code === "invalid_type") {
+        return invalidFileTypeLabel;
+      }
+      if (code === "encode_failed") {
+        return imageEncodeFailedLabel;
+      }
+      if (code === "blurry_document") {
+        return imageBlurryLabel;
+      }
+      return null;
+    },
+    [fileTooLargeLabel, imageBlurryLabel, imageEncodeFailedLabel, invalidFileTypeLabel],
+  );
+
   const applyPreparedFile = useCallback(
     (generation: number, file: File) => {
       if (!isCurrentCamera(generation)) {
@@ -246,10 +269,9 @@ export function DocCapture({
           return;
         }
         const code = err instanceof Error ? err.message : "";
-        if (code === "too_large") {
-          setError(fileTooLargeLabel);
-        } else if (code === "invalid_type") {
-          setError(invalidFileTypeLabel);
+        const message = inlineErrorMessage(code);
+        if (message) {
+          setError(message);
         }
       } finally {
         if (lifecycle.current.mounted) {
@@ -257,7 +279,7 @@ export function DocCapture({
         }
       }
     },
-    [applyPreparedFile, disabled, fileTooLargeLabel, invalidFileTypeLabel, validationMessage],
+    [applyPreparedFile, disabled, inlineErrorMessage, validationMessage],
   );
 
   const openFilePicker = useCallback(() => {
