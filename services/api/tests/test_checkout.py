@@ -686,12 +686,30 @@ class TestUnverifiedContactPhone(_ContactFlowHelpers):
         assert response.json()["error"]["code"] == "checkout.phone_invalid"
         groups.update.assert_not_called()
 
-    def test_flag_on_needs_a_session_to_keep_the_number(self) -> None:
+    def test_flag_on_without_a_number_asks_for_one_and_says_it_is_allowed(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
+        response = self._post(service, {})
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert error["code"] == "checkout.phone_required"
+        assert error["details"]["unverified_allowed"] is True
+        groups.update.assert_not_called()
+
+    def test_flag_off_does_not_offer_the_unverified_path(self) -> None:
+        service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=False)
+        error = self._post(service, {}).json()["error"]
+        assert error["code"] == "checkout.phone_required"
+        assert error["details"]["unverified_allowed"] is False
+
+    def test_flag_on_without_a_session_only_checks_the_number(self) -> None:
+        # The checkout session does not exist yet at the contact step; the client
+        # saves the number once it does.
         service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
         response = self._post(service, {"phone": "971000099"})
-        assert response.status_code == 422
-        assert response.json()["error"]["code"] == "checkout.session_required"
+        assert response.status_code == 200
+        assert response.json() == {"verified": False, "phone": "+260971000099", "skipped": False}
         groups.update.assert_not_called()
+        profile_table.update.assert_not_called()
 
     def test_flag_on_refuses_another_customers_session(self) -> None:
         service, profile_table, groups = self._flagged(

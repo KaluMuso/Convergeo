@@ -36,6 +36,8 @@ class PaymentOptionsResponse(BaseModel):
     total_ngwee: int
     cod_cap_ngwee: int
     cod_eligible: bool
+    # COD would be offered but the account has no verified phone (pilot unverified contact).
+    cod_requires_verified_phone: bool = False
     #: Coupon discount already taken off ``total_ngwee`` (items only, never delivery).
     discount_ngwee: int = 0
     coupon_code: str | None = None
@@ -299,13 +301,15 @@ async def get_payment_options(
     coupon_code = group.get("coupon_code") if discount > 0 else None
     # COD only within the cap (D9), never for event tickets, and never for a
     # discounted (coupon) or gift checkout: those are prepaid only.
-    cod_eligible = (
+    cod_otherwise_eligible = (
         total <= cod_cap
         and discount == 0
         and not _is_gift_checkout(service, session_id)
         and not _session_has_tickets(service, session_id)
-        and has_verified_phone(service, current_user.id)
     )
+    # Pilot: an unverified contact phone is fine for prepaid orders, never for COD.
+    phone_ok = has_verified_phone(service, current_user.id) if cod_otherwise_eligible else True
+    cod_eligible = cod_otherwise_eligible and phone_ok
 
     return PaymentOptionsResponse(
         session_id=session_id,
@@ -314,6 +318,7 @@ async def get_payment_options(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
         cod_eligible=cod_eligible,
+        cod_requires_verified_phone=cod_otherwise_eligible and not phone_ok,
         discount_ngwee=discount,
         coupon_code=coupon_code if isinstance(coupon_code, str) else None,
         available_methods=available_payment_methods(cod_eligible=cod_eligible),

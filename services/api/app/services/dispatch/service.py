@@ -159,7 +159,7 @@ SELECT json_build_object(
     SELECT json_build_object('landmark', a.landmark, 'lat', a.lat, 'lng', a.lng, 'phone', a.phone)
     FROM public.addresses a WHERE a.id = o.address_id
   ),
-  'customer_phone', coalesce(pr.phone, cg.contact_phone),
+  'customer_phone', coalesce(nullif(trim(pr.phone), ''), cg.contact_phone),
   'customer_name', pr.display_name,
   'delivery_consent', public.has_delivery_partner_consent(o.customer_id)
 )::text

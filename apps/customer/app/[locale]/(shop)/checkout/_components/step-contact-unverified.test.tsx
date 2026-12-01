@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { contactRequest, FakeApiError } = vi.hoisted(() => {
+  class FakeApiError extends Error {
+    readonly code: string;
+    readonly details: Record<string, unknown>;
+    constructor(code: string, details: Record<string, unknown> = {}) {
+      super(code);
+      this.code = code;
+      this.details = details;
+    }
+  }
+  return { contactRequest: vi.fn(), FakeApiError };
+});
+
+vi.mock("@vergeo/auth/browser-client-lazy", () => ({
+  getBrowserClient: async () => ({ auth: { verifyOtp: vi.fn() } }),
+}));
+
+vi.mock("../../../../../lib/customer-session", () => ({
+  useSession: () => ({ session: { access_token: "signed-in-token" }, loading: false }),
+  reconcileCustomerSession: vi.fn(),
+}));
+
+vi.mock("@vergeo/config", () => ({
+  ApiError: FakeApiError,
+  createApiClient: () => ({ request: contactRequest }),
+}));
+
+import { StepContact, type ContactStepLabels } from "./step-contact";
+
+const labels = {
+  title: "Your contact details",
+  subtitle: "Order updates",
+  phoneLabel: "Phone number",
+  phoneHelp: "Help",
+  phonePlaceholder: "97X XXX XXX",
+  countryCode: "Country code",
+  nationalNumber: "Mobile number",
+  sendOtp: "Send code",
+  verifyOtp: "Verify",
+  otpAria: "Code",
+  otpDigit: "Digit {position} of {total}",
+  resend: "Resend",
+  resendIn: "Resend in {seconds}s",
+  changePhone: "Change",
+  loading: "Loading",
+  required: "Required",
+  invalidPhone: "Invalid phone",
+  sendFailed: "Send failed",
+  wrongCode: "Wrong code",
+  expired: "Expired",
+  throttled: "Wait {seconds}",
+  generic: "Something went wrong",
+  skippedLoggedIn: "Using your account phone number",
+  needPhone: "Add your phone",
+  savePhone: "Save and continue",
+  saveFailed: "Could not continue",
+  phoneTaken: "That number is linked to another account",
+  needContactPhone: "Add a number so we can call you",
+  contactOnlyNote: "Only used to call you about this order",
+  saveContactPhone: "Save contact number",
+} satisfies ContactStepLabels;
+
+afterEach(() => {
+  cleanup();
+  contactRequest.mockReset();
+});
+
+describe("StepContact pilot unverified contact number", () => {
+  it("offers a contact-number form (no code) when the server allows it", async () => {
+    contactRequest.mockRejectedValueOnce(
+      new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+    );
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    expect(screen.getByText(labels.needContactPhone)).toBeInTheDocument();
+    expect(screen.getByText(labels.contactOnlyNote)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: labels.saveContactPhone })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: labels.sendOtp })).not.toBeInTheDocument();
+  });
+
+  it("checks the number with the API and hands it to the shell without any code", async () => {
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockResolvedValueOnce({ verified: false, phone: "+260971234567", skipped: false });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={onComplete} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith("+260971234567"));
+    const [path, init] = contactRequest.mock.calls[1] as [string, { body: string }];
+    expect(path).toBe("/checkout/steps/contact");
+    expect(JSON.parse(init.body)).toEqual({ phone: "+260971234567" });
+    expect(contactRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the code flow when the server does not allow an unverified number", async () => {
+    contactRequest.mockRejectedValueOnce(
+      new FakeApiError("checkout.phone_required", { unverified_allowed: false }),
+    );
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    expect(screen.getByText(labels.needPhone)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: labels.sendOtp })).toBeInTheDocument();
+  });
+
+  it("shows an error and does not continue when the number is refused", async () => {
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_invalid"));
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={onComplete} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+
+    expect(await screen.findByText(labels.invalidPhone)).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});

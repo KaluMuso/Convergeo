@@ -209,6 +209,7 @@ class TestCodNeedsVerifiedPhone:
             )
             assert response.status_code == 200, response.text
             assert response.json()["cod_eligible"] is expected
+            assert response.json()["cod_requires_verified_phone"] is (not expected)
 
 
 class TestPaymentMethodEndpoint:

@@ -350,7 +350,7 @@ def load_customer_refund_destination(
         return None
     rail_raw = payment_row.get("rail") if isinstance(payment_row, dict) else None
     rail = cast(CustomerRail, rail_raw if rail_raw in _MOMO_RAILS else "mtn")
-    return phone.strip(), rail
+    return f"+{_phone_digits(phone)}", rail
 
 
 def sync_event_refund_job_for_refund(

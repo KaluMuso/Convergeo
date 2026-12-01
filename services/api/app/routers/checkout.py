@@ -1614,16 +1614,15 @@ def _save_unverified_contact_phone(
             details={"field": "phone"},
         )
     if not body.session_id:
-        raise AppError(
-            code="checkout.session_required",
-            message="A checkout session is required to save a contact phone",
-            http_status=422,
-            details={"field": "session_id"},
-        )
+        # Checked only; the client saves it once the checkout session exists.
+        return ContactStepResponse(verified=False, phone=normalized, skipped=False)
     _fetch_checkout_group(service, body.session_id, user_id)
     service.client.table("checkout_groups").update({"contact_phone": normalized}).eq(
         "id", body.session_id
     ).eq("customer_id", user_id).execute()
+    # Also reached when Supabase Auth was unreachable (a verified buyer then looks
+    # unverified); harmless, since COD is refused too, but leave a trace.
+    logger.info("checkout.unverified_contact_phone_saved", extra={"user_id": user_id})
     return ContactStepResponse(verified=False, phone=normalized, skipped=False)
 
 
@@ -1651,13 +1650,14 @@ async def validate_contact_step(
     # only when it equals the confirmed one; anything else is replaced or refused.
     confirmed = lookup_confirmed_phone(service, user_id=current_user.id)
     if not confirmed:
-        if flag_enabled(service, UNVERIFIED_CONTACT_PHONE_FLAG):
+        unverified_allowed = flag_enabled(service, UNVERIFIED_CONTACT_PHONE_FLAG)
+        if unverified_allowed and (body.phone or "").strip():
             return _save_unverified_contact_phone(service, current_user.id, body)
         raise AppError(
             code="checkout.phone_required",
             message="A verified phone number is required for checkout",
             http_status=422,
-            details={"field": "phone"},
+            details={"field": "phone", "unverified_allowed": unverified_allowed},
         )
 
     normalized = _normalize_phone(confirmed)

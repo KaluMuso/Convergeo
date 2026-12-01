@@ -545,7 +545,7 @@ def test_refund_destination_accepts_equivalent_phone_formats() -> None:
     destination = load_customer_refund_destination(
         service, order_id=ORDER_ID, customer_id=CUSTOMER_ID
     )
-    assert destination == ("0971234567", "mtn")
+    assert destination == ("+260971234567", "mtn")
 
 
 def test_process_job_needs_destination_when_profile_missing(
