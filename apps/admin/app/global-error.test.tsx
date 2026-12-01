@@ -47,8 +47,10 @@ describe("admin global error boundary", () => {
     expect(reset).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to English for locales without copy", () => {
-    expect(resolveErrorPageCopy("zh").heading).toBe(resolveErrorPageCopy("en").heading);
+  it("serves zh error copy from common.json and falls back to English for unknown locales", () => {
+    expect(resolveErrorPageCopy("zh").heading).toBe("出了点问题");
+    expect(resolveErrorPageCopy("zh").heading).not.toBe(resolveErrorPageCopy("en").heading);
+    expect(resolveErrorPageCopy("nope")).toEqual(resolveErrorPageCopy("en"));
     expect(resolveLocaleFromPathname("/nya/kyc")).toBe("nya");
     expect(resolveLocaleFromPathname("/nope")).toBe("en");
   });

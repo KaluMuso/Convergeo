@@ -4,16 +4,18 @@ import bemCommon from "../../../packages/i18n/messages/bem/common.json";
 import enCommon from "../../../packages/i18n/messages/en/common.json";
 import frCommon from "../../../packages/i18n/messages/fr/common.json";
 import nyaCommon from "../../../packages/i18n/messages/nya/common.json";
+import zhCommon from "../../../packages/i18n/messages/zh/common.json";
 
 export type ErrorPageCopy = (typeof enCommon)["errorPage"];
 
 // `global-error` replaces the root layout, so there is no intl provider: resolve the
-// shared `common.errorPage` copy statically. zh has none yet and falls back to English.
+// shared `common.errorPage` copy statically.
 const byLocale: Partial<Record<Locale, ErrorPageCopy>> = {
   en: enCommon.errorPage,
   bem: bemCommon.errorPage,
   nya: nyaCommon.errorPage,
   fr: frCommon.errorPage,
+  zh: zhCommon.errorPage,
 };
 
 export function resolveLocaleFromPathname(pathname: string): Locale {
