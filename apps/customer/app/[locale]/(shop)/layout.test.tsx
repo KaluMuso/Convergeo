@@ -35,8 +35,8 @@ vi.mock("./_components/bottom-nav-client", () => ({
   BottomNavClient: () => <div data-testid="bottom-nav" />,
 }));
 
-vi.mock("./_components/install-prompt", () => ({
-  default: () => <div data-testid="pwa-update-prompt" />,
+vi.mock("./_components/lazy-install-prompt", () => ({
+  LazyInstallPrompt: () => <div data-testid="pwa-update-prompt" />,
 }));
 
 vi.mock("./_components/mobile-header-search", () => ({

@@ -1,13 +1,13 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
+import { PageHeader } from "@vergeo/ui/src/page-header";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
-import { Suspense } from "react";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
-import { CartPageSkeleton } from "../_components/cart/cart-page-skeleton";
-import { CartPageView, type CartPageLabels } from "../_components/cart/vendor-groups";
+import { LazyCartPageView } from "../_components/cart/lazy-cart-page-view";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
+import type { CartPageLabels } from "../_components/cart/vendor-groups";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -128,44 +128,12 @@ export default async function CartPage({ params }: CartPageProps) {
       outOfStock: t("cart.noticeOutOfStock"),
       qtyReduced: raw("cart.noticeQtyReduced"),
     },
-    miniCart: {
-      title: t("cart.miniCartTitle"),
-      close: t("cart.miniCartClose"),
-      subtotal: t("cart.subtotal"),
-      total: t("cart.total"),
-      viewCart: t("cart.viewCart"),
-      checkoutCta: t("cart.checkoutCta"),
-      emptyTitle: t("cart.emptyTitle"),
-      emptyBody: t("cart.emptyBody"),
-      emptyTrust: {
-        escrow: t("cart.emptyTrustEscrow"),
-        delivery: t("cart.emptyTrustDelivery"),
-        pickup: t("cart.emptyTrustPickup"),
-      },
-      browseCta: t("cart.browseCta"),
-      openCart: t("cart.openCart"),
-      loadErrorTitle: t("cart.loadErrorTitle"),
-      loadErrorBody: t("cart.loadErrorBody"),
-      loadErrorRetry: t("cart.loadErrorRetry"),
-      quantityValue: raw("cart.qtyValue"),
-      saleUnits: {
-        each: t("cart.saleUnits.each"),
-        metre: t("cart.saleUnits.metre"),
-        kg: t("cart.saleUnits.kg"),
-        litre: t("cart.saleUnits.litre"),
-        bag: t("cart.saleUnits.bag"),
-        sqm: t("cart.saleUnits.sqm"),
-      },
-      madeToOrderLeadTime: raw("cart.madeToOrderLeadTime"),
-      leadTimeWhen: readLeadTimePhrases((form) => raw(`cart.leadTimeWhen.${form}`)),
-    },
   };
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-6 lg:max-w-5xl">
-      <Suspense fallback={<CartPageSkeleton loadingLabel={labels.loading} />}>
-        <CartPageView locale={locale} labels={labels} />
-      </Suspense>
+      <PageHeader title={labels.title} className="border-0 pb-2" data-testid="cart-page-header" />
+      <LazyCartPageView locale={locale} labels={labels} />
     </div>
   );
 }

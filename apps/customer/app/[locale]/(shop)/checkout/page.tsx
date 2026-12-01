@@ -6,10 +6,10 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
+import { CheckoutShellLazy } from "./_components/checkout-shell-lazy";
 import { ExistingCheckoutStatus } from "./_components/existing-checkout-status-lazy";
 import { GroupCheckoutLazy } from "./_components/group-checkout-lazy";
 import { LazyTicketCheckout } from "./_components/lazy-ticket-checkout";
-import { CheckoutShell } from "./_components/step-fulfilment";
 import { resolveGroupParam } from "./_lib/group-checkout";
 import { isProductCartEmpty, readProductCartSnapshot } from "./_lib/server-product-cart";
 
@@ -432,7 +432,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
 
   return (
     <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
-      <CheckoutShell locale={locale} labels={labels} />
+      <CheckoutShellLazy locale={locale} labels={labels} />
     </div>
   );
 }

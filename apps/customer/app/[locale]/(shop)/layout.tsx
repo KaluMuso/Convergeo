@@ -7,7 +7,7 @@ import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
 import { BottomNavClient } from "./_components/bottom-nav-client";
 import { LazyCartHostSlot } from "./_components/cart/lazy-cart-host-slot";
-import InstallPrompt from "./_components/install-prompt";
+import { LazyInstallPrompt } from "./_components/lazy-install-prompt";
 import { ServiceInfoBar } from "./_components/service-info-bar";
 import { ShopHeaderSlot } from "./_components/shop-header-slot";
 
@@ -21,18 +21,16 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
   setRequestLocale(locale);
 
   const baseMessages = await getMessages();
-  const [catalogMessages, searchMessages, navMessages, checkoutMessages] = await Promise.all([
+  const [catalogMessages, searchMessages, navMessages] = await Promise.all([
     loadNamespace(locale as Locale, "catalog"),
     loadNamespace(locale as Locale, "search"),
     loadNamespace(locale as Locale, "nav"),
-    loadNamespace(locale as Locale, "checkout"),
   ]);
   const messages = {
     ...baseMessages,
     catalog: catalogMessages,
     search: searchMessages,
     nav: navMessages,
-    checkout: checkoutMessages,
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "nav" });
   const tCatalog = createTranslator({ locale, messages, namespace: "catalog" });
@@ -89,7 +87,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
       <BottomNavClient items={bottomItems} ariaLabel={t("shop.bottomAriaLabel")} locale={locale} />
       <LazyCartHostSlot locale={locale} />
       {/* Lets a returning PWA user explicitly activate a waiting worker. */}
-      <InstallPrompt />
+      <LazyInstallPrompt />
     </NextIntlClientProvider>
   );
 }

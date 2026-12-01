@@ -132,8 +132,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
     loadNamespace(locale as Locale, "legal"),
     loadNamespace(locale as Locale, "checkout"),
   ]);
+  // `legal` is server-rendered only (footer links) — strip it from the client
+  // provider payload (~4 KB gz per page; docs/audit/nextjs-customer.md).
+  const { legal: _legalOmit, ...clientNamespaces } = baseMessages as AbstractIntlMessages;
   const messages = {
-    ...baseMessages,
+    ...clientNamespaces,
     checkout: checkoutMessages,
   } as AbstractIntlMessages;
   const legalScoped = { ...baseMessages, legal: legalMessages } as AbstractIntlMessages;
