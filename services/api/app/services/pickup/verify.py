@@ -152,8 +152,8 @@ WITH recent AS (
   FROM recent
 ), ins AS (
   INSERT INTO public.audit_log (actor, action, entity_type, entity_id, outcome, reason)
-  SELECT {actor_sql}, '{_PIN_ATTEMPT_ACTION}', 'order', {order_sql}, 'denied',
-         'pickup PIN attempt'
+  SELECT {actor_sql}, '{_PIN_ATTEMPT_ACTION}', 'order', {order_sql}, 'success',
+         'pickup PIN attempt recorded (outcome of the guess is not logged here)'
   FROM state WHERE n < {PIN_LOCK_MAX_FAILURES}
   RETURNING 1
 )

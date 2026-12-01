@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -60,7 +61,7 @@ def test_attempts_outside_the_window_do_not_count(app_db: PgConn) -> None:
     order = str(uuid.uuid4())
     res = app_db.run(
         "insert into public.audit_log (actor, action, entity_type, entity_id, outcome, reason, at) "
-        "select '" + VENDOR + "', 'pickup_pin_attempt', 'order', '" + order + "', 'denied', "
+        "select '" + VENDOR + "', 'pickup_pin_attempt', 'order', '" + order + "', 'success', "
         "'old', now() - interval '16 minutes' from generate_series(1, 5)"
     )
     assert res.ok, res.error
@@ -101,3 +102,16 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     assert untouched.rows[-1] == "Collect at the shop"
     # idempotent: a second run changes nothing
     assert app_db.run_file(SCRUB).ok
+
+
+def test_concurrent_attempts_are_serialised_by_the_lock(app_db: PgConn) -> None:
+    """12 simultaneous guesses on one order: exactly 5 reserve, 7 are locked.
+
+    Without the advisory lock every thread would read the same stale count and
+    all 12 would reserve.
+    """
+    order = str(uuid.uuid4())
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        results = list(pool.map(lambda _i: v._reserve_pin_attempt(order, VENDOR), range(12)))
+    assert sorted(r == 0 for r in results).count(True) == v.PIN_LOCK_MAX_FAILURES
+    assert _attempts(app_db, order) == v.PIN_LOCK_MAX_FAILURES
