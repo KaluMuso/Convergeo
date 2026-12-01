@@ -56,8 +56,13 @@ const navLabels = {
 };
 
 describe("AccountNav", () => {
+  it("hides rewards when loyalty_points is off", () => {
+    render(<AccountNav locale="en" labels={navLabels} showRewards={false} />);
+    expect(screen.queryByRole("link", { name: navLabels.rewards })).not.toBeInTheDocument();
+  });
+
   it("exposes the proposed account hub destinations including saved and sign out", () => {
-    render(<AccountNav locale="en" labels={navLabels} />);
+    render(<AccountNav locale="en" labels={navLabels} showRewards />);
 
     expect(screen.getByTestId("account-nav")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: navLabels.orders })).toHaveAttribute(

@@ -60,3 +60,26 @@ def lookup_user_email(service_client: ServiceRoleClient, *, user_id: str) -> str
     if isinstance(email, str) and email.strip():
         return email.strip()
     return None
+
+
+def lookup_confirmed_phone(service_client: ServiceRoleClient, *, user_id: str) -> str | None:
+    """Return the ``auth.users`` phone only when ``phone_confirmed_at`` is set.
+
+    The phone is confirmed by Supabase Auth after an SMS OTP (phone sign-in or an
+    OTP-verified phone change). Never raises: a gotrue error is logged and returns
+    ``None`` so the caller treats the phone as unverified.
+    """
+    if not user_id:
+        return None
+    try:
+        response = service_client.client.auth.admin.get_user_by_id(user_id)
+    except Exception:
+        logger.exception("auth.users confirmed-phone lookup failed for user %s", user_id)
+        return None
+    user = getattr(response, "user", None)
+    if getattr(user, "phone_confirmed_at", None) is None:
+        return None
+    phone = getattr(user, "phone", None)
+    if isinstance(phone, str) and phone.strip():
+        return phone.strip()
+    return None

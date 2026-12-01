@@ -8,7 +8,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
 
+import httpx
 from app.core.auth import CurrentUser, get_current_user
+from app.core.ratelimit import check_and_increment_otp_quota, get_client_ip
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
 from app.deps import get_supabase_client
@@ -37,6 +39,7 @@ from app.services.cart.tickets import (
 from app.services.cart.totals import cart_subtotal_ngwee, line_total_ngwee
 from app.services.coupons.rules import MIN_PAYABLE_NGWEE
 from app.services.events.gmv_reservation import release_gmv_reservation
+from app.services.identity import lookup_confirmed_phone
 from app.services.listings.class_rules import listing_lead_time_days
 from app.services.logistics.area_pricing import (
     Area,
@@ -73,7 +76,7 @@ from app.services.stock.claim import (
 )
 from app.services.stock.release import release_reservation
 from app.settings import Settings, get_settings
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from supabase import Client
 
@@ -233,6 +236,15 @@ class SessionStatusResponse(BaseModel):
 
 class ContactStepRequest(BaseModel):
     phone: str | None = Field(default=None, max_length=20)
+
+
+class PhoneOtpRequest(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+
+
+class PhoneOtpResponse(BaseModel):
+    sent: bool = True
+    phone: str
 
 
 class ContactStepResponse(BaseModel):
@@ -1494,6 +1506,86 @@ async def get_checkout_session_status(
     )
 
 
+async def _request_phone_change(settings: Settings, token: str, phone: str) -> tuple[int, str]:
+    """Ask Supabase Auth to text a phone-change code, acting as the signed-in user.
+
+    Returns ``(http_status, error_code)``; ``error_code`` is "" on success.
+    """
+    url = f"{settings.supabase_url.rstrip('/')}/auth/v1/user"
+    headers = {"apikey": settings.supabase_anon_key, "Authorization": f"Bearer {token}"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
+            response = await client.put(url, headers=headers, json={"phone": phone})
+    except httpx.HTTPError:
+        logger.exception("phone-change request to Supabase Auth failed")
+        return 502, "upstream_unavailable"
+    if response.is_success:
+        return response.status_code, ""
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    code = payload.get("error_code") or payload.get("code") or "unknown"
+    return response.status_code, str(code)
+
+
+@router.post("/steps/contact/phone-otp", response_model=PhoneOtpResponse)
+async def send_contact_phone_otp(
+    body: PhoneOtpRequest,
+    request: Request,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PhoneOtpResponse:
+    """Text a code to a number an email/Google account wants to verify.
+
+    Goes through our OTP quota (resend cooldown, per-number, per-IP) before
+    Supabase Auth sends anything, and turns "number already used" into a clear
+    error. The code is then checked client-side with ``verifyOtp`` (phone_change);
+    ``/steps/contact`` stores the number only once Auth reports it confirmed.
+    """
+    raw = body.phone.strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    normalized = (
+        f"+260{digits[1:]}"
+        if not raw.startswith("+") and len(digits) == 10 and digits.startswith("0")
+        else _normalize_phone(raw)
+    )
+    if not re.fullmatch(r"\+260(7|9)\d{8}", normalized):
+        raise AppError(
+            code="checkout.phone_invalid",
+            message="Enter a valid Zambian mobile number",
+            http_status=422,
+            details={"field": "phone"},
+        )
+    check_and_increment_otp_quota(phone=normalized, ip=get_client_ip(request))
+
+    status, error_code = await _request_phone_change(settings, current_user.token, normalized)
+    if not error_code:
+        return PhoneOtpResponse(phone=normalized)
+    if error_code in {"phone_exists", "phone_number_taken"}:
+        raise AppError(
+            code="checkout.phone_taken",
+            message="This phone number is already linked to another account",
+            http_status=409,
+            details={"field": "phone"},
+        )
+    if status == 429 or error_code.startswith("over_"):
+        raise AppError(
+            code="rate_limited",
+            message="Too many code requests. Try again shortly",
+            http_status=429,
+            details={"retry_after": 60, "message_key": "auth.errors.otp_number_limit"},
+        )
+    logger.warning(
+        "phone-change OTP refused by Supabase Auth: status=%s code=%s", status, error_code
+    )
+    raise AppError(
+        code="checkout.phone_otp_failed",
+        message="Could not send a code to that number",
+        http_status=502,
+    )
+
+
 @router.post("/steps/contact", response_model=ContactStepResponse)
 async def validate_contact_step(
     body: ContactStepRequest,
@@ -1512,18 +1604,29 @@ async def validate_contact_step(
     phone_value = profile_dict.get("phone")
     existing_phone = phone_value if isinstance(phone_value, str) else None
 
-    if existing_phone:
-        return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
-
-    if not body.phone:
+    # Only a phone Supabase Auth has confirmed by SMS OTP (phone sign-in, or an
+    # OTP-verified phone change for email/Google accounts) may be on the
+    # profile. profiles.phone is owner-writable, so a stored number is trusted
+    # only when it equals the confirmed one; anything else is replaced or refused.
+    confirmed = lookup_confirmed_phone(service, user_id=current_user.id)
+    if not confirmed:
         raise AppError(
             code="checkout.phone_required",
-            message="Phone number is required for checkout",
+            message="A verified phone number is required for checkout",
             http_status=422,
             details={"field": "phone"},
         )
 
-    normalized = _normalize_phone(body.phone)
+    normalized = _normalize_phone(confirmed)
+    if body.phone and _normalize_phone(body.phone) != normalized:
+        raise AppError(
+            code="checkout.phone_mismatch",
+            message="Phone does not match the verified number on your account",
+            http_status=422,
+            details={"field": "phone"},
+        )
+    if existing_phone and _normalize_phone(existing_phone) == normalized:
+        return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
     service.client.table("profiles").update({"phone": normalized}).eq(
         "id", current_user.id
     ).execute()
