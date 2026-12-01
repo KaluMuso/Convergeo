@@ -165,7 +165,7 @@ html[data-admin-density="compact"] .admin-main {
 .admin-main .admin-segmented a[aria-current="page"],
 .admin-main .admin-segmented .is-active {
   background: var(--primary);
-  color: var(--primary-fg);
+  color: var(--primary-btn-fg);
 }
 
 .admin-main .admin-segmented a:not([aria-current="page"]):hover {
