@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from app.core.auth import CurrentUser, get_current_user
@@ -524,9 +524,11 @@ class TestGuestOtpContactFlow:
         user.phone_confirmed_at = "2026-12-01T00:00:00Z" if confirmed else None
         return MagicMock(user=user)
 
-    def _service(self, auth_user: MagicMock | Exception) -> tuple[MagicMock, MagicMock]:
+    def _service(
+        self, auth_user: MagicMock | Exception, profile_phone: str | None = None
+    ) -> tuple[MagicMock, MagicMock]:
         service = MagicMock()
-        profile_table = _mock_profile_execute(None)
+        profile_table = _mock_profile_execute(profile_phone)
         service.client.table.return_value = profile_table
         if isinstance(auth_user, Exception):
             service.client.auth.admin.get_user_by_id.side_effect = auth_user
@@ -596,21 +598,96 @@ class TestGuestOtpContactFlow:
         assert response.json()["phone"] == "+260971000099"
         profile_table.update.assert_called_once_with({"phone": "+260971000099"})
 
-    def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
-        service = MagicMock()
-        service.client.table.return_value = _mock_profile_execute("+260971000001")
-        client = _make_client(service)
-
-        response = client.post(
-            "/checkout/steps/contact",
-            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-            json={},
+    def test_contact_step_skips_when_profile_phone_is_the_confirmed_one(self) -> None:
+        service, profile_table = self._service(
+            self._auth_user("260971000001", True), profile_phone="+260971000001"
         )
-
+        response = self._post(service, {})
         assert response.status_code == 200
         payload = response.json()
         assert payload["skipped"] is True
         assert payload["verified"] is True
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_ignores_self_written_profile_phone(self) -> None:
+        # profiles.phone is owner-writable; an unconfirmed account must not pass on it.
+        service, profile_table = self._service(
+            self._auth_user(None, False), profile_phone="+260971999999"
+        )
+        response = self._post(service, {})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_required"
+        profile_table.update.assert_not_called()
+
+    def test_contact_step_overwrites_tampered_profile_phone_with_confirmed(self) -> None:
+        service, profile_table = self._service(
+            self._auth_user("260971000001", True), profile_phone="+260971999999"
+        )
+        response = self._post(service, {})
+        assert response.status_code == 200
+        assert response.json()["phone"] == "+260971000001"
+        profile_table.update.assert_called_once_with({"phone": "+260971000001"})
+
+
+class TestContactPhoneOtp:
+    def _post(
+        self, monkeypatch: pytest.MonkeyPatch, outcome: tuple[int, str], phone: str = "0971000099"
+    ) -> tuple[Any, MagicMock, MagicMock]:
+        quota = MagicMock()
+        upstream = AsyncMock(return_value=outcome)
+        monkeypatch.setattr("app.routers.checkout.check_and_increment_otp_quota", quota)
+        monkeypatch.setattr("app.routers.checkout._request_phone_change", upstream)
+        response = _make_client(MagicMock()).post(
+            "/checkout/steps/contact/phone-otp",
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            json={"phone": phone},
+        )
+        return response, quota, upstream
+
+    def test_sends_code_after_quota_check(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        response, quota, upstream = self._post(monkeypatch, (200, ""))
+        assert response.status_code == 200
+        assert response.json() == {"sent": True, "phone": "+260971000099"}
+        assert quota.call_args.kwargs["phone"] == "+260971000099"
+        assert upstream.call_args.args[2] == "+260971000099"
+
+    def test_number_used_by_another_account_is_a_clear_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        response, _, _ = self._post(monkeypatch, (422, "phone_exists"))
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "checkout.phone_taken"
+
+    def test_quota_exhausted_never_reaches_supabase(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        quota = MagicMock(
+            side_effect=AppError(code="rate_limited", message="slow down", http_status=429)
+        )
+        upstream = AsyncMock(return_value=(200, ""))
+        monkeypatch.setattr("app.routers.checkout.check_and_increment_otp_quota", quota)
+        monkeypatch.setattr("app.routers.checkout._request_phone_change", upstream)
+        response = _make_client(MagicMock()).post(
+            "/checkout/steps/contact/phone-otp",
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            json={"phone": "0971000099"},
+        )
+        assert response.status_code == 429
+        upstream.assert_not_called()
+
+    def test_rejects_non_zambian_mobile(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        response, quota, upstream = self._post(monkeypatch, (200, ""), phone="+441234567890")
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.phone_invalid"
+        quota.assert_not_called()
+        upstream.assert_not_called()
+
+    def test_upstream_rate_limit_maps_to_429(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        response, _, _ = self._post(monkeypatch, (429, "over_sms_send_rate_limit"))
+        assert response.status_code == 429
+
+    def test_other_upstream_failure_is_a_502(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        response, _, _ = self._post(monkeypatch, (500, "unexpected_failure"))
+        assert response.status_code == 502
+        assert response.json()["error"]["code"] == "checkout.phone_otp_failed"
 
 
 class TestReservationClaimOnSessionInit:

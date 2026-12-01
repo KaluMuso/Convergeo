@@ -1,7 +1,7 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 
 export type SendSmsHookPayload = {
-  user: { phone: string };
+  user: { phone?: string | null; new_phone?: string | null };
   sms: { otp: string };
 };
 
@@ -24,4 +24,17 @@ export function verifySendSmsHook(
 
 export function buildOtpMessage(otp: string): string {
   return `Your Vergeo5 code is ${otp}`;
+}
+
+/**
+ * Where the code goes. For a phone change (email/Google account adding a
+ * number) GoTrue keeps the pending number in `new_phone` and `phone` is empty
+ * or the old number; a plain phone sign-in has only `phone`.
+ */
+export function otpRecipient(user: SendSmsHookPayload["user"]): string {
+  const target = (user.new_phone ?? "").trim() || (user.phone ?? "").trim();
+  if (!target) {
+    throw new Error("send-sms hook payload has no phone");
+  }
+  return target;
 }

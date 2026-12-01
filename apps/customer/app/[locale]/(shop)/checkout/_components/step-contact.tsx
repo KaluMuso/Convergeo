@@ -52,6 +52,7 @@ export type ContactStepLabels = {
   needPhone: string;
   savePhone: string;
   saveFailed: string;
+  phoneTaken: string;
 };
 
 type StepContactProps = {
@@ -129,6 +130,18 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   /** Reuse an accepted session on post-auth retries; never resubmit a spent OTP. */
   const acceptedSessionRef = useRef<CustomerSession | null>(null);
 
+  /** Server sends the code (quota + clear "number taken" error), never the browser. */
+  const sendAccountPhoneOtp = async (accessToken: string, e164: string) => {
+    const client = createApiClient({
+      baseUrl: getApiBaseUrl(),
+      getToken: () => accessToken,
+    });
+    await client.request("/checkout/steps/contact/phone-otp", {
+      method: "POST",
+      body: JSON.stringify({ phone: e164 }),
+    });
+  };
+
   const completeContactStep = async (accessToken: string, contactPhone?: string) => {
     const client = createApiClient({
       baseUrl: getApiBaseUrl(),
@@ -188,22 +201,26 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       const e164 = formatE164(countryCode, nationalNumber);
       setLoading(true);
       try {
-        const supabase = await getBrowserClient();
-        const { error } = await supabase.auth.updateUser({ phone: e164 });
+        await sendAccountPhoneOtp(accessToken, e164);
         if (!mountedRef.current) return;
-        if (error) {
-          const parsed = parseAuthError(error);
-          setErrorMessage(
-            parsed.code === "throttled" && parsed.retryAfterSeconds
-              ? labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds))
-              : labels.sendFailed,
-          );
-          return;
-        }
         setPhone(e164);
         setPhase("otp");
-      } catch {
-        if (mountedRef.current) setErrorMessage(labels.sendFailed);
+      } catch (error: unknown) {
+        if (!mountedRef.current) return;
+        if (error instanceof ApiError && error.code === "checkout.phone_taken") {
+          setErrorMessage(labels.phoneTaken);
+        } else if (error instanceof ApiError && error.code === "rate_limited") {
+          const wait = Number(error.details.retry_after);
+          setErrorMessage(
+            Number.isFinite(wait) && wait > 0
+              ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
+              : labels.sendFailed,
+          );
+        } else if (error instanceof ApiError && error.code === "checkout.phone_invalid") {
+          setErrorMessage(labels.invalidPhone);
+        } else {
+          setErrorMessage(labels.sendFailed);
+        }
       } finally {
         if (mountedRef.current) setLoading(false);
       }
@@ -241,9 +258,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       }
     };
     const handleResendAccountOtp = async () => {
-      const supabase = await getBrowserClient();
-      const { error } = await supabase.auth.updateUser({ phone });
-      if (error) throw error;
+      await sendAccountPhoneOtp(accessToken, phone);
     };
     const retryAccountContact = async () => {
       setErrorMessage(null);
