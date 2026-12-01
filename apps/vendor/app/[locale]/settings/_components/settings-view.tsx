@@ -230,14 +230,12 @@ export function SettingsView({ locale }: Props) {
         ) : (
           <p className="text-sm text-text-2">{t("settings.payout.none")}</p>
         )}
-        {payoutsLive ? (
-          <Link
-            href={`/${locale}/payouts/method`}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-          >
-            {t("settings.payout.change")}
-          </Link>
-        ) : null}
+        <Link
+          href={`/${locale}/payouts/method`}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+        >
+          {payoutsLive ? t("settings.payout.change") : t("settings.payout.pilotLink")}
+        </Link>
       </Section>
 
       <Section id="delivery" title={t("settings.delivery.heading")}>

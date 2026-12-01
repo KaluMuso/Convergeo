@@ -59,7 +59,7 @@ export function PayoutsView({
   payoutsEnabled = isVendorPayoutsEnabled(),
 }: PayoutsViewProps) {
   if (!payoutsEnabled) {
-    return <PayoutsPilotNotice />;
+    return <PayoutsPilotNotice locale={locale} />;
   }
   return <LivePayoutsView locale={locale} />;
 }
