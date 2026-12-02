@@ -195,7 +195,9 @@ class FakeQuery:
                 allowed = set(value)
                 filtered = [row for row in filtered if row.get(column) in allowed]
             elif op == "gte":
-                filtered = [row for row in filtered if str(row.get(column, "")) >= str(value)]
+                filtered = [
+                    row for row in filtered if str(row.get(column, "")) >= str(value)
+                ]
         return filtered
 
 
@@ -917,6 +919,20 @@ async def test_attempted_transfer_failed_or_not_found_is_held_without_resend(
     assert row["resolve_snapshot"]["hold_reason"] == reason
 
 
+def _provider_result(reference: str, destination: dict[str, Any]) -> ProviderResult:
+    return ProviderResult(
+        requested_reference=reference,
+        outcome=ProviderOutcome.SUCCESSFUL,
+        reference=reference,
+        status="successful",
+        amount_major="300.00",
+        currency="ZMW",
+        provider_reference="lenco-norm-1",
+        debit_account_id="lenco-acct-1",
+        destination=destination,
+    )
+
+
 @pytest.mark.parametrize(
     ("intended_phone", "echoed_phone"),
     [
@@ -924,6 +940,8 @@ async def test_attempted_transfer_failed_or_not_found_is_held_without_resend(
         ("0961111111", "+260961111111"),
         ("260961111111", "0961111111"),
         ("+260 96 111 1111", "0961111111"),
+        ("0961111111", "961111111"),
+        ("961111111", "0961111111"),
         ("0961111111", "0961111111"),
     ],
 )
@@ -931,16 +949,8 @@ def test_destination_match_normalises_zambian_msisdn(
     intended_phone: str, echoed_phone: str
 ) -> None:
     obligation = _momo_obligation("pay-norm-1", 30_000, intended_phone, "mtn")
-    result = ProviderResult(
-        requested_reference="pay-norm-1",
-        outcome=ProviderOutcome.SUCCESSFUL,
-        reference="pay-norm-1",
-        status="successful",
-        amount_major="300.00",
-        currency="ZMW",
-        provider_reference="lenco-norm-1",
-        debit_account_id="lenco-acct-1",
-        destination={"type": "mobile-money", "phone": echoed_phone, "operator": "mtn"},
+    result = _provider_result(
+        "pay-norm-1", {"type": "mobile-money", "phone": echoed_phone, "operator": "mtn"}
     )
     evidence = validate_transfer_observation(
         payout_id="payout-norm", obligation=obligation, observation=result
@@ -961,22 +971,82 @@ def test_destination_mismatch_still_rejected_after_normalisation(
     intended_phone: str, echoed_phone: str, operator: str
 ) -> None:
     obligation = _momo_obligation("pay-norm-2", 30_000, intended_phone, "mtn")
-    result = ProviderResult(
-        requested_reference="pay-norm-2",
-        outcome=ProviderOutcome.SUCCESSFUL,
-        reference="pay-norm-2",
-        status="successful",
-        amount_major="300.00",
-        currency="ZMW",
-        provider_reference="lenco-norm-2",
-        debit_account_id="lenco-acct-1",
-        destination={"type": "mobile-money", "phone": echoed_phone, "operator": operator},
+    result = _provider_result(
+        "pay-norm-2", {"type": "mobile-money", "phone": echoed_phone, "operator": operator}
     )
     with pytest.raises(PayoutObservationMismatch) as exc_info:
         validate_transfer_observation(
             payout_id="payout-norm", obligation=obligation, observation=result
         )
     assert exc_info.value.details["reason"] == "destination"
+
+
+def test_bank_destination_comparison_unchanged() -> None:
+    bank = {"type": "bank-account", "account_number": "1234567890", "bank_id": "bank-1"}
+    obligation = _momo_obligation("pay-bank-1", 30_000, "0961111111", "mtn")
+    obligation["destination"] = dict(bank)
+    result = _provider_result("pay-bank-1", dict(bank))
+    evidence = validate_transfer_observation(
+        payout_id="payout-bank", obligation=obligation, observation=result
+    )
+    assert evidence.destination == bank
+
+    other = _provider_result("pay-bank-1", {**bank, "account_number": "1234567891"})
+    with pytest.raises(PayoutObservationMismatch) as exc_info:
+        validate_transfer_observation(
+            payout_id="payout-bank", obligation=obligation, observation=other
+        )
+    assert exc_info.value.details["reason"] == "destination"
+
+
+@pytest.mark.asyncio
+async def test_e164_intended_phone_with_local_format_echo_is_paid_not_held(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Real bug path: we send +260…, Lenco echoes 0…; payout must complete, not be held."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    fake_client.tables["kyc_records"].rows[0]["momo_name_match"]["phone"] = "+260961111111"
+
+    async def _echo_local_format(request: Any) -> InitiatePayoutResult:
+        return InitiatePayoutResult(
+            reference=request.reference,
+            provider_reference="lenco-ref-e164",
+            status=TransferStatus.SUCCESSFUL,
+            amount_major=ngwee_to_major_str(request.amount_ngwee),
+            debit_account_id=request.account_id,
+            destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+        )
+
+    momo_payout = AsyncMock(side_effect=_echo_local_format)
+    with (
+        patch(
+            "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+            return_value=-RELEASED_NGWEE,
+        ),
+        patch(
+            "app.services.payouts.execution._post_payout_ledger",
+            return_value="ledger-e164",
+        ),
+    ):
+        result = await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=25_000,
+            resolve_account=matched_resolve,
+            initiate_momo_payout=momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+
+    assert result.outcome == PayoutOutcome.PAID
+    assert momo_payout.await_count == 1
+    row = fake_client.tables["payouts"].rows[0]
+    assert row["status"] == "paid"
+    assert row["resolve_snapshot"].get("hold_reason") is None
 
 
 @pytest.mark.parametrize(
@@ -1500,29 +1570,20 @@ async def test_historical_pending_queries_original_reference_without_reposting(
     row["resolve_snapshot"].pop("dispatch")
     fake_client.tables["payouts"].rows.append(row)
     query = MagicMock()
-    query.query_transfer_status = AsyncMock(
-        return_value=ProviderResult(
-            requested_reference=row["lenco_reference"],
-            outcome=outcome,
-            reference=row["lenco_reference"],
-            provider_reference="provider-historical-crash",
-            status=outcome.value,
-            amount_major="300.00",
-            currency="ZMW",
-            debit_account_id="lenco-acct-1",
-            destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
-        )
-    )
+    query.query_transfer_status = AsyncMock(return_value=ProviderResult(
+        requested_reference=row["lenco_reference"], outcome=outcome,
+        reference=row["lenco_reference"], provider_reference="provider-historical-crash",
+        status=outcome.value, amount_major="300.00", currency="ZMW",
+        debit_account_id="lenco-acct-1",
+        destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+    ))
     post = AsyncMock()
     with patch(
         "app.services.payouts.retry._post_payout_ledger", return_value="ledger-old"
     ) as ledger:
         result = await retry_payout_row(
-            service_client,
-            row,
-            query_transfer_status=query,
-            initiate_momo_payout=post,
-            initiate_bank_payout=bank_payout_mock,
+            service_client, row, query_transfer_status=query,
+            initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock,
         )
     query.query_transfer_status.assert_awaited_once_with(row["lenco_reference"])
     post.assert_not_awaited()
@@ -1539,8 +1600,7 @@ async def test_historical_pending_queries_original_reference_without_reposting(
 
 @pytest.mark.asyncio
 async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
-    service_client: FakeServiceClient,
-    fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
     bank_payout_mock: AsyncMock,
 ) -> None:
     row = _processing_payout_row(reference="pay-historical-timeout")
@@ -1551,29 +1611,20 @@ async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
     query.query_transfer_status = AsyncMock(side_effect=TimeoutError("synthetic timeout"))
     post = AsyncMock()
     with pytest.raises(TimeoutError):
-        await retry_payout_row(
-            service_client,
-            row,
-            query_transfer_status=query,
-            initiate_momo_payout=post,
-            initiate_bank_payout=bank_payout_mock,
-        )
+        await retry_payout_row(service_client, row, query_transfer_status=query,
+                               initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock)
     post.assert_not_awaited()
     assert row["status"] == "processing"
     assert row["resolve_snapshot"]["dispatch"]["state"] == "possibly_sent"
 
 
-@pytest.mark.parametrize(
-    "snapshot",
-    [
-        {},
-        {"retry_attempts": 0},
-        {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
-        {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
-        {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
-        {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
-    ],
-)
+@pytest.mark.parametrize("snapshot", [
+    {}, {"retry_attempts": 0},
+    {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
+    {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
+    {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
+    {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
+])
 def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str, Any]) -> None:
     from app.services.payouts.retry import _has_never_sent_provenance
 
@@ -1582,8 +1633,7 @@ def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str
 
 
 def test_first_dispatch_cas_rechecks_database_marker(
-    service_client: FakeServiceClient,
-    fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.services.payouts.retry import _claim_first_dispatch
@@ -1594,21 +1644,13 @@ def test_first_dispatch_cas_rechecks_database_marker(
     stale = {**row["resolve_snapshot"], "dispatch": {"state": "never_sent"}}
     # Stored marker changed between the caller's read and its conditional UPDATE.
     fake_client.tables["payouts"].rows.append(row)
-    profile = VendorPayoutProfile(
-        vendor_id=VENDOR_ID,
-        owner_user_id=OWNER_ID,
-        phone="0961111111",
-        operator="mtn",
-        legal_name="Synthetic",
-        rail="mtn",
-    )
-    assert (
-        _claim_first_dispatch(
-            service_client, payout_row=row, snapshot=stale, profile=profile, clock=datetime.now(UTC)
-        )
-        is None
-    )
+    profile = VendorPayoutProfile(vendor_id=VENDOR_ID, owner_user_id=OWNER_ID,
+                                 phone="0961111111", operator="mtn",
+                                 legal_name="Synthetic", rail="mtn")
+    assert _claim_first_dispatch(service_client, payout_row=row, snapshot=stale,
+                                 profile=profile, clock=datetime.now(UTC)) is None
     assert row["resolve_snapshot"]["dispatch"]["state"] == "pending"
+
 
 
 async def _hold_then_clear(
