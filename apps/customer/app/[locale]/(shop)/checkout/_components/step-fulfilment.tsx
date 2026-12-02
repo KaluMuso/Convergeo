@@ -351,6 +351,9 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       savePhone: messages.contact.savePhone,
       saveFailed: messages.contact.saveFailed,
       phoneTaken: messages.contact.phoneTaken,
+      needContactPhone: messages.contact.needContactPhone,
+      contactOnlyNote: messages.contact.contactOnlyNote,
+      saveContactPhone: messages.contact.saveContactPhone,
     },
     fulfilment: {
       title: messages.fulfilment.title,
@@ -399,6 +402,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       providerFeeNote: messages.payment.providerFeeNote,
       codIneligible: (cap) => fillTemplate(messages.payment.codIneligibleTemplate, { cap }),
       codUnavailableTitle: messages.payment.codUnavailableTitle,
+      codNeedsVerifiedPhone: messages.payment.codNeedsVerifiedPhone,
       selected: messages.payment.selected,
       unavailable: messages.payment.unavailable,
       continue: messages.payment.continue,
@@ -540,7 +544,7 @@ function IdentityCheckoutShell({
   const cartPath = `/${locale}/cart`;
 
   const initSession = useCallback(
-    async (accessToken: string) => {
+    async (accessToken: string, unverifiedPhone?: string) => {
       if (!isCurrent() || started.current) return;
       started.current = true;
       setInitializing(true);
@@ -552,16 +556,29 @@ function IdentityCheckoutShell({
         });
         // Auth may remount this shell before the OTP component resumes. Persist
         // the accepted account phone before asking the server for its snapshot.
+        const contactPhone = session?.user.phone || unverifiedPhone;
         const contact = await client.request<{ verified: boolean }>("/checkout/steps/contact", {
           method: "POST",
-          body: JSON.stringify(session?.user.phone ? { phone: session.user.phone } : {}),
+          body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
         });
         if (!isCurrent()) return;
-        if (contact.verified !== true) throw new Error("checkout.contact_unverified");
+        // Pilot: a contact number for calls comes back verified:false and is only
+        // accepted when the buyer just gave one (the server gates it behind a flag).
+        if (contact.verified !== true && !(unverifiedPhone && !session?.user.phone)) {
+          throw new Error("checkout.contact_unverified");
+        }
         const response = await client.request<CheckoutSession>("/checkout/session", {
           method: "POST",
         });
         if (!isCurrent()) return;
+        if (contact.verified !== true && unverifiedPhone) {
+          // Keep the contact number on the new checkout session (calls only).
+          await client.request("/checkout/steps/contact", {
+            method: "POST",
+            body: JSON.stringify({ phone: unverifiedPhone, session_id: response.session_id }),
+          });
+          if (!isCurrent()) return;
+        }
         if (!response.vendor_groups.length && !(response.ticket_lines ?? []).length) {
           // An empty cart is not an error: send the shopper to the cart, which
           // owns the empty state and the way back into the catalogue.
@@ -668,7 +685,7 @@ function IdentityCheckoutShell({
     };
   }, [accessToken, checkoutSessionId, isCurrent, locale]);
 
-  const handleContactComplete = async () => {
+  const handleContactComplete = async (unverifiedPhone?: string) => {
     let nextToken: string | undefined;
     try {
       nextToken = (await getReadyCustomerSession())?.access_token;
@@ -681,7 +698,7 @@ function IdentityCheckoutShell({
       setErrorMessage(labels.error);
       return;
     }
-    await initSession(nextToken);
+    await initSession(nextToken, unverifiedPhone);
   };
 
   const steps = [
@@ -774,7 +791,7 @@ function IdentityCheckoutShell({
       {step === 0 && !checkoutSession && !authError && !errorMessage && !session?.user.phone ? (
         <StepContact
           labels={labels.contact}
-          onComplete={() => void handleContactComplete()}
+          onComplete={(unverifiedPhone) => void handleContactComplete(unverifiedPhone)}
           showIntro={false}
         />
       ) : null}
