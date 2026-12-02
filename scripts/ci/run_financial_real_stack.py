@@ -173,6 +173,8 @@ FORWARD = [
     "20261129200000_pilot_services_events_flags.sql",
     # Reauth + API rate-limit scopes registered in the manifest (additive, documented down).
     "20261201130000_register_missing_rate_scopes.sql",
+    # QA1-005: block owner writes to profiles.phone (additive, documented down).
+    "20261201140000_block_owner_profile_phone_writes.sql",
     # QA1-005: pilot contact phone on checkout_groups + flag, OFF (additive, documented down).
     "20261201150000_checkout_contact_phone.sql",
 ]
@@ -556,7 +558,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 216 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 217 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")
