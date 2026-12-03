@@ -93,7 +93,7 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
         </h2>
         <Link
           href={`/${locale}/categories`}
-          className="-my-2.5 shrink-0 rounded-sm px-2 py-3 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+          className="-my-2.5 inline-flex min-h-6 shrink-0 items-center rounded-sm px-2 py-3 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
         >
           {t("home.categories.viewAll")}
         </Link>
