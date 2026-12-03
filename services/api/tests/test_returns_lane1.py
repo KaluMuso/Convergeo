@@ -15,6 +15,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.services.identity import AuthLookupError
 from app.services.ledger.engine import PostedTransaction
 from app.services.refunds.execute import RefundExecutionResult, RefundPhase
 from app.services.returns import lane1 as lane1_service
@@ -366,6 +367,84 @@ def test_vendor_accept_invokes_lane1_refund_and_shipping_ledger(
     shipping_kwargs = mock_post_transaction.call_args.kwargs
     assert shipping_kwargs["idempotency_key"] == f"return-{RETURN_A_ID}-shipping"
     assert result["status"] == "completed"
+
+
+@pytest.fixture(autouse=True)
+def _verified_refund_destination(monkeypatch: pytest.MonkeyPatch) -> None:
+    """By default the customer has a verified paying number (see the tests below for refusals)."""
+    monkeypatch.setattr(
+        "app.services.events.refund_jobs.load_customer_refund_destination",
+        lambda *_a, **_k: ("+260971234567", "airtel"),
+    )
+
+
+def _requested_return(fake: FakeSupabaseClient) -> None:
+    _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
+    fake.tables["returns"].rows.append(
+        {
+            "id": RETURN_A_ID,
+            "order_item_id": ORDER_ITEM_A_ID,
+            "lane": 1,
+            "evidence_paths": [EVIDENCE_PATH],
+            "fee_breakdown": {},
+            "status": "requested",
+        }
+    )
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_refunds_the_verified_destination_and_its_rail(
+    mock_execute_refund: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _requested_return(fake)
+    # The profile phone is customer-editable; it must not be what gets paid.
+    fake.tables["profiles"].rows[0]["phone"] = "+260979999999"
+    mock_execute_refund.side_effect = RuntimeError("stop after the call")
+
+    with pytest.raises(RuntimeError):
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    kwargs = mock_execute_refund.call_args.kwargs
+    assert kwargs["customer_momo"] == "+260971234567"
+    assert kwargs["customer_rail"] == "airtel"
+
+
+@pytest.mark.parametrize(
+    ("loader_result", "code", "status"),
+    [
+        (None, "refund.destination_unverified", 422),
+        (AuthLookupError("gotrue down"), "refund.destination_check_unavailable", 503),
+    ],
+)
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_refuses_without_a_verified_destination_and_changes_nothing(
+    mock_execute_refund: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    loader_result: object,
+    code: str,
+    status: int,
+) -> None:
+    def loader(*_args: Any, **_kwargs: Any) -> object:
+        if isinstance(loader_result, Exception):
+            raise loader_result
+        return loader_result
+
+    monkeypatch.setattr("app.services.events.refund_jobs.load_customer_refund_destination", loader)
+    fake = FakeSupabaseClient()
+    _requested_return(fake)
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.code == code
+    assert caught.value.http_status == status
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
 
 
 def test_vendor_contest_creates_dispute_row() -> None:

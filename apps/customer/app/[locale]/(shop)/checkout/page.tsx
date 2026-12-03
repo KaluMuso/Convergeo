@@ -117,6 +117,9 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
       phoneTaken: t("checkout.contact.phoneTaken"),
+      needContactPhone: t("checkout.contact.needContactPhone"),
+      contactOnlyNote: t("checkout.contact.contactOnlyNote"),
+      saveContactPhone: t("checkout.contact.saveContactPhone"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),
@@ -194,6 +197,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       providerFeeNote: t("checkout.payment.providerFeeNote"),
       codIneligibleTemplate: String(t.raw("checkout.payment.codIneligible")),
       codUnavailableTitle: t("checkout.payment.codUnavailableTitle"),
+      codNeedsVerifiedPhone: t("checkout.payment.codNeedsVerifiedPhone"),
       selected: t("checkout.payment.selected"),
       unavailable: t("checkout.payment.unavailable"),
       continue: t("checkout.payment.continue"),

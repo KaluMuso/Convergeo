@@ -361,6 +361,97 @@ def test_refund_destination_requires_auth_confirmed_matching_phone(
     )
 
 
+def _paid_by_momo_tables(
+    *, rail: str = "airtel", payer: str | None = "0961234567"
+) -> dict[str, list[dict[str, Any]]]:
+    tables = _destination_tables()
+    payment: dict[str, Any] = {"checkout_group_id": GROUP_ID, "status": "success", "rail": rail}
+    if payer is not None:
+        payment["raw"] = {"payer_phone": payer}
+    tables["payments"] = [payment]
+    return tables
+
+
+def test_refund_destination_is_the_paying_momo_number_even_for_email_only_account() -> None:
+    # No confirmed phone and a profile number that differs: the payment proves the payer.
+    client = FakeClient(_paid_by_momo_tables(), auth_phone=None, auth_confirmed=False)
+    destination = load_customer_refund_destination(
+        FakeService(client), order_id=ORDER_ID, customer_id=CUSTOMER_ID
+    )
+    assert destination == ("+260961234567", "airtel")
+
+
+def test_refund_destination_paying_number_needs_no_auth_lookup() -> None:
+    client = FakeClient(_paid_by_momo_tables(), auth_error=RuntimeError("gotrue down"))
+    destination = load_customer_refund_destination(
+        FakeService(client), order_id=ORDER_ID, customer_id=CUSTOMER_ID
+    )
+    assert destination == ("+260961234567", "airtel")
+
+
+@pytest.mark.parametrize(
+    "tables",
+    [
+        _paid_by_momo_tables(rail="card", payer=None),  # card: no number to trust
+        _paid_by_momo_tables(rail="card", payer="0961234567"),  # card rail never counts
+        _paid_by_momo_tables(payer="12345"),  # malformed payer number
+        _paid_by_momo_tables(payer="+447911123456"),  # not a Zambian mobile
+    ],
+)
+def test_refund_destination_parks_when_no_momo_payer_and_phone_unverified(
+    tables: dict[str, list[dict[str, Any]]],
+) -> None:
+    client = FakeClient(tables, auth_phone=None, auth_confirmed=False)
+    assert (
+        load_customer_refund_destination(
+            FakeService(client), order_id=ORDER_ID, customer_id=CUSTOMER_ID
+        )
+        is None
+    )
+
+
+def test_refund_destination_ignores_unpaid_attempts() -> None:
+    tables = _paid_by_momo_tables()
+    tables["payments"][0]["status"] = "pending"
+    client = FakeClient(tables, auth_phone=None, auth_confirmed=False)
+    assert (
+        load_customer_refund_destination(
+            FakeService(client), order_id=ORDER_ID, customer_id=CUSTOMER_ID
+        )
+        is None
+    )
+
+
+def test_process_job_refunds_the_paying_number_for_email_only_customer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = FakeSqlState()
+    state.jobs[JOB_ID] = _queued_job()
+    monkeypatch.setattr("app.services.events.refund_jobs.run_sql_script", state.run)
+    client = FakeClient(_paid_by_momo_tables(), auth_phone=None, auth_confirmed=False)
+    exec_result = RefundExecutionResult(
+        refund_id=REFUND_ID,
+        order_id=ORDER_ID,
+        lane=1,
+        phase=RefundPhase.PRE_RELEASE,
+        amount_ngwee=25_000,
+        payout_id=PAYOUT_ID,
+        lenco_reference="rfd-test",
+        ledger_transaction_ids=("ledger-1",),
+        breakdown={},
+        created=True,
+    )
+    state.refunds[REFUND_ID] = "awaiting_payout"
+    with patch(
+        "app.services.events.refund_jobs.execute_refund", return_value=exec_result
+    ) as execute:
+        process_event_refund_job(FakeService(client), JOB_ID)
+
+    kwargs = execute.call_args.kwargs
+    assert kwargs["customer_momo"] == "+260961234567"
+    assert kwargs["customer_rail"] == "airtel"
+
+
 def test_refund_destination_auth_outage_raises_instead_of_reporting_unverified() -> None:
     service = FakeService(FakeClient(_destination_tables(), auth_error=RuntimeError("gotrue down")))
     with pytest.raises(AuthLookupError):
@@ -454,7 +545,7 @@ def test_refund_destination_accepts_equivalent_phone_formats() -> None:
     destination = load_customer_refund_destination(
         service, order_id=ORDER_ID, customer_id=CUSTOMER_ID
     )
-    assert destination == ("0971234567", "mtn")
+    assert destination == ("+260971234567", "mtn")
 
 
 def test_process_job_needs_destination_when_profile_missing(

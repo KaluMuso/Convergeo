@@ -106,6 +106,39 @@ def obligation_from_snapshot(
     return obligation
 
 
+def canonical_zm_msisdn(raw: str) -> str:
+    """Canonical Zambian MSISDN (``260`` + 9 digits) so +260…, 260… and 0… compare equal.
+
+    Lenco echoes ``0961111111`` for a transfer we sent to ``+260961111111``. Anything
+    that is not an unambiguous Zambian number is returned stripped but otherwise
+    unchanged, so genuinely different numbers (or garbage) never normalise to a match.
+    """
+    stripped = raw.strip()
+    digits = "".join(ch for ch in stripped if ch.isdigit())
+    separators_only = all(ch.isdigit() or ch in "+- ()." for ch in stripped)
+    if separators_only and digits:
+        if len(digits) == 12 and digits.startswith("260"):
+            return digits
+        if len(digits) == 10 and digits.startswith("0"):
+            return "260" + digits[1:]
+        if len(digits) == 9 and not stripped.startswith("+"):
+            return "260" + digits
+    return stripped
+
+
+def _destinations_match(intended: dict[str, Any], observed: dict[str, str]) -> bool:
+    if intended.get("type") == "mobile-money" and observed.get("type") == "mobile-money":
+        intended_phone = intended.get("phone")
+        if not isinstance(intended_phone, str):
+            return False
+        return (
+            canonical_zm_msisdn(intended_phone) == observed["phone"]
+            and intended.get("operator") == observed["operator"]
+            and set(intended) == set(observed)
+        )
+    return intended == observed
+
+
 def _observed_destination(value: dict[str, Any] | None) -> dict[str, str] | None:
     if not isinstance(value, dict):
         return None
@@ -114,7 +147,11 @@ def _observed_destination(value: dict[str, Any] | None) -> dict[str, str] | None
         phone = value.get("phone")
         operator = value.get("operator")
         if isinstance(phone, str) and isinstance(operator, str):
-            return {"type": kind, "phone": phone, "operator": operator}
+            return {
+                "type": kind,
+                "phone": canonical_zm_msisdn(phone),
+                "operator": operator,
+            }
         return None
     if kind == "bank-account":
         account_number = value.get("account_number", value.get("accountNumber"))
@@ -178,7 +215,7 @@ def validate_transfer_observation(
         raise PayoutObservationMismatch(payout_id, "intended_destination_missing")
     if observed_destination is None:
         raise PayoutObservationMismatch(payout_id, "destination_missing")
-    if observed_destination != destination:
+    if not _destinations_match(destination, observed_destination):
         raise PayoutObservationMismatch(payout_id, "destination")
 
     provider_reference = observation.provider_reference
