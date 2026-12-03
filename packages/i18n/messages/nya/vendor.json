@@ -1080,6 +1080,7 @@
     "actions": {
       "save": "Save profile",
       "saving": "Saving…",
+      "signIn": "Sign in",
       "viewStorefront": "Onani storefront ya pa public",
       "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
     },

@@ -1074,6 +1074,7 @@
     "actions": {
       "save": "Enregistrer le profil",
       "saving": "Enregistrement…",
+      "signIn": "Se connecter",
       "viewStorefront": "View public storefront",
       "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
     },

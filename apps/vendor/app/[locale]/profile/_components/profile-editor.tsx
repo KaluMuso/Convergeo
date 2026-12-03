@@ -81,6 +81,7 @@ export function ProfileEditor() {
       return;
     }
     if (!hasSession) {
+      setFetching(false);
       return;
     }
 
@@ -196,6 +197,15 @@ export function ProfileEditor() {
     return (
       <VendorErrorState
         title={t("profile.errors.authRequired")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="profile-sign-in"
+          >
+            {t("profile.actions.signIn")}
+          </Link>
+        }
         retryLabel={tCommon("common.retry")}
       />
     );

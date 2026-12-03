@@ -1080,6 +1080,7 @@
     "actions": {
       "save": "Save profile",
       "saving": "Saving…",
+      "signIn": "Sign in",
       "viewStorefront": "View public storefront",
       "viewStorefrontUnavailable": "Your shop link will appear here once your storefront slug is saved."
     },
