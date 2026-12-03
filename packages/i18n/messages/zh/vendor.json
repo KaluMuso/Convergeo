@@ -1074,6 +1074,7 @@
     "actions": {
       "save": "保存资料",
       "saving": "保存中…",
+      "signIn": "登录",
       "viewStorefront": "View public storefront",
       "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
     },
