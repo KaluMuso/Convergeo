@@ -27,6 +27,7 @@ const labels = {
   countryCode: p.countryCode,
   nationalNumber: p.nationalNumber,
   cardExplainer: p.cardExplainer,
+  escrowExplainer: p.escrowExplainer,
   codIneligible: (cap: string) => p.codIneligible.replace("{cap}", cap),
   codUnavailableTitle: p.codUnavailableTitle,
   codNeedsVerifiedPhone: p.codNeedsVerifiedPhone,
