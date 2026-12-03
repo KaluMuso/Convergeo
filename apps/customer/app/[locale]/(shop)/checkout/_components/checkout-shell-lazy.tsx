@@ -9,7 +9,7 @@ import type { CheckoutShellLabels } from "./step-fulfilment";
 
 const CheckoutShellChunk = dynamic(
   () => import("./step-fulfilment").then((mod) => mod.CheckoutShell),
-  { ssr: false },
+  { ssr: true },
 );
 
 type Props = {

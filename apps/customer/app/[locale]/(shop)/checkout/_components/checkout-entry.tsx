@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton } from "@vergeo/ui/src/skeleton";
+import { Input } from "@vergeo/ui/src/input";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -27,13 +27,7 @@ function Switch({ locale, labels, groupLabels }: Props) {
   }
   const groupId = resolveGroupParam(query);
   if (groupId !== undefined) {
-    return (
-      <GroupCheckoutLazy
-        locale={locale}
-        groupId={groupId}
-        labels={groupLabels}
-      />
-    );
+    return <GroupCheckoutLazy locale={locale} groupId={groupId} labels={groupLabels} />;
   }
   return <CheckoutShell locale={locale} labels={labels} />;
 }
@@ -46,33 +40,41 @@ function Switch({ locale, labels, groupLabels }: Props) {
  */
 function EntrySkeleton({ labels }: { labels: CheckoutShellLabels }) {
   return (
-    <div
-      className="space-y-6"
-      aria-busy="true"
-      data-testid="checkout-entry-skeleton"
-    >
-      <h1 className="font-display text-h1 text-display-ink">
-        {labels.pageTitle}
-      </h1>
+    <div className="space-y-6" aria-busy="true" data-testid="checkout-entry-skeleton">
+      <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
       <div className="space-y-4">
         <div className="space-y-1">
-          <h2 className="font-display text-h2 text-display-ink">
-            {labels.contact.title}
-          </h2>
-          <p className="font-body text-sm text-text-2">
-            {labels.contact.subtitle}
-          </p>
+          <h2 className="font-display text-h2 text-display-ink">{labels.contact.title}</h2>
+          <p className="font-body text-sm text-text-2">{labels.contact.subtitle}</p>
         </div>
-        <div className="flex flex-col gap-4" aria-hidden="true">
+        <div className="flex flex-col gap-4">
           <div className="space-y-2">
-            <Skeleton shape="line" width="8rem" />
-            <div className="flex gap-2">
-              <Skeleton width="6rem" height="3rem" />
-              <Skeleton className="min-w-0 flex-1" height="3rem" />
+            <span className="block h-4 w-32 animate-pulse rounded bg-bg-2" aria-hidden />
+            <div className="flex min-w-0 gap-2">
+              <Input
+                size="lg"
+                className="w-24 shrink-0 text-center font-mono"
+                value={labels.contact.countryCode}
+                readOnly
+                tabIndex={-1}
+                aria-label={labels.contact.countryCode}
+              />
+              <Input
+                size="lg"
+                className="min-w-0 flex-1 font-mono"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                placeholder={labels.contact.phonePlaceholder}
+                aria-label={labels.contact.nationalNumber}
+                readOnly
+                tabIndex={-1}
+                value=""
+              />
             </div>
-            <Skeleton shape="line" width="70%" />
+            <span className="block h-3 w-[70%] animate-pulse rounded bg-bg-2" aria-hidden />
           </div>
-          <Skeleton height="3rem" />
+          <span className="block h-12 w-full animate-pulse rounded bg-bg-2" aria-hidden />
         </div>
       </div>
     </div>
