@@ -79,6 +79,8 @@ def _post(http: TestClient) -> Any:
         patch(ro + "_ensure_session_active"),
         patch(ro + "replay_if_completed", return_value=None),
         patch(ro + "_load_cod_cap_ngwee", return_value=50_000),
+        # This file tests the pilot gate; the COD verified-phone gate has its own tests.
+        patch(ro + "require_verified_phone_for_cod"),
         patch(ro + "get_user_client", return_value=MagicMock()),
         patch(ro + "_fetch_active_cart_by_user", return_value={"id": "cart-1"}),
         patch(ro + "_fetch_cart_items", return_value=[]),

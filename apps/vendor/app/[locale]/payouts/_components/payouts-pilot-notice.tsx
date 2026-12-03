@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 const MEANWHILE_KEYS = ["cod", "prepaid", "questions"] as const;
@@ -10,7 +11,7 @@ const LATER_KEYS = ["held", "released", "history", "statement"] as const;
  * is handled meanwhile, and what this screen will show later. No balances and
  * no buttons — nothing here pretends money can move.
  */
-export function PayoutsPilotNotice() {
+export function PayoutsPilotNotice({ locale }: { locale: string }) {
   const t = useTranslations("vendor");
 
   return (
@@ -32,6 +33,20 @@ export function PayoutsPilotNotice() {
           {t("payouts.pilot.title")}
         </h2>
         <p className="text-sm">{t("payouts.pilot.body")}</p>
+      </section>
+
+      <section
+        className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4"
+        data-testid="vendor-payouts-pilot-setup"
+      >
+        <h2 className="text-sm font-semibold text-text">{t("payouts.pilot.setup.heading")}</h2>
+        <p className="text-sm text-text-2">{t("payouts.pilot.setup.body")}</p>
+        <Link
+          className="inline-flex min-h-11 items-center self-start rounded-md bg-primary px-4 text-sm font-medium text-white"
+          href={`/${locale}/payouts/method`}
+        >
+          {t("payouts.pilot.setup.cta")}
+        </Link>
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">

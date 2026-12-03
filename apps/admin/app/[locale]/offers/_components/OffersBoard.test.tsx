@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next-intl", () => ({
   // Stable like next-intl's real translator (a new function per render would
   // re-run the load effect forever).
-  useTranslations: () => mocks.t,
+  useTranslations: () => Object.assign(mocks.t, { has: () => true }),
 }));
 vi.mock("@vergeo/ui/src/toast", () => ({ notify: { success: mocks.success } }));
 vi.mock("./api", async (importOriginal) => {
@@ -123,11 +123,43 @@ describe("OffersBoard", () => {
         document.body.querySelector('[data-testid="offer-pause-confirm"]') as HTMLButtonElement
       ).click();
     });
-    expect(mocks.setOfferPaused).toHaveBeenCalledWith("o1", true, "abuse");
+    expect(mocks.setOfferPaused).toHaveBeenCalledWith("o1", true, { note: "abuse" });
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     expect(host.textContent).toContain("state.admin_paused");
     expect(host.textContent).toContain("actions.unpause");
     expect(mocks.success).toHaveBeenCalledWith("pausedToast");
+  });
+
+  it("shows open service bookings on the card when the API sends a count", async () => {
+    mocks.listOffers.mockResolvedValue({
+      items: [offer({ open_service_bookings: 2 })],
+      truncated: false,
+    });
+    const host = await mount();
+    expect(host.querySelector('[data-testid="open-service-bookings"]')?.textContent).toContain(
+      "openServiceBookings",
+    );
+  });
+
+  it("blocks force-pause without a reason on the client", async () => {
+    mocks.listOffers.mockResolvedValue({
+      items: [offer({ open_service_bookings: 1 })],
+      truncated: false,
+    });
+    const host = await mount();
+    await act(async () => {
+      (host.querySelector('[data-testid="admin-offer"] button') as HTMLButtonElement).click();
+    });
+    await act(async () => {
+      (
+        document.body.querySelector('[data-testid="offer-force-pause"]') as HTMLInputElement
+      ).click();
+    });
+    const confirm = document.body.querySelector(
+      '[data-testid="offer-pause-confirm"]',
+    ) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(mocks.setOfferPaused).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open with an error when the API refuses", async () => {

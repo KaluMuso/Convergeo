@@ -5,23 +5,33 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { contactRequest, FakeApiError } = vi.hoisted(() => {
+const { contactRequest, FakeApiError, verifyOtp } = vi.hoisted(() => {
   class FakeApiError extends Error {
     readonly code: string;
-    constructor(code: string) {
+    readonly details: Record<string, unknown>;
+    constructor(code: string, details: Record<string, unknown> = {}) {
       super(code);
       this.code = code;
+      this.details = details;
     }
   }
-  return { contactRequest: vi.fn(), FakeApiError };
+  return {
+    contactRequest: vi.fn(),
+    FakeApiError,
+    updateUser: vi.fn(),
+    verifyOtp: vi.fn(),
+  };
 });
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
-  getBrowserClient: async () => ({ auth: {} }),
+  getBrowserClient: async () => ({ auth: { verifyOtp } }),
 }));
 
 vi.mock("../../../../../lib/customer-session", () => ({
-  useSession: () => ({ session: { access_token: "signed-in-token" }, loading: false }),
+  useSession: () => ({
+    session: { access_token: "signed-in-token" },
+    loading: false,
+  }),
   reconcileCustomerSession: vi.fn(),
 }));
 
@@ -59,11 +69,13 @@ const labels = {
   needPhone: "Add your phone",
   savePhone: "Save and continue",
   saveFailed: "Could not continue",
+  phoneTaken: "That number is linked to another account",
 } satisfies ContactStepLabels;
 
 afterEach(() => {
   cleanup();
   contactRequest.mockReset();
+  verifyOtp.mockReset();
 });
 
 describe("StepContact signed-in buyer", () => {
@@ -74,10 +86,12 @@ describe("StepContact signed-in buyer", () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
   });
 
-  it("asks for a phone when the account has none, then saves it and continues", async () => {
+  it("verifies a phone by OTP for an email-only account, then continues without sending a number", async () => {
     contactRequest
       .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" })
       .mockResolvedValueOnce({ verified: true, skipped: false });
+    verifyOtp.mockResolvedValue({ error: null });
     const onComplete = vi.fn();
     const user = userEvent.setup();
     render(<StepContact labels={labels} onComplete={onComplete} />);
@@ -85,15 +99,98 @@ describe("StepContact signed-in buyer", () => {
     await screen.findByTestId("checkout-contact-add-phone");
     expect(onComplete).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: labels.savePhone }));
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
     expect(screen.getByText(labels.required)).toBeInTheDocument();
+    expect(contactRequest).toHaveBeenCalledTimes(1);
 
     await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
-    await user.click(screen.getByRole("button", { name: labels.savePhone }));
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByTestId("checkout-contact-verify-phone");
+    const [otpPath, otpInit] = contactRequest.mock.calls[1] as [string, { body: string }];
+    expect(otpPath).toBe("/checkout/steps/contact/phone-otp");
+    expect(JSON.parse(otpInit.body)).toEqual({ phone: "+260971234567" });
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await user.click(screen.getAllByRole("textbox")[0]!);
+    await user.keyboard("123456");
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
-    const [, init] = contactRequest.mock.calls[1] as [string, { body: string }];
-    expect(JSON.parse(init.body)).toEqual({ phone: "+260971234567" });
+    expect(verifyOtp).toHaveBeenCalledWith({
+      phone: "+260971234567",
+      token: "123456",
+      type: "phone_change",
+    });
+    const [contactPath, init] = contactRequest.mock.calls[2] as [string, { body: string }];
+    expect(contactPath).toBe("/checkout/steps/contact");
+    expect(JSON.parse(init.body)).toEqual({});
+  });
+
+  it("does not continue when the code is wrong", async () => {
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" });
+    verifyOtp.mockResolvedValue({
+      error: {
+        status: 400,
+        code: "otp_expired",
+        message: "Token has expired or is invalid",
+      },
+    });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={onComplete} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByTestId("checkout-contact-verify-phone");
+    await user.click(screen.getAllByRole("textbox")[0]!);
+    await user.keyboard("123456");
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(contactRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("says so clearly when the number belongs to another account", async () => {
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_taken"));
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByText(labels.phoneTaken)).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-contact-verify-phone")).not.toBeInTheDocument();
+  });
+
+  it("shows the wait time when code requests are rate limited", async () => {
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockRejectedValueOnce(new FakeApiError("rate_limited", { retry_after: 42 }));
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByText("Wait 42")).toBeInTheDocument();
+  });
+
+  it("shows a send error and no code field when the SMS cannot be sent", async () => {
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_otp_failed"));
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByText(labels.sendFailed)).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-contact-verify-phone")).not.toBeInTheDocument();
   });
 
   it("shows an error with a retry button when the request fails for another reason", async () => {

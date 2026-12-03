@@ -32,7 +32,10 @@ from app.services.payouts.execution import (
     _insert_payout_row,
     execute_vendor_payout,
 )
-from app.services.payouts.obligation import PayoutObservationMismatch
+from app.services.payouts.obligation import (
+    PayoutObservationMismatch,
+    validate_transfer_observation,
+)
 from app.services.payouts.resolve_check import VendorPayoutProfile, run_resolve_name_check
 from app.services.payouts.retry import retry_payout_row, retry_pending_payouts
 from app.services.refunds.payout_port import initiate_customer_refund_payout
@@ -914,6 +917,136 @@ async def test_attempted_transfer_failed_or_not_found_is_held_without_resend(
     assert row["status"] == "processing"
     assert row["resolve_snapshot"]["held"] is True
     assert row["resolve_snapshot"]["hold_reason"] == reason
+
+
+def _provider_result(reference: str, destination: dict[str, Any]) -> ProviderResult:
+    return ProviderResult(
+        requested_reference=reference,
+        outcome=ProviderOutcome.SUCCESSFUL,
+        reference=reference,
+        status="successful",
+        amount_major="300.00",
+        currency="ZMW",
+        provider_reference="lenco-norm-1",
+        debit_account_id="lenco-acct-1",
+        destination=destination,
+    )
+
+
+@pytest.mark.parametrize(
+    ("intended_phone", "echoed_phone"),
+    [
+        ("+260961111111", "0961111111"),
+        ("0961111111", "+260961111111"),
+        ("260961111111", "0961111111"),
+        ("+260 96 111 1111", "0961111111"),
+        ("0961111111", "961111111"),
+        ("961111111", "0961111111"),
+        ("0961111111", "0961111111"),
+    ],
+)
+def test_destination_match_normalises_zambian_msisdn(
+    intended_phone: str, echoed_phone: str
+) -> None:
+    obligation = _momo_obligation("pay-norm-1", 30_000, intended_phone, "mtn")
+    result = _provider_result(
+        "pay-norm-1", {"type": "mobile-money", "phone": echoed_phone, "operator": "mtn"}
+    )
+    evidence = validate_transfer_observation(
+        payout_id="payout-norm", obligation=obligation, observation=result
+    )
+    assert evidence.destination["phone"] == "260961111111"
+
+
+@pytest.mark.parametrize(
+    ("intended_phone", "echoed_phone", "operator"),
+    [
+        ("+260961111111", "0969999999", "mtn"),
+        ("+260961111111", "0961111112", "mtn"),
+        ("+260961111111", "+27961111111", "mtn"),
+        ("+260961111111", "0961111111", "airtel"),
+    ],
+)
+def test_destination_mismatch_still_rejected_after_normalisation(
+    intended_phone: str, echoed_phone: str, operator: str
+) -> None:
+    obligation = _momo_obligation("pay-norm-2", 30_000, intended_phone, "mtn")
+    result = _provider_result(
+        "pay-norm-2", {"type": "mobile-money", "phone": echoed_phone, "operator": operator}
+    )
+    with pytest.raises(PayoutObservationMismatch) as exc_info:
+        validate_transfer_observation(
+            payout_id="payout-norm", obligation=obligation, observation=result
+        )
+    assert exc_info.value.details["reason"] == "destination"
+
+
+def test_bank_destination_comparison_unchanged() -> None:
+    bank = {"type": "bank-account", "account_number": "1234567890", "bank_id": "bank-1"}
+    obligation = _momo_obligation("pay-bank-1", 30_000, "0961111111", "mtn")
+    obligation["destination"] = dict(bank)
+    result = _provider_result("pay-bank-1", dict(bank))
+    evidence = validate_transfer_observation(
+        payout_id="payout-bank", obligation=obligation, observation=result
+    )
+    assert evidence.destination == bank
+
+    other = _provider_result("pay-bank-1", {**bank, "account_number": "1234567891"})
+    with pytest.raises(PayoutObservationMismatch) as exc_info:
+        validate_transfer_observation(
+            payout_id="payout-bank", obligation=obligation, observation=other
+        )
+    assert exc_info.value.details["reason"] == "destination"
+
+
+@pytest.mark.asyncio
+async def test_e164_intended_phone_with_local_format_echo_is_paid_not_held(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Real bug path: we send +260…, Lenco echoes 0…; payout must complete, not be held."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    fake_client.tables["kyc_records"].rows[0]["momo_name_match"]["phone"] = "+260961111111"
+
+    async def _echo_local_format(request: Any) -> InitiatePayoutResult:
+        return InitiatePayoutResult(
+            reference=request.reference,
+            provider_reference="lenco-ref-e164",
+            status=TransferStatus.SUCCESSFUL,
+            amount_major=ngwee_to_major_str(request.amount_ngwee),
+            debit_account_id=request.account_id,
+            destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+        )
+
+    momo_payout = AsyncMock(side_effect=_echo_local_format)
+    with (
+        patch(
+            "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+            return_value=-RELEASED_NGWEE,
+        ),
+        patch(
+            "app.services.payouts.execution._post_payout_ledger",
+            return_value="ledger-e164",
+        ),
+    ):
+        result = await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=25_000,
+            resolve_account=matched_resolve,
+            initiate_momo_payout=momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+
+    assert result.outcome == PayoutOutcome.PAID
+    assert momo_payout.await_count == 1
+    row = fake_client.tables["payouts"].rows[0]
+    assert row["status"] == "paid"
+    assert row["resolve_snapshot"].get("hold_reason") is None
 
 
 @pytest.mark.parametrize(

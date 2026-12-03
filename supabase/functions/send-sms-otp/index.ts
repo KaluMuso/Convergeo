@@ -1,6 +1,6 @@
 import { resolveAtClientConfig, sendAtSms } from "./at_client.ts";
 import { buildPermanentHookFailure, buildRetryableHookFailure } from "./hook_response.ts";
-import { buildOtpMessage, verifySendSmsHook } from "./hook.ts";
+import { buildOtpMessage, otpRecipient, verifySendSmsHook } from "./hook.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import { selectOtpTransport, sendWahaOtp } from "./waha_transport.ts";
@@ -130,7 +130,7 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
 
   let to: string;
   try {
-    to = formatPhoneForAt(hookPayload.user.phone);
+    to = formatPhoneForAt(otpRecipient(hookPayload.user));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logSmsOtpEvent("phone_format_rejected", {

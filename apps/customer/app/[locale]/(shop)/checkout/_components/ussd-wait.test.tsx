@@ -120,6 +120,7 @@ const pendingLabels: PendingLabels = {
   codTitle: pendingMessages.codTitle,
   codBody: pendingMessages.codBody,
   codCta: pendingMessages.codCta,
+  youSaved: pendingMessages.youSaved,
   viewOrder: pendingMessages.viewOrder,
   ticketUnavailableBody: pendingMessages.ticketUnavailableBody,
   ussd: ussdLabels,
@@ -156,6 +157,9 @@ function renderPendingShell(
   apiRequest.mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("/payments/status")) {
       return payload;
+    }
+    if (endpoint.startsWith("/account/orders/")) {
+      return { discount_ngwee: 0 };
     }
     throw new Error(`unexpected endpoint in this test: ${endpoint}`);
   });
@@ -366,6 +370,31 @@ describe("PendingPaymentShell — provider success commits payment-confirming be
     expect(screen.queryByText(/you paid|held by/i)).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 2700));
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("COD confirmation shows You saved when the order response carries discount_ngwee", async () => {
+    apiRequest.mockImplementation(async (endpoint: string) => {
+      if (endpoint.startsWith("/payments/status")) {
+        return statusPayload({
+          status: "pending",
+          cod: true,
+          order_id: "a1b2c3d4-0000-0000-0000-000000000000",
+        });
+      }
+      if (endpoint.startsWith("/account/orders/")) {
+        return { discount_ngwee: 5_000 };
+      }
+      throw new Error(`unexpected endpoint: ${endpoint}`);
+    });
+
+    render(<PendingPaymentShell locale="en" groupId="chk-e2e-1" labels={pendingLabels} />);
+
+    await screen.findByTestId("payment-cod");
+    await waitFor(() => {
+      expect(screen.getByTestId("order-confirmation-you-saved")).toHaveTextContent(
+        "You saved K50.00",
+      );
+    });
   });
 
   it("a failed payment neither confirms nor redirects", async () => {

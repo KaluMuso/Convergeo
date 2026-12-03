@@ -35,6 +35,7 @@
     "variantOption": "{group}：{value}",
     "variantSeparator": " · ",
     "discount": "优惠券折扣",
+    "youSaved": "您节省了 {amount}",
     "untitledItem": "未命名商品"
   },
   "status": {

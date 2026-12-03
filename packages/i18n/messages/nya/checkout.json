@@ -175,7 +175,11 @@
       "skippedLoggedIn": "Tikugwiritsa nambala ya phone ya akaunti yanu",
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
-      "saveFailed": "We couldn't continue. Check your network and try again."
+      "saveFailed": "We couldn't continue. Check your network and try again.",
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
+      "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
+      "saveContactPhone": "Save number and continue"
     },
     "fulfilment": {
       "title": "Mungafune kutumizira bwanji?",
@@ -278,6 +282,7 @@
         "editCart": "Konzani cart"
       },
       "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets.",
+      "codNeedsVerifiedPhone": "Cash on delivery imafuna nambala ya foni yotsimikizika. Lipirani ndi Mobile Money kapena card, kapena mukatenge ku shopu.",
       "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
@@ -288,6 +293,7 @@
       "cancelledTitle": "Payment yacotsedwa",
       "codBody": "Khalani ndi {amount} mu cash pamene order yanu ifika. Courier wathu adzatenga payment pa delivery.",
       "codCta": "Onani zinthu za order",
+      "youSaved": "⚠ You saved {amount}",
       "codTitle": "Order yaiyikidwa — lipirani pa delivery",
       "confirmingBody": "Talandira signal ya payment ndipo tikutsimikiza order yanu. Izi si final paid confirmation — onani order status pa escrow updates.",
       "confirmingTitle": "Tikutsimikiza payment yanu",

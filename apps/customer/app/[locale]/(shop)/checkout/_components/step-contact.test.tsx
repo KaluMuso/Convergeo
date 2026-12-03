@@ -55,6 +55,7 @@ const labels: ContactStepLabels = {
   generic: "Something went wrong",
   skippedLoggedIn: "Already signed in",
   needPhone: "Add your phone",
+  phoneTaken: "Taken",
   savePhone: "Save and continue",
   saveFailed: "Could not continue",
 };

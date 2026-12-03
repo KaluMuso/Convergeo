@@ -14,6 +14,7 @@
     "variantOption": "{group}: {value}",
     "variantSeparator": " · ",
     "discount": "Ukucefyako kwa kuponi",
+    "youSaved": "⚠ You saved {amount}",
     "untitledItem": "Icintu citapewa ishina"
   },
   "empty": {

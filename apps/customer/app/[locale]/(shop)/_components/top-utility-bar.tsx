@@ -114,14 +114,14 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               {labels.countryCode}
             </span>
           </span>
-          <label className="inline-flex items-center gap-1.5 text-panel-muted">
+          <label className="inline-flex min-h-6 min-w-6 items-center gap-1.5 text-panel-muted">
             <span className="sr-only">{labels.localeAria}</span>
             <select
               value={locale}
               onChange={handleLocaleChange}
               aria-label={labels.localeAria}
               data-testid="top-utility-locale"
-              className="max-w-[7.5rem] cursor-pointer truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              className="min-h-6 min-w-6 max-w-[7.5rem] cursor-pointer truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {PUBLIC_LOCALES.map((code) => (
                 <option key={code} value={code} className="bg-panel text-panel-text">
@@ -136,14 +136,14 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
           {labels.phone && links.phoneHref ? (
             <a
               href={links.phoneHref}
-              className="truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              className="inline-flex min-h-6 items-center truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {labels.phone}
             </a>
           ) : null}
           <a
             href={links.emailHref}
-            className="truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+            className="inline-flex min-h-6 items-center truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
           >
             {labels.email}
           </a>

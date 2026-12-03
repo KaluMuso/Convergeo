@@ -963,6 +963,17 @@
     "title": "店铺资料",
     "intro": "这是买家在您名录页面上看到的内容。完善您的资料以获得更高排名。",
     "loading": "加载资料中…",
+    "empty": {
+      "noShop": {
+        "title": "您的店铺尚未设置",
+        "body": "请先完成卖家入驻并等待审核通过，然后才能在此处编辑店面。",
+        "cta": "查看入驻进度"
+      },
+      "partial": {
+        "title": "完善您的店面",
+        "body": "买家会在目录中看到此页面。请添加 Logo、店铺故事、营业时间和位置，以赢得客户信任。"
+      }
+    },
     "sections": {
       "basics": "商户详情",
       "contact": "联系方式",
@@ -1581,7 +1592,12 @@
         "history": "每一笔转入您移动钱包号码的付款及其状态",
         "statement": "可下载的月度对账单"
       },
-      "notify": "开通付款前，我们会通过 WhatsApp 通知您。"
+      "notify": "开通付款前，我们会通过电子邮件和应用内通知您。",
+      "setup": {
+        "heading": "现在添加您的收款号码",
+        "body": "请现在添加您的移动支付号码。我们会核对号码名称与您已验证的姓名是否一致，然后等待 24 小时后才可使用。在付款功能开启之前，不会向该号码转账。",
+        "cta": "添加或更改收款号码"
+      }
     }
   },
   "scan": {
@@ -2761,7 +2777,8 @@
       "loadFailed": "无法加载您的结算方式。",
       "current": "{rail} 移动支付 · {number}",
       "none": "尚未设置结算方式。",
-      "change": "更改结算方式"
+      "change": "更改结算方式",
+      "pilotLink": "添加或更改收款号码"
     },
     "language": {
       "heading": "语言",
@@ -2915,8 +2932,10 @@
       "openServiceBookings": "有客户已为该套装中的服务付款。请等其使用后，再暂停、归档或修改该套装。",
       "typeImmutable": "优惠类型不能更改。",
       "rateLimited": "修改过于频繁，请稍候再试。",
-      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。"
-    }
+      "perCustomerLimitInvalid": "请输入 1 到 1000 之间的整数，或留空。",
+      "overrideReasonRequired": "此操作需要填写原因。"
+    },
+    "openServiceBookings": "{count, plural, other {有 # 笔已付款的服务预约尚未使用——请先等客户使用后再暂停、归档或改价。}}"
   },
   "coupons": {
     "meta": {

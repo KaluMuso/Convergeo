@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { useSession } from "../../../../../lib/customer-session";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
+import { OrderConfirmationSavings } from "../../../account/orders/[id]/_components/order-confirmation-savings";
 import { resolveMomoPollOutcome } from "../_lib/payment-outcome";
 
 import { NextSteps } from "./next-steps";
@@ -39,6 +40,8 @@ export type PendingLabels = {
   codTitle: string;
   codBody: string;
   codCta: string;
+  /** ICU `You saved {amount}` for COD confirmation when order carries a discount. */
+  youSaved: string;
   viewOrder: string;
   ticketUnavailableBody: string;
   ussd: UssdWaitLabels;
@@ -432,6 +435,13 @@ export function PendingPaymentShell({
                 </dd>
               </div>
             </dl>
+          ) : null}
+          {statusPayload.order_id ? (
+            <OrderConfirmationSavings
+              orderId={statusPayload.order_id}
+              locale={locale}
+              youSavedLabel={labels.youSaved}
+            />
           ) : null}
           <p className="font-body text-sm text-text-2">
             {labels.codBody.replace("{amount}", formattedAmount)}
