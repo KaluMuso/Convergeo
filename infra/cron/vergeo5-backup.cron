@@ -7,3 +7,5 @@ SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 0 2,14 * * * root /usr/local/bin/vergeo5-db-backup daily >> /var/log/vergeo5-backup.log 2>&1
 30 3 * * 0 root /usr/local/bin/vergeo5-db-backup weekly >> /var/log/vergeo5-backup.log 2>&1
+# n8n state (sqlite + workflow export) — same R2 bucket/creds as production DB backups (#1154).
+15 3 * * * root /usr/local/bin/vergeo5-n8n-backup daily >> /var/log/vergeo5-backup.log 2>&1

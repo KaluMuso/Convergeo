@@ -622,6 +622,9 @@ jobs:
       - name: Validate n8n workflows have no plaintext secrets
         run: bash scripts/ci/validate-n8n-no-plaintext-secrets.sh
 
+      - name: Validate n8n R2 backup script (#1154)
+        run: bash scripts/ci/validate-n8n-backup-r2.sh
+
       - name: Self-test scan scope (PR range + master, not other branches)
         run: bash scripts/ci/gitleaks-scan-scope-self-test.sh
 
