@@ -18,7 +18,11 @@ from app.routers.checkout import (
     load_zone_fees,
     resolve_address_zone,
 )
-from app.routers.checkout_payment import _load_cod_cap_ngwee, _validate_payment_method
+from app.routers.checkout_payment import (
+    _load_cod_cap_ngwee,
+    _validate_payment_method,
+    require_verified_phone_for_cod,
+)
 from app.services.cart.grouping import listing_display_title
 from app.services.cart.store import fetch_listings_for_items
 from app.services.cart.tickets import (
@@ -466,6 +470,7 @@ async def create_orders(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
     )
+    require_verified_phone_for_cod(service, method=body.method, user_id=current_user.id)
 
     # Delivery vs pickup comes from what the fulfilment step recorded, never
     # from the request body.

@@ -4,7 +4,7 @@ begin;
 
 set local search_path to public, extensions, auth;
 
-select extensions.plan(25);
+select extensions.plan(32);
 
 -- Seed fixtures with service_role (bypasses RLS); assertions run as client roles.
 set local role service_role;
@@ -208,6 +208,52 @@ select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
 select extensions.throws_ok(
   $$update public.profiles set deleted_at = timezone('utc', now()) where id = '11111111-1111-1111-1111-111111111111'$$,
   'P0001'
+);
+
+select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
+select extensions.throws_ok(
+  $$update public.profiles set phone = '+260971000099' where id = '11111111-1111-1111-1111-111111111111'$$,
+  'P0001'
+);
+
+-- Re-saving the unchanged phone alongside another edit still works.
+select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
+select extensions.lives_ok(
+  $$update public.profiles set display_name = 'Owner Again', phone = phone where id = '11111111-1111-1111-1111-111111111111'$$,
+  'owner can update other columns without changing phone'
+);
+
+-- The bypass roles can still change a phone (server-side flows rely on this).
+select pg_temp.set_auth('33333333-3333-3333-3333-333333333333');
+select extensions.lives_ok(
+  $$update public.profiles set phone = '+260971000098' where id = '22222222-2222-2222-2222-222222222222'$$,
+  'admin can change a profile phone'
+);
+
+reset role;
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+set local role service_role;
+select extensions.lives_ok(
+  $$update public.profiles set phone = '+260971000097' where id = '22222222-2222-2222-2222-222222222222'$$,
+  'service_role can change a profile phone'
+);
+select extensions.is(
+  (select phone from public.profiles where id = '22222222-2222-2222-2222-222222222222'),
+  '+260971000097',
+  'service_role phone change was applied'
+);
+reset role;
+
+-- No INSERT policy exists, so an owner cannot create or upsert a profile row;
+-- this is what makes a BEFORE UPDATE-only phone guard sufficient.
+select pg_temp.set_auth('11111111-1111-1111-1111-111111111111');
+select extensions.throws_ok(
+  $$insert into public.profiles (id, phone, display_name) values ('44444444-4444-4444-4444-444444444444', '+260971000044', 'Sneaky')$$,
+  '42501'
+);
+select extensions.throws_ok(
+  $$insert into public.profiles (id, phone, display_name) values ('11111111-1111-1111-1111-111111111111', '+260971000045', 'Upsert') on conflict (id) do update set phone = excluded.phone$$,
+  '42501'
 );
 
 -- ---------------------------------------------------------------------------

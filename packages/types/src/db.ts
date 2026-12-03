@@ -1465,6 +1465,7 @@ export type Database = {
       }
       checkout_groups: {
         Row: {
+          contact_phone: string | null
           coupon_code: string | null
           coupon_id: string | null
           created_at: string
@@ -1481,6 +1482,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null
           created_at?: string
@@ -1497,6 +1499,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null
           created_at?: string

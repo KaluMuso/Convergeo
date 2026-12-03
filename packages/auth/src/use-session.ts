@@ -51,27 +51,33 @@ export function useSession(): UseSessionResult {
     // heavy client is fetched as a separate chunk after hydration. `session` stays
     // null and `loading` stays true until it resolves, which every consumer already
     // handles.
-    void getBrowserClient().then((supabase) => {
-      if (!active) {
-        return;
-      }
-
-      void supabase.auth.getSession().then(({ data }) => {
+    void getBrowserClient()
+      .then((supabase) => {
         if (!active) {
           return;
         }
-        setSession(data.session);
-        setLoading(false);
-      });
 
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-        setSession(nextSession);
-        setLoading(false);
+        void supabase.auth.getSession().then(({ data }) => {
+          if (!active) {
+            return;
+          }
+          setSession(data.session);
+          setLoading(false);
+        });
+
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+          setSession(nextSession);
+          setLoading(false);
+        });
+        unsubscribe = () => subscription.unsubscribe();
+      })
+      .catch(() => {
+        if (active) {
+          setLoading(false);
+        }
       });
-      unsubscribe = () => subscription.unsubscribe();
-    });
 
     return () => {
       active = false;
