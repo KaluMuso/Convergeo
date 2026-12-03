@@ -3,7 +3,7 @@
  * Lazy-loaded via `app/sentry-init.tsx`. Scrubbing from `@vergeo/observability`.
  */
 import type * as SentryType from "@sentry/nextjs";
-import { resolveEnvironment, resolveReleaseSha, scrub } from "@vergeo/observability";
+import { resolveEnvironment, resolveReleaseSha, scrubOrDrop } from "@vergeo/observability";
 
 export function initClientSentry(Sentry: typeof SentryType): void {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
@@ -29,8 +29,9 @@ export function initClientSentry(Sentry: typeof SentryType): void {
         ...(release ? { release_sha: release } : {}),
       },
     },
-    beforeSend: (event) => scrub(event) as typeof event,
-    beforeBreadcrumb: (crumb) => scrub(crumb) as typeof crumb,
+    beforeSend: (event) => scrubOrDrop(event),
+    beforeSendTransaction: (event) => scrubOrDrop(event),
+    beforeBreadcrumb: (crumb) => scrubOrDrop(crumb),
   });
 }
 

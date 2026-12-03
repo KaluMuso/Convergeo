@@ -8,6 +8,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { BottomNavClient } from "../(shop)/_components/bottom-nav-client";
 import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot";
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
+import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
@@ -38,7 +39,10 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   setRequestLocale(locale);
   await requireAuthenticatedAccount(locale);
-  const showPeople = await socialContactsEnabled();
+  const [showPeople, showRewards] = await Promise.all([
+    socialContactsEnabled(),
+    loyaltyPointsEnabled(),
+  ]);
 
   const baseMessages = await getMessages();
   const [accountMessages, commonMessages, navMessages, ordersMessages, checkoutMessages] =
@@ -114,6 +118,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
           <AccountNav
             locale={locale}
             showPeople={showPeople}
+            showRewards={showRewards}
             labels={{
               ariaLabel: t("title"),
               overview: t("nav.overview"),

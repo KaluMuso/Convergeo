@@ -7,6 +7,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
+import {
+  buildAdminPauseBody,
+  isOpenServiceBookingsConflict,
+  resolveAdminOffersError,
+} from "../_lib/offer-pause";
 
 import {
   type AdminOffer,
@@ -29,6 +34,10 @@ type PendingAction = {
 };
 
 const NOTE_MAX = 500;
+
+function openServiceBookingCount(offer: AdminOffer): number {
+  return Math.max(0, offer.open_service_bookings ?? 0);
+}
 
 function formatWhen(value: string | null, locale: string): string | null {
   if (!value) {
@@ -189,6 +198,7 @@ export function OffersBoard({ locale }: OffersBoardProps) {
           {items.map((offer) => {
             const starts = formatWhen(offer.starts_at, locale);
             const ends = formatWhen(offer.ends_at, locale);
+            const openBookings = openServiceBookingCount(offer);
             return (
               <li
                 key={offer.id}
@@ -239,6 +249,15 @@ export function OffersBoard({ locale }: OffersBoardProps) {
                         {t("note", { note: offer.admin_note })}
                       </p>
                     ) : null}
+                    {offer.offer_type === "bundle" && openBookings > 0 ? (
+                      <p
+                        className="text-sm text-warning"
+                        role="status"
+                        data-testid="open-service-bookings"
+                      >
+                        {t("openServiceBookings", { count: openBookings })}
+                      </p>
+                    ) : null}
                   </div>
                   <button
                     type="button"
@@ -282,17 +301,30 @@ type PauseDialogProps = {
 export function PauseDialog({ offer, pause, onClose, onDone }: PauseDialogProps) {
   const t = useTranslations("admin.offers");
   const [note, setNote] = useState(pause ? "" : (offer.admin_note ?? ""));
+  const [force, setForce] = useState(false);
+  const [reason, setReason] = useState("");
+  const [showForcePath, setShowForcePath] = useState(
+    pause && offer.offer_type === "bundle" && openServiceBookingCount(offer) > 0,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
     setSubmitting(true);
     setError(null);
+    const built = buildAdminPauseBody(pause, note, force, reason);
+    if (!built.ok) {
+      setError(t(built.messageKey));
+      setSubmitting(false);
+      return;
+    }
     try {
-      const trimmed = note.trim().slice(0, NOTE_MAX);
-      onDone(await setOfferPaused(offer.id, pause, trimmed || null));
-    } catch {
-      setError(t("actions.failure"));
+      onDone(await setOfferPaused(offer.id, pause, built.body));
+    } catch (caught) {
+      if (pause && isOpenServiceBookingsConflict(caught)) {
+        setShowForcePath(true);
+      }
+      setError(resolveAdminOffersError(t, t.has.bind(t), caught, "actions.failure"));
     } finally {
       setSubmitting(false);
     }
@@ -326,6 +358,35 @@ export function PauseDialog({ offer, pause, onClose, onDone }: PauseDialogProps)
           />
         </label>
         <p className="mt-1 text-xs text-muted">{t("actions.audited")}</p>
+        {pause && showForcePath ? (
+          <div className="mt-3 space-y-2 rounded-md border border-warning/40 bg-warning/5 p-3">
+            <p className="text-sm text-text">{t("errors.openServiceBookings")}</p>
+            <label className="flex min-h-11 items-start gap-2 text-sm text-text">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={force}
+                onChange={(event) => setForce(event.target.checked)}
+                data-testid="offer-force-pause"
+              />
+              <span>{t("actions.forcePauseLabel")}</span>
+            </label>
+            {force ? (
+              <label className="block text-sm text-text">
+                {t("actions.forcePauseReasonLabel")}
+                <textarea
+                  className="mt-1 w-full rounded-md border border-border px-3 py-2 text-sm"
+                  rows={2}
+                  maxLength={NOTE_MAX}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder={t("actions.forcePauseReasonPlaceholder")}
+                  data-testid="offer-force-reason"
+                />
+              </label>
+            ) : null}
+          </div>
+        ) : null}
         {error ? (
           <p className="mt-2 text-sm text-danger" role="alert">
             {error}
@@ -347,7 +408,7 @@ export function PauseDialog({ offer, pause, onClose, onDone }: PauseDialogProps)
               pause ? "bg-danger text-on-danger" : "bg-primary text-[var(--primary-btn-fg)]"
             }`}
             onClick={() => void submit()}
-            disabled={submitting}
+            disabled={submitting || (pause && force && !reason.trim())}
           >
             {submitting
               ? t("actions.submitting")

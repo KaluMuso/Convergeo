@@ -284,6 +284,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /cart/tickets/{line_id}": CART_WRITE,
     "POST /checkout/session": PAYMENT_WRITE,
     "POST /checkout/steps/contact": CHECKOUT_STEP_WRITE,
+    "POST /checkout/steps/contact/phone-otp": SENSITIVE_WRITE,
     "POST /checkout/steps/fulfilment": CHECKOUT_STEP_WRITE,
     "POST /checkout/steps/payment": PAYMENT_WRITE,
     "POST /config/categories/reorder": ADMIN_WRITE,

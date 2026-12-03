@@ -9,12 +9,14 @@ from uuid import uuid4
 
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.identity import AuthLookupError
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
 from app.services.refunds.math import compute_lane1_refund
+from app.services.refunds.payout_port import CustomerRail
 
 logger = logging.getLogger(__name__)
 
@@ -427,23 +429,38 @@ def _assert_vendor_owns_return(
     return vendor, item, order
 
 
-def _load_customer_momo(service_client: ServiceRoleClient, customer_id: str) -> str:
-    response = (
-        service_client.client.table("profiles")
-        .select("phone")
-        .eq("id", customer_id)
-        .maybe_single()
-        .execute()
-    )
-    row = _single_row(response)
-    phone = row.get("phone") if row else None
-    if not isinstance(phone, str) or len(phone.strip()) < 8:
+def _load_customer_refund_destination(
+    service_client: ServiceRoleClient, *, order_id: str, customer_id: str
+) -> tuple[str, CustomerRail]:
+    """Where an automatic return refund may go: a number the customer proved they hold.
+
+    ``profiles.phone`` is customer-editable, so it is not trusted on its own. This uses
+    the same rule as event refunds: the Mobile Money number that paid, else the
+    SMS-confirmed phone that matches the profile. Otherwise the accept is refused
+    (before anything changes) so support can confirm a number.
+    """
+    from app.services.events.refund_jobs import load_customer_refund_destination
+
+    try:
+        destination = load_customer_refund_destination(
+            cast(Any, service_client), order_id=order_id, customer_id=customer_id
+        )
+    except AuthLookupError as exc:
         raise AppError(
-            code="validation_error",
-            message="Customer mobile-money number is required for refund",
+            code="refund.destination_check_unavailable",
+            message="Could not check the customer's refund number right now. Try again shortly.",
+            http_status=503,
+        ) from exc
+    if destination is None:
+        raise AppError(
+            code="refund.destination_unverified",
+            message=(
+                "No verified Mobile Money number for this customer. "
+                "Support must confirm one before the refund can be sent."
+            ),
             http_status=422,
         )
-    return phone.strip()
+    return destination
 
 
 def _charge_return_shipping_to_vendor(
@@ -501,6 +518,11 @@ def vendor_accept_lane1_return(
         surface="returns_lane1_accept",
     )
 
+    # Resolve the verified destination first: a refusal leaves the return `requested`.
+    customer_momo, customer_rail = _load_customer_refund_destination(
+        service_client, order_id=order_id, customer_id=customer_id
+    )
+
     _cas_update_return_status(
         service_client,
         return_id,
@@ -508,11 +530,11 @@ def vendor_accept_lane1_return(
         new_status="approved",
     )
 
-    customer_momo = _load_customer_momo(service_client, customer_id)
     refund_result = execute_refund(
         service_client=cast(Any, service_client),
         order_id=order_id,
         lane=1,
+        customer_rail=customer_rail,
         customer_momo=customer_momo,
         idempotency_key=f"return-{return_id}-refund",
         # Scope the refund to the returned item (+ full delivery, per the lane-1

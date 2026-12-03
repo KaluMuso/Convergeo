@@ -154,7 +154,11 @@
       "skippedLoggedIn": "Utilisation du numéro de téléphone de votre compte",
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
-      "saveFailed": "We couldn't continue. Check your network and try again."
+      "saveFailed": "We couldn't continue. Check your network and try again.",
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
+      "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
+      "saveContactPhone": "Enregistrer le numéro et continuer"
     },
     "fulfilment": {
       "title": "Livraison ou retrait ?",
@@ -264,6 +268,7 @@
         "editCart": "Modifier le panier"
       },
       "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
+      "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."

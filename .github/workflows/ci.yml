@@ -62,7 +62,7 @@ jobs:
       - name: Path flags (dorny)
         id: paths
         if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         with:
           filters: |
             api:
@@ -622,12 +622,30 @@ jobs:
       - name: Validate n8n workflows have no plaintext secrets
         run: bash scripts/ci/validate-n8n-no-plaintext-secrets.sh
 
+      - name: Self-test scan scope (PR range + master, not other branches)
+        run: bash scripts/ci/gitleaks-scan-scope-self-test.sh
+
       - name: Run gitleaks
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           umask 077
+          # Scan scope: everything reachable from the candidate commit (the PR's own
+          # commits plus the master history they sit on) AND from origin/master.
+          # Unrelated remote branches are NOT scanned, so a stale leaky branch can
+          # no longer turn every PR red. Detection rules/allowlists are unchanged.
+          git rev-parse --verify --quiet "${CANDIDATE_SHA}^{commit}" >/dev/null
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            git rev-parse --verify --quiet refs/remotes/origin/master >/dev/null
+            gitleaks_log_opts="${CANDIDATE_SHA} refs/remotes/origin/master"
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            # Nightly safety net (not a PR gate): scan every ref so a leak that
+            # only lives on a side branch is still surfaced within a day.
+            gitleaks_log_opts="--all"
+          else
+            gitleaks_log_opts="${CANDIDATE_SHA}"
+          fi
           raw_dir="$(mktemp -d "${RUNNER_TEMP}/gitleaks-raw.XXXXXX")"
           trap 'rm -rf -- "$raw_dir"' EXIT
           export GITLEAKS_RAW_REPORT="${raw_dir}/raw.json"
@@ -635,6 +653,7 @@ jobs:
           rm -f -- "$GITLEAKS_SAFE_REPORT"
           scanner_status=0
           gitleaks detect --source . --config .gitleaks.toml --verbose --redact=100 \
+            --log-opts "${gitleaks_log_opts}" \
             --report-format json --report-path "$GITLEAKS_RAW_REPORT" || scanner_status=$?
           export GITLEAKS_EXIT_STATUS="$scanner_status"
           python3 - <<'PYREPORT'
@@ -1157,7 +1176,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "214"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "217"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

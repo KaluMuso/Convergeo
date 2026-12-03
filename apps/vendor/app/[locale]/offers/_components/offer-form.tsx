@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ngweeToZmwInput } from "../../listings/[id]/edit/_lib/money";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../../listings/new/_lib/money";
 import { Button, FormField, Input, Select, Spinner } from "../../services/_lib/ui";
+import { resolveVendorOffersError } from "../_lib/offer-errors";
 import {
   createOffersClient,
   isoToLocalInput,
@@ -235,10 +235,7 @@ export function OfferForm({ locale, mode, initialOffer }: OfferFormProps) {
       }
       router.push(`/${locale}/offers`);
     } catch (caught) {
-      const messageKey = caught instanceof ApiError ? caught.details?.message_key : undefined;
-      const key =
-        typeof messageKey === "string" ? messageKey.replace(/^vendor\.offers\./, "") : null;
-      setError(key && t.has(key) ? t(key) : t("errors.saveFailed"));
+      setError(resolveVendorOffersError(t, t.has.bind(t), caught, "errors.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -256,6 +253,7 @@ export function OfferForm({ locale, mode, initialOffer }: OfferFormProps) {
   }
 
   const editing = mode === "edit";
+  const openBookings = Math.max(0, initialOffer?.open_service_bookings ?? 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -271,6 +269,12 @@ export function OfferForm({ locale, mode, initialOffer }: OfferFormProps) {
       {error ? (
         <p className="text-sm text-danger" role="alert">
           {error}
+        </p>
+      ) : null}
+
+      {editing && offerType === "bundle" && openBookings > 0 ? (
+        <p className="text-sm text-warning" role="status" data-testid="open-service-bookings">
+          {t("openServiceBookings", { count: openBookings })}
         </p>
       ) : null}
 

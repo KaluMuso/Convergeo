@@ -7,6 +7,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.checkout import _ensure_session_active, _extract_data, _fetch_checkout_group
+from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
 from fastapi import APIRouter, Depends
@@ -35,6 +36,8 @@ class PaymentOptionsResponse(BaseModel):
     total_ngwee: int
     cod_cap_ngwee: int
     cod_eligible: bool
+    # COD would be offered but the account has no verified phone (pilot unverified contact).
+    cod_requires_verified_phone: bool = False
     #: Coupon discount already taken off ``total_ngwee`` (items only, never delivery).
     discount_ngwee: int = 0
     coupon_code: str | None = None
@@ -255,6 +258,24 @@ def _session_has_tickets(service: ServiceRoleClient, session_id: str) -> bool:
     return isinstance(data, list) and len(data) > 0
 
 
+def has_verified_phone(service: ServiceRoleClient, user_id: str) -> bool:
+    """True when Supabase Auth has an SMS-confirmed phone for the user (fails closed)."""
+    return lookup_confirmed_phone(service, user_id=user_id) is not None
+
+
+def require_verified_phone_for_cod(
+    service: ServiceRoleClient, *, method: str, user_id: str
+) -> None:
+    """Cash on delivery needs a phone the customer proved they hold."""
+    if method == "cod" and not has_verified_phone(service, user_id):
+        raise AppError(
+            code="checkout.cod_requires_verified_phone",
+            message="Cash on delivery needs a verified phone number",
+            http_status=422,
+            details={"message_key": "checkout.payment.codNeedsVerifiedPhone", "field": "method"},
+        )
+
+
 def _reject_cod_for_tickets(method: str) -> None:
     if method == "cod":
         raise AppError(
@@ -280,12 +301,15 @@ async def get_payment_options(
     coupon_code = group.get("coupon_code") if discount > 0 else None
     # COD only within the cap (D9), never for event tickets, and never for a
     # discounted (coupon) or gift checkout: those are prepaid only.
-    cod_eligible = (
+    cod_otherwise_eligible = (
         total <= cod_cap
         and discount == 0
         and not _is_gift_checkout(service, session_id)
         and not _session_has_tickets(service, session_id)
     )
+    # Pilot: an unverified contact phone is fine for prepaid orders, never for COD.
+    phone_ok = has_verified_phone(service, current_user.id) if cod_otherwise_eligible else True
+    cod_eligible = cod_otherwise_eligible and phone_ok
 
     return PaymentOptionsResponse(
         session_id=session_id,
@@ -294,6 +318,7 @@ async def get_payment_options(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
         cod_eligible=cod_eligible,
+        cod_requires_verified_phone=cod_otherwise_eligible and not phone_ok,
         discount_ngwee=discount,
         coupon_code=coupon_code if isinstance(coupon_code, str) else None,
         available_methods=available_payment_methods(cod_eligible=cod_eligible),
@@ -312,6 +337,7 @@ async def validate_payment_method(
     cod_cap = _load_cod_cap_ngwee(service)
     if body.method == "cod":
         _reject_cod_for_coupon_or_gift(service, body.session_id, group)
+        require_verified_phone_for_cod(service, method=body.method, user_id=current_user.id)
 
     has_tickets = _session_has_tickets(service, body.session_id)
     if has_tickets:
