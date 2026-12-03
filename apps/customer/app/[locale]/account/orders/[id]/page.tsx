@@ -7,6 +7,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../../lib/page-title";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
+import { OrderYouSavedLine } from "../../../_components/order-you-saved-line";
 import { AccountListBoundary } from "../../_components/account-list-boundary";
 import { getAccountListSession } from "../../_components/account-list-server";
 import { BuyAgain } from "../_components/buy-again";
@@ -202,6 +203,14 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           {" · "}
           {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
         </p>
+        {(order.discount_ngwee ?? 0) > 0 ? (
+          <OrderYouSavedLine
+            text={t("detail.youSaved", {
+              amount: formatK(order.discount_ngwee ?? 0),
+            })}
+            testId="order-detail-you-saved"
+          />
+        ) : null}
       </header>
 
       {/* Main and side columns stack independently on desktop so a tall timeline

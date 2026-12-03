@@ -292,6 +292,7 @@
       "cancelledTitle": "Payment yafutwa",
       "codBody": "Sungeni {amount} mu cash ilyo order yenu yafika. Courier wesu akapoka payment pa delivery.",
       "codCta": "Loleni ifya order",
+      "youSaved": "⚠ You saved {amount}",
       "codTitle": "Order yaisa — lipileni pa delivery",
       "confirmingBody": "Twapoka signal ya payment no tulesuminisha order yenu. Ici teci final paid confirmation — loleni order status ku escrow updates.",
       "confirmingTitle": "Tulesuminisha payment yenu",
