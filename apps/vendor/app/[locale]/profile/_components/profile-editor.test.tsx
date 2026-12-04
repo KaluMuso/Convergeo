@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => ({
   session: null as { access_token: string } | null,
   sessionLoading: false,
   profileResponse: null as VendorProfile | Error | null,
+  profileDeferred: null as {
+    promise: Promise<VendorProfile>;
+    resolve: (value: VendorProfile) => void;
+    reject: (error: Error) => void;
+  } | null,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -55,6 +60,9 @@ vi.mock("./slug-field", () => ({ SlugField: () => null }));
 vi.mock("../_lib/profile-client", () => ({
   createProfileClient: () => ({
     getProfile: vi.fn(async () => {
+      if (mocks.profileDeferred) {
+        return mocks.profileDeferred.promise;
+      }
       if (mocks.profileResponse instanceof Error) {
         throw mocks.profileResponse;
       }
@@ -99,6 +107,7 @@ afterEach(() => {
   mocks.session = null;
   mocks.sessionLoading = false;
   mocks.profileResponse = null;
+  mocks.profileDeferred = null;
 });
 
 describe("ProfileEditor", () => {
@@ -110,6 +119,36 @@ describe("ProfileEditor", () => {
       expect(screen.queryByTestId("vendor-page-skeleton")).not.toBeInTheDocument();
     });
     expect(screen.getByTestId("vendor-error-state")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-sign-in")).toHaveAttribute("href", "/en/login");
+  });
+
+  it("stops showing skeleton when the session clears before profile load completes", async () => {
+    let resolve!: (value: VendorProfile) => void;
+    const pending = new Promise<VendorProfile>((r) => {
+      resolve = r;
+    });
+    mocks.profileDeferred = {
+      promise: pending,
+      resolve,
+      reject: vi.fn(),
+    };
+    mocks.session = { access_token: "token" };
+
+    const view = render(<ProfileEditor />);
+    expect(screen.getByTestId("vendor-page-skeleton")).toBeInTheDocument();
+
+    mocks.session = null;
+    view.rerender(<ProfileEditor />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("vendor-page-skeleton")).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId("profile-sign-in")).toBeInTheDocument();
+
+    resolve(PARTIAL_PROFILE);
+    await waitFor(() => {
+      expect(screen.queryByTestId("vendor-page-skeleton")).not.toBeInTheDocument();
+    });
   });
 
   it("shows no-shop empty state when the API returns forbidden (no vendor row)", async () => {
