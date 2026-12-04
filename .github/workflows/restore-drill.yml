@@ -53,7 +53,9 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update
           sudo apt-get install -y postgresql-client-16
-          pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_dump --version
 
       - name: Run self-contained restore drill
+        env:
+          PATH: /usr/lib/postgresql/16/bin:${{ env.PATH }}
         run: bash infra/scripts/restore-drill.sh

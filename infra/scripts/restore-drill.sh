@@ -10,6 +10,7 @@ PG_PORT="${PG_PORT:-55432}"
 PG_DATA_DIR=""
 PG_CTL_BIN=""
 PG_CONTAINER=""
+DRILL_DB_URL=""
 
 log() {
   printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2
@@ -127,8 +128,8 @@ start_postgres_docker() {
 
   local url="postgresql://postgres:drillpass@127.0.0.1:${PG_PORT}/vergeo5_drill"
   if wait_for_postgres "${url}"; then
+    DRILL_DB_URL="${url}"
     log "Using ephemeral Postgres via Docker on port ${PG_PORT}"
-    printf '%s' "${url}"
     return 0
   fi
 
@@ -171,9 +172,8 @@ CONF
   fi
 
   psql "${url}" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE vergeo5_drill;' >/dev/null
-  url="postgresql://postgres@127.0.0.1:${PG_PORT}/vergeo5_drill"
+  DRILL_DB_URL="postgresql://postgres@127.0.0.1:${PG_PORT}/vergeo5_drill"
   log "Using ephemeral local Postgres on port ${PG_PORT}"
-  printf '%s' "${url}"
 }
 
 start_postgres() {
@@ -198,8 +198,12 @@ main() {
   rm -rf "${DRILL_DIR}"
   mkdir -p "${DRILL_DIR}/backups"
 
-  local db_url
-  db_url="$(start_postgres)"
+  start_postgres
+  local db_url="${DRILL_DB_URL}"
+  if [[ -z "${db_url}" ]]; then
+    log "ERROR: drill database URL was not set"
+    exit 1
+  fi
   setup_docker_pg_client_shims
 
   log "Seeding drill marker row"
