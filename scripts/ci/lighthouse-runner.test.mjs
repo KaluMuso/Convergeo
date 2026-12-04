@@ -25,6 +25,12 @@ import {
 const config = JSON.parse(
   await readFile(new URL("../../lighthouserc.json", import.meta.url), "utf8"),
 );
+const puppeteerPackage = JSON.parse(
+  await readFile(
+    new URL(import.meta.resolve("puppeteer/package.json")),
+    "utf8",
+  ),
+);
 const makeReport = (url) => ({
   requestedUrl: url,
   finalUrl: url,
@@ -497,7 +503,7 @@ for (const scenario of [
         await readFile(join(output, "assertion-results.json")),
       );
       assert.equal(summary.exitCode, result.exitCode);
-      assert.equal(summary.puppeteerVersion, "25.17.0");
+      assert.equal(summary.puppeteerVersion, puppeteerPackage.version);
       assert.match(summary.nodeVersion, /^v\d+\./);
       if (["pass", "warn", "notice", "threshold"].includes(scenario)) {
         assert.deepEqual(summary.browserVersions, ["155.0.8059.39"]);

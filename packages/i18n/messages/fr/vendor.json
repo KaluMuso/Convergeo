@@ -313,7 +313,7 @@
       "heading": "Votre vérification d'identité",
       "pending": {
         "title": "Nous vérifions",
-        "body": "Nous vérifions vos photos. Nous vous écrirons sur WhatsApp une fois fini.",
+        "body": "Nous vérifions vos photos. Nous vous préviendrons par e-mail et dans l'application lorsque ce sera terminé.",
         "cta": "Retour à l'accueil"
       },
       "approved": {
@@ -1074,6 +1074,7 @@
     "actions": {
       "save": "Enregistrer le profil",
       "saving": "Enregistrement…",
+      "signIn": "Se connecter",
       "viewStorefront": "View public storefront",
       "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
     },

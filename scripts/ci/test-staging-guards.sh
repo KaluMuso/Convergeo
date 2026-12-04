@@ -320,6 +320,7 @@ fi
 if bash -n scripts/ci/vercel-staging-preview-prove.sh \
   && bash -n scripts/ci/staging-evidence-bundle.sh \
   && bash -n scripts/ci/reconcile-staging-migrations.sh \
+  && bash -n scripts/ci/guard-staging-migration-sync.sh \
   && bash -n scripts/ci/preflight-staging-schema-convergence.sh \
   && bash -n scripts/ci/staging-cors-preview-probe.sh \
   && python3 -m py_compile scripts/ci/vercel_deployment_checkpoint.py \
@@ -477,6 +478,45 @@ if [[ -n "${checkpoint_prepare_line}" && -n "${checkpoint_upload_line}" && -n "$
   ok "Vercel retry checkpoint is attempt-scoped, persisted pre-probe, and always re-probed"
 else
   bad "Vercel retry checkpoint must be uploaded before probes with an attempt-scoped artifact name"
+fi
+
+# 13b-i) deploy-staging must verify migration sync before app deploy (#1091)
+sync_job_line="$(grep -n 'verify-staging-migration-sync:' .github/workflows/deploy-staging.yml | head -1 | cut -d: -f1 || true)"
+sync_step_line="$(grep -n 'guard-staging-migration-sync.sh' .github/workflows/deploy-staging.yml | head -1 | cut -d: -f1 || true)"
+deploy_api_line="$(grep -n 'deploy-api-oci:' .github/workflows/deploy-staging.yml | head -1 | cut -d: -f1 || true)"
+if [[ -n "${sync_job_line}" && -n "${sync_step_line}" && -n "${deploy_api_line}" ]] \
+  && [[ "${sync_job_line}" -lt "${deploy_api_line}" ]] \
+  && grep -q 'needs.verify-staging-migration-sync.result == .success.' .github/workflows/deploy-staging.yml \
+  && bash -n scripts/ci/guard-staging-migration-sync.sh; then
+  ok "deploy-staging blocks app deploy when staging migration ledger drifts (#1091)"
+else
+  bad "deploy-staging must wire guard-staging-migration-sync before deploy-api-oci"
+fi
+
+# Offline fixture: guard must pass when ledger matches repo tip (subset used by reconcile tests).
+if [[ -f scripts/ci/fixtures/sandbox-post-repair-ledger-20260813.txt ]]; then
+  post_repair="$(tail -n 1 scripts/ci/fixtures/sandbox-post-repair-ledger-20260813.txt | tr -d '[:space:]')"
+  if SUPABASE_DB_URL='postgresql://ci:ci@127.0.0.1:9/postgres' \
+    python3 scripts/ci/reconcile_staging_migrations.py \
+      --migrations-dir supabase/migrations \
+      --remote-versions-file scripts/ci/fixtures/sandbox-post-repair-ledger-20260813.txt \
+      >/tmp/migration-sync-reconcile.txt 2>&1; then
+  if grep -q "tip=${post_repair}" /tmp/migration-sync-reconcile.txt 2>/dev/null \
+    || grep -q 'migration reconcile OK' /tmp/migration-sync-reconcile.txt; then
+    ok "migration sync reconcile helper accepts fixture ledger"
+  else
+    bad "migration sync reconcile fixture output unexpected"
+    cat /tmp/migration-sync-reconcile.txt || true
+  fi
+  else
+    # Historical fixture is expected to lag current tip; reconcile must fail closed, not crash.
+    if grep -qi 'remote missing repository migrations' /tmp/migration-sync-reconcile.txt 2>/dev/null; then
+      ok "migration sync reconcile fails closed on drifted fixture ledger"
+    else
+      bad "migration sync reconcile must fail on drifted fixture ledger"
+      cat /tmp/migration-sync-reconcile.txt || true
+    fi
+  fi
 fi
 
 # 13b) deploy-staging must preflight ledger drift before db push

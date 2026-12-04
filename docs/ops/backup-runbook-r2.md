@@ -22,6 +22,35 @@ so this independent copy is the only production backup.
 | Weekly checksum check (no decryption) | Sunday, by the operator or a staging job: download the newest daily object, run `sha256sum -c`, confirm the recipient with `gpg --list-packets` | none |
 | Monthly timed restore onto staging | first Saturday, supervised, with the offline key | log entry in `docs/ops/drill-log.md` |
 | Freshness watchdog (n8n, email) | hourly; alerts when the newest `db/daily/` object is 14 hours old or more | n/a |
+| n8n state backup | 03:15 daily (Africa/Lusaka) | `n8n/daily/` |
+
+## n8n automation database (#1154)
+
+n8n keeps workflow definitions, credentials (encrypted with `N8N_ENCRYPTION_KEY`), and execution
+history in `/home/node/.n8n/database.sqlite`. That state is independent of the Supabase logical
+backups above and must be backed up separately.
+
+| Field | Value |
+| ----- | ----- |
+| Script | `infra/scripts/n8n-backup-r2.sh` (install on host as `/usr/local/bin/vergeo5-n8n-backup`) |
+| Schedule | `infra/cron/vergeo5-backup.cron` — daily 03:15 Africa/Lusaka |
+| Artifacts | Encrypted sqlite dump + encrypted workflow JSON export (tar.gz) |
+| R2 prefix | `n8n/daily/` (manual copies under `n8n/manual/`) |
+| Encryption | Same founder GPG public key + `/root/vergeo5-backup.env` R2 credentials as `db-backup-r2.sh` |
+
+Operator install (host, not CI):
+
+```bash
+sudo install -m 0750 infra/scripts/n8n-backup-r2.sh /usr/local/bin/vergeo5-n8n-backup
+sudo install -m 0644 infra/cron/vergeo5-backup.cron /etc/cron.d/vergeo5-backup
+# Reuse existing BACKUP_GPG_FPR, BACKUP_ENV_FILE, BACKUP_PUBLIC_KEY from the DB backup install.
+sudo /usr/local/bin/vergeo5-n8n-backup manual
+```
+
+Restore is founder-operated: decrypt the sqlite backup, stop n8n, replace
+`/home/node/.n8n/database.sqlite`, restart, then optionally import workflow JSON via
+`n8n import:workflow`. Never restore n8n sqlite onto production while workflows are active
+without a maintenance window.
 
 ## Retention and expiry (approved by the founder, every rule is at least 30 days)
 
@@ -33,6 +62,8 @@ The bucket lock keeps every object for 30 days, so lifecycle rules must never ex
 | `db/weekly/` | 120 days | about 17 weekly copies for slow-discovered damage |
 | `db/manual/` | 60 days | ad-hoc dumps before risky changes |
 | `db/drill/` | 90 days | drill history |
+| `n8n/daily/` | 35 days | same cushion as `db/daily/` |
+| `n8n/manual/` | 60 days | ad-hoc n8n exports before risky workflow edits |
 
 Cost: each encrypted dump is about 1.3 MB today. Roughly 70 daily plus 17 weekly plus a few manual
 copies is under 300 MB, inside the R2 free tier (10 GB). Expected cost is $0 per month; recheck if the
@@ -76,3 +107,4 @@ Launch gate G7 passes only after one timed restore of a real R2 object is logged
 - A second watchdog check on `db/drill/` that alerts if no passing drill marker exists for 9 days (only once drills write markers).
 - A small script for the weekly checksum check, so the operator does not run it by hand.
 - Remove the OCI path (`db-dump.sh`, `infra/n8n/backup.json`, validators and tests) once nothing depends on it.
+- n8n R2 freshness watchdog (mirror `db/daily/` 14h alert for `n8n/daily/`).
