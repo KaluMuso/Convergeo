@@ -10,8 +10,14 @@ from uuid import uuid4
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.identity import AuthLookupError
-from app.services.ledger.engine import post_transaction
-from app.services.ledger.templates import LedgerTemplate
+from app.services.ledger.engine import (
+    LedgerAccountNotFoundError,
+    LedgerError,
+    ensure_vendor_ledger_accounts,
+    post_transaction,
+    resolve_posting_account_ids,
+)
+from app.services.ledger.templates import TEMPLATE_REGISTRY, LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
@@ -463,6 +469,40 @@ def _load_customer_refund_destination(
     return destination
 
 
+def _prepare_lane1_accept_ledger(*, vendor_id: str, return_shipping_ngwee: int) -> None:
+    """Provision vendor ledger rows and validate return-shipping clawback before money writes."""
+    try:
+        ensure_vendor_ledger_accounts(vendor_id)
+    except LedgerError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not prepare vendor ledger accounts for this return",
+            http_status=503,
+        ) from exc
+
+    if return_shipping_ngwee <= 0:
+        return
+
+    try:
+        clawback_template = TEMPLATE_REGISTRY[LedgerTemplate.CLAWBACK](
+            clawback_ngwee=return_shipping_ngwee,
+            vendor_id=vendor_id,
+        )
+        resolve_posting_account_ids(clawback_template.legs)
+    except LedgerAccountNotFoundError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Vendor ledger is not ready for return shipping recovery",
+            http_status=422,
+        ) from exc
+    except LedgerError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not validate return shipping ledger accounts",
+            http_status=503,
+        ) from exc
+
+
 def _charge_return_shipping_to_vendor(
     *,
     return_id: str,
@@ -523,6 +563,12 @@ def vendor_accept_lane1_return(
         service_client, order_id=order_id, customer_id=customer_id
     )
 
+    return_shipping_ngwee = _load_return_shipping_ngwee(service_client, order=order)
+    _prepare_lane1_accept_ledger(
+        vendor_id=vendor_id,
+        return_shipping_ngwee=return_shipping_ngwee,
+    )
+
     _cas_update_return_status(
         service_client,
         return_id,
@@ -551,7 +597,6 @@ def vendor_accept_lane1_return(
         ),
     )
 
-    return_shipping_ngwee = _load_return_shipping_ngwee(service_client, order=order)
     shipping_txn_id = _charge_return_shipping_to_vendor(
         return_id=return_id,
         order_id=order_id,

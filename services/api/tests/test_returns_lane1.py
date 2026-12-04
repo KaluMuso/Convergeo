@@ -37,6 +37,15 @@ EVIDENCE_PATH = f"orders/{CUSTOMER_A_ID}/{ORDER_A_ID}/evidence-1.jpg"
 
 
 @pytest.fixture(autouse=True)
+def _lane1_ledger_prereqs_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept-path unit tests avoid Postgres; ledger preflight is covered separately."""
+    monkeypatch.setattr(
+        "app.services.returns.lane1._prepare_lane1_accept_ledger",
+        lambda **_kwargs: None,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """These refund-path tests exercise behaviour with payouts ON (unchanged).
 
@@ -410,6 +419,31 @@ def test_vendor_accept_refunds_the_verified_destination_and_its_rail(
     kwargs = mock_execute_refund.call_args.kwargs
     assert kwargs["customer_momo"] == "+260971234567"
     assert kwargs["customer_rail"] == "airtel"
+
+
+@patch("app.services.returns.lane1.execute_refund")
+@patch("app.services.returns.lane1._prepare_lane1_accept_ledger")
+def test_vendor_accept_refuses_when_ledger_not_ready_and_writes_no_refund(
+    mock_prepare_ledger: MagicMock,
+    mock_execute_refund: MagicMock,
+) -> None:
+    mock_prepare_ledger.side_effect = AppError(
+        code="ledger_account_unavailable",
+        message="Vendor ledger is not ready for return shipping recovery",
+        http_status=422,
+    )
+    fake = FakeSupabaseClient()
+    _requested_return(fake)
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.code == "ledger_account_unavailable"
+    assert caught.value.http_status == 422
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
 
 
 @pytest.mark.parametrize(
