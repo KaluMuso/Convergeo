@@ -29,6 +29,7 @@ const paymentLabels = {
   countryCode: checkoutMessages.checkout.payment.countryCode,
   nationalNumber: checkoutMessages.checkout.payment.nationalNumber,
   cardExplainer: checkoutMessages.checkout.payment.cardExplainer,
+  escrowExplainer: checkoutMessages.checkout.payment.escrowExplainer,
   codIneligible: (cap: string) =>
     checkoutMessages.checkout.payment.codIneligible.replace("{cap}", cap),
   codUnavailableTitle: checkoutMessages.checkout.payment.codUnavailableTitle,
@@ -195,6 +196,9 @@ describe("StepPayment", () => {
     expect(
       screen.getByText(checkoutMessages.checkout.payment.cardHelp),
     ).toBeInTheDocument();
+    expect(
+      screen.getByTestId("checkout-payment-escrow-explainer"),
+    ).toHaveTextContent(/licensed payment provider, Lenco/i);
   });
 });
 
