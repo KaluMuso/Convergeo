@@ -32,8 +32,8 @@ vi.mock("next-intl/server", () => ({
   getMessages: async () => ({}),
   setRequestLocale: () => {},
 }));
-vi.mock("./_components/step-fulfilment", () => ({
-  CheckoutShell: () => null,
+vi.mock("./_components/checkout-shell-lazy", () => ({
+  CheckoutShellLazy: () => null,
 }));
 vi.mock("./_components/existing-checkout-status-lazy", () => ({
   ExistingCheckoutStatus: () => null,
@@ -57,8 +57,7 @@ describe("checkout route", () => {
       searchParams: Promise.resolve({}),
     });
     expect(
-      (ticket as React.ReactElement<{ children: React.ReactElement }>).props
-        .children.type,
+      (ticket as React.ReactElement<{ children: React.ReactElement }>).props.children.type,
     ).toHaveProperty("name", "LazyTicketCheckout");
     expect(
       (
@@ -71,9 +70,8 @@ describe("checkout route", () => {
       ).props.children.props,
     ).toMatchObject({ loginLabel: "Sign in", payLabel: "Get tickets" });
     expect(
-      (product as React.ReactElement<{ children: React.ReactElement }>).props
-        .children.type,
-    ).toHaveProperty("name", "CheckoutShell");
+      (product as React.ReactElement<{ children: React.ReactElement }>).props.children.type,
+    ).toHaveProperty("name", "CheckoutShellLazy");
   });
 
   it.each([

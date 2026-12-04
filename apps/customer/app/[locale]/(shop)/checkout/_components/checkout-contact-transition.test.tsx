@@ -169,8 +169,18 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+async function editablePhoneField() {
+  await waitFor(() => {
+    const fields = screen.getAllByRole("textbox", { name: m.contact.nationalNumber });
+    expect(fields.some((field) => !field.hasAttribute("readonly"))).toBe(true);
+  });
+  return screen
+    .getAllByRole("textbox", { name: m.contact.nationalNumber })
+    .find((field) => !field.hasAttribute("readonly"))!;
+}
+
 async function fillContactAndOtp(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText(m.contact.nationalNumber), "971234567");
+  await user.type(await editablePhoneField(), "971234567");
   await user.click(screen.getByRole("button", { name: m.contact.sendOtp }));
   await user.click(screen.getByLabelText("Digit 1 of 6"));
   await user.keyboard("123456");
