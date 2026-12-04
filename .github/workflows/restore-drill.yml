@@ -13,6 +13,14 @@ on:
   schedule:
     - cron: "30 3 * * *" # 03:30 UTC nightly
   workflow_dispatch: {}
+  # Optional verification on backup/drill script changes — still not a required PR gate.
+  pull_request:
+    paths:
+      - ".github/workflows/restore-drill.yml"
+      - "infra/scripts/restore-drill.sh"
+      - "infra/scripts/db-dump.sh"
+      - "infra/scripts/db-restore*.sh"
+      - "infra/scripts/db-restore-apply.sh"
 
 permissions:
   contents: read
@@ -30,8 +38,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install PostgreSQL client (dump/restore tooling)
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      # Pin client major to the drill server (restore-drill.sh PG_IMAGE default postgres:16).
+      # ubuntu-latest postgresql-client meta-package may be PG17+, which emits SET transaction_timeout
+      # that PG16 does not recognize (restore aborts with ON_ERROR_STOP).
+      - name: Install PostgreSQL 16 client (match drill server)
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          /usr/lib/postgresql/16/bin/pg_dump --version
 
       - name: Run self-contained restore drill
-        run: bash infra/scripts/restore-drill.sh
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:${PATH}"
+          bash infra/scripts/restore-drill.sh
