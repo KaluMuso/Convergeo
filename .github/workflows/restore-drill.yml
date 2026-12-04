@@ -56,6 +56,6 @@ jobs:
           /usr/lib/postgresql/16/bin/pg_dump --version
 
       - name: Run self-contained restore drill
-        env:
-          PATH: /usr/lib/postgresql/16/bin:${{ env.PATH }}
-        run: bash infra/scripts/restore-drill.sh
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:${PATH}"
+          bash infra/scripts/restore-drill.sh
