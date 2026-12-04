@@ -13,6 +13,14 @@ on:
   schedule:
     - cron: "30 3 * * *" # 03:30 UTC nightly
   workflow_dispatch: {}
+  # Optional verification on backup/drill script changes — still not a required PR gate.
+  pull_request:
+    paths:
+      - ".github/workflows/restore-drill.yml"
+      - "infra/scripts/restore-drill.sh"
+      - "infra/scripts/db-dump.sh"
+      - "infra/scripts/db-restore*.sh"
+      - "infra/scripts/db-restore-apply.sh"
 
 permissions:
   contents: read
