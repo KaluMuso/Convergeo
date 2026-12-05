@@ -590,6 +590,9 @@ async def retry_payout_row(
     return "manual"
 
 
+_RETRY_MAX_PAGES = 10
+
+
 async def retry_pending_payouts(
     service_client: ServiceRoleClient,
     *,
@@ -602,26 +605,41 @@ async def retry_pending_payouts(
     from app.services.payouts.gate import assert_payouts_execution_allowed
 
     assert_payouts_execution_allowed()
-    response = (
-        service_client.client.table("payouts")
-        .select("id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot")
-        .in_("status", ["pending", "processing"])
-        .order("created_at")
-        .limit(limit)
-        .execute()
+    # Page past held / deferred rows: they stay pending|processing for ops, so the
+    # oldest ``limit`` rows alone could be all parked and starve every newer payout
+    # and customer refund payout (qa-1 #1226). Bounded so a flood of parked rows
+    # cannot turn one sweep into an unbounded scan.
+    rows: list[dict[str, Any]] = []
+    scanned = 0
+    skipped_parked = 0
+    for page in range(_RETRY_MAX_PAGES):
+        start = page * limit
+        response = (
+            service_client.client.table("payouts")
+            .select("id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot")
+            .in_("status", ["pending", "processing"])
+            .order("created_at")
+            .range(start, start + limit - 1)
+            .execute()
+        )
+        batch = _rows(response)
+        scanned += len(batch)
+        for row in batch:
+            snapshot = row.get("resolve_snapshot")
+            if isinstance(snapshot, dict) and (
+                snapshot.get("held") is True or snapshot.get("deferred") is True
+            ):
+                skipped_parked += 1
+                continue
+            rows.append(row)
+        if len(rows) >= limit or len(batch) < limit:
+            break
+    rows = rows[:limit]
+    stats = RetryStats(
+        scanned=scanned, completed=0, retried=0, dead_lettered=0, skipped=skipped_parked
     )
-    rows = _rows(response)
-    stats = RetryStats(scanned=len(rows), completed=0, retried=0, dead_lettered=0, skipped=0)
 
     for row in rows:
-        snapshot = row.get("resolve_snapshot")
-        if isinstance(snapshot, dict) and snapshot.get("held") is True:
-            stats.skipped += 1
-            continue
-        if isinstance(snapshot, dict) and snapshot.get("deferred") is True:
-            stats.skipped += 1
-            continue
-
         try:
             outcome = await retry_payout_row(
                 service_client,
