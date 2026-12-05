@@ -129,5 +129,7 @@ def test_bare_refunds_execute_is_not_mounted(app: Any) -> None:
     """Only /admin/refunds/execute (require_admin_scope -> finance.operate) may exist."""
     paths = {getattr(r, "path", None) for r in _iter_routes(app)}
     assert "/refunds/execute" not in paths
+    # The gated admin route is still mounted (reviewer nit on #1197).
+    assert "/admin/refunds/execute" in paths
     client = TestClient(app, raise_server_exceptions=False)
     assert client.post("/refunds/execute", json={}).status_code == 404
