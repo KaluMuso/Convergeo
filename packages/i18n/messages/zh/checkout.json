@@ -155,7 +155,10 @@
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number."
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "请添加电话号码，以便卖家或骑手就取货或送货联系您。",
+      "contactOnlyNote": "我们仅使用此号码就本订单与您联系。退款将退回到您付款时使用的 Mobile Money 号码。",
+      "saveContactPhone": "保存号码并继续"
     },
     "fulfilment": {
       "title": "送货还是自取？",
@@ -249,7 +252,8 @@
       "railRejected": "暂不支持这个移动钱包网络。请换一个。",
       "error": "无法保存付款方式。请重试。",
       "paymentsDisabled": "网上付款暂时不能用。请选择货到付款，或稍后再试。",
-      "momoHelp": "手机会弹出消息，输入 PIN 付款。在您收到订单前，我们替您保管这笔钱。",
+      "escrowExplainer": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
+      "momoHelp": "手机会弹出消息，输入 PIN 付款。",
       "cardHelp": "在 Lenco 的安全页面用卡付款。我们看不到您的卡号。",
       "codHelp": "订单送到时把现金交给骑手。",
       "codUnavailableTitle": "不能货到付款",
@@ -265,6 +269,7 @@
         "editCart": "编辑购物车"
       },
       "codNotForTickets": "订单包含活动门票时，不支持货到付款。",
+      "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
@@ -332,6 +337,7 @@
       "codTitle": "已下单 — 货到付款",
       "codBody": "请准备好 {amount} 现金，订单送到时交给骑手。",
       "codCta": "查看我的订单",
+      "youSaved": "您节省了 {amount}",
       "cancelledTitle": "付款已取消",
       "cancelledBody": "您在手机上拒绝了付款。请返回重试，或换一种付款方式。",
       "cancelledCta": "返回付款",

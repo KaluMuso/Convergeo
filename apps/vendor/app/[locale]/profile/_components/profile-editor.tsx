@@ -3,18 +3,19 @@
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError } from "@vergeo/config";
 import { notify } from "@vergeo/ui/src/toast";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getVendorStorefrontUrl } from "../../../../lib/customer-app";
-import { VendorErrorState } from "../../_components/async-state";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
 import { buildLocationPayload } from "../../_components/location-picker/build-location-payload";
 import { LocationPicker } from "../../_components/location-picker/location-picker";
 import { VendorPageSkeleton } from "../../_components/page-skeleton";
 import { VendorFormLayout } from "../../_components/vendor-page";
 import { shouldShowPreferredBadge } from "../../_lib/kyc-integrity";
-import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
+import { vendorErrorMessageKey, vendorProfileLoadOutcome } from "../../_lib/vendor-errors";
 import { Button, FormField, Input, Switch, Textarea } from "../../listings/new/_lib/ui";
 import { createProfileClient } from "../_lib/profile-client";
 
@@ -59,10 +60,11 @@ export function ProfileEditor() {
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [landmark, setLandmark] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
+  const [loadOutcome, setLoadOutcome] = useState<"no_shop" | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -74,45 +76,66 @@ export function ProfileEditor() {
   const getToken = useCallback(() => tokenRef.current, []);
   const profileClient = useMemo(() => createProfileClient(getToken), [getToken]);
 
-  const loadProfile = useCallback(async () => {
-    if (!hasSession) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadErrorKey(null);
-    try {
-      const loaded = await profileClient.getProfile();
-      setProfile(loaded);
-      setDisplayName(loaded.display_name);
-      setDescription(loaded.description ?? "");
-      setWhatsapp(loaded.whatsapp_msisdn ?? "");
-      setSlug(loaded.slug);
-      setLogoUrl(loaded.logo_url);
-      setCoverUrl(loaded.cover_url);
-      setBrandTheme(loaded.brand_theme ?? { primary: null, accent: null });
-      setHours(Object.keys(loaded.hours).length > 0 ? loaded.hours : DEFAULT_HOURS);
-      setLat(loaded.lat?.toString() ?? "");
-      setLng(loaded.lng?.toString() ?? "");
-      setLandmark(loaded.landmark ?? "");
-    } catch (caught) {
-      setProfile(null);
-      setLoadErrorKey(vendorErrorMessageKey(caught, "profile"));
-    } finally {
-      setLoading(false);
-    }
-  }, [profileClient, hasSession]);
-
   useEffect(() => {
     if (sessionLoading) {
       return;
     }
     if (!hasSession) {
-      setLoading(false);
+      setFetching(false);
       return;
     }
-    void loadProfile();
-  }, [loadProfile, reloadKey, hasSession, sessionLoading]);
+
+    let cancelled = false;
+    setFetching(true);
+    setLoadErrorKey(null);
+    setLoadOutcome(null);
+
+    void profileClient
+      .getProfile()
+      .then((loaded) => {
+        if (cancelled) {
+          return;
+        }
+        setProfile(loaded);
+        setDisplayName(loaded.display_name);
+        setDescription(loaded.description ?? "");
+        setWhatsapp(loaded.whatsapp_msisdn ?? "");
+        setSlug(loaded.slug);
+        setLogoUrl(loaded.logo_url);
+        setCoverUrl(loaded.cover_url);
+        setBrandTheme(loaded.brand_theme ?? { primary: null, accent: null });
+        setHours(Object.keys(loaded.hours).length > 0 ? loaded.hours : DEFAULT_HOURS);
+        setLat(loaded.lat?.toString() ?? "");
+        setLng(loaded.lng?.toString() ?? "");
+        setLandmark(loaded.landmark ?? "");
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setProfile(null);
+        const outcome = vendorProfileLoadOutcome(caught);
+        if (outcome === "no_shop") {
+          setLoadOutcome("no_shop");
+          setLoadErrorKey(null);
+        } else if (outcome === "auth") {
+          setLoadOutcome(null);
+          setLoadErrorKey("profile.errors.authRequired");
+        } else {
+          setLoadOutcome(null);
+          setLoadErrorKey(vendorErrorMessageKey(caught, "profile"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setFetching(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profileClient, reloadKey, hasSession, sessionLoading]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -166,15 +189,43 @@ export function ProfileEditor() {
     }
   };
 
-  if (sessionLoading || loading) {
+  if (sessionLoading || fetching) {
     return <VendorPageSkeleton rows={4} label={t("profile.loading")} />;
   }
 
-  if (!session) {
+  if (!hasSession) {
     return (
       <VendorErrorState
         title={t("profile.errors.authRequired")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="profile-sign-in"
+          >
+            {t("profile.actions.signIn")}
+          </Link>
+        }
         retryLabel={tCommon("common.retry")}
+      />
+    );
+  }
+
+  if (loadOutcome === "no_shop") {
+    return (
+      <VendorEmptyState
+        illustration="welcome-shop"
+        title={t("profile.empty.noShop.title")}
+        body={t("profile.empty.noShop.body")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/onboarding/status`}
+          >
+            {t("profile.empty.noShop.cta")}
+          </Link>
+        }
+        data-testid="profile-no-shop"
       />
     );
   }
@@ -186,6 +237,7 @@ export function ProfileEditor() {
         body={t("profile.errors.retryHint")}
         retryLabel={tCommon("common.retry")}
         onRetry={() => setReloadKey((value) => value + 1)}
+        data-testid="profile-load-error"
       />
     );
   }
@@ -201,9 +253,18 @@ export function ProfileEditor() {
   // Preferred badge only from API boolean — never invent from kyc_tier (VEND-01).
   const showPreferred = shouldShowPreferredBadge(profile.preferred_badge);
   const storefrontUrl = getVendorStorefrontUrl(locale, profile.slug);
+  const isPartialShop = profile.completeness_score < 100;
 
   return (
     <div className="space-y-4">
+      {isPartialShop ? (
+        <VendorEmptyState
+          illustration="no-products"
+          title={t("profile.empty.partial.title")}
+          body={t("profile.empty.partial.body")}
+          data-testid="profile-partial-shop"
+        />
+      ) : null}
       <header className="space-y-1">
         <h1 className="font-display text-xl font-semibold text-text">{t("profile.title")}</h1>
         <p className="text-sm text-text-2">{t("profile.intro")}</p>

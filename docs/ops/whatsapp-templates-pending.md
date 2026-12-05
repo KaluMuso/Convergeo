@@ -15,9 +15,9 @@ Registry source: `services/api/app/services/notifications/templates/whatsapp.py`
 
 **Body (en):**
 
-> Your Convergeo order {{1}} was cancelled. {{2}} Reply STOP to opt out.
+> Your Vergeo5 order {{1}} was cancelled. {{2}} Reply STOP to opt out.
 
-**Sample values:** ord-abc123 · If you already paid, Convergeo will handle your refund and keep you updated.
+**Sample values:** ord-abc123 · If you already paid, Vergeo5 will handle your refund and keep you updated.
 
 ## 2. `payment_failed` (Utility, Customer-facing)
 
@@ -37,7 +37,7 @@ Registry source: `services/api/app/services/notifications/templates/whatsapp.py`
 
 **Body (en):**
 
-> Your Convergeo order {{1}} is complete. Thank you for shopping with us! See it here: {{2}} Reply STOP to opt out.
+> Your Vergeo5 order {{1}} is complete. Thank you for shopping with us! See it here: {{2}} Reply STOP to opt out.
 
 **Sample values:** ord-abc123 · https://vergeo5.com/en/orders/ord-abc123
 
@@ -103,13 +103,13 @@ but that are not yet approved in WhatsApp Manager. Until approval a send fails a
 falls back (SMS → email); the in-app notification is written regardless. Submit each one, then
 move it into `whatsapp-templates.md`. Other branches append to this file — keep one section per template.
 
-## `points_earned` (Marketing — Convergeo Points, flag `loyalty_points`)
+## `points_earned` (Marketing — Vergeo5 Points, flag `loyalty_points`)
 
 - Category: Marketing (quiet hours + consent apply; opt-out honoured).
 - Languages: `en`, `bem_ZM`, `nya_ZM` (bem/nya pending native review).
 - Body:
 
-  > Thanks for shopping with Convergeo! You earned {{1}} points. You now have {{2}}. At {{3}} points you unlock a reward coupon. Points have no cash value.
+  > Thanks for shopping with Vergeo5! You earned {{1}} points. You now have {{2}}. At {{3}} points you unlock a reward coupon. Points have no cash value.
 
 - Variables: `{{1}}` points earned (integer), `{{2}}` balance (integer), `{{3}}` next coupon threshold (integer).
 - Sample: `120`, `460`, `500`.

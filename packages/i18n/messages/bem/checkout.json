@@ -176,7 +176,10 @@
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number."
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
+      "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
+      "saveContactPhone": "Save number and continue"
     },
     "fulfilment": {
       "title": "Mufwaya ukufika shani?",
@@ -255,7 +258,8 @@
       "payerLabel": "Nambala ya payer",
       "payerPlaceholder": "97X XXX XXX",
       "paymentsDisabled": "Payment ya online teyaisa nomba. Longeni Cash on Delivery ilyo yaisa, nangu wesheni limbi.",
-      "momoHelp": "Suminisheni USSD prompt pa phone yenu. Indalama yikwata bwino na Vergeo5 mpaka delivery.",
+      "escrowExplainer": "Payment yenu yikwata na Vergeo5 ukuyita mu Lenco, licensed payment provider yaisu. Vendor atapokele indalama mpaka order yenu yafika no mwalisuminisha, nangu ilyo inshita ya dispute yapwa.",
+      "momoHelp": "Suminisheni USSD prompt pa phone yenu.",
       "cardHelp": "Lipileni pa page ya Lenco iyasungwa. Vergeo5 taibona ifya card yenu.",
       "codHelp": "Lipileni cash ku courier ilyo order yafika ku ama-order ayasuminishwa.",
       "codUnavailableTitle": "Cash on delivery teyaisa",
@@ -278,6 +282,7 @@
         "editCart": "Lungikeni cart"
       },
       "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets.",
+      "codNeedsVerifiedPhone": "Cash on delivery ifwaya inambala ya foni iyakumanishiwa. Lipileni na Mobile Money nangu card, nangu mwisenda ku shopu.",
       "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
@@ -288,6 +293,7 @@
       "cancelledTitle": "Payment yafutwa",
       "codBody": "Sungeni {amount} mu cash ilyo order yenu yafika. Courier wesu akapoka payment pa delivery.",
       "codCta": "Loleni ifya order",
+      "youSaved": "⚠ You saved {amount}",
       "codTitle": "Order yaisa — lipileni pa delivery",
       "confirmingBody": "Twapoka signal ya payment no tulesuminisha order yenu. Ici teci final paid confirmation — loleni order status ku escrow updates.",
       "confirmingTitle": "Tulesuminisha payment yenu",

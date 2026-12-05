@@ -155,7 +155,10 @@
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number."
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
+      "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
+      "saveContactPhone": "Enregistrer le numéro et continuer"
     },
     "fulfilment": {
       "title": "Livraison ou retrait ?",
@@ -249,7 +252,8 @@
       "railRejected": "Nous n'acceptons pas ce réseau mobile money. Choisissez-en un autre.",
       "error": "Impossible d'enregistrer votre mode de paiement. Réessayez.",
       "paymentsDisabled": "Le paiement en ligne ne fonctionne pas pour le moment. Choisissez Payer à l'arrivée ou réessayez plus tard.",
-      "momoHelp": "Un message s'affiche sur votre téléphone. Entrez votre PIN pour payer. Nous gardons l'argent jusqu'à la réception de votre commande.",
+      "escrowExplainer": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
+      "momoHelp": "Un message s'affiche sur votre téléphone. Entrez votre PIN pour payer.",
       "cardHelp": "Payez sur la page de carte sécurisée de Lenco. Nous ne voyons jamais votre numéro de carte.",
       "codHelp": "Payez en espèces au livreur à l'arrivée de la commande.",
       "codUnavailableTitle": "Le paiement à l'arrivée n'est pas disponible",
@@ -265,6 +269,7 @@
         "editCart": "Modifier le panier"
       },
       "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
+      "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
@@ -332,6 +337,7 @@
       "codTitle": "Commande passée — payez à l'arrivée",
       "codBody": "Préparez {amount} en espèces. Payez le livreur à l'arrivée de la commande.",
       "codCta": "Voir ma commande",
+      "youSaved": "Vous avez économisé {amount}",
       "cancelledTitle": "Paiement arrêté",
       "cancelledBody": "Vous avez refusé sur le téléphone. Revenez en arrière pour réessayer ou choisir un autre moyen de paiement.",
       "cancelledCta": "Revenir et payer",

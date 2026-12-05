@@ -6,10 +6,10 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
+import { CheckoutShellLazy } from "./_components/checkout-shell-lazy";
 import { ExistingCheckoutStatus } from "./_components/existing-checkout-status-lazy";
 import { GroupCheckoutLazy } from "./_components/group-checkout-lazy";
 import { LazyTicketCheckout } from "./_components/lazy-ticket-checkout";
-import { CheckoutShell } from "./_components/step-fulfilment";
 import { resolveGroupParam } from "./_lib/group-checkout";
 import { isProductCartEmpty, readProductCartSnapshot } from "./_lib/server-product-cart";
 
@@ -117,6 +117,9 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
       phoneTaken: t("checkout.contact.phoneTaken"),
+      needContactPhone: t("checkout.contact.needContactPhone"),
+      contactOnlyNote: t("checkout.contact.contactOnlyNote"),
+      saveContactPhone: t("checkout.contact.saveContactPhone"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),
@@ -191,9 +194,11 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       countryCode: t("checkout.payment.countryCode"),
       nationalNumber: t("checkout.payment.nationalNumber"),
       cardExplainer: t("checkout.payment.cardExplainer"),
+      escrowExplainer: t("checkout.payment.escrowExplainer"),
       providerFeeNote: t("checkout.payment.providerFeeNote"),
       codIneligibleTemplate: String(t.raw("checkout.payment.codIneligible")),
       codUnavailableTitle: t("checkout.payment.codUnavailableTitle"),
+      codNeedsVerifiedPhone: t("checkout.payment.codNeedsVerifiedPhone"),
       selected: t("checkout.payment.selected"),
       unavailable: t("checkout.payment.unavailable"),
       continue: t("checkout.payment.continue"),
@@ -433,7 +438,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
 
   return (
     <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
-      <CheckoutShell locale={locale} labels={labels} />
+      <CheckoutShellLazy locale={locale} labels={labels} />
     </div>
   );
 }

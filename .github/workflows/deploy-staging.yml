@@ -381,10 +381,37 @@ jobs:
           # protection stays fail-closed.
           uv run --project services/api python3 scripts/seed_staging.py --env staging --cleanup --apply
 
-  deploy-edge-functions:
-    name: Supabase edge functions (staging)
+  verify-staging-migration-sync:
+    name: Verify staging migration sync (read-only)
     needs: [environment-separation, migrate-supabase]
     if: ${{ always() && needs.environment-separation.result == 'success' && (needs.migrate-supabase.result == 'success' || needs.migrate-supabase.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Fail deploy when staging DB lags repository migrations (#1091)
+        env:
+          STAGING_SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
+          STAGING_SUPABASE_PROJECT_ID: ${{ secrets.STAGING_SUPABASE_PROJECT_ID }}
+          STAGING_SUPABASE_DB_URL: ${{ secrets.STAGING_SUPABASE_DB_URL }}
+          STAGING_SUPABASE_REGION: ${{ vars.STAGING_SUPABASE_REGION || 'eu-west-1' }}
+        run: |
+          set -euo pipefail
+          if [ -n "${STAGING_SUPABASE_DB_URL}" ]; then
+            export SUPABASE_DB_URL="${STAGING_SUPABASE_DB_URL}"
+          else
+            export SUPABASE_DB_URL="postgresql://postgres.${STAGING_SUPABASE_PROJECT_ID}:${STAGING_SUPABASE_DB_PASSWORD}@aws-0-${STAGING_SUPABASE_REGION}.pooler.supabase.com:5432/postgres"
+          fi
+          bash scripts/ci/guard-staging-migration-sync.sh
+
+  deploy-edge-functions:
+    name: Supabase edge functions (staging)
+    needs: [environment-separation, migrate-supabase, verify-staging-migration-sync]
+    if: ${{ always() && needs.environment-separation.result == 'success' && (needs.migrate-supabase.result == 'success' || needs.migrate-supabase.result == 'skipped') && needs.verify-staging-migration-sync.result == 'success' }}
     runs-on: ubuntu-latest
     environment: staging
     steps:
@@ -495,9 +522,9 @@ jobs:
 
   deploy-api-oci:
     name: Deploy API to OCI staging
-    needs: [environment-separation, build-api-image, migrate-supabase, deploy-edge-functions]
+    needs: [environment-separation, build-api-image, migrate-supabase, verify-staging-migration-sync, deploy-edge-functions]
     # Allow deploy when migrate or edge-function deploy was skipped via workflow_dispatch.
-    if: ${{ always() && needs.environment-separation.result == 'success' && needs.build-api-image.result == 'success' && (needs.migrate-supabase.result == 'success' || needs.migrate-supabase.result == 'skipped') && (needs.deploy-edge-functions.result == 'success' || needs.deploy-edge-functions.result == 'skipped') }}
+    if: ${{ always() && needs.environment-separation.result == 'success' && needs.build-api-image.result == 'success' && needs.verify-staging-migration-sync.result == 'success' && (needs.migrate-supabase.result == 'success' || needs.migrate-supabase.result == 'skipped') && (needs.deploy-edge-functions.result == 'success' || needs.deploy-edge-functions.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: staging
     steps:

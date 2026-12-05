@@ -158,7 +158,10 @@
       "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number."
+      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
+      "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
+      "saveContactPhone": "Save number and continue"
     },
     "fulfilment": {
       "title": "Delivery or pickup?",
@@ -252,7 +255,8 @@
       "railRejected": "We can't take this mobile money network. Choose another one.",
       "error": "We couldn't save how you will pay. Try again.",
       "paymentsDisabled": "Online payment is not working right now. Choose Pay when it arrives, or try again later.",
-      "momoHelp": "A message pops up on your phone. Enter your PIN to pay. We keep the money safe until you get your order.",
+      "escrowExplainer": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
+      "momoHelp": "A message pops up on your phone. Enter your PIN to pay.",
       "cardHelp": "Pay on Lenco's safe card page. We never see your card number.",
       "codHelp": "Pay cash to the rider when your order arrives.",
       "codUnavailableTitle": "Pay when it arrives is not available",
@@ -268,6 +272,7 @@
         "editCart": "Edit cart"
       },
       "codNotForTickets": "Cash on delivery is not available when your order includes event tickets.",
+      "codNeedsVerifiedPhone": "Cash on delivery needs a verified phone number. Pay with Mobile Money or card, or collect in store.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
@@ -335,6 +340,7 @@
       "codTitle": "Order placed — pay when it arrives",
       "codBody": "Have {amount} in cash ready. Pay the rider when your order arrives.",
       "codCta": "See my order",
+      "youSaved": "You saved {amount}",
       "cancelledTitle": "Payment stopped",
       "cancelledBody": "You said no on your phone. Go back and try again, or choose another way to pay.",
       "cancelledCta": "Go back and pay",

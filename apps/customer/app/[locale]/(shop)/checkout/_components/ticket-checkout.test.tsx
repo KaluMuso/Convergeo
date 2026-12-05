@@ -59,6 +59,7 @@ const labels = {
     payerLabel: "Payer number",
     payerPlaceholder: "Mobile number",
     cardExplainer: "Secure card",
+    escrowExplainer: "Held by Vergeo5 through Lenco until delivery.",
     invalidPayer: "Invalid number",
     required: "Number required",
     loading: "Working",

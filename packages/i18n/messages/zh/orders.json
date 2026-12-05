@@ -35,6 +35,7 @@
     "variantOption": "{group}：{value}",
     "variantSeparator": " · ",
     "discount": "优惠券折扣",
+    "youSaved": "您节省了 {amount}",
     "untitledItem": "未命名商品"
   },
   "status": {
@@ -78,7 +79,7 @@
     "completedCod": "订单已完成"
   },
   "escrow": {
-    "held": "在您收到订单前，我们替您保管这笔钱。",
+    "held": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
     "released": "卖家已收款。",
     "refunded": "钱正在退回您的移动钱包。",
     "cod": "收到订单时以现金付款。",

@@ -313,7 +313,7 @@
       "heading": "Your ID check",
       "pending": {
         "title": "We are checking",
-        "body": "We are checking your photos. We will message you on WhatsApp when it is done.",
+        "body": "We are checking your photos. We will tell you by email and in the app when it is done.",
         "cta": "Bweleleni to dashboard"
       },
       "approved": {
@@ -969,6 +969,17 @@
     "title": "Storefront profile",
     "intro": "This is what buyers see on your directory page. Complete your profile to rank higher.",
     "loading": "Ilelodisha profile…",
+    "empty": {
+      "noShop": {
+        "title": "Shop yenu tebati ina setup",
+        "body": "Finish seller onboarding and wait for approval before you can edit storefront yenu apa.",
+        "cta": "View onboarding status"
+      },
+      "partial": {
+        "title": "Finish storefront yenu",
+        "body": "Abagulela bamona page iyi mu directory. Add logo, story, hours na location so customers batu trust shop yenu."
+      }
+    },
     "sections": {
       "basics": "Business details",
       "contact": "Contact",
@@ -1069,6 +1080,7 @@
     "actions": {
       "save": "Save profile",
       "saving": "Saving…",
+      "signIn": "Sign in",
       "viewStorefront": "Lolesheni storefront ya pa public",
       "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
     },
@@ -1597,7 +1609,7 @@
         "history": "Every payout to your mobile-money number, with its status",
         "statement": "A monthly statement you can download"
       },
-      "notify": "We'll tell you by email and in the app before payouts are switched on.",
+      "notify": "We will tell you by email and in the app before payouts are switched on.",
       "setup": {
         "heading": "Add your payout number now",
         "body": "Add your mobile money number now so it is ready. We check that the name on it matches your verified name, then wait 24 hours before it can be used. Nothing is sent to it until payouts are switched on.",

@@ -159,13 +159,14 @@ SELECT json_build_object(
     SELECT json_build_object('landmark', a.landmark, 'lat', a.lat, 'lng', a.lng, 'phone', a.phone)
     FROM public.addresses a WHERE a.id = o.address_id
   ),
-  'customer_phone', pr.phone,
+  'customer_phone', coalesce(nullif(trim(pr.phone), ''), cg.contact_phone),
   'customer_name', pr.display_name,
   'delivery_consent', public.has_delivery_partner_consent(o.customer_id)
 )::text
 FROM public.orders o
 JOIN public.vendors v ON v.id = o.vendor_id
 LEFT JOIN public.profiles pr ON pr.id = o.customer_id
+LEFT JOIN public.checkout_groups cg ON cg.id = o.checkout_group_id
 -- Logistics phase 1: collect from the branch that actually holds the stock
 -- (the one most units were consumed from), else the recorded pickup branch,
 -- else the vendor's primary active location.

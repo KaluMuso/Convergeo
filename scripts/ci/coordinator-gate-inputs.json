@@ -632,7 +632,10 @@
     "20261129100000_vendor_price_change_batches.sql": "2d69bfd333438135361916621ed9cc08aaf0f899fdf3091d3f6edd8171916f3d",
     "20261129110000_scrub_pickup_pin_outbox.sql": "405cf79fdf5fb6f4d92d7bf75ba69fb23ca442862431f8368b745430691dce18",
     "20261129180000_sec_s12_function_hardening.sql": "924b438b68e8c90b6a7c190f58a5ceff75a8da97fa190ff4b06c9f995486b63a",
-    "20261129200000_pilot_services_events_flags.sql": "f29b2d34b8e524d7a3f1fc37226ddc7663bda2fdacdbd36036ec82b61d638193"
+    "20261129200000_pilot_services_events_flags.sql": "f29b2d34b8e524d7a3f1fc37226ddc7663bda2fdacdbd36036ec82b61d638193",
+    "20261201130000_register_missing_rate_scopes.sql": "0c34727855a4b96e9552c36a930daff94ca5a63767c203aeb698137f7fc04003",
+    "20261201140000_block_owner_profile_phone_writes.sql": "f58a43a44be40ff926e4109bba0ebe7b4d8cd8fa7457dd59c6a6a651fb0a85d0",
+    "20261201150000_checkout_contact_phone.sql": "04b6c9c232ca3eec063e165512c26bfb52cbb304d6195321e4b86b996c4d68a7"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -648,7 +651,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "ecf55fd8ce35546072860b9e895b749aaa602d12f812a7de197852613cf0eafe",
+    "scripts/ci/run_financial_real_stack.py": "4f1e6817e1e262fd643f1eeaea0880515055de6cbf5c07a633469c9a6be7dcd3",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",
@@ -670,7 +673,7 @@
     "services/api/tests/rls/test_review_reply_guard.py": "ce37dc42cb7b037a79cdf39afe6738c36ae3ed8f5b906d0a36104a5bb5503cad",
     "services/api/tests/test_cart.py": "5bdab414ca935c672565027e99dfc150b9389c657cef9246ee276438ebd4c66f",
     "services/api/tests/test_cart_merge_price_consent.py": "7659159287cd731f4ab64fdfafd06b121d89398ef96966aa00b24cbbe9cec7ca",
-    "services/api/tests/test_checkout.py": "3ba8196f8375cf97be31a75b4242bb48f27175c8ec4a0871348d845420dc9d07",
+    "services/api/tests/test_checkout.py": "8fcced195e489d8153cf5873824ccb6c7ed00bfa42b090730e7e43d3631d5b80",
     "services/api/tests/test_csv_import.py": "ebeaa13b3102ede13a001b78941d7d8b4afc1cd1946c51d78a1ca569b1d80ae3",
     "services/api/tests/test_db_adapter.py": "33a45e139093aaafaf2f81668a4c47e14cf17460ea659d8c89ba45fbb04bad75",
     "services/api/tests/test_event_release.py": "1a6be3d57e3a2c661486ada789fb74ae7bbe77c958350fee46e166abd8146b90",
@@ -701,7 +704,7 @@
     "services/api/tests/test_merchant_review_boundaries_db.py": "dcffd64920805dca987f3cc3e8df9a327ac67e8fab5b9bbe5faa88f7ae1ac539",
     "scripts/ci/guard_shared_service_adoption.py": "c346d883bd6c77eea70d1ff69fe87cdc83d2dd2d20e26fef1329b6f03bbd54ae",
     "scripts/ci/test_guard_shared_service_adoption.py": "534d64e574c478eff65dc7a9e3186ca6aa1cd9ed92cc35a914c56e4b0a8cc7ac",
-    ".github/workflows/deploy-staging.yml": "260c1a3ff35759da92cf8c898ad2e11ca820e46b086ecf26db3bee7023f7bd84"
+    ".github/workflows/deploy-staging.yml": "e37d20fd1869481871a6e5264baa0d69d3ed0ad45ebad675feee75b95b61c59d"
   },
   "critical": [
     "tests/rls/test_cart_merge_atomic.py::test_service_role_works_through_real_postgrest_and_anon_is_denied",

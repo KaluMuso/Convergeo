@@ -69,6 +69,7 @@ function labelsFor(messages: typeof bemCheckout, locale: string) {
     countryCode: t("checkout.payment.countryCode"),
     nationalNumber: t("checkout.payment.nationalNumber"),
     cardExplainer: t("checkout.payment.cardExplainer"),
+    escrowExplainer: t("checkout.payment.escrowExplainer"),
     codIneligible: (cap: string) =>
       t("checkout.payment.codIneligible", { cap }),
     codUnavailableTitle: t("checkout.payment.codUnavailableTitle"),

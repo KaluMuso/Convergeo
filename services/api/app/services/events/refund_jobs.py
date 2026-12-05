@@ -9,11 +9,13 @@ request or requiring manual admin execution per order.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
 from app.errors import AppError
+from app.services.identity import AuthLookupError, lookup_confirmed_phone_strict
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.payouts.gate import REFUND_UNAVAILABLE_PAYOUTS_DISABLED, payouts_enabled
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
@@ -250,25 +252,61 @@ def organiser_cancel_refund_amount_ngwee(order_id: str) -> int:
     return max(0, total - partial_refund_jobs_amount_ngwee(order_id))
 
 
+def _phone_digits(value: str) -> str:
+    """Digits only, with a leading local 0 or a bare 9-digit number read as +260."""
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if len(digits) == 10 and digits.startswith("0"):
+        return "260" + digits[1:]
+    if len(digits) == 9:
+        return "260" + digits
+    return digits
+
+
+_MOMO_RAILS = frozenset({"mtn", "airtel", "zamtel"})
+
+
+def _paying_number(payment_row: object) -> tuple[str, CustomerRail] | None:
+    """The Mobile Money number that paid, when the collection succeeded.
+
+    The payment row is ``success`` only after Lenco confirmed the collection, and
+    the customer authorised it on that phone, so payment itself proves they hold it.
+    Card payments carry no number and return ``None``.
+    """
+    if not isinstance(payment_row, dict):
+        return None
+    rail = payment_row.get("rail")
+    raw = payment_row.get("raw")
+    payer = raw.get("payer_phone") if isinstance(raw, dict) else None
+    if rail not in _MOMO_RAILS or not isinstance(payer, str):
+        return None
+    digits = _phone_digits(payer)
+    if not re.fullmatch(r"260[79]\d{8}", digits):
+        return None
+    return f"+{digits}", cast(CustomerRail, rail)
+
+
 def load_customer_refund_destination(
     service_client: ServiceRoleClient,
     *,
     order_id: str,
     customer_id: str,
 ) -> tuple[str, CustomerRail] | None:
-    """Resolve MoMo destination from profile phone + successful payment rail."""
-    profile = (
-        service_client.client.table("profiles")
-        .select("phone")
-        .eq("id", customer_id)
-        .maybe_single()
-        .execute()
-    )
-    profile_row = getattr(profile, "data", None)
-    phone = profile_row.get("phone") if isinstance(profile_row, dict) else None
-    if not isinstance(phone, str) or len(phone.strip()) < 8:
-        return None
+    """Resolve the MoMo destination for an automatic refund.
 
+    A refund pays out real money, so the number must be one the customer proved
+    they hold. Two proofs count, tried in this order:
+
+    1. The Mobile Money number that paid this order (the payment itself verified it).
+    2. The phone Supabase Auth confirmed by SMS code (``auth.users.phone`` with
+       ``phone_confirmed_at``), and only when ``profiles.phone`` matches it, since an
+       account owner could write that column directly.
+
+    A card payment with no verified phone returns ``None``: the job parks as
+    ``needs_destination`` for support. A contact phone typed at checkout is never used.
+
+    Raises ``AuthLookupError`` when Supabase Auth cannot be reached: that is an outage,
+    not an unverified phone, so the caller retries with backoff instead of parking.
+    """
     order = (
         service_client.client.table("orders")
         .select("checkout_group_id")
@@ -283,7 +321,7 @@ def load_customer_refund_destination(
 
     payment = (
         service_client.client.table("payments")
-        .select("rail")
+        .select("rail, raw")
         .eq("checkout_group_id", group_id)
         .eq("status", "success")
         .order("created_at", desc=True)
@@ -292,9 +330,27 @@ def load_customer_refund_destination(
         .execute()
     )
     payment_row = getattr(payment, "data", None)
+    paid_by = _paying_number(payment_row)
+    if paid_by is not None:
+        return paid_by
+
+    profile = (
+        service_client.client.table("profiles")
+        .select("phone")
+        .eq("id", customer_id)
+        .maybe_single()
+        .execute()
+    )
+    profile_row = getattr(profile, "data", None)
+    phone = profile_row.get("phone") if isinstance(profile_row, dict) else None
+    if not isinstance(phone, str) or len(phone.strip()) < 8:
+        return None
+    confirmed = lookup_confirmed_phone_strict(service_client, user_id=customer_id)
+    if confirmed is None or _phone_digits(confirmed) != _phone_digits(phone):
+        return None
     rail_raw = payment_row.get("rail") if isinstance(payment_row, dict) else None
-    rail = cast(CustomerRail, rail_raw if rail_raw in {"mtn", "airtel", "zamtel"} else "mtn")
-    return phone.strip(), rail
+    rail = cast(CustomerRail, rail_raw if rail_raw in _MOMO_RAILS else "mtn")
+    return f"+{_phone_digits(phone)}", rail
 
 
 def sync_event_refund_job_for_refund(
@@ -519,11 +575,23 @@ def process_event_refund_job(
             return EventRefundJobProcessResult(job_id, "skipped", "claim_failed")
         job = _load_job(job_id) or job
 
-    destination = load_customer_refund_destination(
-        service_client,
-        order_id=job["order_id"],
-        customer_id=job["customer_id"],
-    )
+    try:
+        destination = load_customer_refund_destination(
+            service_client,
+            order_id=job["order_id"],
+            customer_id=job["customer_id"],
+        )
+    except AuthLookupError:
+        # Auth outage: the phone's state is unknown, so don't park the job for support.
+        # Nothing has been written yet; re-queue with backoff (dead after max attempts).
+        code = "auth_lookup_unavailable"
+        attempts = int(job.get("attempts") or "0")
+        if attempts >= MAX_JOB_ATTEMPTS:
+            _update_job(job_id, status="dead", last_error=code)
+            return EventRefundJobProcessResult(job_id, "dead", code)
+        retry_at = effective_now + timedelta(seconds=compute_job_retry_backoff_seconds(attempts))
+        _update_job(job_id, status="queued", last_error=code, next_retry_at=retry_at)
+        return EventRefundJobProcessResult(job_id, "retried", code)
     if destination is None:
         _update_job(job_id, status="needs_destination", last_error="missing_customer_momo")
         return EventRefundJobProcessResult(job_id, "needs_destination", "missing_customer_momo")

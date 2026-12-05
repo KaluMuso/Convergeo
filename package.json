@@ -30,18 +30,18 @@
     "@eslint/js": "^9.39.5",
     "chrome-launcher": "1.2.3",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.1",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-unused-imports": "^4.1.4",
     "lefthook": "^1.11.3",
     "lighthouse": "13.6.0",
     "prettier": "^3.10.1",
-    "turbo": "^2.11.11",
+    "turbo": "^2.11.13",
     "typescript": "^5.8.2",
-    "typescript-eslint": "^8.72.2",
+    "typescript-eslint": "^8.74.0",
     "yauzl": "3.4.0",
-    "puppeteer": "25.17.0",
-    "lint-staged": "^17.6.0"
+    "puppeteer": "25.19.0",
+    "lint-staged": "^17.6.3"
   },
   "pnpm": {
     "overrides": {
@@ -54,6 +54,7 @@
       "cross-spawn@>=7.0.0 <7.1.0": "7.1.2",
       "glob@>=9.0.0 <14.0.6": "14.0.7",
       "minimatch@>=7.0.0 <11.0.1": "11.0.10",
+      "ws@>=8.0.0 <8.23.0": "8.23.1",
       "fast-uri": "3.1.9",
       "ip-address": "10.7.3",
       "js-yaml@>=3.0.0 <3.15.2": "3.15.2",

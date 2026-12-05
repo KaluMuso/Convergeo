@@ -6,7 +6,6 @@ import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { OtpField } from "@vergeo/ui/src/otp-field";
-import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -53,11 +52,16 @@ export type ContactStepLabels = {
   savePhone: string;
   saveFailed: string;
   phoneTaken: string;
+  /** Pilot: no SMS code yet, so a contact number for calls only (flag on). */
+  needContactPhone?: string;
+  contactOnlyNote?: string;
+  saveContactPhone?: string;
 };
 
 type StepContactProps = {
   labels: ContactStepLabels;
-  onComplete: () => void;
+  /** `unverifiedPhone` is set only when the buyer gave a contact number for calls. */
+  onComplete: (unverifiedPhone?: string) => void;
   showIntro?: boolean;
 };
 
@@ -77,9 +81,11 @@ export function ContactStepIntro({
 export function ContactStepSkeleton({
   loadingLabel,
   showIntro = false,
+  labels,
 }: {
   loadingLabel: string;
   showIntro?: boolean;
+  labels?: Pick<ContactStepLabels, "countryCode" | "nationalNumber" | "phonePlaceholder">;
 }) {
   return (
     <div className="space-y-4" data-testid="checkout-loading-skeleton" aria-busy="true">
@@ -88,20 +94,38 @@ export function ContactStepSkeleton({
       </p>
       {showIntro ? (
         <div className="space-y-1" aria-hidden="true">
-          <Skeleton shape="line" width="60%" height="1.5rem" />
-          <Skeleton shape="line" width="80%" />
+          <span className="block h-6 w-[60%] animate-pulse rounded bg-bg-2" />
+          <span className="block h-4 w-[80%] animate-pulse rounded bg-bg-2" />
         </div>
       ) : null}
-      <div className="flex flex-col gap-4" aria-hidden="true">
+      <div className="flex flex-col gap-4">
         <div className="space-y-2">
-          <Skeleton shape="line" width="8rem" />
-          <div className="flex gap-2">
-            <Skeleton width="6rem" height="3rem" />
-            <Skeleton className="min-w-0 flex-1" height="3rem" />
+          <span className="block h-4 w-32 animate-pulse rounded bg-bg-2" aria-hidden />
+          <div className="flex min-w-0 gap-2">
+            <Input
+              size="lg"
+              className="w-24 shrink-0 text-center font-mono"
+              value={labels?.countryCode ?? DEFAULT_COUNTRY_CODE}
+              readOnly
+              tabIndex={-1}
+              aria-label={labels?.countryCode ?? "Country code"}
+            />
+            <Input
+              size="lg"
+              className="min-w-0 flex-1 font-mono"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              placeholder={labels?.phonePlaceholder}
+              aria-label={labels?.nationalNumber ?? "Phone number"}
+              readOnly
+              tabIndex={-1}
+              value=""
+            />
           </div>
-          <Skeleton shape="line" width="70%" />
+          <span className="block h-3 w-[70%] animate-pulse rounded bg-bg-2" aria-hidden />
         </div>
-        <Skeleton height="3rem" />
+        <span className="block h-12 w-full animate-pulse rounded bg-bg-2" aria-hidden />
       </div>
     </div>
   );
@@ -117,6 +141,8 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsPhone, setNeedsPhone] = useState(false);
+  /** Server says an unverified contact number is accepted (pilot flag on). */
+  const [unverifiedAllowed, setUnverifiedAllowed] = useState(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -164,6 +190,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       // must add one here; any other failure gets a visible retry. Never leave
       // the step without a way forward.
       if (error instanceof ApiError && error.code === "checkout.phone_required") {
+        setUnverifiedAllowed(error.details.unverified_allowed === true);
         setNeedsPhone(true);
       } else {
         setErrorMessage(labels.saveFailed);
@@ -173,7 +200,16 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
 
   if (sessionLoading) {
     if (!showIntro) {
-      return <ContactStepSkeleton loadingLabel={labels.loading} />;
+      return (
+        <ContactStepSkeleton
+          loadingLabel={labels.loading}
+          labels={{
+            countryCode: labels.countryCode,
+            nationalNumber: labels.nationalNumber,
+            phonePlaceholder: labels.phonePlaceholder,
+          }}
+        />
+      );
     }
     return (
       <p className="font-body text-sm text-text-3" aria-live="polite">
@@ -200,6 +236,32 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       }
       const e164 = formatE164(countryCode, nationalNumber);
       setLoading(true);
+      if (unverifiedAllowed) {
+        // Pilot (flag on): no SMS code. The number is for calls only and is
+        // never shown as verified; the shell saves it once the session exists.
+        try {
+          const client = createApiClient({
+            baseUrl: getApiBaseUrl(),
+            getToken: () => accessToken,
+          });
+          await client.request("/checkout/steps/contact", {
+            method: "POST",
+            body: JSON.stringify({ phone: e164 }),
+          });
+          if (!mountedRef.current) return;
+          onComplete(e164);
+        } catch (error: unknown) {
+          if (!mountedRef.current) return;
+          setErrorMessage(
+            error instanceof ApiError && error.code === "checkout.phone_invalid"
+              ? labels.invalidPhone
+              : labels.saveFailed,
+          );
+        } finally {
+          if (mountedRef.current) setLoading(false);
+        }
+        return;
+      }
       try {
         await sendAccountPhoneOtp(accessToken, e164);
         if (!mountedRef.current) return;
@@ -268,6 +330,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       } catch (error: unknown) {
         if (!mountedRef.current) return;
         if (error instanceof ApiError && error.code === "checkout.phone_required") {
+          setUnverifiedAllowed(error.details.unverified_allowed === true);
           setNeedsPhone(true);
         } else {
           setErrorMessage(labels.saveFailed);
@@ -340,14 +403,18 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       return (
         <div className="space-y-4" data-testid="checkout-contact-add-phone">
           {showIntro ? <ContactStepIntro labels={labels} /> : null}
-          <p className="font-body text-sm text-text-2">{labels.needPhone}</p>
+          <p className="font-body text-sm text-text-2">
+            {unverifiedAllowed ? (labels.needContactPhone ?? labels.needPhone) : labels.needPhone}
+          </p>
           <form
             className="flex flex-col gap-4"
             onSubmit={(event) => void handleSaveAccountPhone(event)}
           >
             <FormField
               label={labels.phoneLabel}
-              helpText={labels.phoneHelp}
+              helpText={
+                unverifiedAllowed ? (labels.contactOnlyNote ?? labels.phoneHelp) : labels.phoneHelp
+              }
               errorMessage={errorMessage ?? undefined}
               required
               requiredMarker="*"
@@ -387,7 +454,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               loading={loading}
               loadingLabel={labels.loading}
             >
-              {labels.sendOtp}
+              {unverifiedAllowed ? (labels.saveContactPhone ?? labels.savePhone) : labels.sendOtp}
             </Button>
           </form>
         </div>
