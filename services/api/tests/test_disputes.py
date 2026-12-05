@@ -614,6 +614,17 @@ class TestResolutionDispatch:
         )
         assert rederived.refund_ngwee == partial
 
+    @pytest.mark.parametrize(
+        ("funder", "delivery_fee", "expected_transport"),
+        [
+            # paid items 180_000, restocking 18_000 → 180_000 - 18_000 - 50_000
+            ("vendor", 0, 112_000),
+            ("platform", 0, 112_000),
+            # delivery 15_000 is not discounted: 180_000 - 15_000 - 18_000 - 50_000
+            ("vendor", 15_000, 97_000),
+        ],
+    )
+    @patch("app.services.refunds.execute.load_restocking_fee_bps", return_value=1000)
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
     @patch("app.services.disputes.service.evaluate_and_release")
     @patch("app.services.disputes.service.execute_refund")
@@ -622,12 +633,16 @@ class TestResolutionDispatch:
         mock_refund: MagicMock,
         mock_release: MagicMock,
         _mock_bps: MagicMock,
+        _mock_exec_bps: MagicMock,
+        funder: str,
+        delivery_fee: int,
+        expected_transport: int,
     ) -> None:
         """#1222: execute_refund refunds items minus the coupon share, so the
         back-solved return_transport must use that same figure, else the executed
         amount drifts from the admin's partial amount after money has moved."""
         from app.services.disputes.service import resolve
-        from app.services.refunds.math import compute_lane2_refund
+        from app.services.refunds.execute import _compute_lane_amounts, _coupon_share
 
         order_id = str(uuid.uuid4())
         dispute_id = str(uuid.uuid4())
@@ -635,7 +650,8 @@ class TestResolutionDispatch:
         _seed_fake_dispute(fake, dispute_id=dispute_id, order_id=order_id)
         order = fake.tables["orders"].rows[0]
         order["coupon_discount_ngwee"] = 20_000
-        order["coupon_funder"] = "vendor"
+        order["coupon_funder"] = funder
+        order["delivery_fee_ngwee"] = delivery_fee
         service = _FakeServiceWrapper(fake)
         partial = 50_000
         mock_refund.return_value = MagicMock(refund_id=str(uuid.uuid4()), amount_ngwee=partial)
@@ -651,16 +667,62 @@ class TestResolutionDispatch:
         )
 
         kwargs = mock_refund.call_args.kwargs
-        # paid items = 200_000 - 20_000 = 180_000; restocking 10% = 18_000
-        # → return_transport = 180_000 - 18_000 - 50_000 = 112_000 (not 130_000)
-        assert kwargs["return_transport_ngwee"] == 112_000
-        rederived = compute_lane2_refund(
-            item_ngwee=GROSS_NGEWEE - 20_000,
-            outbound_delivery_ngwee=0,
-            return_transport_ngwee=kwargs["return_transport_ngwee"],
-            restocking_fee_bps=1000,
+        assert kwargs["return_transport_ngwee"] == expected_transport
+        # Feed the back-solved transport through the REAL amount computation that
+        # execute_refund uses; it must land exactly on the admin's partial amount.
+        share = _coupon_share(
+            service,
+            order=order,
+            order_id=order_id,
+            refunded_items_ngwee=GROSS_NGEWEE,
         )
-        assert rederived.refund_ngwee == partial
+        refund_ngwee, _lane1, _lane2 = _compute_lane_amounts(
+            service_client=service,
+            order=order,
+            order_id=order_id,
+            lane=2,
+            return_transport_ngwee=kwargs["return_transport_ngwee"],
+            coupon_share=share,
+        )
+        assert refund_ngwee == partial
+
+    @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
+    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.execute_refund")
+    def test_partial_above_paid_balance_on_coupon_order_is_rejected_before_money_moves(
+        self,
+        mock_refund: MagicMock,
+        mock_release: MagicMock,
+        _mock_bps: MagicMock,
+    ) -> None:
+        """170_000 fits the undiscounted items (200_000 - 20_000 restocking) but not
+        what the customer paid (180_000 - 18_000 = 162_000): refuse, no refund."""
+        from app.errors import AppError
+        from app.services.disputes.service import resolve
+
+        order_id = str(uuid.uuid4())
+        dispute_id = str(uuid.uuid4())
+        fake = FakeSupabaseClient()
+        _seed_fake_dispute(fake, dispute_id=dispute_id, order_id=order_id)
+        order = fake.tables["orders"].rows[0]
+        order["coupon_discount_ngwee"] = 20_000
+        order["coupon_funder"] = "vendor"
+        service = _FakeServiceWrapper(fake)
+
+        with pytest.raises(AppError) as exc:
+            resolve(
+                service,
+                dispute_id=dispute_id,
+                admin_user_id=ADMIN_ID,
+                decision="resolved_partial",
+                admin_decision="Too much",
+                customer_momo=CUSTOMER_MOMO,
+                partial_refund_ngwee=170_000,
+            )
+        assert exc.value.code == "validation_error"
+        assert exc.value.http_status == 422
+        mock_refund.assert_not_called()
+        mock_release.assert_not_called()
 
     @patch("app.services.disputes.service.evaluate_and_release")
     @patch("app.services.disputes.service.execute_refund")
