@@ -33,7 +33,7 @@ export default async function CartPage({ params }: CartPageProps) {
   const { title, loading } = await resolveCartShellCopy(locale);
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 lg:max-w-5xl">
+    <div className="mx-auto min-h-svh w-full max-w-lg px-4 py-6 lg:max-w-5xl">
       <PageHeader title={title} className="border-0 pb-2" data-testid="cart-page-header" />
       <Suspense fallback={<CartPageSkeleton omitTitle loadingLabel={loading} />}>
         <CartPageLabelsSection locale={locale} />
