@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal, Protocol
 from uuid import uuid4
 
 from app.core.auth import CurrentUser, get_current_user
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
@@ -52,7 +53,11 @@ from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/payments/card", tags=["payments-card"])
+router = APIRouter(
+    prefix="/payments/card",
+    tags=["payments-card"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 WIDGET_SCRIPT_PROD = "https://pay.lenco.co/js/v1/inline.js"
 WIDGET_SCRIPT_SANDBOX = "https://pay.sandbox.lenco.co/js/v1/inline.js"
