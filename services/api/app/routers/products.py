@@ -30,9 +30,12 @@ from app.services.vendor_plans.canonical_photos import (
     merge_listing_gallery,
 )
 from app.services.vendor_plans.resolver import shared_photos_enabled
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
+
+#: Same budget as the PLP: price/stock may lag by at most ~30s (+60s while revalidating).
+PUBLIC_PRODUCT_CACHE_CONTROL = "public, s-maxage=30, stale-while-revalidate=60"
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -1011,20 +1014,26 @@ def get_pickup_locations(
 @router.get("/{slug}", response_model=ProductDetailResponse)
 def get_product(
     slug: str,
+    response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ProductDetailResponse | RedirectResponse:
     result = build_product_detail(supabase.client, slug)
     if isinstance(result, RedirectResponse):
         return result
+    # Anonymous, identical for every shopper (no per-user fields): safe to share briefly.
+    response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
     return result
 
 
 @router.get("/{slug}/related", response_model=RelatedProductsResponse)
 def get_related_products(
     slug: str,
+    response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> RelatedProductsResponse:
-    return build_related_products(supabase.client, slug)
+    result = build_related_products(supabase.client, slug)
+    response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+    return result
 
 
 def build_related_product_rails(
