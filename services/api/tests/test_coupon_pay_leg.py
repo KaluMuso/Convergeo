@@ -38,7 +38,8 @@ def leg() -> Any:
 def good_env() -> dict[str, str]:
     return {
         "SUPABASE_URL": f"https://{STAGING}.supabase.co",
-        "SUPABASE_DB_URL": f"postgresql://postgres.{STAGING}:x@pooler.example:5432/postgres",
+        "SUPABASE_DB_URL": f"postgresql://postgres.{STAGING}:x@aws-0-eu.pooler.supabase.com:6543/postgres",
+        "LENCO_SANDBOX_BASE_URL": "https://sandbox.example",
         "DRILL_API_BASE_URL": "https://api.staging.vergeo5.com",
         "LENCO_ENV": "sandbox",
         "SUPABASE_SERVICE_ROLE_KEY": "k",
@@ -49,6 +50,10 @@ def good_env() -> dict[str, str]:
 
 def test_staging_sandbox_env_passes_guards(leg: Any) -> None:
     assert leg.check_guards(good_env()) == []
+    direct = good_env() | {
+        "SUPABASE_DB_URL": f"postgresql://postgres:x@db.{STAGING}.supabase.co:5432/postgres"
+    }
+    assert leg.check_guards(direct) == []
     env = good_env() | {"DRILL_API_BASE_URL": "http://127.0.0.1:8001"}
     assert leg.check_guards(env) == []
 
@@ -61,6 +66,13 @@ def test_staging_sandbox_env_passes_guards(leg: Any) -> None:
         ("SUPABASE_DB_URL", f"postgresql://postgres.{PROD}:x@pooler.example:5432/postgres"),
         ("DRILL_API_BASE_URL", "https://api.vergeo5.com"),
         ("DRILL_API_BASE_URL", "http://localhost:8000"),
+        (
+            "SUPABASE_DB_URL",
+            f"postgresql://postgres.{PROD}:{STAGING}@aws-0-eu.pooler.supabase.com:6543/postgres",
+        ),
+        ("SUPABASE_DB_URL", f"postgresql://postgres:x@evil.example/{STAGING}"),
+        ("PAYMENTS_ALLOW_PRODUCTION", "true"),
+        ("LENCO_SANDBOX_BASE_URL", ""),
         ("LENCO_ENV", "production"),
         ("LENCO_ENV", ""),
         ("SUPABASE_SERVICE_ROLE_KEY", ""),

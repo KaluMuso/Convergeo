@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 DRILLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(DRILLS_DIR))
@@ -67,6 +67,19 @@ class GuardError(RuntimeError):
     """The environment is not clearly staging + sandbox."""
 
 
+def db_targets_staging(dsn: str) -> bool:
+    """True only when the DSN's host or pooler user names exactly the staging project."""
+    try:
+        parsed = urlparse(dsn)
+        host = (parsed.hostname or "").lower()
+        user = unquote(parsed.username or "")
+    except ValueError:
+        return False
+    if host == f"db.{STAGING_REF}.supabase.co" and user == "postgres":
+        return True
+    return host.endswith(".pooler.supabase.com") and user == f"postgres.{STAGING_REF}"
+
+
 def check_guards(env: dict[str, str]) -> list[str]:
     """Pure: every reason this run must NOT start (empty list = staging + sandbox)."""
     errors: list[str] = []
@@ -76,14 +89,17 @@ def check_guards(env: dict[str, str]) -> list[str]:
         errors.append("SUPABASE_URL is not the staging project")
     if PROD_REF in url or PROD_REF in env.get("SUPABASE_DB_URL", ""):
         errors.append("a production project ref is present")
-    db_url = env.get("SUPABASE_DB_URL", "")
-    if STAGING_REF not in db_url:
-        errors.append("SUPABASE_DB_URL does not name the staging project")
+    if not db_targets_staging(env.get("SUPABASE_DB_URL", "")):
+        errors.append("SUPABASE_DB_URL is not exactly the staging project")
     api = env.get("DRILL_API_BASE_URL", "").strip().rstrip("/")
     if api not in ALLOWED_API_BASES:
         errors.append("DRILL_API_BASE_URL must be the staging API or http://127.0.0.1:8001")
     if env.get("LENCO_ENV", "").strip().lower() != "sandbox":
         errors.append("LENCO_ENV must be 'sandbox'")
+    if env.get("PAYMENTS_ALLOW_PRODUCTION", "").strip().lower() in {"1", "true", "yes", "on"}:
+        errors.append("PAYMENTS_ALLOW_PRODUCTION is set; refusing")
+    if not env.get("LENCO_SANDBOX_BASE_URL", "").strip():
+        errors.append("LENCO_SANDBOX_BASE_URL missing (the API must be on the Lenco sandbox)")
     for name in ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "INTERNAL_RECONCILIATION_TOKEN"):
         if not env.get(name, "").strip():
             errors.append(f"{name} missing")
@@ -365,6 +381,26 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     drill.PgConn(env["SUPABASE_DB_URL"]).run(
         seed_sql(buyer_id=buyer_id, vendor_owner_id=vendor_owner_id)
     )
+    verify = drill.PgConn(env["SUPABASE_DB_URL"]).scalar(
+        "SELECT (SELECT count(*) FROM public.vendors WHERE id = "
+        f"'{VENDOR_ID}' AND status = 'active')::text || ',' || "
+        f"(SELECT count(*) FROM public.vendor_listings WHERE id = '{LISTING_ID}' "
+        "AND status = 'active')::text || ',' || "
+        "(SELECT count(*) FROM public.vendor_locations "
+        f"WHERE id = '{LOCATION_ID}')::text || ',' || "
+        f"(SELECT count(*) FROM public.kyc_records WHERE id = '{KYC_ID}' "
+        "AND status = 'approved')::text;"
+    )
+    if verify != "1,1,1,1":
+        return {
+            "verdict": "BLOCKED_EXTERNAL",
+            "blockers": [
+                "DRILL fixtures incomplete (vendor,listing,location,kyc = "
+                f"{verify}); staging needs an approved KYC row, an active product and an "
+                "active vendor location to copy from"
+            ],
+            "scenarios": [],
+        }
     buyer = sess.sign_in(BUYER_EMAIL, password)
     vendor = sess.sign_in(VENDOR_EMAIL, password)
 
