@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { BackToTop } from "../_components/back-to-top";
 import { fetchCategoriesResult } from "../_components/merch-data";
 
@@ -53,14 +54,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: t("browseCategories.title"),
-    description: t("browseCategories.subtitle"),
+    description: t("browseCategories.metaDescription"),
     alternates: buildCanonicalAlternates(locale, "categories"),
     openGraph: {
       title: t("browseCategories.title"),
-      description: t("browseCategories.subtitle"),
+      description: t("browseCategories.metaDescription"),
       type: "website",
       locale,
       url: buildLocaleCanonical(locale, "categories"),
+      images: defaultSocialImages(locale),
     },
     robots: { index: indexable, follow: indexable },
   };

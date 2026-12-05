@@ -19,6 +19,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 
+import { defaultSocialImages } from "../../lib/seo/social-image";
 import { SentryInit } from "../sentry-init";
 
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
@@ -101,11 +102,13 @@ export async function generateMetadata({
       locale,
       title: defaultTitle,
       description,
+      images: defaultSocialImages(locale),
     },
     twitter: {
       card: "summary_large_image",
       title: defaultTitle,
       description,
+      images: defaultSocialImages(locale).map((image) => image.url),
     },
   };
 

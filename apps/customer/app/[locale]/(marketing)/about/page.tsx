@@ -4,6 +4,8 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
+
 import type { Metadata } from "next";
 
 type MarketingTranslator = (key: string, values?: Record<string, string | number>) => string;
@@ -40,6 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: "website",
       locale,
       url: `/${locale}/about`,
+      images: defaultSocialImages(locale),
     },
   };
 }
