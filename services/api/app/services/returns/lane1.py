@@ -15,9 +15,10 @@ from app.services.ledger.engine import (
     LedgerError,
     ensure_vendor_ledger_accounts,
     post_transaction,
+    resolve_account_id,
     resolve_posting_account_ids,
 )
-from app.services.ledger.templates import TEMPLATE_REGISTRY, LedgerTemplate
+from app.services.ledger.templates import TEMPLATE_REGISTRY, AccountRef, LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
@@ -469,6 +470,23 @@ def _load_customer_refund_destination(
     return destination
 
 
+# Platform accounts the lane-1 refund legs (escrow, platform_cash, marketing_expense) and the
+# post-release clawback (delivery_revenue) post to; seeded by migrations, checked up front.
+_LANE1_PLATFORM_ACCOUNT_KINDS = (
+    "escrow",
+    "platform_cash",
+    "delivery_revenue",
+    "marketing_expense",
+)
+
+
+def _return_shipping_clawback_kwargs(
+    *, vendor_id: str, return_shipping_ngwee: int
+) -> dict[str, Any]:
+    """Single source for the shipping clawback args, shared by preflight and the real post."""
+    return {"clawback_ngwee": return_shipping_ngwee, "vendor_id": vendor_id}
+
+
 def _prepare_lane1_accept_ledger(*, vendor_id: str, return_shipping_ngwee: int) -> None:
     """Provision vendor ledger rows and validate return-shipping clawback before money writes."""
     try:
@@ -480,13 +498,15 @@ def _prepare_lane1_accept_ledger(*, vendor_id: str, return_shipping_ngwee: int) 
             http_status=503,
         ) from exc
 
-    if return_shipping_ngwee <= 0:
-        return
-
     try:
+        for kind in _LANE1_PLATFORM_ACCOUNT_KINDS:
+            resolve_account_id(AccountRef(kind))
+        if return_shipping_ngwee <= 0:
+            return
         clawback_template = TEMPLATE_REGISTRY[LedgerTemplate.CLAWBACK](
-            clawback_ngwee=return_shipping_ngwee,
-            vendor_id=vendor_id,
+            **_return_shipping_clawback_kwargs(
+                vendor_id=vendor_id, return_shipping_ngwee=return_shipping_ngwee
+            )
         )
         resolve_posting_account_ids(clawback_template.legs)
     except LedgerAccountNotFoundError as exc:
@@ -516,8 +536,9 @@ def _charge_return_shipping_to_vendor(
         idempotency_key=f"return-{return_id}-shipping",
         template=LedgerTemplate.CLAWBACK,
         order_id=order_id,
-        clawback_ngwee=return_shipping_ngwee,
-        vendor_id=vendor_id,
+        **_return_shipping_clawback_kwargs(
+            vendor_id=vendor_id, return_shipping_ngwee=return_shipping_ngwee
+        ),
     )
     return posted.id
 

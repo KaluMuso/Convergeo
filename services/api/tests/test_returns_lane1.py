@@ -825,13 +825,23 @@ def test_prepare_ledger_provisions_then_validates_clawback(
 ) -> None:
     calls: list[str] = []
     monkeypatch.setattr(
+        lane1_service, "resolve_account_id", lambda ref: calls.append(ref.kind) or "x"
+    )
+    monkeypatch.setattr(
         lane1_service, "ensure_vendor_ledger_accounts", lambda vid: calls.append("ensure") or 2
     )
     monkeypatch.setattr(
         lane1_service, "resolve_posting_account_ids", lambda legs: calls.append("resolve") or {}
     )
     _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
-    assert calls == ["ensure", "resolve"]
+    assert calls == [
+        "ensure",
+        "escrow",
+        "platform_cash",
+        "delivery_revenue",
+        "marketing_expense",
+        "resolve",
+    ]
 
 
 def test_prepare_ledger_skips_clawback_validation_when_no_shipping(
@@ -839,6 +849,7 @@ def test_prepare_ledger_skips_clawback_validation_when_no_shipping(
 ) -> None:
     resolve = MagicMock()
     monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 0)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
     monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", resolve)
     _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
     resolve.assert_not_called()
@@ -859,7 +870,52 @@ def test_prepare_ledger_missing_account_is_503(monkeypatch: pytest.MonkeyPatch) 
         raise lane1_service.LedgerAccountNotFoundError("vendor_payable")
 
     monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
     monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", missing)
     with pytest.raises(AppError) as caught:
         _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
     assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_prepare_ledger_missing_platform_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(ref: object) -> str:
+        raise lane1_service.LedgerAccountNotFoundError("escrow")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", missing)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_preflight_legs_match_the_shipping_clawback_actually_posted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Parity: preflight validates exactly the template args the real post uses."""
+    posted: dict = {}
+
+    def fake_post(**kwargs: object) -> object:
+        posted.update(kwargs)
+        return MagicMock(id="txn-1")
+
+    monkeypatch.setattr(lane1_service, "post_transaction", fake_post)
+    lane1_service._charge_return_shipping_to_vendor(
+        return_id=RETURN_A_ID,
+        order_id=ORDER_A_ID,
+        vendor_id=VENDOR_A_ID,
+        return_shipping_ngwee=2500,
+    )
+
+    seen: list[object] = []
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(
+        lane1_service, "resolve_posting_account_ids", lambda legs: seen.append(legs)
+    )
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+
+    expected = lane1_service.TEMPLATE_REGISTRY[lane1_service.LedgerTemplate.CLAWBACK](
+        clawback_ngwee=posted["clawback_ngwee"], vendor_id=posted["vendor_id"]
+    )
+    assert posted["template"] == lane1_service.LedgerTemplate.CLAWBACK
+    assert seen == [expected.legs]
