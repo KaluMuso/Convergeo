@@ -614,6 +614,54 @@ class TestResolutionDispatch:
         )
         assert rederived.refund_ngwee == partial
 
+    @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
+    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.execute_refund")
+    def test_partial_on_coupon_order_back_solves_from_paid_items(
+        self,
+        mock_refund: MagicMock,
+        mock_release: MagicMock,
+        _mock_bps: MagicMock,
+    ) -> None:
+        """#1222: execute_refund refunds items minus the coupon share, so the
+        back-solved return_transport must use that same figure, else the executed
+        amount drifts from the admin's partial amount after money has moved."""
+        from app.services.disputes.service import resolve
+        from app.services.refunds.math import compute_lane2_refund
+
+        order_id = str(uuid.uuid4())
+        dispute_id = str(uuid.uuid4())
+        fake = FakeSupabaseClient()
+        _seed_fake_dispute(fake, dispute_id=dispute_id, order_id=order_id)
+        order = fake.tables["orders"].rows[0]
+        order["coupon_discount_ngwee"] = 20_000
+        order["coupon_funder"] = "vendor"
+        service = _FakeServiceWrapper(fake)
+        partial = 50_000
+        mock_refund.return_value = MagicMock(refund_id=str(uuid.uuid4()), amount_ngwee=partial)
+
+        resolve(
+            service,
+            dispute_id=dispute_id,
+            admin_user_id=ADMIN_ID,
+            decision="resolved_partial",
+            admin_decision="Partial refund on coupon order",
+            customer_momo=CUSTOMER_MOMO,
+            partial_refund_ngwee=partial,
+        )
+
+        kwargs = mock_refund.call_args.kwargs
+        # paid items = 200_000 - 20_000 = 180_000; restocking 10% = 18_000
+        # → return_transport = 180_000 - 18_000 - 50_000 = 112_000 (not 130_000)
+        assert kwargs["return_transport_ngwee"] == 112_000
+        rederived = compute_lane2_refund(
+            item_ngwee=GROSS_NGEWEE - 20_000,
+            outbound_delivery_ngwee=0,
+            return_transport_ngwee=kwargs["return_transport_ngwee"],
+            restocking_fee_bps=1000,
+        )
+        assert rederived.refund_ngwee == partial
+
     @patch("app.services.disputes.service.evaluate_and_release")
     @patch("app.services.disputes.service.execute_refund")
     def test_failed_refund_leaves_dispute_under_review_redrivable(
