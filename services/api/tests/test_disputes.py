@@ -46,6 +46,18 @@ GROSS_NGEWEE = 200_000
 
 
 @pytest.fixture(autouse=True)
+def _verified_refund_destination(monkeypatch: pytest.MonkeyPatch) -> None:
+    """qa-1 #1194: these tests seed no payments row; treat the request number as verified.
+
+    The destination rule itself is covered in test_refund_operator_destination.py.
+    """
+    monkeypatch.setattr(
+        "app.services.disputes.service.resolve_operator_refund_destination",
+        lambda _client, *, order_id, requested_momo: (requested_momo or CUSTOMER_MOMO, "mtn"),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """These refund-path tests exercise behaviour with payouts ON (unchanged).
 
@@ -571,9 +583,7 @@ class TestResolutionDispatch:
         _seed_fake_dispute(fake, dispute_id=dispute_id, order_id=order_id)
         service = _FakeServiceWrapper(fake)
         partial = 50_000
-        mock_refund.return_value = MagicMock(
-            refund_id=str(uuid.uuid4()), amount_ngwee=partial
-        )
+        mock_refund.return_value = MagicMock(refund_id=str(uuid.uuid4()), amount_ngwee=partial)
 
         record = resolve(
             service,
@@ -655,9 +665,7 @@ class TestResolutionDispatch:
         _seed_fake_dispute(fake, dispute_id=dispute_id, order_id=order_id)
         service = _FakeServiceWrapper(fake)
         # Executed amount (49_999) != decided (50_000) → drift.
-        mock_refund.return_value = MagicMock(
-            refund_id=str(uuid.uuid4()), amount_ngwee=49_999
-        )
+        mock_refund.return_value = MagicMock(refund_id=str(uuid.uuid4()), amount_ngwee=49_999)
 
         with pytest.raises(AppError) as excinfo:
             resolve(

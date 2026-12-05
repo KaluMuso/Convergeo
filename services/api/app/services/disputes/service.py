@@ -28,6 +28,7 @@ from app.services.events.disputes_policy import (
 )
 from app.services.payouts.gate import DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED
 from app.services.refunds.config import load_restocking_fee_bps
+from app.services.refunds.destination import resolve_operator_refund_destination
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
 from app.services.refunds.math import compute_lane2_refund, restocking_fee_ngwee
 from app.services.stock.claim import run_sql_script, sql_uuid
@@ -379,11 +380,17 @@ def resolve(
     admin_user_id: str,
     decision: ResolveDecision,
     admin_decision: str,
-    customer_momo: str,
+    customer_momo: str | None = None,
     customer_rail: CustomerRail = "mtn",
     partial_refund_ngwee: int | None = None,
 ) -> DisputeRecord:
-    """Resolve a dispute and dispatch the matching M08 ledger outcome."""
+    """Resolve a dispute and dispatch the matching M08 ledger outcome.
+
+    A refund outcome pays only the verified destination for the order (the Mobile
+    Money number that paid, else the SMS-confirmed phone; qa-1 #1194).
+    ``customer_momo`` is an optional confirmation and ``customer_rail`` is ignored
+    for refunds: neither can redirect the money.
+    """
     snapshot = load_dispute_snapshot(service_client, dispute_id)
     if snapshot is None:
         raise AppError(code="not_found", message="Dispute not found", http_status=404)
@@ -427,6 +434,8 @@ def resolve(
     # and a pending customer payout that the sweeper would send once payouts are
     # enabled. Refuse BEFORE any write; release-to-vendor is unaffected.
     refund_key = _REFUND_IDEMPOTENCY_KEYS.get(decision)
+    refund_momo = ""
+    refund_rail: CustomerRail = customer_rail
     if refund_key is not None:
         ensure_refund_allowed(
             service_client,
@@ -435,14 +444,18 @@ def resolve(
             surface="dispute_resolve",
             code=DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED,
         )
+        # qa-1 #1194: pay only the verified destination; the request cannot redirect it.
+        refund_momo, refund_rail = resolve_operator_refund_destination(
+            service_client, order_id=order_id, requested_momo=customer_momo
+        )
 
     if decision == "resolved_refund":
         execute_refund(
             service_client=service_client,
             order_id=order_id,
             lane=1,
-            customer_rail=customer_rail,
-            customer_momo=customer_momo,
+            customer_rail=refund_rail,
+            customer_momo=refund_momo,
             dispute_id=dispute_id,
             override_service_booking_block=True,
             override_actor=admin_user_id,
@@ -463,8 +476,8 @@ def resolve(
             order_id=order_id,
             lane=2,
             return_transport_ngwee=return_transport,
-            customer_rail=customer_rail,
-            customer_momo=customer_momo,
+            customer_rail=refund_rail,
+            customer_momo=refund_momo,
             dispute_id=dispute_id,
             override_service_booking_block=True,
             override_actor=admin_user_id,
