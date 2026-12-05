@@ -26,6 +26,8 @@ Usage (on the staging host, env from /root/vergeo5-api-staging.env):
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -35,6 +37,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
@@ -100,7 +103,12 @@ def check_guards(env: dict[str, str]) -> list[str]:
         errors.append("PAYMENTS_ALLOW_PRODUCTION is set; refusing")
     if not env.get("LENCO_SANDBOX_BASE_URL", "").strip():
         errors.append("LENCO_SANDBOX_BASE_URL missing (the API must be on the Lenco sandbox)")
-    for name in ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "INTERNAL_RECONCILIATION_TOKEN"):
+    for name in (
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_ANON_KEY",
+        "INTERNAL_RECONCILIATION_TOKEN",
+        "LENCO_API_TOKEN",
+    ):
         if not env.get(name, "").strip():
             errors.append(f"{name} missing")
     return errors
@@ -274,6 +282,34 @@ def _call(api: Any, method: str, path: str, token: str, **kw: Any) -> Any:
     return resp.json() if resp.content else {}
 
 
+def signed_collection_webhook(
+    *, reference: str, amount_ngwee: int, token: str
+) -> tuple[bytes, str]:
+    """A `collection.successful` webhook body plus its Lenco signature, for the staging API only.
+
+    Same shape and signing as Lenco: HMAC-SHA512 over the raw body, keyed by sha256(api token).
+    Used because the staging Lenco sandbox answers 403 (#1185), so no real callback can arrive.
+    The amount comes from our own payment row, so the API's own amount/reference checks still run.
+    """
+    major = (Decimal(amount_ngwee) / Decimal(100)).quantize(Decimal("0.01"))
+    body = json.dumps(
+        {
+            "event": "collection.successful",
+            "data": {
+                "id": f"drill-{uuid.uuid4()}",
+                "reference": reference,
+                "lencoReference": f"drill-{uuid.uuid4().hex[:12]}",
+                "status": "successful",
+                "currency": "ZMW",
+                "amount": f"{major}",
+            },
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+    key = hashlib.sha256(token.encode("utf-8")).hexdigest().encode("utf-8")
+    return body, hmac.new(key, body, hashlib.sha512).hexdigest()
+
+
 def make_paid_k2_order(api: Any, *, buyer: str, vendor: str, flow: str, env: dict[str, str]) -> str:
     """Vendor coupon -> buyer checkout with it -> sandbox Mobile Money paid. Returns order id."""
     now = datetime.now(UTC)
@@ -337,12 +373,35 @@ def make_paid_k2_order(api: Any, *, buyer: str, vendor: str, flow: str, env: dic
         },
     )
     token = env["INTERNAL_RECONCILIATION_TOKEN"]
+    # Staging Lenco sandbox is unreachable (403, #1185): settle with a signed webhook instead.
+    import lenco_sandbox_money_drill as drill
+
+    if not _UUID_RE.match(str(group_id)):
+        raise RuntimeError("checkout group id is not a uuid")
+    row = drill.PgConn(env["SUPABASE_DB_URL"]).scalar(
+        "SELECT concat(lenco_reference, '|', amount_ngwee::text) FROM public.payments "
+        f"WHERE checkout_group_id = '{group_id}'::uuid "
+        "ORDER BY created_at DESC LIMIT 1;"
+    )
+    reference, _, amount_text = (row or "").partition("|")
+    if not reference or not amount_text.isdigit():
+        raise RuntimeError("no payment row to settle")
+    hook_body, signature = signed_collection_webhook(
+        reference=reference, amount_ngwee=int(amount_text), token=env["LENCO_API_TOKEN"]
+    )
+    hook = api.post(
+        "/webhooks/lenco",
+        content=hook_body,
+        headers={"X-Lenco-Signature": signature, "Content-Type": "application/json"},
+    )
+    if hook.status_code != 200:
+        raise RuntimeError(f"staging webhook refused: HTTP {hook.status_code} {hook.text[:200]}")
     deadline = time.monotonic() + 240
     status: Any = None
     last: Any = None
     ticks: dict[str, Any] = {}
     while time.monotonic() < deadline:
-        for tick in ("webhook-drain-tick", "poll-tick"):
+        for tick in ("webhook-drain-tick",):
             resp = api.post(f"/internal/reconciliation/{tick}", headers={"X-Internal-Token": token})
             ticks[tick] = resp.text[:200]
         last = _call(api, "GET", "/payments/status", buyer, params={"group": group_id})

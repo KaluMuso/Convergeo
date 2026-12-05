@@ -45,6 +45,7 @@ def good_env() -> dict[str, str]:
         "SUPABASE_SERVICE_ROLE_KEY": "k",
         "SUPABASE_ANON_KEY": "a",
         "INTERNAL_RECONCILIATION_TOKEN": "t",
+        "LENCO_API_TOKEN": "sandbox-token-for-tests",
     }
 
 
@@ -148,3 +149,20 @@ def test_blocked_run_never_touches_the_network(leg: Any, monkeypatch: pytest.Mon
     monkeypatch.setenv("LENCO_ENV", "production")
     out = leg.run(argparse.Namespace(scenario="all", report="/tmp/x.json"))
     assert out["verdict"] == "BLOCKED_EXTERNAL" and out["blockers"]
+
+
+def test_signed_webhook_passes_the_real_verifier_and_carries_the_k23_amount(leg: Any) -> None:
+    from app.services.payments.webhook_verify import verify_lenco_webhook
+
+    body, signature = leg.signed_collection_webhook(
+        reference="ord-x.pay-y", amount_ngwee=2300, token="tok"
+    )
+    result = verify_lenco_webhook(raw_body=body, signature=signature, api_token="tok")
+    assert result.valid
+    assert result.raw is not None
+    assert result.raw["event"] == "collection.successful"
+    assert result.raw["data"]["amount"] == "23.00"
+    assert result.raw["data"]["reference"] == "ord-x.pay-y"
+    assert not result.flags
+    bad = verify_lenco_webhook(raw_body=body, signature=signature, api_token="other")
+    assert not bad.valid
