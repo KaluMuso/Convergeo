@@ -15,7 +15,12 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from app.services.notifications.adapters.base import FailureKind, NoopAdapter, OutboxMessage
+from app.services.notifications.adapters.base import (
+    ChannelAdapter,
+    FailureKind,
+    NoopAdapter,
+    OutboxMessage,
+)
 from app.services.notifications.adapters.email import (
     EMAIL_TEMPLATES,
     TEMPLATE_STREAMS,
@@ -319,15 +324,16 @@ class _Recorder(NoopAdapter):
 def _dispatcher(
     client: _Client, live: frozenset[str] | None
 ) -> tuple[NotificationDispatcher, dict[str, _Recorder]]:
-    adapters = {c: _Recorder() for c in ("whatsapp", "sms", "email")}
+    recorders = {c: _Recorder() for c in ("whatsapp", "sms", "email")}
+    adapters: dict[str, ChannelAdapter] = dict(recorders)
     return (
         NotificationDispatcher(
-            client,  # type: ignore[arg-type]
+            client,
             adapters,
             channel_pace_seconds={},
             live_channels=live,
         ),
-        adapters,
+        recorders,
     )
 
 
