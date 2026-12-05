@@ -184,6 +184,7 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         </Button>
 
         <Button
+          className="text-[var(--primary-btn-fg)]"
           disabled={submitting || !session}
           loading={submitting}
           loadingLabel={t("payouts.method.saving")}

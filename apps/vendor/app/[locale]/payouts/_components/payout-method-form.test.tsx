@@ -34,13 +34,15 @@ vi.mock("../../listings/new/_lib/ui", () => ({
     onClick,
     disabled,
     type = "button",
+    className,
   }: {
     children: React.ReactNode;
     onClick?: () => void;
     disabled?: boolean;
     type?: "button" | "submit";
+    className?: string;
   }) => (
-    <button type={type} disabled={disabled} onClick={onClick}>
+    <button type={type} disabled={disabled} onClick={onClick} className={className}>
       {children}
     </button>
   ),
@@ -71,6 +73,12 @@ afterEach(() => {
 });
 
 describe("PayoutMethodForm", () => {
+  it("uses the primary button text token on the save submit button", () => {
+    render(<PayoutMethodForm locale="en" />);
+    const submit = screen.getByRole("button", { name: "payouts.method.submit" });
+    expect(submit.className).toContain("text-[var(--primary-btn-fg)]");
+  });
+
   it("sends an email OTP when Send code is clicked", async () => {
     const user = userEvent.setup();
     render(<PayoutMethodForm locale="en" />);

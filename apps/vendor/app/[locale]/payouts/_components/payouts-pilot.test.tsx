@@ -47,9 +47,10 @@ describe("PayoutsView in the pilot", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/K\d/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "/en/payouts/method");
+    const cta = screen.getByRole("link", { name: vendorMessages.payouts.pilot.setup.cta });
+    expect(cta).toHaveAttribute("href", "/en/payouts/method");
+    expect(cta.className).toContain("text-[var(--primary-btn-fg)]");
+    expect(cta.className).not.toContain("text-white");
     expect(screen.queryByText(/WhatsApp/)).not.toBeInTheDocument();
     expect(screen.getByText(/by email and in the app/)).toBeInTheDocument();
     expect(getBalances).not.toHaveBeenCalled();

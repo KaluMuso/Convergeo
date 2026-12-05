@@ -42,7 +42,7 @@ export function PayoutsPilotNotice({ locale }: { locale: string }) {
         <h2 className="text-sm font-semibold text-text">{t("payouts.pilot.setup.heading")}</h2>
         <p className="text-sm text-text-2">{t("payouts.pilot.setup.body")}</p>
         <Link
-          className="inline-flex min-h-11 items-center self-start rounded-md bg-primary px-4 text-sm font-medium text-white"
+          className="inline-flex min-h-11 items-center self-start rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] hover:bg-[var(--primary-btn-hover)]"
           href={`/${locale}/payouts/method`}
         >
           {t("payouts.pilot.setup.cta")}
