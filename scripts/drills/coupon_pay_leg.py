@@ -48,7 +48,7 @@ ALLOWED_API_BASES = frozenset({"https://api.staging.vergeo5.com", "http://127.0.
 COUPON_FLOWS = ("happy", "cancel", "return")
 K2_NGWEE = 200
 PRICE_NGWEE = 2_500  # K25 listing
-MOMO_SUCCESS_NUMBER = "0961111111"  # Lenco sandbox MTN success, local format
+MOMO_SUCCESS_NUMBER = "+260961111111"  # sandbox MTN success; checkout needs +260
 
 TAG = "DRILL"
 BUYER_EMAIL = "drill+coupon-buyer@example.com"
@@ -337,7 +337,7 @@ def make_paid_k2_order(api: Any, *, buyer: str, vendor: str, flow: str, env: dic
         },
     )
     token = env["INTERNAL_RECONCILIATION_TOKEN"]
-    deadline = time.monotonic() + 150
+    deadline = time.monotonic() + 240
     status: Any = None
     last: Any = None
     ticks: dict[str, Any] = {}
