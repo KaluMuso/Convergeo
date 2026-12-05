@@ -1599,7 +1599,8 @@
         "body": "请现在添加您的移动支付号码。我们会核对号码名称与您已验证的姓名是否一致，然后等待 24 小时后才可使用。在付款功能开启之前，不会向该号码转账。",
         "cta": "添加或更改收款号码"
       }
-    }
+    },
+    "feeNote": "试点期间，结算费用由 Vergeo5 承担。已放款金额达到 K200 或以上时，每天结算一次。试点结束后可能收取费用，并提前 30 天通知。"
   },
   "scan": {
     "meta": {
@@ -3231,8 +3232,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts start soon",
-        "body": "We are not paying out through the app during the pilot. Your sales are still tracked — open Payouts to see how money works for now."
+        "title": "由我们团队每日结算",
+        "body": "试点期间，我们团队每天结算一次，已放款金额达到 K200 即可。结算费用由 Vergeo5 承担。请打开“结算”添加您的收款号码。"
       }
     },
     "jobs": {

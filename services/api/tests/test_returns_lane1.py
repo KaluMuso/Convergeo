@@ -37,6 +37,15 @@ EVIDENCE_PATH = f"orders/{CUSTOMER_A_ID}/{ORDER_A_ID}/evidence-1.jpg"
 
 
 @pytest.fixture(autouse=True)
+def _lane1_ledger_prereqs_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept-path unit tests avoid Postgres; ledger preflight is covered separately."""
+    monkeypatch.setattr(
+        "app.services.returns.lane1._prepare_lane1_accept_ledger",
+        lambda **_kwargs: None,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """These refund-path tests exercise behaviour with payouts ON (unchanged).
 
@@ -412,6 +421,31 @@ def test_vendor_accept_refunds_the_verified_destination_and_its_rail(
     assert kwargs["customer_rail"] == "airtel"
 
 
+@patch("app.services.returns.lane1.execute_refund")
+@patch("app.services.returns.lane1._prepare_lane1_accept_ledger")
+def test_vendor_accept_refuses_when_ledger_not_ready_and_writes_no_refund(
+    mock_prepare_ledger: MagicMock,
+    mock_execute_refund: MagicMock,
+) -> None:
+    mock_prepare_ledger.side_effect = AppError(
+        code="ledger_account_unavailable",
+        message="Vendor ledger is not ready for return shipping recovery",
+        http_status=503,
+    )
+    fake = FakeSupabaseClient()
+    _requested_return(fake)
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.code == "ledger_account_unavailable"
+    assert caught.value.http_status == 503
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
 @pytest.mark.parametrize(
     ("loader_result", "code", "status"),
     [
@@ -779,3 +813,116 @@ def test_delivery_not_counted_when_earlier_refund_carried_no_delivery(
         order_id="o1",
         own_source_key="return-b-refund",
     )
+
+
+# --- Ledger preflight (#1162): fail closed before any money write -----------
+
+from app.services.ledger.engine import LedgerAccountNotFoundError, LedgerError  # noqa: E402
+from app.services.ledger.templates import TEMPLATE_REGISTRY, LedgerTemplate  # noqa: E402
+
+
+def _rec(calls: list[str], name: str, ret: Any) -> Any:
+    calls.append(name)
+    return ret
+
+
+_REAL_PREPARE = lane1_service._prepare_lane1_accept_ledger  # captured before the autouse no-op
+
+
+def test_prepare_ledger_provisions_then_validates_clawback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: _rec(calls, ref.kind, "x"))
+    monkeypatch.setattr(
+        lane1_service, "ensure_vendor_ledger_accounts", lambda vid: _rec(calls, "ensure", 2)
+    )
+    monkeypatch.setattr(
+        lane1_service, "resolve_posting_account_ids", lambda legs: _rec(calls, "resolve", [])
+    )
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert calls == [
+        "ensure",
+        "escrow",
+        "platform_cash",
+        "delivery_revenue",
+        "marketing_expense",
+        "resolve",
+    ]
+
+
+def test_prepare_ledger_skips_clawback_validation_when_no_shipping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resolve = MagicMock()
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 0)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", resolve)
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
+    resolve.assert_not_called()
+
+
+def test_prepare_ledger_provision_failure_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(_vid: str) -> int:
+        raise LedgerError("db down")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", boom)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_prepare_ledger_missing_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(_legs: object) -> list[Any]:
+        raise LedgerAccountNotFoundError("vendor_payable")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", missing)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_prepare_ledger_missing_platform_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(ref: object) -> str:
+        raise LedgerAccountNotFoundError("escrow")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", missing)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_preflight_legs_match_the_shipping_clawback_actually_posted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Parity: preflight validates exactly the template args the real post uses."""
+    posted: dict[str, object] = {}
+
+    def fake_post(**kwargs: object) -> object:
+        posted.update(kwargs)
+        return MagicMock(id="txn-1")
+
+    monkeypatch.setattr(lane1_service, "post_transaction", fake_post)
+    lane1_service._charge_return_shipping_to_vendor(
+        return_id=RETURN_A_ID,
+        order_id=ORDER_A_ID,
+        vendor_id=VENDOR_A_ID,
+        return_shipping_ngwee=2500,
+    )
+
+    seen: list[object] = []
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(
+        lane1_service, "resolve_posting_account_ids", lambda legs: seen.append(legs)
+    )
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+
+    expected = TEMPLATE_REGISTRY[LedgerTemplate.CLAWBACK](
+        clawback_ngwee=posted["clawback_ngwee"], vendor_id=posted["vendor_id"]
+    )
+    assert posted["template"] == LedgerTemplate.CLAWBACK
+    assert seen == [expected.legs]
