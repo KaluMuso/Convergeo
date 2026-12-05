@@ -191,8 +191,6 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PUT /config/taxonomy/{umbrella}/{category_slug}/presentation": ADMIN_WRITE,
     "DELETE /config/taxonomy/{umbrella}/{category_slug}/presentation": ADMIN_WRITE,
     "POST /config/category-media/sign": ADMIN_WRITE,
-    "GET /config/categories/ai/status": ADMIN_WRITE,
-    "GET /config/categories/ai/cost-log": ADMIN_WRITE,
     "POST /config/categories/ai/{category_id}/generate-images": SENSITIVE_WRITE,
     "POST /config/categories/ai/{category_id}/adopt-image": ADMIN_WRITE,
     "POST /config/categories/ai/{category_id}/suggest-copy": SENSITIVE_WRITE,
