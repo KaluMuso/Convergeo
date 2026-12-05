@@ -34,13 +34,15 @@ vi.mock("../../listings/new/_lib/ui", () => ({
     onClick,
     disabled,
     type = "button",
+    className,
   }: {
     children: React.ReactNode;
     onClick?: () => void;
     disabled?: boolean;
     type?: "button" | "submit";
+    className?: string;
   }) => (
-    <button type={type} disabled={disabled} onClick={onClick}>
+    <button type={type} disabled={disabled} onClick={onClick} className={className}>
       {children}
     </button>
   ),
@@ -79,6 +81,12 @@ afterEach(() => {
 });
 
 describe("PayoutMethodForm", () => {
+  it("uses the primary button text token on the save submit button", () => {
+    render(<PayoutMethodForm locale="en" />);
+    const submit = screen.getByRole("button", { name: "payouts.method.submit" });
+    expect(submit.className).toContain("text-[var(--primary-btn-fg)]");
+  });
+
   it("sends an email OTP when Send code is clicked", async () => {
     const user = userEvent.setup();
     render(<PayoutMethodForm locale="en" />);
@@ -94,14 +102,14 @@ describe("PayoutMethodForm", () => {
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
   });
 
-  it("hides the 24h hold banner and saved number when no number is saved", async () => {
+  it("shows the forward-looking hold warning and no saved number when none is on file", async () => {
     render(<PayoutMethodForm locale="en" />);
     await waitFor(() => expect(getBalances).toHaveBeenCalled());
-    expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
+    expect(screen.getByText("payouts.method.holdWarningTitle")).toBeInTheDocument();
     expect(screen.queryByTestId("payout-saved-number")).not.toBeInTheDocument();
   });
 
-  it("hides the banner once the hold has passed but still shows the last 4 digits", async () => {
+  it("shows the saved last four digits and the forward-looking hold warning", async () => {
     getBalances.mockResolvedValue({
       payouts_blocked: false,
       payout_hold_until: "2026-12-01T10:00:00+00:00",
@@ -110,17 +118,6 @@ describe("PayoutMethodForm", () => {
     });
     render(<PayoutMethodForm locale="en" />);
     expect(await screen.findByTestId("payout-saved-number")).toHaveTextContent("9005");
-    expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
-  });
-
-  it("shows the banner only while the hold is in the future", async () => {
-    getBalances.mockResolvedValue({
-      payouts_blocked: true,
-      payout_hold_until: "2099-01-01T00:00:00+00:00",
-      payout_msisdn: "0761359005",
-      payout_rail: "mtn",
-    });
-    render(<PayoutMethodForm locale="en" />);
-    expect(await screen.findByTestId("payout-hold-notice")).toBeInTheDocument();
+    expect(screen.getByText("payouts.method.holdWarningTitle")).toBeInTheDocument();
   });
 });

@@ -837,7 +837,7 @@
       "title": "We are still checking your ID",
       "body": "You can prepare listings now, but buyers only see them after your verification is approved.",
       "cta": "See my ID check",
-      "wholesaleLocked": "Bulk prices open after your business papers are checked (T2)."
+      "wholesaleLocked": "Bulk prices open after your business papers are checked."
     },
     "variants": {
       "heading": "Colours, sizes and other options",
@@ -1562,6 +1562,8 @@
       "back": "⚠ ← Bweleleni to payouts",
       "title": "⚠ Payout method",
       "intro": "Type an MTN or Airtel number in your name. We check the name with Lenco before we save it.",
+      "holdWarningTitle": "Money sending pauses for 24 hours",
+      "holdWarningBody": "When you add or change your Mobile Money number, we wait 24 hours before sending money to it. This keeps your money safe.",
       "msisdnLabel": "Mobile money number",
       "msisdnPlaceholder": "e.g. 0977123456",
       "railLabel": "Network",

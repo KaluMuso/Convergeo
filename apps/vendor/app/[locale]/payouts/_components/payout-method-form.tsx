@@ -139,16 +139,13 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         </p>
       ) : null}
 
-      {current?.payouts_blocked ? (
-        <div
-          className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
-          role="status"
-          data-testid="payout-hold-notice"
-        >
-          <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
-        </div>
-      ) : null}
+      <div
+        className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
+        role="status"
+      >
+        <p className="font-medium">{t("payouts.method.holdWarningTitle")}</p>
+        <p className="mt-1">{t("payouts.method.holdWarningBody")}</p>
+      </div>
 
       {error ? (
         <p className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
@@ -209,6 +206,7 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         </Button>
 
         <Button
+          className="text-[var(--primary-btn-fg)]"
           disabled={submitting || !session}
           loading={submitting}
           loadingLabel={t("payouts.method.saving")}
