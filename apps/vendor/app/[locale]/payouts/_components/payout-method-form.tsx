@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
-import { createPayoutsClient } from "../_lib/payouts-client";
+import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
 
 type PayoutMethodFormProps = {
   locale: string;
@@ -27,9 +27,24 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [current, setCurrent] = useState<PayoutBalances | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
+
+  const loadCurrent = useCallback(async () => {
+    try {
+      setCurrent(await payoutsClient.getBalances());
+    } catch {
+      setCurrent(null);
+    }
+  }, [payoutsClient]);
+
+  useEffect(() => {
+    if (session?.access_token) {
+      void loadCurrent();
+    }
+  }, [session?.access_token, loadCurrent]);
 
   useEffect(() => {
     if (resendCooldown <= 0) {
@@ -81,6 +96,7 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
       });
       setSuccess(t("payouts.method.success"));
       setOtp("");
+      void loadCurrent();
     } catch (err) {
       if (err instanceof ApiError && err.code === "payout_method_name_mismatch") {
         setError(t("payouts.errors.nameMismatch"));
@@ -117,13 +133,22 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         <p className="text-sm text-text-2">{t("payouts.method.intro")}</p>
       </header>
 
-      <div
-        className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
-        role="status"
-      >
-        <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-        <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
-      </div>
+      {current?.payout_msisdn ? (
+        <p className="text-sm text-text-2" data-testid="payout-saved-number">
+          {t("payouts.hold.savedNumber", { last4: current.payout_msisdn.slice(-4) })}
+        </p>
+      ) : null}
+
+      {current?.payouts_blocked ? (
+        <div
+          className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
+          role="status"
+          data-testid="payout-hold-notice"
+        >
+          <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
+          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+        </div>
+      ) : null}
 
       {error ? (
         <p className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">

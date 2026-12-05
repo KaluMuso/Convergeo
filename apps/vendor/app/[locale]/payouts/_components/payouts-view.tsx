@@ -172,6 +172,12 @@ function LivePayoutsView({ locale }: { locale: string }) {
         </div>
       ) : null}
 
+      {balances?.payout_msisdn ? (
+        <p className="text-sm text-text-2" data-testid="payout-saved-number">
+          {t("payouts.hold.savedNumber", { last4: balances.payout_msisdn.slice(-4) })}
+        </p>
+      ) : null}
+
       {balances?.payouts_blocked ? (
         <div
           className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
