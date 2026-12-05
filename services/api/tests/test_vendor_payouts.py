@@ -569,3 +569,50 @@ def test_method_change_reauth_rate_limited(
 
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "rate_limited"
+
+
+def test_method_repeat_save_same_number_is_idempotent_without_otp(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    hold = "2026-12-06T10:00:00+00:00"
+    vendor_row.update(payout_msisdn="0977888777", payout_rail="mtn", payout_hold_until=hold)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "+260977888777", "payout_rail": "mtn", "otp": "000000"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["payout_hold_until"] == hold
+    otp_mock.assert_not_called()
+    assert vendor_row["payout_hold_until"] == hold
+
+
+def test_method_change_to_new_number_still_requires_otp(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    vendor_row.update(
+        payout_msisdn="0977888777",
+        payout_rail="mtn",
+        payout_hold_until="2026-12-06T10:00:00+00:00",
+    )
+
+    with patch(
+        "app.routers.vendor_payouts.verify_reauth_otp",
+        side_effect=AppError(code="reauth_failed", message="bad", http_status=403),
+    ) as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "0966111222", "payout_rail": "mtn", "otp": "000000"},
+        )
+
+    assert response.status_code == 403
+    otp_mock.assert_called_once()
+    assert vendor_row["payout_msisdn"] == "0977888777"

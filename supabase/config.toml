@@ -110,7 +110,7 @@ port = 54324
 # smtp_port = 54325
 # pop3_port = 54326
 # admin_email = "admin@email.com"
-# sender_name = "Admin"
+# sender_name = "Vergeo5"
 
 [storage]
 enabled = true
@@ -262,6 +262,23 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# Vergeo5 brand: auth email subjects (local stack; prod/staging dashboard values are
+# listed in docs/ops/auth-email-branding.md and are changed by hand, not config push).
+[auth.email.template.confirmation]
+subject = "Confirm your Vergeo5 account"
+
+[auth.email.template.recovery]
+subject = "Reset your Vergeo5 password"
+
+[auth.email.template.magic_link]
+subject = "Your Vergeo5 verification code"
+
+[auth.email.template.email_change]
+subject = "Confirm your new Vergeo5 email"
+
+[auth.email.template.reauthentication]
+subject = "Your Vergeo5 verification code"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

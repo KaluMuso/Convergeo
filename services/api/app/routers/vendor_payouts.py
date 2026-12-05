@@ -510,6 +510,20 @@ def download_payout_statement(
     )
 
 
+def _current_payout_method(
+    service_client: _ServiceRoleClient,
+    vendor_id: str,
+) -> dict[str, Any] | None:
+    response = (
+        service_client.client.table("vendors")
+        .select("payout_msisdn, payout_rail, payout_hold_until")
+        .eq("id", vendor_id)
+        .maybe_single()
+        .execute()
+    )
+    return _single_row(response)
+
+
 @router.post("/method", response_model=PayoutMethodChangeResponse)
 async def change_payout_method(
     request: Request,
@@ -538,6 +552,26 @@ async def change_payout_method(
             code="invalid_rail",
             message="payout_rail must be mtn, airtel, or zamtel",
             http_status=400,
+        )
+
+    # Idempotent repeat: the OTP is single-use, so a second Save of the number already
+    # on file (e.g. a double click) must not demand a fresh code. Nothing changes and the
+    # 24h hold is not extended. Any different number or rail still requires a valid OTP.
+    current = _current_payout_method(service_client, vendor_id)
+    if (
+        current is not None
+        and current["payout_msisdn"] is not None
+        and _normalize_msisdn(str(current["payout_msisdn"])) == normalized_msisdn
+        and current["payout_rail"] == body.payout_rail
+        and current["payout_hold_until"] is not None
+    ):
+        return PayoutMethodChangeResponse(
+            payout_msisdn=normalized_msisdn,
+            payout_rail=body.payout_rail,
+            payout_hold_until=str(current["payout_hold_until"]),
+            resolved_name=None,
+            match_score=1.0,
+            matched=True,
         )
 
     phone = _owner_phone(service_client, owner_user_id) if body.channel == "sms" else None
