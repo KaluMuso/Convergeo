@@ -265,7 +265,7 @@ class _Table:
 
 class _Client:
     def __init__(self) -> None:
-        self.tables = {
+        self.tables: dict[str, list[dict[str, Any]]] = {
             "notification_outbox": [],
             "profiles": [
                 {"id": "cust-1", "phone": "+260970000001", "locale": "en", "notif_prefs": {}}
@@ -323,7 +323,7 @@ def _dispatcher(
     return (
         NotificationDispatcher(
             client,  # type: ignore[arg-type]
-            adapters,  # type: ignore[arg-type]
+            adapters,
             channel_pace_seconds={},
             live_channels=live,
         ),
@@ -421,7 +421,7 @@ async def test_in_app_is_not_duplicated_on_channel_fallback_rows() -> None:
 
 @pytest.mark.asyncio
 async def test_pickup_pin_never_in_email_but_stale_ref_still_suppressed() -> None:
-    from app.services.pickup.tokens import derive_pin, hash_pin  # type: ignore[attr-defined]
+    from app.services.pickup.tokens import derive_pin, hash_pin
 
     client = _Client()
     order_id = "0f8fad5b-d9cb-469f-a165-70867728950e"
