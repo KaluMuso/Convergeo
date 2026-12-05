@@ -138,3 +138,15 @@ describe("DecisionPanel escalation", () => {
     expect(button.disabled).toBe(false);
   });
 });
+
+describe("DecisionPanel refund destination (#1194)", () => {
+  beforeEach(() => {
+    request.mockReset();
+    document.body.innerHTML = "";
+  });
+
+  it("has no phone input (refund destination is resolved server-side)", async () => {
+    const { host } = await mount("under_review");
+    expect(host.querySelector('input[type="tel"]')).toBeNull();
+  });
+});
