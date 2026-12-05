@@ -106,7 +106,7 @@ def _attach_offer_badges(client: Any, response: SearchResponse) -> None:
 
 
 @router.get("/nearby", response_model=NearbyResponse)
-async def nearby(
+def nearby(
     request: Request,
     supabase: Annotated[Any, Depends(get_supabase_client)],
     lat: Annotated[float, Query(ge=-90, le=90)],

@@ -246,7 +246,7 @@ def _published_candidates(
 
 # --- Routes -----------------------------------------------------------------
 @router.get("/feed", response_model=ClipFeedResponse)
-async def get_clip_feed(
+def get_clip_feed(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = MAX_PAGE_SIZE,
@@ -293,7 +293,7 @@ async def get_clip_feed(
 
 
 @router.get("/{clip_id}", response_model=ClipOut)
-async def get_clip(
+def get_clip(
     clip_id: str,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ClipOut:
@@ -336,7 +336,7 @@ async def get_clip(
 
 
 @router.get("/{clip_id}/ranking")
-async def explain_clip_ranking(
+def explain_clip_ranking(
     clip_id: str,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> dict[str, Any]:

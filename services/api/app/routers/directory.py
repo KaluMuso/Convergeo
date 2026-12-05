@@ -1640,7 +1640,7 @@ def _business_summary(client: Any, row: dict[str, Any]) -> BusinessSummary | Non
 
 
 @router.get("", response_model=DirectoryListResponse)
-async def list_directory(
+def list_directory(
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
     q: Annotated[str | None, Query(max_length=200)] = None,
     category: Annotated[str | None, Query(max_length=200)] = None,
@@ -1674,7 +1674,7 @@ async def list_directory(
 
 
 @router.get("/{slug}", response_model=VendorProfileResponse)
-async def get_directory_vendor(
+def get_directory_vendor(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> VendorProfileResponse | RedirectResponse:
@@ -1692,7 +1692,7 @@ async def get_directory_vendor(
 
 
 @router.get("/{slug}/elsewhere", response_model=ElsewhereResponse)
-async def get_directory_vendor_elsewhere(
+def get_directory_vendor_elsewhere(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
     product: Annotated[str | None, Query(max_length=200)] = None,

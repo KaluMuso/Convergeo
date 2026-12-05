@@ -369,7 +369,7 @@ def _rate_limit_reviews(
 
 
 @router.get("", response_model=ProductReviewsResponse)
-async def list_product_reviews(
+def list_product_reviews(
     product_id: str,
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ProductReviewsResponse:

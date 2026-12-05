@@ -71,7 +71,7 @@ def _parse_updated_at(value: Any) -> datetime | None:
 
 
 @router.get("/commission-rates", response_model=PublicCommissionRatesResponse)
-async def get_public_commission_rates(
+def get_public_commission_rates(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PublicCommissionRatesResponse:
@@ -155,7 +155,7 @@ def _read_config_int(client: Any, key: str, default: int) -> int:
 
 
 @router.get("/storefront", response_model=PublicStorefrontConfigResponse)
-async def get_public_storefront_config(
+def get_public_storefront_config(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PublicStorefrontConfigResponse:
@@ -193,7 +193,7 @@ class PublicAreasResponse(StrictModel):
 
 
 @router.get("/areas", response_model=PublicAreasResponse)
-async def get_public_areas(
+def get_public_areas(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PublicAreasResponse:
@@ -228,7 +228,7 @@ class PublicBusyModeResponse(StrictModel):
 
 
 @router.get("/busy-mode", response_model=PublicBusyModeResponse)
-async def get_public_busy_mode(
+def get_public_busy_mode(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PublicBusyModeResponse:
