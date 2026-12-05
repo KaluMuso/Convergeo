@@ -1179,7 +1179,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "219"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "220"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1414,7 +1414,7 @@ jobs:
         run: uv sync --dev --frozen
 
       - name: DB-backed integration (curated, isolation-clean)
-        run: uv run pytest tests/test_db_adapter.py tests/test_ticket_purchase.py tests/test_ticket_verify.py tests/test_ticket_wallet.py tests/test_ticket_scan_sync.py tests/test_ticket_transfer.py tests/test_event_release.py tests/test_search_analytics.py tests/test_service_escrow.py tests/test_vendor_analytics.py tests/test_review_aggregate.py tests/test_listing_below_median.py tests/test_kyc_state.py -q
+        run: uv run pytest tests/test_db_adapter.py tests/test_ticket_purchase.py tests/test_ticket_verify.py tests/test_ticket_wallet.py tests/test_ticket_scan_sync.py tests/test_ticket_transfer.py tests/test_event_release.py tests/test_search_analytics.py tests/test_service_escrow.py tests/test_vendor_analytics.py tests/test_review_aggregate.py tests/test_listing_below_median.py tests/test_kyc_state.py tests/test_returns_lane1_ledger_db.py -q
 
       - name: RLS isolation matrix
         # BLOCKING since R02 (2026-08-01). The `continue-on-error: true` here

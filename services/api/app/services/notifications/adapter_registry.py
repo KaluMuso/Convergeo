@@ -2,9 +2,9 @@
 
 WhatsApp is always constructed (its adapter resolves env lazily at send-time and
 never raises on construction). SMS/email builders read required env eagerly and
-raise when unconfigured; in pre-credential environments we fall back to a
-``NoopAdapter`` for those channels so the dispatch tick keeps working while the
-system is still live-ready the moment env is present.
+raise when unconfigured; in pre-credential environments those channels get an
+``UnconfiguredAdapter`` that fails every send (never a silent "success"), so a row
+is retried or falls back to email.
 
 Staging (``ENV=staging``) forces noop adapters unless ``STAGING_ALLOW_OUTBOUND``
 is explicitly truthy — production WhatsApp/SMS/email must not fire from staging.
@@ -13,14 +13,41 @@ is explicitly truthy — production WhatsApp/SMS/email must not fire from stagin
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 from app.core.env_guards import outbound_suppressed
-from app.services.notifications.adapters.base import ChannelAdapter, NoopAdapter
+from app.services.notifications.adapters.base import (
+    ChannelAdapter,
+    FailureKind,
+    NoopAdapter,
+    OutboxMessage,
+    SendResult,
+)
 from app.services.notifications.adapters.email import build_email_adapter
 from app.services.notifications.adapters.sms import build_sms_adapter
 from app.services.notifications.adapters.whatsapp import WhatsAppAdapter
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class UnconfiguredAdapter:
+    """Stands in for a channel with no credentials. It FAILS every send.
+
+    A noop that reports success would mark the row ``sent`` and silently drop the
+    notification (and skip the fallback to email). Failing keeps the row visible and,
+    for SMS/WhatsApp, lets the dispatcher fall back to the next channel.
+    """
+
+    channel: str
+    retryable: bool = False
+
+    async def send(self, message: OutboxMessage) -> SendResult:
+        return SendResult(
+            success=False,
+            failure_kind=FailureKind.RETRYABLE if self.retryable else FailureKind.PERMANENT,
+            message=f"{self.channel} adapter not configured",
+        )
 
 
 def build_adapters() -> dict[str, ChannelAdapter]:
@@ -38,13 +65,13 @@ def build_adapters() -> dict[str, ChannelAdapter]:
     try:
         adapters["sms"] = build_sms_adapter()
     except Exception:
-        logger.warning("SMS adapter not configured, using noop", exc_info=True)
-        adapters["sms"] = NoopAdapter()
+        logger.warning("SMS adapter not configured; sends will fail over to email")
+        adapters["sms"] = UnconfiguredAdapter("sms")
 
     try:
         adapters["email"] = build_email_adapter()
     except Exception:
-        logger.warning("Email adapter not configured, using noop", exc_info=True)
-        adapters["email"] = NoopAdapter()
+        logger.error("Email adapter not configured (RESEND_API_KEY); email sends will retry")
+        adapters["email"] = UnconfiguredAdapter("email", retryable=True)
 
     return adapters

@@ -447,7 +447,9 @@ function AccountOnboardingFlow({
           t(
             code === "momo_account_not_found"
               ? "onboarding.errors.momoNotFound"
-              : "onboarding.errors.submitFailed",
+              : code === "lenco_resolve_failed"
+                ? "onboarding.errors.momoCheckUnavailable"
+                : "onboarding.errors.submitFailed",
           ),
         );
       }

@@ -157,10 +157,11 @@ def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
             event_type=RFQ_EXPIRED_EVENT,
             entity_id=job_id,
             channel="whatsapp",
-            template=None,
+            template="rfq_expired",
             payload={
                 "job_id": job_id,
                 "category": str(job.get("category", "")),
+                "recipient_id": customer_id,
                 "recipient_user_id": customer_id,
                 "note": EXPIRY_NOTE,
             },

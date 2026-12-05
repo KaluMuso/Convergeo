@@ -15,10 +15,12 @@ type DecisionPanelProps = {
   onDecided: (outcome?: "escalated") => void;
 };
 
-const RAILS = ["mtn", "airtel", "zamtel"] as const;
-
 /** Server error: refunds are refused while payouts are disabled (no money moved). */
 const REFUND_UNAVAILABLE_PAYOUTS_DISABLED = "dispute.refund_unavailable_payouts_disabled";
+
+/** Server errors: refunds go only to the verified paying number (#1194). */
+const REFUND_DESTINATION_UNVERIFIED = "refund.destination_unverified";
+const REFUND_DESTINATION_MISMATCH = "refund.destination_mismatch";
 
 export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const t = useTranslations("admin.disputes.detail.decision");
@@ -30,8 +32,6 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const [note, setNote] = useState("");
   const [escalateNote, setEscalateNote] = useState("");
   const [partialNgwee, setPartialNgwee] = useState("");
-  const [customerMomo, setCustomerMomo] = useState(detail.order.customer_phone ?? "");
-  const [customerRail, setCustomerRail] = useState<(typeof RAILS)[number]>("mtn");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,11 +138,6 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
       }
     }
 
-    if (!customerMomo.trim()) {
-      setError(t("momoRequired"));
-      return;
-    }
-
     setError(null);
     setConfirming(true);
   };
@@ -166,8 +161,6 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
           decision,
           note: note.trim(),
           partial_refund_ngwee: partialValue ?? null,
-          customer_momo: customerMomo.trim(),
-          customer_rail: customerRail,
         }),
       });
       setMessage(t("success"));
@@ -177,7 +170,11 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
       setError(
         err instanceof ApiError && err.code === REFUND_UNAVAILABLE_PAYOUTS_DISABLED
           ? t("refundUnavailablePayoutsDisabled")
-          : t("failure"),
+          : err instanceof ApiError && err.code === REFUND_DESTINATION_UNVERIFIED
+            ? t("destinationUnverified")
+            : err instanceof ApiError && err.code === REFUND_DESTINATION_MISMATCH
+              ? t("destinationMismatch")
+              : t("failure"),
       );
       return false;
     } finally {
@@ -269,31 +266,11 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         </label>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-sm">
-          <span>{t("customerMomo")}</span>
-          <input
-            className="min-h-11 w-full rounded-md border border-border px-2"
-            type="tel"
-            value={customerMomo}
-            onChange={(event) => setCustomerMomo(event.target.value)}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t("customerRail")}</span>
-          <select
-            className="min-h-11 w-full rounded-md border border-border px-2"
-            value={customerRail}
-            onChange={(event) => setCustomerRail(event.target.value as (typeof RAILS)[number])}
-          >
-            {RAILS.map((rail) => (
-              <option key={rail} value={rail}>
-                {t(`rails.${rail}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {decision !== "release" ? (
+        <p className="text-sm text-muted" data-testid="refund-destination-note">
+          {t("refundToPayer")}
+        </p>
+      ) : null}
 
       <label className="block space-y-1 text-sm">
         <span>{t("note")}</span>
@@ -344,12 +321,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
               })}
             </p>
             {decision !== "release" ? (
-              <p className="font-mono text-xs">
-                {t("refundTo", {
-                  momo: customerMomo,
-                  rail: t(`rails.${customerRail}`),
-                })}
-              </p>
+              <p className="font-mono text-xs">{t("refundToPayer")}</p>
             ) : null}
             <p className="text-xs text-muted">{t("noteRecorded")}</p>
           </div>

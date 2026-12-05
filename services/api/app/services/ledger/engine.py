@@ -63,6 +63,23 @@ def assert_postings_balanced(legs: tuple[PostingLeg, ...]) -> None:
         raise LedgerImbalanceError(f"postings must sum to zero (got {total} ngwee)")
 
 
+def ensure_vendor_ledger_accounts(vendor_id: str) -> int:
+    """Idempotently create vendor_payable + cod_receivable rows (KYC approval uses the same RPC)."""
+    vendor_sql = _sql_uuid(vendor_id, "vendor_id")
+    script = f"""
+SELECT public.ensure_vendor_ledger_accounts({vendor_sql})::text;
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        raise LedgerError(f"ensure_vendor_ledger_accounts failed: {result.error}")
+    if not result.rows:
+        raise LedgerError("ensure_vendor_ledger_accounts returned no row")
+    try:
+        return int(result.rows[0])
+    except (TypeError, ValueError) as exc:
+        raise LedgerError("ensure_vendor_ledger_accounts returned a non-integer row") from exc
+
+
 def resolve_account_id(account: AccountRef) -> str:
     """Resolve a chart-of-accounts reference to a ledger_accounts.id."""
     kind_sql = sql_literal(account.kind)

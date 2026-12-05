@@ -1287,7 +1287,7 @@ async def catalog_listings(
 
 
 @router.get("/listings/{listing_id}", response_model=StandaloneListingResponse)
-async def catalog_listing_detail(
+def catalog_listing_detail(
     listing_id: UUID,
     supabase: Annotated[Any, Depends(get_supabase_client)],
 ) -> StandaloneListingResponse:

@@ -629,8 +629,17 @@ export function resetCartClientForTests() {
   activeCartScope = null;
   memoryGuestGeneration = null;
   pendingAddKeys.clear();
+  inFlightRefresh = null;
 }
 
+let inFlightRefresh: { key: string; promise: Promise<CartResponse | null> } | null = null;
+
+/**
+ * Shared in-flight refresh: shop header, CartHost and vendor groups all call
+ * this on mount. Concurrent calls under the same identity and mutation version
+ * join one GET /cart (+ one POST /cart/revalidate) instead of firing three.
+ * A mutation or identity change alters the key, so those always refetch.
+ */
 export async function refreshCart(): Promise<CartResponse | null> {
   const startingSessionVersion = cartSessionVersion;
   let context: CartRequestContext;
@@ -641,6 +650,32 @@ export async function refreshCart(): Promise<CartResponse | null> {
       setStoreState({ loading: false, loadError: true });
     return null;
   }
+  // Keyed after the context is resolved: resolving a new scope bumps the session
+  // and mutation versions, so a key taken earlier would never match later callers.
+  const key = `${context.scope}:${context.sessionVersion}:${cartMutationVersion}`;
+  if (inFlightRefresh && inFlightRefresh.key === key) return inFlightRefresh.promise;
+  const promise = readCart(context).finally(() => {
+    if (inFlightRefresh?.promise === promise) inFlightRefresh = null;
+  });
+  inFlightRefresh = { key, promise };
+  return promise;
+}
+
+/** Always fetches: used by mutation recovery, which must supersede stale reads. */
+async function refreshCartUncached(): Promise<CartResponse | null> {
+  const startingSessionVersion = cartSessionVersion;
+  let context: CartRequestContext;
+  try {
+    context = await cartContext();
+  } catch {
+    if (startingSessionVersion === cartSessionVersion)
+      setStoreState({ loading: false, loadError: true });
+    return null;
+  }
+  return readCart(context);
+}
+
+async function readCart(context: CartRequestContext): Promise<CartResponse | null> {
   const version = cartMutationVersion;
   const readVersion = ++cartReadVersion;
   setStoreState({ loading: true, loadError: false });
@@ -692,7 +727,7 @@ function publishCartMutation(
   if (version !== cartMutationVersion) {
     // Overlapping mutations can complete out of order. Read the server's final
     // cart instead of publishing an older response over the latest one.
-    void refreshCart();
+    void refreshCartUncached();
     return;
   }
   // Invalidate reads that started while this mutation was still pending.
@@ -711,7 +746,7 @@ async function cartMutationRequest<T>(
     // A failed or interrupted mutation may still have reached the server.
     if (contextIsCurrent(context)) {
       ++cartMutationVersion;
-      void refreshCart();
+      void refreshCartUncached();
     }
     throw error;
   }

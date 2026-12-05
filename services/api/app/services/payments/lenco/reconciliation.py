@@ -39,7 +39,15 @@ _TWO_PLACES = Decimal("0.01")
 
 
 class LencoReconciliationError(RuntimeError):
-    """The provider transport or documented observation was unusable."""
+    """The provider transport or documented observation was unusable.
+
+    ``upstream_status`` is the provider HTTP status when Lenco answered with an
+    error (401/403 mean the API key or the server IP allow-list was rejected).
+    """
+
+    def __init__(self, message: str, *, upstream_status: int | None = None) -> None:
+        super().__init__(message)
+        self.upstream_status = upstream_status
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,7 +187,12 @@ class LencoReconciliationAdapter:
             response.raise_for_status()
             body = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise LencoReconciliationError(f"Lenco GET {path} failed: {exc}") from exc
+            upstream_status = (
+                exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            )
+            raise LencoReconciliationError(
+                f"Lenco GET {path} failed: {exc}", upstream_status=upstream_status
+            ) from exc
         if not isinstance(body, dict):
             raise LencoReconciliationError(f"Lenco GET {path} returned a non-object envelope")
         envelope = cast(dict[str, Any], body)

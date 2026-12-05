@@ -37,6 +37,15 @@ EVIDENCE_PATH = f"orders/{CUSTOMER_A_ID}/{ORDER_A_ID}/evidence-1.jpg"
 
 
 @pytest.fixture(autouse=True)
+def _lane1_ledger_prereqs_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept-path unit tests avoid Postgres; ledger preflight is covered separately."""
+    monkeypatch.setattr(
+        "app.services.returns.lane1._prepare_lane1_accept_ledger",
+        lambda **_kwargs: None,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """These refund-path tests exercise behaviour with payouts ON (unchanged).
 
@@ -412,6 +421,31 @@ def test_vendor_accept_refunds_the_verified_destination_and_its_rail(
     assert kwargs["customer_rail"] == "airtel"
 
 
+@patch("app.services.returns.lane1.execute_refund")
+@patch("app.services.returns.lane1._prepare_lane1_accept_ledger")
+def test_vendor_accept_refuses_when_ledger_not_ready_and_writes_no_refund(
+    mock_prepare_ledger: MagicMock,
+    mock_execute_refund: MagicMock,
+) -> None:
+    mock_prepare_ledger.side_effect = AppError(
+        code="ledger_account_unavailable",
+        message="Vendor ledger is not ready for return shipping recovery",
+        http_status=503,
+    )
+    fake = FakeSupabaseClient()
+    _requested_return(fake)
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.code == "ledger_account_unavailable"
+    assert caught.value.http_status == 503
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
 @pytest.mark.parametrize(
     ("loader_result", "code", "status"),
     [
@@ -779,3 +813,310 @@ def test_delivery_not_counted_when_earlier_refund_carried_no_delivery(
         order_id="o1",
         own_source_key="return-b-refund",
     )
+
+
+# --- Ledger preflight (#1162): fail closed before any money write -----------
+
+from app.services.ledger.engine import LedgerAccountNotFoundError, LedgerError  # noqa: E402
+from app.services.ledger.templates import TEMPLATE_REGISTRY, LedgerTemplate  # noqa: E402
+
+
+def _rec(calls: list[str], name: str, ret: Any) -> Any:
+    calls.append(name)
+    return ret
+
+
+_REAL_PREPARE = lane1_service._prepare_lane1_accept_ledger  # captured before the autouse no-op
+
+
+def test_prepare_ledger_provisions_then_validates_clawback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: _rec(calls, ref.kind, "x"))
+    monkeypatch.setattr(
+        lane1_service, "ensure_vendor_ledger_accounts", lambda vid: _rec(calls, "ensure", 2)
+    )
+    monkeypatch.setattr(
+        lane1_service, "resolve_posting_account_ids", lambda legs: _rec(calls, "resolve", [])
+    )
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert calls == [
+        "ensure",
+        "escrow",
+        "platform_cash",
+        "delivery_revenue",
+        "marketing_expense",
+        "resolve",
+    ]
+
+
+def test_prepare_ledger_skips_clawback_validation_when_no_shipping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resolve = MagicMock()
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 0)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", resolve)
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
+    resolve.assert_not_called()
+
+
+def test_prepare_ledger_provision_failure_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(_vid: str) -> int:
+        raise LedgerError("db down")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", boom)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_prepare_ledger_missing_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(_legs: object) -> list[Any]:
+        raise LedgerAccountNotFoundError("vendor_payable")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", missing)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_prepare_ledger_missing_platform_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(ref: object) -> str:
+        raise LedgerAccountNotFoundError("escrow")
+
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", missing)
+    with pytest.raises(AppError) as caught:
+        _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=0)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
+
+
+def test_preflight_legs_match_the_shipping_clawback_actually_posted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Parity: preflight validates exactly the template args the real post uses."""
+    posted: dict[str, object] = {}
+
+    def fake_post(**kwargs: object) -> object:
+        posted.update(kwargs)
+        return MagicMock(id="txn-1")
+
+    monkeypatch.setattr(lane1_service, "post_transaction", fake_post)
+    lane1_service._charge_return_shipping_to_vendor(
+        return_id=RETURN_A_ID,
+        order_id=ORDER_A_ID,
+        vendor_id=VENDOR_A_ID,
+        return_shipping_ngwee=2500,
+    )
+
+    seen: list[object] = []
+    monkeypatch.setattr(lane1_service, "ensure_vendor_ledger_accounts", lambda vid: 2)
+    monkeypatch.setattr(lane1_service, "resolve_account_id", lambda ref: "x")
+    monkeypatch.setattr(
+        lane1_service, "resolve_posting_account_ids", lambda legs: seen.append(legs)
+    )
+    _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
+
+    expected = TEMPLATE_REGISTRY[LedgerTemplate.CLAWBACK](
+        clawback_ngwee=posted["clawback_ngwee"], vendor_id=posted["vendor_id"]
+    )
+    assert posted["template"] == LedgerTemplate.CLAWBACK
+    assert seen == [expected.legs]
+
+
+# --- Resume from `approved` (#1172) -----------------------------------------
+
+
+def _approved_return(fake: FakeSupabaseClient, *, updated_at: datetime | None) -> None:
+    _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
+    row: dict[str, Any] = {
+        "id": RETURN_A_ID,
+        "order_item_id": ORDER_ITEM_A_ID,
+        "lane": 1,
+        "evidence_paths": [EVIDENCE_PATH],
+        "fee_breakdown": {"item_ngwee": ITEM_NGWEE, "delivery_ngwee": DELIVERY_NGWEE},
+        "status": "approved",
+    }
+    if updated_at is not None:
+        row["updated_at"] = updated_at.isoformat()
+    fake.tables["returns"].rows.append(row)
+
+
+def _refund_result() -> RefundExecutionResult:
+    return RefundExecutionResult(
+        refund_id=str(uuid4()),
+        order_id=ORDER_A_ID,
+        lane=1,
+        phase=RefundPhase.PRE_RELEASE,
+        amount_ngwee=ITEM_NGWEE + DELIVERY_NGWEE,
+        payout_id=str(uuid4()),
+        lenco_reference="pay-test",
+        ledger_transaction_ids=("ledger-refund-1",),
+        breakdown={},
+        created=False,
+    )
+
+
+@patch("app.services.returns.lane1.post_transaction")
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_resumes_a_stale_approved_return_with_the_same_idempotency_keys(
+    mock_execute_refund: MagicMock,
+    mock_post_transaction: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=datetime.now(tz=UTC) - timedelta(minutes=10))
+    mock_execute_refund.return_value = _refund_result()
+    mock_post_transaction.return_value = PostedTransaction(
+        id="ledger-shipping-1",
+        kind="clawback",
+        idempotency_key=f"return-{RETURN_A_ID}-shipping",
+        created=False,
+    )
+
+    result = lane1_service.vendor_accept_lane1_return(
+        _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+    )
+
+    assert result["status"] == "completed"
+    # Same keys as the first attempt => the refund/payout/clawback replay, never duplicate.
+    mock_execute_refund.assert_called_once()
+    assert mock_execute_refund.call_args.kwargs["idempotency_key"] == f"return-{RETURN_A_ID}-refund"
+    mock_post_transaction.assert_called_once()
+    assert (
+        mock_post_transaction.call_args.kwargs["idempotency_key"]
+        == f"return-{RETURN_A_ID}-shipping"
+    )
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_does_not_resume_a_recently_approved_return(
+    mock_execute_refund: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=datetime.now(tz=UTC) - timedelta(seconds=20))
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert (caught.value.code, caught.value.http_status) == ("return_accept_in_progress", 409)
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "approved"
+
+
+@pytest.mark.parametrize("stamp", [None, "not-a-date"])
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_fails_closed_on_missing_or_unparseable_approved_timestamp(
+    mock_execute_refund: MagicMock, stamp: str | None
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=None)
+    if stamp is not None:
+        fake.tables["returns"].rows[0]["updated_at"] = stamp
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.code == "return_accept_in_progress"
+    mock_execute_refund.assert_not_called()
+
+
+@patch("app.services.returns.lane1.post_transaction")
+@patch("app.services.returns.lane1.execute_refund")
+def test_resume_that_fails_again_stays_approved_and_can_be_retried(
+    mock_execute_refund: MagicMock,
+    mock_post_transaction: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=datetime.now(tz=UTC) - timedelta(minutes=10))
+    mock_execute_refund.side_effect = AppError(
+        code="refund_failed", message="provider down", http_status=502
+    )
+
+    with pytest.raises(AppError):
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert fake.tables["returns"].rows[0]["status"] == "approved"
+    mock_post_transaction.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["completed", "rejected"])
+@patch("app.services.returns.lane1.execute_refund")
+def test_vendor_accept_still_refuses_terminal_returns(
+    mock_execute_refund: MagicMock, status: str
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=None)
+    fake.tables["returns"].rows[0]["status"] = status
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+
+    assert caught.value.http_status == 409
+    mock_execute_refund.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("age_seconds", "resumes"),
+    [(119, False), (121, True)],
+)
+@patch("app.services.returns.lane1.post_transaction")
+@patch("app.services.returns.lane1.execute_refund")
+def test_resume_grace_window_boundary_is_two_minutes(
+    mock_execute_refund: MagicMock,
+    mock_post_transaction: MagicMock,
+    age_seconds: int,
+    resumes: bool,
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=datetime.now(tz=UTC) - timedelta(seconds=age_seconds))
+    mock_execute_refund.return_value = _refund_result()
+    mock_post_transaction.return_value = PostedTransaction(
+        id="ledger-shipping-1", kind="clawback", idempotency_key="k", created=False
+    )
+
+    if resumes:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+        mock_execute_refund.assert_called_once()
+    else:
+        with pytest.raises(AppError) as caught:
+            lane1_service.vendor_accept_lane1_return(
+                _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+            )
+        assert caught.value.code == "return_accept_in_progress"
+        mock_execute_refund.assert_not_called()
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_losing_the_resume_claim_does_no_money_work(
+    mock_execute_refund: MagicMock,
+) -> None:
+    """Another resumer bumped updated_at after we read it: our conditional claim matches 0 rows."""
+    fake = FakeSupabaseClient()
+    old = datetime.now(tz=UTC) - timedelta(minutes=10)
+    _approved_return(fake, updated_at=old)
+    stale_read = dict(fake.tables["returns"].rows[0])
+    # The winner's claim has since refreshed the stamp on the real row.
+    fake.tables["returns"].rows[0]["updated_at"] = datetime.now(tz=UTC).isoformat()
+
+    with patch.object(lane1_service, "_load_return_row", return_value=stale_read):
+        with pytest.raises(AppError) as caught:
+            lane1_service.vendor_accept_lane1_return(
+                _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+            )
+
+    assert (caught.value.code, caught.value.http_status) == ("return_transition_conflict", 409)
+    mock_execute_refund.assert_not_called()

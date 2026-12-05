@@ -313,21 +313,29 @@ def test_list_reads_plan_kyc_and_notes_concurrently(
 ) -> None:
     """The reads that only need the branch rows must not queue behind each other."""
     import threading
-    import time as _time
 
     import app.routers.vendor_branches as module
 
-    threads: dict[str, str] = {}
+    # Rendezvous: both reads must be in flight at the same time for the barrier
+    # to release. If they ran back to back the first would time out. No wall-clock
+    # thresholds and no thread-identity assertions (pools may reuse a thread).
+    barrier = threading.Barrier(2, timeout=10)
+    met: dict[str, bool] = {}
     real_plan, real_notes = module._business_plan, module._latest_notes
 
+    def _rendezvous(name: str) -> None:
+        try:
+            barrier.wait()
+            met[name] = True
+        except threading.BrokenBarrierError:
+            met[name] = False
+
     def slow_plan(client: Any, branches: list[dict[str, Any]]) -> Any:
-        threads["plan"] = threading.current_thread().name
-        _time.sleep(0.05)
+        _rendezvous("plan")
         return real_plan(client, branches)
 
     def slow_notes(client: Any, ids: list[str]) -> Any:
-        threads["notes"] = threading.current_thread().name
-        _time.sleep(0.05)
+        _rendezvous("notes")
         return real_notes(client, ids)
 
     monkeypatch.setattr(module, "_business_plan", slow_plan)
@@ -336,7 +344,7 @@ def test_list_reads_plan_kyc_and_notes_concurrently(
     response = h.client.get("/vendor/businesses", headers=AUTH)
 
     assert response.status_code == 200
-    assert threads["plan"] != threads["notes"]
+    assert met == {"plan": True, "notes": True}, "plan and notes reads ran serially"
     business = response.json()["businesses"][0]
     assert business["allowance"]["next_price_ngwee"] == 8900
     assert business["owner_kyc_approved"] is True

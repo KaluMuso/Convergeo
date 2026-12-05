@@ -10,8 +10,15 @@ from uuid import uuid4
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.identity import AuthLookupError
-from app.services.ledger.engine import post_transaction
-from app.services.ledger.templates import LedgerTemplate
+from app.services.ledger.engine import (
+    LedgerAccountNotFoundError,
+    LedgerError,
+    ensure_vendor_ledger_accounts,
+    post_transaction,
+    resolve_account_id,
+    resolve_posting_account_ids,
+)
+from app.services.ledger.templates import TEMPLATE_REGISTRY, AccountRef, LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
@@ -463,6 +470,59 @@ def _load_customer_refund_destination(
     return destination
 
 
+# Platform accounts the lane-1 refund legs (escrow, platform_cash, marketing_expense) and the
+# post-release clawback (delivery_revenue) post to; seeded by migrations, checked up front.
+_LANE1_PLATFORM_ACCOUNT_KINDS = (
+    "escrow",
+    "platform_cash",
+    "delivery_revenue",
+    "marketing_expense",
+)
+
+
+def _return_shipping_clawback_kwargs(
+    *, vendor_id: str, return_shipping_ngwee: int
+) -> dict[str, Any]:
+    """Single source for the shipping clawback args, shared by preflight and the real post."""
+    return {"clawback_ngwee": return_shipping_ngwee, "vendor_id": vendor_id}
+
+
+def _prepare_lane1_accept_ledger(*, vendor_id: str, return_shipping_ngwee: int) -> None:
+    """Provision vendor ledger rows and validate return-shipping clawback before money writes."""
+    try:
+        ensure_vendor_ledger_accounts(vendor_id)
+    except LedgerError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not prepare vendor ledger accounts for this return",
+            http_status=503,
+        ) from exc
+
+    try:
+        for kind in _LANE1_PLATFORM_ACCOUNT_KINDS:
+            resolve_account_id(AccountRef(kind))
+        if return_shipping_ngwee <= 0:
+            return
+        clawback_template = TEMPLATE_REGISTRY[LedgerTemplate.CLAWBACK](
+            **_return_shipping_clawback_kwargs(
+                vendor_id=vendor_id, return_shipping_ngwee=return_shipping_ngwee
+            )
+        )
+        resolve_posting_account_ids(clawback_template.legs)
+    except LedgerAccountNotFoundError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Vendor ledger is not ready for return shipping recovery",
+            http_status=503,
+        ) from exc
+    except (LedgerError, ValueError) as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not validate return shipping ledger accounts",
+            http_status=503,
+        ) from exc
+
+
 def _charge_return_shipping_to_vendor(
     *,
     return_id: str,
@@ -476,10 +536,66 @@ def _charge_return_shipping_to_vendor(
         idempotency_key=f"return-{return_id}-shipping",
         template=LedgerTemplate.CLAWBACK,
         order_id=order_id,
-        clawback_ngwee=return_shipping_ngwee,
-        vendor_id=vendor_id,
+        **_return_shipping_clawback_kwargs(
+            vendor_id=vendor_id, return_shipping_ngwee=return_shipping_ngwee
+        ),
     )
     return posted.id
+
+
+# An `approved` return younger than this may still have its original accept in flight;
+# only older ones are resumed, so two overlapping accepts never run the money steps together.
+RESUME_APPROVED_AFTER = timedelta(minutes=2)
+
+
+def _assert_approved_return_resumable(return_row: dict[str, Any]) -> str:
+    """Return the ``updated_at`` stamp to claim on, or refuse (fail closed).
+
+    A missing/unparseable stamp, or one younger than ``RESUME_APPROVED_AFTER``, means we
+    cannot prove the original accept is dead, so the resume is refused.
+    """
+    raw = return_row.get("updated_at")
+    stamp: datetime | None = None
+    if raw is not None:
+        try:
+            stamp = raw if isinstance(raw, datetime) else datetime.fromisoformat(str(raw))
+        except ValueError:
+            stamp = None
+    if (
+        stamp is None
+        or datetime.now(tz=UTC) - (stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC))
+        < RESUME_APPROVED_AFTER
+    ):
+        raise AppError(
+            code="return_accept_in_progress",
+            message="This return is still being processed. Try again in a few minutes.",
+            http_status=409,
+        )
+    return str(raw)
+
+
+def _claim_approved_return_for_resume(
+    service_client: ServiceRoleClient, return_id: str, *, seen_updated_at: str
+) -> None:
+    """Atomically take the resume: only one concurrent resumer can win.
+
+    The update matches on the exact ``updated_at`` we read; the row trigger bumps it on
+    success, so every other resumer (and the grace window) sees a fresh stamp and loses.
+    """
+    response = (
+        service_client.client.table("returns")
+        .update({"status": "approved"})
+        .eq("id", return_id)
+        .eq("status", "approved")
+        .eq("updated_at", seen_updated_at)
+        .execute()
+    )
+    if not _rows(response):
+        raise AppError(
+            code="return_transition_conflict",
+            message="Concurrent transition changed return state",
+            http_status=409,
+        )
 
 
 def vendor_accept_lane1_return(
@@ -488,11 +604,19 @@ def vendor_accept_lane1_return(
     return_id: str,
     vendor_owner_id: str,
 ) -> dict[str, Any]:
-    """Vendor accepts lane-1 return → approve, full refund, return-shipping charge."""
+    """Vendor accepts lane-1 return → approve, full refund, return-shipping charge.
+
+    Re-drivable: a return left in ``approved`` by a failure after the first CAS (refund,
+    payout or shipping-clawback step) is resumed by accepting again. Every money step is
+    idempotent on its own key (``return-{id}-refund`` / ``return-{id}-shipping``), so a
+    resume never refunds or charges twice; only ``approved`` -> ``completed`` is left to do.
+    """
     return_row = _load_return_row(service_client, return_id)
     if int(return_row.get("lane", 0)) != 1:
         raise AppError(code="validation_error", message="Not a lane-1 return", http_status=409)
-    if str(return_row.get("status")) != "requested":
+    resuming = str(return_row.get("status")) == "approved"
+    resume_stamp = _assert_approved_return_resumable(return_row) if resuming else None
+    if str(return_row.get("status")) not in {"requested", "approved"}:
         raise AppError(
             code="validation_error",
             message="Return is not awaiting vendor response",
@@ -523,12 +647,21 @@ def vendor_accept_lane1_return(
         service_client, order_id=order_id, customer_id=customer_id
     )
 
-    _cas_update_return_status(
-        service_client,
-        return_id,
-        expected_status="requested",
-        new_status="approved",
+    return_shipping_ngwee = _load_return_shipping_ngwee(service_client, order=order)
+    _prepare_lane1_accept_ledger(
+        vendor_id=vendor_id,
+        return_shipping_ngwee=return_shipping_ngwee,
     )
+
+    if resume_stamp is not None:
+        _claim_approved_return_for_resume(service_client, return_id, seen_updated_at=resume_stamp)
+    else:
+        _cas_update_return_status(
+            service_client,
+            return_id,
+            expected_status="requested",
+            new_status="approved",
+        )
 
     refund_result = execute_refund(
         service_client=cast(Any, service_client),
@@ -551,7 +684,6 @@ def vendor_accept_lane1_return(
         ),
     )
 
-    return_shipping_ngwee = _load_return_shipping_ngwee(service_client, order=order)
     shipping_txn_id = _charge_return_shipping_to_vendor(
         return_id=return_id,
         order_id=order_id,

@@ -9,10 +9,12 @@ from app.core.internal_token import (
 )
 from app.errors import AppError, get_request_id
 from app.services.ledger.engine import LedgerAccountNotFoundError
+from app.services.payments.lenco.reconciliation import LencoReconciliationError
 from app.services.payments.reconcile import (
     DailyReportResult,
     DrainResult,
     PollResult,
+    attention_reasons,
     drain_pending_webhook_events,
     poll_non_terminal_payments,
     run_daily_reconciliation_report,
@@ -117,6 +119,13 @@ async def reconciliation_webhook_drain_tick() -> dict[str, int]:
     "/daily-report",
     dependencies=[Depends(require_internal_reconciliation_token)],
     responses={
+        502: {
+            "description": (
+                "Lenco rejected or could not serve the reconciliation read (for example "
+                "401 from a bad API key or a server IP not on Lenco's allow-list). No "
+                "report is created."
+            ),
+        },
         503: {
             "description": (
                 "A required ledger account is unavailable. Reconciliation fails without "
@@ -181,7 +190,35 @@ async def reconciliation_daily_report(request: Request) -> dict[str, object]:
             message="Ledger account required for reconciliation is unavailable",
             http_status=503,
         ) from exc
+    except LencoReconciliationError as exc:
+        upstream = exc.upstream_status
+        auth_rejected = upstream in (401, 403)
+        failure_kind = "lenco_auth_rejected" if auth_rejected else "lenco_unavailable"
+        logger.error(
+            "reconciliation_daily_report_failed",
+            extra={
+                "request_id": get_request_id(request),
+                "path": request.url.path,
+                "failure_kind": failure_kind,
+                "upstream_status": upstream,
+                "status_code": 502,
+            },
+        )
+        raise AppError(
+            code=failure_kind,
+            message=(
+                "Lenco rejected the API key or this server's IP address; "
+                "check the live key and the Lenco IP allow-list"
+                if auth_rejected
+                else "Lenco could not be read for reconciliation"
+            ),
+            http_status=502,
+            details={"upstream_status": upstream},
+        ) from exc
+    reasons = attention_reasons(result.summary, result.discrepancies)
     return {
+        "needs_attention": bool(reasons),
+        "attention_reasons": reasons,
         "report_id": result.report_id,
         "report_date": result.report_date.isoformat(),
         "created": result.created,

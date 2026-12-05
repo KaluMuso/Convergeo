@@ -55,6 +55,18 @@ SUPPORTED_LOCALES = frozenset({"en", "bem", "nya", "fr", "zh"})
 _REFRESH_SLOT = threading.Lock()
 
 
+_BUILD_LOCKS: dict[str, threading.Lock] = {}
+_BUILD_LOCKS_GUARD = threading.Lock()
+
+
+def _build_lock(cache_key: str | None) -> threading.Lock:
+    """One lock per anonymous page key (bounded: locale x page size x cursor)."""
+    with _BUILD_LOCKS_GUARD:
+        if len(_BUILD_LOCKS) > 512:
+            _BUILD_LOCKS.clear()
+        return _BUILD_LOCKS.setdefault(cache_key or "", threading.Lock())
+
+
 def _store_feed_page(cache_key: str, page: HomeFeedPage) -> None:
     payload = page.model_dump(mode="json")
     set_cached_json(cache_key, payload, ttl_seconds=FEED_CACHE_TTL_SECONDS)
@@ -209,9 +221,26 @@ async def home_feed(
                 )
                 return stale_page
 
+    def _build_once(key: str) -> HomeFeedPage:
+        # Cold-cache herd guard: concurrent misses for the same anonymous page wait for one
+        # build and then read its result, instead of each running the heavy build.
+        with _build_lock(key):
+            cached_now = get_cached_json(key)
+            if isinstance(cached_now, dict):
+                try:
+                    return HomeFeedPage.model_validate(cached_now)
+                except Exception:  # noqa: BLE001 - unreadable entry: build below.
+                    pass
+            built_page = _build()
+            _store_feed_page(key, built_page)  # store inside the lock for waiters
+            return built_page
+
     try:
         # Blocking Supabase calls: keep them off the event loop.
-        page = await run_in_threadpool(_build)
+        if cache_key is not None and user_id is None:
+            page = await run_in_threadpool(_build_once, cache_key)
+        else:
+            page = await run_in_threadpool(_build)
     except ValueError as exc:
         raise AppError(
             code="validation_error", message="Invalid feed cursor", http_status=422

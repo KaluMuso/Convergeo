@@ -11489,6 +11489,25 @@ export type Database = {
       }
       next_invoice_no: { Args: { p_series: string }; Returns: number }
       normalize_zm_msisdn: { Args: { p_raw: string }; Returns: string }
+      offer_guarded_write: {
+        Args: {
+          p_enforce: boolean
+          p_items: Json
+          p_offer_id: string
+          p_patch: Json
+          p_vendor_id: string
+        }
+        Returns: number
+      }
+      offer_open_service_bookings: {
+        Args: { p_offer_id: string }
+        Returns: {
+          order_id: string
+          order_item_id: string
+          order_status: string
+          paid: boolean
+        }[]
+      }
       order_has_collected_money: { Args: { p_order: string }; Returns: boolean }
       order_payment_checkouts: {
         Args: { p_order: string }
@@ -11740,6 +11759,15 @@ export type Database = {
       set_phone_discovery: {
         Args: { p_enabled: boolean; p_phone_hash: string; p_user: string }
         Returns: boolean
+      }
+      stranded_bundle_service_bookings: {
+        Args: never
+        Returns: {
+          offer_id: string
+          open_bookings: number
+          reason: string
+          vendor_id: string
+        }[]
       }
       transition_ad_placement: {
         Args: {

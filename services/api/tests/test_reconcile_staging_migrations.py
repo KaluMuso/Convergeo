@@ -183,7 +183,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261129100000",
     # One-time scrub of plaintext pickup PINs/QR tokens in the outbox (data-only, irreversible).
     "20261129110000",
-    # S12 hardening, slug presentations, admin category AI (same prefix; filename order).
+    # S12: revoke client EXECUTE on 2 definer helpers + pin search_path (additive, documented down).
     "20261129180000",
     # Pilot: services/events 'coming soon' flags, default OFF (additive, documented down).
     "20261129200000",
@@ -193,6 +193,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261201140000",
     # QA1-005: pilot contact phone on checkout_groups + flag, OFF (additive, documented down).
     "20261201150000",
+    # Bundle booking guard: SQL row-lock write + booking filter (additive, documented down).
+    "20261205100000",
     # Admin category AI assist: flag OFF, cost log, spend guard (additive, documented down).
     "20261205110000",
     # Service/event slug-keyed category presentations (additive, documented down).
