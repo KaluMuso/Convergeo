@@ -145,6 +145,7 @@
     "errors": {
       "generic": "Tatwakwanisha ukupwisha request. Esheni again.",
       "freeUseRsvp": "Iyi ni free event — use Reserve.",
+      "promoNotApplicable": "Iyi promo code tayingafwa ukupanga ticket ya mulandu ukuba ya busa.",
       "paidUseCheckout": "Iyi ticket ilefwailwa payment.",
       "oversell": "Taikaliko",
       "attendeeNamesRequired": "Lembeni ishina pa ticket cimo cimo.",
