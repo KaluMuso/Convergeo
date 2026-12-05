@@ -29,9 +29,9 @@ def test_detail_built_once_within_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(products_router, "build_product_detail", build)
     for _ in range(3):
-        products_router.get_product("slug-a", Response(), _Svc())  # type: ignore[arg-type]
+        products_router.get_product("slug-a", Response(), _Svc())
     assert calls["n"] == 1
-    products_router.get_product("slug-b", Response(), _Svc())  # type: ignore[arg-type]
+    products_router.get_product("slug-b", Response(), _Svc())
     assert calls["n"] == 2
 
 
@@ -43,9 +43,9 @@ def test_detail_rebuilt_after_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
         return _fake_response()
 
     monkeypatch.setattr(products_router, "build_product_detail", build)
-    products_router.get_product("slug-a", Response(), _Svc())  # type: ignore[arg-type]
+    products_router.get_product("slug-a", Response(), _Svc())
     local_ttl.clear_local()  # equivalent to TTL expiry
-    products_router.get_product("slug-a", Response(), _Svc())  # type: ignore[arg-type]
+    products_router.get_product("slug-a", Response(), _Svc())
     assert calls["n"] == 2
 
 
@@ -54,9 +54,9 @@ def test_errors_and_redirects_are_not_cached(monkeypatch: pytest.MonkeyPatch) ->
 
     seq: list[Any] = [RedirectResponse("/x"), _fake_response()]
     monkeypatch.setattr(products_router, "build_product_detail", lambda *_a: seq.pop(0))
-    first = products_router.get_product("old", Response(), _Svc())  # type: ignore[arg-type]
+    first = products_router.get_product("old", Response(), _Svc())
     assert isinstance(first, RedirectResponse)
-    second = products_router.get_product("old", Response(), _Svc())  # type: ignore[arg-type]
+    second = products_router.get_product("old", Response(), _Svc())
     assert not isinstance(second, RedirectResponse)
 
 
@@ -69,7 +69,7 @@ def test_comparison_memoised(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(comparison_router, "build_comparison", build)
     for _ in range(2):
-        comparison_router.get_product_comparison("s", Response(), _Svc())  # type: ignore[arg-type]
+        comparison_router.get_product_comparison("s", Response(), _Svc())
     assert calls["n"] == 1
 
 
