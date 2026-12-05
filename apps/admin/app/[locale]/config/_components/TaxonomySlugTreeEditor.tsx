@@ -240,6 +240,11 @@ export function TaxonomySlugTreeEditor({ umbrella }: Props) {
           <div style={categoryTreeInsetStyle(depth)}>
             <CategoryPresentationEditor
               category={asCategoryNode(node)}
+              parentName={
+                node.parent_id
+                  ? (rows.find((row) => row.id === node.parent_id)?.name ?? null)
+                  : null
+              }
               presentation={look}
               presentationUmbrella={umbrella}
               onSaved={(saved) => handleLookSaved(node.id, saved)}
