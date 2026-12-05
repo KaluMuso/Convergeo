@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID
 
 import pytest
 from app.main import create_app
@@ -259,3 +260,38 @@ def test_non_admin_forbidden(
         json={"category_name": "Groceries", "parent_name": None},
     )
     assert response.status_code == 403
+
+
+SESSION = "11111111-2222-4333-8444-555555555555"
+
+
+def test_adopt_image_rejects_foreign_public_ids() -> None:
+    from app.routers.admin_category_ai import AdoptImageRequest
+    from pydantic import ValidationError
+
+    ok = AdoptImageRequest(
+        kind="icon",
+        session_id=UUID(SESSION),
+        chosen_public_id=f"categories/icons/ai_{SESSION}_0",
+        other_public_ids=[f"categories/icons/ai_{SESSION}_1", f"categories/icons/ai_{SESSION}_2"],
+    )
+    assert len(ok.other_public_ids) == 2
+    for bad in (
+        "products/some-product-photo",
+        f"categories/banners/ai_{SESSION}_1",
+        "categories/icons/ai_99999999-2222-4333-8444-555555555555_1",
+        f"categories/icons/ai_{SESSION}_1/../../x",
+    ):
+        with pytest.raises((ValidationError, ValueError)):
+            AdoptImageRequest(
+                kind="icon",
+                session_id=UUID(SESSION),
+                chosen_public_id=f"categories/icons/ai_{SESSION}_0",
+                other_public_ids=[bad],
+            )
+    with pytest.raises((ValidationError, ValueError)):
+        AdoptImageRequest(
+            kind="icon",
+            session_id=UUID(SESSION),
+            chosen_public_id="categories/icons/other-asset",
+        )

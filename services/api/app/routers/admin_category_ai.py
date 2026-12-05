@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -28,7 +29,7 @@ from app.services.categories.presentation import (
     validate_public_id,
 )
 from fastapi import APIRouter, Depends, Query
-from pydantic import Field, ValidationInfo, field_validator
+from pydantic import Field, model_validator
 
 ai_router = APIRouter(prefix="/config/categories/ai", tags=["admin-config"])
 
@@ -52,19 +53,31 @@ class GenerateImagesResponse(StrictModel):
 
 class AdoptImageRequest(StrictModel):
     kind: Literal["icon", "banner"]
-    session_id: str
+    session_id: UUID
     chosen_public_id: str = Field(min_length=3, max_length=255)
     other_public_ids: list[str] = Field(default_factory=list, max_length=4)
 
-    @field_validator("chosen_public_id")
-    @classmethod
-    def _validate_chosen(cls, value: str, info: ValidationInfo) -> str:
-        kind = info.data.get("kind") if info.data else None
-        prefix = ICON_PREFIX if kind == "icon" else BANNER_PREFIX
-        cleaned = validate_public_id(value, field="public_id", prefix=prefix)
-        if not cleaned:
+    @model_validator(mode="after")
+    def _validate_session_ids(self) -> AdoptImageRequest:
+        """Only candidates generated in this session may be adopted or destroyed.
+
+        other_public_ids feed a signed Cloudinary destroy call, so anything outside
+        `<prefix>ai_<session>_<n>` (e.g. a product photo) must be rejected.
+        """
+        prefix = ICON_PREFIX if self.kind == "icon" else BANNER_PREFIX
+        pattern = re.compile(rf"^{re.escape(prefix)}ai_{self.session_id}_[0-9]$")
+        cleaned_chosen = validate_public_id(self.chosen_public_id, field="public_id", prefix=prefix)
+        if not cleaned_chosen or not pattern.fullmatch(cleaned_chosen):
             raise ValueError("public_id invalid")
-        return cleaned
+        cleaned_others: list[str] = []
+        for value in self.other_public_ids:
+            cleaned = validate_public_id(value, field="public_id", prefix=prefix)
+            if not cleaned or not pattern.fullmatch(cleaned):
+                raise ValueError("public_id invalid")
+            cleaned_others.append(cleaned)
+        self.chosen_public_id = cleaned_chosen
+        self.other_public_ids = cleaned_others
+        return self
 
 
 class AdoptImageResponse(StrictModel):
