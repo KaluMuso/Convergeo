@@ -4,6 +4,7 @@ import re
 from typing import Annotated, Literal, Protocol
 
 from app.core.auth import CurrentUser, get_current_user
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.checkout import _ensure_session_active, _extract_data, _fetch_checkout_group
@@ -14,7 +15,11 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
 
-router = APIRouter(prefix="/checkout", tags=["checkout"])
+router = APIRouter(
+    prefix="/checkout",
+    tags=["checkout"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 ALLOWED_MOMO_RAILS = frozenset({"mtn", "airtel"})
 DEFAULT_COD_CAP_NGEWEE = 50_000

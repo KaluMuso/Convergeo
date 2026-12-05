@@ -116,6 +116,8 @@ async def admin_execute_refund(
     return _to_response(result)
 
 
+# Mounted ONLY under the shared /admin router (require_admin_scope + finance.operate +
+# ADMIN rate limit). Do NOT export a module-level `router`: app discovery would also
+# mount it bare at /refunds/execute, where only require_moderator() gated it and a
+# moderator (no finance.operate) could send a refund to any Mobile Money number.
 admin_router.include_router(refunds_router)
-
-router = refunds_router
