@@ -55,6 +55,10 @@ class Settings(BaseSettings):
         default="http://localhost:3000,http://localhost:3001,http://localhost:3002",
     )
     cloudinary_url: str = Field(alias="CLOUDINARY_URL", default="")
+    # Staging shares the production Cloudinary cloud (free plan: one environment).
+    # When set (staging: "staging"), every signed upload folder is placed under
+    # this prefix and no asset outside it may be modified. Empty in prod/dev.
+    cloudinary_folder_prefix: str = Field(alias="CLOUDINARY_FOLDER_PREFIX", default="")
     # M17-P02: where Cloudinary posts the async eager-transcode callback.
     # Empty in dev/CI, which simply means no notification_url is signed — the
     # upload still works, the clip just waits in `screening` until one is set.
