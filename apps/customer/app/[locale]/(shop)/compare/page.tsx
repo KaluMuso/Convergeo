@@ -8,6 +8,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { resolveApiBaseUrl } from "../../../../lib/api-base-url";
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { BackToTop } from "../_components/back-to-top";
 import { shouldShowComparison } from "../_components/pdp/comparison-visibility";
 import { catalogLogisticsLabels } from "../_components/plp/logistics-pills";
@@ -180,6 +181,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: "website",
       locale,
       url: buildLocaleCanonical(locale, "compare"),
+      images: defaultSocialImages(locale),
     },
     // Compare is driven by query params — keep it out of the organic index.
     robots: { index: false, follow: false },

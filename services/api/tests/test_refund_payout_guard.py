@@ -51,6 +51,18 @@ _EMPTY_SUMMARY = OrderReleaseLedgerSummary(
 )
 
 
+@pytest.fixture(autouse=True)
+def _verified_refund_destination(monkeypatch: pytest.MonkeyPatch) -> None:
+    """qa-1 #1194: these tests seed no payments row; treat the request number as verified.
+
+    The destination rule itself is covered in test_refund_operator_destination.py.
+    """
+    monkeypatch.setattr(
+        "app.services.disputes.service.resolve_operator_refund_destination",
+        lambda _client, *, order_id, requested_momo: (requested_momo or CUSTOMER_MOMO, "mtn"),
+    )
+
+
 @pytest.fixture
 def payouts_off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PAYOUTS_ENABLED", raising=False)

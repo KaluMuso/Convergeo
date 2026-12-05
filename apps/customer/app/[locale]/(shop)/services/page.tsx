@@ -8,6 +8,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
@@ -118,6 +119,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: "website",
       locale,
       url: buildLocaleCanonical(locale, "services"),
+      images: defaultSocialImages(locale),
     },
     robots: { index: !hasFilters, follow: true },
   };

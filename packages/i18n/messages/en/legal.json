@@ -78,7 +78,7 @@
       },
       "dataCollected": {
         "heading": "Data we collect",
-        "body": "We collect account details (phone, email, name), order and payment references, delivery addresses (landmark + GPS where provided), device and usage data, communications (WhatsApp, SMS, email), and KYC documents for vendors. Payment card data is handled by Lenco's hosted widget — we do not store full card numbers."
+        "body": "We collect account details (phone, email, name), order and payment references, delivery addresses (landmark + GPS where provided), device and usage data, communications (email and in-app messages), and KYC documents for vendors. Payment card data is handled by Lenco's hosted widget — we do not store full card numbers."
       },
       "legalBasis": {
         "heading": "Legal basis & consent",
@@ -90,7 +90,7 @@
       },
       "sharing": {
         "heading": "Sharing",
-        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (WhatsApp Cloud API, Africa's Talking, Resend), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), and with authorities when legally required. All processors are bound by contract."
+        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (Resend, for email), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), and with authorities when legally required. All processors are bound by contract."
       },
       "retention": {
         "heading": "Retention",

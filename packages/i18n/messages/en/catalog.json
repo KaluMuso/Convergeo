@@ -557,6 +557,7 @@
   "browseCategories": {
     "title": "Browse categories",
     "subtitle": "Browse every department and subcategory.",
+    "metaDescription": "Browse every Vergeo5 department and subcategory: electronics, fashion, home, food and more, with prices in kwacha and delivery across Zambia.",
     "emptyTitle": "No categories yet",
     "emptyBody": "The catalogue has no public categories right now. Check back soon, or use search.",
     "unavailableTitle": "Categories unavailable",
