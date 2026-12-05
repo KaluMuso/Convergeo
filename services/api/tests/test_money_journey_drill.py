@@ -209,7 +209,7 @@ def test_nightly_all_excludes_coupon_scenarios(journey: Any) -> None:
 
 
 def _coupon(cassette: dict[str, Any], name: str = "coupon_happy") -> list[dict[str, Any]]:
-    return copy.deepcopy(cassette["scenarios"][name])  # type: ignore[no-any-return]
+    return copy.deepcopy(cassette["scenarios"][name])
 
 
 @pytest.mark.parametrize(
