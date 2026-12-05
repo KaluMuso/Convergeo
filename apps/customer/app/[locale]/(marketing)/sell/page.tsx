@@ -2,6 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
+
 import { fetchCommissionRates } from "./_components/commission-rates";
 import { CommissionTable } from "./_components/commission-table";
 import { Cta } from "./_components/cta";
@@ -53,6 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: "website",
       locale,
       url: `/${locale}/sell`,
+      images: defaultSocialImages(locale),
     },
     robots: {
       index: true,
