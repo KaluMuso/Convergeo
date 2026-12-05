@@ -543,17 +543,51 @@ def _charge_return_shipping_to_vendor(
     return posted.id
 
 
+# An `approved` return younger than this may still have its original accept in flight;
+# only older ones are resumed, so two overlapping accepts never run the money steps together.
+RESUME_APPROVED_AFTER = timedelta(minutes=2)
+
+
+def _assert_approved_return_resumable(return_row: dict[str, Any]) -> None:
+    raw = return_row.get("updated_at")
+    if raw is None:
+        return
+    try:
+        stamp = raw if isinstance(raw, datetime) else datetime.fromisoformat(str(raw))
+    except ValueError:
+        stamp = None
+    if (
+        stamp is None
+        or datetime.now(tz=UTC) - (stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC))
+        < RESUME_APPROVED_AFTER
+    ):
+        raise AppError(
+            code="return_accept_in_progress",
+            message="This return is still being processed. Try again in a few minutes.",
+            http_status=409,
+        )
+
+
 def vendor_accept_lane1_return(
     service_client: ServiceRoleClient,
     *,
     return_id: str,
     vendor_owner_id: str,
 ) -> dict[str, Any]:
-    """Vendor accepts lane-1 return → approve, full refund, return-shipping charge."""
+    """Vendor accepts lane-1 return → approve, full refund, return-shipping charge.
+
+    Re-drivable: a return left in ``approved`` by a failure after the first CAS (refund,
+    payout or shipping-clawback step) is resumed by accepting again. Every money step is
+    idempotent on its own key (``return-{id}-refund`` / ``return-{id}-shipping``), so a
+    resume never refunds or charges twice; only ``approved`` -> ``completed`` is left to do.
+    """
     return_row = _load_return_row(service_client, return_id)
     if int(return_row.get("lane", 0)) != 1:
         raise AppError(code="validation_error", message="Not a lane-1 return", http_status=409)
-    if str(return_row.get("status")) != "requested":
+    resuming = str(return_row.get("status")) == "approved"
+    if resuming:
+        _assert_approved_return_resumable(return_row)
+    if str(return_row.get("status")) not in {"requested", "approved"}:
         raise AppError(
             code="validation_error",
             message="Return is not awaiting vendor response",
@@ -590,12 +624,13 @@ def vendor_accept_lane1_return(
         return_shipping_ngwee=return_shipping_ngwee,
     )
 
-    _cas_update_return_status(
-        service_client,
-        return_id,
-        expected_status="requested",
-        new_status="approved",
-    )
+    if not resuming:
+        _cas_update_return_status(
+            service_client,
+            return_id,
+            expected_status="requested",
+            new_status="approved",
+        )
 
     refund_result = execute_refund(
         service_client=cast(Any, service_client),
