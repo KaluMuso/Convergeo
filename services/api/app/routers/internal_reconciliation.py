@@ -14,6 +14,7 @@ from app.services.payments.reconcile import (
     DailyReportResult,
     DrainResult,
     PollResult,
+    attention_reasons,
     drain_pending_webhook_events,
     poll_non_terminal_payments,
     run_daily_reconciliation_report,
@@ -214,7 +215,10 @@ async def reconciliation_daily_report(request: Request) -> dict[str, object]:
             http_status=502,
             details={"upstream_status": upstream},
         ) from exc
+    reasons = attention_reasons(result.summary, result.discrepancies)
     return {
+        "needs_attention": bool(reasons),
+        "attention_reasons": reasons,
         "report_id": result.report_id,
         "report_date": result.report_date.isoformat(),
         "created": result.created,

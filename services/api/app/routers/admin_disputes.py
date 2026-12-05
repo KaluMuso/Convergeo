@@ -121,7 +121,8 @@ class DecideDisputeRequest(BaseModel):
     decision: AdminDecisionType
     note: str = Field(max_length=4000)
     partial_refund_ngwee: int | None = Field(default=None, ge=1)
-    customer_momo: str = Field(min_length=8, max_length=20)
+    # qa-1 #1194: optional confirmation; refunds go only to the verified destination.
+    customer_momo: str | None = Field(default=None, min_length=8, max_length=20)
     customer_rail: Literal["mtn", "airtel", "zamtel"] = "mtn"
 
     @model_validator(mode="after")
