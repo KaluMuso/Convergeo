@@ -245,8 +245,10 @@ def refund_lane2(
         PostingLeg(AccountRef("commission_revenue"), -restocking),
         PostingLeg(AccountRef("marketing_expense"), -promo),
     )
-    # Zero legs are dropped only for the coupon leg so the legacy shape is unchanged.
-    legs = candidates if promo else candidates[:4]
+    # A posting leg must be non-zero: pickup orders (no outbound delivery, no return
+    # transport) retain 0 for the vendor, and a 0% restocking fee posts none. Drop
+    # zero legs; the remaining legs still balance (escrow = refund + retained + fee).
+    legs = tuple(leg for leg in candidates if leg.amount_ngwee != 0)
     _assert_balanced(legs)
     return TemplateResult(kind=LedgerTemplate.REFUND_LANE2, legs=legs)
 
