@@ -38,12 +38,6 @@ export default async function MarketingLayout({ children, params }: MarketingLay
 
   return (
     <>
-      <a
-        href="#marketing-main"
-        className="sr-only rounded bg-primary text-sm font-medium text-surface focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4 focus:shadow-focusRing"
-      >
-        {tNav("skipToContent")}
-      </a>
       <TopUtilityBarSlot locale={locale} />
       <MarketingAppHeader
         locale={locale}
@@ -56,6 +50,7 @@ export default async function MarketingLayout({ children, params }: MarketingLay
           sell: tNav("marketing.sell"),
           signIn: tNav("marketing.signIn"),
           account: tNav("marketing.account"),
+          skipToContent: tNav("skipToContent"),
         }}
       />
       {children}

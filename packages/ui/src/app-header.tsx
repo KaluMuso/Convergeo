@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 import { glassClass } from "./glass";
 import { IconAccount, IconCart } from "./icons";
+import { SkipToContentLink } from "./skip-to-content-link";
 
 export type AppHeaderVariant = "shop" | "auth" | "account" | "marketing";
 
@@ -198,12 +199,7 @@ export function AppHeader({
   }, [isHero]);
 
   const skipLink = skipLinkLabel ? (
-    <a
-      href={`#${skipLinkTargetId}`}
-      className="sr-only rounded bg-primary text-sm font-medium text-surface focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4 focus:shadow-focusRing"
-    >
-      {skipLinkLabel}
-    </a>
+    <SkipToContentLink href={`#${skipLinkTargetId}`}>{skipLinkLabel}</SkipToContentLink>
   ) : null;
 
   const wordmark = logo ?? (

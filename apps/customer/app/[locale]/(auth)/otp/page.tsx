@@ -100,7 +100,7 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
             {t("otp.help.support")}{" "}
             <Link
               href={`/${locale}/contact`}
-              className="font-medium text-primary underline-offset-2 hover:underline"
+              className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline"
             >
               {t("otp.help.supportCta")}
             </Link>

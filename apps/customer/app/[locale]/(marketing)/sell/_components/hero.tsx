@@ -63,7 +63,7 @@ export function Hero({ locale, t }: HeroProps) {
         </div>
         <p className="text-sm text-text-2">
           <a
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline"
             data-testid="vendor-signin-link"
             href={loginUrl}
           >
@@ -73,7 +73,7 @@ export function Hero({ locale, t }: HeroProps) {
         {portalUrl ? (
           <p className="text-sm text-text-2">
             <a
-              className="font-medium text-primary underline-offset-2 hover:underline"
+              className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline"
               data-testid="vendor-portal-link"
               href={portalUrl}
             >
