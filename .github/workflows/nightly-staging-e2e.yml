@@ -1,0 +1,60 @@
+name: Nightly staging E2E dispatcher
+
+# GitHub runs `schedule` triggers only from the default branch (master), and the
+# protected `staging` environment only admits refs/heads/staging. So this master
+# workflow holds NO environment and NO staging secrets: it only asks GitHub to
+# start `staging-operation.yml` on the staging branch, where the environment
+# allows it. Do not add `environment:` here or add master to the staging
+# environment's allowed branches.
+on:
+  schedule:
+    # 02:30 UTC nightly (04:30 Lusaka).
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Protected staging operation"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch staging operation on the staging branch
+    if: ${{ github.event_name != 'workflow_run' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start full staging operation on refs/heads/staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run staging-operation.yml --ref staging -f focus_group=full
+
+  summary:
+    name: Post staging operation summary
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write run summary and optionally post to Slack
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          # Optional repository-level incoming-webhook secret (not an environment
+          # secret). Without it the summary is only written to the run page.
+          SLACK_REPORTS_WEBHOOK: ${{ secrets.SLACK_REPORTS_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          short="${HEAD_SHA:0:7}"
+          text="Staging operation (${RUN_EVENT}) ${short}: ${CONCLUSION} - ${RUN_URL}"
+          echo "${text}" >> "${GITHUB_STEP_SUMMARY}"
+          if [ -n "${SLACK_REPORTS_WEBHOOK:-}" ]; then
+            payload=$(jq -nc --arg t "${text}" '{text: $t}')
+            curl -fsS -X POST -H 'Content-Type: application/json' --data "${payload}" "${SLACK_REPORTS_WEBHOOK}" >/dev/null
+          fi

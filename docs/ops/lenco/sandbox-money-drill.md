@@ -231,3 +231,39 @@ Report assertion names: `webhook_events_no_duplicate_row`, `charge_received_unch
 - `docs/plan/launch-checklist.md` §3 — staging-gated proofs
 - `docs/production-readiness/2026-07-18/consolidated/release-gates.md` — S1–S6 definitions
 - `e2e/specs/checkout-false-success.spec.ts` — S6 Playwright matrix
+
+---
+
+## 4. Nightly money journey (`scripts/drills/money_journey.py`)
+
+Drives a **paid pickup order** through the real API and asserts order state plus ledger
+invariants after every step (global ledger sum 0, escrow held between 0 and the order
+total, `release_to_vendor` / `commission_capture` / `payout_executed` counts).
+
+| Scenario | Path                                                                               |
+| -------- | ---------------------------------------------------------------------------------- |
+| `happy`  | confirm → pack → ready for pickup → PIN verify → confirm received → release → payout |
+| `cancel` | vendor reject; nothing is released to the vendor                                    |
+| `return` | happy path to completion → customer return (lane 1) → vendor accepts → refund id    |
+
+```bash
+# Cassette (no network; what CI runs):
+uv run python scripts/drills/money_journey.py --mode cassette
+# Staging/sandbox only (same guards as the drill: LENCO_ENV=sandbox, never api.vergeo5.com):
+DRILL_VENDOR_TOKEN=… DRILL_BUYER_TOKEN=… DRILL_ORDER_ID=… \
+  uv run python scripts/drills/money_journey.py --mode live --scenario happy
+```
+
+Live inputs: nothing long-lived. The journey signs in the synthetic buyer and vendor itself
+through the public Supabase phone-OTP verify call (anon key + the hosted test-OTP map, never the
+service role): `DRILL_SUPABASE_URL` + `DRILL_SUPABASE_ANON_KEY` (or `SUPABASE_URL` /
+`SUPABASE_ANON_KEY`), `DRILL_BUYER_PHONE` / `DRILL_BUYER_OTP`, `DRILL_VENDOR_PHONE` /
+`DRILL_VENDOR_OTP` (these map to the existing `E2E_CUSTOMER_TEST_OTP` / `E2E_VENDOR_TEST_OTP`
+staging secrets and the committed synthetic persona phones). It then picks the buyer's newest
+paid, prepaid, still-`placed` pickup order from `GET /account/orders`, so run the sandbox pay leg
+first. Static `DRILL_BUYER_TOKEN` / `DRILL_VENDOR_TOKEN` / `DRILL_ORDER_ID` still override.
+`DRILL_ORDER_ITEM_ID` is needed for the return scenario. The payout step asserts the vendor's
+latest payout is `paid`. The pickup PIN is read from the customer order detail and used once;
+it is never logged or written to the report.
+Exit codes: 0 PASS, 1 FAIL, 2 BLOCKED_EXTERNAL (missing config or non-sandbox guard).
+Refund-as-payout evidence stays in the drill's release/refund leg.

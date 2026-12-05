@@ -107,8 +107,8 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: pilot services/events coming-soon flags.
         # + 1 reviewed: S12 function hardening (revoke client EXECUTE, pin search_path).
         # + 1 reviewed: vendor bulk price edit.
-        self.assertEqual(len(runner.FORWARD), 90)
-        self.assertEqual(len(set(runner.FORWARD)), 90)
+        self.assertEqual(len(runner.FORWARD), 91)
+        self.assertEqual(len(set(runner.FORWARD)), 91)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)
