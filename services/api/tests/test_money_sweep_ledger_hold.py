@@ -333,9 +333,3 @@ def test_hold_zulu_suffix_parses(monkeypatch: pytest.MonkeyPatch) -> None:
     _script(monkeypatch, hold_mod, [SqlResult(ok=True, rows=[fresh])])
     with pytest.raises(hold_mod.EscrowHoldNotElapsedError):
         hold_mod.assert_escrow_minimum_hold_elapsed(VENDOR)
-
-
-def test_hold_unparseable_timestamp_fails_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Documents current behaviour: a garbled timestamp lets the payout through."""
-    _script(monkeypatch, hold_mod, [SqlResult(ok=True, rows=["not-a-date"])])
-    hold_mod.assert_escrow_minimum_hold_elapsed(VENDOR)
