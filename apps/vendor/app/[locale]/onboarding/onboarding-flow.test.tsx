@@ -563,6 +563,27 @@ describe("repeat actions, retry and navigation", () => {
     },
   );
 
+  it("explains a Mobile Money check outage instead of blaming the internet", async () => {
+    writeLocalDraft("A", completedDraft());
+    mock.submit.mockRejectedValueOnce(
+      Object.assign(new Error("502"), { code: "lenco_resolve_failed" }),
+    );
+    render(<OnboardingFlow locale="en" />);
+    await review();
+    submitReview();
+    await screen.findByText("onboarding.errors.momoCheckUnavailable");
+    expect(screen.queryByText("onboarding.errors.submitFailed")).not.toBeInTheDocument();
+  });
+
+  it("does not show required errors on a fresh business form", async () => {
+    mock.bootstrap.mockResolvedValue({ ...application("A"), business_name: null });
+    render(<OnboardingFlow locale="en" />);
+    await screen.findByRole("heading", { name: businessHeading });
+    expect(screen.queryByText("onboarding.errors.required")).not.toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText(/^onboarding\.business\.nameLabel/));
+    expect(await screen.findAllByText("onboarding.errors.required")).toHaveLength(1);
+  });
+
   it("allows retry after a submit failure", async () => {
     writeLocalDraft("A", completedDraft());
     mock.submit.mockRejectedValueOnce(new Error("offline"));

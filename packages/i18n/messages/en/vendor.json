@@ -234,7 +234,7 @@
       "saving": "Saving…"
     },
     "kyc": {
-      "heading": "Check your ID (T1 verification)",
+      "heading": "Check your ID",
       "intro": "Take a photo of your NRC and of your face. Nobody else sees them.",
       "nrcLabel": "NRC photo",
       "nrcHelp": "Take a photo of the front of your NRC (green ID card) in good light.",
@@ -348,6 +348,7 @@
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "This sign-up belongs to another account. Sign in with the number that got the invite, or contact us.",
       "draftLocked": "You are approved, so shop details can't be changed here. Contact us to change them.",
