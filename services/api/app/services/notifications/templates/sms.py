@@ -151,7 +151,7 @@ def _dispute_resolved(p: Mapping[str, Any]) -> str:
 
 def _payout_sent(p: Mapping[str, Any]) -> str:
     amount = _amount(p, "amount_ngwee")
-    dest = _text(p, "destination_label", "mobile money number")
+    dest = _text(p, "destination_label", "Mobile Money number")
     return f"Vergeo5: your payout of K{amount} is on its way to your {dest}."
 
 

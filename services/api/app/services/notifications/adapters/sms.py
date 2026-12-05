@@ -225,5 +225,13 @@ class AfricasTalkingSmsAdapter:
                 await http.aclose()
 
 
+def sms_configured() -> bool:
+    """True when Africa's Talking credentials are all present (env-only, no network)."""
+    return all(
+        os.environ.get(name, "").strip()
+        for name in (AT_API_KEY_ENV, AT_USERNAME_ENV, AT_SENDER_ID_ENV)
+    )
+
+
 def build_sms_adapter(*, client: httpx.AsyncClient | None = None) -> ChannelAdapter:
     return AfricasTalkingSmsAdapter.from_env(client=client)
