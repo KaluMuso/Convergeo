@@ -207,6 +207,7 @@ async def sign_taxonomy_image(
         api_secret=api_secret,
         allowed_formats=DEFAULT_ALLOWED_FORMATS,
         max_bytes=MAX_IMAGE_BYTES,
+        folder_prefix=settings.cloudinary_folder_prefix,
     )
     recorder.record(
         action="catalog.taxonomy.image_sign",

@@ -168,6 +168,7 @@ async def sign_upload(
             public_id=public_id,
             timestamp=timestamp,
             api_secret=api_secret,
+            folder_prefix=settings.cloudinary_folder_prefix,
         )
     else:
         signed = build_signed_params(
@@ -177,6 +178,7 @@ async def sign_upload(
             api_secret=api_secret,
             allowed_formats=DEFAULT_ALLOWED_FORMATS,
             max_bytes=max_bytes,
+            folder_prefix=settings.cloudinary_folder_prefix,
         )
 
     return SignUploadResponse(

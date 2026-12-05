@@ -230,6 +230,7 @@ def create_clip(
         timestamp=int(time.time()),
         api_secret=api_secret,
         notification_url=settings.cloudinary_notification_url or None,
+        folder_prefix=settings.cloudinary_folder_prefix,
     )
 
     # The draft is now waiting for bytes; the callback moves it onward.
