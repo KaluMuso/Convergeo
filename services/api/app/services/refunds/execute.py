@@ -217,8 +217,8 @@ def _refuse_if_previous_attempt_failed(
     if latest is not None and str(latest.get("status") or "") == "failed":
         raise AppError(
             "refund_previous_failed_use_new_key",
-            "The previous refund attempt for this key failed; "
-            "re-run the refund with a new idempotency key",
+            "The previous refund attempt for this key failed; confirm in Lenco that no "
+            "payout was sent for it, then re-run the refund with a new idempotency key",
             409,
             {"order_id": order_id, "refund_id": str(latest.get("id") or "")},
         )
