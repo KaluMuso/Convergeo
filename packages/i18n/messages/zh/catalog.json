@@ -186,7 +186,8 @@
         "preferred": "优选",
         "verified": "已认证",
         "location": "赞比亚",
-        "view": "访问店铺"
+        "view": "访问店铺",
+        "coverPlaceholder": "未设置店铺横幅"
       },
       "recentTitle": "最近浏览",
       "recentView": "查看",
