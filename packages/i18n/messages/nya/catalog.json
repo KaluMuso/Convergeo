@@ -82,7 +82,8 @@
         "rating": "{rating} ({count})",
         "reviews": "Ma-reviews",
         "verified": "Yatsimikizidwa",
-        "view": "Pitani ku store"
+        "view": "Pitani ku store",
+        "coverPlaceholder": "Shop cover not set"
       },
       "vendorsTitle": "Ogulitsa apamwamba",
       "viewAll": "Onani zonse",

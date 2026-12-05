@@ -186,7 +186,8 @@
         "preferred": "Privilégié",
         "verified": "Vérifié",
         "location": "Zambie",
-        "view": "Visiter la boutique"
+        "view": "Visiter la boutique",
+        "coverPlaceholder": "Bannière de boutique non définie"
       },
       "recentTitle": "Vu récemment",
       "recentView": "Voir",

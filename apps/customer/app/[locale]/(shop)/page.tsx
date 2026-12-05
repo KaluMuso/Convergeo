@@ -395,6 +395,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
                 verified: t("home.rails.vendors.verified"),
                 location: t("home.rails.vendors.location"),
                 view: t("home.rails.vendors.view"),
+                coverPlaceholder: t("home.rails.vendors.coverPlaceholder"),
                 trustLabels: vendorLadderLabels,
               }}
             />

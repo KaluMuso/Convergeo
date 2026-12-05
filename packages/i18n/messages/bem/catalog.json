@@ -82,7 +82,8 @@
         "rating": "{rating} ({count})",
         "reviews": "Ama-reviews",
         "verified": "Yasuminishwa",
-        "view": "Piteni ku store"
+        "view": "Piteni ku store",
+        "coverPlaceholder": "Shop cover not set"
       },
       "vendorsTitle": "Basellers abakalamba",
       "viewAll": "Loleni fyonse",

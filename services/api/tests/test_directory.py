@@ -247,6 +247,17 @@ class TestDirectoryVisibility:
         payload = response.json()
         assert payload["total"] == 1
         assert payload["items"][0]["slug"] == "tech-hub-lusaka"
+        assert payload["items"][0]["cover_url"] is None
+
+    def test_directory_list_includes_cover_url(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.vendors[0]["cover_url"] = "https://res.cloudinary.com/demo/cover.png"
+
+        response = client.get("/directory")
+        assert response.status_code == 200
+        assert response.json()["items"][0]["cover_url"] == "https://res.cloudinary.com/demo/cover.png"
 
     def test_pending_vendor_excluded_from_index(
         self, client: TestClient, store: FakeSupabaseStore

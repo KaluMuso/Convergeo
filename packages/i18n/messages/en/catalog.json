@@ -192,7 +192,8 @@
         "preferred": "Preferred",
         "verified": "Verified",
         "location": "Zambia",
-        "view": "Visit store"
+        "view": "Visit store",
+        "coverPlaceholder": "Shop cover not set"
       }
     },
     "sellCta": {

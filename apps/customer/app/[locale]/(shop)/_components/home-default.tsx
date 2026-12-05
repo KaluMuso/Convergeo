@@ -17,6 +17,7 @@ import {
   type VendorLadderLabels,
 } from "./directory/vendor-ladder-labels";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
+import { HomeVendorCardCover } from "./home-vendor-card-cover";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
 
 import type { AdCreative } from "./home-feed/feed-types";
@@ -85,6 +86,7 @@ export type VendorRailItem = {
   slug: string;
   displayName: string;
   logoUrl: string | null;
+  coverUrl: string | null;
   preferredBadge: boolean;
   kycTier: number | null;
   commercialTier: string | null;
@@ -181,6 +183,7 @@ type VendorApiItem = {
   slug: string;
   display_name: string;
   logo_url: string | null;
+  cover_url: string | null;
   preferred_badge: boolean;
   kyc_tier: number | null;
   commercial_tier: string | null;
@@ -215,6 +218,7 @@ async function fetchTopVendorsRail(limit: number): Promise<VendorRailItem[]> {
         slug: item.slug,
         displayName: item.display_name,
         logoUrl: item.logo_url,
+        coverUrl: item.cover_url ?? null,
         preferredBadge: item.preferred_badge,
         kycTier: item.kyc_tier,
         commercialTier: item.commercial_tier,
@@ -316,6 +320,7 @@ async function loadCoreHomeData(
             slug: item.slug,
             displayName: item.display_name,
             logoUrl: item.logo_url,
+            coverUrl: item.cover_url ?? null,
             preferredBadge: item.preferred_badge,
             kycTier: item.kyc_tier,
             commercialTier: item.commercial_tier,
@@ -417,7 +422,10 @@ export function HomeProductRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -498,7 +506,10 @@ export function HomeServicesRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -547,6 +558,7 @@ type VendorsRailLabels = {
   verified: string;
   location: string;
   view: string;
+  coverPlaceholder: string;
   trustLabels: VendorLadderLabels;
 };
 
@@ -594,7 +606,10 @@ export function HomeVendorsRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -634,6 +649,12 @@ export function HomeVendorsRail({
                 name={vendor.displayName}
                 categoryLabel={categoryText}
                 locationLabel={vendor.landmark ?? labels.location}
+                cover={
+                  <HomeVendorCardCover
+                    coverUrl={vendor.coverUrl}
+                    placeholderLabel={labels.coverPlaceholder}
+                  />
+                }
                 avatar={vendor.logoUrl ? vendorRailLogo(vendor.logoUrl) : undefined}
                 trust={trust.trust}
                 trustLabel={trustLabel}

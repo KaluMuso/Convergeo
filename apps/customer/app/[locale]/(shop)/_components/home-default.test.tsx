@@ -328,6 +328,7 @@ const vendorsRailLabels = {
   verified: "Verified",
   location: "Zambia",
   view: "Visit store",
+  coverPlaceholder: "Shop cover not set",
   trustLabels: {
     trust: {
       self_listed: "Self-listed",
@@ -423,6 +424,7 @@ describe("HomeVendorsRail", () => {
             slug: "kabwata",
             displayName: "Kabwata Electronics",
             logoUrl: null,
+            coverUrl: null,
             preferredBadge: true,
             kycTier: 2,
             commercialTier: "gold",
@@ -440,5 +442,40 @@ describe("HomeVendorsRail", () => {
     );
     expect(screen.getByRole("heading", { name: "Top vendors" })).toBeInTheDocument();
     expect(screen.getByTestId("vendor-card")).toBeInTheDocument();
+    expect(screen.getByTestId("vendor-shop-cover-placeholder")).toBeInTheDocument();
+  });
+
+  it("renders the shop banner when coverUrl is set", () => {
+    render(
+      <HomeVendorsRail
+        id="home-rail-vendors"
+        title="Top vendors"
+        viewAllHref="/en/directory"
+        viewAllLabel="View all"
+        vendors={[
+          {
+            id: "v2",
+            slug: "fashion-hub",
+            displayName: "Fashion Hub",
+            logoUrl: null,
+            coverUrl: "https://cdn.example.com/store-banner.jpg",
+            preferredBadge: false,
+            kycTier: 1,
+            commercialTier: null,
+            verified: false,
+            landmark: null,
+            categories: [],
+            ratingAvg: null,
+            ratingCount: 0,
+            listingCount: 5,
+          },
+        ]}
+        locale="en"
+        labels={vendorsRailLabels}
+      />,
+    );
+    const img = screen.getByRole("presentation", { hidden: true });
+    expect(img).toHaveAttribute("src", "https://cdn.example.com/store-banner.jpg");
+    expect(screen.queryByTestId("vendor-shop-cover-placeholder")).not.toBeInTheDocument();
   });
 });
