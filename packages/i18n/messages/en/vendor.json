@@ -1531,6 +1531,7 @@
       "noticeTitle": "Money sending paused for 24 hours",
       "noticeBody": "You changed your mobile money number. We wait 24 hours to keep your money safe. We will message you when we start again."
     },
+    "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
       "noticeTitle": "We are not sending money yet",
       "noticeBody": "Nothing is sent to your mobile money yet. Your sales are still counted below."

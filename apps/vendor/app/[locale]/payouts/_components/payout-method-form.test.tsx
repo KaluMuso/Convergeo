@@ -57,14 +57,22 @@ vi.mock("../../listings/new/_lib/ui", () => ({
   Spinner: () => null,
 }));
 
+const getBalances = vi.fn();
+
 vi.mock("../_lib/payouts-client", () => ({
-  createPayoutsClient: () => ({ changeMethod: vi.fn() }),
+  createPayoutsClient: () => ({ changeMethod: vi.fn(), getBalances }),
 }));
 
 import { PayoutMethodForm } from "./payout-method-form";
 
 beforeEach(() => {
   signInWithOtp.mockResolvedValue({ error: null });
+  getBalances.mockResolvedValue({
+    payouts_blocked: false,
+    payout_hold_until: null,
+    payout_msisdn: null,
+    payout_rail: null,
+  });
 });
 
 afterEach(() => {
@@ -92,5 +100,24 @@ describe("PayoutMethodForm", () => {
       });
     });
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
+  });
+
+  it("shows the forward-looking hold warning and no saved number when none is on file", async () => {
+    render(<PayoutMethodForm locale="en" />);
+    await waitFor(() => expect(getBalances).toHaveBeenCalled());
+    expect(screen.getByText("payouts.method.holdWarningTitle")).toBeInTheDocument();
+    expect(screen.queryByTestId("payout-saved-number")).not.toBeInTheDocument();
+  });
+
+  it("shows the saved last four digits and the forward-looking hold warning", async () => {
+    getBalances.mockResolvedValue({
+      payouts_blocked: false,
+      payout_hold_until: "2026-12-01T10:00:00+00:00",
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+    });
+    render(<PayoutMethodForm locale="en" />);
+    expect(await screen.findByTestId("payout-saved-number")).toHaveTextContent("9005");
+    expect(screen.getByText("payouts.method.holdWarningTitle")).toBeInTheDocument();
   });
 });

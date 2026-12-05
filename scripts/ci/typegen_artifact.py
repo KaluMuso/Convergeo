@@ -23,7 +23,7 @@ META_IMAGE = (
     "a84cc713585eea7b401e4a2561ec4a1e48c87083d1c7ecb4502f204bb4391300"
 )
 META_ALIAS = "public.ecr.aws/supabase/postgres-meta:v0.96.6"
-MIGRATION_COUNT = 218
+MIGRATION_COUNT = 220
 REPAIR_ORDER = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
 # Reviewed variants (#762), money-path reconciliation (#759 into #718) and the
 # 2026-11 queued features (#764-#768) replay after repairs, in filename order.
@@ -156,6 +156,10 @@ POST_REPAIR_ORDER = [
     "20261201150000",
     # Bundle booking guard: SQL row-lock write + booking filter (additive, documented down).
     "20261205100000",
+    # Admin category AI assist: flag OFF, cost log, spend guard (additive, documented down).
+    "20261205110000",
+    # Service/event slug-keyed category presentations (additive, documented down).
+    "20261205120000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]
