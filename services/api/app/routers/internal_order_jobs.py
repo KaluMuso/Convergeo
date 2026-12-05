@@ -352,7 +352,7 @@ def _process_auto_confirm(
         try:
             evaluate_and_release(service_client, order_id)
         except Exception:
-            # The order is already completed; the release sweeper retries it. One bad
+            # The order is already completed; the age-gated escrow sweeper retries it. One bad
             # order must not abort the rest of the batch.
             logger.exception(
                 "auto-confirm: release failed; sweeper will retry",

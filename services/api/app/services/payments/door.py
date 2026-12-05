@@ -842,7 +842,14 @@ WITH ins AS (
           {int(attempt.amount_ngwee)},
           {"NULL" if attempt.observed_amount_ngwee is None else int(attempt.observed_amount_ngwee)})
   ON CONFLICT (attempt_id) DO NOTHING
-  RETURNING id
+  RETURNING id, attempt_id, order_id
+), aud AS (
+  INSERT INTO public.audit_log (actor, action, entity_type, entity_id, before, after)
+  SELECT NULL, 'door_payment.exception.opened', 'door_payment', ins.id, NULL,
+         json_build_object('attempt_id', ins.attempt_id, 'order_id', ins.order_id,
+                           'reason', 'already_settled',
+                           'booked_kind', {sql_literal(booked_kind)})::jsonb
+  FROM ins
 )
 SELECT json_build_object('id', id, 'new', true)::text FROM ins
 UNION ALL
@@ -860,16 +867,6 @@ WHERE e.attempt_id = {attempt_sql} AND NOT EXISTS (SELECT 1 FROM ins);
             "door payment settled an order whose collection was booked as %s",
             booked_kind,
             extra={"alert": "door_payment_double_collection", "attempt_id": attempt.id},
-        )
-        _audit(
-            action="door_payment.exception.opened",
-            entity_id=exception_id,
-            after={
-                "attempt_id": attempt.id,
-                "order_id": attempt.order_id,
-                "reason": "already_settled",
-                "booked_kind": booked_kind,
-            },
         )
     _book_exception(attempt, exception_id)
 
