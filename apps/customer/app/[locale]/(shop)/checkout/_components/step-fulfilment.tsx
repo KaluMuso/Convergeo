@@ -399,6 +399,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       countryCode: messages.payment.countryCode,
       nationalNumber: messages.payment.nationalNumber,
       cardExplainer: messages.payment.cardExplainer,
+      escrowExplainer: messages.payment.escrowExplainer,
       providerFeeNote: messages.payment.providerFeeNote,
       codIneligible: (cap) => fillTemplate(messages.payment.codIneligibleTemplate, { cap }),
       codUnavailableTitle: messages.payment.codUnavailableTitle,
@@ -754,7 +755,15 @@ function IdentityCheckoutShell({
     // Preserve the Stepper and form geometry (Run #68 CLS) while rendering the
     // real public intro immediately instead of revealing the LCP text late.
     return renderShell(
-      <ContactStepSkeleton loadingLabel={labels.loading} showIntro={!showContact} />,
+      <ContactStepSkeleton
+        loadingLabel={labels.loading}
+        showIntro={!showContact}
+        labels={{
+          countryCode: labels.contact.countryCode,
+          nationalNumber: labels.contact.nationalNumber,
+          phonePlaceholder: labels.contact.phonePlaceholder,
+        }}
+      />,
     );
   }
 

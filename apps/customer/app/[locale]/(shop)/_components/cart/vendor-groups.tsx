@@ -369,7 +369,8 @@ export type CartPageLabels = {
   vendor: VendorGroupLabels;
   line: CartLineItemLabels;
   notices: ChangeNoticeLabels;
-  miniCart: MiniCartLabels;
+  /** Mini-cart drawer only; omit on the full cart page to shrink the RSC payload. */
+  miniCart?: MiniCartLabels;
 };
 
 export type CartEmptyStateLabels = Pick<
@@ -380,6 +381,8 @@ export type CartEmptyStateLabels = Pick<
 type CartPageViewProps = {
   locale: string;
   labels: CartPageLabels;
+  /** When set, the route shell renders the title for earlier LCP paint. */
+  omitPageHeader?: boolean;
 };
 
 export function CartEmptyState({
@@ -441,7 +444,7 @@ function CartLoadError({
   );
 }
 
-function CartPageBody({ locale, labels }: CartPageViewProps) {
+function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
   const { refresh, updateQty, removeItem, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -541,7 +544,7 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   if (loadError && !cart) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title={labels.title} className="border-0 pb-0" />
+        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
         <CartLoadError
           labels={labels}
           onRetry={() => {
@@ -555,7 +558,7 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   if (!loading && (!cart || itemCount === 0)) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title={labels.title} className="border-0 pb-0" />
+        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
         <CartEmptyState locale={locale} labels={labels} />
       </div>
     );
@@ -564,12 +567,20 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:items-start lg:gap-8">
       <div className="flex min-w-0 flex-col gap-4">
-        <PageHeader
-          title={labels.title}
-          subtitle={cart ? tCheckout("cart.itemCount", { count: itemCount }) : undefined}
-          className="border-0 pb-2"
-          data-testid="cart-page-header"
-        />
+        {omitPageHeader ? (
+          cart ? (
+            <p className="font-body text-sm text-text-2" data-testid="cart-page-item-count">
+              {tCheckout("cart.itemCount", { count: itemCount })}
+            </p>
+          ) : null
+        ) : (
+          <PageHeader
+            title={labels.title}
+            subtitle={cart ? tCheckout("cart.itemCount", { count: itemCount }) : undefined}
+            className="border-0 pb-2"
+            data-testid="cart-page-header"
+          />
+        )}
 
         {stockNotice ? (
           <p
@@ -721,7 +732,7 @@ function CartPageBody({ locale, labels }: CartPageViewProps) {
   );
 }
 
-export function CartPageView({ locale, labels }: CartPageViewProps) {
+export function CartPageView({ locale, labels, omitPageHeader }: CartPageViewProps) {
   // Match CartHost: reconcile identity before the first refresh so we do not
   // paint from a fast guest read and then stall until the lazy mini-cart chunk
   // enables the identity barrier (staging showed ~8s on /cart).
@@ -744,7 +755,7 @@ export function CartPageView({ locale, labels }: CartPageViewProps) {
        * future state. Do not move it onto a state-specific element.
        */}
       <div data-testid="cart-page">
-        <CartPageBody locale={locale} labels={labels} />
+        <CartPageBody locale={locale} labels={labels} omitPageHeader={omitPageHeader} />
       </div>
     </CartProvider>
   );

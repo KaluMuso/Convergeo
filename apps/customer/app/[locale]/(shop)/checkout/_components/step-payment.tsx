@@ -39,6 +39,8 @@ export type PaymentStepLabels = {
   countryCode: string;
   nationalNumber: string;
   cardExplainer: string;
+  /** Full escrow + Lenco explainer (payment step only). */
+  escrowExplainer: string;
   /** Lenco collection fee is customer-borne: the provider adds it on approval. */
   providerFeeNote?: string;
   codIneligible: (cap: string) => string;
@@ -481,6 +483,15 @@ export function StepPayment({
           </div>
         )}
       </div>
+
+      {method !== "cod" && labels.escrowExplainer.trim() ? (
+        <p
+          className="font-body text-sm text-text-2"
+          data-testid="checkout-payment-escrow-explainer"
+        >
+          {labels.escrowExplainer}
+        </p>
+      ) : null}
 
       {method === "momo" && offers("momo") ? (
         <div className="space-y-4 rounded-card border border-border bg-surface p-4">

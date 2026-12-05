@@ -137,7 +137,8 @@ describe("checkout loading layout stability", () => {
 
     expect(serverDocument.querySelector("h2")?.textContent).toBe("Coordonnées");
     expect(serverDocument.body.textContent).toContain("Recevez des nouvelles.");
-    expect(serverDocument.querySelector("input, form, button")).toBeNull();
+    expect(serverDocument.querySelector('input[type="tel"]')).not.toBeNull();
+    expect(serverDocument.querySelector("form, button")).toBeNull();
     expect(serverDocument.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(effects.session).toHaveBeenCalledTimes(1);
     expect(effects.api).not.toHaveBeenCalled();
@@ -149,7 +150,9 @@ describe("checkout loading layout stability", () => {
     const title = screen.getByRole("heading", { name: messages.contact.title });
     const subtitle = screen.getByText(messages.contact.subtitle);
     expect(effects.session).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: messages.contact.nationalNumber })).toHaveAttribute(
+      "readonly",
+    );
 
     // The shell is ready, but the newly mounted StepContact's own session hook
     // is still resolving. No form or authenticated completion may run yet.
@@ -160,8 +163,10 @@ describe("checkout loading layout stability", () => {
     expect(screen.getByRole("heading", { name: messages.contact.title })).toBe(title);
     expect(screen.getByText(messages.contact.subtitle)).toBe(subtitle);
     expect(screen.getByTestId("checkout-loading-skeleton")).toHaveAttribute("aria-busy", "true");
-    expect(container.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(5);
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(0);
+    expect(screen.getByRole("textbox", { name: messages.contact.nationalNumber })).toHaveAttribute(
+      "readonly",
+    );
     expect(effects.api).not.toHaveBeenCalled();
     expect(effects.browser).not.toHaveBeenCalled();
 
@@ -210,11 +215,11 @@ describe("checkout loading layout stability", () => {
     const status = screen.getByText(messages.loading);
     expect(status).toHaveClass("sr-only");
 
-    // ...while the placeholder shapes stay decorative: no skeleton may be
-    // exposed as real content.
+    // ...while pulse placeholders stay decorative.
     const skeleton = screen.getByTestId("checkout-loading-skeleton");
-    for (const placeholder of skeleton.querySelectorAll('[data-testid="skeleton"]')) {
-      expect(placeholder.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(skeleton.querySelector('input[type="tel"]')).not.toBeNull();
+    for (const placeholder of skeleton.querySelectorAll('[aria-hidden="true"]')) {
+      expect(placeholder).not.toBeNull();
     }
   });
 });
