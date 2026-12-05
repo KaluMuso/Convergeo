@@ -636,7 +636,7 @@
     "20261201130000_register_missing_rate_scopes.sql": "0c34727855a4b96e9552c36a930daff94ca5a63767c203aeb698137f7fc04003",
     "20261201140000_block_owner_profile_phone_writes.sql": "f58a43a44be40ff926e4109bba0ebe7b4d8cd8fa7457dd59c6a6a651fb0a85d0",
     "20261201150000_checkout_contact_phone.sql": "04b6c9c232ca3eec063e165512c26bfb52cbb304d6195321e4b86b996c4d68a7",
-    "20261205100000_bundle_offer_guarded_write.sql": "a6b36fc5008bf02eea4c3aabe8ec055849980d656d5d0950d96f8665cb536c00"
+    "20261205100000_bundle_offer_guarded_write.sql": "07becc1484685ea13923d993032c1794729bfdcbd4a07d73f8a82bcafd36b224"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

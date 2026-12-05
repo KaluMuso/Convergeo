@@ -26,7 +26,7 @@ create or replace function public.offer_open_service_bookings(p_offer_id uuid)
 returns table (order_item_id uuid, order_id uuid, order_status text, paid boolean)
 language sql
 stable
-set search_path = public, pg_temp
+set search_path = pg_catalog, public
 as $$
   select oi.id, ord.id, ord.status, coalesce(cg.status, '') = 'completed'
   from public.order_items oi
@@ -60,19 +60,39 @@ create or replace function public.offer_guarded_write(
 )
 returns integer
 language plpgsql
-set search_path = public, pg_temp
+set search_path = pg_catalog, public
 as $$
 declare
   v_type text;
+  v_reserved integer;
   v_open integer := 0;
+  v_key text;
 begin
-  select o.offer_type into v_type
+  -- Only these columns may be written; anything else is a caller bug, not a no-op.
+  for v_key in select jsonb_object_keys(coalesce(p_patch, '{}'::jsonb)) loop
+    if v_key not in (
+      'title', 'status', 'starts_at', 'ends_at', 'buy_qty', 'get_qty', 'bundle_pricing',
+      'addon_percent_off', 'bundle_price_ngwee', 'buy_n', 'pay_m', 'gift_stock_total',
+      'max_applications_per_order', 'per_customer_limit', 'paused_by_admin', 'admin_note',
+      'updated_by'
+    ) then
+      raise exception 'OFFER_PATCH_UNKNOWN_KEY:%', v_key;
+    end if;
+  end loop;
+
+  select o.offer_type, o.gift_stock_reserved into v_type, v_reserved
   from public.offers o
   where o.id = p_offer_id
     and (p_vendor_id is null or o.vendor_id = p_vendor_id)
   for update;
   if not found then
     raise exception 'OFFER_NOT_FOUND';
+  end if;
+
+  -- Checked on the locked row: a concurrent reservation cannot slip under the new total.
+  if nullif(p_patch ->> 'gift_stock_total', '') is not null
+     and (p_patch ->> 'gift_stock_total')::integer < v_reserved then
+    raise exception 'OFFER_GIFT_STOCK_BELOW_RESERVED';
   end if;
 
   if v_type = 'bundle' then
@@ -138,7 +158,7 @@ create or replace function public.stranded_bundle_service_bookings()
 returns table (offer_id uuid, vendor_id uuid, reason text, open_bookings integer)
 language sql
 stable
-set search_path = public, pg_temp
+set search_path = pg_catalog, public
 as $$
   select o.id, o.vendor_id,
          case

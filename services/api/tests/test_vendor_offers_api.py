@@ -1035,6 +1035,11 @@ def test_guarded_write_maps_database_errors() -> None:
     with pytest.raises(AppError) as missing:
         guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)
     assert missing.value.http_status == 404
+    client.rpc.return_value.execute.side_effect = RuntimeError("OFFER_GIFT_STOCK_BELOW_RESERVED")
+    with pytest.raises(AppError) as stock:
+        guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)
+    assert stock.value.http_status == 422
+    assert stock.value.code == "offers.gift_stock_below_reserved"
     client.rpc.return_value.execute.side_effect = RuntimeError("boom")
     with pytest.raises(RuntimeError):
         guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)

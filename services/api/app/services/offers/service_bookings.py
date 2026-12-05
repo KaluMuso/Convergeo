@@ -287,6 +287,16 @@ def guarded_offer_write(
         text = str(exc)
         if "OFFER_OPEN_SERVICE_BOOKINGS" in text:
             raise _open_bookings_error() from exc
+        if "OFFER_GIFT_STOCK_BELOW_RESERVED" in text:
+            raise AppError(
+                code="offers.gift_stock_below_reserved",
+                message="Gift stock cannot go below the gifts already reserved",
+                http_status=422,
+                details={
+                    "message_key": "vendor.offers.errors.giftStockBelowReserved",
+                    "field": "gift_stock_total",
+                },
+            ) from exc
         if "OFFER_NOT_FOUND" in text:
             from app.services.offers.manage import offer_not_found
 
