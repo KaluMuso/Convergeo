@@ -205,20 +205,43 @@ def pending_service_lines_from_rows(
     return pending
 
 
-def open_paid_service_bookings(client: Any, *, offer_id: str) -> list[PendingServiceLine]:
+@dataclass(frozen=True, slots=True)
+class OpenBooking:
+    """A bundle service deposit still waiting for its set (from SQL)."""
+
+    order_item_id: str
+    order_id: str
+    order_status: str
+    paid: bool
+
+
+def _open_bookings_error() -> AppError:
+    return AppError(
+        code="offers.open_service_bookings",
+        message="A customer has booked a service in this bundle. Wait until it is used.",
+        http_status=409,
+        details={"message_key": "vendor.offers.errors.openServiceBookings"},
+    )
+
+
+def open_paid_service_bookings(client: Any, *, offer_id: str) -> list[OpenBooking]:
     """Open unconsumed bookings (any customer) that wait for ``offer_id``'s set.
 
     Unpaid but still payable ones count too: a USSD push in flight can complete
-    after the vendor's change, which would strand the booking.
+    after the vendor's change, which would strand the booking. Filtered in SQL
+    (``offer_open_service_bookings``) so PostgREST's row cap cannot hide one.
     """
-    rows = _rows(
-        client.table("order_items")
-        .select(_ITEM_SELECT)
-        .eq("offer_id", offer_id)
-        .neq("orders.status", "cancelled")
-        .execute()
-    )
-    return pending_service_lines_from_rows(rows, require_paid=False)
+    response = client.rpc("offer_open_service_bookings", {"p_offer_id": offer_id}).execute()
+    return [
+        OpenBooking(
+            order_item_id=str(row["order_item_id"]),
+            order_id=str(row.get("order_id")),
+            order_status=str(row.get("order_status")),
+            paid=bool(row.get("paid")),
+        )
+        for row in _rows(response)
+        if row.get("order_item_id")
+    ]
 
 
 def assert_no_open_paid_bookings(client: Any, offer_id: str) -> None:
@@ -226,14 +249,63 @@ def assert_no_open_paid_bookings(client: Any, offer_id: str) -> None:
 
     A customer who paid a bundle's service deposit keeps the bundle price until
     they use the booking, so pausing, archiving or repricing the bundle waits.
+    This is a fast pre-check; the write itself re-checks under the offer row lock
+    (``guarded_offer_write``).
     """
     if open_paid_service_bookings(client, offer_id=offer_id):
-        raise AppError(
-            code="offers.open_service_bookings",
-            message="A customer has booked a service in this bundle. Wait until it is used.",
-            http_status=409,
-            details={"message_key": "vendor.offers.errors.openServiceBookings"},
-        )
+        raise _open_bookings_error()
+
+
+def guarded_offer_write(
+    client: Any,
+    *,
+    offer_id: str,
+    vendor_id: str | None,
+    patch: dict[str, Any],
+    items: list[dict[str, Any]] | None = None,
+    enforce: bool,
+) -> int:
+    """Lock the offer, re-check its open bookings and write, in one transaction.
+
+    ``enforce`` True raises ``offers.open_service_bookings`` (409) when a booking is
+    open; False writes anyway and returns how many were open (admin override).
+    ``items`` None leaves the item set alone. ``vendor_id`` scopes the lock to the
+    owner; None is the admin path.
+    """
+    try:
+        response = client.rpc(
+            "offer_guarded_write",
+            {
+                "p_offer_id": offer_id,
+                "p_vendor_id": vendor_id,
+                "p_patch": patch,
+                "p_items": items,
+                "p_enforce": enforce,
+            },
+        ).execute()
+    except Exception as exc:
+        text = str(exc)
+        if "OFFER_OPEN_SERVICE_BOOKINGS" in text:
+            raise _open_bookings_error() from exc
+        if "OFFER_GIFT_STOCK_BELOW_RESERVED" in text:
+            raise AppError(
+                code="offers.gift_stock_below_reserved",
+                message="Gift stock cannot go below the gifts already reserved",
+                http_status=422,
+                details={
+                    "message_key": "vendor.offers.errors.giftStockBelowReserved",
+                    "field": "gift_stock_total",
+                },
+            ) from exc
+        if "OFFER_NOT_FOUND" in text:
+            from app.services.offers.manage import offer_not_found
+
+            raise offer_not_found() from exc
+        raise
+    data = getattr(response, "data", None)
+    if isinstance(data, list) and data:
+        data = data[0]
+    return data if isinstance(data, int) and not isinstance(data, bool) else 0
 
 
 def load_pending_service_lines(

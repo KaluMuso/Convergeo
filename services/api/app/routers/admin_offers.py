@@ -17,7 +17,6 @@ from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.schemas.offers import AdminOfferPauseRequest, OfferOut
-from app.services.offers import service_bookings
 from app.services.offers.manage import (
     load_items_for,
     load_offer_rows,
@@ -25,7 +24,7 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
-from app.services.offers.service_bookings import assert_no_open_paid_bookings
+from app.services.offers.service_bookings import guarded_offer_write
 from app.services.offers.store import offer_is_live
 from fastapi import APIRouter, Depends, Query
 
@@ -179,31 +178,28 @@ def _set_pause(
     recorder: AdminAuditRecorder,
 ) -> AdminOfferOut:
     loaded = _load(service_client.client, offer_id)
-    override = False
-    if paused and loaded.get("offer_type") == "bundle":
-        if body.force:
-            if not (body.reason or "").strip():
-                raise AppError(
-                    code="offers.override_reason_required",
-                    message="Give a reason to pause over an open service booking.",
-                    http_status=400,
-                    details={"message_key": "admin.offers.errors.overrideReasonRequired"},
-                )
-            override = bool(
-                service_bookings.open_paid_service_bookings(
-                    service_client.client, offer_id=offer_id
-                )
-            )
-        else:
-            assert_no_open_paid_bookings(service_client.client, offer_id)
+    force = bool(paused and loaded.get("offer_type") == "bundle" and body.force)
+    if force and not (body.reason or "").strip():
+        raise AppError(
+            code="offers.override_reason_required",
+            message="Give a reason to pause over an open service booking.",
+            http_status=400,
+            details={"message_key": "admin.offers.errors.overrideReasonRequired"},
+        )
     # Snapshot before the write: the audit row must record the prior values.
     before = {
         "paused_by_admin": loaded.get("paused_by_admin"),
         "admin_note": loaded.get("admin_note"),
     }
-    service_client.client.table("offers").update(
-        {"paused_by_admin": paused, "admin_note": body.note}
-    ).eq("id", offer_id).execute()
+    # Lock + re-check + write in one transaction; a forced pause reports instead of refusing.
+    open_count = guarded_offer_write(
+        service_client.client,
+        offer_id=offer_id,
+        vendor_id=None,
+        patch={"paused_by_admin": paused, "admin_note": body.note},
+        enforce=bool(paused and loaded.get("offer_type") == "bundle" and not force),
+    )
+    override = force and open_count > 0
     after = _load(service_client.client, offer_id)
     recorder.record(
         action=(
