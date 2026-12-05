@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -73,21 +74,31 @@ def test_deals_second_request_served_from_cache(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_deals_limiter_overlaps_with_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Rendezvous instead of a wall-clock bound: the barrier only releases when the
+    # limiter and the read are in flight together; serial execution breaks it.
+    barrier = threading.Barrier(2, timeout=10)
+    met: dict[str, bool] = {}
+
+    def _meet(name: str) -> None:
+        try:
+            barrier.wait()
+            met[name] = True
+        except threading.BrokenBarrierError:
+            met[name] = False
+
     def _slow_limit(*_a: Any, **_k: Any) -> None:
-        time.sleep(0.15)
+        _meet("limit")
 
     def _slow_read(*_a: Any, **_k: Any) -> list[DealOut]:
-        time.sleep(0.15)
+        _meet("read")
         return []
 
     monkeypatch.setattr(retention_mod, "_limit_public_read", _slow_limit)
     monkeypatch.setattr(retention_mod, "_cached_live_deals", _slow_read)
     monkeypatch.setattr(retention_mod, "get_client_ip", lambda _r: "1.2.3.4")
     response = Response()
-    t0 = time.perf_counter()
     out = retention_mod.list_deals(MagicMock(), response, MagicMock(), limit=24)
-    elapsed = time.perf_counter() - t0
-    assert elapsed < 0.27, f"limiter and read should overlap, took {elapsed:.3f}s"
+    assert met == {"limit": True, "read": True}, "limiter and read should overlap"
     assert out.items == []
     assert "s-maxage" in response.headers["cache-control"]
 
@@ -107,27 +118,26 @@ def test_deals_rate_limit_still_enforced(monkeypatch: pytest.MonkeyPatch) -> Non
 async def test_discovery_home_limiter_off_loop_and_overlapped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _slow_limiter(*_a: Any, **_k: Any) -> None:
-        time.sleep(0.15)  # blocking, like the Supabase RPC
+    """Behavioural, not wall-clock: the (blocking) limiter can only finish once the
+    feed has started, which is impossible if it blocked the loop or ran first."""
+    feed_started = threading.Event()
+    limiter_saw_feed = False
 
-    async def _slow_feed(*_a: Any, **_k: Any) -> Any:
-        await asyncio.sleep(0.15)
+    def _blocking_limiter(*_a: Any, **_k: Any) -> None:
+        nonlocal limiter_saw_feed
+        # Blocks this worker thread like the Supabase RPC would; releases only when
+        # the feed coroutine is running on the event loop concurrently.
+        limiter_saw_feed = feed_started.wait(timeout=10)
+
+    async def _feed(*_a: Any, **_k: Any) -> Any:
+        feed_started.set()
+        await asyncio.sleep(0)
         return _empty_home_payload()
 
-    monkeypatch.setattr(discovery_mod, "_rate_limit_discovery_read", _slow_limiter)
-    monkeypatch.setattr(discovery_mod, "build_home_feed", _slow_feed)
+    monkeypatch.setattr(discovery_mod, "_rate_limit_discovery_read", _blocking_limiter)
+    monkeypatch.setattr(discovery_mod, "build_home_feed", _feed)
 
-    ticks = 0
-
-    async def _ticker() -> None:
-        nonlocal ticks
-        while True:
-            await asyncio.sleep(0.01)
-            ticks += 1
-
-    ticker = asyncio.create_task(_ticker())
     response = Response()
-    t0 = time.perf_counter()
     await discovery_mod.home_feed(
         MagicMock(),
         response,
@@ -139,10 +149,7 @@ async def test_discovery_home_limiter_off_loop_and_overlapped(
         vendors_limit=6,
         trending_limit=8,
     )
-    elapsed = time.perf_counter() - t0
-    ticker.cancel()
-    assert elapsed < 0.27, f"limiter and feed should overlap, took {elapsed:.3f}s"
-    assert ticks >= 8, "event loop was blocked by the limiter"
+    assert limiter_saw_feed, "limiter blocked the loop or did not overlap the feed"
     assert "s-maxage" in response.headers["cache-control"]
 
 
