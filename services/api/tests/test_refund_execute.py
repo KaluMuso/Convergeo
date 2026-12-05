@@ -474,6 +474,63 @@ class TestProcessingResume:
         assert len(fake.tables["payouts"].rows) == 1
 
 
+class TestLane1ReturnResumeNoDoublePayout:
+    """#1172: a stuck lane-1 return is resumed with the SAME refund key; a `processing`
+    refund whose payout row already exists must not get a second payout or ledger drain."""
+
+    RETURN_KEY = "return-9f9f9f9f-0000-0000-0000-000000000001-refund"
+
+    def test_processing_refund_with_existing_payout_creates_no_second_payout(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order(fake, released=False)
+        refund_id = "c0ffee00-0000-0000-0000-0000000000aa"
+        fake.tables["refunds"].rows.append(
+            {
+                "id": refund_id,
+                "order_id": ORDER_ID,
+                "source_key": self.RETURN_KEY,
+                "lane": 1,
+                "amount_ngwee": 105_000,
+                "status": "processing",
+                "breakdown": {"phase": "pre_release", "idempotency_key": self.RETURN_KEY},
+            }
+        )
+        # Crash window: the payout was inserted, the refund row was never flipped.
+        fake.tables["payouts"].rows.append(
+            {
+                "id": "pay-existing-0001",
+                "lenco_reference": make_refund_reference(self.RETURN_KEY),
+                "amount_ngwee": 105_000,
+                "rail": "mtn",
+                "resolve_snapshot": {"customer_momo": CUSTOMER_MOMO},
+            }
+        )
+        service = FakeServiceClient(fake)
+        ledger = IdempotentPostTransaction()
+
+        with (
+            patch("app.services.refunds.execute.post_transaction", ledger),
+            patch(
+                "app.services.refunds.execute.decide_refund_phase_under_gate",
+                side_effect=_gate_decision_for_fake(fake),
+            ),
+        ):
+            for _ in range(2):  # the resume, then an overlapping/duplicate resume
+                result = execute_refund(
+                    service_client=service,
+                    order_id=ORDER_ID,
+                    lane=1,
+                    customer_momo=CUSTOMER_MOMO,
+                    idempotency_key=self.RETURN_KEY,
+                )
+
+        assert result.refund_id == refund_id
+        assert len(fake.tables["payouts"].rows) == 1
+        assert fake.tables["payouts"].rows[0]["id"] == "pay-existing-0001"
+        assert ledger.created_count == 1
+        assert ledger.keys == [f"{self.RETURN_KEY}-ledger"]
+
+
 class TestKeyDerivation:
     def test_ledger_and_payout_keys_use_caller_key_lane1_pre_release(self) -> None:
         fake = FakeSupabaseClient()

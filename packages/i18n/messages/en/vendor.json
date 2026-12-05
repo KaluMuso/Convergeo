@@ -1531,6 +1531,7 @@
       "noticeTitle": "Money sending paused for 24 hours",
       "noticeBody": "You changed your mobile money number. We wait 24 hours to keep your money safe. We will message you when we start again."
     },
+    "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
       "noticeTitle": "We are not sending money yet",
       "noticeBody": "Nothing is sent to your mobile money yet. Your sales are still counted below."
@@ -1561,8 +1562,6 @@
       "back": "← Back to your money",
       "title": "Payout method — where we send your money",
       "intro": "Type an MTN or Airtel number in your name. We check the name with Lenco before we save it.",
-      "holdWarningTitle": "Money sending pauses for 24 hours",
-      "holdWarningBody": "When you add or change your Mobile Money number, we wait 24 hours before sending money to it. This keeps your money safe.",
       "msisdnLabel": "Mobile money number",
       "msisdnPlaceholder": "e.g. 0977123456",
       "railLabel": "Network",

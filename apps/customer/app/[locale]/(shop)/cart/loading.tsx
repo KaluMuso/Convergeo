@@ -9,7 +9,7 @@ export default async function CartLoading() {
   const t = await getTranslations({ locale, namespace: "checkout" });
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 lg:max-w-5xl">
+    <div className="mx-auto min-h-svh w-full max-w-lg px-4 py-6 lg:max-w-5xl">
       <PageHeader
         title={t("cart.title")}
         className="border-0 pb-2"

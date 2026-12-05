@@ -190,3 +190,112 @@ def test_verify_reauth_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
             service=service,
         )
     assert exc.value.code == "rate_limited"
+
+
+def _patch_email_path(monkeypatch: pytest.MonkeyPatch, auth_client: Any) -> None:
+    monkeypatch.setattr("app.routers.privacy.bump_rate_counter", lambda **_: (True, 0))
+    monkeypatch.setattr(
+        "app.routers.privacy.lookup_confirmed_email",
+        lambda _service, **_: "vendor@example.com",
+    )
+    monkeypatch.setattr("app.routers.privacy.create_client", lambda *_, **__: auth_client)
+
+
+def test_verify_reauth_code_in_recovery_slot_succeeds_on_fallback_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Prod 5 Dec: a confirmed user's code sits in the recovery slot; type=email failed."""
+    auth_client = MagicMock()
+
+    def _verify(payload: dict[str, str]) -> Any:
+        if payload["type"] == "recovery":
+            return MagicMock(session={"ok": True}, user=MagicMock(id="user-1"))
+        raise Exception("token has expired or is invalid")
+
+    auth_client.auth.verify_otp.side_effect = _verify
+    _patch_email_path(monkeypatch, auth_client)
+
+    verify_reauth_otp(
+        user_id="user-1",
+        token="jwt",
+        phone=None,
+        otp="123456",
+        channel="email",
+        settings=_settings(),
+        service=MagicMock(),
+    )
+    types = [c.args[0]["type"] for c in auth_client.auth.verify_otp.call_args_list]
+    assert types == ["email", "magiclink", "recovery"]
+    assert all(
+        c.args[0]["email"] == "vendor@example.com"
+        for c in auth_client.auth.verify_otp.call_args_list
+    )
+
+
+def test_verify_reauth_wrong_code_fails_after_every_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    auth_client = MagicMock()
+    auth_client.auth.verify_otp.side_effect = Exception("token has expired or is invalid")
+    _patch_email_path(monkeypatch, auth_client)
+
+    with pytest.raises(AppError) as exc:
+        verify_reauth_otp(
+            user_id="user-1",
+            token="jwt",
+            phone=None,
+            otp="000000",
+            channel="email",
+            settings=_settings(),
+            service=MagicMock(),
+        )
+    assert exc.value.code == "reauth_failed"
+    assert auth_client.auth.verify_otp.call_count == 3
+
+
+def test_verify_reauth_fallback_type_session_for_other_user_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    auth_client = MagicMock()
+
+    def _verify(payload: dict[str, str]) -> Any:
+        if payload["type"] == "email":
+            raise Exception("token has expired or is invalid")
+        return MagicMock(session={"ok": True}, user=MagicMock(id="other-user"))
+
+    auth_client.auth.verify_otp.side_effect = _verify
+    _patch_email_path(monkeypatch, auth_client)
+
+    with pytest.raises(AppError) as exc:
+        verify_reauth_otp(
+            user_id="user-1",
+            token="jwt",
+            phone=None,
+            otp="123456",
+            channel="email",
+            settings=_settings(),
+            service=MagicMock(),
+        )
+    assert exc.value.code == "reauth_failed"
+
+
+def test_verify_reauth_stops_trying_types_on_provider_throttle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _Throttled(Exception):
+        status = 429
+
+    auth_client = MagicMock()
+    auth_client.auth.verify_otp.side_effect = _Throttled("rate limited")
+    _patch_email_path(monkeypatch, auth_client)
+
+    with pytest.raises(AppError) as exc:
+        verify_reauth_otp(
+            user_id="user-1",
+            token="jwt",
+            phone=None,
+            otp="123456",
+            channel="email",
+            settings=_settings(),
+            service=MagicMock(),
+        )
+    assert exc.value.code == "reauth_failed"
+    assert auth_client.auth.verify_otp.call_count == 1

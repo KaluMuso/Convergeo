@@ -1531,6 +1531,7 @@
       "noticeTitle": "⚠ Payouts paused for 24 hours",
       "noticeBody": "⚠ After changing your mobile-money number, payouts are held for 24 hours while we verify the change. You will be notified when payouts resume."
     },
+    "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
       "noticeTitle": "⚠ Payouts are switched off for now",
       "noticeBody": "⚠ No money is being sent to your mobile-money number yet. The balances below are still recorded in the ledger."
@@ -1561,8 +1562,6 @@
       "back": "⚠ ← Bwererani to payouts",
       "title": "⚠ Payout method",
       "intro": "Type an MTN or Airtel number in your name. We check the name with Lenco before we save it.",
-      "holdWarningTitle": "Money sending pauses for 24 hours",
-      "holdWarningBody": "When you add or change your Mobile Money number, we wait 24 hours before sending money to it. This keeps your money safe.",
       "msisdnLabel": "Mobile money number",
       "msisdnPlaceholder": "e.g. 0977123456",
       "railLabel": "Network",
