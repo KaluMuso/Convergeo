@@ -807,59 +807,60 @@ def _with_open_booking(monkeypatch: pytest.MonkeyPatch, open_: bool) -> None:
     monkeypatch.setattr(FakeClient, "open_bookings", rows if open_ else [])
 
 
-def test_archive_blocked_while_a_paid_service_booking_is_open(
+def test_archive_is_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """King's rule: an offer can end with open bookings (booked customers keep the price)."""
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
     res = api.delete(f"/vendor/offers/{offer_id}", headers=H())
-    assert res.status_code == 409
-    assert res.json()["error"]["code"] == "offers.open_service_bookings"
-    assert api.get("/vendor/offers", headers=H()).json()["items"][0]["status"] == "active"
-    _with_open_booking(monkeypatch, False)
-    assert api.delete(f"/vendor/offers/{offer_id}", headers=H()).status_code == 200
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "archived"
 
 
-def test_pause_and_reprice_blocked_while_a_paid_service_booking_is_open(
+def test_reprice_blocked_but_pause_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
-    pause = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
-    assert pause.status_code == 409
-    assert pause.json()["error"]["code"] == "offers.open_service_bookings"
     reprice = api.patch(
         f"/vendor/offers/{offer_id}", json=bundle_body(addon_percent_off=50), headers=H()
     )
     assert reprice.status_code == 409
-    # Same terms, still active (e.g. a title edit) is allowed.
+    assert reprice.json()["error"]["code"] == "offers.open_service_bookings"
+    items = [
+        {"role": "anchor", "item_kind": "product", "ref_id": LA1},
+        {"role": "addon", "item_kind": "product", "ref_id": LA2, "qty": 2},
+    ]
+    assert (
+        api.patch(
+            f"/vendor/offers/{offer_id}", json=bundle_body(items=items), headers=H()
+        ).status_code
+        == 409
+    )
     same = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(title="Renamed"), headers=H())
     assert same.status_code == 200, same.text
-    assert same.json()["status"] == "active"
+    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["status"] == "paused"
+    # Back to draft would drop the booked customer's price (draft is not honoured): refused.
+    _with_open_booking(monkeypatch, True)
+    draft = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="draft"), headers=H())
+    assert draft.status_code == 409
+    assert draft.json()["error"]["code"] == "offers.open_service_bookings"
 
 
-def test_moving_the_window_is_blocked_and_paused_edits_are_not(
+def test_ending_the_window_is_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
     ended = api.patch(
         f"/vendor/offers/{offer_id}",
-        json=bundle_body(ends_at="2020-01-01T00:00:00Z"),
+        json=bundle_body(ends_at="2026-12-06T00:00:00Z"),
         headers=H(),
     )
-    assert ended.status_code == 409
-    assert ended.json()["error"]["code"] == "offers.open_service_bookings"
-    _with_open_booking(monkeypatch, False)
-    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
-    assert paused.status_code == 200, paused.text
-    _with_open_booking(monkeypatch, True)
-    renamed = api.patch(
-        f"/vendor/offers/{offer_id}",
-        json=bundle_body(status="paused", title="Renamed"),
-        headers=H(),
-    )
-    assert renamed.status_code == 200, renamed.text
+    assert ended.status_code == 200, ended.text
 
 
 def test_open_service_bookings_come_from_the_sql_function() -> None:
@@ -888,11 +889,13 @@ def test_vendor_write_rechecks_under_the_lock_when_a_booking_lands_late(
     """The pre-check saw no booking; one is placed before the write: the RPC refuses."""
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
-    res = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    res = api.patch(
+        f"/vendor/offers/{offer_id}", json=bundle_body(addon_percent_off=50), headers=H()
+    )
     assert res.status_code == 409
     assert res.json()["error"]["code"] == "offers.open_service_bookings"
     row = next(r for r in fake.table("offers").rows if r["id"] == offer_id)
-    assert row["status"] == "active"
+    assert row["addon_percent_off"] == 75
     name, params = fake.rpc_calls[-1]
     assert name == "offer_guarded_write"
     assert params["p_enforce"] is True
@@ -910,7 +913,7 @@ def test_vendor_title_edit_does_not_enforce_but_still_goes_through_the_lock(
     assert fake.rpc_calls[-1][1]["p_items"]  # item set replaced in the same call
 
 
-def test_offer_terms_changed_detects_price_window_and_items() -> None:
+def test_offer_terms_changed_detects_price_and_items_not_the_window() -> None:
     from datetime import UTC, datetime
 
     from app.routers.vendor_offers import _item_rows, _offer_terms_changed
@@ -921,6 +924,8 @@ def test_offer_terms_changed_detects_price_window_and_items() -> None:
         "bundle_pricing": body.bundle_pricing,
         "addon_percent_off": body.addon_percent_off,
         "bundle_price_ngwee": body.bundle_price_ngwee,
+        "per_customer_limit": body.per_customer_limit,
+        "max_applications_per_order": body.max_applications_per_order,
         "ends_at": None,
         "starts_at": starts.isoformat(),
     }
@@ -930,10 +935,13 @@ def test_offer_terms_changed_detects_price_window_and_items() -> None:
     assert _offer_terms_changed(
         "o-1", {**base, "addon_percent_off": (body.addon_percent_off or 0) + 5}, items, body
     )
-    assert _offer_terms_changed(
+    assert _offer_terms_changed("o-1", {**base, "per_customer_limit": 3}, items, body)
+    assert _offer_terms_changed("o-1", {**base, "max_applications_per_order": 9}, items, body)
+    # Ending / moving the window is allowed with open bookings: not a term.
+    assert not _offer_terms_changed(
         "o-1", {**base, "ends_at": "2026-02-01T00:00:00+00:00"}, items, body
     )
-    assert _offer_terms_changed(
+    assert not _offer_terms_changed(
         "o-1", {**base, "starts_at": "2025-12-01T00:00:00+00:00"}, items, body
     )
     assert _offer_terms_changed("o-1", base, items[:-1], body)

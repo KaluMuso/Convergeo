@@ -37,7 +37,7 @@ from app.services.offers.manage import (
     to_offer_out,
 )
 from app.services.offers.service_bookings import guarded_offer_write
-from app.services.offers.store import _parse_ts, max_active_offers
+from app.services.offers.store import max_active_offers
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/vendor/offers", tags=["vendor-offers"])
@@ -287,14 +287,15 @@ def _offer_terms_changed(
     before_items: list[dict[str, Any]],
     body: OfferWriteRequest,
 ) -> bool:
-    """True when the bundle price or its item set differs from what is stored."""
-    keys = ("bundle_pricing", "addon_percent_off", "bundle_price_ngwee")
+    """True when the bundle price or its item set differs (the window is not a term)."""
+    keys = (
+        "bundle_pricing",
+        "addon_percent_off",
+        "bundle_price_ngwee",
+        "per_customer_limit",
+        "max_applications_per_order",
+    )
     if any(before.get(k) != getattr(body, k) for k in keys):
-        return True
-    # A moved window can switch the bundle off just as a pause does.
-    if _parse_ts(before.get("ends_at")) != body.ends_at:
-        return True
-    if body.starts_at is not None and _parse_ts(before.get("starts_at")) != body.starts_at:
         return True
     cols = ("role", "item_kind", "listing_id", "service_id", "event_id", "qty")
 
@@ -339,9 +340,13 @@ def update_offer(
     if body.status == "active" and before.get("status") != "active":
         _assert_active_cap(service_client, vendor_id, exclude_offer_id=offer_id)
     before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
+    # Ending (window), pausing and archiving are allowed with open bookings: a booked
+    # customer keeps the bundle price (store.load_booked_bundle_rows). Only a change
+    # to the price or the item set is refused, it would change what they paid for.
+    # Draft is not honoured (it is an unfinished, hidden offer), so it counts as a change.
     guarded = before.get("offer_type") == "bundle" and (
-        (before.get("status") == "active" and body.status != "active")
-        or _offer_terms_changed(offer_id, before, before_items, body)
+        _offer_terms_changed(offer_id, before, before_items, body)
+        or (body.status == "draft" and before.get("status") != "draft")
     )
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
@@ -381,7 +386,7 @@ def archive_offer(
         offer_id=offer_id,
         vendor_id=vendor_id,
         patch={"status": "archived", "updated_by": current_user.id},
-        enforce=before.get("offer_type") == "bundle" and before.get("status") != "archived",
+        enforce=False,  # archiving is allowed; booked customers keep the bundle price
     )
     _audit(
         service_client,

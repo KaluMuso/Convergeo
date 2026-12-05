@@ -308,6 +308,24 @@ def guarded_offer_write(
     return data if isinstance(data, int) and not isinstance(data, bool) else 0
 
 
+def customer_open_booking_offer_ids(client: Any, customer_id: str) -> list[str]:
+    """Offers this customer holds an open PAID service booking for (live or not)."""
+    deposits = _rows(
+        client.table("order_items")
+        .select("offer_id, orders!inner(customer_id, status)")
+        .eq("item_kind", "service_deposit")
+        .eq("orders.customer_id", customer_id)
+        .neq("orders.status", "cancelled")
+        .execute()
+    )
+    offer_ids = sorted({str(r["offer_id"]) for r in deposits if isinstance(r.get("offer_id"), str)})
+    if not offer_ids:
+        return []
+    # Full rows (deposits AND the sets that consumed them) so consumed bookings drop out.
+    rows = _customer_offer_item_rows(client, customer_id=customer_id, offer_ids=offer_ids)
+    return sorted({line.offer_id for line in pending_service_lines_from_rows(rows)})
+
+
 def load_pending_service_lines(
     client: Any, *, customer_id: str, offers: list[OfferDef]
 ) -> list[PendingServiceLine]:

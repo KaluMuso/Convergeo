@@ -55,14 +55,22 @@ vi.mock("../../listings/new/_lib/ui", () => ({
   Spinner: () => null,
 }));
 
+const getBalances = vi.fn();
+
 vi.mock("../_lib/payouts-client", () => ({
-  createPayoutsClient: () => ({ changeMethod: vi.fn() }),
+  createPayoutsClient: () => ({ changeMethod: vi.fn(), getBalances }),
 }));
 
 import { PayoutMethodForm } from "./payout-method-form";
 
 beforeEach(() => {
   signInWithOtp.mockResolvedValue({ error: null });
+  getBalances.mockResolvedValue({
+    payouts_blocked: false,
+    payout_hold_until: null,
+    payout_msisdn: null,
+    payout_rail: null,
+  });
 });
 
 afterEach(() => {
@@ -84,5 +92,35 @@ describe("PayoutMethodForm", () => {
       });
     });
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
+  });
+
+  it("hides the 24h hold banner and saved number when no number is saved", async () => {
+    render(<PayoutMethodForm locale="en" />);
+    await waitFor(() => expect(getBalances).toHaveBeenCalled());
+    expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("payout-saved-number")).not.toBeInTheDocument();
+  });
+
+  it("hides the banner once the hold has passed but still shows the last 4 digits", async () => {
+    getBalances.mockResolvedValue({
+      payouts_blocked: false,
+      payout_hold_until: "2026-12-01T10:00:00+00:00",
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+    });
+    render(<PayoutMethodForm locale="en" />);
+    expect(await screen.findByTestId("payout-saved-number")).toHaveTextContent("9005");
+    expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
+  });
+
+  it("shows the banner only while the hold is in the future", async () => {
+    getBalances.mockResolvedValue({
+      payouts_blocked: true,
+      payout_hold_until: "2099-01-01T00:00:00+00:00",
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+    });
+    render(<PayoutMethodForm locale="en" />);
+    expect(await screen.findByTestId("payout-hold-notice")).toBeInTheDocument();
   });
 });
