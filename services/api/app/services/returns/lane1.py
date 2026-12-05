@@ -548,14 +548,19 @@ def _charge_return_shipping_to_vendor(
 RESUME_APPROVED_AFTER = timedelta(minutes=2)
 
 
-def _assert_approved_return_resumable(return_row: dict[str, Any]) -> None:
+def _assert_approved_return_resumable(return_row: dict[str, Any]) -> str:
+    """Return the ``updated_at`` stamp to claim on, or refuse (fail closed).
+
+    A missing/unparseable stamp, or one younger than ``RESUME_APPROVED_AFTER``, means we
+    cannot prove the original accept is dead, so the resume is refused.
+    """
     raw = return_row.get("updated_at")
-    if raw is None:
-        return
-    try:
-        stamp = raw if isinstance(raw, datetime) else datetime.fromisoformat(str(raw))
-    except ValueError:
-        stamp = None
+    stamp: datetime | None = None
+    if raw is not None:
+        try:
+            stamp = raw if isinstance(raw, datetime) else datetime.fromisoformat(str(raw))
+        except ValueError:
+            stamp = None
     if (
         stamp is None
         or datetime.now(tz=UTC) - (stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC))
@@ -564,6 +569,31 @@ def _assert_approved_return_resumable(return_row: dict[str, Any]) -> None:
         raise AppError(
             code="return_accept_in_progress",
             message="This return is still being processed. Try again in a few minutes.",
+            http_status=409,
+        )
+    return str(raw)
+
+
+def _claim_approved_return_for_resume(
+    service_client: ServiceRoleClient, return_id: str, *, seen_updated_at: str
+) -> None:
+    """Atomically take the resume: only one concurrent resumer can win.
+
+    The update matches on the exact ``updated_at`` we read; the row trigger bumps it on
+    success, so every other resumer (and the grace window) sees a fresh stamp and loses.
+    """
+    response = (
+        service_client.client.table("returns")
+        .update({"status": "approved"})
+        .eq("id", return_id)
+        .eq("status", "approved")
+        .eq("updated_at", seen_updated_at)
+        .execute()
+    )
+    if not _rows(response):
+        raise AppError(
+            code="return_transition_conflict",
+            message="Concurrent transition changed return state",
             http_status=409,
         )
 
@@ -585,8 +615,7 @@ def vendor_accept_lane1_return(
     if int(return_row.get("lane", 0)) != 1:
         raise AppError(code="validation_error", message="Not a lane-1 return", http_status=409)
     resuming = str(return_row.get("status")) == "approved"
-    if resuming:
-        _assert_approved_return_resumable(return_row)
+    resume_stamp = _assert_approved_return_resumable(return_row) if resuming else None
     if str(return_row.get("status")) not in {"requested", "approved"}:
         raise AppError(
             code="validation_error",
@@ -624,7 +653,9 @@ def vendor_accept_lane1_return(
         return_shipping_ngwee=return_shipping_ngwee,
     )
 
-    if not resuming:
+    if resume_stamp is not None:
+        _claim_approved_return_for_resume(service_client, return_id, seen_updated_at=resume_stamp)
+    else:
         _cas_update_return_status(
             service_client,
             return_id,

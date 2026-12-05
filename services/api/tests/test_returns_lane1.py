@@ -1009,13 +1009,15 @@ def test_vendor_accept_does_not_resume_a_recently_approved_return(
     assert fake.tables["returns"].rows[0]["status"] == "approved"
 
 
+@pytest.mark.parametrize("stamp", [None, "not-a-date"])
 @patch("app.services.returns.lane1.execute_refund")
-def test_vendor_accept_refuses_unparseable_approved_timestamp(
-    mock_execute_refund: MagicMock,
+def test_vendor_accept_fails_closed_on_missing_or_unparseable_approved_timestamp(
+    mock_execute_refund: MagicMock, stamp: str | None
 ) -> None:
     fake = FakeSupabaseClient()
     _approved_return(fake, updated_at=None)
-    fake.tables["returns"].rows[0]["updated_at"] = "not-a-date"
+    if stamp is not None:
+        fake.tables["returns"].rows[0]["updated_at"] = stamp
 
     with pytest.raises(AppError) as caught:
         lane1_service.vendor_accept_lane1_return(
@@ -1062,4 +1064,59 @@ def test_vendor_accept_still_refuses_terminal_returns(
         )
 
     assert caught.value.http_status == 409
+    mock_execute_refund.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("age_seconds", "resumes"),
+    [(119, False), (121, True)],
+)
+@patch("app.services.returns.lane1.post_transaction")
+@patch("app.services.returns.lane1.execute_refund")
+def test_resume_grace_window_boundary_is_two_minutes(
+    mock_execute_refund: MagicMock,
+    mock_post_transaction: MagicMock,
+    age_seconds: int,
+    resumes: bool,
+) -> None:
+    fake = FakeSupabaseClient()
+    _approved_return(fake, updated_at=datetime.now(tz=UTC) - timedelta(seconds=age_seconds))
+    mock_execute_refund.return_value = _refund_result()
+    mock_post_transaction.return_value = PostedTransaction(
+        id="ledger-shipping-1", kind="clawback", idempotency_key="k", created=False
+    )
+
+    if resumes:
+        lane1_service.vendor_accept_lane1_return(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+        )
+        mock_execute_refund.assert_called_once()
+    else:
+        with pytest.raises(AppError) as caught:
+            lane1_service.vendor_accept_lane1_return(
+                _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+            )
+        assert caught.value.code == "return_accept_in_progress"
+        mock_execute_refund.assert_not_called()
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_losing_the_resume_claim_does_no_money_work(
+    mock_execute_refund: MagicMock,
+) -> None:
+    """Another resumer bumped updated_at after we read it: our conditional claim matches 0 rows."""
+    fake = FakeSupabaseClient()
+    old = datetime.now(tz=UTC) - timedelta(minutes=10)
+    _approved_return(fake, updated_at=old)
+    stale_read = dict(fake.tables["returns"].rows[0])
+    # The winner's claim has since refreshed the stamp on the real row.
+    fake.tables["returns"].rows[0]["updated_at"] = datetime.now(tz=UTC).isoformat()
+
+    with patch.object(lane1_service, "_load_return_row", return_value=stale_read):
+        with pytest.raises(AppError) as caught:
+            lane1_service.vendor_accept_lane1_return(
+                _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+            )
+
+    assert (caught.value.code, caught.value.http_status) == ("return_transition_conflict", 409)
     mock_execute_refund.assert_not_called()
