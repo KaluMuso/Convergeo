@@ -11,8 +11,8 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 import httpx
-
 from app.media.cloudinary_signing import parse_cloudinary_url
+
 logger = logging.getLogger(__name__)
 
 MediaKind = Literal["icon", "banner"]
@@ -70,7 +70,9 @@ async def generate_image_options(
             public_id = payload.get("public_id")
             if not isinstance(public_id, str) or not public_id:
                 raise RuntimeError("Cloudinary generate missing public_id")
-            results.append({"public_id": public_id, "session_id": session, "option_index": str(index)})
+            results.append(
+                {"public_id": public_id, "session_id": session, "option_index": str(index)}
+            )
     return results
 
 
@@ -88,7 +90,12 @@ async def destroy_public_ids(public_ids: list[str]) -> None:
             url = f"https://api.cloudinary.com/v1_1/{cloud_name}/image/destroy"
             await client.post(
                 url,
-                data={"public_id": public_id, "timestamp": timestamp, "api_key": api_key, "signature": digest},
+                data={
+                    "public_id": public_id,
+                    "timestamp": timestamp,
+                    "api_key": api_key,
+                    "signature": digest,
+                },
             )
 
 

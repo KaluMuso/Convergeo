@@ -274,8 +274,8 @@ async def upsert_slug_category_presentation(
         .upsert(payload, on_conflict="umbrella,category_slug")
         .execute()
     )
-    after = rows[0] if rows else _load_slug_presentation_row(
-        service_client, umbrella, category_slug
+    after = (
+        rows[0] if rows else _load_slug_presentation_row(service_client, umbrella, category_slug)
     )
     if after is None:
         raise AppError(

@@ -87,7 +87,11 @@ def is_admin_ai_enabled(client: Any | None = None) -> bool:
     service = client or _service_client()
     try:
         row = _single_row(
-            service.table("feature_flags").select("enabled").eq("flag", FLAG).maybe_single().execute()
+            service.table("feature_flags")
+            .select("enabled")
+            .eq("flag", FLAG)
+            .maybe_single()
+            .execute()
         )
     except Exception:
         return False
@@ -220,7 +224,11 @@ def record_admin_ai_spend(
     row = _month_row(service, key)
     total = int(row.get("total_usd_micros") or 0) if row else 0
     total += micros
-    payload = {"month_key": key, "total_usd_micros": total, "updated_at": datetime.now(UTC).isoformat()}
+    payload = {
+        "month_key": key,
+        "total_usd_micros": total,
+        "updated_at": datetime.now(UTC).isoformat(),
+    }
     if total >= cap and not (row and row.get("killed_at")):
         payload["killed_at"] = datetime.now(UTC).isoformat()
     service.table(SPEND_TABLE).upsert(payload, on_conflict="month_key").execute()

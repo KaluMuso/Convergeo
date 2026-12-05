@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -100,7 +99,9 @@ class FakeQuery:
             key, values = self._in
             return MagicMock(data=[r for r in self._store.categories if r.get(key) in values])
         if self._name == "categories":
-            rows = [r for r in self._store.categories if all(r.get(k) == v for k, v in self._filters)]
+            rows = [
+                r for r in self._store.categories if all(r.get(k) == v for k, v in self._filters)
+            ]
             return MagicMock(data=rows[0] if rows else None)
         if self._name == "category_presentations":
             rows = [
@@ -120,7 +121,11 @@ class FakeQuery:
             return MagicMock(data=rows)
         if self._name == "admin_ai_spend_monthly" and self._insert:
             existing = next(
-                (r for r in self._store.spend if r.get("month_key") == self._insert.get("month_key")),
+                (
+                    r
+                    for r in self._store.spend
+                    if r.get("month_key") == self._insert.get("month_key")
+                ),
                 None,
             )
             if existing:
@@ -130,7 +135,9 @@ class FakeQuery:
             return MagicMock(data=[self._insert])
         if self._name == "admin_ai_spend_monthly":
             rows = [
-                r for r in self._store.spend if all(str(r.get(k)) == str(v) for k, v in self._filters)
+                r
+                for r in self._store.spend
+                if all(str(r.get(k)) == str(v) for k, v in self._filters)
             ]
             return MagicMock(data=rows[0] if rows else None)
         return MagicMock(data=[])
@@ -170,7 +177,9 @@ def client() -> Generator[TestClient, None, None]:
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 
 
-def test_flag_off_returns_disabled(client: TestClient, store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_flag_off_returns_disabled(
+    client: TestClient, store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
     store.feature_flags[0]["enabled"] = False
     response = client.post(
         f"/admin/config/categories/ai/{CAT_ID}/suggest-copy",
@@ -200,7 +209,11 @@ def test_suggest_copy_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def _fake_openrouter(**_kwargs: Any) -> tuple[dict[str, Any], str, int]:
-        return {"title": "Fresh groceries", "description": "Shop staples in Lusaka."}, "gpt-test", 120
+        return (
+            {"title": "Fresh groceries", "description": "Shop staples in Lusaka."},
+            "gpt-test",
+            120,
+        )
 
     monkeypatch.setattr(
         "app.routers.admin_category_ai.clients.call_openrouter_json",

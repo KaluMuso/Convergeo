@@ -332,7 +332,7 @@ def row_to_slug_presentation(row: dict[str, Any]) -> SlugCategoryPresentationOut
     slug = str(row.get("category_slug"))
     updated_at = row.get("updated_at")
     return SlugCategoryPresentationOut(
-        umbrella=row["umbrella"],  # type: ignore[arg-type]
+        umbrella=row["umbrella"],
         category_slug=slug,
         slug=slug,
         icon_public_id=row.get("icon_public_id") or None,

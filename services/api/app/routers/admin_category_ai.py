@@ -5,24 +5,24 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from app.core.auth import CurrentUser, get_current_user, require_role
+from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.services.admin_category_ai import (
     assert_admin_ai_enabled,
+    clients,
     consume_daily_quota,
+    cost_log,
     is_admin_ai_enabled,
+    prompts,
     record_admin_ai_spend,
 )
-from app.services.admin_category_ai import cost_log
-from app.services.admin_category_ai import clients
-from app.services.admin_category_ai import prompts
 from app.services.admin_category_ai.guard import estimate_cost_micros, raise_if_monthly_killed
 from app.services.categories.presentation import (
-    ICON_PREFIX,
     BANNER_PREFIX,
+    ICON_PREFIX,
     MAX_BANNER_DESCRIPTION_CHARS,
     MAX_BANNER_TITLE_CHARS,
     validate_public_id,
@@ -116,7 +116,11 @@ def _require_enabled(client: Any) -> None:
 
 def _category_row(client: Any, category_id: str) -> dict[str, Any]:
     response = (
-        client.table("categories").select("id,slug,name").eq("id", category_id).maybe_single().execute()
+        client.table("categories")
+        .select("id,slug,name")
+        .eq("id", category_id)
+        .maybe_single()
+        .execute()
     )
     data = getattr(response, "data", None)
     if not isinstance(data, dict):
@@ -171,9 +175,13 @@ async def generate_images(
             category_name=body.category_name, parent_name=body.parent_name
         )
         if not clients.validate_banner_negative(negative):
-            raise AppError(code="config_error", message="Banner negative prompt misconfigured", http_status=500)
+            raise AppError(
+                code="config_error", message="Banner negative prompt misconfigured", http_status=500
+            )
         folder = clients.banner_folder()
-    micros = estimate_cost_micros(kind="image", units=clients.OPTION_COUNT, model="image_gen", client=client)
+    micros = estimate_cost_micros(
+        kind="image", units=clients.OPTION_COUNT, model="image_gen", client=client
+    )
     try:
         raw = await clients.generate_image_options(
             kind=body.kind, prompt=prompt, negative_prompt=negative, folder=folder
@@ -210,7 +218,11 @@ async def generate_images(
         ) from exc
     session_id = raw[0]["session_id"]
     options = [
-        ImageOption(public_id=item["public_id"], session_id=session_id, option_index=int(item["option_index"]))
+        ImageOption(
+            public_id=item["public_id"],
+            session_id=session_id,
+            option_index=int(item["option_index"]),
+        )
         for item in raw
     ]
     return GenerateImagesResponse(options=options, session_id=session_id)
@@ -322,7 +334,9 @@ async def translate_copy(
     _require_enabled(client)
     consume_daily_quota(client=client, kind="text")
     _category_row(client, str(category_id))
-    user_prompt = prompts.translate_copy_prompt(title=body.title_en, description=body.description_en)
+    user_prompt = prompts.translate_copy_prompt(
+        title=body.title_en, description=body.description_en
+    )
     try:
         parsed, model, tokens = await clients.call_openrouter_json(
             system="You are a professional translator for an ecommerce marketplace.",
