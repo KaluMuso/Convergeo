@@ -303,7 +303,7 @@ def build_comparison(
 
 
 @router.get("/{slug}/comparison", response_model=ComparisonResponse)
-async def get_product_comparison(
+def get_product_comparison(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ComparisonResponse:

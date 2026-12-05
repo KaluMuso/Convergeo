@@ -957,7 +957,7 @@ class PickupLocationsResponse(BaseModel):
 
 
 @router.get("/listings/{listing_id}/pickup-locations", response_model=PickupLocationsResponse)
-async def get_pickup_locations(
+def get_pickup_locations(
     listing_id: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> PickupLocationsResponse:
@@ -1009,7 +1009,7 @@ async def get_pickup_locations(
 
 
 @router.get("/{slug}", response_model=ProductDetailResponse)
-async def get_product(
+def get_product(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ProductDetailResponse | RedirectResponse:
@@ -1020,7 +1020,7 @@ async def get_product(
 
 
 @router.get("/{slug}/related", response_model=RelatedProductsResponse)
-async def get_related_products(
+def get_related_products(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> RelatedProductsResponse:
@@ -1128,7 +1128,7 @@ def build_related_product_rails(
 
 
 @router.get("/{slug}/related-rails", response_model=RelatedProductRailsResponse)
-async def get_related_product_rails(
+def get_related_product_rails(
     slug: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
     listing_id: str | None = None,
