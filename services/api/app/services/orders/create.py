@@ -240,7 +240,11 @@ def _offer_item_columns_sql(line: CartLineInput, *, parent_item_id: str | None) 
     return columns, values
 
 
-def _lock_live_offers_sql(offer_id_values: Iterable[str], customer_sql: str) -> list[str]:
+def _lock_live_offers_sql(
+    offer_id_values: Iterable[str],
+    customer_sql: str,
+    booked_items_by_offer: dict[str, set[str]] | None = None,
+) -> list[str]:
     """Row-lock (id order) every offer that priced this cart; abort if one is not live.
 
     FOR UPDATE rather than FOR SHARE: a gift pool is updated later in the same
@@ -254,11 +258,34 @@ def _lock_live_offers_sql(offer_id_values: Iterable[str], customer_sql: str) -> 
     order carrying the offer (a product + ticket bundle places two orders in one
     checkout: one redemption), not cancelled, whose checkout did not expire
     unpaid / get abandoned (the same rule ``store.customer_offer_use_counts``).
+
+    ``booked_items_by_offer``: a bundle that is no longer live (ended, paused or
+    archived by the vendor; never admin-paused) is still accepted when this
+    customer's own open service booking (order item id) for THAT offer is being
+    consumed by the set: the booked customer keeps the bundle price.
     """
     offer_ids = sorted({str(offer_id) for offer_id in offer_id_values if offer_id})
     statements: list[str] = []
     for offer_id in offer_ids:
         offer_sql = sql_uuid(offer_id, "offer_id")
+        booked = sorted((booked_items_by_offer or {}).get(offer_id, set()))
+        honoured_sql = "FALSE"
+        if booked:
+            ids_sql = ", ".join(sql_uuid(item, "service_order_item_id") for item in booked)
+            honoured_sql = f"""(
+      o.status IN ('active', 'paused', 'archived')
+      AND o.offer_type = 'bundle'
+      AND EXISTS (
+        SELECT 1
+        FROM public.order_items b
+        JOIN public.orders bo ON bo.id = b.order_id
+        WHERE b.id IN ({ids_sql})
+          AND b.offer_id = o.id
+          AND b.item_kind = 'service_deposit'
+          AND bo.customer_id = {customer_sql}
+          AND bo.status <> 'cancelled'
+      )
+    )"""
         statements.append(
             f"""
 DO $offer$
@@ -268,11 +295,16 @@ DECLARE
 BEGIN
   SELECT o.per_customer_limit INTO v_limit FROM public.offers o
   WHERE o.id = {offer_sql}
-    AND o.status = 'active'
     AND NOT o.paused_by_admin
-    AND o.starts_at <= timezone('utc', now())
-    AND (o.ends_at IS NULL OR o.ends_at > timezone('utc', now()))
-  FOR UPDATE;
+    AND (
+      (
+        o.status = 'active'
+        AND o.starts_at <= timezone('utc', now())
+        AND (o.ends_at IS NULL OR o.ends_at > timezone('utc', now()))
+      )
+      OR {honoured_sql}
+    )
+  FOR UPDATE OF o;
   IF NOT FOUND THEN
     RAISE EXCEPTION '{_OFFER_EXPIRED_MARKER}:%', {sql_literal(offer_id)};
   END IF;
@@ -308,6 +340,20 @@ def _service_booking_ids(
         if isinstance(linked, str) and linked:
             found.add(linked)
     return sorted(found)
+
+
+def _booked_items_by_offer(
+    lines: Iterable[CartLineInput], ticket_lines: Iterable[Any] = ()
+) -> dict[str, set[str]]:
+    """offer id -> service booking item ids the priced lines consumed under it."""
+    found: dict[str, set[str]] = {}
+    for line in [*lines, *ticket_lines]:
+        snapshot = getattr(line, "offer_snapshot", None)
+        linked = snapshot.get("service_order_item_id") if isinstance(snapshot, dict) else None
+        offer_id = getattr(line, "offer_id", None)
+        if isinstance(linked, str) and linked and offer_id:
+            found.setdefault(str(offer_id), set()).add(linked)
+    return found
 
 
 def _consume_service_bookings_sql(service_item_ids: Iterable[str], customer_sql: str) -> list[str]:
@@ -1494,6 +1540,9 @@ def create_orders_atomic(
                 else []
             ),
             customer_sql,
+            _booked_items_by_offer(
+                cart_lines, ticket_order.lines if ticket_order is not None else []
+            ),
         )
     )
     statements.extend(
