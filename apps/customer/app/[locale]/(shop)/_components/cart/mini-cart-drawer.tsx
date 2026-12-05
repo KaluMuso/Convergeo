@@ -640,20 +640,28 @@ let inFlightRefresh: { key: string; promise: Promise<CartResponse | null> } | nu
  * join one GET /cart (+ one POST /cart/revalidate) instead of firing three.
  * A mutation or identity change alters the key, so those always refetch.
  */
-export function refreshCart(): Promise<CartResponse | null> {
-  // cartSessionVersion is deliberately not in the key: the first call bumps it while
-  // initialising its own context, which would stop later callers from joining.
-  // Identity changes bump the auth generation, and stale reads are discarded by
-  // contextIsCurrent.
-  const key = `${cartMutationVersion}:${customerAuth.snapshot().generation}`;
+export async function refreshCart(): Promise<CartResponse | null> {
+  const startingSessionVersion = cartSessionVersion;
+  let context: CartRequestContext;
+  try {
+    context = await cartContext();
+  } catch {
+    if (startingSessionVersion === cartSessionVersion)
+      setStoreState({ loading: false, loadError: true });
+    return null;
+  }
+  // Keyed after the context is resolved: resolving a new scope bumps the session
+  // and mutation versions, so a key taken earlier would never match later callers.
+  const key = `${context.scope}:${context.sessionVersion}:${cartMutationVersion}`;
   if (inFlightRefresh && inFlightRefresh.key === key) return inFlightRefresh.promise;
-  const promise = refreshCartUncached().finally(() => {
+  const promise = readCart(context).finally(() => {
     if (inFlightRefresh?.promise === promise) inFlightRefresh = null;
   });
   inFlightRefresh = { key, promise };
   return promise;
 }
 
+/** Always fetches: used by mutation recovery, which must supersede stale reads. */
 async function refreshCartUncached(): Promise<CartResponse | null> {
   const startingSessionVersion = cartSessionVersion;
   let context: CartRequestContext;
@@ -664,6 +672,10 @@ async function refreshCartUncached(): Promise<CartResponse | null> {
       setStoreState({ loading: false, loadError: true });
     return null;
   }
+  return readCart(context);
+}
+
+async function readCart(context: CartRequestContext): Promise<CartResponse | null> {
   const version = cartMutationVersion;
   const readVersion = ++cartReadVersion;
   setStoreState({ loading: true, loadError: false });
