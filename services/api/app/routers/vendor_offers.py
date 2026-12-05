@@ -36,8 +36,8 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
-from app.services.offers.service_bookings import assert_no_open_paid_bookings
-from app.services.offers.store import _parse_ts, max_active_offers
+from app.services.offers.service_bookings import guarded_offer_write
+from app.services.offers.store import max_active_offers
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/vendor/offers", tags=["vendor-offers"])
@@ -287,14 +287,15 @@ def _offer_terms_changed(
     before_items: list[dict[str, Any]],
     body: OfferWriteRequest,
 ) -> bool:
-    """True when the bundle price or its item set differs from what is stored."""
-    keys = ("bundle_pricing", "addon_percent_off", "bundle_price_ngwee")
+    """True when the bundle price or its item set differs (the window is not a term)."""
+    keys = (
+        "bundle_pricing",
+        "addon_percent_off",
+        "bundle_price_ngwee",
+        "per_customer_limit",
+        "max_applications_per_order",
+    )
     if any(before.get(k) != getattr(body, k) for k in keys):
-        return True
-    # A moved window can switch the bundle off just as a pause does.
-    if _parse_ts(before.get("ends_at")) != body.ends_at:
-        return True
-    if body.starts_at is not None and _parse_ts(before.get("starts_at")) != body.starts_at:
         return True
     cols = ("role", "item_kind", "listing_id", "service_id", "event_id", "qty")
 
@@ -339,19 +340,26 @@ def update_offer(
     if body.status == "active" and before.get("status") != "active":
         _assert_active_cap(service_client, vendor_id, exclude_offer_id=offer_id)
     before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
-    if before.get("offer_type") == "bundle" and (
-        (before.get("status") == "active" and body.status != "active")
-        or _offer_terms_changed(offer_id, before, before_items, body)
-    ):
-        assert_no_open_paid_bookings(service_client.client, offer_id)
+    # Ending (window), pausing and archiving are allowed with open bookings: a booked
+    # customer keeps the bundle price (store.load_booked_bundle_rows). Only a change
+    # to the price or the item set is refused, it would change what they paid for.
+    # Draft is not honoured (it is an unfinished, hidden offer), so it counts as a change.
+    guarded = before.get("offer_type") == "bundle" and (
+        _offer_terms_changed(offer_id, before, before_items, body)
+        or (body.status == "draft" and before.get("status") != "draft")
+    )
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
         payload.pop("starts_at")
-    service_client.client.table("offers").update(payload).eq("id", offer_id).eq(
-        "vendor_id", vendor_id
-    ).execute()
-    service_client.client.table("offer_items").delete().eq("offer_id", offer_id).execute()
-    service_client.client.table("offer_items").insert(_item_rows(offer_id, body)).execute()
+    # One transaction: lock the offer row, re-check open bookings, write header + items.
+    guarded_offer_write(
+        service_client.client,
+        offer_id=offer_id,
+        vendor_id=vendor_id,
+        patch=payload,
+        items=_item_rows(offer_id, body),
+        enforce=guarded,
+    )
     _audit(
         service_client,
         actor=current_user.id,
@@ -373,11 +381,13 @@ def archive_offer(
     vendor_id = _vendor_id(service_client, current_user)
     _rate_limit(service_client, vendor_id)
     before = _own_offer(service_client, offer_id, vendor_id)
-    if before.get("offer_type") == "bundle" and before.get("status") != "archived":
-        assert_no_open_paid_bookings(service_client.client, offer_id)
-    service_client.client.table("offers").update(
-        {"status": "archived", "updated_by": current_user.id}
-    ).eq("id", offer_id).eq("vendor_id", vendor_id).execute()
+    guarded_offer_write(
+        service_client.client,
+        offer_id=offer_id,
+        vendor_id=vendor_id,
+        patch={"status": "archived", "updated_by": current_user.id},
+        enforce=False,  # archiving is allowed; booked customers keep the bundle price
+    )
     _audit(
         service_client,
         actor=current_user.id,

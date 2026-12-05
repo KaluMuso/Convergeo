@@ -55,9 +55,9 @@ on:
       focus_group:
         required: true
         type: string
-  schedule:
-    # 02:30 UTC nightly.
-    - cron: "30 2 * * *"
+  # No `schedule` here: scheduled runs execute on master, which the protected
+  # `staging` environment rejects. nightly-staging-e2e.yml (secret-free, on
+  # master) dispatches staging-operation.yml on refs/heads/staging instead.
   workflow_dispatch:
     inputs:
       source_run_id:

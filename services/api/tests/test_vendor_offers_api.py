@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.schemas.offers import OfferWriteRequest
 from fastapi.testclient import TestClient
 
 USER_A = "11111111-1111-4111-8111-111111111111"
@@ -118,9 +119,50 @@ class FakeTable:
 class FakeClient:
     def __init__(self) -> None:
         self.tables: dict[str, FakeTable] = {}
+        self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
 
     def table(self, name: str) -> FakeTable:
         return self.tables.setdefault(name, FakeTable())
+
+    #: Rows the SQL function offer_open_service_bookings would return (set per test).
+    open_bookings: ClassVar[list[dict[str, Any]]] = []
+
+    def rpc(self, name: str, params: dict[str, Any]) -> MagicMock:
+        """Python stand-in for offer_guarded_write / offer_open_service_bookings."""
+        call = MagicMock()
+        if name == "offer_open_service_bookings":
+            call.execute.return_value = MagicMock(data=list(self.open_bookings))
+            return call
+        assert name == "offer_guarded_write"
+        offers = self.table("offers").rows
+        row = next(
+            (
+                r
+                for r in offers
+                if r["id"] == params["p_offer_id"]
+                and params["p_vendor_id"] in (None, r.get("vendor_id"))
+            ),
+            None,
+        )
+
+        def run() -> MagicMock:
+            if row is None:
+                raise RuntimeError("OFFER_NOT_FOUND")
+            open_n = 0
+            if row.get("offer_type") == "bundle":
+                open_n = len(self.open_bookings)
+                if params["p_enforce"] and open_n:
+                    raise RuntimeError("OFFER_OPEN_SERVICE_BOOKINGS")
+            row.update(params["p_patch"])
+            if params["p_items"] is not None:
+                items = self.table("offer_items")
+                items.rows = [r for r in items.rows if r.get("offer_id") != row["id"]]
+                items.rows.extend({"id": str(uuid4()), **i} for i in params["p_items"])
+            return MagicMock(data=open_n)
+
+        call.execute.side_effect = run
+        self.rpc_calls.append((name, params))
+        return call
 
 
 @pytest.fixture
@@ -247,6 +289,23 @@ def bundle_body(**over: Any) -> dict[str, Any]:
         "items": [
             {"role": "anchor", "item_kind": "product", "ref_id": LA1},
             {"role": "addon", "item_kind": "product", "ref_id": LA2},
+        ],
+    }
+    body.update(over)
+    return body
+
+
+def bxgy_body(**over: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "offer_type": "bxgy",
+        "title": "Buy 2 get 1",
+        "status": "active",
+        "buy_qty": 2,
+        "get_qty": 1,
+        "gift_stock_total": 10,
+        "items": [
+            {"role": "trigger", "item_kind": "product", "ref_id": LA1},
+            {"role": "reward", "item_kind": "product", "ref_id": LA2},
         ],
     }
     body.update(over)
@@ -743,122 +802,151 @@ def test_card_badges_fail_closed(fake: FakeClient, monkeypatch: pytest.MonkeyPat
 # --- paid service bookings keep the bundle alive -------------------------------------
 
 
-def _paid_booking(offer_id: str) -> list[Any]:
-    from app.services.offers.service_bookings import PendingServiceLine
-
-    return [
-        PendingServiceLine(
-            order_item_id="i-1",
-            offer_id=offer_id,
-            service_id=SERVICE_BOOKABLE,
-            vendor_id=VENDOR_A,
-            list_total_ngwee=6000,
-            final_total_ngwee=4000,
-        )
-    ]
-
-
 def _with_open_booking(monkeypatch: pytest.MonkeyPatch, open_: bool) -> None:
-    monkeypatch.setattr(
-        "app.services.offers.service_bookings.open_paid_service_bookings",
-        lambda _client, *, offer_id: _paid_booking(offer_id) if open_ else [],
-    )
+    rows = [{"order_item_id": "i-1", "order_id": "o-1", "order_status": "placed", "paid": True}]
+    monkeypatch.setattr(FakeClient, "open_bookings", rows if open_ else [])
 
 
-def test_archive_blocked_while_a_paid_service_booking_is_open(
+def test_archive_is_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """King's rule: an offer can end with open bookings (booked customers keep the price)."""
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
     res = api.delete(f"/vendor/offers/{offer_id}", headers=H())
-    assert res.status_code == 409
-    assert res.json()["error"]["code"] == "offers.open_service_bookings"
-    assert api.get("/vendor/offers", headers=H()).json()["items"][0]["status"] == "active"
-    _with_open_booking(monkeypatch, False)
-    assert api.delete(f"/vendor/offers/{offer_id}", headers=H()).status_code == 200
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "archived"
 
 
-def test_pause_and_reprice_blocked_while_a_paid_service_booking_is_open(
+def test_reprice_blocked_but_pause_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
-    pause = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
-    assert pause.status_code == 409
-    assert pause.json()["error"]["code"] == "offers.open_service_bookings"
     reprice = api.patch(
         f"/vendor/offers/{offer_id}", json=bundle_body(addon_percent_off=50), headers=H()
     )
     assert reprice.status_code == 409
-    # Same terms, still active (e.g. a title edit) is allowed.
+    assert reprice.json()["error"]["code"] == "offers.open_service_bookings"
+    items = [
+        {"role": "anchor", "item_kind": "product", "ref_id": LA1},
+        {"role": "addon", "item_kind": "product", "ref_id": LA2, "qty": 2},
+    ]
+    assert (
+        api.patch(
+            f"/vendor/offers/{offer_id}", json=bundle_body(items=items), headers=H()
+        ).status_code
+        == 409
+    )
     same = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(title="Renamed"), headers=H())
     assert same.status_code == 200, same.text
-    assert same.json()["status"] == "active"
+    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["status"] == "paused"
+    # Back to draft would drop the booked customer's price (draft is not honoured): refused.
+    _with_open_booking(monkeypatch, True)
+    draft = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="draft"), headers=H())
+    assert draft.status_code == 409
+    assert draft.json()["error"]["code"] == "offers.open_service_bookings"
 
 
-def test_moving_the_window_is_blocked_and_paused_edits_are_not(
+def test_ending_the_window_is_allowed_while_a_paid_service_booking_is_open(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
     _with_open_booking(monkeypatch, True)
     ended = api.patch(
         f"/vendor/offers/{offer_id}",
-        json=bundle_body(ends_at="2020-01-01T00:00:00Z"),
+        json=bundle_body(ends_at="2026-12-06T00:00:00Z"),
         headers=H(),
     )
-    assert ended.status_code == 409
-    assert ended.json()["error"]["code"] == "offers.open_service_bookings"
-    _with_open_booking(monkeypatch, False)
-    paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
-    assert paused.status_code == 200, paused.text
-    _with_open_booking(monkeypatch, True)
-    renamed = api.patch(
-        f"/vendor/offers/{offer_id}",
-        json=bundle_body(status="paused", title="Renamed"),
-        headers=H(),
-    )
-    assert renamed.status_code == 200, renamed.text
+    assert ended.status_code == 200, ended.text
 
 
-def test_open_service_bookings_count_unconsumed_paid_and_payable() -> None:
+def test_open_service_bookings_come_from_the_sql_function() -> None:
     from app.services.offers.service_bookings import open_paid_service_bookings
 
-    paid: dict[str, Any] = {"id": "i-paid", "offer_id": "o-1", "item_kind": "service_deposit",
-            "offer_snapshot": {"kind": "service", "service_id": "s-1",
-                               "line_list_total_ngwee": 6000, "line_final_total_ngwee": 4000},
-            "orders": {"id": "ord-1", "vendor_id": "v-1", "status": "placed",
-                       "checkout_groups": {"status": "completed"}}}  # fmt: skip
-    unpaid: dict[str, Any] = {**paid, "id": "i-unpaid",
-              "orders": {**paid["orders"], "checkout_groups": {"status": "pending"}}}  # fmt: skip
-    consumed_set = {"id": "i-set", "offer_id": "o-1", "item_kind": "product",
-                    "offer_snapshot": {"service_order_item_id": "i-paid"},
-                    "orders": {"id": "ord-2", "status": "placed",
-                               "checkout_groups": {"status": "completed"}}}  # fmt: skip
+    client = MagicMock()
+    client.rpc.return_value.execute.return_value = MagicMock(
+        data=[
+            {"order_item_id": "i-paid", "order_id": "ord-1", "order_status": "placed",
+             "paid": True},
+            {"order_item_id": "i-unpaid", "order_id": "ord-2", "order_status": "placed",
+             "paid": False},
+            {"order_item_id": None},
+        ]  # fmt: skip
+    )
+    found = open_paid_service_bookings(client, offer_id="o-1")
+    client.rpc.assert_called_once_with("offer_open_service_bookings", {"p_offer_id": "o-1"})
+    assert [(b.order_item_id, b.paid) for b in found] == [("i-paid", True), ("i-unpaid", False)]
+    # No table read: PostgREST's row cap cannot hide a booking any more.
+    client.table.assert_not_called()
 
-    class Q:
-        def __init__(self, rows: list[dict[str, Any]]) -> None:
-            self.rows = rows
 
-        def __getattr__(self, _name: str) -> Any:
-            return lambda *_a, **_k: self
+def test_vendor_write_rechecks_under_the_lock_when_a_booking_lands_late(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pre-check saw no booking; one is placed before the write: the RPC refuses."""
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    res = api.patch(
+        f"/vendor/offers/{offer_id}", json=bundle_body(addon_percent_off=50), headers=H()
+    )
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "offers.open_service_bookings"
+    row = next(r for r in fake.table("offers").rows if r["id"] == offer_id)
+    assert row["addon_percent_off"] == 75
+    name, params = fake.rpc_calls[-1]
+    assert name == "offer_guarded_write"
+    assert params["p_enforce"] is True
+    assert params["p_vendor_id"] == VENDOR_A
 
-        def execute(self) -> MagicMock:
-            return MagicMock(data=self.rows)
 
-    class C:
-        def __init__(self, rows: list[dict[str, Any]]) -> None:
-            self.rows = rows
+def test_vendor_title_edit_does_not_enforce_but_still_goes_through_the_lock(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post("/vendor/offers", json=bundle_body(), headers=H()).json()["id"]
+    _with_open_booking(monkeypatch, True)
+    res = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(title="Renamed"), headers=H())
+    assert res.status_code == 200, res.text
+    assert fake.rpc_calls[-1][1]["p_enforce"] is False
+    assert fake.rpc_calls[-1][1]["p_items"]  # item set replaced in the same call
 
-        def table(self, _name: str) -> Q:
-            return Q(self.rows)
 
-    assert [
-        p.order_item_id for p in open_paid_service_bookings(C([paid, unpaid]), offer_id="o-1")
-    ] == ["i-paid", "i-unpaid"]
-    assert [
-        p.order_item_id
-        for p in open_paid_service_bookings(C([paid, unpaid, consumed_set]), offer_id="o-1")
-    ] == ["i-unpaid"]
+def test_offer_terms_changed_detects_price_and_items_not_the_window() -> None:
+    from datetime import UTC, datetime
+
+    from app.routers.vendor_offers import _item_rows, _offer_terms_changed
+
+    body = OfferWriteRequest.model_validate(bundle_body())
+    starts = datetime(2026, 1, 1, tzinfo=UTC)
+    base = {
+        "bundle_pricing": body.bundle_pricing,
+        "addon_percent_off": body.addon_percent_off,
+        "bundle_price_ngwee": body.bundle_price_ngwee,
+        "per_customer_limit": body.per_customer_limit,
+        "max_applications_per_order": body.max_applications_per_order,
+        "ends_at": None,
+        "starts_at": starts.isoformat(),
+    }
+    body = body.model_copy(update={"ends_at": None, "starts_at": starts})
+    items = _item_rows("o-1", body)
+    assert _offer_terms_changed("o-1", base, items, body) is False
+    assert _offer_terms_changed(
+        "o-1", {**base, "addon_percent_off": (body.addon_percent_off or 0) + 5}, items, body
+    )
+    assert _offer_terms_changed("o-1", {**base, "per_customer_limit": 3}, items, body)
+    assert _offer_terms_changed("o-1", {**base, "max_applications_per_order": 9}, items, body)
+    # Ending / moving the window is allowed with open bookings: not a term.
+    assert not _offer_terms_changed(
+        "o-1", {**base, "ends_at": "2026-02-01T00:00:00+00:00"}, items, body
+    )
+    assert not _offer_terms_changed(
+        "o-1", {**base, "starts_at": "2025-12-01T00:00:00+00:00"}, items, body
+    )
+    assert _offer_terms_changed("o-1", base, items[:-1], body)
+    # Only the title / per-customer limit changed: not a terms change.
+    assert _offer_terms_changed("o-1", base, list(reversed(items)), body) is False
 
 
 def test_admin_pause_blocked_while_a_paid_service_booking_is_open(
@@ -911,3 +999,58 @@ def test_vendor_cannot_force_past_the_guard(api: TestClient) -> None:
         f"/admin/offers/{offer_id}/pause", json={"force": True, "reason": "x"}, headers=H()
     )
     assert res.status_code in (401, 403)
+
+
+def test_admin_force_pause_with_no_booking_is_a_plain_audited_pause(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bundle_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, False)
+    res = api.post(
+        f"/admin/offers/{offer_id}/pause", json={"force": True, "reason": "just in case"},
+        headers=H(),
+    )
+    assert res.status_code == 200, res.text
+    audit = [r for r in fake.table("audit_log").rows if r.get("entity_id") == offer_id]
+    assert audit[-1]["action"] == "offer.admin_pause"
+    assert "override_reason" not in str(audit[-1])
+    assert fake.rpc_calls[-1][1]["p_enforce"] is False
+
+
+def test_admin_force_on_a_non_bundle_needs_no_override(
+    api: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offer_id = api.post(
+        "/vendor/offers", json=bxgy_body(starts_at="2026-01-01T00:00:00+00:00"), headers=H()
+    ).json()["id"]
+    _as_roles(monkeypatch, "admin")
+    _with_open_booking(monkeypatch, True)  # would block a bundle; irrelevant to a bxgy
+    res = api.post(f"/admin/offers/{offer_id}/pause", json={"force": True}, headers=H())
+    assert res.status_code == 200, res.text
+    audit = [r for r in fake.table("audit_log").rows if r.get("entity_id") == offer_id]
+    assert audit[-1]["action"] == "offer.admin_pause"
+
+
+def test_guarded_write_maps_database_errors() -> None:
+    from app.errors import AppError
+    from app.services.offers.service_bookings import guarded_offer_write
+
+    client = MagicMock()
+    client.rpc.return_value.execute.side_effect = RuntimeError("OFFER_NOT_FOUND")
+    with pytest.raises(AppError) as missing:
+        guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)
+    assert missing.value.http_status == 404
+    client.rpc.return_value.execute.side_effect = RuntimeError("OFFER_GIFT_STOCK_BELOW_RESERVED")
+    with pytest.raises(AppError) as stock:
+        guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)
+    assert stock.value.http_status == 422
+    assert stock.value.code == "offers.gift_stock_below_reserved"
+    client.rpc.return_value.execute.side_effect = RuntimeError("boom")
+    with pytest.raises(RuntimeError):
+        guarded_offer_write(client, offer_id="o", vendor_id="v", patch={}, enforce=True)
+    client.rpc.return_value.execute.side_effect = None
+    client.rpc.return_value.execute.return_value = MagicMock(data=3)
+    assert guarded_offer_write(client, offer_id="o", vendor_id=None, patch={}, enforce=False) == 3

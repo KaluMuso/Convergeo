@@ -101,7 +101,9 @@ def test_scheduled_manual_and_outer_competitors_share_the_same_lock() -> None:
     outer = load_workflow("staging-operation.yml")
     deploy = load_workflow("deploy-staging.yml")
     e2e = load_workflow("e2e.yml")
-    assert "schedule" in e2e["on"]
+    # Scheduled runs execute on master, which the staging environment rejects:
+    # the nightly goes through the secret-free dispatcher instead.
+    assert "schedule" not in e2e["on"]
     assert "workflow_dispatch" in e2e["on"]
     assert "workflow_dispatch" in deploy["on"]
     assert {"push", "workflow_dispatch"}.issubset(outer["on"])
@@ -354,3 +356,20 @@ def test_ordinary_guard_uses_the_accepted_enabled_flag_and_not_an_unrelated_read
     result = run_guard(guard["run"], {"WAHA_OTP_ENABLED": "false", "WAHA_OTP_READY": "true"})
     assert result.returncode != 0
     assert run_guard(guard["run"]).returncode == 0
+
+
+def test_nightly_dispatcher_is_secret_free_and_targets_the_staging_branch() -> None:
+    nightly = load_workflow("nightly-staging-e2e.yml")
+    on = nightly["on"]
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert on["workflow_run"]["workflows"] == ["Protected staging operation"]
+    source = (REPO_ROOT / ".github" / "workflows" / "nightly-staging-e2e.yml").read_text(
+        encoding="utf-8"
+    )
+    for job in nightly["jobs"].values():
+        # Master must never hold the staging environment or its secrets.
+        assert "environment" not in job
+    assert "secrets: inherit" not in source
+    assert "--ref staging" in source
+    assert "staging-operation.yml" in source
+    assert nightly["permissions"] == {"actions": "write", "contents": "read"}

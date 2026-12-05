@@ -17,7 +17,7 @@ from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from supabase import Client, create_client
-from supabase_auth.types import VerifyEmailOtpParams, VerifyMobileOtpParams
+from supabase_auth.types import VerifyMobileOtpParams
 
 logger = logging.getLogger(__name__)
 
@@ -307,6 +307,29 @@ def _assert_otp_session_user(*, response: Any, expected_user_id: str) -> None:
         )
 
 
+# GoTrue stores a code sent by signInWithOtp for an already-confirmed user in the
+# recovery slot (logged as ``user_recovery_requested``), so a verify with the wrong
+# type reports ``otp_expired`` for a fresh, correct code (prod 5 Dec 2026). A failed
+# verify consumes nothing, so try each type that can carry an email code, same
+# email and same token, and require the resulting session to be the caller's.
+_EMAIL_OTP_TYPES: tuple[str, ...] = ("email", "magiclink", "recovery")
+
+
+def _verify_email_otp_any_type(auth_client: Any, *, email: str, otp: str) -> Any:
+    last_exc: Exception | None = None
+    for otp_type in _EMAIL_OTP_TYPES:
+        payload: Any = {"email": email, "token": otp, "type": otp_type}
+        try:
+            return auth_client.auth.verify_otp(payload)
+        except Exception as exc:
+            last_exc = exc
+            status = getattr(exc, "status", None)
+            if isinstance(status, int) and (status == 429 or status >= 500):
+                break  # provider throttling or outage: do not burn more verify budget
+    assert last_exc is not None
+    raise last_exc
+
+
 def verify_reauth_otp(
     *,
     user_id: str,
@@ -342,12 +365,7 @@ def verify_reauth_otp(
                     message="Step-up verification requires a verified email on your account",
                     http_status=403,
                 )
-            email_payload: VerifyEmailOtpParams = {
-                "email": email,
-                "token": otp,
-                "type": "email",
-            }
-            response = auth_client.auth.verify_otp(email_payload)
+            response = _verify_email_otp_any_type(auth_client, email=email, otp=otp)
         else:
             if not phone:
                 raise AppError(
