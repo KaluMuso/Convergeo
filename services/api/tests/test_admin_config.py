@@ -109,6 +109,7 @@ class FakeConfigStore:
                 "commission_key": "groceries",
                 "prohibited": False,
                 "position": 0,
+                "umbrella": "product",
             },
             {
                 "id": CHILD_ID,
@@ -119,6 +120,7 @@ class FakeConfigStore:
                 "commission_key": "groceries",
                 "prohibited": False,
                 "position": 0,
+                "umbrella": "product",
             },
             {
                 "id": OTHER_PARENT_ID,
@@ -129,6 +131,7 @@ class FakeConfigStore:
                 "commission_key": "electronics",
                 "prohibited": False,
                 "position": 1,
+                "umbrella": "product",
             },
         ]
         self.orders: list[dict[str, Any]] = [

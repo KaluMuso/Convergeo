@@ -25,12 +25,19 @@ from app.media.cloudinary_signing import DEFAULT_ALLOWED_FORMATS, build_signed_p
 from app.routers.admin_base import router as admin_router
 from app.services.categories.presentation import (
     PRESENTATION_COLUMNS,
+    SLUG_PRESENTATION_COLUMNS,
+    SLUG_TABLE,
     TABLE,
     CategoryPresentationOut,
     CategoryPresentationUpsert,
+    SlugCategoryPresentationOut,
+    SlugUmbrella,
     invalidate_public_presentations_cache,
+    invalidate_public_slug_presentations_cache,
     load_presentations,
+    load_slug_presentations,
     row_to_presentation,
+    row_to_slug_presentation,
 )
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
@@ -86,6 +93,42 @@ def _load_category(service_client: Any, category_id: str) -> dict[str, Any]:
     return rows[0]
 
 
+def _slug_table(umbrella: SlugUmbrella) -> str:
+    return "service_categories" if umbrella == "service" else "event_categories"
+
+
+def _load_slug_category(service_client: Any, umbrella: SlugUmbrella, slug: str) -> dict[str, Any]:
+    rows = _rows(
+        service_client.client.table(_slug_table(umbrella))
+        .select("slug")
+        .eq("slug", slug)
+        .limit(1)
+        .execute()
+    )
+    if not rows:
+        raise AppError(
+            code="not_found",
+            message="category not found",
+            http_status=404,
+            details={"umbrella": umbrella, "slug": slug},
+        )
+    return rows[0]
+
+
+def _load_slug_presentation_row(
+    service_client: Any, umbrella: SlugUmbrella, slug: str
+) -> dict[str, Any] | None:
+    rows = _rows(
+        service_client.client.table(SLUG_TABLE)
+        .select(SLUG_PRESENTATION_COLUMNS)
+        .eq("umbrella", umbrella)
+        .eq("category_slug", slug)
+        .limit(1)
+        .execute()
+    )
+    return rows[0] if rows else None
+
+
 def _load_presentation_row(service_client: Any, category_id: str) -> dict[str, Any] | None:
     rows = _rows(
         service_client.client.table(TABLE)
@@ -136,6 +179,8 @@ async def upsert_category_presentation(
         "banner_public_id": body.banner_public_id,
         "banner_title_i18n": body.banner_title_i18n,
         "banner_description_i18n": body.banner_description_i18n,
+        "banner_title_native_review": body.banner_title_native_review,
+        "banner_description_native_review": body.banner_description_native_review,
         "updated_by": current_user.id,
     }
     rows = _rows(
@@ -181,6 +226,98 @@ async def delete_category_presentation(
         action="config.category_presentation.delete",
         entity_type="category_presentation",
         entity_id=category_id_str,
+        before=_audit_view(before),
+        after=None,
+    )
+
+
+@presentation_router.get(
+    "/taxonomy/{umbrella}/presentations", response_model=list[SlugCategoryPresentationOut]
+)
+async def list_slug_category_presentations(
+    umbrella: SlugUmbrella,
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> list[SlugCategoryPresentationOut]:
+    return load_slug_presentations(service_client.client, umbrella, public_only=False)
+
+
+@presentation_router.put(
+    "/taxonomy/{umbrella}/{category_slug}/presentation", response_model=SlugCategoryPresentationOut
+)
+async def upsert_slug_category_presentation(
+    umbrella: SlugUmbrella,
+    category_slug: str,
+    body: CategoryPresentationUpsert,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> SlugCategoryPresentationOut:
+    _load_slug_category(service_client, umbrella, category_slug)
+    if body.is_empty():
+        raise AppError(
+            code="validation_error",
+            message="Set an icon, a banner or banner text, or delete the presentation",
+            http_status=422,
+        )
+    before = _load_slug_presentation_row(service_client, umbrella, category_slug)
+    payload = {
+        "umbrella": umbrella,
+        "category_slug": category_slug,
+        "icon_public_id": body.icon_public_id,
+        "banner_public_id": body.banner_public_id,
+        "banner_title_i18n": body.banner_title_i18n,
+        "banner_description_i18n": body.banner_description_i18n,
+        "updated_by": current_user.id,
+    }
+    rows = _rows(
+        service_client.client.table(SLUG_TABLE)
+        .upsert(payload, on_conflict="umbrella,category_slug")
+        .execute()
+    )
+    after = (
+        rows[0] if rows else _load_slug_presentation_row(service_client, umbrella, category_slug)
+    )
+    if after is None:
+        raise AppError(
+            code="internal_error",
+            message="category presentation write returned no row",
+            http_status=500,
+        )
+    invalidate_public_slug_presentations_cache(umbrella)
+    recorder.record(
+        action="config.taxonomy_presentation.upsert",
+        entity_type="taxonomy_presentation",
+        entity_id=f"{umbrella}:{category_slug}",
+        before=_audit_view(before),
+        after=_audit_view(after),
+    )
+    return row_to_slug_presentation(after)
+
+
+@presentation_router.delete("/taxonomy/{umbrella}/{category_slug}/presentation", status_code=204)
+async def delete_slug_category_presentation(
+    umbrella: SlugUmbrella,
+    category_slug: str,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> None:
+    _load_slug_category(service_client, umbrella, category_slug)
+    before = _load_slug_presentation_row(service_client, umbrella, category_slug)
+    if before is None:
+        raise AppError(
+            code="not_found",
+            message="category presentation not found",
+            http_status=404,
+            details={"umbrella": umbrella, "slug": category_slug},
+        )
+    service_client.client.table(SLUG_TABLE).delete().eq("umbrella", umbrella).eq(
+        "category_slug", category_slug
+    ).execute()
+    invalidate_public_slug_presentations_cache(umbrella)
+    recorder.record(
+        action="config.taxonomy_presentation.delete",
+        entity_type="taxonomy_presentation",
+        entity_id=f"{umbrella}:{category_slug}",
         before=_audit_view(before),
         after=None,
     )

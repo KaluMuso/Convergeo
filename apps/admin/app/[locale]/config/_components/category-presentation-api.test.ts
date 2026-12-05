@@ -67,6 +67,8 @@ describe("draftToPayload", () => {
       banner_public_id: "categories/banners/x",
       banner_title_i18n: { en: "Fresh food" },
       banner_description_i18n: {},
+      banner_title_native_review: {},
+      banner_description_native_review: {},
     });
   });
 });
