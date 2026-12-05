@@ -54,11 +54,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: t("browseCategories.title"),
-    description: t("browseCategories.subtitle"),
+    description: t("browseCategories.metaDescription"),
     alternates: buildCanonicalAlternates(locale, "categories"),
     openGraph: {
       title: t("browseCategories.title"),
-      description: t("browseCategories.subtitle"),
+      description: t("browseCategories.metaDescription"),
       type: "website",
       locale,
       url: buildLocaleCanonical(locale, "categories"),

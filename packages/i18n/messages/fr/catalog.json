@@ -469,6 +469,7 @@
   "browseCategories": {
     "title": "Parcourir les catégories",
     "subtitle": "Explorez les rayons de la phase 1 et leurs sous-catégories.",
+    "metaDescription": "Parcourez les rayons et sous-catégories de Vergeo5 : électronique, mode, maison, alimentation, avec des prix en kwacha et la livraison dans toute la Zambie.",
     "emptyTitle": "Aucune catégorie pour le moment",
     "emptyBody": "Le catalogue n'a pas encore de catégories publiques. Revenez bientôt, ou utilisez la recherche.",
     "unavailableTitle": "Catégories indisponibles",
