@@ -401,6 +401,35 @@ class TestConcurrentAndRetry:
         assert len(fake.tables["payouts"].rows) == 0
         assert [r["status"] for r in fake.tables["refunds"].rows] == ["failed"]  # no new row
 
+    def test_key_used_for_another_order_is_refused(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order(fake, released=False)
+        fake.tables["refunds"].rows.append(
+            {
+                "id": "c0ffee00-0000-0000-0000-0000000000f2",
+                "order_id": "99999999-9999-9999-9999-999999999999",
+                "source_key": CALLER_KEY,
+                "lane": 1,
+                "amount_ngwee": 105_000,
+                "status": "completed",
+                "breakdown": {"phase": "pre_release"},
+            }
+        )
+        service = FakeServiceClient(fake)
+        ledger = IdempotentPostTransaction()
+
+        with (
+            patch("app.services.refunds.execute.post_transaction", ledger),
+            pytest.raises(AppError) as exc_info,
+        ):
+            execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
+                           customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+
+        assert exc_info.value.code == "refund_key_belongs_to_other_order"
+        assert exc_info.value.http_status == 409
+        assert ledger.created_count == 0
+        assert len(fake.tables["payouts"].rows) == 0
+
     def test_duplicate_insert_resumes_processing_winner(self) -> None:
         # Winner already inserted processing — loser must resume (not no-op leave stranded).
         fake = FakeSupabaseClient()

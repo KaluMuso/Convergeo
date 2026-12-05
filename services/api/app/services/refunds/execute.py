@@ -198,6 +198,23 @@ def _find_existing_refund(
     return None
 
 
+def _refuse_if_key_belongs_to_other_order(
+    service_client: ServiceRoleClient,
+    *,
+    source_key: str,
+    order_id: str,
+) -> None:
+    """A caller-supplied key must not replay (and report success for) another order's refund."""
+    latest = _latest_refund_row(service_client, source_key=source_key)
+    if latest is not None and str(latest.get("order_id") or "") != str(order_id):
+        raise AppError(
+            "refund_key_belongs_to_other_order",
+            "This idempotency key was already used for a different order",
+            409,
+            {"order_id": order_id},
+        )
+
+
 def _refuse_if_previous_attempt_failed(
     service_client: ServiceRoleClient,
     *,
@@ -864,6 +881,7 @@ def execute_refund(
     so distinct item returns on the same order each get their own refund row/payout.
     """
     source_key = _refund_source_key(idempotency_key, order_id)
+    _refuse_if_key_belongs_to_other_order(service_client, source_key=source_key, order_id=order_id)
     existing = _find_existing_refund(service_client, source_key=source_key)
     if existing is not None:
         status = str(existing.get("status") or "")
