@@ -121,8 +121,8 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
         role="status"
       >
-        <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-        <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+        <p className="font-medium">{t("payouts.method.holdWarningTitle")}</p>
+        <p className="mt-1">{t("payouts.method.holdWarningBody")}</p>
       </div>
 
       {error ? (
