@@ -91,11 +91,19 @@ def test_guard_allows_ids_inside_prefix_and_everything_without_prefix() -> None:
     assert normalize_folder_prefix(" /staging/ ") == "staging"
 
 
+def _settings() -> Settings:
+    return Settings(
+        SUPABASE_URL="http://x.test",
+        SUPABASE_SERVICE_ROLE_KEY="k",
+        SUPABASE_ANON_KEY="k",
+    )
+
+
 def test_setting_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CLOUDINARY_FOLDER_PREFIX", "staging")
-    assert Settings().cloudinary_folder_prefix == "staging"
+    assert _settings().cloudinary_folder_prefix == "staging"
     monkeypatch.delenv("CLOUDINARY_FOLDER_PREFIX")
-    assert Settings().cloudinary_folder_prefix == ""
+    assert _settings().cloudinary_folder_prefix == ""
 
 
 def test_every_signing_call_site_passes_the_prefix() -> None:
