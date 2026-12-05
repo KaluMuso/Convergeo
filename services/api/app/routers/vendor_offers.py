@@ -36,7 +36,7 @@ from app.services.offers.manage import (
     targets_for_item_rows,
     to_offer_out,
 )
-from app.services.offers.service_bookings import assert_no_open_paid_bookings
+from app.services.offers.service_bookings import guarded_offer_write
 from app.services.offers.store import _parse_ts, max_active_offers
 from fastapi import APIRouter, Depends
 
@@ -339,19 +339,22 @@ def update_offer(
     if body.status == "active" and before.get("status") != "active":
         _assert_active_cap(service_client, vendor_id, exclude_offer_id=offer_id)
     before_items = load_items_for(service_client.client, [offer_id]).get(offer_id, [])
-    if before.get("offer_type") == "bundle" and (
+    guarded = before.get("offer_type") == "bundle" and (
         (before.get("status") == "active" and body.status != "active")
         or _offer_terms_changed(offer_id, before, before_items, body)
-    ):
-        assert_no_open_paid_bookings(service_client.client, offer_id)
+    )
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
         payload.pop("starts_at")
-    service_client.client.table("offers").update(payload).eq("id", offer_id).eq(
-        "vendor_id", vendor_id
-    ).execute()
-    service_client.client.table("offer_items").delete().eq("offer_id", offer_id).execute()
-    service_client.client.table("offer_items").insert(_item_rows(offer_id, body)).execute()
+    # One transaction: lock the offer row, re-check open bookings, write header + items.
+    guarded_offer_write(
+        service_client.client,
+        offer_id=offer_id,
+        vendor_id=vendor_id,
+        patch=payload,
+        items=_item_rows(offer_id, body),
+        enforce=guarded,
+    )
     _audit(
         service_client,
         actor=current_user.id,
@@ -373,11 +376,13 @@ def archive_offer(
     vendor_id = _vendor_id(service_client, current_user)
     _rate_limit(service_client, vendor_id)
     before = _own_offer(service_client, offer_id, vendor_id)
-    if before.get("offer_type") == "bundle" and before.get("status") != "archived":
-        assert_no_open_paid_bookings(service_client.client, offer_id)
-    service_client.client.table("offers").update(
-        {"status": "archived", "updated_by": current_user.id}
-    ).eq("id", offer_id).eq("vendor_id", vendor_id).execute()
+    guarded_offer_write(
+        service_client.client,
+        offer_id=offer_id,
+        vendor_id=vendor_id,
+        patch={"status": "archived", "updated_by": current_user.id},
+        enforce=before.get("offer_type") == "bundle" and before.get("status") != "archived",
+    )
     _audit(
         service_client,
         actor=current_user.id,

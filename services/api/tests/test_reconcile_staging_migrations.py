@@ -193,6 +193,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261201140000",
     # QA1-005: pilot contact phone on checkout_groups + flag, OFF (additive, documented down).
     "20261201150000",
+    # Bundle booking guard: SQL row-lock write + booking filter (additive, documented down).
+    "20261205100000",
 }
 
 
