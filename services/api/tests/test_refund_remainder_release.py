@@ -426,3 +426,52 @@ def test_remainder_snapshot_uses_one_read_and_adds_nothing_itself() -> None:
     ) as run:
         assert release_remainder_snapshot(ORDER_ID) == (92_100, 8_400, 4_500)
     assert run.call_count == 1
+
+
+def test_order_has_refund_remainder_raises_on_failed_lookup() -> None:
+    """Real function: a failed ledger read must not read as 'no refund remainder'."""
+    from app.services.escrow.release_accounting import order_has_refund_remainder
+
+    with (
+        patch(
+            "app.services.escrow.release_accounting.run_sql_script",
+            return_value=SqlResult(ok=False, rows=[]),
+        ),
+        pytest.raises(ReleaseAccountingError),
+    ):
+        order_has_refund_remainder(ORDER_ID)
+
+
+def test_failed_remainder_lookup_holds_release_instead_of_full_gross() -> None:
+    now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
+    context = _OrderContext(
+        order_id=ORDER_ID,
+        status="delivered",
+        vendor_id=VENDOR_ID,
+        checkout_group_id="c1000000-0000-0000-0000-000000000099",
+        cod=False,
+        commission_snapshot=_snapshot(),
+        gross_ngwee=205_000,
+        has_open_dispute=False,
+        already_released=False,
+        buyer_confirmed=True,
+        delivered_at=now - timedelta(hours=1),
+        shipped_at=now - timedelta(hours=2),
+        has_escrow_evidence=True,
+    )
+    with (
+        patch("app.services.escrow.release._load_order_context", return_value=context),
+        patch("app.services.escrow.release.release_blocked_reason", return_value=None),
+        patch(
+            "app.services.escrow.release_accounting.run_sql_script",
+            return_value=SqlResult(ok=False, rows=[]),
+        ),
+        patch("app.services.escrow.release.compute_release_amounts") as compute,
+        patch("app.services.escrow.release._post_release") as post_release,
+    ):
+        result = evaluate_and_release(MagicMock(), ORDER_ID, now=now)
+
+    assert result.outcome == "held"
+    assert result.reason == "ledger_lookup_failed"
+    compute.assert_not_called()
+    post_release.assert_not_called()

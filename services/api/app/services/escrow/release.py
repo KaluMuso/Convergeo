@@ -525,7 +525,15 @@ def evaluate_and_release(
                 outcome="held",
                 reason="ledger_lookup_failed",
             )
-    if order_has_refund_remainder(order_id):
+    try:
+        has_refund_remainder = order_has_refund_remainder(order_id)
+    except ReleaseAccountingError:
+        return ReleaseResult(
+            order_id=order_id,
+            outcome="held",
+            reason="ledger_lookup_failed",
+        )
+    if has_refund_remainder:
         # One ledger read (strict: a failed lookup holds the release). Retry after a
         # crash mid-release: the first attempt's commission/fee captures are already
         # out of escrow, so add them back to rebuild the escrow it saw. The vendor

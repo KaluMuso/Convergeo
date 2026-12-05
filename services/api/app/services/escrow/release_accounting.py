@@ -490,9 +490,10 @@ def order_has_refund_remainder(order_id: str) -> bool:
 
     Requires a refund ledger drain (not merely a refunds row) and positive
     remaining escrow. Full-order refunds and in-flight refunds with no ledger
-    yet stay blocked.
+    yet stay blocked. Strict: a failed ledger read raises ``ReleaseAccountingError``
+    (callers hold) instead of reading as zeros and falling into the full-gross path.
     """
-    summary = summarize_order_release_ledger(order_id)
+    summary = summarize_order_release_ledger(order_id, strict=True)
     remaining = (
         summary.charge_received_ngwee
         - summary.commission_captured_ngwee
