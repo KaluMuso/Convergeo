@@ -186,3 +186,80 @@ def test_sign_in_without_token_raises(journey: Any, monkeypatch: pytest.MonkeyPa
     )
     with pytest.raises(RuntimeError):
         journey.sign_in_with_test_otp("https://x.supabase.co", "anon", "+260000", "123456")
+
+
+# --- vendor-funded K2 single-use coupon scenarios -------------------------------------
+
+
+@pytest.mark.parametrize("name", ["coupon_happy", "coupon_cancel", "coupon_return"])
+def test_coupon_scenarios_pass_on_modelled_cassette(
+    journey: Any, cassette: dict[str, Any], name: str
+) -> None:
+    result = journey.evaluate_scenario(name, cassette["scenarios"][name])
+    assert result.status.value == "PASS", [a for a in result.assertions if not a.passed]
+
+
+def test_nightly_all_excludes_coupon_scenarios(journey: Any) -> None:
+    assert journey._scenario_names("all") == ["happy", "cancel", "return"]
+    assert journey._scenario_names("coupon-all") == [
+        "coupon_happy",
+        "coupon_cancel",
+        "coupon_return",
+    ]
+
+
+def _coupon(cassette: dict[str, Any], name: str = "coupon_happy") -> list[dict[str, Any]]:
+    return copy.deepcopy(cassette["scenarios"][name])  # type: ignore[no-any-return]
+
+
+@pytest.mark.parametrize(
+    ("step", "field", "bad"),
+    [
+        ("paid", "order_total_ngwee", 25_000),  # customer charged without the K2 off
+        ("paid", "discount_ngwee", 300),
+        ("paid", "coupon_funder", "platform"),
+        ("paid", "single_use_probe", "allowed"),  # a second use was accepted
+        ("paid", "redemption_status", "reserved"),
+        ("paid", "coupon_uses_count", 2),
+        ("paid", "marketing_expense_ngwee", 200),  # platform paid for a vendor coupon
+        ("release", "vendor_released_ngwee", 24_800),  # vendor released the full price
+        ("release", "commission_ngwee", 0),
+    ],
+)
+def test_coupon_money_regressions_fail(
+    journey: Any, cassette: dict[str, Any], step: str, field: str, bad: Any
+) -> None:
+    obs = _coupon(cassette)
+    _step(obs, step)[field] = bad
+    result = journey.evaluate_scenario("coupon_happy", obs)
+    assert result.status.value == "FAIL"
+
+
+def test_coupon_return_refund_must_equal_amount_paid(
+    journey: Any, cassette: dict[str, Any]
+) -> None:
+    for bad in (25_000, 24_600, 0):
+        obs = _coupon(cassette, "coupon_return")
+        _step(obs, "return_accepted")["refund_ngwee"] = bad
+        assert journey.evaluate_scenario("coupon_return", obs).status.value == "FAIL"
+    obs = _coupon(cassette, "coupon_return")
+    _step(obs, "return_accepted")["refund_promo_return_ngwee"] = 200
+    assert journey.evaluate_scenario("coupon_return", obs).status.value == "FAIL"
+
+
+def test_coupon_cancel_must_account_for_every_ngwee_paid(
+    journey: Any, cassette: dict[str, Any]
+) -> None:
+    obs = _coupon(cassette, "coupon_cancel")
+    _step(obs, "vendor_reject")["refund_ngwee"] = 25_000  # refunded the K2 they never paid
+    assert journey.evaluate_scenario("coupon_cancel", obs).status.value == "FAIL"
+
+
+def test_coupon_order_is_not_picked_for_plain_scenarios_and_vice_versa(journey: Any) -> None:
+    resp = _orders(
+        _order("plain", "2026-12-05T00:00:00Z"),
+        _order("k2", "2026-12-04T00:00:00Z", discount_ngwee=200),
+        _order("k5", "2026-12-06T00:00:00Z", discount_ngwee=500),
+    )
+    assert journey.pick_fresh_paid_pickup_order(resp)["id"] == "plain"
+    assert journey.pick_fresh_paid_pickup_order(resp, coupon=True)["id"] == "k2"
