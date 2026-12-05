@@ -48,7 +48,7 @@ ALLOWED_API_BASES = frozenset({"https://api.staging.vergeo5.com", "http://127.0.
 COUPON_FLOWS = ("happy", "cancel", "return")
 K2_NGWEE = 200
 PRICE_NGWEE = 2_500  # K25 listing
-MOMO_SUCCESS_NUMBER = "+260961111111"  # Lenco sandbox MTN success number
+MOMO_SUCCESS_NUMBER = "0961111111"  # Lenco sandbox MTN success, local format
 
 TAG = "DRILL"
 BUYER_EMAIL = "drill+coupon-buyer@example.com"
@@ -339,18 +339,22 @@ def make_paid_k2_order(api: Any, *, buyer: str, vendor: str, flow: str, env: dic
     token = env["INTERNAL_RECONCILIATION_TOKEN"]
     deadline = time.monotonic() + 150
     status: Any = None
+    last: Any = None
+    ticks: dict[str, Any] = {}
     while time.monotonic() < deadline:
         for tick in ("webhook-drain-tick", "poll-tick"):
-            api.post(f"/internal/reconciliation/{tick}", headers={"X-Internal-Token": token})
-        status = _call(api, "GET", "/payments/status", buyer, params={"group": group_id}).get(
-            "status"
-        )
+            resp = api.post(f"/internal/reconciliation/{tick}", headers={"X-Internal-Token": token})
+            ticks[tick] = resp.text[:200]
+        last = _call(api, "GET", "/payments/status", buyer, params={"group": group_id})
+        status = last.get("status")
         if status == "success":
             return str(order_id)
         if status in {"failed", "expired", "cancelled"}:
             break
         time.sleep(3)
-    raise RuntimeError(f"payment did not succeed (last status: {status})")
+    raise RuntimeError(
+        f"payment did not succeed (last status: {status}); status body: {last}; ticks: {ticks}"
+    )
 
 
 def order_item_id(db_url: str, order_id: str) -> str:
