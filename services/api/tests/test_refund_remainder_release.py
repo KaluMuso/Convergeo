@@ -206,10 +206,9 @@ def test_evaluate_and_release_caps_gross_to_remainder() -> None:
             return_value=True,
         ),
         patch(
-            "app.services.escrow.release.remaining_escrow_ngwee",
-            return_value=100_000,
+            "app.services.escrow.release.release_remainder_snapshot",
+            return_value=(100_000, 0, 0),
         ),
-        patch("app.services.escrow.release.prior_release_captures_ngwee", return_value=(0, 0)),
         patch(
             "app.services.escrow.release.compute_release_amounts",
             side_effect=fake_compute,
@@ -289,8 +288,10 @@ def test_release_after_partial_refund_never_captures_a_refunded_fee(
         patch("app.services.escrow.release.delivery_fee_already_captured", return_value=False),
         patch("app.services.escrow.release.delivery_fee_refunded_ngwee", return_value=refunded_fee),
         patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
-        patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=remaining),
-        patch("app.services.escrow.release.prior_release_captures_ngwee", return_value=(0, 0)),
+        patch(
+            "app.services.escrow.release.release_remainder_snapshot",
+            return_value=(remaining, 0, 0),
+        ),
         patch("app.services.escrow.release.compute_release_amounts", side_effect=fake_compute),
         patch("app.services.escrow.release.claim_release_gate"),
         # Logistics phase 1 funding leg is covered by its own real-DB test.
@@ -347,10 +348,9 @@ def test_retry_after_partial_release_captures_uses_original_gross() -> None:
         patch("app.services.escrow.release.delivery_fee_already_captured", return_value=True),
         patch("app.services.escrow.release.delivery_fee_refunded_ngwee", return_value=0),
         patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
-        patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=96_600),
         patch(
-            "app.services.escrow.release.prior_release_captures_ngwee",
-            return_value=(8_400, 4_500),
+            "app.services.escrow.release.release_remainder_snapshot",
+            return_value=(96_600, 8_400, 4_500),
         ),
         patch("app.services.escrow.release.compute_release_amounts", side_effect=fake_compute),
         patch("app.services.escrow.release.claim_release_gate"),
@@ -388,9 +388,8 @@ def test_retry_ledger_lookup_failure_holds_release() -> None:
         patch("app.services.escrow.release._load_order_context", return_value=context),
         patch("app.services.escrow.release.release_blocked_reason", return_value=None),
         patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
-        patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=100_000),
         patch(
-            "app.services.escrow.release.prior_release_captures_ngwee",
+            "app.services.escrow.release.release_remainder_snapshot",
             side_effect=ReleaseAccountingError("ledger_lookup_failed"),
         ),
         patch("app.services.escrow.release._post_release") as post_release,
@@ -399,3 +398,31 @@ def test_retry_ledger_lookup_failure_holds_release() -> None:
 
     assert result.outcome == "held"
     post_release.assert_not_called()
+
+
+@pytest.mark.parametrize("rows", [[], ["1|2|3"]])
+def test_remainder_snapshot_raises_on_failed_or_garbled_lookup(rows: list[str]) -> None:
+    """The REAL snapshot fn must raise (not return zeros) when the SQL read fails."""
+    from app.services.escrow.release_accounting import release_remainder_snapshot
+
+    with (
+        patch(
+            "app.services.escrow.release_accounting.run_sql_script",
+            return_value=SqlResult(ok=bool(rows), rows=rows),
+        ),
+        pytest.raises(ReleaseAccountingError),
+    ):
+        release_remainder_snapshot(ORDER_ID)
+
+
+def test_remainder_snapshot_uses_one_read_and_adds_nothing_itself() -> None:
+    from app.services.escrow.release_accounting import release_remainder_snapshot
+
+    # charge 205000, commission 8400, release 0, refund 100000, fee 4500, advance 0
+    row = "205000|8400|0|100000|4500|0"
+    with patch(
+        "app.services.escrow.release_accounting.run_sql_script",
+        return_value=SqlResult(ok=True, rows=[row]),
+    ) as run:
+        assert release_remainder_snapshot(ORDER_ID) == (92_100, 8_400, 4_500)
+    assert run.call_count == 1

@@ -24,9 +24,8 @@ from app.services.escrow.release_accounting import (
     order_has_open_dispute,
     order_has_refund_remainder,
     post_order_delivery_funding,
-    prior_release_captures_ngwee,
     release_blocked_reason,
-    remaining_escrow_ngwee,
+    release_remainder_snapshot,
     scale_commission_snapshot_for_gross,
 )
 from app.services.ledger.engine import post_transaction
@@ -516,11 +515,9 @@ def evaluate_and_release(
     release_gross_ngwee = context.gross_ngwee
     release_snapshot = context.commission_snapshot
     delivery_capture_ngwee = context.delivery_fee_ngwee
-    fee_already_captured = False
     if delivery_capture_ngwee > 0:
         try:
             if delivery_fee_already_captured(order_id):
-                fee_already_captured = True
                 delivery_capture_ngwee = 0
         except ReleaseAccountingError:
             return ReleaseResult(
@@ -529,27 +526,27 @@ def evaluate_and_release(
                 reason="ledger_lookup_failed",
             )
     if order_has_refund_remainder(order_id):
-        remaining = remaining_escrow_ngwee(order_id)
-        if remaining <= 0:
-            return ReleaseResult(
-                order_id=order_id,
-                outcome="not_eligible",
-                reason="order_refunded",
-            )
-        # Retry after a crash mid-release: the first attempt's commission/fee
-        # captures are already out of escrow. Rebuild the escrow it saw so the
-        # vendor gross (and the commission computed on it) is identical, instead of
-        # shrinking it and stranding the difference in escrow.
+        # One ledger read (strict: a failed lookup holds the release). Retry after a
+        # crash mid-release: the first attempt's commission/fee captures are already
+        # out of escrow, so add them back to rebuild the escrow it saw. The vendor
+        # gross (and commission computed on it) is then identical, instead of
+        # shrinking and stranding the difference in escrow.
         try:
-            prior_commission, prior_fee = prior_release_captures_ngwee(order_id)
+            remaining, prior_commission, prior_fee = release_remainder_snapshot(order_id)
         except ReleaseAccountingError:
             return ReleaseResult(
                 order_id=order_id,
                 outcome="held",
                 reason="ledger_lookup_failed",
             )
+        if remaining <= 0:
+            return ReleaseResult(
+                order_id=order_id,
+                outcome="not_eligible",
+                reason="order_refunded",
+            )
         remaining += prior_commission + prior_fee
-        if fee_already_captured:
+        if prior_fee > 0:
             delivery_capture_ngwee = context.delivery_fee_ngwee
         # The uncaptured delivery fee is still in escrow; it is platform revenue,
         # so take it out of the remainder before the vendor's share is computed.
