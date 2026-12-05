@@ -229,3 +229,63 @@ def test_request_models_accept_missing_number() -> None:
     assert ExecuteRefundRequest(order_id=uuid.uuid4(), lane=1).customer_momo is None
     assert DecideDisputeRequest(decision="release", note="ok").customer_momo is None
     assert ResolveRequest(decision="resolved_release", admin_decision="ok").customer_momo is None
+
+
+# --- Real loader against fake table rows (no Postgres) -------------------------------
+
+
+class _TableClient:
+    def __init__(self, tables: dict[str, Any]) -> None:
+        self._tables = tables
+
+    def table(self, name: str) -> _Query:
+        return _Query(self._tables.get(name))
+
+
+class _TableService:
+    def __init__(self, tables: dict[str, Any]) -> None:
+        self.client = _TableClient(tables)
+
+
+def _tables(*, payment: Any, profile_phone: str | None = None) -> dict[str, Any]:
+    return {
+        "orders": {"customer_id": CUSTOMER_ID, "checkout_group_id": str(uuid.uuid4())},
+        "payments": payment,
+        "profiles": {"phone": profile_phone} if profile_phone else None,
+    }
+
+
+def test_real_loader_sends_to_payer_phone_not_requested_number() -> None:
+    svc = _TableService(_tables(payment={"rail": "airtel", "raw": {"payer_phone": "0971234567"}}))
+    assert resolve_operator_refund_destination(svc, order_id=ORDER_ID, requested_momo=None) == (
+        "+260971234567",
+        "airtel",
+    )
+    with pytest.raises(AppError) as exc:
+        resolve_operator_refund_destination(svc, order_id=ORDER_ID, requested_momo="0966000111")
+    assert exc.value.code == "refund.destination_mismatch"
+    assert exc.value.details == {"expected_number_ending": "…567"}
+
+
+def test_real_loader_card_only_order_without_confirmed_phone_is_unverified() -> None:
+    svc = _TableService(_tables(payment={"rail": "card", "raw": {}}, profile_phone="+260966000111"))
+    with patch(
+        "app.services.events.refund_jobs.lookup_confirmed_phone_strict",
+        return_value=None,
+    ):
+        with pytest.raises(AppError) as exc:
+            resolve_operator_refund_destination(svc, order_id=ORDER_ID, requested_momo="0966000111")
+    assert exc.value.code == "refund.destination_unverified"
+    assert exc.value.http_status == 422
+
+
+def test_real_loader_card_order_uses_sms_confirmed_phone_matching_profile() -> None:
+    svc = _TableService(_tables(payment={"rail": "card", "raw": {}}, profile_phone="0966000111"))
+    with patch(
+        "app.services.events.refund_jobs.lookup_confirmed_phone_strict",
+        return_value="+260966000111",
+    ):
+        assert resolve_operator_refund_destination(svc, order_id=ORDER_ID, requested_momo=None) == (
+            "+260966000111",
+            "mtn",
+        )
