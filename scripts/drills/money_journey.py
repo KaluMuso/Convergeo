@@ -102,6 +102,11 @@ SCENARIOS: dict[str, tuple[Expect, ...]] = {
 def _coupon_variant(plan: tuple[Expect, ...]) -> tuple[Expect, ...]:
     out: list[Expect] = []
     for e in plan:
+        if e.step == "payout":
+            # Payouts need the vendor's whole balance to clear the minimum (K200 in the
+            # pilot); a single K25 coupon order never does, and payout mechanics are
+            # covered by the plain `happy` scenario.
+            continue
         out.append(Expect(e.step, e.order_status, dict(e.kind_counts), e.escrow, coupon=True))
     return tuple(out)
 
@@ -547,6 +552,8 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
             return out
         api.release_tick()
         out.append(_observe("release", cfg, japi, ledger))
+        if cfg.scenario.startswith("coupon_"):
+            return out
         api.payouts_tick()
         vendor_id = str(japi.order_detail().get("vendor_id", "")).replace("'", "")
         latest = ledger.db.scalar(
