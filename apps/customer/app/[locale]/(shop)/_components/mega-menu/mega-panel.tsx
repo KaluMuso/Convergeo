@@ -205,6 +205,15 @@ export default function MegaPanel({
     onClose();
   };
 
+  const activeGroup = entries.find((entry) => entry.entry.id === resolvedActiveId)?.group ?? null;
+
+  const verticalComingSoon =
+    activeGroup === "services"
+      ? labels.servicesComingSoon
+      : activeGroup === "events"
+        ? labels.eventsComingSoon
+        : false;
+
   const paneLinks: MenuLink[] = active
     ? active.dept
       ? active.dept.children
@@ -313,29 +322,38 @@ export default function MegaPanel({
                   {labels.browseFeatured}
                 </Link>
               </div>
-              <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0 xl:grid-cols-5 lg:grid-cols-4">
-                {active.dept ? (
-                  <li>
-                    <MenuTile
-                      kind="all"
-                      href={active.dept.href}
-                      label={labels.viewAll}
-                      ariaLabel={fillName(labels.viewAllIn, active.label)}
-                      onNavigate={handleNavigate(active.dept)}
-                    />
-                  </li>
-                ) : null}
-                {paneLinks.map((link) => (
-                  <li key={link.id}>
-                    <MenuTile
-                      href={link.href}
-                      label={link.label}
-                      seed={link.slug}
-                      onNavigate={handleNavigate(link)}
-                    />
-                  </li>
-                ))}
-              </ul>
+              {verticalComingSoon ? (
+                <p
+                  className="m-0 max-w-prose rounded-lg border border-dashed border-border bg-bg-2 px-4 py-5 text-sm leading-relaxed text-text-2"
+                  data-testid="mega-menu-coming-soon-pane"
+                >
+                  {labels.comingSoonPane}
+                </p>
+              ) : (
+                <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0 xl:grid-cols-5 lg:grid-cols-4">
+                  {active.dept ? (
+                    <li>
+                      <MenuTile
+                        kind="all"
+                        href={active.dept.href}
+                        label={labels.viewAll}
+                        ariaLabel={fillName(labels.viewAllIn, active.label)}
+                        onNavigate={handleNavigate(active.dept)}
+                      />
+                    </li>
+                  ) : null}
+                  {paneLinks.map((link) => (
+                    <li key={link.id}>
+                      <MenuTile
+                        href={link.href}
+                        label={link.label}
+                        seed={link.slug}
+                        onNavigate={handleNavigate(link)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </div>

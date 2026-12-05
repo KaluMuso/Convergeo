@@ -8,12 +8,14 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { BackToTop } from "../_components/back-to-top";
 import { fetchCategoriesResult } from "../_components/merch-data";
+import { BrowseEmptyActions } from "../_components/pilot/browse-empty-actions";
 
 import { resolveCategoriesBrowseView } from "./categories-view";
 
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
+import { buildPilotEmptyActions } from "@/lib/pilot-labels";
 
 export const revalidate = 300;
 
@@ -114,6 +116,7 @@ export default async function CategoriesPage({ params }: PageProps) {
           body={t("browseCategories.emptyBody")}
           illustration="no-products"
           data-testid="categories-empty"
+          action={<BrowseEmptyActions locale={locale} labels={buildPilotEmptyActions(t)} />}
         />
       ) : (
         <EmptyState

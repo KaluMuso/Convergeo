@@ -15,10 +15,12 @@ import { resolveFacetCategoryLabel } from "../_components/category-display-name"
 import { FilterBar } from "../_components/directory/filter-bar";
 import { VendorCardGrid } from "../_components/directory/vendor-card-grid";
 import { buildVendorLadderLabels } from "../_components/directory/vendor-ladder-labels";
+import { BrowseEmptyActions } from "../_components/pilot/browse-empty-actions";
 
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
+import { buildPilotEmptyActions } from "@/lib/pilot-labels";
 
 export const revalidate = 60;
 
@@ -249,7 +251,12 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
       </Suspense>
 
       {vendors.length === 0 ? (
-        <EmptyState title={t("empty.title")} body={t("empty.body")} data-testid="directory-empty" />
+        <EmptyState
+          title={t("empty.title")}
+          body={t("empty.body")}
+          data-testid="directory-empty"
+          action={<BrowseEmptyActions locale={locale} labels={buildPilotEmptyActions(tCatalog)} />}
+        />
       ) : (
         <>
           <VendorCardGrid

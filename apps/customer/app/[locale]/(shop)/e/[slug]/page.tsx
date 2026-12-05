@@ -16,10 +16,12 @@ import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
 import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
+import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
+import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
@@ -502,7 +504,12 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
               platformFeeBps={event.platform_fee_bps ?? null}
             />
           ) : (
-            <PilotComingSoon locale={locale} area="events" />
+            <ComingSoonPanel
+              locale={locale}
+              kind="events"
+              labels={buildComingSoonPanelLabels(tCatalog, "events")}
+              testId="event-detail-coming-soon"
+            />
           )}
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
@@ -550,17 +557,19 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
           />
         </Suspense>
       ) : null}
-      <EventPageSticky
-        priceLine={stickyPriceLine}
-        isSoldOut={event.is_sold_out}
-        isFree={event.is_free}
-        labels={{
-          ariaLabel: t("detail.stickyCta.ariaLabel"),
-          cta: t("detail.getTickets"),
-          free: t("detail.free"),
-          soldOut: t("detail.soldOut"),
-        }}
-      />
+      {eventsLive ? (
+        <EventPageSticky
+          priceLine={stickyPriceLine}
+          isSoldOut={event.is_sold_out}
+          isFree={event.is_free}
+          labels={{
+            ariaLabel: t("detail.stickyCta.ariaLabel"),
+            cta: t("detail.getTickets"),
+            free: t("detail.free"),
+            soldOut: t("detail.soldOut"),
+          }}
+        />
+      ) : null}
     </article>
   );
 }

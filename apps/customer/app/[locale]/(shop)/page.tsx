@@ -13,6 +13,9 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { buildPilotEmptyActions } from "../../../lib/pilot-labels";
+import { isComingSoon } from "../../../lib/pilot-verticals";
+
 import { BackToTop } from "./_components/back-to-top";
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
@@ -43,12 +46,14 @@ import {
   loadHomeStreamFirstPage,
 } from "./_components/home-feed/home-stream";
 import { planHomeLayout } from "./_components/home-layout";
+import { fetchNewShopsThisWeek, HomeNewShopsRail } from "./_components/home-new-shops-rail";
 import { HomeRailFallback } from "./_components/home-rail-fallback";
 import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
+import { ComingSoonVerticalStrip } from "./_components/pilot/coming-soon-vertical-strip";
 import { catalogDeliveryLabels, catalogMadeToOrderLabels } from "./_components/plp/delivery-labels";
 
 import type { Metadata } from "next";
@@ -317,9 +322,10 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   }
 
   async function HomeLowerSections() {
-    const [defaultData, streamLoad] = await Promise.all([
+    const [defaultData, streamLoad, newShops] = await Promise.all([
       eagerDefault ?? defaultPromise,
       streamPromise,
+      fetchNewShopsThisWeek(),
     ]);
     const fullPlan = planHomeLayout(merch.slots, merch.categories, defaultData);
     const homeIsEmpty =
@@ -342,20 +348,41 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
               labels={railLabels}
               priorityCount={0}
             />
-            {defaultData.departmentRails.map((rail) => (
-              <HomeProductRail
-                key={rail.category.id}
-                id={`home-rail-${rail.category.slug}`}
-                title={t("home.rails.departmentTitle", {
-                  category: rail.category.name,
-                })}
-                viewAllHref={`/${locale}/c/${rail.category.slug}`}
-                viewAllLabel={t("home.rails.viewAll")}
-                listings={rail.listings}
-                locale={locale}
-                labels={railLabels}
-              />
-            ))}
+            {defaultData.departmentRails
+              .filter((rail) => rail.listings.length >= 2)
+              .map((rail) => (
+                <HomeProductRail
+                  key={rail.category.id}
+                  id={`home-rail-${rail.category.slug}`}
+                  title={t("home.rails.departmentTitle", {
+                    category: rail.category.name,
+                  })}
+                  viewAllHref={`/${locale}/c/${rail.category.slug}`}
+                  viewAllLabel={t("home.rails.viewAll")}
+                  listings={rail.listings}
+                  locale={locale}
+                  labels={railLabels}
+                />
+              ))}
+            <HomeNewShopsRail
+              id="home-rail-new-shops"
+              title={t("home.newShopsRail.title")}
+              viewAllHref={`/${locale}/vendors`}
+              viewAllLabel={t("home.rails.viewAll")}
+              vendors={newShops}
+              locale={locale}
+              labels={{
+                listings: t("home.rails.vendors.listings"),
+                reviews: t("home.rails.vendors.reviews"),
+                rating: raw("home.rails.vendors.rating"),
+                noReviews: t("home.rails.vendors.noReviews"),
+                preferred: t("home.rails.vendors.preferred"),
+                verified: t("home.rails.vendors.verified"),
+                location: t("home.rails.vendors.location"),
+                view: t("home.rails.vendors.view"),
+                trustLabels: vendorLadderLabels,
+              }}
+            />
           </>
         ) : null}
 
@@ -365,20 +392,49 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
         {fullPlan.showDefaultRails && !useAdminFeed ? (
           <>
-            <HomeServicesRail
-              id="home-rail-services"
-              title={t("home.rails.servicesTitle")}
-              viewAllHref={`/${locale}/services`}
-              viewAllLabel={t("home.rails.viewAll")}
-              services={defaultData.services}
-              locale={locale}
-              labels={{
-                provider: raw("home.rails.services.provider"),
-                fromPrice: t("home.rails.services.fromPrice"),
-                noReviews: t("home.rails.services.noReviews"),
-                view: t("home.rails.services.view"),
-              }}
-            />
+            {isComingSoon("services") ? (
+              <ComingSoonVerticalStrip
+                locale={locale}
+                kind="services"
+                viewAllHref={`/${locale}/services`}
+                viewAllLabel={t("home.rails.viewAll")}
+                labels={{
+                  badge: t("pilot.comingSoonBadge"),
+                  title: t("home.rails.servicesTitle"),
+                  body: t("pilot.services.homeBody"),
+                  browseProducts: t("pilot.browseProducts"),
+                }}
+              />
+            ) : (
+              <HomeServicesRail
+                id="home-rail-services"
+                title={t("home.rails.servicesTitle")}
+                viewAllHref={`/${locale}/services`}
+                viewAllLabel={t("home.rails.viewAll")}
+                services={defaultData.services}
+                locale={locale}
+                labels={{
+                  provider: raw("home.rails.services.provider"),
+                  fromPrice: t("home.rails.services.fromPrice"),
+                  noReviews: t("home.rails.services.noReviews"),
+                  view: t("home.rails.services.view"),
+                }}
+              />
+            )}
+            {isComingSoon("events") ? (
+              <ComingSoonVerticalStrip
+                locale={locale}
+                kind="events"
+                viewAllHref={`/${locale}/events`}
+                viewAllLabel={t("home.rails.viewAll")}
+                labels={{
+                  badge: t("pilot.comingSoonBadge"),
+                  title: t("home.events.title"),
+                  body: t("pilot.events.homeBody"),
+                  browseProducts: t("pilot.browseProducts"),
+                }}
+              />
+            ) : null}
             <HomeVendorsRail
               id="home-rail-vendors"
               title={t("home.rails.vendorsTitle")}
@@ -421,6 +477,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
               body: t("home.feed.stream.emptyBody"),
               browse: t("home.hero.primaryCta"),
               sell: t("home.feed.stream.emptyCta"),
+              emptyActions: buildPilotEmptyActions(t),
             }}
           />
         ) : (

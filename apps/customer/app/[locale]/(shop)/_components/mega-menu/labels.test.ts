@@ -17,7 +17,7 @@ async function labelsFor(locale: Locale) {
     messages: { nav } as AbstractIntlMessages,
     namespace: "nav",
   });
-  return buildMegaMenuLabels(t);
+  return buildMegaMenuLabels(t, { servicesComingSoon: false, eventsComingSoon: false });
 }
 
 describe("mega menu labels (nav.megaMenu.*)", () => {

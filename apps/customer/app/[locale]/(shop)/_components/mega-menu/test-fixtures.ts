@@ -37,6 +37,9 @@ export const TEST_LABELS: MegaMenuLabels = {
   serviceVerticals: { beauty: "Beauty", auto: "Auto & mechanics" },
   eventCategories: { workshops: "Workshops & education" },
   fallbackRoots: {},
+  servicesComingSoon: false,
+  eventsComingSoon: false,
+  comingSoonPane: "Booking opens soon.",
 };
 
 function dept(index: number, children: string[]): NavCategory {

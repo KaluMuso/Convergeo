@@ -40,6 +40,8 @@ const NEW_RAIL_LIMIT = 8;
 const DEPARTMENT_RAIL_LIMIT = 4;
 const SERVICES_RAIL_LIMIT = 6;
 const VENDORS_RAIL_LIMIT = 6;
+/** Below this count, product rails use a snug grid instead of a near-empty carousel. */
+export const SPARSE_RAIL_MAX = 4;
 
 type CatalogApiItem = {
   id: string;
@@ -427,7 +429,7 @@ export function HomeProductRail({
         labels={labels}
         priorityCount={priorityCount}
         density="compact"
-        layout="rail"
+        layout={listings.length <= SPARSE_RAIL_MAX ? "grid" : "rail"}
       />
     </section>
   );

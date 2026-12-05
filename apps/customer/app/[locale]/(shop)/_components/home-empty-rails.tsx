@@ -2,11 +2,14 @@ import { LinkButton } from "@vergeo/ui/src/link-button";
 import { SpotIllustration } from "@vergeo/ui/src/spot-illustrations";
 import Link from "next/link";
 
+import { BrowseEmptyActions, type BrowseEmptyActionLabels } from "./pilot/browse-empty-actions";
+
 export type HomeEmptyRailsLabels = {
   title: string;
   body: string;
   browse: string;
   sell: string;
+  emptyActions?: BrowseEmptyActionLabels;
 };
 
 const GHOST_RAILS = ["a", "b"] as const;
@@ -58,14 +61,18 @@ export function HomeEmptyRails({
           {labels.title}
         </h2>
         <p className="m-0 text-sm text-text-2">{labels.body}</p>
-        <div className="mt-1 flex flex-wrap justify-center gap-2">
-          <LinkButton href={`/${locale}/search`} variant="primary" LinkComponent={Link}>
-            {labels.browse}
-          </LinkButton>
-          <LinkButton href={`/${locale}/sell`} variant="secondary" LinkComponent={Link}>
-            {labels.sell}
-          </LinkButton>
-        </div>
+        {labels.emptyActions ? (
+          <BrowseEmptyActions locale={locale} labels={labels.emptyActions} />
+        ) : (
+          <div className="mt-1 flex flex-wrap justify-center gap-2">
+            <LinkButton href={`/${locale}/search`} variant="primary" LinkComponent={Link}>
+              {labels.browse}
+            </LinkButton>
+            <LinkButton href={`/${locale}/sell`} variant="secondary" LinkComponent={Link}>
+              {labels.sell}
+            </LinkButton>
+          </div>
+        )}
       </div>
       <div
         aria-hidden="true"

@@ -13,10 +13,12 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { buildComingSoonPanelLabels } from "../../../../../lib/pilot-labels";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
+import { ComingSoonPanel } from "../../_components/pilot/coming-soon-panel";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
@@ -532,7 +534,12 @@ export default async function ServiceDetailPage({ params }: PageProps) {
               </section>
             </>
           ) : (
-            <PilotComingSoon locale={locale} area="services" />
+            <ComingSoonPanel
+              locale={locale}
+              kind="services"
+              labels={buildComingSoonPanelLabels(tCatalog, "services")}
+              testId="service-detail-coming-soon"
+            />
           )}
         </aside>
       </div>

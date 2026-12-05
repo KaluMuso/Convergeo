@@ -14,6 +14,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
+import { buildPilotEmptyActions } from "../../../../../lib/pilot-labels";
 import { categoryPlpRobots } from "../../../../../lib/seo/category-listing-eligibility";
 import { BackToTop } from "../../_components/back-to-top";
 import { CategoryBanner } from "../../_components/category-banner";
@@ -24,6 +25,7 @@ import {
 import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
+import { BrowseEmptyActions } from "../../_components/pilot/browse-empty-actions";
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
 import { buildCatalogQuery, buildDisplaySearchParams } from "../../_components/plp/catalog-query";
 import { ChildCategoryNav } from "../../_components/plp/child-category-nav";
@@ -428,6 +430,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               title={t("plp.emptyTitle")}
               body={t("plp.emptyBody")}
               data-testid="plp-empty"
+              action={<BrowseEmptyActions locale={locale} labels={buildPilotEmptyActions(t)} />}
             />
           ) : (
             <PlpBrowseClient
