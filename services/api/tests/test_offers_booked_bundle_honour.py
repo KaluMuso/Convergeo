@@ -133,3 +133,19 @@ def test_booked_items_by_offer_maps_consumed_bookings() -> None:
     line = MagicMock(offer_id=OFFER, offer_snapshot={"service_order_item_id": BOOKING})
     other = MagicMock(offer_id=OFFER, offer_snapshot={})
     assert _booked_items_by_offer([line, other]) == {OFFER: {BOOKING}}
+
+
+def test_a_failing_booked_bundle_lookup_keeps_live_offer_pricing(monkeypatch: Any) -> None:
+    def boom(*_a: Any, **_k: Any) -> list[str]:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(service_bookings, "customer_open_booking_offer_ids", boom)
+    client = Client(
+        feature_flags=[{"flag": "bundles", "enabled": True}],
+        platform_config=[{"key": "bundles_max_discount_pct", "value": 80}],
+        offers=[_offer_row(status="active", ends_at=None)],
+        offer_items=[],
+    )
+    loaded = store.load_offers_for_pricing(client, ["v1"], customer_id=CUSTOMER)
+    assert loaded is not None
+    assert [o.id for o in loaded[0]] == [OFFER]

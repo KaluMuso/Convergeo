@@ -334,7 +334,11 @@ def load_offers_for_pricing(
                 )
                 offers = [o for o in offers if used.get(o.id, 0) < limits.get(o.id, 1 << 30)]
         if customer_id is not None:
-            offers = _with_booked_bundles(client, offers, customer_id=customer_id)
+            try:
+                offers = _with_booked_bundles(client, offers, customer_id=customer_id)
+            except Exception:
+                # Never lose live-offer pricing because the booked-bundle lookup failed.
+                logger.warning("offers.booked_bundles_failed", exc_info=True)
         cap = max_discount_pct(client)
     except Exception:
         logger.warning("offers.load_failed", exc_info=True)

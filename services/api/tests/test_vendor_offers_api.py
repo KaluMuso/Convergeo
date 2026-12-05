@@ -357,7 +357,7 @@ def test_removed_listing_is_refused(api: TestClient) -> None:
     body = bundle_body(
         items=[
             {"role": "anchor", "item_kind": "product", "ref_id": LA1},
-            {"role": "addon", "item_kind": "product", "ref_id": LA2, "qty": 2},
+            {"role": "addon", "item_kind": "product", "ref_id": LA3},
         ]
     )
     res = api.post("/vendor/offers", json=body, headers=H())
@@ -843,6 +843,11 @@ def test_reprice_blocked_but_pause_allowed_while_a_paid_service_booking_is_open(
     paused = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="paused"), headers=H())
     assert paused.status_code == 200, paused.text
     assert paused.json()["status"] == "paused"
+    # Back to draft would drop the booked customer's price (draft is not honoured): refused.
+    _with_open_booking(monkeypatch, True)
+    draft = api.patch(f"/vendor/offers/{offer_id}", json=bundle_body(status="draft"), headers=H())
+    assert draft.status_code == 409
+    assert draft.json()["error"]["code"] == "offers.open_service_bookings"
 
 
 def test_ending_the_window_is_allowed_while_a_paid_service_booking_is_open(
@@ -919,6 +924,8 @@ def test_offer_terms_changed_detects_price_and_items_not_the_window() -> None:
         "bundle_pricing": body.bundle_pricing,
         "addon_percent_off": body.addon_percent_off,
         "bundle_price_ngwee": body.bundle_price_ngwee,
+        "per_customer_limit": body.per_customer_limit,
+        "max_applications_per_order": body.max_applications_per_order,
         "ends_at": None,
         "starts_at": starts.isoformat(),
     }
@@ -928,6 +935,8 @@ def test_offer_terms_changed_detects_price_and_items_not_the_window() -> None:
     assert _offer_terms_changed(
         "o-1", {**base, "addon_percent_off": (body.addon_percent_off or 0) + 5}, items, body
     )
+    assert _offer_terms_changed("o-1", {**base, "per_customer_limit": 3}, items, body)
+    assert _offer_terms_changed("o-1", {**base, "max_applications_per_order": 9}, items, body)
     # Ending / moving the window is allowed with open bookings: not a term.
     assert not _offer_terms_changed(
         "o-1", {**base, "ends_at": "2026-02-01T00:00:00+00:00"}, items, body

@@ -288,7 +288,13 @@ def _offer_terms_changed(
     body: OfferWriteRequest,
 ) -> bool:
     """True when the bundle price or its item set differs (the window is not a term)."""
-    keys = ("bundle_pricing", "addon_percent_off", "bundle_price_ngwee")
+    keys = (
+        "bundle_pricing",
+        "addon_percent_off",
+        "bundle_price_ngwee",
+        "per_customer_limit",
+        "max_applications_per_order",
+    )
     if any(before.get(k) != getattr(body, k) for k in keys):
         return True
     cols = ("role", "item_kind", "listing_id", "service_id", "event_id", "qty")
@@ -337,8 +343,10 @@ def update_offer(
     # Ending (window), pausing and archiving are allowed with open bookings: a booked
     # customer keeps the bundle price (store.load_booked_bundle_rows). Only a change
     # to the price or the item set is refused, it would change what they paid for.
-    guarded = before.get("offer_type") == "bundle" and _offer_terms_changed(
-        offer_id, before, before_items, body
+    # Draft is not honoured (it is an unfinished, hidden offer), so it counts as a change.
+    guarded = before.get("offer_type") == "bundle" and (
+        _offer_terms_changed(offer_id, before, before_items, body)
+        or (body.status == "draft" and before.get("status") != "draft")
     )
     payload = {**_header_payload(body), "updated_by": current_user.id}
     if body.starts_at is None:
