@@ -135,7 +135,7 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
 
       {current?.payout_msisdn ? (
         <p className="text-sm text-text-2" data-testid="payout-saved-number">
-          {t("payouts.hold.savedNumber", { last4: current.payout_msisdn.slice(-4) })}
+          {t("payouts.savedNumber", { last4: current.payout_msisdn.slice(-4) })}
         </p>
       ) : null}
 
