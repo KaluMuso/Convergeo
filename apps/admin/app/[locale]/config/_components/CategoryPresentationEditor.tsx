@@ -16,11 +16,16 @@ import {
   MAX_BANNER_TITLE_CHARS,
   PRESENTATION_LOCALES,
   validateDraft,
+  presentationWritePath,
+  slugPresentationToCategory,
   type CategoryPresentation,
+  type SlugCategoryPresentation,
   type CategoryPresentationDraft,
   type DraftProblem,
   type PresentationLocale,
+  type PresentationUmbrella,
 } from "./category-presentation-api";
+import { CategoryAiAssistPanel } from "./CategoryAiAssistPanel";
 
 type SignUploadResponse = {
   cloud_name: string;
@@ -142,14 +147,18 @@ function CategoryMediaPicker({ kind, label, hint, value, onChange }: MediaPicker
 
 type EditorProps = {
   category: CategoryNode;
+  parentName: string | null;
   presentation: CategoryPresentation | undefined;
+  presentationUmbrella?: PresentationUmbrella;
   onSaved: (presentation: CategoryPresentation | null) => void;
   onClose: () => void;
 };
 
 export function CategoryPresentationEditor({
   category,
+  parentName,
   presentation,
+  presentationUmbrella = "product",
   onSaved,
   onClose,
 }: EditorProps) {
@@ -194,10 +203,15 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await configApi.request<CategoryPresentation>(
-        `/admin/config/categories/${category.id}/presentation`,
-        { method: "PUT", body: JSON.stringify(draftToPayload(draft)) },
-      );
+      const path = presentationWritePath(presentationUmbrella, category.id);
+      const raw = await configApi.request<CategoryPresentation | SlugCategoryPresentation>(path, {
+        method: "PUT",
+        body: JSON.stringify(draftToPayload(draft)),
+      });
+      const saved =
+        presentationUmbrella === "product"
+          ? (raw as CategoryPresentation)
+          : slugPresentationToCategory(raw as SlugCategoryPresentation);
       onSaved(saved);
     } catch {
       setSaveError(t("saveFailed"));
@@ -214,7 +228,7 @@ export function CategoryPresentationEditor({
     setSaving(true);
     setSaveError(null);
     try {
-      await configApi.request(`/admin/config/categories/${category.id}/presentation`, {
+      await configApi.request(presentationWritePath(presentationUmbrella, category.id), {
         method: "DELETE",
       });
       onSaved(null);
@@ -242,6 +256,14 @@ export function CategoryPresentationEditor({
         </h3>
         <p className="text-xs text-muted">{t("panelSubtitle")}</p>
       </div>
+
+      <CategoryAiAssistPanel
+        category={category}
+        parentName={parentName}
+        draft={draft}
+        onDraftChange={setDraft}
+        locale={locale}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <CategoryMediaPicker

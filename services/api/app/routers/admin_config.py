@@ -634,6 +634,7 @@ def _load_categories(service_client: Any) -> list[dict[str, Any]]:
     response = (
         _table(service_client, "categories")
         .select("id,parent_id,name,slug,path,commission_key,prohibited,position")
+        .eq("umbrella", "product")
         .order("position")
         .execute()
     )

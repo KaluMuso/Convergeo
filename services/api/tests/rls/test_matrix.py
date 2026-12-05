@@ -2975,6 +2975,10 @@ EXPECTATIONS: TableExpectations = {
     "catalog_moderation_holds": client_invisible(),
     # Admin category icon / banner / copy (20261128190000): service-role only.
     "category_presentations": client_invisible(),
+    # Service/event slug presentations (20261129180000): service-role only.
+    "taxonomy_slug_presentations": client_invisible(),
+    "admin_ai_cost_log": client_invisible(),
+    "admin_ai_spend_monthly": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
