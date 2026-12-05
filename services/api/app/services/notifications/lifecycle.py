@@ -144,7 +144,7 @@ def _destination_label(vendor: dict[str, Any]) -> str:
     digits = "".join(ch for ch in msisdn if ch.isdigit())
     if len(digits) >= 4:
         return f"{rail + ' ' if rail else ''}number ending {digits[-4:]}"
-    return "mobile money number"
+    return "Mobile Money number"
 
 
 def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = None) -> None:

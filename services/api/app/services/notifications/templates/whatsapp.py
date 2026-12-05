@@ -337,7 +337,7 @@ def _map_dispute_resolved(payload: Mapping[str, Any]) -> tuple[str, ...]:
 def _map_payout_sent(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         format_k(_require_int(payload, "amount_ngwee")),
-        _optional_str(payload, "destination_label", fallback="mobile money number"),
+        _optional_str(payload, "destination_label", fallback="Mobile Money number"),
     )
 
 

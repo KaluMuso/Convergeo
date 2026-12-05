@@ -15,6 +15,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
+from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,9 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body": (
                 "<p>Your order is ready for pickup.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
-                "<p>{pickup_details}</p>"
+                "<p>For your safety we never put the pickup PIN in an email. Sign in to "
+                "Vergeo5, open My orders and tap this order to see your PIN and QR code. "
+                "Show it to the seller when you collect.</p>"
             ),
         },
     },
@@ -381,6 +384,22 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
+_STREAM_BY_NAME: dict[str, EmailStream] = {
+    "orders": ORDERS_STREAM,
+    "payments": PAYMENTS_STREAM,
+    "vendors": VENDORS_STREAM,
+}
+for _name, (_stream, _subject, _body) in CATALOG.items():
+    EMAIL_TEMPLATES[_name] = {
+        "en": {
+            "subject_key": f"notifications.email.{_name}.subject",
+            "subject": _subject,
+            "body_key": f"notifications.email.{_name}.body",
+            "body": _body,
+        },
+    }
+
+
 # Which stream each template belongs to. Every template must be listed (a test
 # enforces it), so a new template cannot silently go out under the wrong sender.
 TEMPLATE_STREAMS: dict[str, EmailStream] = {
@@ -415,13 +434,27 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
     "dispute_resolved": ORDERS_STREAM,
     # Weekly seller digest (WhatsApp-first; email when WhatsApp is not configured).
     "vendor_weekly_digest": VENDORS_STREAM,
+    **{name: _STREAM_BY_NAME[entry[0]] for name, entry in CATALOG.items()},
 }
 
 
 def email_stream_for(template: str | None) -> EmailStream:
-    """Stream for a template; unknown templates render as payment_receipt, so match that."""
-    name = template if template in EMAIL_TEMPLATES else "payment_receipt"
-    return TEMPLATE_STREAMS.get(name, ORDERS_STREAM)
+    """Stream for a template (an unknown template never gets sent; see ``send``)."""
+    return TEMPLATE_STREAMS.get(template or "", ORDERS_STREAM)
+
+
+class UnknownEmailTemplateError(ValueError):
+    """Raised instead of silently rendering some other template (never a fake receipt)."""
+
+
+_ORDER_STATUS_LABELS = {
+    "confirmed": "confirmed by the seller",
+    "cancelled": "declined by the seller",
+    "processing": "being packed",
+    "shipped": "on its way",
+    "ready": "ready for pickup",
+    "delivered": "delivered",
+}
 
 
 def _format_amount(payload: dict[str, Any]) -> str:
@@ -451,8 +484,10 @@ def render_email_html(
 
     The subject carries the stream prefix, e.g. ``[Vergeo5 Order] Your Vergeo5 order ...``.
     """
-    template_name = template or "payment_receipt"
-    locale_templates = EMAIL_TEMPLATES.get(template_name, EMAIL_TEMPLATES["payment_receipt"])
+    if not template or template not in EMAIL_TEMPLATES:
+        raise UnknownEmailTemplateError(f"no email template for {template!r}")
+    template_name = template
+    locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]
 
     # order_reference is what the lifecycle payloads actually carry (order_id/entity_id
@@ -490,7 +525,7 @@ def render_email_html(
             str(payload.get("resolution_summary") or "Open the app to see the outcome.")
         ),
         "destination_label": html.escape(
-            str(payload.get("destination_label") or "mobile money number")
+            str(payload.get("destination_label") or "Mobile Money number")
         ),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
@@ -501,6 +536,27 @@ def render_email_html(
             html.escape(line) for line in str(payload.get("dispatch_message") or "").splitlines()
         ),
     }
+    order_ref = vars_map["order_id"]
+    if len(order_ref) == 36 and order_ref.count("-") == 4:
+        vars_map["order_id"] = order_ref[:8].upper()  # a bare UUID is unreadable in a subject
+    msisdn_digits = "".join(ch for ch in str(payload.get("payout_msisdn") or "") if ch.isdigit())
+    vars_map.update(
+        {
+            "status_label": html.escape(
+                _ORDER_STATUS_LABELS.get(str(payload.get("to_status") or ""), "updated")
+            ),
+            "venue": html.escape(str(payload.get("venue") or "see the Vergeo5 app")),
+            "event_date": html.escape(str(payload.get("event_date") or "to be confirmed")),
+            "note": html.escape(str(payload.get("note") or "")),
+            "stock_qty": html.escape(
+                str(payload.get("stock_qty") if "stock_qty" in payload else 0)
+            ),
+            "payout_last4": html.escape(msisdn_digits[-4:] or "----"),
+            "hold_until": html.escape(str(payload.get("payout_hold_until") or "")[:10] or "soon"),
+        }
+    )
+    if template_name == "low_stock_alert":
+        vars_map["product_title"] = html.escape(str(payload.get("title") or "your listing"))
     next_payout = payload.get("next_payout_ngwee")
     vars_map.update(
         {
@@ -619,12 +675,12 @@ class ResendEmailAdapter:
                 message="missing email recipient",
             )
 
-        if message.template and message.template not in EMAIL_TEMPLATES:
+        if not message.template or message.template not in EMAIL_TEMPLATES:
             # Never render an unknown template as a payment receipt to a real person.
             return SendResult(
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
-                message=f"no email template for {message.template}",
+                message=f"no email template for {message.template!r}",
             )
 
         locale = str(message.payload.get("locale") or "en")
@@ -652,7 +708,7 @@ class ResendEmailAdapter:
                     "tags": [
                         {
                             "name": "template",
-                            "value": _resend_tag_value(message.template or "payment_receipt"),
+                            "value": _resend_tag_value(message.template),
                         },
                         {"name": "subject_key", "value": _resend_tag_value(subject_key)},
                         {"name": "body_key", "value": _resend_tag_value(body_key)},

@@ -308,9 +308,9 @@ def fetch_low_stock(client: Any) -> list[dict[str, Any]]:
             continue
         owner_id = str(vendor.get("owner_user_id", ""))
         profile = profiles.get(owner_id, {})
+        # Phone is optional: email + in-app reach vendors while SMS/WhatsApp are off.
         phone = profile.get("phone")
-        if not isinstance(phone, str) or not phone.strip():
-            continue
+        phone = phone.strip() if isinstance(phone, str) else ""
         stock_qty = listing.get("stock_qty")
         items.append(
             {
@@ -321,7 +321,7 @@ def fetch_low_stock(client: Any) -> list[dict[str, Any]]:
                 "stock_qty": int(stock_qty) if stock_qty is not None else 0,
                 "threshold": threshold,
                 "recipient_id": owner_id,
-                "phone_e164": phone.strip(),
+                "phone_e164": phone,
                 "locale": str(profile.get("locale", "en")),
             }
         )
