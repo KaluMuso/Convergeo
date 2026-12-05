@@ -69,7 +69,8 @@ SCENARIOS: dict[str, tuple[Expect, ...]] = {
             {"commission_capture": 1, "release_to_vendor": 1},
             "zero",
         ),
-        Expect("payout", "completed", {"payout_executed": 1}, "zero"),
+        # Payouts are per vendor (not per order): assert the vendor's latest payout.
+        Expect("payout", "completed", {}, "zero"),
     ),
     "cancel": (
         Expect("paid", "placed", {"escrow_hold": 1, "release_to_vendor": 0}, "full"),
@@ -155,6 +156,89 @@ def evaluate_scenario(name: str, observations: list[dict[str, Any]]) -> drill.St
 # ---------------------------------------------------------------------------
 # Live collection (staging/sandbox only)
 # ---------------------------------------------------------------------------
+def sign_in_with_test_otp(supabase_url: str, anon_key: str, phone: str, code: str) -> str:
+    """Public phone-OTP verify for a synthetic staging account (hosted test-OTP map).
+
+    Same call a real client makes: anon key only, no service role, nothing minted by
+    us. Returns the access token; callers must never print it.
+    """
+    import httpx
+
+    resp = httpx.post(
+        f"{supabase_url.rstrip('/')}/auth/v1/verify",
+        headers={"apikey": anon_key, "Content-Type": "application/json"},
+        json={"type": "sms", "phone": phone, "token": code},
+        timeout=30.0,
+    )
+    resp.raise_for_status()
+    token = resp.json().get("access_token")
+    if not isinstance(token, str) or not token:
+        raise RuntimeError("sign-in returned no access token")
+    return token
+
+
+def pick_fresh_paid_pickup_order(orders_response: dict[str, Any]) -> dict[str, Any] | None:
+    """Newest paid, prepaid, still-`placed` pickup order from GET /account/orders."""
+    groups = orders_response.get("groups") or []
+    candidates = [
+        (str(g.get("created_at", "")), order)
+        for g in groups
+        for order in g.get("orders") or []
+        if order.get("status") == "placed"
+        and order.get("paid") is True
+        and order.get("payment_mode") == "prepaid"
+        and order.get("fulfilment") == "pickup"
+    ]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda c: c[0])[1]
+
+
+def provision(cfg: JourneyConfig) -> list[str]:
+    """Fill tokens and the order id from synthetic staging accounts when not supplied."""
+    base = cfg.base
+    notes: list[str] = []
+    url = (os.environ.get("DRILL_SUPABASE_URL") or os.environ.get("SUPABASE_URL", "")).strip()
+    anon = (
+        os.environ.get("DRILL_SUPABASE_ANON_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
+    ).strip()
+    for role in ("BUYER", "VENDOR"):
+        have = base.buyer_token if role == "BUYER" else cfg.vendor_token
+        if have:
+            continue
+        phone = os.environ.get(f"DRILL_{role}_PHONE", "").strip()
+        code = os.environ.get(f"DRILL_{role}_OTP", "").strip()
+        if not (url and anon and phone and code):
+            notes.append(
+                f"{role.lower()} sign-in not configured "
+                f"(DRILL_SUPABASE_URL/ANON_KEY, DRILL_{role}_PHONE, DRILL_{role}_OTP)"
+            )
+            continue
+        token = sign_in_with_test_otp(url, anon, phone, code)
+        if role == "BUYER":
+            base.buyer_token = token
+        else:
+            cfg.vendor_token = token
+    if not cfg.order_id and base.buyer_token:
+        api = drill.ApiDrillClient(base)
+        try:
+            resp = api.http.get(
+                "/account/orders", headers={"Authorization": f"Bearer {base.buyer_token}"}
+            )
+            resp.raise_for_status()
+            order = pick_fresh_paid_pickup_order(resp.json())
+        finally:
+            api.close()
+        if order is None:
+            notes.append(
+                "no fresh paid pickup order for the synthetic buyer (run the pay leg first)"
+            )
+        else:
+            cfg.order_id = str(order["id"])
+            base.order_id = cfg.order_id
+    return notes
+
+
 @dataclass
 class JourneyConfig:
     base: drill.DrillConfig
@@ -274,16 +358,12 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
         api.release_tick()
         out.append(_observe("release", cfg, japi, ledger))
         api.payouts_tick()
-        payout_id = cfg.base.vendor_payout_id
-        out.append(
-            _observe(
-                "payout",
-                cfg,
-                japi,
-                ledger,
-                payout_status=ledger.payout_status(payout_id) if payout_id else None,
-            )
+        vendor_id = str(japi.order_detail().get("vendor_id", "")).replace("'", "")
+        latest = ledger.db.scalar(
+            "SELECT status FROM public.payouts "
+            f"WHERE vendor_id = '{vendor_id}'::uuid ORDER BY created_at DESC LIMIT 1;"
         )
+        out.append(_observe("payout", cfg, japi, ledger, payout_status=latest))
         return out
     finally:
         api.close()
@@ -308,7 +388,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         )
         for name in scenarios:
             cfg = JourneyConfig.from_env(base, name)
-            found = cfg.blockers()
+            found = provision(cfg) + cfg.blockers()
             if found:
                 blockers.extend(f"{name}: {b}" for b in found)
                 continue

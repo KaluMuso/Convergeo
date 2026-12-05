@@ -254,9 +254,16 @@ DRILL_VENDOR_TOKEN=… DRILL_BUYER_TOKEN=… DRILL_ORDER_ID=… \
   uv run python scripts/drills/money_journey.py --mode live --scenario happy
 ```
 
-Extra live inputs on top of section 2: `DRILL_VENDOR_TOKEN` (vendor JWT), `DRILL_ORDER_ID`
-(a freshly paid pickup order; run the collection leg first), `DRILL_ORDER_ITEM_ID`
-(return scenario) and `DRILL_VENDOR_PAYOUT_ID` (happy path payout status). The pickup PIN is
-read from the customer order detail and used once; it is never logged or written to the report.
+Live inputs: nothing long-lived. The journey signs in the synthetic buyer and vendor itself
+through the public Supabase phone-OTP verify call (anon key + the hosted test-OTP map, never the
+service role): `DRILL_SUPABASE_URL` + `DRILL_SUPABASE_ANON_KEY` (or `SUPABASE_URL` /
+`SUPABASE_ANON_KEY`), `DRILL_BUYER_PHONE` / `DRILL_BUYER_OTP`, `DRILL_VENDOR_PHONE` /
+`DRILL_VENDOR_OTP` (these map to the existing `E2E_CUSTOMER_TEST_OTP` / `E2E_VENDOR_TEST_OTP`
+staging secrets and the committed synthetic persona phones). It then picks the buyer's newest
+paid, prepaid, still-`placed` pickup order from `GET /account/orders`, so run the sandbox pay leg
+first. Static `DRILL_BUYER_TOKEN` / `DRILL_VENDOR_TOKEN` / `DRILL_ORDER_ID` still override.
+`DRILL_ORDER_ITEM_ID` is needed for the return scenario. The payout step asserts the vendor's
+latest payout is `paid`. The pickup PIN is read from the customer order detail and used once;
+it is never logged or written to the report.
 Exit codes: 0 PASS, 1 FAIL, 2 BLOCKED_EXTERNAL (missing config or non-sandbox guard).
 Refund-as-payout evidence stays in the drill's release/refund leg.

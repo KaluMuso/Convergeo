@@ -121,3 +121,68 @@ def test_live_mode_without_config_is_blocked_not_pass(
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["verdict"] == "BLOCKED_EXTERNAL"
     assert any("LENCO_ENV" in b for b in data["blockers"])
+
+
+def _orders(*orders: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "groups": [
+            {"checkout_group_id": "g", "created_at": o.pop("_at"), "orders": [o]} for o in orders
+        ]
+    }
+
+
+def _order(oid: str, at: str, **over: Any) -> dict[str, Any]:
+    base = {
+        "_at": at,
+        "id": oid,
+        "status": "placed",
+        "paid": True,
+        "payment_mode": "prepaid",
+        "fulfilment": "pickup",
+    }
+    base.update(over)
+    return base
+
+
+def test_picks_newest_paid_prepaid_placed_pickup_order(journey: Any) -> None:
+    resp = _orders(
+        _order("old", "2026-12-01T00:00:00Z"),
+        _order("new", "2026-12-05T00:00:00Z"),
+        _order("unpaid", "2026-12-06T00:00:00Z", paid=False),
+        _order("cod", "2026-12-06T01:00:00Z", payment_mode="cod"),
+        _order("delivery", "2026-12-06T02:00:00Z", fulfilment="delivery"),
+        _order("done", "2026-12-06T03:00:00Z", status="completed"),
+    )
+    assert journey.pick_fresh_paid_pickup_order(resp)["id"] == "new"
+    assert journey.pick_fresh_paid_pickup_order({"groups": []}) is None
+
+
+def test_sign_in_uses_anon_key_and_public_verify_only(
+    journey: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    seen: dict[str, Any] = {}
+
+    def fake_post(url: str, **kw: Any) -> httpx.Response:
+        seen.update(url=url, **kw)
+        return httpx.Response(200, json={"access_token": "tok"}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    token = journey.sign_in_with_test_otp("https://x.supabase.co/", "anon", "+260000", "123456")
+    assert token == "tok"
+    assert seen["url"] == "https://x.supabase.co/auth/v1/verify"
+    assert seen["headers"]["apikey"] == "anon"
+    assert "Authorization" not in seen["headers"]  # never the service role
+
+
+def test_sign_in_without_token_raises(journey: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda url, **kw: httpx.Response(200, json={}, request=httpx.Request("POST", url)),
+    )
+    with pytest.raises(RuntimeError):
+        journey.sign_in_with_test_otp("https://x.supabase.co", "anon", "+260000", "123456")
