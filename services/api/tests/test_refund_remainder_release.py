@@ -15,6 +15,7 @@ from app.services.escrow.order_money_gate import (
 from app.services.escrow.release import _OrderContext, evaluate_and_release
 from app.services.escrow.release_accounting import (
     OrderReleaseLedgerSummary,
+    ReleaseAccountingError,
     order_is_refund_blocked,
     scale_commission_snapshot_for_gross,
 )
@@ -208,6 +209,7 @@ def test_evaluate_and_release_caps_gross_to_remainder() -> None:
             "app.services.escrow.release.remaining_escrow_ngwee",
             return_value=100_000,
         ),
+        patch("app.services.escrow.release.prior_release_captures_ngwee", return_value=(0, 0)),
         patch(
             "app.services.escrow.release.compute_release_amounts",
             side_effect=fake_compute,
@@ -288,6 +290,7 @@ def test_release_after_partial_refund_never_captures_a_refunded_fee(
         patch("app.services.escrow.release.delivery_fee_refunded_ngwee", return_value=refunded_fee),
         patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
         patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=remaining),
+        patch("app.services.escrow.release.prior_release_captures_ngwee", return_value=(0, 0)),
         patch("app.services.escrow.release.compute_release_amounts", side_effect=fake_compute),
         patch("app.services.escrow.release.claim_release_gate"),
         # Logistics phase 1 funding leg is covered by its own real-DB test.
@@ -301,3 +304,98 @@ def test_release_after_partial_refund_never_captures_a_refunded_fee(
     assert result.outcome == "released"
     assert captured["gross"] == expected_gross
     capture_fee.assert_called_once_with(order_id=ORDER_ID, delivery_fee_ngwee=expected_fee_capture)
+
+
+def test_retry_after_partial_release_captures_uses_original_gross() -> None:
+    """Crash after commission + fee capture: the retry must rebuild the same gross.
+
+    First attempt saw escrow 109_500 (fee 4_500, gross 105_000, commission 8_400).
+    After the crash the ledger remainder is 109_500 - 4_500 - 8_400 = 96_600; the
+    retry must add the prior captures back so gross stays 105_000 (not 92_100).
+    """
+    now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
+    context = _OrderContext(
+        order_id=ORDER_ID,
+        status="delivered",
+        vendor_id=VENDOR_ID,
+        checkout_group_id="c1000000-0000-0000-0000-000000000099",
+        cod=False,
+        commission_snapshot=_snapshot(),
+        gross_ngwee=205_000,
+        has_open_dispute=False,
+        already_released=False,
+        buyer_confirmed=True,
+        delivered_at=now - timedelta(hours=1),
+        shipped_at=now - timedelta(hours=2),
+        has_escrow_evidence=True,
+        delivery_fee_ngwee=4_500,
+    )
+    captured: dict[str, int] = {}
+
+    def fake_compute(
+        *, order_id: str, gross_ngwee: int, commission_snapshot: dict[str, Any]
+    ) -> MagicMock:
+        _ = (order_id, commission_snapshot)
+        captured["gross"] = gross_ngwee
+        result = MagicMock()
+        result.net_ngwee = gross_ngwee - 8_400
+        return result
+
+    with (
+        patch("app.services.escrow.release._load_order_context", return_value=context),
+        patch("app.services.escrow.release.release_blocked_reason", return_value=None),
+        patch("app.services.escrow.release.delivery_fee_already_captured", return_value=True),
+        patch("app.services.escrow.release.delivery_fee_refunded_ngwee", return_value=0),
+        patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
+        patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=96_600),
+        patch(
+            "app.services.escrow.release.prior_release_captures_ngwee",
+            return_value=(8_400, 4_500),
+        ),
+        patch("app.services.escrow.release.compute_release_amounts", side_effect=fake_compute),
+        patch("app.services.escrow.release.claim_release_gate"),
+        patch("app.services.escrow.release.post_order_delivery_funding"),
+        patch("app.services.escrow.release.capture_order_commission"),
+        patch("app.services.escrow.release.capture_order_delivery_fee") as capture_fee,
+        patch("app.services.escrow.release._post_release", return_value="txn-1") as post_release,
+    ):
+        result = evaluate_and_release(MagicMock(), ORDER_ID, now=now)
+
+    assert result.outcome == "released"
+    assert captured["gross"] == 105_000
+    capture_fee.assert_called_once_with(order_id=ORDER_ID, delivery_fee_ngwee=4_500)
+    post_release.assert_called_once_with(order_id=ORDER_ID, vendor_id=VENDOR_ID, net_ngwee=96_600)
+
+
+def test_retry_ledger_lookup_failure_holds_release() -> None:
+    now = datetime(2026, 7, 19, 12, 0, tzinfo=UTC)
+    context = _OrderContext(
+        order_id=ORDER_ID,
+        status="delivered",
+        vendor_id=VENDOR_ID,
+        checkout_group_id="c1000000-0000-0000-0000-000000000099",
+        cod=False,
+        commission_snapshot=_snapshot(),
+        gross_ngwee=205_000,
+        has_open_dispute=False,
+        already_released=False,
+        buyer_confirmed=True,
+        delivered_at=now - timedelta(hours=1),
+        shipped_at=now - timedelta(hours=2),
+        has_escrow_evidence=True,
+    )
+    with (
+        patch("app.services.escrow.release._load_order_context", return_value=context),
+        patch("app.services.escrow.release.release_blocked_reason", return_value=None),
+        patch("app.services.escrow.release.order_has_refund_remainder", return_value=True),
+        patch("app.services.escrow.release.remaining_escrow_ngwee", return_value=100_000),
+        patch(
+            "app.services.escrow.release.prior_release_captures_ngwee",
+            side_effect=ReleaseAccountingError("ledger_lookup_failed"),
+        ),
+        patch("app.services.escrow.release._post_release") as post_release,
+    ):
+        result = evaluate_and_release(MagicMock(), ORDER_ID, now=now)
+
+    assert result.outcome == "held"
+    post_release.assert_not_called()

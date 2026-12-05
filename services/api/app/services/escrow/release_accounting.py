@@ -267,6 +267,18 @@ def remaining_escrow_ngwee(order_id: str) -> int:
     )
 
 
+def prior_release_captures_ngwee(order_id: str) -> tuple[int, int]:
+    """(commission, delivery fee) already captured out of escrow for this order.
+
+    Release posts commission, delivery fee and vendor net as separate ledger
+    transactions. Callers use this on a retry after a crash between them to rebuild
+    the escrow the FIRST attempt saw, so the vendor's gross is not recomputed from
+    an already-reduced remainder. Raises ``ReleaseAccountingError`` on lookup failure.
+    """
+    summary = summarize_order_release_ledger(order_id)
+    return summary.commission_captured_ngwee, summary.delivery_fee_captured_ngwee
+
+
 def delivery_fee_capture_idempotency_key(order_id: str) -> str:
     """One delivery-fee capture per order, shared by prepaid release and COD."""
     return f"delivery-fee-{order_id}"
