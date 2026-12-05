@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { configApi, type CategoryNode } from "./api";
+import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
 import { CategoryPresentationEditor } from "./CategoryPresentationEditor";
 
 import type { CategoryPresentation } from "./category-presentation-api";
@@ -134,17 +135,19 @@ export function CategoryTreeEditor() {
     const rootCandidates = childrenByParent.get(null) ?? [];
 
     return (
-      <li key={node.id} className="space-y-2">
+      <li key={node.id} className="relative space-y-2">
         <div
-          className={`flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between ${
-            depth === 0 ? "bg-surface" : "bg-[color-mix(in_srgb,var(--text)_4%,var(--surface))]"
-          }`}
+          className={categoryTreeRowShellClass(depth)}
+          style={categoryTreeInsetStyle(depth)}
           data-depth={depth}
         >
           <div>
-            <p className={depth === 0 ? "text-sm font-semibold text-text" : "text-sm text-text"}>
-              {node.name}
-            </p>
+            {depth > 0 ? (
+              <p className="text-[10px] font-medium uppercase tracking-wide text-muted">
+                {t("categories.subcategoryLevel", { level: depth + 1 })}
+              </p>
+            ) : null}
+            <p className="text-sm font-medium text-text">{node.name}</p>
             <p className="font-mono text-xs text-muted">{node.path}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -206,9 +209,14 @@ export function CategoryTreeEditor() {
         </div>
 
         {editingLookId === node.id ? (
-          <div>
+          <div style={categoryTreeInsetStyle(depth)}>
             <CategoryPresentationEditor
               category={node}
+              parentName={
+                node.parent_id
+                  ? (rows.find((row) => row.id === node.parent_id)?.name ?? null)
+                  : null
+              }
               presentation={look}
               onSaved={(saved) => handleLookSaved(node.id, saved)}
               onClose={() => setEditingLookId(null)}
@@ -217,7 +225,10 @@ export function CategoryTreeEditor() {
         ) : null}
 
         {moveChildrenId === node.id ? (
-          <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
+          <div
+            className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
+            style={categoryTreeInsetStyle(depth)}
+          >
             <p>{t("categories.moveChildrenPrompt")}</p>
             <button
               type="button"

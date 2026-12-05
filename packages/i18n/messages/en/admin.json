@@ -321,7 +321,17 @@
       "title": "Category tree",
       "prohibitedLabel": "Prohibited",
       "prohibitedHint": "Tick to block this category: vendors cannot list products in it, and any attempt is flagged for review. Unticked means vendors may list here (normal).",
-      "subtitle": "Reorder categories, toggle prohibition, and move subtrees safely.",
+      "subtitle": "Reorder categories, set icons and banners, and control whether each node is visible in the customer app.",
+      "umbrellaTabsLabel": "Catalog taxonomy",
+      "umbrellaTabs": {
+        "product": "Product categories",
+        "service": "Service categories",
+        "event": "Event categories"
+      },
+      "allowedLabel": "Allowed",
+      "allowedHint": "When off, the category is prohibited: hidden from customer browse, menus, and category pages. Existing product listings stay visible.",
+      "taxonomyAllowedHint": "When off, the category is blocked (or left as draft): hidden from pickers and browse. Existing service or event listings stay visible.",
+      "subcategoryLevel": "Subcategory · level {level}",
       "name": "Name",
       "path": "Path",
       "prohibited": "Prohibited",
@@ -368,6 +378,25 @@
           "fr": "French",
           "zh": "Chinese"
         }
+      },
+      "ai": {
+        "panelTitle": "AI assist",
+        "panelHint": "Suggestions are editable. Nothing is saved until you click Save.",
+        "generateIcon": "Generate icon",
+        "generateBanner": "Generate banner",
+        "suggestCopy": "Suggest title and description",
+        "translate": "Translate (fr, zh, draft bem/nya)",
+        "working": "Working…",
+        "actionFailed": "AI request failed. Try again later.",
+        "pickerTitle": "Pick an image",
+        "pickerCancel": "Cancel",
+        "needsNativeReview": "Bemba or Nyanja needs native review before customers see it.",
+        "disabled": "Category AI assist is turned off.",
+        "dailyCap": "Daily AI limit reached for today.",
+        "monthlyCap": "Monthly AI budget reached.",
+        "generateFailed": "Image generation failed.",
+        "suggestFailed": "Could not suggest copy.",
+        "translateFailed": "Could not translate."
       }
     },
     "vendorPlans": {
