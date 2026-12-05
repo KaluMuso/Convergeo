@@ -1615,7 +1615,8 @@
         "body": "Add your mobile money number now so it is ready. We check that the name on it matches your verified name, then wait 24 hours before it can be used. Nothing is sent to it until payouts are switched on.",
         "cta": "Add or change payout number"
       }
-    }
+    },
+    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
   },
   "scan": {
     "meta": {
@@ -3308,8 +3309,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts start soon",
-        "body": "We are not paying out through the app during the pilot. Your sales are still tracked — open Payouts to see how money works for now."
+        "title": "Payouts are paid daily by our team",
+        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
       }
     },
     "jobs": {

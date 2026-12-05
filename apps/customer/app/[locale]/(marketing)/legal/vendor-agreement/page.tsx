@@ -30,7 +30,7 @@ const COMMISSION_ROWS = [
   { categoryKey: "freeEvents", rateKey: "freeEventsRate" },
 ] as const;
 
-const UPDATED_DATE = "7 July 2026";
+const UPDATED_DATE = "1 December 2026";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
