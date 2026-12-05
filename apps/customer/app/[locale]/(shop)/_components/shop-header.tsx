@@ -1,6 +1,7 @@
 "use client";
 
 import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
+import { SkipToContentLink } from "@vergeo/ui/src/skip-to-content-link";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -224,12 +225,7 @@ export function ShopHeader({
       data-scrolled={scrolled ? "true" : "false"}
       className="v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip"
     >
-      <a
-        href={`#${mainId}`}
-        className="absolute left-2 top-2 z-[100] flex min-h-6 min-w-6 -translate-y-[120vh] items-center rounded bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)] focus:translate-y-0 focus:min-h-11 focus:px-4 focus:shadow-focusRing"
-      >
-        {labels.skipToContent}
-      </a>
+      <SkipToContentLink href={`#${mainId}`}>{labels.skipToContent}</SkipToContentLink>
 
       {/* Phones (< md): logo + actions, then a full-width search row. */}
       <nav

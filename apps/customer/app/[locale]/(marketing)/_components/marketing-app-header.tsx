@@ -14,6 +14,7 @@ export type MarketingAppHeaderLabels = {
   sell: string;
   signIn: string;
   account: string;
+  skipToContent: string;
 };
 
 type MarketingAppHeaderProps = {
@@ -37,7 +38,7 @@ export function MarketingAppHeader({ locale, labels }: MarketingAppHeaderProps) 
       logo={
         <Link
           href={`/${locale}`}
-          className="inline-flex items-center transition-opacity duration-fast ease-std hover:opacity-90"
+          className="inline-flex min-h-6 shrink-0 items-center transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing"
           aria-label={labels.appName}
         >
           <BrandLogo appName={labels.appName} />
@@ -45,6 +46,7 @@ export function MarketingAppHeader({ locale, labels }: MarketingAppHeaderProps) 
       }
       navAriaLabel={labels.navAriaLabel}
       skipLinkTargetId="marketing-main"
+      skipLinkLabel={labels.skipToContent}
       navLinks={navLinks}
       signInSlot={
         <MarketingSignInSlot

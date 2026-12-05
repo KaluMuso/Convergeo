@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
+import { SkipToContentLink } from "./skip-to-content-link";
+
 export type TopNavLinkProps = {
   href: string;
   children: ReactNode;
@@ -120,12 +122,7 @@ export function TopNav({
       }}
     >
       {skipLinkLabel ? (
-        <a
-          href={`#${skipLinkTargetId}`}
-          className="sr-only rounded bg-primary text-sm font-medium text-surface focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4 focus:shadow-focusRing"
-        >
-          {skipLinkLabel}
-        </a>
+        <SkipToContentLink href={`#${skipLinkTargetId}`}>{skipLinkLabel}</SkipToContentLink>
       ) : null}
       <nav
         aria-label={navAriaLabel}
