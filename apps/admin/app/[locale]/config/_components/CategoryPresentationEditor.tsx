@@ -8,7 +8,6 @@ import { downscaleImageFile, uploadSignedImage } from "../../../../lib/admin-ima
 import { adminPrimaryButtonSmClass } from "../../_components/admin-primary-button";
 
 import { configApi, type CategoryNode } from "./api";
-import { CategoryAiAssistPanel } from "./CategoryAiAssistPanel";
 import {
   charCount,
   draftFromPresentation,
@@ -26,6 +25,7 @@ import {
   type PresentationLocale,
   type PresentationUmbrella,
 } from "./category-presentation-api";
+import { CategoryAiAssistPanel } from "./CategoryAiAssistPanel";
 
 type SignUploadResponse = {
   cloud_name: string;

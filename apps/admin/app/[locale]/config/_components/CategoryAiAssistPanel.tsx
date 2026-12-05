@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { adminPrimaryButtonSmClass } from "../../_components/admin-primary-button";
 
-import type { CategoryNode } from "./api";
 import {
   adoptImage,
   fetchAiStatus,
@@ -15,6 +14,8 @@ import {
   translateCopy,
   type ImageOption,
 } from "./category-ai-api";
+
+import type { CategoryNode } from "./api";
 import type { CategoryPresentationDraft, PresentationLocale } from "./category-presentation-api";
 
 type Props = {
