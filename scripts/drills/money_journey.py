@@ -392,18 +392,27 @@ class JourneyApi:
 
     def vendor_post(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         resp = self.api.http.post(path, headers=self._vendor(), json=body or {})
-        resp.raise_for_status()
+        _raise_with_body(resp)
         return cast(dict[str, Any], resp.json())
 
     def buyer_post(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         resp = self.api.http.post(path, headers=self._buyer(), json=body or {})
-        resp.raise_for_status()
+        _raise_with_body(resp)
         return cast(dict[str, Any], resp.json())
 
     def order_detail(self) -> dict[str, Any]:
         resp = self.api.http.get(f"/account/orders/{self.cfg.order_id}", headers=self._buyer())
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
+
+
+def _raise_with_body(resp: Any) -> None:
+    """raise_for_status, but keep the API's error body (code/message only, no secrets)."""
+    if resp.status_code >= 400:
+        raise RuntimeError(
+            f"{resp.request.method} {resp.request.url.path} -> "
+            f"{resp.status_code}: {resp.text[:300]}"
+        )
 
 
 def _observe(
@@ -541,8 +550,18 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
         japi.buyer_post(f"/orders/{oid}/confirm-received")
         out.append(_observe("confirm_received", cfg, japi, ledger))
         if flow == "return":
+            # The API requires >=1 evidence path under orders/<customer>/<order>/ (it checks the
+            # prefix, not that a file exists), so an empty list is always a 400.
+            customer_id = _uuid_literal(
+                ledger.db.scalar(
+                    f"SELECT customer_id::text FROM public.orders WHERE id = '{_uuid_literal(oid)}'::uuid;"
+                )
+                or ""
+            )
+            evidence = [f"orders/{customer_id}/{_uuid_literal(oid)}/drill-return-evidence.jpg"]
             sub = japi.buyer_post(
-                "/returns", {"order_item_id": cfg.order_item_id, "lane": 1, "evidence_paths": []}
+                "/returns",
+                {"order_item_id": cfg.order_item_id, "lane": 1, "evidence_paths": evidence},
             )
             out.append(_observe("return_submitted", cfg, japi, ledger))
             resp = japi.vendor_post(f"/returns/{sub['id']}/respond", {"action": "accept"})
