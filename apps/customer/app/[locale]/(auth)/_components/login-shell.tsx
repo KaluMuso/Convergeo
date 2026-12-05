@@ -240,7 +240,7 @@ export function AuthLoginShell({
           {labels.signupPrompt}{" "}
           <Link
             href={`/${locale}${signupPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline"
           >
             {labels.signupLink}
           </Link>
@@ -361,7 +361,7 @@ export function AuthSignupShell({
         {labels.loginPrompt}{" "}
         <Link
           href={`/${locale}${loginPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-          className="font-medium text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-2 hover:underline"
         >
           {labels.loginLink}
         </Link>

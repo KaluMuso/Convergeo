@@ -59,7 +59,7 @@ export default async function PrivacyPage({ params }: PageProps) {
         ? t.rich(`privacy.sections.${id}.body`, {
             link: (chunks: ReactNode) => (
               <Link
-                className="font-medium text-primary underline underline-offset-2"
+                className="inline-flex min-h-6 items-center font-medium text-primary underline underline-offset-2"
                 href={`/${locale}/account/privacy`}
               >
                 {chunks}

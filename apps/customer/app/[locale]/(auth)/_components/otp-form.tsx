@@ -68,7 +68,7 @@ export function OtpForm({
    * call in the same tick, so acquiring it before the first `await` closes the
    * window. This is the same guarantee OtpField already gives its own
    * `onComplete` via `completedRef` — the form just never applied it here.
-  */
+   */
   const verifyingRef = useRef(false);
   // Supabase OTPs are single-use. Once accepted, a later cart reconciliation
   // failure may be retried, but the spent code must never be submitted again.
@@ -207,7 +207,7 @@ export function OtpForm({
 
       <Link
         href={`/${locale}${loginPath}`}
-        className="text-center font-body text-sm text-primary underline-offset-2 hover:underline"
+        className="inline-flex min-h-6 w-full items-center justify-center font-body text-sm text-primary underline-offset-2 hover:underline"
       >
         {labels.changePhone}
       </Link>
