@@ -152,6 +152,46 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [780, 760]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "needs-attention",
+              "leftValue": "={{ $json.needs_attention }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "reconciliation-needs-attention",
+      "name": "Report Needs Attention?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [780, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src = items[0].json || {};\nconst reasons = Array.isArray(src.attention_reasons) ? src.attention_reasons : [];\nconst message = [\n  'Vergeo5 reconciliation needs attention',\n  `report date: ${String(src.report_date || 'n/a').slice(0, 10)}`,\n  `reasons: ${reasons.map((r) => String(r).slice(0, 60)).slice(0, 10).join(', ') || 'n/a'}`,\n  `at: ${new Date().toISOString()}`,\n].join('\\n');\nreturn [{ json: { message } }];"
+      },
+      "id": "reconciliation-attention-message",
+      "name": "Build Attention Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 440]
     }
   ],
   "connections": {
@@ -189,6 +229,40 @@
       ]
     },
     "Sanitize Error Payload": {
+      "main": [
+        [
+          {
+            "node": "Page Founder On Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Daily Reconciliation": {
+      "main": [
+        [
+          {
+            "node": "Report Needs Attention?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Needs Attention?": {
+      "main": [
+        [
+          {
+            "node": "Build Attention Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Attention Message": {
       "main": [
         [
           {
