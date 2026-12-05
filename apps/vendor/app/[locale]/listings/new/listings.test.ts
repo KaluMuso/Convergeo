@@ -124,7 +124,7 @@ describe("listing create KYC capability gate", () => {
 
   it("exposes KYC gate copy for honest status", () => {
     expect(vendorMessages.listings.kycGate.title).toBeTruthy();
-    expect(vendorMessages.listings.kycGate.wholesaleLocked).toContain("T2");
+    expect(vendorMessages.listings.kycGate.wholesaleLocked).toContain("business papers");
   });
 });
 

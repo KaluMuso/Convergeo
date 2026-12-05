@@ -16,6 +16,48 @@ class CloudinaryUrlError(ValueError):
     """Raised when CLOUDINARY_URL cannot be parsed."""
 
 
+class CloudinaryPrefixError(ValueError):
+    """Raised when an asset outside the configured folder prefix is touched."""
+
+
+def normalize_folder_prefix(prefix: str | None) -> str:
+    """Return the prefix without surrounding slashes/spaces ("" when unset)."""
+    return (prefix or "").strip().strip("/")
+
+
+def prefixed_folder(folder: str, prefix: str | None) -> str:
+    """Put ``folder`` under ``prefix`` (e.g. ``staging/listings/<id>``).
+
+    Staging shares the production Cloudinary cloud, so staging must only ever
+    sign uploads into its own ``staging/`` prefix. An unset prefix (production,
+    dev) leaves the folder unchanged. Idempotent: an already-prefixed folder is
+    not prefixed twice.
+    """
+    clean = normalize_folder_prefix(prefix)
+    if not clean:
+        return folder
+    if folder == clean or folder.startswith(f"{clean}/"):
+        return folder
+    return f"{clean}/{folder.lstrip('/')}"
+
+
+def assert_within_prefix(public_id: str, prefix: str | None) -> str:
+    """Refuse a public_id outside the prefix (guard for any delete/overwrite/rename).
+
+    No Cloudinary admin call exists in the API today; any future one must run
+    its target public_id through this first. With no prefix configured every
+    public_id is allowed.
+    """
+    clean = normalize_folder_prefix(prefix)
+    if not clean:
+        return public_id
+    if ".." in public_id.split("/") or not public_id.startswith(f"{clean}/"):
+        raise CloudinaryPrefixError(
+            f"public_id {public_id!r} is outside the configured Cloudinary prefix"
+        )
+    return public_id
+
+
 def parse_cloudinary_url(url: str) -> tuple[str, str, str]:
     """Parse cloudinary://<api_key>:<api_secret>@<cloud_name> into credentials."""
     match = CLOUDINARY_URL_PATTERN.match(url.strip())
@@ -50,8 +92,10 @@ def build_signed_params(
     api_secret: str,
     allowed_formats: str = DEFAULT_ALLOWED_FORMATS,
     max_bytes: int,
+    folder_prefix: str | None = None,
 ) -> dict[str, str | int]:
     """Build signed Cloudinary upload parameters without exposing api_secret."""
+    folder = prefixed_folder(folder, folder_prefix)
     # Cloudinary does not include ``max_file_size`` in its upload signature
     # (it is not an Upload API parameter), so signing it makes every upload fail
     # with 401 "Invalid Signature". It is still returned for the client-side
@@ -117,6 +161,7 @@ def build_signed_clip_params(
     allowed_formats: str = CLIP_ALLOWED_FORMATS,
     max_bytes: int = MAX_CLIP_BYTES,
     max_duration_s: int = MAX_CLIP_DURATION_S,
+    folder_prefix: str | None = None,
 ) -> dict[str, str | int]:
     """Build signed Cloudinary params for a vendor clip upload.
 
@@ -128,6 +173,7 @@ def build_signed_clip_params(
 
     ``api_secret`` is used to compute the signature and never returned.
     """
+    folder = prefixed_folder(folder, folder_prefix)
     params_to_sign: dict[str, Any] = {
         "allowed_formats": allowed_formats,
         "eager": eager,

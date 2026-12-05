@@ -4,6 +4,7 @@ import logging
 import re
 from typing import Annotated, Any, Literal, Protocol
 
+from app.core.local_ttl import get_local, set_local
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.cart.store import fetch_listing
@@ -36,6 +37,8 @@ from pydantic import BaseModel, Field
 
 #: Same budget as the PLP: price/stock may lag by at most ~30s (+60s while revalidating).
 PUBLIC_PRODUCT_CACHE_CONTROL = "public, s-maxage=30, stale-while-revalidate=60"
+#: Process-local memo of the anonymous product read models. Checkout and cart never read it.
+PUBLIC_PRODUCT_LOCAL_TTL_SECONDS = 30.0
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -1017,9 +1020,15 @@ def get_product(
     response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ProductDetailResponse | RedirectResponse:
+    cache_key = f"pdp:detail:{slug}"
+    cached = get_local(cache_key)
+    if isinstance(cached, ProductDetailResponse):
+        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+        return cached
     result = build_product_detail(supabase.client, slug)
     if isinstance(result, RedirectResponse):
         return result
+    set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
     # Anonymous, identical for every shopper (no per-user fields): safe to share briefly.
     response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
     return result
@@ -1031,7 +1040,13 @@ def get_related_products(
     response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> RelatedProductsResponse:
+    cache_key = f"pdp:related:{slug}"
+    cached = get_local(cache_key)
+    if isinstance(cached, RelatedProductsResponse):
+        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+        return cached
     result = build_related_products(supabase.client, slug)
+    set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
     response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
     return result
 

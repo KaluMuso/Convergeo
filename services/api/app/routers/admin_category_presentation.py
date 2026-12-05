@@ -356,6 +356,7 @@ async def sign_category_media_upload(
         api_secret=api_secret,
         allowed_formats=DEFAULT_ALLOWED_FORMATS,
         max_bytes=max_bytes,
+        folder_prefix=settings.cloudinary_folder_prefix,
     )
     recorder.record(
         action="config.category_media.sign",

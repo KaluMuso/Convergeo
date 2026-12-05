@@ -82,7 +82,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
       <main
         id="shop-main"
         tabIndex={-1}
-        className="shop-main mx-auto w-full max-w-[1400px] flex-1 px-3 pb-20 pt-2 focus-visible:outline-none md:px-5 md:pt-3 lg:px-6 lg:pb-12 lg:pt-4"
+        className="shop-main mx-auto min-h-svh w-full max-w-[1400px] flex-1 px-3 pb-20 pt-2 focus-visible:outline-none md:px-5 md:pt-3 lg:px-6 lg:pb-12 lg:pt-4"
       >
         {children}
       </main>

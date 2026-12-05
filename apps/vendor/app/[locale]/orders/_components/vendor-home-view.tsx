@@ -77,14 +77,18 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     setLoading(true);
     setErrorKey(null);
     try {
-      const [data, kyc, summary] = await Promise.all([
-        queueClient.getDashboard(),
-        kycClient.getApplication().catch(() => null),
-        analyticsClient.getSummary().catch(() => null),
-      ]);
+      // KYC and analytics only decorate the page: fetch them in parallel but never
+      // hold the dashboard back while they resolve.
+      void kycClient
+        .getApplication()
+        .catch(() => null)
+        .then(setKycApp);
+      void analyticsClient
+        .getSummary()
+        .catch(() => null)
+        .then(setAnalyticsSummary);
+      const data = await queueClient.getDashboard();
       setDashboard(data);
-      setKycApp(kyc);
-      setAnalyticsSummary(summary);
       setError(null);
       setOffline(false);
       writeQueueCache({
