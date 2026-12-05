@@ -78,7 +78,7 @@
       },
       "dataCollected": {
         "heading": "Données que nous collectons",
-        "body": "Nous collectons les informations de compte (téléphone, e-mail, nom), les références de commande et de paiement, les adresses de livraison (point de repère + GPS le cas échéant), les données d'appareil et d'utilisation, les communications (WhatsApp, SMS, e-mail), et les documents KYC des vendeurs. Les données de carte bancaire sont traitées par le widget hébergé de Lenco — nous ne stockons pas les numéros de carte complets."
+        "body": "Nous collectons les informations de compte (téléphone, e-mail, nom), les références de commande et de paiement, les adresses de livraison (point de repère + GPS le cas échéant), les données d'appareil et d'utilisation, les communications (e-mails et messages dans l'application), et les documents KYC des vendeurs. Les données de carte bancaire sont traitées par le widget hébergé de Lenco — nous ne stockons pas les numéros de carte complets."
       },
       "legalBasis": {
         "heading": "Base légale et consentement",
@@ -90,7 +90,7 @@
       },
       "sharing": {
         "heading": "Partage",
-        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (WhatsApp Cloud API, Africa's Talking, Resend), les prestataires d'infrastructure qui hébergent et sécurisent la plateforme (Hetzner pour nos serveurs, Supabase pour notre base de données, Vercel pour les applications web, Cloudflare pour le DNS et la sécurité), et les autorités lorsque la loi l'exige. Tous les sous-traitants sont liés par contrat."
+        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (Resend, pour les e-mails), les prestataires d'infrastructure qui hébergent et sécurisent la plateforme (Hetzner pour nos serveurs, Supabase pour notre base de données, Vercel pour les applications web, Cloudflare pour le DNS et la sécurité), et les autorités lorsque la loi l'exige. Tous les sous-traitants sont liés par contrat."
       },
       "retention": {
         "heading": "Conservation",
