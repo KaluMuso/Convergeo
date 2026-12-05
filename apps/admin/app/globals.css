@@ -162,6 +162,7 @@ html[data-admin-density="compact"] .admin-main {
     transform var(--dur-fast) var(--ease-std);
 }
 
+/* Active tab: seasonal/dark themes set a light --primary; --primary-fg is unset — use --primary-btn-fg. */
 .admin-main .admin-segmented a[aria-current="page"],
 .admin-main .admin-segmented .is-active {
   background: var(--primary);

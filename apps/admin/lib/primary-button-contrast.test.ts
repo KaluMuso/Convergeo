@@ -78,6 +78,16 @@ function hasInvisiblePrimary(source: string): boolean {
   return classNameChunks(source).some((chunk) => BG_PRIMARY.test(chunk) && TEXT_WHITE.test(chunk));
 }
 
+describe("config segmented nav contrast", () => {
+  it("uses primary-btn-fg on active config tabs (not primary-fg)", () => {
+    const globals = readFileSync(join(APP_ROOT, "globals.css"), "utf8");
+    expect(globals).toMatch(/\.admin-segmented \.is-active \{[^}]*color: var\(--primary-btn-fg\)/s);
+    expect(globals).not.toMatch(
+      /\.admin-segmented[\s\S]*\.is-active \{[^}]*color: var\(--primary-fg\)/,
+    );
+  });
+});
+
 describe("primary buttons stay readable in dark mode", () => {
   const scannedFiles = collectSourceFiles(APP_ROOT);
 
