@@ -384,6 +384,13 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PUT /admin/config/taxonomy/{umbrella}/{category_slug}/presentation",
         "DELETE /admin/config/taxonomy/{umbrella}/{category_slug}/presentation",
         "POST /admin/config/category-media/sign",
+        # Category AI assist (20261205110000): same admin-config tier as the tree.
+        "GET /admin/config/categories/ai/cost-log",
+        "GET /admin/config/categories/ai/status",
+        "POST /admin/config/categories/ai/{category_id}/adopt-image",
+        "POST /admin/config/categories/ai/{category_id}/generate-images",
+        "POST /admin/config/categories/ai/{category_id}/suggest-copy",
+        "POST /admin/config/categories/ai/{category_id}/translate-copy",
         "GET /admin/config/commissions",
         "GET /admin/config/delivery-zones",
         "GET /admin/config/flags",
