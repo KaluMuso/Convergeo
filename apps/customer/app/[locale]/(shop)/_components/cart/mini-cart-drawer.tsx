@@ -641,7 +641,11 @@ let inFlightRefresh: { key: string; promise: Promise<CartResponse | null> } | nu
  * A mutation or identity change alters the key, so those always refetch.
  */
 export function refreshCart(): Promise<CartResponse | null> {
-  const key = `${cartSessionVersion}:${cartMutationVersion}:${customerAuth.snapshot().generation}`;
+  // cartSessionVersion is deliberately not in the key: the first call bumps it while
+  // initialising its own context, which would stop later callers from joining.
+  // Identity changes bump the auth generation, and stale reads are discarded by
+  // contextIsCurrent.
+  const key = `${cartMutationVersion}:${customerAuth.snapshot().generation}`;
   if (inFlightRefresh && inFlightRefresh.key === key) return inFlightRefresh.promise;
   const promise = refreshCartUncached().finally(() => {
     if (inFlightRefresh?.promise === promise) inFlightRefresh = null;
