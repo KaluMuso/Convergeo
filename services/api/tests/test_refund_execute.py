@@ -17,6 +17,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from app.errors import AppError
 from app.services.escrow.order_money_gate import RefundGateDecision
 from app.services.escrow.release_accounting import OrderReleaseLedgerSummary
 from app.services.ledger.engine import PostedTransaction
@@ -369,6 +370,36 @@ class TestConcurrentAndRetry:
         assert second.refund_id == first.refund_id
         assert len(fake.tables["payouts"].rows) == 1  # no second payout
         assert ledger.created_count == 1  # no second ledger drain
+
+    def test_rerun_same_key_after_failed_refund_is_refused(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order(fake, released=False)
+        fake.tables["refunds"].rows.append(
+            {
+                "id": "c0ffee00-0000-0000-0000-0000000000f1",
+                "order_id": ORDER_ID,
+                "source_key": CALLER_KEY,
+                "lane": 1,
+                "amount_ngwee": 105_000,
+                "status": "failed",
+                "breakdown": {"phase": "pre_release"},
+            }
+        )
+        service = FakeServiceClient(fake)
+        ledger = IdempotentPostTransaction()
+
+        with (
+            patch("app.services.refunds.execute.post_transaction", ledger),
+            pytest.raises(AppError) as exc_info,
+        ):
+            execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
+                           customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+
+        assert exc_info.value.code == "refund_previous_failed_use_new_key"
+        assert exc_info.value.http_status == 409
+        assert ledger.created_count == 0
+        assert len(fake.tables["payouts"].rows) == 0
+        assert [r["status"] for r in fake.tables["refunds"].rows] == ["failed"]  # no new row
 
     def test_duplicate_insert_resumes_processing_winner(self) -> None:
         # Winner already inserted processing — loser must resume (not no-op leave stranded).

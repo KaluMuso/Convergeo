@@ -164,6 +164,24 @@ LIMIT 1;
     return bool(result.ok and result.rows)
 
 
+def _latest_refund_row(
+    service_client: ServiceRoleClient,
+    *,
+    source_key: str,
+) -> dict[str, Any] | None:
+    """Newest refund row for this caller key in ANY status (incl. ``failed``)."""
+    response = (
+        service_client.client.table("refunds")
+        .select("*")
+        .eq("source_key", source_key)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = _rows(response)
+    return rows[0] if rows else None
+
+
 def _find_existing_refund(
     service_client: ServiceRoleClient,
     *,
@@ -174,21 +192,36 @@ def _find_existing_refund(
     Lookup is by ``source_key`` (not order_id) so a second item return on the
     same order can create its own refund. Retries with the same key collapse.
     """
-    response = (
-        service_client.client.table("refunds")
-        .select("*")
-        .eq("source_key", source_key)
-        .order("created_at", desc=True)
-        .limit(1)
-        .execute()
-    )
-    rows = _rows(response)
-    if not rows:
-        return None
-    row = rows[0]
-    if row.get("status") in ACTIVE_REFUND_STATUSES:
+    row = _latest_refund_row(service_client, source_key=source_key)
+    if row is not None and row.get("status") in ACTIVE_REFUND_STATUSES:
         return row
     return None
+
+
+def _refuse_if_previous_attempt_failed(
+    service_client: ServiceRoleClient,
+    *,
+    source_key: str,
+    order_id: str,
+) -> None:
+    """Refuse to re-drive a key whose latest refund definitively failed.
+
+    A failed refund already had its ledger legs reversed, but the ledger keys
+    (``{source_key}-ledger`` / ``-clawback``) and the ``rfd-*`` payout reference
+    derive from the key, so a re-run would post nothing and re-link the old held
+    payout: the customer stays unpaid while the caller sees success (and a dispute
+    could close), and releasing the old hold later would pay twice. Fail loudly;
+    ops re-execute with a NEW idempotency key after resolving the old payout.
+    """
+    latest = _latest_refund_row(service_client, source_key=source_key)
+    if latest is not None and str(latest.get("status") or "") == "failed":
+        raise AppError(
+            "refund_previous_failed_use_new_key",
+            "The previous refund attempt for this key failed; "
+            "re-run the refund with a new idempotency key",
+            409,
+            {"order_id": order_id, "refund_id": str(latest.get("id") or "")},
+        )
 
 
 def _is_pure_replay(existing: dict[str, Any] | None) -> bool:
@@ -838,6 +871,8 @@ def execute_refund(
             return _result_from_existing(existing)
         if status in AWAITING_PROVIDER_STATUSES:
             return _result_from_existing(existing)
+    if existing is None:
+        _refuse_if_previous_attempt_failed(service_client, source_key=source_key, order_id=order_id)
     # Customer/vendor self-service refunds wait for the set order; an admin or a
     # resolved dispute (override) is let through, audit-logged.
     assert_service_booking_not_consumed(
