@@ -74,7 +74,10 @@ SELECT public.ensure_vendor_ledger_accounts({vendor_sql})::text;
         raise LedgerError(f"ensure_vendor_ledger_accounts failed: {result.error}")
     if not result.rows:
         raise LedgerError("ensure_vendor_ledger_accounts returned no row")
-    return int(result.rows[0])
+    try:
+        return int(result.rows[0])
+    except (TypeError, ValueError) as exc:
+        raise LedgerError("ensure_vendor_ledger_accounts returned a non-integer row") from exc
 
 
 def resolve_account_id(account: AccountRef) -> str:

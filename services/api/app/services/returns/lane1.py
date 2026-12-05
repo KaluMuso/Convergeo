@@ -493,9 +493,9 @@ def _prepare_lane1_accept_ledger(*, vendor_id: str, return_shipping_ngwee: int) 
         raise AppError(
             code="ledger_account_unavailable",
             message="Vendor ledger is not ready for return shipping recovery",
-            http_status=422,
+            http_status=503,
         ) from exc
-    except LedgerError as exc:
+    except (LedgerError, ValueError) as exc:
         raise AppError(
             code="ledger_account_unavailable",
             message="Could not validate return shipping ledger accounts",

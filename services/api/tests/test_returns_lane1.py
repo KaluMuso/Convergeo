@@ -430,7 +430,7 @@ def test_vendor_accept_refuses_when_ledger_not_ready_and_writes_no_refund(
     mock_prepare_ledger.side_effect = AppError(
         code="ledger_account_unavailable",
         message="Vendor ledger is not ready for return shipping recovery",
-        http_status=422,
+        http_status=503,
     )
     fake = FakeSupabaseClient()
     _requested_return(fake)
@@ -441,7 +441,7 @@ def test_vendor_accept_refuses_when_ledger_not_ready_and_writes_no_refund(
         )
 
     assert caught.value.code == "ledger_account_unavailable"
-    assert caught.value.http_status == 422
+    assert caught.value.http_status == 503
     mock_execute_refund.assert_not_called()
     assert fake.tables["returns"].rows[0]["status"] == "requested"
 
@@ -854,7 +854,7 @@ def test_prepare_ledger_provision_failure_is_503(monkeypatch: pytest.MonkeyPatch
     assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
 
 
-def test_prepare_ledger_missing_account_is_422(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_ledger_missing_account_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing(_legs: object) -> dict:
         raise lane1_service.LedgerAccountNotFoundError("vendor_payable")
 
@@ -862,4 +862,4 @@ def test_prepare_ledger_missing_account_is_422(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(lane1_service, "resolve_posting_account_ids", missing)
     with pytest.raises(AppError) as caught:
         _REAL_PREPARE(vendor_id=VENDOR_A_ID, return_shipping_ngwee=2500)
-    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 422)
+    assert (caught.value.code, caught.value.http_status) == ("ledger_account_unavailable", 503)
