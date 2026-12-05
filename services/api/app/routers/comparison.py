@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal, Protocol
 
+from app.core.local_ttl import get_local, set_local
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.checkout import _load_delivery_zones, load_zone_fees, resolve_delivery_zone
@@ -308,6 +309,12 @@ def get_product_comparison(
     response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ComparisonResponse:
+    cache_key = f"pdp:comparison:{slug}"
+    cached = get_local(cache_key)
+    if isinstance(cached, ComparisonResponse):
+        response.headers["Cache-Control"] = "public, s-maxage=30, stale-while-revalidate=60"
+        return cached
     result = build_comparison(supabase.client, slug)
+    set_local(cache_key, result, ttl_seconds=30.0)
     response.headers["Cache-Control"] = "public, s-maxage=30, stale-while-revalidate=60"
     return result
