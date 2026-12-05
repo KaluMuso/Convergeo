@@ -12,6 +12,7 @@ from app.services.notifications.adapters.email import (
     EMAIL_TEMPLATES,
     TEMPLATE_STREAMS,
     ResendEmailAdapter,
+    UnknownEmailTemplateError,
     email_stream_for,
     render_email_html,
 )
@@ -34,10 +35,10 @@ def test_every_template_has_an_explicit_stream() -> None:
     assert set(TEMPLATE_STREAMS) == set(EMAIL_TEMPLATES)
 
 
-def test_unknown_template_uses_payment_receipt_stream() -> None:
-    # render_email_html falls back to payment_receipt, so the sender must match it.
-    assert email_stream_for("no_such_template") is TEMPLATE_STREAMS["payment_receipt"]
-    assert email_stream_for(None) is TEMPLATE_STREAMS["payment_receipt"]
+def test_unknown_or_missing_template_is_never_rendered_as_a_receipt() -> None:
+    for name in ("no_such_template", None, ""):
+        with pytest.raises(UnknownEmailTemplateError):
+            render_email_html(name, payload={"order_id": "x"})
 
 
 @pytest.mark.parametrize("template", sorted(EMAIL_TEMPLATES))
