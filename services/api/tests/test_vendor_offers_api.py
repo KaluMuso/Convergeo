@@ -357,7 +357,7 @@ def test_removed_listing_is_refused(api: TestClient) -> None:
     body = bundle_body(
         items=[
             {"role": "anchor", "item_kind": "product", "ref_id": LA1},
-            {"role": "addon", "item_kind": "product", "ref_id": LA3},
+            {"role": "addon", "item_kind": "product", "ref_id": LA2, "qty": 2},
         ]
     )
     res = api.post("/vendor/offers", json=body, headers=H())
@@ -830,7 +830,7 @@ def test_reprice_blocked_but_pause_allowed_while_a_paid_service_booking_is_open(
     assert reprice.json()["error"]["code"] == "offers.open_service_bookings"
     items = [
         {"role": "anchor", "item_kind": "product", "ref_id": LA1},
-        {"role": "addon", "item_kind": "product", "ref_id": LA3},
+        {"role": "addon", "item_kind": "product", "ref_id": LA2, "qty": 2},
     ]
     assert (
         api.patch(
