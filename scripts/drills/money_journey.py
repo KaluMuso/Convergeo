@@ -41,6 +41,9 @@ import lenco_sandbox_money_drill as drill  # noqa: E402
 
 DEFAULT_CASSETTE = DRILLS_DIR / "fixtures" / "money_journey_cassette.json"
 PIN_RE = re.compile(r"^\d{6}$")
+#: The staging coupon is a vendor-funded fixed K2 (200 ngwee), single use.
+COUPON_DISCOUNT_NGWEE = 200
+COUPON_FLOWS = ("happy", "cancel", "return")
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,8 @@ class Expect:
     kind_counts: dict[str, int] = field(default_factory=dict)
     #: escrow still held for the order: "full" (== order total), "zero", or "any".
     escrow: str = "any"
+    #: Add the coupon assertions (vendor-funded K2 order).
+    coupon: bool = False
 
 
 SCENARIOS: dict[str, tuple[Expect, ...]] = {
@@ -94,6 +99,87 @@ SCENARIOS: dict[str, tuple[Expect, ...]] = {
 }
 
 
+def _coupon_variant(plan: tuple[Expect, ...]) -> tuple[Expect, ...]:
+    out: list[Expect] = []
+    for e in plan:
+        out.append(Expect(e.step, e.order_status, dict(e.kind_counts), e.escrow, coupon=True))
+    return tuple(out)
+
+
+SCENARIOS.update({f"coupon_{flow}": _coupon_variant(SCENARIOS[flow]) for flow in COUPON_FLOWS})
+
+
+def evaluate_coupon_step(expect: Expect, obs: dict[str, Any]) -> list[drill.AssertionResult]:
+    """Pure: coupon-specific money checks for one observation."""
+    p = f"{expect.step}."
+    out: list[drill.AssertionResult] = []
+    subtotal = obs.get("subtotal_ngwee")
+    delivery = obs.get("delivery_fee_ngwee")
+    discount = obs.get("discount_ngwee")
+    total = obs.get("order_total_ngwee")
+    out.append(drill._assert_eq(p + "coupon_discount_is_k2", COUPON_DISCOUNT_NGWEE, discount))
+    out.append(drill._assert_eq(p + "coupon_funder_is_vendor", "vendor", obs.get("coupon_funder")))
+    if all(isinstance(v, int) for v in (subtotal, delivery, discount, total)):
+        out.append(
+            drill._assert_eq(
+                p + "total_is_items_plus_delivery_minus_discount",
+                subtotal + delivery - discount,  # type: ignore[operator]
+                total,
+            )
+        )
+    else:
+        out.append(
+            drill.AssertionResult(
+                name=p + "total_is_items_plus_delivery_minus_discount",
+                expected="ints",
+                actual="missing",
+                passed=False,
+            )
+        )
+    # A vendor-funded coupon never costs the platform anything.
+    out.append(drill._assert_eq(p + "no_marketing_expense", 0, obs.get("marketing_expense_ngwee")))
+    # Paid orders keep the use even if later cancelled/refunded (only unpaid ones release).
+    out.append(drill._assert_eq(p + "redemption_applied", "applied", obs.get("redemption_status")))
+    out.append(drill._assert_eq(p + "uses_count_is_one", 1, obs.get("coupon_uses_count")))
+    if expect.step == "paid":
+        out.append(
+            drill._assert_eq(
+                p + "second_use_refused", "COUPON_LIMIT:total", obs.get("single_use_probe")
+            )
+        )
+    if expect.step == "release":
+        released = obs.get("vendor_released_ngwee")
+        commission = obs.get("commission_ngwee")
+        if isinstance(subtotal, int) and isinstance(discount, int):
+            out.append(
+                drill._assert_eq(
+                    p + "vendor_bears_discount",
+                    subtotal - discount,
+                    (released or 0) + (commission or 0),
+                )
+            )
+    if expect.step == "vendor_reject":
+        # Paid + rejected: every ngwee the customer paid is either still held in escrow or
+        # already refunded, never partly lost to the K2 (held + refunded == amount paid).
+        held = obs.get("escrow_held_ngwee")
+        refunded = obs.get("refund_ngwee")
+        accounted = (
+            (held + refunded) if isinstance(held, int) and isinstance(refunded, int) else None
+        )
+        out.append(drill._assert_eq(p + "paid_amount_fully_accounted", total, accounted))
+    if expect.step == "return_accepted":
+        # The customer gets back exactly what they paid, never the K2 they did not.
+        out.append(
+            drill._assert_eq(p + "refund_equals_amount_paid", total, obs.get("refund_ngwee"))
+        )
+        out.append(
+            drill._assert_eq(
+                p + "refund_has_no_promo_return", 0, obs.get("refund_promo_return_ngwee")
+            )
+        )
+    return out
+
+
 def evaluate_step(expect: Expect, obs: dict[str, Any]) -> list[drill.AssertionResult]:
     """Pure: compare one observation with what the scenario expects."""
     out: list[drill.AssertionResult] = []
@@ -127,6 +213,8 @@ def evaluate_step(expect: Expect, obs: dict[str, Any]) -> list[drill.AssertionRe
         out.append(drill._assert_eq(p + "payout_status", "paid", obs.get("payout_status")))
     if expect.step == "return_accepted":
         out.append(drill._assert_ne(p + "refund_created", None, obs.get("refund_id")))
+    if expect.coupon:
+        out.extend(evaluate_coupon_step(expect, obs))
     return out
 
 
@@ -177,8 +265,14 @@ def sign_in_with_test_otp(supabase_url: str, anon_key: str, phone: str, code: st
     return token
 
 
-def pick_fresh_paid_pickup_order(orders_response: dict[str, Any]) -> dict[str, Any] | None:
-    """Newest paid, prepaid, still-`placed` pickup order from GET /account/orders."""
+def pick_fresh_paid_pickup_order(
+    orders_response: dict[str, Any], *, coupon: bool = False
+) -> dict[str, Any] | None:
+    """Newest paid, prepaid, still-`placed` pickup order from GET /account/orders.
+
+    Plain scenarios only take orders with no discount; coupon scenarios only take an
+    order that carries exactly the K2 test coupon discount.
+    """
     groups = orders_response.get("groups") or []
     candidates = [
         (str(g.get("created_at", "")), order)
@@ -188,10 +282,16 @@ def pick_fresh_paid_pickup_order(orders_response: dict[str, Any]) -> dict[str, A
         and order.get("paid") is True
         and order.get("payment_mode") == "prepaid"
         and order.get("fulfilment") == "pickup"
+        and (
+            (order.get("discount_ngwee") or 0) == COUPON_DISCOUNT_NGWEE
+            if coupon
+            else not order.get("discount_ngwee")
+        )
     ]
     if not candidates:
         return None
-    return max(candidates, key=lambda c: c[0])[1]
+    newest: dict[str, Any] = max(candidates, key=lambda c: c[0])[1]
+    return newest
 
 
 def provision(cfg: JourneyConfig) -> list[str]:
@@ -226,12 +326,16 @@ def provision(cfg: JourneyConfig) -> list[str]:
                 "/account/orders", headers={"Authorization": f"Bearer {base.buyer_token}"}
             )
             resp.raise_for_status()
-            order = pick_fresh_paid_pickup_order(resp.json())
+            order = pick_fresh_paid_pickup_order(
+                resp.json(), coupon=cfg.scenario.startswith("coupon_")
+            )
         finally:
             api.close()
         if order is None:
             notes.append(
-                "no fresh paid pickup order for the synthetic buyer (run the pay leg first)"
+                "no fresh paid pickup order for the synthetic buyer "
+                + ("with the K2 coupon " if cfg.scenario.startswith("coupon_") else "")
+                + "(run the pay leg first)"
             )
         else:
             cfg.order_id = str(order["id"])
@@ -263,7 +367,7 @@ class JourneyConfig:
             out.append("DRILL_VENDOR_TOKEN missing")
         if not self.order_id:
             out.append("DRILL_ORDER_ID missing (a paid pickup order)")
-        if self.scenario == "return" and not self.order_item_id:
+        if self.scenario.endswith("return") and not self.order_item_id:
             out.append("DRILL_ORDER_ITEM_ID missing (return scenario)")
         if not self.base.api_base_url:
             out.append("DRILL_API_BASE_URL missing")
@@ -314,8 +418,93 @@ def _observe(
             str(detail.get("checkout_group_id", "")), order_id=oid
         ),
     }
+    if cfg.scenario.startswith("coupon_"):
+        obs.update(_coupon_observation(detail, cfg, ledger))
     obs.update(extra)
     return obs
+
+
+def _coupon_observation(
+    detail: dict[str, Any], cfg: JourneyConfig, ledger: drill.LedgerProbe
+) -> dict[str, Any]:
+    """Coupon facts for this order (read-only SQL; the single-use probe writes nothing)."""
+    oid = _uuid_literal(cfg.order_id)
+    group = _uuid_literal(str(detail.get("checkout_group_id", "")))
+    db = ledger.db
+
+    def num(sql: str) -> int:
+        return int(db.scalar(sql) or 0)
+
+    def amount(kind: str, account: str, sign: int) -> int:
+        return sign * num(
+            "SELECT coalesce(sum(lp.amount_ngwee), 0)::text FROM public.ledger_postings lp "
+            "JOIN public.ledger_transactions lt ON lt.id = lp.transaction_id "
+            "JOIN public.ledger_accounts la ON la.id = lp.account_id "
+            f"WHERE lt.kind = '{kind}' AND la.kind = '{account}' AND lt.order_id = '{oid}'::uuid;"
+        )
+
+    row = db.scalar(
+        "SELECT concat(o.coupon_funder, '|', r.status, '|', c.uses_count, '|', c.id) "
+        "FROM public.orders o "
+        "LEFT JOIN public.coupon_redemptions r ON r.id = o.coupon_redemption_id "
+        "LEFT JOIN public.coupons c ON c.id = r.coupon_id "
+        f"WHERE o.id = '{oid}'::uuid;"
+    )
+    funder, status, uses, coupon_id = ((row or "|||").split("|") + [""] * 4)[:4]
+    obs: dict[str, Any] = {
+        "subtotal_ngwee": detail.get("subtotal_ngwee"),
+        "delivery_fee_ngwee": detail.get("delivery_fee_ngwee"),
+        "discount_ngwee": detail.get("discount_ngwee"),
+        "coupon_funder": funder or None,
+        "redemption_status": status or None,
+        "coupon_uses_count": int(uses) if uses.isdigit() else None,
+        "marketing_expense_ngwee": num(
+            "SELECT coalesce(sum(abs(lp.amount_ngwee)), 0)::text FROM public.ledger_postings lp "
+            "JOIN public.ledger_transactions lt ON lt.id = lp.transaction_id "
+            "JOIN public.ledger_accounts la ON la.id = lp.account_id "
+            f"WHERE la.kind = 'marketing_expense' AND (lt.order_id = '{oid}'::uuid "
+            f"OR lt.checkout_group_id = '{group}'::uuid);"
+        ),
+        "vendor_released_ngwee": amount("release_to_vendor", "vendor_payable", -1),
+        "commission_ngwee": amount("commission_capture", "commission_revenue", -1),
+        "refund_ngwee": num(
+            "SELECT coalesce(sum(amount_ngwee), 0)::text FROM public.refunds "
+            f"WHERE order_id = '{oid}'::uuid AND status NOT IN ('failed', 'cancelled');"
+        ),
+        "refund_promo_return_ngwee": num(
+            "SELECT coalesce(sum((breakdown ->> 'promo_return_ngwee')::bigint), 0)::text "
+            f"FROM public.refunds WHERE order_id = '{oid}'::uuid "
+            "AND status NOT IN ('failed', 'cancelled');"
+        ),
+    }
+    if coupon_id:
+        obs["single_use_probe"] = _single_use_probe(db, _uuid_literal(coupon_id))
+    return obs
+
+
+def _uuid_literal(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", value):
+        raise ValueError("not a uuid")
+    return value
+
+
+def _single_use_probe(db: drill.PgConn, coupon_id: str) -> str:
+    """Ask the real reservation function for a second use as a stranger; it must say no.
+
+    The function checks the total limit before it writes anything, and the temp
+    function's exception block rolls back whatever it might have started, so this
+    never creates a redemption.
+    """
+    return (
+        db.scalar(
+            "CREATE FUNCTION pg_temp.coupon_probe(c uuid) RETURNS text LANGUAGE plpgsql AS $f$ "
+            "BEGIN PERFORM public.reserve_coupon_redemption(c, gen_random_uuid(), "
+            "gen_random_uuid(), 200); RETURN 'allowed'; "
+            "EXCEPTION WHEN OTHERS THEN RETURN SQLERRM; END $f$; "
+            f"SELECT pg_temp.coupon_probe('{coupon_id}'::uuid);"
+        )
+        or ""
+    )
 
 
 def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
@@ -324,9 +513,10 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
     japi = JourneyApi(cfg, api)
     oid = cfg.order_id
     out: list[dict[str, Any]] = []
+    flow = cfg.scenario.removeprefix("coupon_")
     try:
         out.append(_observe("paid", cfg, japi, ledger))
-        if cfg.scenario == "cancel":
+        if flow == "cancel":
             japi.vendor_post(f"/vendor/orders/{oid}/reject", {"reason": "nightly journey cancel"})
             out.append(_observe("vendor_reject", cfg, japi, ledger))
             return out
@@ -345,7 +535,7 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
         out.append(_observe("verify_pickup", cfg, japi, ledger))
         japi.buyer_post(f"/orders/{oid}/confirm-received")
         out.append(_observe("confirm_received", cfg, japi, ledger))
-        if cfg.scenario == "return":
+        if flow == "return":
             sub = japi.buyer_post(
                 "/returns", {"order_item_id": cfg.order_item_id, "lane": 1, "evidence_paths": []}
             )
@@ -370,11 +560,19 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+def _scenario_names(choice: str) -> list[str]:
+    if choice == "all":
+        return [n for n in SCENARIOS if not n.startswith("coupon_")]
+    if choice == "coupon-all":
+        return [n for n in SCENARIOS if n.startswith("coupon_")]
+    return [choice]
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     started = datetime.now(UTC).isoformat()
     steps: list[drill.StepResult] = []
     blockers: list[str] = []
-    scenarios = list(SCENARIOS) if args.scenario == "all" else [args.scenario]
+    scenarios = _scenario_names(args.scenario)
     if args.mode == "cassette":
         cassette = json.loads(Path(args.cassette or DEFAULT_CASSETTE).read_text(encoding="utf-8"))
         for name in scenarios:
@@ -423,7 +621,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Nightly staging money journey")
     p.add_argument("--mode", choices=["cassette", "live"], default="cassette")
-    p.add_argument("--scenario", choices=[*SCENARIOS, "all"], default="all")
+    p.add_argument("--scenario", choices=[*SCENARIOS, "all", "coupon-all"], default="all")
     p.add_argument("--cassette")
     p.add_argument("--report")
     args = p.parse_args(argv)
