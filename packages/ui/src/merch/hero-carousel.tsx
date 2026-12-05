@@ -79,6 +79,9 @@ export function HeroCarousel({
   const [isFocused, setIsFocused] = useState(false);
   const [isDocumentVisible, setIsDocumentVisible] = useState(true);
   const [isOnScreen, setIsOnScreen] = useState(true);
+  // Autoplay waits for the window load event: advancing earlier paints a second
+  // slide image mid-load, which Chrome reports as a late LCP (#1179).
+  const [isPageLoaded, setIsPageLoaded] = useState(false);
   const [userInteracted, setUserInteracted] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -186,6 +189,19 @@ export function HeroCarousel({
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    if (document.readyState === "complete") {
+      setIsPageLoaded(true);
+      return;
+    }
+    const onLoad = () => setIsPageLoaded(true);
+    window.addEventListener("load", onLoad, { once: true });
+    return () => window.removeEventListener("load", onLoad);
+  }, []);
+
   // Pause while scrolled out of view.
   useEffect(() => {
     const root = rootRef.current;
@@ -211,6 +227,7 @@ export function HeroCarousel({
       isHovered ||
       isFocused ||
       !isDocumentVisible ||
+      !isPageLoaded ||
       !isOnScreen ||
       userInteracted
     ) {
@@ -230,6 +247,7 @@ export function HeroCarousel({
     isFocused,
     isHovered,
     isOnScreen,
+    isPageLoaded,
     scrollToIndex,
     userInteracted,
   ]);
