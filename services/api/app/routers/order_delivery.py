@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from app.core.auth import CurrentUser, get_current_user, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.dispatch import service as dispatch_service
@@ -33,7 +34,7 @@ from app.services.payments.registry import get as get_payment_strategy
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
-router = APIRouter(tags=["order-delivery"])
+router = APIRouter(tags=["order-delivery"], dependencies=[Depends(enforce_registered_policy)])
 
 
 class DeliveryStepOut(StrictModel):

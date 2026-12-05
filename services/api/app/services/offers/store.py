@@ -222,6 +222,10 @@ def load_live_offer_rows(
             return []
         query = query.in_("id", ids)
     rows = [row for row in _rows(query.execute()) if offer_is_live(row, moment)]
+    return _offer_defs(client, rows)
+
+
+def _offer_defs(client: Any, rows: list[dict[str, Any]]) -> list[OfferDef]:
     items_by_offer = _load_items(client, [str(row["id"]) for row in rows])
     rewards = _load_reward_listings(client, items_by_offer)
     defs: list[OfferDef] = []
@@ -237,6 +241,36 @@ def load_live_offer_rows(
                     reward_listing = None
         defs.append(build_offer_def(row, items, reward_listing=reward_listing))
     return defs
+
+
+#: Vendor-side states under which a booked customer still gets the bundle price.
+HONOURED_STATUSES = ("active", "paused", "archived")
+
+
+def load_booked_bundle_rows(client: Any, *, offer_ids: Iterable[str]) -> list[OfferDef]:
+    """Bundles a customer holds an open service booking for, EVEN WHEN no longer live.
+
+    A vendor may end, pause or archive a bundle with open bookings; the booked
+    customer keeps the bundle price for the rest of the set (the booking's price
+    is frozen on the deposit item). An admin pause (``paused_by_admin``) is not
+    honoured: that is the fraud / safety stop. Only bundles; never a new booking
+    (``load_live_offer_rows`` still gates those).
+    """
+    ids = sorted(set(offer_ids))
+    if not ids:
+        return []
+    rows = [
+        row
+        for row in _rows(
+            client.table("offers")
+            .select(OFFER_COLUMNS)
+            .in_("id", ids)
+            .eq("offer_type", "bundle")
+            .execute()
+        )
+        if row.get("status") in HONOURED_STATUSES and row.get("paused_by_admin") is not True
+    ]
+    return _offer_defs(client, rows)
 
 
 def customer_offer_use_counts(
@@ -299,11 +333,30 @@ def load_offers_for_pricing(
                     client, customer_id=customer_id, offer_ids=list(limits)
                 )
                 offers = [o for o in offers if used.get(o.id, 0) < limits.get(o.id, 1 << 30)]
+        if customer_id is not None:
+            try:
+                offers = _with_booked_bundles(client, offers, customer_id=customer_id)
+            except Exception:
+                # Never lose live-offer pricing because the booked-bundle lookup failed.
+                logger.warning("offers.booked_bundles_failed", exc_info=True)
         cap = max_discount_pct(client)
     except Exception:
         logger.warning("offers.load_failed", exc_info=True)
         return None
     return offers, cap
+
+
+def _with_booked_bundles(
+    client: Any, offers: list[OfferDef], *, customer_id: str
+) -> list[OfferDef]:
+    """Add bundles that are no longer live but this customer has an open booking for."""
+    from app.services.offers.service_bookings import customer_open_booking_offer_ids
+
+    live = {o.id for o in offers}
+    extra = [i for i in customer_open_booking_offer_ids(client, customer_id) if i not in live]
+    if not extra:
+        return offers
+    return [*offers, *load_booked_bundle_rows(client, offer_ids=extra)]
 
 
 def per_customer_limits(client: Any, offer_ids: Iterable[str]) -> dict[str, int]:

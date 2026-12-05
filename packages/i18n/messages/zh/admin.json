@@ -292,6 +292,25 @@
           "fr": "法语",
           "zh": "中文"
         }
+      },
+      "ai": {
+        "panelTitle": "AI 辅助",
+        "panelHint": "建议可编辑；点击保存前不会写入。",
+        "generateIcon": "生成图标",
+        "generateBanner": "生成横幅",
+        "suggestCopy": "建议标题与描述",
+        "translate": "翻译（法、中；本巴/尼扬贾为草稿）",
+        "working": "处理中…",
+        "actionFailed": "AI 请求失败，请稍后重试。",
+        "pickerTitle": "选择一张图片",
+        "pickerCancel": "取消",
+        "needsNativeReview": "本巴语或尼扬贾语需母语审核后才会对顾客展示。",
+        "disabled": "分类 AI 辅助已关闭。",
+        "dailyCap": "今日 AI 次数已用完。",
+        "monthlyCap": "本月 AI 预算已用完。",
+        "generateFailed": "图片生成失败。",
+        "suggestFailed": "无法生成文案建议。",
+        "translateFailed": "翻译失败。"
       }
     },
     "vendorPlans": {
@@ -1038,7 +1057,9 @@
         "noteRequired": "决定备注为必填项。",
         "partialRequired": "请输入有效的部分退款金额。",
         "partialTooHigh": "部分退款金额不能超过 {max}。",
-        "momoRequired": "客户移动支付号码为必填项。",
+        "refundToPayer": "退款将发送至支付此订单的移动支付号码。",
+        "destinationUnverified": "此订单没有已验证的付款号码。在客户确认手机号之前无法发送退款。",
+        "destinationMismatch": "退款目的地与付款号码不符。请刷新后重试。",
         "submit": "记录决定",
         "submitting": "处理中…",
         "success": "决定已记录——各方将收到通知。",

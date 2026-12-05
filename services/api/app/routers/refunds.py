@@ -7,6 +7,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.refunds.destination import resolve_operator_refund_destination
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
@@ -27,7 +28,9 @@ class ExecuteRefundRequest(BaseModel):
     lane: Lane
     return_transport_ngwee: int = Field(default=0, ge=0)
     customer_rail: CustomerRail = "mtn"
-    customer_momo: str = Field(min_length=8, max_length=20)
+    # qa-1 #1194: optional confirmation only; the refund always goes to the verified
+    # destination (paying Mobile Money number, else SMS-confirmed phone).
+    customer_momo: str | None = Field(default=None, min_length=8, max_length=20)
     dispute_id: UUID | None = None
     idempotency_key: str | None = Field(default=None, max_length=120)
 
@@ -76,14 +79,17 @@ async def admin_execute_refund(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> ExecuteRefundResponse:
     """Admin/dispute-triggered refund execution."""
+    customer_momo, customer_rail = resolve_operator_refund_destination(
+        service_client, order_id=str(body.order_id), requested_momo=body.customer_momo
+    )
     try:
         result = execute_refund(
             service_client=service_client,
             order_id=str(body.order_id),
             lane=body.lane,
             return_transport_ngwee=body.return_transport_ngwee,
-            customer_rail=body.customer_rail,
-            customer_momo=body.customer_momo,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
             dispute_id=str(body.dispute_id) if body.dispute_id else None,
             idempotency_key=body.idempotency_key,
             override_service_booking_block=True,
@@ -110,6 +116,8 @@ async def admin_execute_refund(
     return _to_response(result)
 
 
+# Mounted ONLY under the shared /admin router (require_admin_scope + finance.operate +
+# ADMIN rate limit). Do NOT export a module-level `router`: app discovery would also
+# mount it bare at /refunds/execute, where only require_moderator() gated it and a
+# moderator (no finance.operate) could send a refund to any Mobile Money number.
 admin_router.include_router(refunds_router)
-
-router = refunds_router

@@ -292,6 +292,25 @@
           "fr": "français",
           "zh": "chinois"
         }
+      },
+      "ai": {
+        "panelTitle": "Assistance IA",
+        "panelHint": "Les suggestions sont modifiables. Rien n'est enregistré tant que vous n'appuyez pas sur Enregistrer.",
+        "generateIcon": "Générer une icône",
+        "generateBanner": "Générer une bannière",
+        "suggestCopy": "Proposer titre et description",
+        "translate": "Traduire (fr, zh, brouillon bem/nya)",
+        "working": "En cours…",
+        "actionFailed": "Échec de la requête IA. Réessayez plus tard.",
+        "pickerTitle": "Choisir une image",
+        "pickerCancel": "Annuler",
+        "needsNativeReview": "Le bemba ou le nyanja doit être relu par un locuteur natif avant publication.",
+        "disabled": "L'assistance IA des catégories est désactivée.",
+        "dailyCap": "Limite IA du jour atteinte.",
+        "monthlyCap": "Budget IA mensuel atteint.",
+        "generateFailed": "Échec de la génération d'image.",
+        "suggestFailed": "Impossible de proposer le texte.",
+        "translateFailed": "Traduction impossible."
       }
     },
     "vendorPlans": {
@@ -1038,7 +1057,9 @@
         "noteRequired": "Une note de décision est requise.",
         "partialRequired": "Saisissez un montant de remboursement partiel valide.",
         "partialTooHigh": "Le remboursement partiel ne peut pas dépasser {max}.",
-        "momoRequired": "Le numéro mobile money du client est requis.",
+        "refundToPayer": "Le remboursement est envoyé au numéro mobile money qui a payé cette commande.",
+        "destinationUnverified": "Aucun numéro payeur vérifié pour cette commande. Le remboursement ne peut pas être envoyé tant que le client n'a pas confirmé un téléphone.",
+        "destinationMismatch": "La destination du remboursement ne correspond pas au numéro payeur. Actualisez et réessayez.",
         "submit": "Enregistrer la décision",
         "submitting": "Traitement…",
         "success": "Décision enregistrée — les parties seront notifiées.",

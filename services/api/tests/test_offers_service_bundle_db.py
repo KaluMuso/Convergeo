@@ -24,7 +24,7 @@ from app.services.offers.service_bookings import (
     ServiceBookingPrice,
     pending_service_lines_from_rows,
 )
-from app.services.orders.create import _consume_service_bookings_sql
+from app.services.orders.create import _consume_service_bookings_sql, _lock_live_offers_sql
 from app.services.rfq.engagement import DEFAULT_SERVICE_COMMISSION_BPS, AcceptResult, accept_quote
 from app.services.stock.claim import sql_uuid
 from tests.rls.conftest import (
@@ -390,6 +390,106 @@ class TestConsumeGuard:
 
 
 ADMIN = "66666666-6666-6666-6666-666666666666"
+
+
+def _place(
+    db: PgConn,
+    offer_id: str,
+    item_id: str,
+    customer_id: str = CUSTOMER,
+    *,
+    claim_booking: bool = True,
+) -> str | None:
+    """Run the placement lock + booking consume as create_orders does; None = accepted."""
+    customer_sql = sql_uuid(customer_id, "customer_id")
+    booked = {offer_id: {item_id}} if claim_booking else None
+    statements = [
+        *_lock_live_offers_sql([offer_id], customer_sql, booked),
+        *_consume_service_bookings_sql([item_id], customer_sql),
+    ]
+    result = db.run("BEGIN;\n" + "\n".join(statements) + "\nROLLBACK;")
+    return None if result.ok else (result.error or "")
+
+
+def _set_offer(db: PgConn, offer_id: str, sets: str) -> None:
+    result = db.run(f"UPDATE public.offers SET {sets} WHERE id = '{offer_id}';")
+    assert result.ok, result.error
+
+
+_ENDED = "starts_at = now() - interval '2 days', ends_at = now() - interval '1 day'"
+
+
+class TestBookedCustomerKeepsTheBundlePrice:
+    """King, 5 Dec: an offer may end/pause/archive with open bookings; booked customers keep it."""
+
+    def _paid_booking(self, db: PgConn) -> tuple[str, str]:
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
+        return offer_id, booked.deposit_order_item_id
+
+    def test_live_offer_still_places(self, db: PgConn, db_url_env: None) -> None:
+        offer_id, item_id = self._paid_booking(db)
+        assert _place(db, offer_id, item_id) is None
+
+    def test_ended_archived_and_vendor_paused_bundle_still_places_for_the_booked_customer(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        for sets in (_ENDED, "status = 'archived'", "status = 'paused'"):
+            offer_id, item_id = self._paid_booking(db)
+            _set_offer(db, offer_id, sets)
+            assert _place(db, offer_id, item_id) is None, sets
+
+    def test_ended_bundle_is_refused_without_a_booking_claim(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        offer_id, item_id = self._paid_booking(db)
+        _set_offer(db, offer_id, _ENDED)
+        error = _place(db, offer_id, item_id, claim_booking=False)
+        assert error is not None and "FIXA_OFFER_EXPIRED" in error
+
+    def test_admin_paused_bundle_is_never_honoured(self, db: PgConn, db_url_env: None) -> None:
+        offer_id, item_id = self._paid_booking(db)
+        _set_offer(db, offer_id, "paused_by_admin = true")
+        error = _place(db, offer_id, item_id)
+        assert error is not None and "FIXA_OFFER_EXPIRED" in error
+
+    def test_someone_elses_booking_does_not_open_an_ended_bundle(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        offer_id, item_id = self._paid_booking(db)
+        _set_offer(db, offer_id, _ENDED)
+        error = _place(db, offer_id, item_id, OTHER_CUSTOMER)
+        assert error is not None and "FIXA_OFFER_EXPIRED" in error
+
+    def test_a_booking_for_a_different_offer_does_not_open_this_one(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        _, item_id = self._paid_booking(db)
+        other_offer = _offer(db, _vendor(db))
+        _set_offer(db, other_offer, _ENDED)
+        error = _place(db, other_offer, item_id)
+        assert error is not None and "FIXA_OFFER_EXPIRED" in error
+
+    def test_a_consumed_booking_does_not_place_a_second_set_on_an_ended_bundle(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        offer_id, item_id = self._paid_booking(db)
+        _consume(db, offer_id, item_id)
+        _set_offer(db, offer_id, _ENDED)
+        error = _place(db, offer_id, item_id)
+        assert error is not None and "FIXA_OFFER_SERVICE_USED" in error
+
+    def test_cancelled_booking_does_not_open_an_ended_bundle(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        offer_id = _offer(db, _vendor(db))
+        booked, _, _ = _book(db, offer_id)
+        _pay(db, booked)
+        db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{booked.order_id}';")
+        _set_offer(db, offer_id, _ENDED)
+        error = _place(db, offer_id, booked.deposit_order_item_id)
+        assert error is not None and "FIXA_OFFER_EXPIRED" in error
 
 
 class TestServiceCancelAfterPlacement:

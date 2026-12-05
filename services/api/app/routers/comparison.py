@@ -10,7 +10,7 @@ from app.routers.checkout_payment import DEFAULT_COD_CAP_NGEWEE, _load_cod_cap_n
 from app.routers.products import _aggregate_vendor_ratings, _parse_vendor_row
 from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.logistics.delivery_pricing import RawLine, price_checkout_delivery
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/products", tags=["comparison"])
@@ -303,8 +303,11 @@ def build_comparison(
 
 
 @router.get("/{slug}/comparison", response_model=ComparisonResponse)
-async def get_product_comparison(
+def get_product_comparison(
     slug: str,
+    response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> ComparisonResponse:
-    return build_comparison(supabase.client, slug)
+    result = build_comparison(supabase.client, slug)
+    response.headers["Cache-Control"] = "public, s-maxage=30, stale-while-revalidate=60"
+    return result

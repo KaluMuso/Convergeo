@@ -247,6 +247,69 @@ export type Database = {
           },
         ]
       }
+      admin_ai_cost_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          detail: Json
+          est_cost_usd_micros: number
+          id: string
+          kind: string
+          model: string | null
+          outcome: string
+          units: number
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          est_cost_usd_micros?: number
+          id?: string
+          kind: string
+          model?: string | null
+          outcome: string
+          units?: number
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          est_cost_usd_micros?: number
+          id?: string
+          kind?: string
+          model?: string | null
+          outcome?: string
+          units?: number
+        }
+        Relationships: []
+      }
+      admin_ai_spend_monthly: {
+        Row: {
+          admin_reset_at: string | null
+          killed_at: string | null
+          month_key: string
+          total_usd_micros: number
+          updated_at: string
+        }
+        Insert: {
+          admin_reset_at?: string | null
+          killed_at?: string | null
+          month_key: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Update: {
+          admin_reset_at?: string | null
+          killed_at?: string | null
+          month_key?: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       admin_roles: {
         Row: {
           created_at: string
@@ -1319,8 +1382,10 @@ export type Database = {
       category_presentations: {
         Row: {
           banner_description_i18n: Json
+          banner_description_native_review: Json
           banner_public_id: string | null
           banner_title_i18n: Json
+          banner_title_native_review: Json
           category_id: string
           created_at: string
           icon_public_id: string | null
@@ -1329,8 +1394,10 @@ export type Database = {
         }
         Insert: {
           banner_description_i18n?: Json
+          banner_description_native_review?: Json
           banner_public_id?: string | null
           banner_title_i18n?: Json
+          banner_title_native_review?: Json
           category_id: string
           created_at?: string
           icon_public_id?: string | null
@@ -1339,8 +1406,10 @@ export type Database = {
         }
         Update: {
           banner_description_i18n?: Json
+          banner_description_native_review?: Json
           banner_public_id?: string | null
           banner_title_i18n?: Json
+          banner_title_native_review?: Json
           category_id?: string
           created_at?: string
           icon_public_id?: string | null
@@ -8733,6 +8802,42 @@ export type Database = {
         }
         Relationships: []
       }
+      taxonomy_slug_presentations: {
+        Row: {
+          banner_description_i18n: Json
+          banner_public_id: string | null
+          banner_title_i18n: Json
+          category_slug: string
+          created_at: string
+          icon_public_id: string | null
+          umbrella: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          category_slug: string
+          created_at?: string
+          icon_public_id?: string | null
+          umbrella: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          banner_description_i18n?: Json
+          banner_public_id?: string | null
+          banner_title_i18n?: Json
+          category_slug?: string
+          created_at?: string
+          icon_public_id?: string | null
+          umbrella?: Database["public"]["Enums"]["taxonomy_umbrella"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       ticket_transfers: {
         Row: {
           cancelled_at: string | null
@@ -11384,6 +11489,25 @@ export type Database = {
       }
       next_invoice_no: { Args: { p_series: string }; Returns: number }
       normalize_zm_msisdn: { Args: { p_raw: string }; Returns: string }
+      offer_guarded_write: {
+        Args: {
+          p_enforce: boolean
+          p_items: Json
+          p_offer_id: string
+          p_patch: Json
+          p_vendor_id: string
+        }
+        Returns: number
+      }
+      offer_open_service_bookings: {
+        Args: { p_offer_id: string }
+        Returns: {
+          order_id: string
+          order_item_id: string
+          order_status: string
+          paid: boolean
+        }[]
+      }
       order_has_collected_money: { Args: { p_order: string }; Returns: boolean }
       order_payment_checkouts: {
         Args: { p_order: string }
@@ -11635,6 +11759,15 @@ export type Database = {
       set_phone_discovery: {
         Args: { p_enabled: boolean; p_phone_hash: string; p_user: string }
         Returns: boolean
+      }
+      stranded_bundle_service_bookings: {
+        Args: never
+        Returns: {
+          offer_id: string
+          open_bookings: number
+          reason: string
+          vendor_id: string
+        }[]
       }
       transition_ad_placement: {
         Args: {

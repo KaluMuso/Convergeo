@@ -8,7 +8,10 @@ from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
 from app.services.categories.presentation import (
     CategoryPresentationOut,
+    SlugCategoryPresentationOut,
+    SlugUmbrella,
     list_public_presentations,
+    list_public_slug_presentations,
 )
 from app.services.categories.public import PublicCategory, list_public_categories
 from app.services.categories.taxonomy import TaxonomyNode
@@ -30,7 +33,7 @@ class ServiceRoleClient(Protocol):
 
 
 @router.get("/categories", response_model=list[PublicCategory])
-async def get_categories(
+def get_categories(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> list[PublicCategory]:
@@ -40,7 +43,7 @@ async def get_categories(
 
 
 @router.get("/categories/presentation", response_model=list[CategoryPresentationOut])
-async def get_category_presentations(
+def get_category_presentations(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> list[CategoryPresentationOut]:
@@ -48,6 +51,32 @@ async def get_category_presentations(
     presentations = list_public_presentations(service_client.client)
     response.headers["Cache-Control"] = PUBLIC_PRESENTATION_CACHE_CONTROL
     return presentations
+
+
+async def _slug_presentations(
+    umbrella: SlugUmbrella,
+    response: Response,
+    service_client: ServiceRoleClient,
+) -> list[SlugCategoryPresentationOut]:
+    presentations = list_public_slug_presentations(service_client.client, umbrella)
+    response.headers["Cache-Control"] = PUBLIC_PRESENTATION_CACHE_CONTROL
+    return presentations
+
+
+@router.get("/categories/services/presentation", response_model=list[SlugCategoryPresentationOut])
+async def get_service_category_presentations(
+    response: Response,
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> list[SlugCategoryPresentationOut]:
+    return await _slug_presentations("service", response, service_client)
+
+
+@router.get("/categories/events/presentation", response_model=list[SlugCategoryPresentationOut])
+async def get_event_category_presentations(
+    response: Response,
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> list[SlugCategoryPresentationOut]:
+    return await _slug_presentations("event", response, service_client)
 
 
 class EventCategoryOption(StrictModel):
@@ -76,7 +105,7 @@ def _parent_slug(node: TaxonomyNode) -> str | None:
 
 
 @router.get("/categories/events", response_model=list[EventCategoryOption])
-async def get_event_categories(
+def get_event_categories(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     audience: Annotated[Literal["customer", "vendor"], Query()] = "customer",
@@ -99,7 +128,7 @@ async def get_event_categories(
 
 
 @router.get("/categories/services", response_model=list[ServiceCategoryOption])
-async def get_service_categories(
+def get_service_categories(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     audience: Annotated[Literal["customer", "vendor"], Query()] = "customer",

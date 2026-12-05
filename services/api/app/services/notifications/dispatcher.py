@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
 )
+from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
@@ -26,7 +27,12 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     resolve_fallback_channel,
 )
-from app.services.pickup.notify import PinResolveTransientError, resolve_pickup_secrets
+from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.pickup.notify import (
+    PIN_PLACEHOLDER_DETAILS,
+    PinResolveTransientError,
+    resolve_pickup_secrets,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +175,35 @@ def resolve_recipient_timezone(
     return DEFAULT_RECIPIENT_TZ
 
 
+def live_channels_from_env() -> frozenset[str]:
+    """Channels that can actually deliver right now. Email is always the floor."""
+    live = {"email"}
+    if whatsapp_configured():
+        live.add("whatsapp")
+    if sms_configured():
+        live.add("sms")
+    return frozenset(live)
+
+
+def route_to_live_channel(channel: str, live: frozenset[str] | None) -> str:
+    """Skip channels that are not live (WhatsApp/SMS off) so the row goes out by email.
+
+    ``live=None`` means "trust the requested channel" (tests and fully configured
+    environments). Without this, a WhatsApp row would fail first and only reach email
+    after a failed SMS leg, and an unconfigured SMS leg must never count as a send.
+    """
+    if live is None or channel in live:
+        return channel
+    # Only move FORWARD from the requested channel (whatsapp -> sms -> email). Going back
+    # would resend on a channel that already failed and strand the email fallback.
+    order = DEFAULT_CHANNEL_ORDER
+    start = order.index(channel) + 1 if channel in order else 0
+    for candidate in order[start:]:
+        if candidate in live:
+            return candidate
+    return "email"
+
+
 class SupabaseService(Protocol):
     @property
     def client(self) -> Any:
@@ -242,7 +277,9 @@ class NotificationDispatcher:
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         backoff_base_seconds: int = DEFAULT_BACKOFF_BASE_SECONDS,
         channel_pace_seconds: dict[str, float] | None = None,
+        live_channels: frozenset[str] | None = None,
     ) -> None:
+        self._live_channels = live_channels
         self._supabase = supabase
         self._adapters = adapters
         self._batch_size = batch_size
@@ -438,7 +475,12 @@ class NotificationDispatcher:
         # Vendor-addressed templates (KYC, listing flags, clips, tickets) name the
         # vendor owner as `owner_user_id` and carry no `recipient_id`; without this
         # fallback they got no phone or email and every channel failed permanently.
-        recipient_id = payload_dict.get("recipient_id") or payload_dict.get("owner_user_id")
+        template_for_recipient = fresh.get("template")
+        recipient_id = recipient_user_id(
+            self.client,
+            template_for_recipient if isinstance(template_for_recipient, str) else None,
+            payload_dict,
+        )
         recipient = self.fetch_recipient(str(recipient_id)) if recipient_id is not None else {}
         notif_prefs_raw = recipient.get("notif_prefs")
         notif_prefs = notif_prefs_raw if isinstance(notif_prefs_raw, dict) else {}
@@ -466,8 +508,22 @@ class NotificationDispatcher:
             )
             return "skipped"
 
+        # In-app first and independent of the delivery channel: it must land even when
+        # every external channel is off or the email send later fails.
+        if recipient_id is not None:
+            write_in_app(
+                self.client,
+                template=template_name,
+                dedupe_key=str(fresh.get("dedupe_key", "")),
+                payload={**payload_dict, "recipient_id": str(recipient_id)},
+            )
+
         requested_channel = str(fresh.get("channel", "whatsapp"))
         channel = resolve_channel(requested_channel, notif_prefs)
+        if not is_marketing_template(template_name):
+            # Transactional messages ignore a "email off" preference when nothing else is
+            # live; the bell row above always lands.
+            channel = route_to_live_channel(channel, self._live_channels)
         if is_marketing_template(template_name) and not channel_enabled(channel, notif_prefs):
             self.mark_suppressed(
                 row_id,
@@ -537,6 +593,12 @@ class NotificationDispatcher:
             self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=payload_dict)
             return "skipped"
 
+        if channel == "email" and "pickup_pin" in send_payload:
+            # A pickup PIN is never put in an email: the customer reads it on the
+            # signed-in order page. The ref check above still suppresses stale rows.
+            send_payload = {k: v for k, v in send_payload.items() if k != "pickup_pin"}
+            send_payload["pickup_details"] = PIN_PLACEHOLDER_DETAILS
+
         message = OutboxMessage(
             id=row_id,
             dedupe_key=str(fresh.get("dedupe_key", "")),
@@ -604,5 +666,6 @@ async def run_dispatch_batch(
         supabase,
         adapters,
         batch_size=batch_size,
+        live_channels=live_channels_from_env(),
     )
     return await dispatcher.run_batch()
