@@ -324,6 +324,18 @@ def make_paid_k2_order(api: Any, *, buyer: str, vendor: str, flow: str, env: dic
     )
     group_id = created["checkout_group_id"]
     order_id = created["orders"][0]["order_id"]
+    # POST /orders only places the order; the Mobile Money charge starts here (first initiate).
+    _call(
+        api,
+        "POST",
+        "/payments/retry",
+        buyer,
+        json={
+            "checkout_group_id": group_id,
+            "payer_number": MOMO_SUCCESS_NUMBER,
+            "rail": "mtn",
+        },
+    )
     token = env["INTERNAL_RECONCILIATION_TOKEN"]
     deadline = time.monotonic() + 150
     status: Any = None
