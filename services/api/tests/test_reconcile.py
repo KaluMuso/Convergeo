@@ -21,6 +21,7 @@ from app.services.ledger.engine import LedgerAccountNotFoundError, LedgerError
 from app.services.payments import reconcile as reconcile_module
 from app.services.payments.base import ProviderOutcome, QueryStatusResult
 from app.services.payments.lenco.client import LencoClient, LencoStrategy
+from app.services.payments.lenco.reconciliation import LencoReconciliationError
 from app.services.payments.reconcile import (
     DailyReportResult,
     DrainResult,
@@ -861,6 +862,45 @@ class TestDailyReportLedgerAvailability:
         assert event["failure_kind"] == "ledger_account_unavailable"
         assert event["status_code"] == 503
         assert "exc_info" not in event
+        daily_report_harness.persist.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("upstream", "code"),
+        [(401, "lenco_auth_rejected"), (403, "lenco_auth_rejected"), (500, "lenco_unavailable")],
+    )
+    def test_lenco_rejection_is_a_clear_502_not_unhandled_500(
+        self,
+        daily_report_harness: DailyReportHarness,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        upstream: int,
+        code: str,
+    ) -> None:
+        sentinel = "SENTINEL_LENCO_KEY"
+        monkeypatch.setattr(
+            "app.routers.internal_reconciliation.run_daily_reconciliation_report",
+            AsyncMock(
+                side_effect=LencoReconciliationError(
+                    f"Lenco GET /accounts failed: {sentinel}", upstream_status=upstream
+                )
+            ),
+        )
+        with caplog.at_level(logging.ERROR):
+            response = daily_report_harness.client.post(
+                "/internal/reconciliation/daily-report",
+                headers={"X-Internal-Token": "dev-internal-reconciliation"},
+            )
+
+        assert response.status_code == 502
+        body = response.json()["error"]
+        assert body["code"] == code
+        assert body["details"] == {"upstream_status": upstream}
+        assert sentinel not in response.text
+        errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+        assert len(errors) == 1
+        event = json.loads(JsonFormatter().format(errors[0]))
+        assert event["failure_kind"] == code
+        assert sentinel not in json.dumps(event)
         daily_report_harness.persist.assert_not_called()
 
     def test_openapi_documents_sanitized_503_contract(self) -> None:
