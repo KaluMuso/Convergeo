@@ -554,7 +554,8 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
             # prefix, not that a file exists), so an empty list is always a 400.
             customer_id = _uuid_literal(
                 ledger.db.scalar(
-                    f"SELECT customer_id::text FROM public.orders WHERE id = '{_uuid_literal(oid)}'::uuid;"
+                    "SELECT customer_id::text FROM public.orders "
+                    f"WHERE id = '{_uuid_literal(oid)}'::uuid;"
                 )
                 or ""
             )
