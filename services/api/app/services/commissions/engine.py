@@ -143,10 +143,18 @@ def capture_order_commission(
     commission = compute_order_commission(commission_snapshot)
     posted_ids: list[str] = []
 
+    seen_suffixes: set[str] = set()
     for index, line in enumerate(commission.lines):
         if line.commission_ngwee <= 0:
             continue
+        # One key per snapshot line. The first line of a listing keeps the
+        # historic ``-commission-{listing_id}`` key (retries of already captured
+        # orders stay idempotent); later lines of the same listing (split bundle
+        # lines, variants) get the line index so they are not skipped (#1220).
         suffix = line.listing_id or str(index)
+        if suffix in seen_suffixes:
+            suffix = f"{suffix}-{index}"
+        seen_suffixes.add(suffix)
         posted = post_transaction(
             idempotency_key=f"{idempotency_key_prefix}-commission-{suffix}",
             template=LedgerTemplate.COMMISSION_CAPTURE,
