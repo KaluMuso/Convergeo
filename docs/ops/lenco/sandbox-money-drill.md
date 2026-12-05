@@ -231,3 +231,32 @@ Report assertion names: `webhook_events_no_duplicate_row`, `charge_received_unch
 - `docs/plan/launch-checklist.md` §3 — staging-gated proofs
 - `docs/production-readiness/2026-07-18/consolidated/release-gates.md` — S1–S6 definitions
 - `e2e/specs/checkout-false-success.spec.ts` — S6 Playwright matrix
+
+---
+
+## 4. Nightly money journey (`scripts/drills/money_journey.py`)
+
+Drives a **paid pickup order** through the real API and asserts order state plus ledger
+invariants after every step (global ledger sum 0, escrow held between 0 and the order
+total, `release_to_vendor` / `commission_capture` / `payout_executed` counts).
+
+| Scenario | Path                                                                               |
+| -------- | ---------------------------------------------------------------------------------- |
+| `happy`  | confirm → pack → ready for pickup → PIN verify → confirm received → release → payout |
+| `cancel` | vendor reject; nothing is released to the vendor                                    |
+| `return` | happy path to completion → customer return (lane 1) → vendor accepts → refund id    |
+
+```bash
+# Cassette (no network; what CI runs):
+uv run python scripts/drills/money_journey.py --mode cassette
+# Staging/sandbox only (same guards as the drill: LENCO_ENV=sandbox, never api.vergeo5.com):
+DRILL_VENDOR_TOKEN=… DRILL_BUYER_TOKEN=… DRILL_ORDER_ID=… \
+  uv run python scripts/drills/money_journey.py --mode live --scenario happy
+```
+
+Extra live inputs on top of section 2: `DRILL_VENDOR_TOKEN` (vendor JWT), `DRILL_ORDER_ID`
+(a freshly paid pickup order; run the collection leg first), `DRILL_ORDER_ITEM_ID`
+(return scenario) and `DRILL_VENDOR_PAYOUT_ID` (happy path payout status). The pickup PIN is
+read from the customer order detail and used once; it is never logged or written to the report.
+Exit codes: 0 PASS, 1 FAIL, 2 BLOCKED_EXTERNAL (missing config or non-sandbox guard).
+Refund-as-payout evidence stays in the drill's release/refund leg.

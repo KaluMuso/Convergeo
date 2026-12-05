@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "description": "Recorded per-step observations for the nightly money journey (cassette mode / unit tests).",
+  "scenarios": {
+    "happy": [
+      {
+        "step": "paid",
+        "order_status": "placed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "vendor_confirm",
+        "order_status": "confirmed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "vendor_pack",
+        "order_status": "processing",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "ready_for_pickup",
+        "order_status": "ready",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        },
+        "pin_valid": true
+      },
+      {
+        "step": "verify_pickup",
+        "order_status": "delivered",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "confirm_received",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "release",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 0,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 1,
+          "commission_capture": 1,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "payout",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 0,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 1,
+          "commission_capture": 1,
+          "payout_executed": 1
+        },
+        "payout_status": "paid"
+      }
+    ],
+    "cancel": [
+      {
+        "step": "paid",
+        "order_status": "placed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "vendor_reject",
+        "order_status": "cancelled",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 0,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      }
+    ],
+    "return": [
+      {
+        "step": "paid",
+        "order_status": "placed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "vendor_confirm",
+        "order_status": "confirmed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "vendor_pack",
+        "order_status": "processing",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "ready_for_pickup",
+        "order_status": "ready",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        },
+        "pin_valid": true
+      },
+      {
+        "step": "verify_pickup",
+        "order_status": "delivered",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "confirm_received",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "return_submitted",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        }
+      },
+      {
+        "step": "return_accepted",
+        "order_status": "completed",
+        "order_total_ngwee": 25000,
+        "ledger_sum_ngwee": 0,
+        "escrow_held_ngwee": 25000,
+        "kind_counts": {
+          "escrow_hold": 1,
+          "release_to_vendor": 0,
+          "commission_capture": 0,
+          "payout_executed": 0
+        },
+        "refund_id": "d5000000-0000-4000-8000-000000000005"
+      }
+    ]
+  }
+}
