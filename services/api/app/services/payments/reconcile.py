@@ -973,6 +973,39 @@ async def run_daily_reconciliation_report(
     )
 
 
+def attention_reasons(summary: dict[str, Any], discrepancies: dict[str, Any]) -> list[str]:
+    """Real findings that should page someone; policy-only caveats never do.
+
+    ``summary["clean"]`` is always False for a source daily run because the
+    documented provider-fact gaps are listed in ``issues``.  Those are standing
+    policy caveats, so alerting keys on the concrete findings below instead.
+    """
+    reasons: list[str] = []
+    if summary.get("movement_reconciliation_clean") is False:
+        reasons.append("movement_reconciliation_not_clean")
+    if int(discrepancies.get("balance_diff_ngwee", 0) or 0) != 0:
+        reasons.append("balance_difference")
+    for key in (
+        "provider_unmatched",
+        "local_unmatched",
+        "ambiguous",
+        "duplicate_provider_movement_ids",
+        "late_provider_movement_ids",
+        "orphaned_lenco",
+        "ledger_only",
+        "ngwee_mismatches",
+    ):
+        value = discrepancies.get(key)
+        if isinstance(value, list) and value:
+            reasons.append(key)
+    matches = discrepancies.get("matches")
+    if isinstance(matches, list) and any(
+        isinstance(m, dict) and int(m.get("difference_ngwee", 0) or 0) != 0 for m in matches
+    ):
+        reasons.append("amount_mismatch")
+    return reasons
+
+
 def _has_discrepancies(discrepancies: dict[str, Any]) -> bool:
     issues = discrepancies.get("issues")
     if isinstance(issues, list) and issues:
