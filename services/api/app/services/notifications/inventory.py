@@ -166,7 +166,6 @@ _RECIPIENT_KEYS = (
     "owner_user_id",
     "recipient_user_id",
     "reporter_user_id",
-    "user_id",
 )
 
 

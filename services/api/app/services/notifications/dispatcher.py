@@ -194,7 +194,11 @@ def route_to_live_channel(channel: str, live: frozenset[str] | None) -> str:
     """
     if live is None or channel in live:
         return channel
-    for candidate in DEFAULT_CHANNEL_ORDER:
+    # Only move FORWARD from the requested channel (whatsapp -> sms -> email). Going back
+    # would resend on a channel that already failed and strand the email fallback.
+    order = DEFAULT_CHANNEL_ORDER
+    start = order.index(channel) + 1 if channel in order else 0
+    for candidate in order[start:]:
         if candidate in live:
             return candidate
     return "email"

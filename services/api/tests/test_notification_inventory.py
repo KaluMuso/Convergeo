@@ -339,6 +339,24 @@ def test_route_to_live_channel() -> None:
     assert route_to_live_channel("email", frozenset({"email"})) == "email"
 
 
+def test_route_only_moves_forward_when_whatsapp_live_and_sms_off() -> None:
+    live = frozenset({"whatsapp", "email"})
+    assert route_to_live_channel("whatsapp", live) == "whatsapp"
+    # A failed WhatsApp send queues an sms fallback row: it must go to email, not back.
+    assert route_to_live_channel("sms", live) == "email"
+    assert route_to_live_channel("email", live) == "email"
+
+
+@pytest.mark.asyncio
+async def test_sms_fallback_row_goes_to_email_when_whatsapp_live_sms_off() -> None:
+    client = _Client()
+    _enqueue(client, "order_refund_required", {"order_id": "o1", "customer_id": "cust-1"}, "sms")
+    dispatcher, adapters = _dispatcher(client, frozenset({"whatsapp", "email"}))
+    await dispatcher.run_batch()
+    assert not adapters["whatsapp"].sent and not adapters["sms"].sent
+    assert len(adapters["email"].sent) == 1
+
+
 def test_live_channels_follow_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (
         "WHATSAPP_TOKEN",
@@ -439,6 +457,8 @@ def test_recipient_resolution_order() -> None:
     assert (
         recipient_user_id(client, "payout_sent", {"recipient_id": "a", "owner_user_id": "b"}) == "a"
     )
+    payload = {"user_id": "cust-1", "vendor_id": "ven-1"}
+    assert recipient_user_id(client, "enquiry_opened", payload) == "owner-1"
     assert recipient_user_id(client, "payout_failure_alert", {"recipient_id": "founder"}) is None
     assert recipient_user_id(client, "order_status_changed", {"customer_id": "cust-1"}) == "cust-1"
     assert recipient_user_id(client, "enquiry_opened", {"vendor_id": "ven-1"}) == "owner-1"
