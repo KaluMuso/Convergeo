@@ -6,6 +6,7 @@ from typing import Annotated, Any, Protocol
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
@@ -19,7 +20,7 @@ from app.services.payments.cod import (
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
-router = APIRouter(tags=["cod"])
+router = APIRouter(tags=["cod"], dependencies=[Depends(enforce_registered_policy)])
 
 
 class _ServiceRoleClient(Protocol):
@@ -65,8 +66,9 @@ def _load_vendor_for_owner(
     response = (
         scope_owner_vendor_query(
             service_client.client.table("vendors")
-        .select("id, owner_user_id")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
