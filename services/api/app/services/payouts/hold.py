@@ -70,8 +70,14 @@ WHERE o.vendor_id = {vendor_sql}
     raw = result.rows[0]
     try:
         collected_at = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-    except ValueError:
-        return
+    except ValueError as exc:
+        # Fail closed: a timestamp we cannot read must never release money early.
+        raise AppError(
+            code="ledger_query_failed",
+            message="Failed to evaluate escrow hold window",
+            http_status=500,
+            details={"error": "unparseable collection timestamp"},
+        ) from exc
     if collected_at.tzinfo is None:
         collected_at = collected_at.replace(tzinfo=UTC)
 
