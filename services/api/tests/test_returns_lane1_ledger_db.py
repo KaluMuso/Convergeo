@@ -9,6 +9,8 @@ import pytest
 from app.services.ledger.engine import ensure_vendor_ledger_accounts, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from tests.rls.conftest import (
+    PERSONA_UIDS,
+    Persona,
     PgConn,
     apply_migrations,
     resolve_db_url,
@@ -41,7 +43,7 @@ def db() -> Generator[PgConn, None, None]:
 
 def test_ensure_vendor_ledger_accounts_provisions_payable_and_cod(db: PgConn) -> None:
     vendor_id = str(uuid.uuid4())
-    owner_id = str(uuid.uuid4())
+    owner_id = PERSONA_UIDS[Persona.VENDOR]  # seeded auth user (FK on owner)
     slug = f"ledger-{vendor_id[:8]}"
     inserted = db.run(
         f"""
