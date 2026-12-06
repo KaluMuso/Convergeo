@@ -67,6 +67,13 @@ describe("auth-utils", () => {
     expect(parseAuthError({ status: 429, retryAfter: 45 }).code).toBe("throttled");
   });
 
+  it("maps a rejected email address to its own code, not generic", () => {
+    expect(parseAuthError({ code: "email_address_invalid", status: 400 }).code).toBe(
+      "invalid_email",
+    );
+    expect(parseAuthError({ code: "something_new", status: 400 }).code).toBe("generic");
+  });
+
   it("reads retry-after from 429 responses", () => {
     const response = new Response(null, {
       status: 429,
