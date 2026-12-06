@@ -2,15 +2,26 @@
 
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { configApi, type FeatureFlag } from "./api";
+import { ConfirmDiffDialog } from "./ConfirmDiffDialog";
+import { groupFlags, isMoneyAffectingFlag } from "./flag-metadata";
+
+type PendingToggle = {
+  flag: string;
+  from: boolean;
+  to: boolean;
+};
 
 export function FlagEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingToggle | null>(null);
+
+  const grouped = useMemo(() => groupFlags(rows), [rows]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,7 +40,9 @@ export function FlagEditor() {
     void load();
   }, [load]);
 
-  const toggle = async (flag: string, enabled: boolean) => {
+  const statusLabel = (enabled: boolean) => (enabled ? t("common.enabled") : t("common.disabled"));
+
+  const commitToggle = async (flag: string, enabled: boolean) => {
     try {
       await configApi.request(`/admin/config/flags/${flag}`, {
         method: "PATCH",
@@ -41,6 +54,25 @@ export function FlagEditor() {
     }
     emitToastKey("configSaved", { type: "success" });
     await load();
+  };
+
+  const requestToggle = (flag: string, enabled: boolean, current: boolean) => {
+    if (enabled === current) {
+      return;
+    }
+    if (isMoneyAffectingFlag(flag)) {
+      setPending({ flag, from: current, to: enabled });
+      return;
+    }
+    void commitToggle(flag, enabled);
+  };
+
+  const confirmPending = async () => {
+    if (!pending) {
+      return;
+    }
+    await commitToggle(pending.flag, pending.to);
+    setPending(null);
   };
 
   if (loading) {
@@ -63,29 +95,56 @@ export function FlagEditor() {
   }
 
   return (
-    <div className="space-y-3">
-      {rows.map((row) => (
-        <div
-          key={row.flag}
-          className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div>
-            <p className="font-mono text-sm text-text">{row.flag}</p>
-            <p className="text-xs text-muted">{row.description}</p>
+    <div className="space-y-6">
+      <p className="text-sm text-muted">{t("flags.moneyHint")}</p>
+      {grouped.map(({ key, items }) => (
+        <section key={key} className="space-y-3" aria-labelledby={`flag-group-${key}`}>
+          <h2 id={`flag-group-${key}`} className="text-sm font-semibold text-text">
+            {t(`flags.groups.${key}`)}
+          </h2>
+          <div className="space-y-3">
+            {items.map((row) => (
+              <div
+                key={row.flag}
+                className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-sm text-text">{row.flag}</p>
+                    {isMoneyAffectingFlag(row.flag) ? (
+                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
+                        {t("flags.riskMoney")}
+                      </span>
+                    ) : null}
+                  </div>
+                  {row.description ? <p className="text-xs text-muted">{row.description}</p> : null}
+                </div>
+                <label className="inline-flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    data-testid={`flag-switch-${row.flag}`}
+                    checked={row.enabled}
+                    onChange={(event) => requestToggle(row.flag, event.target.checked, row.enabled)}
+                  />
+                  <span className="text-sm">{statusLabel(row.enabled)}</span>
+                </label>
+              </div>
+            ))}
           </div>
-          <label className="inline-flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={row.enabled}
-              onChange={(event) => void toggle(row.flag, event.target.checked)}
-            />
-            <span className="text-sm">
-              {row.enabled ? t("common.enabled") : t("common.disabled")}
-            </span>
-          </label>
-        </div>
+        </section>
       ))}
+
+      <ConfirmDiffDialog
+        open={pending !== null}
+        dangerous={pending !== null}
+        fromLabel={t("confirm.from")}
+        toLabel={t("confirm.to")}
+        fromValue={pending ? statusLabel(pending.from) : ""}
+        toValue={pending ? statusLabel(pending.to) : ""}
+        onCancel={() => setPending(null)}
+        onConfirm={confirmPending}
+      />
     </div>
   );
 }
