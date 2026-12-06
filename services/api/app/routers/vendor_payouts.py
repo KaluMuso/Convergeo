@@ -68,7 +68,8 @@ class PayoutHistoryResponse(StrictModel):
 class PayoutMethodChangeRequest(StrictModel):
     payout_msisdn: str = Field(min_length=9, max_length=20)
     payout_rail: MomoOperator
-    otp: str = Field(min_length=6, max_length=6)
+    # Supabase email OTPs are 6-8 digits (prod uses 8); never pin the length to 6.
+    otp: str = Field(min_length=6, max_length=8)
     channel: ReauthChannel = "email"
 
     @field_validator("otp")

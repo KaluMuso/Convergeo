@@ -96,10 +96,8 @@ describe("account privacy (DPA) page i18n", () => {
       "placeholder",
       privacy.delete.confirmPhraseHint,
     );
-    expect(screen.getByRole("group", { name: privacy.delete.otpAria })).toBeInTheDocument();
-    // ICU placeholders ({position}, {total}) interpolate per OTP digit.
-    expect(screen.getByLabelText("Digit 1 of 6")).toBeInTheDocument();
-    expect(screen.getByLabelText("Digit 6 of 6")).toBeInTheDocument();
+    // Email OTP is 6-8 digits (prod sends 8), so it is one numeric input, not fixed boxes.
+    expect(screen.getByLabelText(privacy.delete.otpAria)).toHaveAttribute("maxlength", "8");
     expect(screen.getByRole("button", { name: privacy.delete.submit })).toBeDisabled();
 
     // Account email loads async (delete step-up is email OTP); the send-code button then becomes enabled.
