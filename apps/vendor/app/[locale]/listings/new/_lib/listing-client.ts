@@ -24,7 +24,7 @@ export function createListingClient(
     suggestProducts(query: string): Promise<SuggestItem[]> {
       const params = new URLSearchParams({
         q: query,
-        kind: "product",
+        kind: "products",
         limit: "8",
       });
       return client
