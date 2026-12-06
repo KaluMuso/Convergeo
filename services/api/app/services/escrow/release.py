@@ -25,7 +25,7 @@ from app.services.escrow.release_accounting import (
     order_has_refund_remainder,
     post_order_delivery_funding,
     release_blocked_reason,
-    remaining_escrow_ngwee,
+    release_remainder_snapshot,
     scale_commission_snapshot_for_gross,
 )
 from app.services.ledger.engine import post_transaction
@@ -525,14 +525,37 @@ def evaluate_and_release(
                 outcome="held",
                 reason="ledger_lookup_failed",
             )
-    if order_has_refund_remainder(order_id):
-        remaining = remaining_escrow_ngwee(order_id)
+    try:
+        has_refund_remainder = order_has_refund_remainder(order_id)
+    except ReleaseAccountingError:
+        return ReleaseResult(
+            order_id=order_id,
+            outcome="held",
+            reason="ledger_lookup_failed",
+        )
+    if has_refund_remainder:
+        # One ledger read (strict: a failed lookup holds the release). Retry after a
+        # crash mid-release: the first attempt's commission/fee captures are already
+        # out of escrow, so add them back to rebuild the escrow it saw. The vendor
+        # gross (and commission computed on it) is then identical, instead of
+        # shrinking and stranding the difference in escrow.
+        try:
+            remaining, prior_commission, prior_fee = release_remainder_snapshot(order_id)
+        except ReleaseAccountingError:
+            return ReleaseResult(
+                order_id=order_id,
+                outcome="held",
+                reason="ledger_lookup_failed",
+            )
         if remaining <= 0:
             return ReleaseResult(
                 order_id=order_id,
                 outcome="not_eligible",
                 reason="order_refunded",
             )
+        remaining += prior_commission + prior_fee
+        if prior_fee > 0:
+            delivery_capture_ngwee = context.delivery_fee_ngwee
         # The uncaptured delivery fee is still in escrow; it is platform revenue,
         # so take it out of the remainder before the vendor's share is computed.
         # A lane-1 item return already refunded the fee to the customer: that

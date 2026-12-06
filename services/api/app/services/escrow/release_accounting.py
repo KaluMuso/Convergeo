@@ -267,6 +267,28 @@ def remaining_escrow_ngwee(order_id: str) -> int:
     )
 
 
+def release_remainder_snapshot(order_id: str) -> tuple[int, int, int]:
+    """(remaining escrow now, commission captured, delivery fee captured) in ONE read.
+
+    Release posts commission, delivery fee and vendor net as separate ledger
+    transactions. On a retry after a crash between them, callers add the prior
+    captures back to the remainder to rebuild the escrow the FIRST attempt saw, so
+    the vendor gross is not recomputed from an already-reduced remainder. All three
+    numbers come from a single ledger read so a concurrent sweep cannot skew them,
+    and a failed lookup raises (fail closed) instead of reading as zeros.
+    """
+    summary = summarize_order_release_ledger(order_id, strict=True)
+    remaining = (
+        summary.charge_received_ngwee
+        - summary.commission_captured_ngwee
+        - summary.delivery_fee_captured_ngwee
+        - summary.vendor_released_ngwee
+        - summary.refund_drained_ngwee
+        + summary.advance_recovered_ngwee
+    )
+    return remaining, summary.commission_captured_ngwee, summary.delivery_fee_captured_ngwee
+
+
 def delivery_fee_capture_idempotency_key(order_id: str) -> str:
     """One delivery-fee capture per order, shared by prepaid release and COD."""
     return f"delivery-fee-{order_id}"
@@ -468,9 +490,10 @@ def order_has_refund_remainder(order_id: str) -> bool:
 
     Requires a refund ledger drain (not merely a refunds row) and positive
     remaining escrow. Full-order refunds and in-flight refunds with no ledger
-    yet stay blocked.
+    yet stay blocked. Strict: a failed ledger read raises ``ReleaseAccountingError``
+    (callers hold) instead of reading as zeros and falling into the full-gross path.
     """
-    summary = summarize_order_release_ledger(order_id)
+    summary = summarize_order_release_ledger(order_id, strict=True)
     remaining = (
         summary.charge_received_ngwee
         - summary.commission_captured_ngwee
@@ -533,8 +556,14 @@ def release_blocked_reason(*, status: str, order_id: str) -> str | None:
     return None
 
 
-def summarize_order_release_ledger(order_id: str) -> OrderReleaseLedgerSummary:
-    """Aggregate charge / commission / release / refund legs for reconciliation."""
+def summarize_order_release_ledger(
+    order_id: str, *, strict: bool = False
+) -> OrderReleaseLedgerSummary:
+    """Aggregate charge / commission / release / refund legs for reconciliation.
+
+    ``strict`` raises ``ReleaseAccountingError`` on a failed/garbled lookup instead
+    of returning zeros (money callers must not act on a silent zero summary).
+    """
     order_sql = _sql_uuid(order_id)
     script = f"""
 SELECT
@@ -561,6 +590,8 @@ WHERE lt.order_id = {order_sql}
 """
     result = run_sql_script(script)
     if not result.ok or not result.rows:
+        if strict:
+            raise ReleaseAccountingError("ledger_lookup_failed")
         return OrderReleaseLedgerSummary(
             order_id=order_id,
             charge_received_ngwee=0,
@@ -572,6 +603,8 @@ WHERE lt.order_id = {order_sql}
     # equals the economic amount. Commission/delivery/release debit escrow — abs likewise.
     parts = result.rows[0].split("|")
     if len(parts) != 6:
+        if strict:
+            raise ReleaseAccountingError("ledger_lookup_failed")
         return OrderReleaseLedgerSummary(
             order_id=order_id,
             charge_received_ngwee=0,

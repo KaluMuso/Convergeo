@@ -18,6 +18,7 @@ import type { RequestQuoteLabels } from "../../../_components/pdp/request-quote-
 
 vi.mock("../../../../../../lib/customer-session", () => ({
   useSession: vi.fn(),
+  initializeCustomerSession: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/en/s/svc-1" }));
 
