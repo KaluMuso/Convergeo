@@ -97,6 +97,18 @@ MONEY = re.compile(
     r")"
 )
 
+# Unit-test-only files. Production code, fixtures, DB-backed/real-stack suites and
+# tests/rls are deliberately NOT here: they feed the heavy gates, so changing them
+# keeps the normal tiering. A test-only change cannot alter the shipped bundle,
+# the migration ledger or the real-stack money path, so perf, typegen and
+# real-stack are skipped on the PR and still run on master.
+TEST_ONLY = re.compile(
+    r"^(?:"
+    r"services/api/tests/test_(?!.*(?:_db|real_stack|rls))[^/]*\.py"
+    r"|(?:apps|packages)/.*(?:\.(?:test|spec)\.tsx?|/__tests__/[^/]+\.tsx?)"
+    r")$"
+)
+
 COORDINATOR_REVIEW_PREFIX = "codex/coordinator-ci-review-"
 
 OUTPUTS = (
@@ -157,6 +169,8 @@ def classify(
     to_master = base_ref == "master"
     backend = api or db  # anything that can change DB, money or API behaviour
 
+    test_only = bool(files) and all(TEST_ONLY.match(path) for path in files)
+
     # A change set that matches no known category is unclassified: run everything.
     if not (frontend or backend):
         return everything
@@ -167,6 +181,8 @@ def classify(
     )
     run_heavy = backend and (to_master or money)
     run_perf = web and (to_master or money)
+    if test_only:
+        run_typegen = run_heavy = run_perf = False
 
     return {
         "docs_only": False,
