@@ -483,4 +483,41 @@ describe("UssdWait no-prompt notice", () => {
     expect(onCheckNow).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+
+  it("offers Cancel and try again after the wait and shows when payment is already collected", async () => {
+    vi.useFakeTimers();
+    const onCancel = vi
+      .fn<() => Promise<"collected" | "failed" | null>>()
+      .mockResolvedValue("collected");
+    render(
+      <UssdWait
+        locale="en"
+        amountNgwee={800}
+        rail="airtel"
+        labels={{
+          ...noPromptLabels,
+          noPromptCancel: checkoutMessages.checkout.ussd.noPromptCancel,
+          noPromptCancelError: checkoutMessages.checkout.ussd.noPromptCancelError,
+          noPromptCollected: checkoutMessages.checkout.ussd.noPromptCollected,
+        }}
+        payerPhone="+260971715270"
+        onCancel={onCancel}
+        noPromptAfterMs={60_000}
+      />,
+    );
+    expect(screen.queryByTestId("ussd-cancel")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await act(async () => {
+      screen.getByTestId("ussd-cancel").click();
+    });
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("ussd-cancel-error")).toHaveTextContent(
+      checkoutMessages.checkout.ussd.noPromptCollected,
+    );
+    vi.useRealTimers();
+  });
 });

@@ -518,3 +518,82 @@ class TestPaymentRetryHardening:
         assert error["details"]["detected_rail"] == "airtel"
         # No second collection was started for the wrong network.
         assert len(fake_client.tables["payments"].rows) == 1
+
+
+class TestCancelUnansweredAttempt:
+    def _post(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        *,
+        outcome: str,
+        user: str = CUSTOMER_A_ID,
+        token: str = TOKEN_A,
+        cod: bool = False,
+    ) -> Any:
+        from app.services.payments.unanswered import UnansweredOutcome
+
+        _mock_auth(monkeypatch, user)
+        _seed_group(fake_client, customer_id=CUSTOMER_A_ID)
+        _seed_order(fake_client, customer_id=CUSTOMER_A_ID, cod=cod)
+        _seed_payment(fake_client, status="initiated")
+        service_wrapper = _mock_supabase(monkeypatch, fake_client)
+        monkeypatch.setattr(
+            "app.routers.payment_status.bump_rate_counter", lambda **_kwargs: (True, 0)
+        )
+
+        async def fake_cancel(*_a: Any, **_k: Any) -> UnansweredOutcome:
+            return UnansweredOutcome(outcome)
+
+        monkeypatch.setattr("app.routers.payment_status.cancel_unanswered_attempt", fake_cancel)
+        monkeypatch.setattr("app.routers.payment_status.get", lambda _p: MagicMock())
+        app = create_app()
+        app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
+        with TestClient(app, raise_server_exceptions=False) as client:
+            return client.post(
+                "/payments/cancel-attempt",
+                headers=_auth_headers(token),
+                json={"checkout_group_id": CHECKOUT_GROUP_ID},
+            )
+
+    def test_cancelled(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        response = self._post(monkeypatch, fake_client, outcome="cancelled")
+        assert response.status_code == 200
+        assert response.json()["result"] == "cancelled"
+
+    def test_other_customer_forbidden(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        response = self._post(
+            monkeypatch, fake_client, outcome="cancelled", user=CUSTOMER_B_ID, token=TOKEN_B
+        )
+        assert response.status_code == 403
+
+    def test_cod_has_nothing_to_cancel(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        response = self._post(monkeypatch, fake_client, outcome="cancelled", cod=True)
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "payment.cod_no_retry"
+
+    @pytest.mark.parametrize(
+        ("outcome", "status", "code"),
+        [
+            ("collected", 409, "payment.already_collected"),
+            ("unverified", 503, "payment.cancel_unverified"),
+            ("not_applicable", 409, "payment.nothing_to_cancel"),
+        ],
+    )
+    def test_refusals(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        outcome: str,
+        status: int,
+        code: str,
+    ) -> None:
+        response = self._post(monkeypatch, fake_client, outcome=outcome)
+        assert response.status_code == status
+        assert response.json()["error"]["code"] == code

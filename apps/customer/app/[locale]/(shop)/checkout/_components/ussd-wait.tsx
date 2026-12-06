@@ -83,6 +83,11 @@ export type UssdWaitLabels = {
   /** Templates use {phone} and {network}. */
   noPromptBody?: string;
   noPromptCheck?: string;
+  noPromptCancel?: string;
+  noPromptCancelling?: string;
+  noPromptCancelError?: string;
+  /** Lenco says the money is already collected: never offer to pay again. */
+  noPromptCollected?: string;
   networkMtn?: string;
   networkAirtel?: string;
 };
@@ -96,6 +101,8 @@ type UssdWaitProps = {
   payerPhone?: string | null;
   /** Re-reads the payment status now (no new payment is started). */
   onCheckNow?: () => void;
+  /** Cancels the unanswered attempt (the server asks Lenco first). Resolves to a problem or null. */
+  onCancel?: () => Promise<"collected" | "failed" | null>;
   /** Test seam; production uses {@link NO_PROMPT_AFTER_MS}. */
   noPromptAfterMs?: number;
 };
@@ -132,8 +139,11 @@ export function UssdWait({
   labels,
   payerPhone = null,
   onCheckNow,
+  onCancel,
   noPromptAfterMs = NO_PROMPT_AFTER_MS,
 }: UssdWaitProps) {
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelProblem, setCancelProblem] = useState<"collected" | "failed" | null>(null);
   const amountLocale = `${locale}-ZM`;
   const formattedAmount = formatK(amountNgwee, { locale: amountLocale });
   const [noPrompt, setNoPrompt] = useState(false);
@@ -189,6 +199,36 @@ export function UssdWait({
                 .join(payerPhone ?? "")
                 .split("{network}")
                 .join(networkLabel)}
+            </p>
+          ) : null}
+          {onCancel && labels.noPromptCancel ? (
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => {
+                setCancelling(true);
+                setCancelProblem(null);
+                void onCancel()
+                  .then((problem) => setCancelProblem(problem))
+                  .finally(() => setCancelling(false));
+              }}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-card border border-border bg-surface px-4 font-body text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-60"
+              data-testid="ussd-cancel"
+            >
+              {cancelling
+                ? (labels.noPromptCancelling ?? labels.noPromptCancel)
+                : labels.noPromptCancel}
+            </button>
+          ) : null}
+          {cancelProblem ? (
+            <p
+              role="alert"
+              className="font-body text-sm text-danger"
+              data-testid="ussd-cancel-error"
+            >
+              {cancelProblem === "collected"
+                ? (labels.noPromptCollected ?? labels.noPromptCancelError)
+                : labels.noPromptCancelError}
             </p>
           ) : null}
           {onCheckNow && labels.noPromptCheck ? (
@@ -406,6 +446,28 @@ export function PendingPaymentShell({
     }
   };
 
+  const handleCancelUnanswered = async (): Promise<"collected" | "failed" | null> => {
+    const token = session?.access_token;
+    const apiBase = getApiBaseUrl();
+    if (!token || !apiBase) {
+      return "failed";
+    }
+    try {
+      const client = createApiClient({ baseUrl: apiBase, getToken: () => token });
+      await client.request("/payments/cancel-attempt", {
+        method: "POST",
+        body: JSON.stringify({ checkout_group_id: groupId }),
+      });
+    } catch (error) {
+      return error instanceof ApiError && error.code === "payment.already_collected"
+        ? "collected"
+        : "failed";
+    }
+    // Stock and coupon are released; a fresh checkout starts from the cart.
+    router.push(`/${locale}/cart`);
+    return null;
+  };
+
   if (sessionLoading || (!statusPayload && !loadError)) {
     return (
       <div className="space-y-4" aria-live="polite">
@@ -617,6 +679,7 @@ export function PendingPaymentShell({
         rail={statusPayload.rail}
         labels={labels.ussd}
         payerPhone={statusPayload.payer_phone}
+        onCancel={handleCancelUnanswered}
         onCheckNow={() => {
           void (async () => {
             try {

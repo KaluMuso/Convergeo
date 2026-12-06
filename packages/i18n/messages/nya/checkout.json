@@ -398,8 +398,12 @@
       "title": "Onani phone yanu",
       "waiting": "Tikudikira approval…",
       "noPromptTitle": "⚠ No prompt? Check the network or try again",
-      "noPromptBody": "⚠ We sent the request to {phone} on {network}. If that number or network is wrong, the request will end on its own and you can try again with the right one.",
+      "noPromptBody": "⚠ We sent the request to {phone} on {network}. If that number or network is wrong, cancel and try again with the right one. If you already approved it, wait here.",
       "noPromptCheck": "⚠ Check again now",
+      "noPromptCancel": "⚠ Cancel and try again",
+      "noPromptCancelling": "⚠ Cancelling…",
+      "noPromptCancelError": "⚠ We couldn't cancel yet. Try again in a moment.",
+      "noPromptCollected": "⚠ Your payment is being confirmed. Please do not pay again.",
       "networkMtn": "MTN",
       "networkAirtel": "Airtel"
     },

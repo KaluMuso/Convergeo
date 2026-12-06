@@ -375,8 +375,12 @@
       "waiting": "En attente de votre paiement…",
       "doNotClose": "Gardez cette page ouverte pendant que vous payez sur votre téléphone.",
       "noPromptTitle": "Pas de demande ? Vérifiez le réseau ou réessayez",
-      "noPromptBody": "Nous avons envoyé la demande au {phone} sur {network}. Si ce numéro ou ce réseau est incorrect, la demande prendra fin d'elle-même et vous pourrez réessayer avec le bon.",
+      "noPromptBody": "Nous avons envoyé la demande au {phone} sur {network}. Si ce numéro ou ce réseau est incorrect, annulez et réessayez avec le bon. Si vous avez déjà approuvé, patientez ici.",
       "noPromptCheck": "Vérifier maintenant",
+      "noPromptCancel": "Annuler et réessayer",
+      "noPromptCancelling": "Annulation…",
+      "noPromptCancelError": "Impossible d'annuler pour l'instant. Réessayez dans un instant.",
+      "noPromptCollected": "Votre paiement est en cours de confirmation. Ne payez pas à nouveau.",
       "networkMtn": "MTN",
       "networkAirtel": "Airtel"
     },
