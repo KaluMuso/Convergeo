@@ -8,6 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 
+import { initializeCustomerSession } from "../../../../../lib/customer-session";
+
 import { useContactVendor } from "./use-contact-vendor";
 
 export type ContactVendorLabels = {
@@ -93,6 +95,8 @@ export function ContactVendorButton({
         loadingLabel={labels.submitting}
         onClick={() => {
           reset();
+          // Session init is deferred to idle; opening the dialog needs it now.
+          void initializeCustomerSession().catch(() => undefined);
           setOpen(true);
         }}
       >
@@ -127,15 +131,10 @@ export function ContactVendorButton({
             </Link>
           </div>
         ) : status === "success" ? (
-          <div
-            className="mt-4 space-y-2"
-            data-testid="pdp-contact-vendor-success"
-          >
+          <div className="mt-4 space-y-2" data-testid="pdp-contact-vendor-success">
             <p className="font-medium text-text">{labels.successTitle}</p>
             <p className="text-sm text-text-2">
-              {reusedExistingThread
-                ? labels.successContinued
-                : labels.successBody}
+              {reusedExistingThread ? labels.successContinued : labels.successBody}
             </p>
             <Button
               type="button"
@@ -154,10 +153,7 @@ export function ContactVendorButton({
               void handleSubmit();
             }}
           >
-            <FormField
-              label={labels.messageLabel}
-              errorMessage={errorMessage ?? undefined}
-            >
+            <FormField label={labels.messageLabel} errorMessage={errorMessage ?? undefined}>
               <Textarea
                 name="message"
                 value={message}
