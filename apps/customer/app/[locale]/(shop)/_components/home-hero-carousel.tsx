@@ -188,15 +188,18 @@ export function HomeHeroCarousel({
     return [...curated.slice(0, 1), ...sponsored, ...curated.slice(1)];
   }, [brandName, locale, sponsoredSlides, t]);
 
+  const slideOfTemplate = String(t.raw("home.hero.carousel.slideOf"));
   const labels = useMemo(
     () => ({
       previous: t("home.hero.carousel.previous"),
       next: t("home.hero.carousel.next"),
+      // Plain {current}/{total} placeholders: substitute on the raw template instead of
+      // constructing an ICU formatter per call (it ran per slide per render, ~50 ms at 6x CPU).
       slideOf: (current: number, total: number) =>
-        t("home.hero.carousel.slideOf", { current, total }),
+        slideOfTemplate.replace("{current}", String(current)).replace("{total}", String(total)),
       ariaLabel: t("home.hero.carousel.ariaLabel"),
     }),
-    [t],
+    [t, slideOfTemplate],
   );
 
   return (

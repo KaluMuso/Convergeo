@@ -124,6 +124,10 @@ class DecideDisputeRequest(BaseModel):
     # qa-1 #1194: optional confirmation; refunds go only to the verified destination.
     customer_momo: str | None = Field(default=None, min_length=8, max_length=20)
     customer_rail: Literal["mtn", "airtel", "zamtel"] = "mtn"
+    # Admin-only: re-drive a refund whose previous attempt failed (qa-1 #1221).
+    refund_idempotency_key: str | None = Field(
+        default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9._-]+$"
+    )
 
     @model_validator(mode="after")
     def require_partial_amount(self) -> DecideDisputeRequest:
@@ -588,6 +592,7 @@ async def decide_dispute(
         customer_momo=body.customer_momo,
         customer_rail=body.customer_rail,
         partial_refund_ngwee=body.partial_refund_ngwee,
+        refund_idempotency_key=body.refund_idempotency_key,
     )
 
     after = {
