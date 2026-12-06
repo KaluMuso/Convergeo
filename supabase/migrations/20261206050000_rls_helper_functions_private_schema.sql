@@ -45,11 +45,26 @@
 --         and v.owner_user_id = (select auth.uid())));
 --   grant execute on function public.clip_vendor_in_pilot(uuid) to anon, authenticated;
 --   grant execute on function public.product_class_customer_released(char) to anon, authenticated;
---   -- run the two grants/alters before dropping the private twins:
+--   -- MANDATORY, before dropping the private twins: restore the ORIGINAL public bodies.
+--   -- The public functions currently delegate to private.*; dropping private first would make
+--   -- public.* (and the enforce_product_strategy_listing_policy trigger) fail on every listing write.
+--   create or replace function public.product_class_customer_released(p_class char(1))
+--   returns boolean language sql stable security definer set search_path = '' as $fn$
+--     select case p_class
+--       when 'D' then exists (select 1 from public.feature_flags where flag = 'product_class_d_customer_release' and enabled)
+--         and exists (select 1 from public.feature_flags where flag = 'product_class_d_operations_approved' and enabled)
+--       when 'C' then exists (select 1 from public.feature_flags where flag = 'product_class_c_customer_release' and enabled)
+--       when 'E' then exists (select 1 from public.feature_flags where flag = 'product_class_e_customer_release' and enabled)
+--       else true
+--     end; $fn$;
+--   create or replace function public.clip_vendor_in_pilot(p_vendor_id uuid)
+--   returns boolean language sql stable security definer set search_path = public, pg_temp as $fn$
+--     select coalesce((select pc.value = 'false'::jsonb from public.platform_config pc
+--                       where pc.key = 'clip_pilot_allowlist_enforced'), false)
+--       or exists (select 1 from public.clip_pilot_vendors cpv where cpv.vendor_id = p_vendor_id); $fn$;
+--   -- only then:
 --   drop function if exists private.clip_vendor_in_pilot(uuid);
 --   drop function if exists private.product_class_customer_released(char);
---   -- (restore the original public bodies from 20261124090000 / 20260813064106 if desired;
---   --  the delegating bodies below return identical results.)
 
 create schema if not exists private;
 
