@@ -1510,6 +1510,7 @@
     "loading": "加载中…",
     "balances": {
       "heading": "您的收入",
+      "earned": "累计收入",
       "escrowHeld": "等待送达（平台托管中）",
       "released": "可打款给您（已释放）",
       "paidOut": "已打款",
