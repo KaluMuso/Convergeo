@@ -10,6 +10,7 @@ export type AccountNavLabels = {
   ariaLabel: string;
   overview: string;
   orders: string;
+  returns: string;
   rewards: string;
   tickets: string;
   jobs: string;
@@ -42,6 +43,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { key: "overview", href: (locale) => `/${locale}/account` },
   { key: "orders", href: (locale) => `/${locale}/account/orders` },
+  { key: "returns", href: (locale) => `/${locale}/account/orders?from=returns` },
   { key: "rewards", href: (locale) => `/${locale}/account/rewards` },
   { key: "tickets", href: (locale) => `/${locale}/account/tickets` },
   { key: "jobs", href: (locale) => `/${locale}/account/jobs` },
@@ -62,7 +64,11 @@ function isActivePath(pathname: string, href: string, key: NavItem["key"]): bool
   if (key === "overview") {
     return pathname === href || pathname === `${href}/`;
   }
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (key === "returns") {
+    return pathname.includes("/account/orders");
+  }
+  const baseHref = href.split("?")[0] ?? href;
+  return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
 }
 
 export function AccountNav({

@@ -40,6 +40,7 @@ const navLabels = {
   ariaLabel: accountMessages.title,
   overview: accountMessages.nav.overview,
   orders: accountMessages.nav.orders,
+  returns: accountMessages.nav.returns,
   rewards: accountMessages.nav.rewards,
   tickets: accountMessages.nav.tickets,
   jobs: accountMessages.nav.jobs,

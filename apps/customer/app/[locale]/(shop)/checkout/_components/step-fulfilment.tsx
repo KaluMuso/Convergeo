@@ -281,6 +281,7 @@ export type CheckoutShellLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
   retry: string;
   backToCart: string;
   /** `{cap}` — shown at checkout start when no payment method can take this total. */
@@ -310,6 +311,7 @@ type ResolvedCheckoutLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
   retry: string;
   backToCart: string;
   overCodCap: ((cap: string) => string) | null;
@@ -474,6 +476,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
     loading: messages.loading,
     error: messages.error,
     emptyCart: messages.emptyCart,
+    continueShopping: messages.continueShopping,
     retry: messages.retry,
     backToCart: messages.backToCart,
     overCodCap: messages.overCodCapTemplate
@@ -589,7 +592,7 @@ function IdentityCheckoutShell({
           // An empty cart is not an error: send the shopper to the cart, which
           // owns the empty state and the way back into the catalogue.
           started.current = false;
-          router.replace(cartPath);
+          router.replace(`${cartPath}?notice=checkout_empty`);
           return;
         }
         setCheckoutSession(response);
@@ -601,7 +604,7 @@ function IdentityCheckoutShell({
         started.current = false;
         if (error instanceof ApiError) {
           if (error.code === "checkout.cart_empty") {
-            router.replace(cartPath);
+            router.replace(`${cartPath}?notice=checkout_empty`);
             return;
           }
           if (
@@ -749,8 +752,11 @@ function IdentityCheckoutShell({
     return (
       <div role="status" className="space-y-3" data-testid="checkout-empty-cart">
         <p className="font-body text-sm text-text">{labels.emptyCart}</p>
-        <Link href={cartPath} className="font-body text-sm underline">
-          {labels.backToCart}
+        <Link
+          href={`/${locale}`}
+          className="inline-flex min-h-11 items-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {labels.continueShopping}
         </Link>
       </div>
     );

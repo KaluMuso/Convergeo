@@ -15,7 +15,8 @@
     "paymentCod": "Pay when it arrives",
     "paymentPrepaid": "Paid",
     "paymentPending": "Not paid yet",
-    "paymentPendingHint": "We have not got your payment yet, so this order is not paid."
+    "paymentPendingHint": "We have not got your payment yet, so this order is not paid.",
+    "returnsGuide": "Open an order, then tap Request a return to start a return for that purchase."
   },
   "detail": {
     "title": "Order details",

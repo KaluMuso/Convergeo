@@ -15,7 +15,8 @@
     "paymentCod": "货到付款",
     "paymentPrepaid": "已付款",
     "paymentPending": "尚未付款",
-    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。"
+    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。",
+    "returnsGuide": "打开订单，然后点“申请退货”即可为该笔购买发起退货。"
   },
   "detail": {
     "title": "订单详情",

@@ -48,7 +48,8 @@
     "vendorOrder": "Kuchokera kwa {vendor}",
     "viewOrder": "Onani order",
     "paymentPending": "Payment ikudikira",
-    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa."
+    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa.",
+    "returnsGuide": "Tsegulani order, kenako dinani Request a return kuyambitsa return pa purchase imeneyo."
   },
   "status": {
     "cancelled": "Yacotsedwa",

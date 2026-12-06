@@ -51,6 +51,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
     escrowTeaser: t("cart.escrowTeaser"),
     escrowSteps: [t("cart.escrowStep1"), t("cart.escrowStep2"), t("cart.escrowStep3")],
     stockUnavailableNotice: t("cart.stockUnavailableNotice"),
+    checkoutEmptyNotice: t("checkout.emptyCart"),
     reservationExpiredNotice: t("checkout.reservationExpired"),
     summaryHeading: t("cart.summaryHeading"),
     offerSavings: t("cart.offerSavings"),
