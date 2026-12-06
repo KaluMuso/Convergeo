@@ -99,6 +99,7 @@ describe("ListingCard link a11y", () => {
       "href",
       "/en/v/alpha-electronics",
     );
+    expect(screen.getByTestId("product-card").textContent).toContain("Sold by Alpha Electronics");
   });
 
   it("uses the standalone listing route when no canonical product slug exists", () => {

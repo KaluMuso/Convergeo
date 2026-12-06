@@ -16,7 +16,7 @@ import { queueListingImpression } from "../../../../../lib/listing-view-telemetr
 import { isDemoListingPublicId, shouldShowSampleListingBadge } from "../demo-listing";
 import { offerBadgeLabel, type OfferBadgeLabels } from "../offers/offer-badge";
 import { formatMadeToOrderBadge, type MadeToOrderLabels } from "../sale-quantity";
-import { SellerNameLink } from "../seller-name-link";
+import { SoldByVendorLabel } from "../seller-name-link";
 
 import { ListingLogisticsPills, type LogisticsPillLabels } from "./logistics-pills";
 import { useLocalWishlist } from "./use-local-wishlist";
@@ -281,17 +281,15 @@ export function ListingCard({
   // Dense cards already carry the delivery line; the pill row is for roomy layouts only.
   const showLogisticsPills = Boolean(labels.logistics) && density !== "compact";
 
-  const vendorDisplayName = labels.vendor.replace("{vendor}", listing.vendorName);
-  const vendorLabel = listing.vendorSlug?.trim() ? (
-    <SellerNameLink
+  const vendorLabel = (
+    <SoldByVendorLabel
+      template={labels.vendor}
       locale={locale}
       vendorSlug={listing.vendorSlug}
       vendorName={listing.vendorName}
       stopPropagation
       data-testid="listing-card-vendor-link"
     />
-  ) : (
-    vendorDisplayName
   );
 
   const card = (
