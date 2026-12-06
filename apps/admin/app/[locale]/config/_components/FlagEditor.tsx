@@ -1,5 +1,6 @@
 "use client";
 
+import { glassClass } from "@vergeo/ui/src/glass";
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -96,7 +97,13 @@ export function FlagEditor() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted">{t("flags.moneyHint")}</p>
+      <p
+        role="status"
+        data-testid="flags-money-status-strip"
+        className={`rounded-md px-3 py-2 text-sm text-text ${glassClass("bar")}`}
+      >
+        {t("flags.moneyHint")}
+      </p>
       {grouped.map(({ key, items }) => (
         <section key={key} className="space-y-3" aria-labelledby={`flag-group-${key}`}>
           <h2 id={`flag-group-${key}`} className="text-sm font-semibold text-text">
@@ -106,7 +113,7 @@ export function FlagEditor() {
             {items.map((row) => (
               <div
                 key={row.flag}
-                className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

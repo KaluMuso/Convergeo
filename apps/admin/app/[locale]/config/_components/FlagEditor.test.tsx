@@ -134,6 +134,19 @@ describe("FlagEditor", () => {
     expect(JSON.parse(String(patchesAfterConfirm[0]?.[1]?.body))).toEqual({ enabled: true });
   });
 
+  it("renders the money hint on a glass status strip and solid flag rows", async () => {
+    await renderEditor();
+
+    const strip = document.body.querySelector('[data-testid="flags-money-status-strip"]');
+    expect(strip?.className).toContain("v-glass");
+    expect(strip?.className).toContain("v-glass--bar");
+    expect(strip?.className).toContain("text-text");
+
+    const row = document.body.querySelector('[data-testid="flag-switch-coupons"]')?.closest("div");
+    expect(row?.className).toContain("bg-surface");
+    expect(row?.className).not.toContain("v-glass");
+  });
+
   it("PATCHes a non-money flag immediately without a confirm dialog", async () => {
     await renderEditor();
 
