@@ -83,9 +83,9 @@ export type VendorGroup = {
 };
 
 /** Prefer API vendor_name; fall back to truncated vendor_id. */
+/** Shop name for a cart group; "" when unknown (never the raw vendor id). */
 export function vendorGroupLabel(group: Pick<VendorGroup, "vendor_id" | "vendor_name">): string {
-  const name = group.vendor_name?.trim();
-  return name && name.length > 0 ? name : group.vendor_id.slice(0, 8);
+  return group.vendor_name?.trim() ?? "";
 }
 
 /** Unified cart: an event-ticket line (its own order and payment rules). */
@@ -632,7 +632,10 @@ export function resetCartClientForTests() {
   inFlightRefresh = null;
 }
 
-let inFlightRefresh: { key: string; promise: Promise<CartResponse | null> } | null = null;
+let inFlightRefresh: {
+  key: string;
+  promise: Promise<CartResponse | null>;
+} | null = null;
 
 /**
  * Shared in-flight refresh: shop header, CartHost and vendor groups all call
@@ -692,7 +695,12 @@ async function readCart(context: CartRequestContext): Promise<CartResponse | nul
         version === cartMutationVersion &&
         readVersion === cartReadVersion
       ) {
-        setStoreState({ cart, notices: patch.notices, loading: false, loadError: false });
+        setStoreState({
+          cart,
+          notices: patch.notices,
+          loading: false,
+          loadError: false,
+        });
       }
     };
 
