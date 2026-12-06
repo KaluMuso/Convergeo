@@ -25,6 +25,21 @@ beforeAll(() => {
       removeEventListener: vi.fn(),
     }),
   });
+  if (typeof window.PointerEvent === "undefined") {
+    class TestPointerEvent extends MouseEvent {
+      pointerId: number;
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 0;
+        this.pointerType = init.pointerType ?? "mouse";
+      }
+    }
+    Object.defineProperty(window, "PointerEvent", {
+      value: TestPointerEvent,
+      writable: true,
+    });
+  }
 });
 
 function renderGallery(imageCount: number) {
@@ -74,6 +89,38 @@ describe("PdpInteractiveGallery", () => {
   it("omits the strip for a single image", () => {
     renderGallery(1);
     expect(screen.queryByTestId("gallery-thumb-strip")).not.toBeInTheDocument();
+  });
+
+  it("opens from the product image, swipes between photos, and closes on Escape", async () => {
+    renderGallery(3);
+    const opener = screen.getByRole("button", { name: "Open full-screen image viewer" });
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Dialog" });
+    expect(screen.getByTestId("pdp-lightbox-indicator")).toHaveTextContent("Image 1 of 3");
+
+    const stage = screen.getByTestId("pdp-lightbox-stage");
+    fireEvent.pointerDown(stage, {
+      pointerId: 4,
+      pointerType: "touch",
+      clientX: 280,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(stage, {
+      pointerId: 4,
+      pointerType: "touch",
+      clientX: 120,
+      clientY: 205,
+    });
+    fireEvent.pointerUp(stage, { pointerId: 4, pointerType: "touch", clientX: 120, clientY: 205 });
+    await waitFor(() =>
+      expect(screen.getByTestId("pdp-lightbox-indicator")).toHaveTextContent("Image 2 of 3"),
+    );
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Dialog" })).not.toBeInTheDocument(),
+    );
+    expect(opener).toHaveFocus();
   });
 });
 
