@@ -37,13 +37,18 @@ def test_requeue_failure_returns_zero() -> None:
 
 def test_sweep_requeues_before_listing() -> None:
     order: list[str] = []
+
+    def _requeue(**_: object) -> int:
+        order.append("r")
+        return 0
+
+    def _list(**_: object) -> list[str]:
+        order.append("l")
+        return []
+
     with (
-        patch.object(
-            rj, "requeue_stale_processing_jobs", side_effect=lambda **_: order.append("r")
-        ),
-        patch.object(
-            rj, "_list_candidate_job_ids", side_effect=lambda **_: order.append("l") or []
-        ),
+        patch.object(rj, "requeue_stale_processing_jobs", side_effect=_requeue),
+        patch.object(rj, "_list_candidate_job_ids", side_effect=_list),
     ):
         result = rj.sweep_event_refund_jobs(object(), now=NOW)  # type: ignore[arg-type]
     assert order == ["r", "l"]
