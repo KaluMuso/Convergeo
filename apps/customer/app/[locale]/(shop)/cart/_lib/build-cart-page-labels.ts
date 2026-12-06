@@ -40,6 +40,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       pickup: t("cart.emptyTrustPickup"),
     },
     browseCta: t("cart.browseCta"),
+    emptyReturnsCta: t("cart.emptyReturnsCta"),
     subtotal: t("cart.subtotal"),
     total: t("cart.total"),
     checkoutCta: t("cart.checkoutCta"),

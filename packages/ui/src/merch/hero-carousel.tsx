@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { glassClass } from "../glass";
 import { usePrefersReducedData } from "../use-prefers-reduced-data";
 
 const DEFAULT_AUTO_ADVANCE_MS = 5000;
@@ -313,14 +314,7 @@ export function HeroCarousel({
                 }}
               >
                 {slide.media}
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    background:
-                      "linear-gradient(0deg, color-mix(in srgb, var(--panel) 88%, transparent) 0%, color-mix(in srgb, var(--panel) 55%, transparent) 45%, transparent 75%), linear-gradient(90deg, color-mix(in srgb, var(--panel) 92%, transparent) 0%, color-mix(in srgb, var(--panel) 50%, transparent) 50%, transparent 85%)",
-                  }}
-                />
+                <div className="v-hero__media-scrim" aria-hidden />
               </div>
 
               {(slide.eyebrow || slide.title || slide.subtitle || slide.cta) && (
@@ -449,7 +443,7 @@ export function HeroCarousel({
             }}
           >
             <div
-              className="v-hero__dots-pill"
+              className={`v-hero__dots-pill ${glassClass("card")}`}
               style={{
                 display: "flex",
                 gap: "var(--sp-1)",

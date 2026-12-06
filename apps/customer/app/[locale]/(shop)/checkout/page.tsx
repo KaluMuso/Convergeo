@@ -441,6 +441,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
           locale={locale}
           emptyCart={t("checkout.emptyCart")}
           continueShopping={t("cart.browseCta")}
+          returnsCta={t("cart.emptyReturnsCta")}
         />
       </div>
     );

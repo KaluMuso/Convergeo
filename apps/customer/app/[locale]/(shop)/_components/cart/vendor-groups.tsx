@@ -343,6 +343,7 @@ export type CartPageLabels = {
   emptyBody: string;
   emptyTrust: CartEmptyTrustLabels;
   browseCta: string;
+  emptyReturnsCta: string;
   subtotal: string;
   total: string;
   checkoutCta: string;
@@ -373,7 +374,7 @@ export type CartPageLabels = {
 
 export type CartEmptyStateLabels = Pick<
   CartPageLabels,
-  "emptyTitle" | "emptyBody" | "emptyTrust" | "browseCta"
+  "emptyTitle" | "emptyBody" | "emptyTrust" | "browseCta" | "emptyReturnsCta"
 >;
 
 type CartPageViewProps = {
@@ -407,6 +408,13 @@ export function CartEmptyState({
         }
       />
       <CartEmptyTrustList labels={labels.emptyTrust} />
+      <Link
+        href={`/${locale}/account/orders?from=returns`}
+        className="inline-flex min-h-11 w-full items-center justify-center text-center text-sm font-medium text-primary underline-offset-2 hover:underline sm:w-auto"
+        data-testid="cart-empty-returns-link"
+      >
+        {labels.emptyReturnsCta}
+      </Link>
     </section>
   );
 }
