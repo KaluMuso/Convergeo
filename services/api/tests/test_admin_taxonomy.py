@@ -297,3 +297,4 @@ class _FakeSettings:
     cloudinary_cloud_name = "demo"
     cloudinary_api_key = "key"
     cloudinary_api_secret = "secret"
+    cloudinary_folder_prefix = ""

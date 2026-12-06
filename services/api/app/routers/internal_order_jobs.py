@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -32,6 +33,8 @@ from app.services.orders.state import (
 from app.services.payments.cod import collection_idempotency_key
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/internal/order-jobs", tags=["internal-order-jobs"])
 
@@ -346,7 +349,15 @@ def _process_auto_confirm(
             skipped += 1
             continue
 
-        evaluate_and_release(service_client, order_id)
+        try:
+            evaluate_and_release(service_client, order_id)
+        except Exception:
+            # The order is already completed; the age-gated escrow sweeper retries it. One bad
+            # order must not abort the rest of the batch.
+            logger.exception(
+                "auto-confirm: release failed; sweeper will retry",
+                extra={"order_id": order_id},
+            )
         confirmed += 1
     return confirmed, skipped, len(order_ids)
 

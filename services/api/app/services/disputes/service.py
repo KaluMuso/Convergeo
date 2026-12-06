@@ -29,7 +29,7 @@ from app.services.events.disputes_policy import (
 from app.services.payouts.gate import DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED
 from app.services.refunds.config import load_restocking_fee_bps
 from app.services.refunds.destination import resolve_operator_refund_destination
-from app.services.refunds.execute import ensure_refund_allowed, execute_refund
+from app.services.refunds.execute import _coupon_share, ensure_refund_allowed, execute_refund
 from app.services.refunds.math import compute_lane2_refund, restocking_fee_ngwee
 from app.services.stock.claim import run_sql_script, sql_uuid
 
@@ -204,7 +204,7 @@ def _lane2_return_transport_for_partial(
 ) -> int:
     response = (
         service_client.client.table("orders")
-        .select("delivery_fee_ngwee")
+        .select("delivery_fee_ngwee, coupon_discount_ngwee, coupon_funder")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -213,7 +213,16 @@ def _lane2_return_transport_for_partial(
     if delivery_row is None:
         raise AppError(code="not_found", message="Order not found", http_status=404)
 
-    item_total = _order_item_total_ngwee(service_client, order_id)
+    # execute_refund refunds what the customer paid: items minus the coupon
+    # share. Back-solve from that same figure or the executed amount drifts.
+    full_items = _order_item_total_ngwee(service_client, order_id)
+    coupon_share = _coupon_share(
+        service_client,
+        order=delivery_row,
+        order_id=order_id,
+        refunded_items_ngwee=full_items,
+    )
+    item_total = max(0, full_items - coupon_share.discount_ngwee)
     delivery_fee = int(delivery_row.get("delivery_fee_ngwee", 0))
 
     restocking_bps = load_restocking_fee_bps(service_client)
@@ -383,6 +392,7 @@ def resolve(
     customer_momo: str | None = None,
     customer_rail: CustomerRail = "mtn",
     partial_refund_ngwee: int | None = None,
+    refund_idempotency_key: str | None = None,
 ) -> DisputeRecord:
     """Resolve a dispute and dispatch the matching M08 ledger outcome.
 
@@ -390,6 +400,11 @@ def resolve(
     Money number that paid, else the SMS-confirmed phone; qa-1 #1194).
     ``customer_momo`` is an optional confirmation and ``customer_rail`` is ignored
     for refunds: neither can redirect the money.
+
+    ``refund_idempotency_key`` (admin-only, optional) replaces the fixed
+    ``dispute-{id}-refund|partial`` key. Use it to re-drive a refund whose previous
+    attempt failed (execute_refund refuses to reuse a failed key, qa-1 #1221), after
+    confirming no payout was sent for the failed attempt.
     """
     snapshot = load_dispute_snapshot(service_client, dispute_id)
     if snapshot is None:
@@ -434,6 +449,8 @@ def resolve(
     # and a pending customer payout that the sweeper would send once payouts are
     # enabled. Refuse BEFORE any write; release-to-vendor is unaffected.
     refund_key = _REFUND_IDEMPOTENCY_KEYS.get(decision)
+    if refund_key is not None and refund_idempotency_key:
+        refund_key = refund_idempotency_key
     refund_momo = ""
     refund_rail: CustomerRail = customer_rail
     if refund_key is not None:
@@ -450,6 +467,7 @@ def resolve(
         )
 
     if decision == "resolved_refund":
+        assert refund_key is not None
         execute_refund(
             service_client=service_client,
             order_id=order_id,
@@ -459,13 +477,12 @@ def resolve(
             dispute_id=dispute_id,
             override_service_booking_block=True,
             override_actor=admin_user_id,
-            idempotency_key=_REFUND_IDEMPOTENCY_KEYS["resolved_refund"].format(
-                dispute_id=dispute_id
-            ),
+            idempotency_key=refund_key.format(dispute_id=dispute_id),
         )
     elif decision == "resolved_release":
         evaluate_and_release(service_client, order_id)
     else:
+        assert refund_key is not None
         return_transport = _lane2_return_transport_for_partial(
             service_client,
             order_id=order_id,
@@ -481,9 +498,7 @@ def resolve(
             dispute_id=dispute_id,
             override_service_booking_block=True,
             override_actor=admin_user_id,
-            idempotency_key=_REFUND_IDEMPOTENCY_KEYS["resolved_partial"].format(
-                dispute_id=dispute_id
-            ),
+            idempotency_key=refund_key.format(dispute_id=dispute_id),
         )
         # Close the TOCTOU: execute_refund re-reads item/delivery/bps independently of
         # the back-solve snapshot. Assert the executed amount is exactly the admin

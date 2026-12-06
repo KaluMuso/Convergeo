@@ -429,6 +429,7 @@ def test_payout_velocity_blocks_second_payout(
     fake_client.tables["payouts"].rows.append(
         {
             "vendor_id": VENDOR_ID,
+            "payout_kind": "vendor",
             "amount_ngwee": 10_000,
             "status": "paid",
             "created_at": "2099-01-01T00:00:00+00:00",
@@ -437,6 +438,43 @@ def test_payout_velocity_blocks_second_payout(
     limits = _t1_limits()
     with pytest.raises(AppError) as exc:
         enforce_payout_velocity(limits, 5_000, service_client)
+    assert exc.value.details["message_key"] == "vendor.caps.payout_velocity"
+
+
+def test_customer_refund_payouts_do_not_consume_vendor_velocity(
+    fake_client: FakeSupabaseClient,
+    service_client: ServiceRoleClient,
+) -> None:
+    """qa-1 #1223: a refund payout parked under the vendor must not defer a vendor payout."""
+    fake_client.tables["payouts"].rows.append(
+        {
+            "vendor_id": VENDOR_ID,
+            "payout_kind": "customer_refund",
+            "amount_ngwee": 95_000,
+            "status": "pending",
+            "created_at": "2099-01-01T00:00:00+00:00",
+        }
+    )
+    # Cap is 1 payout / K1,000 per day: the refund row would block this if counted.
+    enforce_payout_velocity(_t1_limits(), 5_000, service_client)
+
+
+def test_vendor_payout_still_counts_next_to_a_refund_payout(
+    fake_client: FakeSupabaseClient,
+    service_client: ServiceRoleClient,
+) -> None:
+    for kind, amount in (("customer_refund", 1_000), ("vendor", 10_000)):
+        fake_client.tables["payouts"].rows.append(
+            {
+                "vendor_id": VENDOR_ID,
+                "payout_kind": kind,
+                "amount_ngwee": amount,
+                "status": "paid",
+                "created_at": "2099-01-01T00:00:00+00:00",
+            }
+        )
+    with pytest.raises(AppError) as exc:
+        enforce_payout_velocity(_t1_limits(), 5_000, service_client)
     assert exc.value.details["message_key"] == "vendor.caps.payout_velocity"
 
 

@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from app.services.payouts.eligibility import compute_eligibility, released_balance_ngwee
+from app.services.db import run_sql_script
+from app.services.ledger.engine import LedgerError
+from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.execution import (
     BankPayoutFn,
     MomoPayoutFn,
@@ -46,21 +48,36 @@ def list_vendors_with_released_balance(
     min_ngwee: int = 1,
     limit: int = 100,
 ) -> list[str]:
-    """Return vendor IDs with positive released balance (ledger-derived)."""
-    response = (
-        service_client.client.table("vendors")
-        .select("id, status")
-        .eq("status", "active")
-        .limit(limit)
-        .execute()
-    )
+    """Return vendor IDs with positive released balance (ledger-derived).
+
+    Candidates come from ONE ledger query (active vendors whose ``vendor_payable``
+    account is in credit by at least ``min_ngwee``, largest balance first), so a
+    vendor is never skipped because of its position in the vendors table (qa-1 #1226).
+    Eligibility (holds, caps, reservations) is still computed per candidate.
+    """
+    script = f"""
+SELECT v.id::text
+FROM public.vendors v
+JOIN public.ledger_accounts la
+  ON la.vendor_id = v.id AND la.kind = 'vendor_payable'
+JOIN public.ledger_postings lp ON lp.account_id = la.id
+WHERE v.status = 'active'
+GROUP BY v.id
+HAVING -sum(lp.amount_ngwee) >= {int(min_ngwee)}
+ORDER BY -sum(lp.amount_ngwee) DESC, v.id
+LIMIT {int(limit)};
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        raise LedgerError(f"payable vendor lookup failed: {result.error}")
     vendor_ids: list[str] = []
-    for row in _rows(response):
-        vendor_id = str(row["id"])
-        if released_balance_ngwee(vendor_id) >= min_ngwee:
-            eligibility = compute_eligibility(service_client, vendor_id)
-            if eligibility.available_ngwee >= min_ngwee:
-                vendor_ids.append(vendor_id)
+    for raw in result.rows:
+        vendor_id = str(raw).strip()
+        if not vendor_id:
+            continue
+        eligibility = compute_eligibility(service_client, vendor_id)
+        if eligibility.available_ngwee >= min_ngwee:
+            vendor_ids.append(vendor_id)
     return vendor_ids
 
 

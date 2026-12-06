@@ -114,6 +114,9 @@ def test_evaluate_and_release_blocks_when_gate_refunded() -> None:
             "app.services.escrow.release.claim_release_gate",
             side_effect=OrderMoneyGateError("order_refunded"),
         ),
+        # The refund-remainder lookup is strict (a failed ledger read holds the
+        # release), so stub it: this test is about the money gate, not the ledger.
+        patch("app.services.escrow.release.order_has_refund_remainder", return_value=False),
         patch("app.services.escrow.release.capture_order_commission") as capture,
         patch("app.services.escrow.release._post_release") as post_release,
     ):

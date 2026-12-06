@@ -68,3 +68,13 @@ def client() -> Generator[TestClient, None, None]:
 
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def _clear_local_ttl_memo() -> Generator[None, None, None]:
+    """Process-local public read-model memo must never leak between tests."""
+    from app.core.local_ttl import clear_local
+
+    clear_local()
+    yield
+    clear_local()
