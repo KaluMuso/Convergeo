@@ -57,4 +57,26 @@ describe("loadMenuTree", () => {
     const recovered = await loadMenuTree({});
     expect(recovered[0]?.children).toHaveLength(1);
   });
+
+  it("retries a transient network failure and still builds the tree", async () => {
+    requestMock.mockRejectedValueOnce(new Error("ERR_QUIC_PROTOCOL_ERROR"));
+    requestMock.mockResolvedValue(rows);
+    const tree = await loadMenuTree({});
+    expect(tree[0]).toMatchObject({ slug: "fashion" });
+    expect(requestMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up on a hung request after the timeout and shows the fallback roots", async () => {
+    vi.useFakeTimers();
+    try {
+      requestMock.mockReturnValue(new Promise(() => undefined));
+      const pending = loadMenuTree({ fashion: "Fashion & fabric" });
+      await vi.advanceTimersByTimeAsync(60_000);
+      const tree = await pending;
+      expect(tree.map((root) => root.slug)).toContain("fashion");
+      expect(requestMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

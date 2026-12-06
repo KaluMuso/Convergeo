@@ -8,6 +8,10 @@ import { Button } from "./button";
 import { FormField } from "./form-field";
 import { Input } from "./input";
 import { Select } from "./select";
+import {
+  VendorCouponListingPicker,
+  type VendorCouponListingRow,
+} from "./vendor-coupon-listing-picker";
 
 /**
  * Create / pause / archive coupons. One component for the admin app (platform-
@@ -60,6 +64,12 @@ export type CouponManagerLabels = {
   scopeListing: string;
   scopeId: string;
   scopeIdHelp: string;
+  scopeListingSearch?: string;
+  scopeListingNoMatch?: string;
+  scopeListingChange?: string;
+  /** `{title}` */
+  scopeListingSelected?: string;
+  scopeListingUnavailable?: string;
   startsOn: string;
   endsOn: string;
   endsOnHelp: string;
@@ -140,10 +150,15 @@ const EMPTY_FORM = {
   perUserLimit: "1",
 };
 
+const VENDOR_LISTINGS_PATH = "/vendor/listings";
+
 export function CouponManager({ mode, locale, labels, basePath, request, errorKeyOf }: Props) {
   const formId = useId();
+  const listingListId = useId();
   const [coupons, setCoupons] = useState<CouponRow[] | null>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM, startsOn: todayIso() });
+  const [vendorListings, setVendorListings] = useState<VendorCouponListingRow[] | null>(null);
+  const [vendorListingsLoading, setVendorListingsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const amountLocale = `${locale}-ZM`;
@@ -171,8 +186,48 @@ export function CouponManager({ mode, locale, labels, basePath, request, errorKe
     void load();
   }, [load]);
 
+  const needsVendorListingPicker = mode === "vendor" && form.scope === "listing";
+
+  useEffect(() => {
+    if (!needsVendorListingPicker) {
+      setVendorListings(null);
+      setVendorListingsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setVendorListingsLoading(true);
+    void (async () => {
+      try {
+        const rows = await request<VendorCouponListingRow[]>(VENDOR_LISTINGS_PATH, {
+          cache: "no-store",
+        });
+        if (!cancelled) {
+          setVendorListings(Array.isArray(rows) ? rows : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setVendorListings([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setVendorListingsLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [needsVendorListingPicker, request]);
+
   const set = (key: keyof typeof EMPTY_FORM) => (value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  const setScope = (value: string) =>
+    setForm((current) => ({
+      ...current,
+      scope: value,
+      scopeId: value === "listing" ? current.scopeId : "",
+    }));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -345,7 +400,7 @@ export function CouponManager({ mode, locale, labels, basePath, request, errorKe
           <FormField label={labels.scope}>
             <Select
               value={mode === "vendor" && form.scope === "all" ? "vendor" : form.scope}
-              onChange={(event) => set("scope")(event.target.value)}
+              onChange={(event) => setScope(event.target.value)}
             >
               {scopeOptions.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -355,13 +410,33 @@ export function CouponManager({ mode, locale, labels, basePath, request, errorKe
             </Select>
           </FormField>
           {needsScopeId ? (
-            <FormField label={labels.scopeId} helpText={labels.scopeIdHelp} required>
-              <Input
+            needsVendorListingPicker ? (
+              <VendorCouponListingPicker
+                listId={listingListId}
                 value={form.scopeId}
-                onChange={(event) => set("scopeId")(event.target.value)}
-                required
+                onChange={set("scopeId")}
+                listings={vendorListings}
+                loading={vendorListingsLoading}
+                labels={{
+                  label: labels.scopeId,
+                  helpText: labels.scopeIdHelp,
+                  searchPlaceholder: labels.scopeListingSearch ?? labels.scopeId,
+                  noMatch: labels.scopeListingNoMatch ?? labels.empty,
+                  change: labels.scopeListingChange ?? "Change",
+                  selectedTemplate: labels.scopeListingSelected ?? "{title}",
+                  loading: labels.loading,
+                  unavailable: labels.scopeListingUnavailable ?? labels.empty,
+                }}
               />
-            </FormField>
+            ) : (
+              <FormField label={labels.scopeId} helpText={labels.scopeIdHelp} required>
+                <Input
+                  value={form.scopeId}
+                  onChange={(event) => set("scopeId")(event.target.value)}
+                  required
+                />
+              </FormField>
+            )
           ) : null}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

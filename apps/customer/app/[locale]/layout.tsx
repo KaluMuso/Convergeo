@@ -268,7 +268,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
       </head>
       <body className="flex min-h-dvh flex-col font-body antialiased">
         <ThemeProvider>
-          <NextIntlClientProvider messages={messages}>
+          {/* `checkout` is server-only here (CustomerAuthBarrier labels). Cart/checkout routes and
+              the mini-cart host add it to their own subtree; see _components/scoped-messages. */}
+          <NextIntlClientProvider messages={clientNamespaces as AbstractIntlMessages}>
             <ToastProvider dismissLabel={tCommon("toast.dismiss")} copy={toastCopy}>
               {/* Lazy Sentry loader — renders null; pulls the SDK into an async chunk. */}
               <SentryInit />

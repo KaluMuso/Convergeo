@@ -250,6 +250,8 @@
       "railRequired": "请选择 MTN 或 Airtel",
       "codRejected": "订单金额太高，不能货到付款。请移除一些商品。",
       "railRejected": "暂不支持这个移动钱包网络。请换一个。",
+      "railMismatch": "该号码属于另一个网络，请选择与之匹配的网络。",
+      "railZamtel": "结账暂不支持 Zamtel 号码，请使用 MTN 或 Airtel 号码。",
       "error": "无法保存付款方式。请重试。",
       "paymentsDisabled": "网上付款暂时不能用。请选择货到付款，或稍后再试。",
       "escrowExplainer": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
@@ -371,7 +373,16 @@
       "airtelHelp": "查看手机上的 Airtel Money 消息，输入 PIN 支付 {amount}。",
       "genericHelp": "我们已向您的手机发送移动钱包消息。输入 PIN 支付 {amount}。",
       "waiting": "等待您付款…",
-      "doNotClose": "在手机上付款时，请不要关闭此页面。"
+      "doNotClose": "在手机上付款时，请不要关闭此页面。",
+      "noPromptTitle": "没有收到提示？请检查网络或重试",
+      "noPromptBody": "我们已向 {network} 的 {phone} 发送请求。如果号码或网络有误，请取消并用正确的重试。如果您已批准，请在此等待。",
+      "noPromptCheck": "立即再次检查",
+      "noPromptCancel": "取消并重试",
+      "noPromptCancelling": "正在取消…",
+      "noPromptCancelError": "暂时无法取消，请稍后再试。",
+      "noPromptCollected": "您的付款正在确认中，请勿重复支付。",
+      "networkMtn": "MTN",
+      "networkAirtel": "Airtel"
     },
     "card": {
       "pageTitle": "使用银行卡付款",

@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../../../lib/api-base-url", () => ({
+  absoluteApiUrl: (path: string) => `https://api.test${path}`,
+  getApiBaseUrl: () => "https://api.test",
+}));
+
+import { fetchVendorProfile } from "./fetch-vendor";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("fetchVendorProfile", () => {
+  it("turns the API 301 for a renamed shop into a redirect result", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(null, { status: 301, headers: { location: "/directory/vergeo-gadgets" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchVendorProfile("vergeo-tech")).resolves.toEqual({
+      kind: "redirect",
+      slug: "vergeo-gadgets",
+    });
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ redirect: "manual" });
+  });
+
+  it("treats a redirect to itself as not found", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(null, { status: 301, headers: { location: "/directory/vergeo-tech" } }),
+        ),
+    );
+    await expect(fetchVendorProfile("vergeo-tech")).resolves.toEqual({ kind: "not_found" });
+  });
+});

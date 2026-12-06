@@ -1575,7 +1575,8 @@
       "payoutsPaused": "Vous avez changé de numéro : les envois sont suspendus 24 heures.",
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez.",
       "methodChangeLimit": "Trop de changements aujourd'hui. Réessayez demain.",
-      "retryHint": "Vérifiez votre connexion, puis réessayez."
+      "retryHint": "Vérifiez votre connexion, puis réessayez.",
+      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond."
     },
     "pilot": {
       "badge": "Pas encore activé",

@@ -1593,7 +1593,8 @@
       "payoutsPaused": "You changed your number, so money sending is paused for 24 hours.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "You changed the number too many times today. Try again tomorrow.",
-      "retryHint": "Check your connection, then try again."
+      "retryHint": "Check your connection, then try again.",
+      "networkMismatch": "This number is on a different network. Choose the network that matches it."
     },
     "pilot": {
       "badge": "Not switched on yet",
@@ -3046,8 +3047,13 @@
       "scopeVendor": "One shop",
       "scopeCategory": "One category",
       "scopeListing": "One listing",
-      "scopeId": "ID",
-      "scopeIdHelp": "Copy the ID from the shop, category or listing page.",
+      "scopeId": "Listing",
+      "scopeIdHelp": "Choose one of your own listings. Customers must add that item to use the code.",
+      "scopeListingSearch": "Search your listings",
+      "scopeListingNoMatch": "No listing matches that search.",
+      "scopeListingChange": "Change listing",
+      "scopeListingSelected": "Selected: {title}",
+      "scopeListingUnavailable": "You have no listings to attach. Add a product first.",
       "startsOn": "Starts on",
       "endsOn": "Ends on (optional)",
       "endsOnHelp": "The code works until the end of this day, Lusaka time.",
