@@ -56,9 +56,10 @@ vi.mock("../../listings/new/_lib/ui", () => ({
 }));
 
 const getBalances = vi.fn();
+const changeMethod = vi.fn();
 
 vi.mock("../_lib/payouts-client", () => ({
-  createPayoutsClient: () => ({ changeMethod: vi.fn(), getBalances }),
+  createPayoutsClient: () => ({ changeMethod, getBalances }),
 }));
 
 import { PayoutMethodForm } from "./payout-method-form";
@@ -92,6 +93,28 @@ describe("PayoutMethodForm", () => {
       });
     });
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
+  });
+
+  it("accepts an 8-digit email code without truncating and submits it whole", async () => {
+    changeMethod.mockResolvedValue({
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+      payout_hold_until: "2026-12-07T10:00:00+00:00",
+    });
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0761359005");
+    const otp = screen.getByPlaceholderText("payouts.method.otpPlaceholder");
+    expect(otp).toHaveAttribute("maxlength", "8");
+    await user.type(otp, "12345678");
+    // A 6-char cap (the old bug) would leave "123456" here.
+    expect(otp).toHaveValue("12345678");
+
+    await user.click(screen.getByRole("button", { name: "payouts.method.submit" }));
+    await waitFor(() =>
+      expect(changeMethod).toHaveBeenCalledWith(expect.objectContaining({ otp: "12345678" })),
+    );
   });
 
   it("hides the 24h hold banner and saved number when no number is saved", async () => {

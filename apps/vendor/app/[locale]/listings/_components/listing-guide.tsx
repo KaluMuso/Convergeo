@@ -63,10 +63,20 @@ export function ListingStatusGuide() {
 }
 
 /** One line under a listing card: who can see it right now. */
-export function ListingVisibilityHint({ status }: { status: string }) {
+export function ListingVisibilityHint({
+  status,
+  productStatus,
+}: {
+  status: string;
+  productStatus?: string | null;
+}) {
   const t = useTranslations("vendor");
   if (status !== "draft" && status !== "active" && status !== "paused") {
     return null;
+  }
+  // A published listing whose new product is still being checked is not visible to buyers.
+  if (status === "active" && productStatus === "pending_moderation") {
+    return <p className="text-xs text-text-2">{t("listings.manage.statusHint.activeInReview")}</p>;
   }
   return <p className="text-xs text-text-2">{t(`listings.manage.statusHint.${status}`)}</p>;
 }
