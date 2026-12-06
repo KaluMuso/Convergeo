@@ -32,7 +32,10 @@ export function InvoiceDownloadButton({
     setBusy(true);
     setFailed(false);
     try {
-      const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => accessToken });
+      const client = createApiClient({
+        baseUrl: getApiBaseUrl(),
+        getToken: () => accessToken,
+      });
       const signed = await client.request<{ download_url: string }>(
         `/invoices/${orderId}/signed-url`,
       );
