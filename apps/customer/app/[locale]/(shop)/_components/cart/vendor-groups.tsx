@@ -355,6 +355,8 @@ export type CartPageLabels = {
   /** 3-step escrow ladder (You pay → Held → Released); reuses checkout.review keys. */
   escrowSteps: string[];
   stockUnavailableNotice: string;
+  /** Shown when checkout redirected here with an empty basket. */
+  checkoutEmptyNotice: string;
   /** Shown when checkout sent the buyer back because their stock hold lapsed. */
   reservationExpiredNotice: string;
   summaryHeading: string;
@@ -447,6 +449,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
   const searchParams = useSearchParams();
   const stockNotice = searchParams.get("notice") === "stock_unavailable";
   const reservationNotice = searchParams.get("notice") === "reservation_expired";
+  const checkoutEmptyNotice = searchParams.get("notice") === "checkout_empty";
   const [freeDeliveryThresholdNgwee, setFreeDeliveryThresholdNgwee] = useState<number | null>(null);
 
   useEffect(() => {
@@ -555,6 +558,15 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     return (
       <div className="flex flex-col gap-4">
         {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
+        {checkoutEmptyNotice ? (
+          <p
+            className="rounded border border-border bg-bg-2 p-3 text-sm text-text"
+            role="status"
+            data-testid="cart-checkout-empty-notice"
+          >
+            {labels.checkoutEmptyNotice}
+          </p>
+        ) : null}
         <CartEmptyState locale={locale} labels={labels} />
       </div>
     );

@@ -48,7 +48,8 @@
     "vendorOrder": "Ukufuma ku {vendor}",
     "viewOrder": "Loleni order",
     "paymentPending": "Payment iletekele",
-    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa."
+    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa.",
+    "returnsGuide": "Mufungule order, kenako tiposeni Request a return ukutalike return pa item iyo."
   },
   "status": {
     "cancelled": "Yafutwa",

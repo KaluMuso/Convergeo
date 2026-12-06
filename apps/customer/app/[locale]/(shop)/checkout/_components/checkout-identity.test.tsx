@@ -78,6 +78,7 @@ const labels = {
   loading: messages.loading,
   error: messages.error,
   emptyCart: messages.emptyCart,
+  continueShopping: checkoutMessages.cart.browseCta,
 } as unknown as CheckoutShellLabels;
 
 afterEach(() => {
@@ -144,9 +145,7 @@ for (const nextAccount of ["account-b", "account-a"]) {
       });
       expect(screen.queryByText("Private A Vendor")).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(
-        screen.getByTestId("checkout-loading-skeleton"),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("checkout-loading-skeleton")).toBeInTheDocument();
       await act(async () => resolveB(checkout("Current Vendor")));
       // The fulfilment step is lazy-loaded; wait for it, then prove A never rendered.
       expect(await screen.findByText("Current Vendor")).toBeInTheDocument();
