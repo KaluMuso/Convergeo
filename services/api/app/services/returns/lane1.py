@@ -436,7 +436,7 @@ def _assert_vendor_owns_return(
     return vendor, item, order
 
 
-def _load_customer_refund_destination(
+def load_verified_refund_destination(
     service_client: ServiceRoleClient, *, order_id: str, customer_id: str
 ) -> tuple[str, CustomerRail]:
     """Where an automatic return refund may go: a number the customer proved they hold.
@@ -643,7 +643,7 @@ def vendor_accept_lane1_return(
     )
 
     # Resolve the verified destination first: a refusal leaves the return `requested`.
-    customer_momo, customer_rail = _load_customer_refund_destination(
+    customer_momo, customer_rail = load_verified_refund_destination(
         service_client, order_id=order_id, customer_id=customer_id
     )
 

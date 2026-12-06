@@ -13,7 +13,7 @@ from app.services.refunds.config import load_restocking_fee_bps
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
-from app.services.returns.lane1 import _load_customer_refund_destination
+from app.services.returns.lane1 import load_verified_refund_destination
 
 MIN_RETURN_WINDOW_HOURS = 48
 MAX_RETURN_WINDOW_HOURS = 168
@@ -375,7 +375,7 @@ def create_lane2_return(
     )
 
     # Resolve the verified destination BEFORE any write: a refusal leaves no return row.
-    refund_momo, refund_rail = _load_customer_refund_destination(
+    refund_momo, refund_rail = load_verified_refund_destination(
         service_client, order_id=order_id, customer_id=customer_id
     )
 

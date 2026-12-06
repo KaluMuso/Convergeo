@@ -8,6 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 
+import { initializeCustomerSession } from "../../../../../lib/customer-session";
+
 import { useRequestQuote } from "./use-request-quote";
 
 export type RequestQuoteLabels = {
@@ -115,6 +117,8 @@ export function RequestQuoteButton({
           if (initialDetails && !details) {
             setDetails(initialDetails);
           }
+          // Session init is deferred to idle; opening the dialog needs it now.
+          void initializeCustomerSession().catch(() => undefined);
           setOpen(true);
         }}
       >
@@ -149,15 +153,10 @@ export function RequestQuoteButton({
             </Link>
           </div>
         ) : status === "success" ? (
-          <div
-            className="mt-4 space-y-2"
-            data-testid="pdp-request-quote-success"
-          >
+          <div className="mt-4 space-y-2" data-testid="pdp-request-quote-success">
             <p className="font-medium text-text">{labels.successTitle}</p>
             <p className="text-sm text-text-2">
-              {reusedExistingThread
-                ? labels.successContinued
-                : labels.successBody}
+              {reusedExistingThread ? labels.successContinued : labels.successBody}
             </p>
             <Button
               type="button"
@@ -176,10 +175,7 @@ export function RequestQuoteButton({
               void handleSubmit();
             }}
           >
-            <FormField
-              label={labels.detailsLabel}
-              errorMessage={errorMessage ?? undefined}
-            >
+            <FormField label={labels.detailsLabel} errorMessage={errorMessage ?? undefined}>
               <Textarea
                 name="details"
                 value={details}

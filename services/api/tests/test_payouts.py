@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
@@ -92,6 +92,13 @@ def _processing_payout_row(
     }
 
 
+def _sort_key(column: str) -> Callable[[dict[str, Any]], Any]:
+    def key(row: dict[str, Any]) -> Any:
+        return row.get(column, "")
+
+    return key
+
+
 def _fake_column_value(row: dict[str, Any], column: str) -> Any:
     """Model the one JSON-path equality used by the real PostgREST claim."""
     if column == "resolve_snapshot->dispatch->>state":
@@ -105,7 +112,7 @@ class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
         self._filters = filters
-        self._order: tuple[str, bool] | None = None
+        self._order: list[tuple[str, bool]] = []
         self._limit: int | None = None
         self._range: tuple[int, int] | None = None
         self._maybe_single = False
@@ -131,7 +138,7 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._order.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
@@ -181,9 +188,9 @@ class FakeQuery:
             return MagicMock(data=updated, count=len(updated))
 
         rows = self._apply_filters(self._parent.rows)
-        if self._order is not None:
-            column, desc = self._order
-            rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
+        # Multi-key order: stable sorts applied from the last key to the first.
+        for column, desc in reversed(self._order):
+            rows = sorted(rows, key=_sort_key(column), reverse=desc)
         if self._range is not None:
             rows = rows[self._range[0] : self._range[1] + 1]
         if self._limit is not None:
