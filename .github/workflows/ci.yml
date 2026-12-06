@@ -1711,6 +1711,43 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Stock claim race DB regression (two buyers, quantity 1)
+        # Proves the SQL authority (claim_stock_reservation) never oversells under
+        # concurrent buyers: one reservation wins and stock_qty stays >= 0. Isolated
+        # like its neighbours (own schema reset, own process). The module `db` fixture
+        # skips without Postgres, so the next step fails the job on any skip.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_money_sweep_qty1_two_buyers_db.py -q \
+            --junit-xml=stock-claim-race.xml
+
+      - name: Prove the stock claim race ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_many_buyers_one_unit_exactly_one_reservation",
+              "test_mixed_quantities_never_oversell",
+          }
+          try:
+              cases = list(ET.parse("stock-claim-race.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} stock claim race cases passed (0 skipped).")
+          PY
+
       - name: Staging cleanup DB regression (notification-outbox scope)
         # build_cleanup_sql()'s outbox DELETE is only provable against a real
         # migrated database: tests/test_staging_cod_fixture.py asserts the SQL
