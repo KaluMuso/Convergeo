@@ -201,7 +201,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                         productStatus={listing.product_status}
                       />
                     </div>
-                    <ListingVisibilityHint status={listing.status} />
+                    <ListingVisibilityHint status={listing.status} productStatus={listing.product_status} />
                   </div>
 
                   <div className="mt-3 flex items-center justify-between gap-3">

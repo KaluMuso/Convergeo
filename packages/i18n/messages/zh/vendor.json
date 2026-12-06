@@ -1558,9 +1558,9 @@
         "airtel": "Airtel",
         "zamtel": "Zamtel"
       },
-      "otpLabel": "手机验证码",
-      "otpPlaceholder": "6 位数字",
-      "otpHelp": "我们已向您登记的手机发送验证码，请输入以确认此更改。",
+      "otpLabel": "我们发到您邮箱的验证码",
+      "otpPlaceholder": "6 至 8 位数字",
+      "otpHelp": "我们已通过电子邮件向您发送验证码（6 至 8 位），请输入以确认此更改。",
       "submit": "保存号码",
       "saving": "保存中…",
       "success": "号码已保存。24 小时后开始向它打款。"
@@ -1575,7 +1575,8 @@
       "payoutsPaused": "您更换了号码，打款暂停 24 小时。",
       "rateLimited": "尝试次数太多。请等一分钟再试。",
       "methodChangeLimit": "今天更换次数太多。请明天再试。",
-      "retryHint": "请检查网络连接后重试。"
+      "retryHint": "请检查网络连接后重试。",
+      "networkMismatch": "该号码属于另一个网络，请选择与之匹配的网络。"
     },
     "pilot": {
       "badge": "尚未开通",

@@ -1558,9 +1558,9 @@
         "airtel": "Airtel",
         "zamtel": "Zamtel"
       },
-      "otpLabel": "Code reçu",
-      "otpPlaceholder": "6 chiffres",
-      "otpHelp": "Nous avons envoyé un code à votre téléphone enregistré. Saisissez-le pour confirmer.",
+      "otpLabel": "Le code reçu par e-mail",
+      "otpPlaceholder": "6 à 8 chiffres",
+      "otpHelp": "Nous vous avons envoyé un code par e-mail (6 à 8 chiffres). Saisissez-le pour confirmer.",
       "submit": "Enregistrer le numéro",
       "saving": "Enregistrement…",
       "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent."
@@ -1575,7 +1575,8 @@
       "payoutsPaused": "Vous avez changé de numéro : les envois sont suspendus 24 heures.",
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez.",
       "methodChangeLimit": "Trop de changements aujourd'hui. Réessayez demain.",
-      "retryHint": "Vérifiez votre connexion, puis réessayez."
+      "retryHint": "Vérifiez votre connexion, puis réessayez.",
+      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond."
     },
     "pilot": {
       "badge": "Pas encore activé",

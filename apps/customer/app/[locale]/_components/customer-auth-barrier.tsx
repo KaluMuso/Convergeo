@@ -121,7 +121,7 @@ function resolutionFor(
 }
 
 export function CustomerAuthBarrier({ labels }: { labels: CustomerAuthBarrierLabels }) {
-  const { error, retry } = useSession();
+  const { error, retry } = useSession({ defer: true });
   const [busy, setBusy] = useState(false);
   const [retryFailed, setRetryFailed] = useState(false);
   const conflicts = useMemo(() => mergeConflicts(error), [error]);
