@@ -419,7 +419,8 @@ export function ImageManager({
 
         syncImages([...localImages, ...attached]);
         setPendingFiles([]);
-        setPendingUploads([]);
+        // Keep the failed rows so the seller sees why a photo is missing and can retry (#1206).
+        setPendingUploads((current) => current.filter((upload) => upload.error !== null));
       } finally {
         setBusy(false);
       }
