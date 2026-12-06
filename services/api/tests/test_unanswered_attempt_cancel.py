@@ -30,6 +30,7 @@ CUSTOMER = "7ca8e9f4-4fc7-487d-bb43-069f3b0dcddf"
 class _Query:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self._rows = rows
+        self.filters: list[tuple[str, list[Any]]] = []
 
     def select(self, *_a: Any, **_k: Any) -> _Query:
         return self
@@ -37,11 +38,17 @@ class _Query:
     def eq(self, *_a: Any, **_k: Any) -> _Query:
         return self
 
-    def in_(self, *_a: Any, **_k: Any) -> _Query:
+    def in_(self, column: str, values: list[Any]) -> _Query:
+        self.filters.append((column, values))
         return self
 
     def execute(self) -> Any:
-        return SimpleNamespace(data=self._rows)
+        rows = [
+            row
+            for row in self._rows
+            if all(row.get(column, values[0]) in values for column, values in self.filters)
+        ]
+        return SimpleNamespace(data=rows)
 
 
 class _Service:
@@ -53,11 +60,12 @@ class _Service:
         return _Query(self._tables[name])
 
 
-def _payment(age_seconds: int, status: str = "initiated") -> dict[str, Any]:
+def _payment(age_seconds: int, status: str = "initiated", rail: str = "mtn") -> dict[str, Any]:
     return {
         "id": "5730852a-9f85-482f-8d82-d8a3833d84ea",
         "lenco_reference": "ord-ref",
         "status": status,
+        "rail": rail,
         "created_at": (NOW - timedelta(seconds=age_seconds)).isoformat(),
     }
 
@@ -66,11 +74,13 @@ def _order(order_id: str = "13645793-dddb-4b17-ad6e-e2e7f52fc3b2", **kw: Any) ->
     return {"id": order_id, "status": "placed", "cod": False, **kw}
 
 
-def _lenco(outcome: ProviderOutcome | None, *, boom: bool = False) -> Any:
+def _lenco(
+    outcome: ProviderOutcome | None, *, boom: bool = False, reference: str | None = "ord-ref"
+) -> Any:
     async def query(_request: QueryStatusRequest) -> Any:
         if boom:
             raise PaymentProviderError("provider_down", "down")
-        return SimpleNamespace(outcome=outcome)
+        return SimpleNamespace(outcome=outcome, requested_reference=reference)
 
     return query
 
@@ -197,3 +207,67 @@ async def test_cod_and_non_placed_orders_are_not_cancelled(calls: dict[str, list
     )
     await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
     assert [order_id for order_id, _e, _r in calls["orders"]] == ["c"]
+
+
+@pytest.mark.asyncio
+async def test_card_attempts_are_never_cancelled(calls: dict[str, list[Any]]) -> None:
+    service = _Service([_payment(3_600, rail="card")], [_order()])
+    outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+    assert outcome == UnansweredOutcome.NOT_APPLICABLE
+    assert calls == {"payments": [], "orders": []}
+
+
+@pytest.mark.asyncio
+async def test_lenco_answer_for_another_reference_is_not_trusted(
+    calls: dict[str, list[Any]],
+) -> None:
+    service = _Service([_payment(120)], [_order()])
+    outcome = await _run(
+        service, _lenco(ProviderOutcome.NOT_FOUND, reference="ord-other"), role=ActorRole.CUSTOMER
+    )
+    assert outcome == UnansweredOutcome.UNVERIFIED
+    assert calls == {"payments": [], "orders": []}
+
+
+@pytest.mark.asyncio
+async def test_payment_that_moved_concurrently_leaves_the_order_alone(
+    monkeypatch: pytest.MonkeyPatch, calls: dict[str, list[Any]]
+) -> None:
+    from app.errors import AppError
+
+    def refuse(*_a: Any, **_k: Any) -> None:
+        raise AppError(code="payment.transition", message="moved", http_status=409)
+
+    monkeypatch.setattr(unanswered, "apply_payment_status", refuse)
+    service = _Service([_payment(120)], [_order()])
+    outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+    assert outcome == UnansweredOutcome.UNVERIFIED
+    assert calls["orders"] == []
+
+
+@pytest.mark.asyncio
+async def test_refused_order_cancel_is_finished_on_the_next_call(
+    monkeypatch: pytest.MonkeyPatch, calls: dict[str, list[Any]]
+) -> None:
+    from app.errors import AppError
+
+    def refuse(**_k: Any) -> None:
+        raise AppError(code="order.refund_path_required", message="paid", http_status=409)
+
+    monkeypatch.setattr(unanswered, "transition_order", refuse)
+    first = _Service([_payment(120)], [_order()])
+    assert (
+        await _run(first, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+        == UnansweredOutcome.UNVERIFIED
+    )
+
+    # Next call: the attempt is already cancelled, only the placed order remains.
+    monkeypatch.setattr(
+        unanswered,
+        "transition_order",
+        lambda **kw: calls["orders"].append((kw["order_id"], kw["event"], kw["actor_role"])),
+    )
+    second = _Service([_payment(120, status="cancelled")], [_order()])
+    outcome = await _run(second, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+    assert outcome == UnansweredOutcome.CANCELLED
+    assert len(calls["orders"]) == 1

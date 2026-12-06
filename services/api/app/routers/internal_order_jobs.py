@@ -459,16 +459,17 @@ def _list_unanswered_checkouts(*, limit: int, cursor: str | None, now: datetime)
     deadline_sql = sql_literal((now - timedelta(seconds=JOB_MIN_AGE_SECONDS)).isoformat())
     cursor_filter = f"AND o.checkout_group_id > {sql_literal(cursor)}::uuid" if cursor else ""
     script = f"""
-SELECT DISTINCT o.checkout_group_id::text
+SELECT g.id::text FROM (SELECT DISTINCT o.checkout_group_id AS id
 FROM public.orders o
 JOIN public.payments p ON p.checkout_group_id = o.checkout_group_id
 WHERE o.status = 'placed'
   AND o.cod = false
+  AND p.rail IN ('mtn', 'airtel')
   AND p.status IN ('initiated', 'ussd_pushed', 'pay_offline')
   AND p.created_at <= {deadline_sql}::timestamptz
   AND NOT public.order_has_collected_money(o.id)
-  {cursor_filter}
-ORDER BY 1
+  {cursor_filter}) g
+ORDER BY g.id
 LIMIT {int(limit)};
 """
     return _sql_rows_or_fail(run_sql_script(script), context="list_unanswered_checkouts")
@@ -499,14 +500,22 @@ async def cancel_unanswered_batch(
     cancelled = 0
     skipped = 0
     for group_id in group_ids:
-        outcome = await cancel_unanswered_attempt(
-            service,
-            checkout_group_id=group_id,
-            actor_role=ActorRole.SYSTEM,
-            actor_id=SYSTEM_ACTOR_ID,
-            min_age_seconds=JOB_MIN_AGE_SECONDS,
-            query_status=query_status,
-        )
+        try:
+            outcome = await cancel_unanswered_attempt(
+                service,
+                checkout_group_id=group_id,
+                actor_role=ActorRole.SYSTEM,
+                actor_id=SYSTEM_ACTOR_ID,
+                min_age_seconds=JOB_MIN_AGE_SECONDS,
+                query_status=query_status,
+            )
+        except Exception:
+            # One bad group must not stop the batch; it is re-checked on the next tick.
+            logger.warning(
+                "cancel_unanswered.group_failed", extra={"group": group_id}, exc_info=True
+            )
+            skipped += 1
+            continue
         if outcome == UnansweredOutcome.CANCELLED:
             cancelled += 1
         else:

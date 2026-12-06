@@ -24,14 +24,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from app.services.orders.state import (
-    ActorRole,
-    OrderEvent,
-    OrderTransitionError,
-    transition_order,
-)
+from app.errors import AppError
+from app.services.orders.state import ActorRole, OrderEvent, transition_order
 from app.services.payments.base import (
-    PaymentProviderError,
     ProviderOutcome,
     QueryStatusRequest,
     QueryStatusResult,
@@ -45,6 +40,8 @@ WAITING = (
     PaymentStatus.USSD_PUSHED.value,
     PaymentStatus.PAY_OFFLINE.value,
 )
+#: Only Mobile Money prompts qualify: a card attempt lives in Lenco's hosted widget.
+MOMO_RAILS = ("mtn", "airtel")
 #: Buyer may cancel an unanswered prompt after this long.
 BUYER_MIN_AGE_SECONDS = 60
 #: The job cancels attempts unanswered for this long.
@@ -89,6 +86,7 @@ def _waiting_attempts(service: ServiceRoleClient, checkout_group_id: str) -> lis
         service.client.table("payments")
         .select("id, lenco_reference, created_at, status")
         .eq("checkout_group_id", checkout_group_id)
+        .in_("rail", list(MOMO_RAILS))
         .in_("status", list(WAITING))
         .execute()
     )
@@ -96,6 +94,44 @@ def _waiting_attempts(service: ServiceRoleClient, checkout_group_id: str) -> lis
         _Attempt(str(r["id"]), str(r["lenco_reference"]), _parse(r["created_at"]))
         for r in _rows(response)
     ]
+
+
+def _latest_momo_attempt_cancelled(service: ServiceRoleClient, checkout_group_id: str) -> bool:
+    response = (
+        service.client.table("payments")
+        .select("id, status, created_at")
+        .eq("checkout_group_id", checkout_group_id)
+        .in_("rail", list(MOMO_RAILS))
+        .execute()
+    )
+    rows = sorted(_rows(response), key=lambda r: str(r.get("created_at")), reverse=True)
+    return bool(rows) and rows[0].get("status") == PaymentStatus.CANCELLED.value
+
+
+def _cancel_placed_orders(
+    service: ServiceRoleClient,
+    *,
+    checkout_group_id: str,
+    actor_role: ActorRole,
+    actor_id: str,
+) -> bool:
+    """Cancel each placed prepaid order; False if any refused (retried on the next call)."""
+    complete = True
+    for order_id in _placed_prepaid_orders(service, checkout_group_id):
+        try:
+            transition_order(
+                order_id=order_id,
+                event=OrderEvent.CANCEL,
+                actor_role=actor_role,
+                actor_id=actor_id,
+                note=CANCEL_NOTE,
+            )
+        except AppError:
+            # Paid in the meantime (refund path required) or a transient DB error: the
+            # guard refused, nothing was forced. The next call re-checks.
+            logger.warning("unanswered.order_not_cancelled", extra={"order_id": order_id})
+            complete = False
+    return complete
 
 
 def _placed_prepaid_orders(service: ServiceRoleClient, checkout_group_id: str) -> list[str]:
@@ -122,7 +158,21 @@ async def cancel_unanswered_attempt(
 ) -> UnansweredOutcome:
     attempts = _waiting_attempts(service, checkout_group_id)
     current = now or datetime.now(UTC)
-    if not attempts or any(
+    if not attempts:
+        # A previous call cancelled the attempt but the order cancel was refused or failed:
+        # finish it (the guarded cancel still refuses if money was collected).
+        if _latest_momo_attempt_cancelled(service, checkout_group_id) and _placed_prepaid_orders(
+            service, checkout_group_id
+        ):
+            done = _cancel_placed_orders(
+                service,
+                checkout_group_id=checkout_group_id,
+                actor_role=actor_role,
+                actor_id=actor_id,
+            )
+            return UnansweredOutcome.CANCELLED if done else UnansweredOutcome.UNVERIFIED
+        return UnansweredOutcome.NOT_APPLICABLE
+    if any(
         (current - attempt.created_at).total_seconds() < min_age_seconds for attempt in attempts
     ):
         return UnansweredOutcome.NOT_APPLICABLE
@@ -130,35 +180,37 @@ async def cancel_unanswered_attempt(
     for attempt in attempts:
         try:
             result = await query_status(QueryStatusRequest(reference=attempt.reference))
-        except PaymentProviderError:
-            return UnansweredOutcome.UNVERIFIED
         except Exception:
             logger.warning("unanswered.lenco_query_failed", exc_info=True)
+            return UnansweredOutcome.UNVERIFIED
+        if result.requested_reference not in (None, attempt.reference):
             return UnansweredOutcome.UNVERIFIED
         if result.outcome == ProviderOutcome.SUCCESSFUL:
             # Real money: leave it to the webhook / sweeper reconciliation.
             return UnansweredOutcome.COLLECTED
         if result.outcome is None:
             return UnansweredOutcome.UNVERIFIED
+        if result.outcome == ProviderOutcome.PENDING:
+            # Prompt may still be live. A later approval is refunded by the late-collection path.
+            logger.info("unanswered.cancelling_pending", extra={"payment_id": attempt.id})
 
     for attempt in attempts:
-        apply_payment_status(
-            service,
-            payment_id=attempt.id,
-            incoming_status=PaymentStatus.CANCELLED,
-            actor_id=actor_id,
-            note=CANCEL_NOTE,
-        )
-    for order_id in _placed_prepaid_orders(service, checkout_group_id):
         try:
-            transition_order(
-                order_id=order_id,
-                event=OrderEvent.CANCEL,
-                actor_role=actor_role,
+            apply_payment_status(
+                service,
+                payment_id=attempt.id,
+                incoming_status=PaymentStatus.CANCELLED,
                 actor_id=actor_id,
                 note=CANCEL_NOTE,
             )
-        except OrderTransitionError:
-            # Moved on in the meantime (e.g. paid): leave it, the next run re-checks.
-            logger.info("unanswered.order_not_cancelled", extra={"order_id": order_id})
-    return UnansweredOutcome.CANCELLED
+        except AppError:
+            # The attempt moved concurrently (e.g. webhook success): do not touch the order.
+            logger.warning("unanswered.payment_not_cancelled", extra={"payment_id": attempt.id})
+            return UnansweredOutcome.UNVERIFIED
+    done = _cancel_placed_orders(
+        service,
+        checkout_group_id=checkout_group_id,
+        actor_role=actor_role,
+        actor_id=actor_id,
+    )
+    return UnansweredOutcome.CANCELLED if done else UnansweredOutcome.UNVERIFIED

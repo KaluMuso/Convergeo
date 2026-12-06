@@ -702,6 +702,32 @@ class TestCancelUnansweredJob:
         assert body["cancelled"] == 2
         assert body["skipped"] == 2
 
+    def test_one_failing_group_does_not_stop_the_batch(
+        self, jobs_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.services.db import SqlResult
+        from app.services.payments.unanswered import UnansweredOutcome
+
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.run_sql_script",
+            lambda _script: SqlResult(ok=True, rows=["g1", "g2"], error=None),
+        )
+
+        async def flaky(_service: object, *, checkout_group_id: str, **_kw: object) -> object:
+            if checkout_group_id == "g1":
+                raise RuntimeError("db blip")
+            return UnansweredOutcome.CANCELLED
+
+        monkeypatch.setattr("app.routers.internal_order_jobs.cancel_unanswered_attempt", flaky)
+        monkeypatch.setattr(
+            "app.services.payments.registry.get", lambda _p: type("S", (), {"query_status": None})()
+        )
+        monkeypatch.setattr("app.deps.get_supabase_client", lambda: iter([object()]))
+        response = jobs_client.post(self.PATH, json={"limit": 10}, headers=_auth_headers())
+        assert response.status_code == 200
+        assert response.json()["cancelled"] == 1
+        assert response.json()["skipped"] == 1
+
     def test_requires_the_internal_token(self, jobs_client: TestClient) -> None:
         response = jobs_client.post(self.PATH, json={"limit": 1})
         assert response.status_code == 401
