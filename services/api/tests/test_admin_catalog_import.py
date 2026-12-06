@@ -29,6 +29,7 @@ class FakeQuery:
         self.filters: list[tuple[str, str, Any]] = []
         self.op = "select"
         self.payload: Any = None
+        self.window: tuple[int, int] | None = None
 
     def select(self, *_a: Any, **_k: Any) -> FakeQuery:
         return self
@@ -39,6 +40,17 @@ class FakeQuery:
 
     def in_(self, column: str, values: list[Any]) -> FakeQuery:
         self.filters.append(("in", column, list(values)))
+        return self
+
+    def order(self, *_a: Any, **_k: Any) -> FakeQuery:
+        return self
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self.window = (start, end)
+        return self
+
+    def update(self, payload: Any) -> FakeQuery:
+        self.op, self.payload = "update", payload
         return self
 
     def insert(self, payload: Any) -> FakeQuery:
@@ -73,7 +85,15 @@ class FakeQuery:
             gone = [r for r in rows if self._match(r)]
             rows[:] = [r for r in rows if not self._match(r)]
             return MagicMock(data=gone)
-        return MagicMock(data=[dict(r) for r in rows if self._match(r)])
+        if self.op == "update":
+            hit = [r for r in rows if self._match(r)]
+            for r in hit:
+                r.update(self.payload)
+            return MagicMock(data=[dict(r) for r in hit])
+        found = [dict(r) for r in rows if self._match(r)]
+        if self.window is not None:
+            found = found[self.window[0] : self.window[1] + 1]
+        return MagicMock(data=found)
 
 
 class FakeTable:
@@ -88,7 +108,14 @@ class FakeTable:
 class FakeClient:
     def __init__(self) -> None:
         self.tables = {
-            n: FakeTable() for n in ("categories", "products", "vendor_listings", "audit_log")
+            n: FakeTable()
+            for n in (
+                "categories",
+                "products",
+                "vendor_listings",
+                "order_item_products",
+                "audit_log",
+            )
         }
         self.tables["categories"].rows += [
             {"id": CAT_PHONES, "slug": "mobile-phones", "prohibited": False},
@@ -283,20 +310,126 @@ def test_audit_failure_rolls_back_products(
     assert db.tables["products"].rows == []
 
 
-def test_undo_removes_unused_products_and_keeps_those_with_listings(
+def _undo(api: TestClient, batch: str) -> Any:
+    return api.post(f"/admin/catalog-import/batches/{batch}/undo", headers=TOKEN)
+
+
+def _two_products(api: TestClient) -> dict[str, Any]:
+    second = "Itel A60 32GB,Itel,mobile-phones,,storage,32GB,,,yes\n"
+    return _post(api, "commit", HEADER + GOOD + second).json()  # type: ignore[no-any-return]
+
+
+def test_undo_archives_instead_of_deleting_and_skips_products_in_use(
     api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _as(monkeypatch, frozenset({"admin"}))
-    second = "Itel A60 32GB,Itel,mobile-phones,,storage,32GB,,,yes\n"
-    out = _post(api, "commit", HEADER + GOOD + second).json()
+    out = _two_products(api)
     used = out["product_ids"][0]
     db.tables["vendor_listings"].rows.append({"id": "l1", "product_id": used})
-    res = api.post(f"/admin/catalog-import/batches/{out['batch_id']}/undo", headers=TOKEN)
+    res = _undo(api, out["batch_id"])
     assert res.status_code == 200, res.text
-    assert res.json()["removed"] == 1 and res.json()["skipped_in_use"] == [used]
-    assert [r["id"] for r in db.tables["products"].rows] == [used]
-    again = api.post(f"/admin/catalog-import/batches/{out['batch_id']}/undo", headers=TOKEN)
-    assert again.status_code == 409
+    assert res.json()["archived"] == 1 and res.json()["skipped_in_use"] == [used]
+    by_id = {r["id"]: r for r in db.tables["products"].rows}
+    assert len(by_id) == 2, "undo must never delete rows (no FK cascade)"
+    assert by_id[used]["status"] == "active"
+    other = out["product_ids"][1]
+    assert by_id[other]["status"] == "merged"
+    assert _undo(api, out["batch_id"]).status_code == 409
+
+
+def test_undo_skips_edited_products_and_products_on_orders(
+    api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    out = _two_products(api)
+    edited, ordered = out["product_ids"]
+    for row in db.tables["products"].rows:
+        if row["id"] == edited:
+            row["updated_at"] = "2026-12-06T02:00:00Z"
+    db.tables["order_item_products"].rows.append({"product_id": ordered})
+    res = _undo(api, out["batch_id"])
+    assert res.json()["archived"] == 0
+    assert sorted(res.json()["skipped_in_use"]) == sorted(out["product_ids"])
+    assert {r["status"] for r in db.tables["products"].rows} == {"active"}
+
+
+def test_undo_ignores_ids_that_only_the_commit_row_claims(
+    api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    out = _two_products(api)
+    victim = {
+        "id": "someone-elses-product",
+        "name": "Real product",
+        "status": "active",
+        "created_at": "t",
+        "updated_at": "t",
+    }
+    db.tables["products"].rows.append(victim)
+    for row in db.tables["audit_log"].rows:
+        if row["action"] == "admin.catalog_import.commit":
+            row["after"]["product_ids"].append("someone-elses-product")
+    res = _undo(api, out["batch_id"])
+    assert res.status_code == 200
+    assert victim["status"] == "active"
+
+
+def test_paging_sees_more_than_one_page_of_existing_products_including_merged(
+    api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    for i in range(1100):
+        db.tables["products"].rows.append(
+            {
+                "id": f"p{i}",
+                "name": f"Filler {i}",
+                "slug": f"filler-{i}",
+                "brand": None,
+                "category_id": CAT_PHONES,
+                "status": "merged" if i % 2 else "active",
+            }
+        )
+    db.tables["products"].rows.append(
+        {
+            "id": "late",
+            "name": "Samsung Galaxy A15 128GB",
+            "slug": "x",
+            "brand": "Samsung",
+            "category_id": CAT_PHONES,
+            "status": "merged",
+        }
+    )
+    body = _post(api, "preview", HEADER + GOOD).json()
+    assert svc.E_DUPLICATE_EXISTING in body["rows"][0]["errors"]
+
+
+def test_malformed_csv_is_422_not_500(
+    api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    huge = HEADER + '"' + ("a" * 140_000) + '",B,mobile-phones,,storage,1,,,yes\n'
+    assert _post(api, "preview", huge).status_code == 422
+    assert (
+        _post(api, "preview", HEADER + "A\x00B,B,mobile-phones,,storage,1,,,yes\n").status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize("prefix", ["=", "+", "-", "@"])
+def test_formula_prefixed_cells_are_rejected(
+    api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch, prefix: str
+) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    line = f'Itel A60,Itel,mobile-phones,"{prefix}cmd",storage,32GB,,,yes\n'
+    body = _post(api, "preview", HEADER + line).json()
+    assert svc.E_FORMULA in body["rows"][0]["errors"]
+
+
+def test_length_caps(api: TestClient, db: FakeClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    _as(monkeypatch, frozenset({"admin"}))
+    line = f"Itel A60,{'B' * 81},mobile-phones,{'d' * 1001},storage,{'v' * 121},,,yes\n"
+    body = _post(api, "preview", HEADER + line).json()
+    assert svc.E_TOO_LONG in body["rows"][0]["errors"]
 
 
 def test_undo_unknown_batch_404(

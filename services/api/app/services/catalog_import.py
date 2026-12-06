@@ -18,6 +18,14 @@ MAX_SPEC_PAIRS = 8
 MAX_NAME_LEN = 160
 MIN_SPEC_PAIRS = 1
 NEAR_DUPLICATE_THRESHOLD = 0.6
+MAX_BRAND_LEN = 80
+MAX_DESCRIPTION_LEN = 1000
+MAX_SPEC_KEY_LEN = 40
+MAX_SPEC_VALUE_LEN = 120
+MAX_ALIAS_LEN = 60
+MAX_ALIASES = 10
+MAX_SOURCE_VENDOR_LEN = 120
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 REQUIRED_COLUMNS = frozenset({"name", "category_slug", "vendor_confirmed"})
 BASE_COLUMNS = frozenset(
@@ -44,6 +52,8 @@ E_CATEGORY_PROHIBITED = "catalogImport.errors.categoryProhibited"
 E_SPECS_REQUIRED = "catalogImport.errors.specsRequired"
 E_SPEC_PAIR = "catalogImport.errors.specPairIncomplete"
 E_SPEC_DUPLICATE_KEY = "catalogImport.errors.specKeyDuplicate"
+E_FORMULA = "catalogImport.errors.formulaPrefix"
+E_TOO_LONG = "catalogImport.errors.fieldTooLong"
 E_NOT_CONFIRMED = "catalogImport.errors.vendorNotConfirmed"
 E_DUPLICATE_EXISTING = "catalogImport.errors.duplicateExisting"
 E_DUPLICATE_IN_FILE = "catalogImport.errors.duplicateInFile"
@@ -112,6 +122,17 @@ def _clean(value: str | None) -> str:
 def parse_csv(csv_text: str) -> list[dict[str, str]]:
     if len(csv_text.encode("utf-8")) > MAX_CSV_BYTES:
         raise CatalogImportFileError("catalogImport.errors.fileTooLarge", {"max": MAX_CSV_BYTES})
+    if "\x00" in csv_text:
+        raise CatalogImportFileError("catalogImport.errors.malformed", {"reason": "NUL byte"})
+    try:
+        return _parse_csv(csv_text)
+    except csv.Error as exc:
+        raise CatalogImportFileError(
+            "catalogImport.errors.malformed", {"reason": str(exc)}
+        ) from exc
+
+
+def _parse_csv(csv_text: str) -> list[dict[str, str]]:
     reader = csv.DictReader(io.StringIO(csv_text.lstrip("﻿")))
     header = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
     if not header:
@@ -164,6 +185,29 @@ def _spec_from_row(row: dict[str, str], errors: list[str]) -> dict[str, str]:
     return spec
 
 
+def _check_text_fields(
+    row: dict[str, str], spec: dict[str, str], aliases: list[str], errors: list[str]
+) -> None:
+    """Length caps and spreadsheet-formula guard on every free-text cell."""
+    limits = (
+        (row.get("name", ""), MAX_NAME_LEN),
+        (row.get("brand", ""), MAX_BRAND_LEN),
+        (row.get("description", ""), MAX_DESCRIPTION_LEN),
+        (row.get("source_vendor", ""), MAX_SOURCE_VENDOR_LEN),
+    )
+    cells: list[tuple[str, int]] = list(limits)
+    cells += [(k, MAX_SPEC_KEY_LEN) for k in spec]
+    cells += [(v, MAX_SPEC_VALUE_LEN) for v in spec.values()]
+    cells += [(a, MAX_ALIAS_LEN) for a in aliases]
+    for value, cap in cells:
+        if value.startswith(_FORMULA_PREFIXES):
+            errors.append(E_FORMULA)
+        if len(value) > cap:
+            errors.append(E_TOO_LONG)
+    if len(aliases) > MAX_ALIASES:
+        errors.append(E_TOO_LONG)
+
+
 def validate_rows(
     rows: list[dict[str, str]],
     *,
@@ -191,6 +235,7 @@ def validate_rows(
             errors.append(E_NOT_CONFIRMED)
         spec = _spec_from_row(row, errors)
         aliases = [a.strip() for a in row.get("aliases", "").split(";") if a.strip()]
+        _check_text_fields(row, spec, aliases, errors)
         key = (normalize_name(name), normalize_name(brand or ""))
         if name:
             if key in existing_keys:

@@ -3,7 +3,8 @@
 Admin/superadmin only (not moderators). Flow: POST /preview validates and writes nothing;
 POST /commit re-validates the same CSV and inserts every row as an active canonical product
 in one batch (all rows or none), writes one audit row per product plus one for the batch;
-POST /batches/{batch_id}/undo removes a batch's products that no listing references yet.
+POST /batches/{batch_id}/undo archives (status 'merged', hidden everywhere, nothing deleted or
+cascaded) the batch's products that are unedited and not used by any listing or order.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ router = APIRouter(prefix="/catalog-import", tags=["admin-catalog-import"])
 COMMIT_ACTION = "admin.catalog_import.commit"
 UNDO_ACTION = "admin.catalog_import.undo"
 PRODUCT_ACTION = "admin.catalog_import.product_created"
+ROLLBACK_ACTION = "admin.catalog_import.rollback"
+CHUNK = 50
+PAGE = 500
 
 
 class ServiceRoleClient(Protocol):
@@ -75,13 +79,29 @@ class CommitOut(BaseModel):
 
 class UndoOut(BaseModel):
     batch_id: str
-    removed: int
-    skipped_in_use: list[str]
+    archived: int
+    skipped_in_use: list[str]  # in use, edited, or no longer active
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
     data = getattr(response, "data", None)
     return [r for r in data if isinstance(r, dict)] if isinstance(data, list) else []
+
+
+def _chunks(values: list[str]) -> list[list[str]]:
+    return [values[i : i + CHUNK] for i in range(0, len(values), CHUNK)]
+
+
+def _fetch_all(query_factory: Any) -> list[dict[str, Any]]:
+    """Page a select so PostgREST's max_rows cap never silently truncates it."""
+    rows: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        page = _rows(query_factory().order("id").range(offset, offset + PAGE - 1).execute())
+        rows.extend(page)
+        if len(page) < PAGE:
+            return rows
+        offset += PAGE
 
 
 def _table(service_client: ServiceRoleClient, name: str) -> Any:
@@ -95,10 +115,11 @@ def _load_context(
         str(r["slug"]).lower(): svc.CategoryInfo(
             id=str(r["id"]), slug=str(r["slug"]), prohibited=bool(r.get("prohibited"))
         )
-        for r in _rows(
-            _table(service_client, "categories").select("id, slug, prohibited").execute()
+        for r in _fetch_all(
+            lambda: _table(service_client, "categories").select("id, slug, prohibited")
         )
     }
+    # Every status: merged products still own their slug (products.slug is unique).
     existing = [
         svc.ExistingProduct(
             id=str(r["id"]),
@@ -107,11 +128,10 @@ def _load_context(
             brand=str(r["brand"]) if r.get("brand") else None,
             category_id=str(r.get("category_id") or ""),
         )
-        for r in _rows(
-            _table(service_client, "products")
-            .select("id, name, slug, brand, category_id, status")
-            .in_("status", ["pending_moderation", "active"])
-            .execute()
+        for r in _fetch_all(
+            lambda: _table(service_client, "products").select(
+                "id, name, slug, brand, category_id, status"
+            )
         )
     ]
     return categories, existing
@@ -222,7 +242,7 @@ def commit_catalog_import(
     inserted = _rows(_table(service_client, "products").insert(product_rows).execute())
     if len(inserted) != len(product_rows):
         # All-or-nothing: remove whatever landed, then fail.
-        _table(service_client, "products").delete().in_("id", product_ids).execute()
+        _remove_products(service_client, product_ids)
         raise AppError(
             code="catalog_import_failed",
             message="Import failed; nothing was added",
@@ -255,9 +275,81 @@ def commit_catalog_import(
         )
     except Exception:
         logger.exception("catalog import audit failed; rolling back batch %s", batch_id)
-        _table(service_client, "products").delete().in_("id", product_ids).execute()
+        _remove_products(service_client, product_ids)
+        _note_rollback(service_client, admin.id, batch_id, product_ids)
         raise
     return CommitOut(batch_id=batch_id, created=len(product_ids), product_ids=product_ids)
+
+
+def _remove_products(service_client: ServiceRoleClient, product_ids: list[str]) -> None:
+    """Rollback of a batch that never became visible; never masks the original error."""
+    for chunk in _chunks(product_ids):
+        try:
+            _table(service_client, "products").delete().in_("id", chunk).execute()
+        except Exception:
+            logger.exception("catalog import rollback delete failed for %s", chunk)
+
+
+def _note_rollback(
+    service_client: ServiceRoleClient, actor: str, batch_id: str, product_ids: list[str]
+) -> None:
+    # audit_log is append-only (update/delete revoked), so the per-product rows written
+    # before a failure stay; this row records that the batch was rolled back.
+    try:
+        _table(service_client, "audit_log").insert(
+            {
+                "actor": actor,
+                "action": ROLLBACK_ACTION,
+                "entity_type": "catalog_import_batch",
+                "entity_id": batch_id,
+                "before": None,
+                "after": {"batch_id": batch_id, "product_ids": product_ids},
+            }
+        ).execute()
+    except Exception:
+        logger.exception("catalog import rollback audit failed for %s", batch_id)
+
+
+def _batch_product_ids(service_client: ServiceRoleClient, batch: str) -> list[str]:
+    """Products of a batch: ids in the commit row that ALSO have a matching per-product row."""
+    audit = _table(service_client, "audit_log")
+    committed = _rows(
+        audit.select("id, after").eq("action", COMMIT_ACTION).eq("entity_id", batch).execute()
+    )
+    if not committed:
+        raise AppError(
+            code="catalog_import_batch_not_found", message="Unknown batch", http_status=404
+        )
+    after = committed[0].get("after")
+    claimed = [str(p) for p in after.get("product_ids", [])] if isinstance(after, dict) else []
+    confirmed: set[str] = set()
+    for chunk in _chunks(claimed):
+        for row in _rows(
+            _table(service_client, "audit_log")
+            .select("entity_id, after")
+            .eq("action", PRODUCT_ACTION)
+            .in_("entity_id", chunk)
+            .execute()
+        ):
+            row_after = row.get("after")
+            if isinstance(row_after, dict) and row_after.get("batch_id") == batch:
+                confirmed.add(str(row["entity_id"]))
+    return [p for p in claimed if p in confirmed]
+
+
+def _referenced_ids(service_client: ServiceRoleClient, product_ids: list[str]) -> set[str]:
+    used: set[str] = set()
+    for chunk in _chunks(product_ids):
+        for table in ("vendor_listings", "order_item_products"):
+            for row in _rows(
+                _table(service_client, table)
+                .select("product_id")
+                .in_("product_id", chunk)
+                .execute()
+            ):
+                if row.get("product_id"):
+                    used.add(str(row["product_id"]))
+    return used
 
 
 @router.post("/batches/{batch_id}/undo", response_model=UndoOut)
@@ -268,49 +360,45 @@ def undo_catalog_import(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> UndoOut:
     batch = str(batch_id)
-    audit = _table(service_client, "audit_log")
-    committed = _rows(
-        audit.select("id, after").eq("action", COMMIT_ACTION).eq("entity_id", batch).execute()
-    )
-    if not committed:
-        raise AppError(
-            code="catalog_import_batch_not_found", message="Unknown batch", http_status=404
-        )
-    undone = _rows(
+    product_ids = _batch_product_ids(service_client, batch)
+    already = _rows(
         _table(service_client, "audit_log")
         .select("id")
         .eq("action", UNDO_ACTION)
         .eq("entity_id", batch)
         .execute()
     )
-    if undone:
+    if already:
         raise AppError(
             code="catalog_import_already_undone", message="Batch already undone", http_status=409
         )
-    after = committed[0].get("after")
-    product_ids = (
-        [str(p) for p in (after or {}).get("product_ids", [])] if isinstance(after, dict) else []
-    )
-    in_use = {
-        str(r["product_id"])
-        for r in _rows(
-            _table(service_client, "vendor_listings")
-            .select("product_id")
-            .in_("product_id", product_ids)
+    in_use = _referenced_ids(service_client, product_ids)
+    # Only products still exactly as imported: active and never edited since.
+    untouched: list[str] = []
+    for chunk in _chunks(product_ids):
+        for row in _rows(
+            _table(service_client, "products")
+            .select("id, status, created_at, updated_at")
+            .in_("id", chunk)
             .execute()
-        )
-    }
-    removable = [p for p in product_ids if p not in in_use]
-    if removable:
-        _table(service_client, "products").delete().in_("id", removable).execute()
+        ):
+            if row.get("status") == "active" and row.get("created_at") == row.get("updated_at"):
+                untouched.append(str(row["id"]))
+    archivable = [p for p in untouched if p not in in_use]
+    for chunk in _chunks(archivable):
+        # Archive, never delete: nothing cascades and a late listing keeps its product row.
+        _table(service_client, "products").update({"status": "merged"}).in_("id", chunk).eq(
+            "status", "active"
+        ).execute()
+    skipped = sorted(set(product_ids) - set(archivable))
     recorder.record(
         action=UNDO_ACTION,
         entity_type="catalog_import_batch",
         entity_id=batch,
         before={"product_ids": product_ids},
-        after={"removed": removable, "skipped_in_use": sorted(in_use)},
+        after={"archived": archivable, "skipped": skipped},
     )
-    return UndoOut(batch_id=batch, removed=len(removable), skipped_in_use=sorted(in_use))
+    return UndoOut(batch_id=batch, archived=len(archivable), skipped_in_use=skipped)
 
 
 admin_router.include_router(router)
