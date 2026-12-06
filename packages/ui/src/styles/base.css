@@ -1385,7 +1385,9 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (prefers-reduced-motion: reduce) {
   .v-glass-scrim {
     background-color: color-mix(in srgb, var(--panel) 70%, transparent);
     -webkit-backdrop-filter: none;

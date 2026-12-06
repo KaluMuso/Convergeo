@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { createApiClient } from "@vergeo/config";
+import { glassClass } from "@vergeo/ui/src/glass";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -56,7 +57,7 @@ export function TrialBanner() {
     <p
       role="status"
       data-testid="vendor-trial-banner"
-      className="m-0 border-b border-border bg-primary-tint px-4 py-2 text-sm text-text"
+      className={`m-0 px-4 py-2 text-sm text-text ${glassClass("bar")}`}
     >
       <span className="font-semibold">{t("banner", { date: until })}</span>{" "}
       <span className="text-text-2">{t("detail")}</span>

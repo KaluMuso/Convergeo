@@ -22,6 +22,8 @@ describe("vendor glass surfaces", () => {
     expect(nav).toContain('className={glassClass("bar-bottom")}');
     expect(nav).toContain('glassClass("overlay")');
     expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
+    expect(read("_components/trial-banner.tsx")).toContain('glassClass("bar")');
+    expect(read("_components/vendor-nav.tsx")).toContain("v-glass-scrim");
   });
 
   it("adds no ad-hoc colours: the old opaque surface classes are gone from those panels", () => {
@@ -29,5 +31,7 @@ describe("vendor glass surfaces", () => {
       /rounded-t-2xl border border-border bg-surface/,
     );
     expect(read("_components/vendor-shell.tsx")).not.toMatch(/border-b border-border bg-surface/);
+    expect(read("_components/trial-banner.tsx")).not.toMatch(/bg-primary-tint/);
+    expect(read("_components/vendor-nav.tsx")).not.toMatch(/bg-black\/40/);
   });
 });

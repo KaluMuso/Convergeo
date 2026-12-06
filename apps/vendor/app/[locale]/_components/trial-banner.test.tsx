@@ -33,9 +33,10 @@ describe("TrialBanner", () => {
       trial_ends_at: "2027-01-15T09:00:00Z",
     });
     render(<TrialBanner />);
-    expect(
-      (await screen.findByTestId("vendor-trial-banner")).textContent,
-    ).toContain('banner:{"date":"Jan 15, 2027"}');
+    const banner = await screen.findByTestId("vendor-trial-banner");
+    expect(banner.textContent).toContain('banner:{"date":"Jan 15, 2027"}');
+    expect(banner.className).toContain("v-glass");
+    expect(banner.className).toContain("v-glass--bar");
   });
 
   it("renders nothing after the trial or when the status fails", async () => {

@@ -164,7 +164,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
 
       {menuOpen && moreMenuGroups.length > 0 ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 motion-reduce:transition-none lg:hidden"
+          className="v-glass-scrim fixed inset-0 z-50 flex items-end justify-center motion-reduce:transition-none lg:hidden"
           role="presentation"
           onClick={() => setMenuOpen(false)}
         >

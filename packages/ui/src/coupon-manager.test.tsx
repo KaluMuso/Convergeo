@@ -87,6 +87,21 @@ describe("CouponManager", () => {
     expect(screen.queryByRole("button", { name: "Solar lamp rival" })).toBeNull();
   });
 
+  it("keeps create form and listing picker on solid surfaces (no glass)", () => {
+    render(
+      <CouponManager
+        mode="vendor"
+        locale="en"
+        labels={labels}
+        basePath="/vendor/coupons"
+        request={vi.fn(async () => ({ coupons: [] })) as never}
+      />,
+    );
+    const form = document.querySelector("form");
+    expect(form?.className).toContain("bg-surface");
+    expect(form?.className).not.toContain("v-glass");
+  });
+
   it("only offers listings returned from the vendor listings endpoint", async () => {
     const request = vi.fn(async (path: string) => {
       if (path === "/vendor/listings") return OWN_LISTINGS;
