@@ -21,6 +21,7 @@ import {
   type SaleUnitLabels,
   translateMadeToOrder,
 } from "../sale-quantity";
+import { SellerNameLink } from "../seller-name-link";
 
 import { ConditionBadge, type ListingCondition } from "./condition-badge";
 import { PickupLocationPicker, type PickupLocationPickerLabels } from "./pickup-location-picker";
@@ -55,6 +56,7 @@ export type BuyBoxListing = {
 
 export type BuyBoxSellerSummary = {
   displayName: string;
+  vendorSlug?: string | null;
   ratingLabel: string | null;
   preferred: boolean;
 };
@@ -421,7 +423,17 @@ export function BuyBox({
       {seller ? (
         <div data-testid="pdp-buy-box-seller" className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium text-text">{seller.displayName}</p>
+            {seller.vendorSlug?.trim() ? (
+              <SellerNameLink
+                locale={locale}
+                vendorSlug={seller.vendorSlug}
+                vendorName={seller.displayName}
+                className="text-sm font-medium text-text"
+                data-testid="pdp-buy-box-seller-link"
+              />
+            ) : (
+              <p className="text-sm font-medium text-text">{seller.displayName}</p>
+            )}
             {seller.preferred && preferredBadgeLabel ? (
               <CornerRibbon trust="preferred" trustLabel={preferredBadgeLabel} />
             ) : null}

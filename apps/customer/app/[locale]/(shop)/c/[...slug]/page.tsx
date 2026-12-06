@@ -48,6 +48,7 @@ type CatalogApiResponse = {
     title: string;
     product_slug: string | null;
     vendor_name: string;
+    vendor_slug?: string | null;
     price_ngwee: number;
     compare_at_ngwee?: number | null;
     condition: string;
@@ -144,6 +145,7 @@ function mapListing(item: CatalogApiResponse["items"][number]): CatalogListing {
     title: item.title,
     productSlug: item.product_slug,
     vendorName: item.vendor_name,
+    vendorSlug: item.vendor_slug ?? null,
     priceNgwee: item.price_ngwee,
     oldNgwee: item.compare_at_ngwee ?? undefined,
     condition: item.condition,
