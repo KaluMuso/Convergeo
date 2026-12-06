@@ -278,17 +278,37 @@ def _slugify(name: str) -> str:
     return slug[:80] or "product"
 
 
-def _unique_product_slug(service_client: ServiceRoleClient, base_name: str) -> str:
+def _product_slug_taken(client: Any, candidate: str) -> bool:
+    existing = client.table("products").select("id").eq("slug", candidate).maybe_single().execute()
+    return _single_row(existing) is not None
+
+
+def _unique_product_slug(
+    service_client: ServiceRoleClient,
+    base_name: str,
+    brand: str | None = None,
+) -> str:
+    """Public ``/p/<slug>`` URL for a new canonical product.
+
+    The plain name wins when free, so the first "A4 Copy Paper Ream" keeps a clean URL.
+    On a clash we add the brand, then a short random id: never a guessable ``-1``.
+    Existing slugs are never rewritten (merged products already 301 to the survivor),
+    so old links keep working.
+    """
     base = _slugify(base_name)
     client = service_client.client
-    for suffix in range(0, 100):
-        candidate = base if suffix == 0 else f"{base}-{suffix}"
-        existing = (
-            client.table("products").select("id").eq("slug", candidate).maybe_single().execute()
-        )
-        if _single_row(existing) is None:
+    candidates = [base]
+    brand_part = _slugify(brand) if brand and brand.strip() else ""
+    if brand_part and brand_part != "product" and brand_part not in base:
+        candidates.append(f"{base[: 80 - len(brand_part) - 1]}-{brand_part}")
+    for candidate in candidates:
+        if not _product_slug_taken(client, candidate):
             return candidate
-    return f"{base}-{uuid.uuid4().hex[:8]}"
+    for _ in range(5):
+        candidate = f"{base[:71]}-{uuid.uuid4().hex[:6]}"
+        if not _product_slug_taken(client, candidate):
+            return candidate
+    return f"{base[:60]}-{uuid.uuid4().hex[:12]}"
 
 
 def _validate_price_tiers_ordered(tiers: list[PriceTierInput]) -> None:
@@ -691,7 +711,7 @@ def create_listing_for_vendor(
         assert body.category_id is not None
         assert resolved_commission_key is not None
         commission = _load_commission(service_client, resolved_commission_key)
-        slug = _unique_product_slug(service_client, body.product_name)
+        slug = _unique_product_slug(service_client, body.product_name, body.brand)
         product_insert = (
             client.table("products")
             .insert(
