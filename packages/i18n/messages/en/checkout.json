@@ -178,7 +178,7 @@
       "pickupAt": "Collect at {landmark}",
       "pickupHours": "Open: {hours}",
       "pickupClosed": "Closed",
-      "outsideZone": "We don't deliver here yet. You can collect from the seller.",
+      "outsideZone": "We deliver in Lusaka only. Pick your Lusaka area (or a known landmark), or collect from the seller.",
       "mixedHint": "You can get delivery from one seller and collect from another.",
       "continue": "Continue",
       "subtotal": "Subtotal",

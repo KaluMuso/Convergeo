@@ -455,6 +455,7 @@
       "errors": {
         "invalid_type": "Choisissez une image JPEG, PNG, WebP ou AVIF.",
         "too_large": "Cette photo dépasse 10 Mo. Choisissez un fichier plus petit.",
+        "encode_failed": "Impossible de lire ou de réduire cette photo. Essayez-en une autre ou reprenez-la.",
         "blurry_document": "Photo trop petite ou floue. Reprenez-la à la lumière du jour."
       }
     },
@@ -942,6 +943,7 @@
       "standalone_required": "Cette classe est une offre autonome, non liée à un produit du catalogue.",
       "fulfilment_options_invalid": "Choisissez au moins un mode de réception.",
       "compare_at_too_low": "Le prix barré doit être supérieur au prix.",
+      "compare_at_too_high": "L'ancien prix ne peut pas dépasser le double du prix.",
       "evidence_required": "Ajoutez au moins une photo de l'article avant la mise en ligne.",
       "prohibited_listing": "Cet article ou cette catégorie ne peut pas être vendu sur Vergeo5.",
       "listing_rejected": "L'annonce a été refusée. Vérifiez les détails et réessayez.",
