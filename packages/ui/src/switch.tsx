@@ -27,12 +27,12 @@ export function Switch({
     <label
       htmlFor={id}
       className={cx(
-        "inline-flex min-h-11 cursor-pointer items-center gap-3",
+        "flex min-h-11 min-w-0 max-w-full cursor-pointer items-start gap-3",
         disabled && "cursor-not-allowed opacity-60",
         className,
       )}
     >
-      <span className="relative inline-flex shrink-0 items-center">
+      <span className="relative inline-flex shrink-0 items-center self-center">
         <input
           {...rest}
           id={id}
@@ -65,7 +65,9 @@ export function Switch({
           )}
         />
       </span>
-      <span className="font-body text-body text-text">{label}</span>
+      <span className="min-w-0 flex-1 text-pretty font-body text-body leading-snug text-text">
+        {label}
+      </span>
     </label>
   );
 }
