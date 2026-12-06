@@ -704,9 +704,7 @@ def _apply_listing_update(
         if "compare_at_ngwee" in update_payload
         else listing.get("compare_at_ngwee")
     )
-    assert_compare_at_above_price(
-        new_compare_at, int(update_payload.get("price_ngwee", old_price))
-    )
+    assert_compare_at_above_price(new_compare_at, int(update_payload.get("price_ngwee", old_price)))
     price_changed = (
         (body.price_ngwee is not None and int(body.price_ngwee) != old_price)
         or "price_tiers" in body.model_fields_set

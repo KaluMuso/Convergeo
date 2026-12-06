@@ -34,7 +34,13 @@ from fastapi import APIRouter, Depends, Response
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
-_KIND_TO_SERIES = {"receipt": "RCP", "tax_invoice": "TAX"}
+# Stored series is "<prefix>-<year>", so filter by prefix.
+_KIND_TO_SERIES = {
+    "receipt": "RCT",
+    "invoice": "INV",
+    "tax_invoice": "INV",  # legacy alias
+    "credit_note": "CRN",
+}
 _RATE_LIMIT_PER_HOUR = 40
 _SIGNED_URL_TTL_SECONDS = 600
 _TOKEN_PARTS = 2
@@ -183,7 +189,7 @@ def _load_invoice_snapshot(
         series = _KIND_TO_SERIES.get(kind)
         if series is None:
             raise AppError(code="invalid_request", message="Unknown invoice kind", http_status=400)
-        query = query.eq("series", series)
+        query = query.like("series", f"{series}-%")
     rows = _rows(query.order("created_at", desc=True).limit(1).execute())
     if not rows:
         raise _not_found()

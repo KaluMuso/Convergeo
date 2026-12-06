@@ -117,10 +117,7 @@ def vendor_listing_badges(client: Any, vendor_id: str) -> dict[str, OfferBadgeOu
             return {}
         offers = load_live_offer_rows(client, vendor_ids=[vendor_id])
         wanted = {
-            item.ref_id
-            for offer in offers
-            for item in offer.items
-            if item.item_kind == "product"
+            item.ref_id for offer in offers for item in offer.items if item.item_kind == "product"
         }
         return _badges_from_offers(offers, wanted)
     except Exception:

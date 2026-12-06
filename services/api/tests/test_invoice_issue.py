@@ -32,7 +32,7 @@ def test_lines_total_matches_amount_paid(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     lines = issue.load_order_invoice_lines(ORDER)
     payload = build_invoice_payload(
-        kind="tax_invoice", series="TAX", invoice_no=1, order_id=ORDER, lines=lines
+        kind="invoice", series="INV-2026", invoice_no=1, order_id=ORDER, lines=lines
     )
     assert payload.total_ngwee == 2 * 5000 + 1500 - 200
     assert [line.description for line in lines][-1] == "Coupon discount"
@@ -115,7 +115,7 @@ def test_discount_line_is_negative_and_vat_off() -> None:
     )
     assert payload.total_ngwee == 700
     assert payload.vat_ngwee == 0
-    assert builder.RECEIPT_SERIES == "RCP"
+    assert builder.RECEIPT_SERIES == "RCT"
 
 
 def test_admin_can_access_any_invoice_but_strangers_cannot() -> None:
@@ -142,3 +142,29 @@ def test_admin_can_access_any_invoice_but_strangers_cannot() -> None:
     assert excinfo.value.http_status == 404
     with pytest.raises(AppError):
         authorize_invoice_access(service, order_id=order, subject_id=stranger)
+
+
+def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() -> None:
+    from datetime import UTC, datetime
+
+    from app.services.invoicing.builder import series_for
+    from app.services.invoicing.pdf import invoice_filename, render_invoice_pdf
+
+    # 23:30 UTC on 31 Dec is already 1 Jan in Lusaka (UTC+2).
+    assert series_for("INV", datetime(2026, 12, 31, 23, 30, tzinfo=UTC)) == "INV-2027"
+    assert series_for("RCT", datetime(2026, 6, 1, tzinfo=UTC)) == "RCT-2026"
+
+    for series, title in (("RCT-2026", b"Payment receipt"), ("INV-2026", b"Invoice")):
+        payload = build_invoice_payload(
+            kind="receipt" if series.startswith("RCT") else "invoice",
+            series=series,
+            invoice_no=1,
+            order_id=ORDER,
+            lines=(InvoiceInputLine("Item", 1, 1000),),
+        )
+        pdf = render_invoice_pdf(payload.to_snapshot())
+        assert title in pdf
+        assert b"TAX INVOICE" not in pdf.upper()
+        assert f"{series}-000001" in invoice_filename(payload.to_snapshot())
+    assert b"TPIN not yet provided" in pdf
+    assert b"Sold via Vergeo5" in pdf

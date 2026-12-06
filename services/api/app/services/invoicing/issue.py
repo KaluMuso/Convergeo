@@ -8,11 +8,15 @@ state, so every public ``try_*`` function swallows and logs errors.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import os
 import re
 from typing import Any
+from urllib.parse import urlparse
 
+import httpx
 from app.services.invoicing.builder import (
     InvoiceInputLine,
     InvoicePayload,
@@ -67,14 +71,110 @@ FROM public.orders o WHERE o.id = {order_sql};
     return tuple(lines)
 
 
+# Platform identity printed on every document (King, 6 Dec). The TPIN is typed later by
+# King as an env value, never hardcoded: INVOICE_PLATFORM_TPIN.
+PLATFORM_LEGAL_NAME = "Convergeo Online Services"
+PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
+PLATFORM_PACRA = "320180016220"
+MARKETPLACE_LINE = "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
+_LOGO_HOST = "res.cloudinary.com"
+_LOGO_MAX_BYTES = 150_000
+
+
+def _fetch_shop_logo_b64(logo_url: str | None) -> str | None:
+    """Small PNG of the shop logo from Cloudinary only (SSRF guard), or None. Never raises."""
+    if not logo_url:
+        return None
+    try:
+        parsed = urlparse(logo_url)
+        if parsed.scheme != "https" or parsed.hostname != _LOGO_HOST:
+            return None
+        if "/image/upload/" not in logo_url:
+            return None
+        url = logo_url.replace("/image/upload/", "/image/upload/w_240,f_png/", 1)
+        response = httpx.get(url, timeout=3.0, follow_redirects=False)
+        if response.status_code != 200 or len(response.content) > _LOGO_MAX_BYTES:
+            return None
+        return base64.b64encode(response.content).decode("ascii")
+    except Exception:
+        logger.info("shop logo fetch failed", exc_info=True)
+        return None
+
+
+def load_invoice_meta(order_id: str) -> dict[str, Any]:
+    """Facts frozen into the snapshot: shop, buyer, payment, platform. TPIN may be absent."""
+    order_sql = _uuid_literal(order_id)
+    script = f"""
+SELECT json_build_object(
+  'order_ref', o.id::text,
+  'order_created_at', o.created_at,
+  'fulfilment', o.fulfilment,
+  'cod', o.cod,
+  'shop_name', v.display_name,
+  'shop_logo_url', v.logo_url,
+  'buyer_name', p.display_name,
+  'payment_rail', pay.rail,
+  'payment_reference', pay.lenco_reference,
+  'paid_at', pay.updated_at
+)::text
+FROM public.orders o
+JOIN public.vendors v ON v.id = o.vendor_id
+LEFT JOIN public.profiles p ON p.id = o.customer_id
+LEFT JOIN LATERAL (
+  SELECT rail, lenco_reference, updated_at FROM public.payments
+  WHERE checkout_group_id = o.checkout_group_id AND status = 'success'
+  ORDER BY updated_at DESC LIMIT 1
+) pay ON true
+WHERE o.id = {order_sql};
+"""
+    result = run_sql_script(script)
+    if not result.ok or not result.rows:
+        raise LookupError(f"order {order_id} not found for invoice meta: {result.error}")
+    row: dict[str, Any] = json.loads(result.rows[-1])
+    rail = "cod" if row.get("cod") and not row.get("payment_rail") else row.get("payment_rail")
+    return {
+        "order_ref": row["order_ref"],
+        "order_created_at": row.get("order_created_at"),
+        "fulfilment": row.get("fulfilment"),
+        "seller": {
+            "name": row.get("shop_name") or "Vergeo5 shop",
+            # vendor TPIN column lands with the TPIN migration; until then "not yet provided".
+            "tpin": None,
+            "logo_png_b64": _fetch_shop_logo_b64(row.get("shop_logo_url")),
+        },
+        "platform": {
+            "legal_name": PLATFORM_LEGAL_NAME,
+            "brand": "Vergeo5",
+            "address": PLATFORM_ADDRESS,
+            "pacra": PLATFORM_PACRA,
+            "tpin": (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None,
+            "marketplace_line": MARKETPLACE_LINE,
+            "support_email": "support@vergeo5.com",
+        },
+        "buyer_name": row.get("buyer_name"),
+        "payment": {
+            "rail": rail,
+            "reference": row.get("payment_reference"),
+            "paid_at": row.get("paid_at"),
+        },
+    }
+
+
 def issue_receipt_for_order(order_id: str, *, payment_id: str) -> InvoicePayload:
     return issue_receipt(
-        order_id=order_id, lines=load_order_invoice_lines(order_id), payment_id=payment_id
+        order_id=order_id,
+        lines=load_order_invoice_lines(order_id),
+        payment_id=payment_id,
+        meta=load_invoice_meta(order_id),
     )
 
 
 def issue_tax_invoice_for_order(order_id: str) -> InvoicePayload:
-    return issue_tax_invoice(order_id=order_id, lines=load_order_invoice_lines(order_id))
+    return issue_tax_invoice(
+        order_id=order_id,
+        lines=load_order_invoice_lines(order_id),
+        meta=load_invoice_meta(order_id),
+    )
 
 
 def _checkout_order_ids(checkout_group_id: str) -> list[str]:

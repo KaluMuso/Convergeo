@@ -3,19 +3,29 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from app.services.invoicing.allocation import allocate_and_persist_invoice
 
-RECEIPT_SERIES = "RCP"
-TAX_INVOICE_SERIES = "TAX"
+# Series prefixes. The stored series is "<prefix>-<year>" (Lusaka year at issue), so the
+# gap-free counter restarts each year and a number reads RCT-2026-000001 / INV-2026-000001.
+RECEIPT_SERIES = "RCT"
+# King 6 Dec: no "Tax invoice" wording until VAT registration. Series INV, titled "Invoice".
+TAX_INVOICE_SERIES = "INV"
+CREDIT_NOTE_SERIES = "CRN"  # reserved: refunds/cancellations, never delete an invoice
 VAT_ENABLED_AT_LAUNCH = False
 VAT_RATE_BPS_AT_LAUNCH = 0
 # Placeholder number before atomic allocation; the real gapless number is
 # assigned inside the allocate+insert transaction (see _persist_invoice).
 _UNALLOCATED_INVOICE_NO = 0
+
+
+def series_for(prefix: str, at: datetime | None = None) -> str:
+    """``RCT`` -> ``RCT-2026`` using the Africa/Lusaka (UTC+2) calendar year."""
+    moment = (at or datetime.now(tz=UTC)).astimezone(UTC) + timedelta(hours=2)
+    return f"{prefix}-{moment.year}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +49,7 @@ class InvoiceLine:
 
 @dataclass(frozen=True, slots=True)
 class InvoicePayload:
-    kind: Literal["receipt", "tax_invoice"]
+    kind: Literal["receipt", "invoice"]
     series: str
     invoice_no: int
     invoice_id: str
@@ -52,9 +62,12 @@ class InvoicePayload:
     vat_ngwee: int
     total_ngwee: int
     lines: tuple[InvoiceLine, ...]
+    #: Display facts frozen at issue time (shop, buyer, payment); see ``issue.load_invoice_meta``.
+    meta: dict[str, Any] = field(default_factory=dict)
 
     def to_snapshot(self) -> dict[str, Any]:
         return {
+            "schema": 2,
             "kind": self.kind,
             "series": self.series,
             "invoice_no": self.invoice_no,
@@ -77,6 +90,7 @@ class InvoicePayload:
                 }
                 for line in self.lines
             ],
+            "meta": self.meta,
         }
 
 
@@ -115,7 +129,7 @@ def _build_lines(
 
 def build_invoice_payload(
     *,
-    kind: Literal["receipt", "tax_invoice"],
+    kind: Literal["receipt", "invoice"],
     series: str,
     invoice_no: int,
     order_id: str,
@@ -124,6 +138,7 @@ def build_invoice_payload(
     seller_tpin: str | None = None,
     issued_at: datetime | None = None,
     vat_flag: bool = VAT_ENABLED_AT_LAUNCH,
+    meta: dict[str, Any] | None = None,
 ) -> InvoicePayload:
     """Build a ZRA-ready invoice payload (VAT columns present; zeroed when VAT off)."""
     invoice_lines = _build_lines(lines, vat_flag=vat_flag)
@@ -143,6 +158,7 @@ def build_invoice_payload(
         vat_ngwee=vat_total,
         total_ngwee=subtotal + vat_total,
         lines=invoice_lines,
+        meta=dict(meta or {}),
     )
 
 
@@ -171,17 +187,19 @@ def issue_receipt(
     lines: tuple[InvoiceInputLine, ...],
     payment_id: str,
     seller_tpin: str | None = None,
+    meta: dict[str, Any] | None = None,
 ) -> InvoicePayload:
     """Issue a payment-success receipt with a gapless sequential number."""
     payload = build_invoice_payload(
         kind="receipt",
-        series=RECEIPT_SERIES,
+        series=series_for(RECEIPT_SERIES),
         invoice_no=_UNALLOCATED_INVOICE_NO,
         order_id=order_id,
         lines=lines,
         payment_id=payment_id,
         seller_tpin=seller_tpin,
         vat_flag=VAT_ENABLED_AT_LAUNCH,
+        meta=meta,
     )
     return _persist_invoice(payload)
 
@@ -191,15 +209,17 @@ def issue_tax_invoice(
     order_id: str,
     lines: tuple[InvoiceInputLine, ...],
     seller_tpin: str | None = None,
+    meta: dict[str, Any] | None = None,
 ) -> InvoicePayload:
-    """Issue order-completion tax-invoice data with a gapless sequential number."""
+    """Issue order-completion invoice data with a gapless sequential number."""
     payload = build_invoice_payload(
-        kind="tax_invoice",
-        series=TAX_INVOICE_SERIES,
+        kind="invoice",
+        series=series_for(TAX_INVOICE_SERIES),
         invoice_no=_UNALLOCATED_INVOICE_NO,
         order_id=order_id,
         lines=lines,
         seller_tpin=seller_tpin,
         vat_flag=VAT_ENABLED_AT_LAUNCH,
+        meta=meta,
     )
     return _persist_invoice(payload)
