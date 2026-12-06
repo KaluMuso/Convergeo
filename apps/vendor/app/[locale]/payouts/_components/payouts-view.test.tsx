@@ -43,8 +43,7 @@ function balances(patch: Partial<PayoutBalances>): PayoutBalances {
 function renderView() {
   return render(
     <NextIntlClientProvider locale="en" messages={{ vendor: { payouts: copy } }}>
-      {/* The live screen (build flag on); the pilot notice is covered by payouts-pilot.test.tsx. */}
-      <PayoutsView locale="en" payoutsEnabled />
+      <PayoutsView locale="en" />
     </NextIntlClientProvider>,
   );
 }
@@ -106,4 +105,26 @@ it("keeps the 24-hour method-change hold separate from the platform pause", asyn
 
   expect(await screen.findByText(copy.hold.noticeTitle)).toBeInTheDocument();
   expect(screen.queryByTestId("payouts-paused-notice")).not.toBeInTheDocument();
+});
+
+it("shows earned, held and paid amounts plus history while payouts are off (K17.26 owed)", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_paused: true,
+      released_available_ngwee: 1_726,
+      escrow_held_ngwee: 500,
+      paid_out_ngwee: 200,
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  expect(await screen.findByTestId("payouts-paused-notice")).toBeInTheDocument();
+  expect(screen.queryByTestId("vendor-payouts-pilot")).not.toBeInTheDocument();
+  expect(screen.getByTestId("payouts-earned")).toHaveTextContent("K24.26");
+  expect(screen.getByText(copy.balances.escrowHeld).parentElement).toHaveTextContent("K5.00");
+  expect(screen.getByText(copy.balances.released).parentElement).toHaveTextContent("K17.26");
+  expect(screen.getByText(copy.balances.paidOut).parentElement).toHaveTextContent("K2.00");
+  expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
 });

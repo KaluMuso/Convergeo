@@ -6,20 +6,15 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { isVendorPayoutsEnabled } from "../../../../lib/payouts-availability";
 import { VendorErrorState } from "../../_components/async-state";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { Badge, Button } from "../../listings/new/_lib/ui";
 import { createPayoutsClient } from "../_lib/payouts-client";
 
-import { PayoutsPilotNotice } from "./payouts-pilot-notice";
-
 import type { PayoutBalances, PayoutHistoryItem } from "../_lib/payouts-client";
 
 type PayoutsViewProps = {
   locale: string;
-  /** Override for tests; defaults to the build-time flag (off for the pilot). */
-  payoutsEnabled?: boolean;
 };
 
 function currentMonthValue(): string {
@@ -54,13 +49,12 @@ function statusLabel(status: string, t: ReturnType<typeof useTranslations<"vendo
   return t("payouts.history.status.pending");
 }
 
-export function PayoutsView({
-  locale,
-  payoutsEnabled = isVendorPayoutsEnabled(),
-}: PayoutsViewProps) {
-  if (!payoutsEnabled) {
-    return <PayoutsPilotNotice locale={locale} />;
-  }
+/**
+ * Always shows the ledger balances and history, even while the platform payout
+ * switch is off (the API sets `payouts_paused` and the notice below explains it).
+ * Display only: nothing on this screen moves money.
+ */
+export function PayoutsView({ locale }: PayoutsViewProps) {
   return <LivePayoutsView locale={locale} />;
 }
 
@@ -200,6 +194,16 @@ function LivePayoutsView({ locale }: { locale: string }) {
             {t("payouts.balances.heading")}
           </h2>
           <div className="grid gap-3">
+            <div className="flex items-center justify-between gap-3" data-testid="payouts-earned">
+              <span className="text-sm">{t("payouts.balances.earned")}</span>
+              <span className="font-mono text-base font-semibold">
+                {formatK(
+                  balances.escrow_held_ngwee +
+                    balances.released_available_ngwee +
+                    balances.paid_out_ngwee,
+                )}
+              </span>
+            </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm">{t("payouts.balances.escrowHeld")}</span>
               <span className="font-mono text-base font-semibold">
