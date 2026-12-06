@@ -391,6 +391,10 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/config/categories/ai/{category_id}/generate-images",
         "POST /admin/config/categories/ai/{category_id}/suggest-copy",
         "POST /admin/config/categories/ai/{category_id}/translate-copy",
+        # Catalog CSV import: bulk-creates canonical products, so admin / superadmin only.
+        "POST /admin/catalog-import/preview",
+        "POST /admin/catalog-import/commit",
+        "POST /admin/catalog-import/batches/{batch_id}/undo",
         "GET /admin/config/commissions",
         "GET /admin/config/delivery-zones",
         "GET /admin/config/flags",
