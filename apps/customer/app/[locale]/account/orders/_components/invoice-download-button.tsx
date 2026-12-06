@@ -3,7 +3,7 @@
 import { createApiClient } from "@vergeo/config";
 import { useCallback, useState } from "react";
 
-import { getApiBaseUrl } from "./orders-api";
+import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 
 type InvoiceDownloadButtonProps = {
   orderId: string;
