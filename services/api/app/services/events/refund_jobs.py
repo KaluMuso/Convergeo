@@ -705,6 +705,35 @@ LIMIT {int(limit)};
     return result.rows
 
 
+STALE_PROCESSING_MINUTES = 15
+
+
+def requeue_stale_processing_jobs(*, now: datetime, max_attempts: int = MAX_JOB_ATTEMPTS) -> int:
+    """Re-queue jobs a dead worker left in ``processing`` (#1243).
+
+    ``execute_refund`` is idempotent on the job key, so a re-run is safe. Jobs that
+    already used all attempts go to ``manual_review`` for an admin instead.
+    """
+    now_sql = sql_literal(now.isoformat())
+    cutoff = f"{now_sql}::timestamptz - interval '{STALE_PROCESSING_MINUTES} minutes'"
+    result = run_sql_script(
+        f"""
+UPDATE public.event_refund_jobs
+SET status = CASE WHEN attempts >= {int(max_attempts)} THEN 'manual_review' ELSE 'queued' END,
+    last_error = 'stale_processing_recovered',
+    locked_at = NULL,
+    next_retry_at = NULL,
+    updated_at = timezone('utc', now())
+WHERE status = 'processing'
+  AND (locked_at IS NULL OR locked_at < {cutoff})
+RETURNING id::text;
+"""
+    )
+    if not result.ok:
+        return 0
+    return len(result.rows)
+
+
 def sweep_event_refund_jobs(
     service_client: ServiceRoleClient,
     *,
@@ -713,6 +742,7 @@ def sweep_event_refund_jobs(
 ) -> EventRefundJobSweepResult:
     """Batch-process queued / in-flight cancellation refund jobs."""
     effective_now = now or datetime.now(UTC)
+    requeue_stale_processing_jobs(now=effective_now)
     job_ids = _list_candidate_job_ids(limit=limit, now=effective_now)
 
     executed = 0

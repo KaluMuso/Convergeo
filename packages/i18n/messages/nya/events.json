@@ -145,6 +145,7 @@
     "errors": {
       "generic": "Situnathe kumaliza request. Yesaninso.",
       "freeUseRsvp": "Iyi ndi free event — gwiritsani Reserve.",
+      "promoNotApplicable": "Promo code iyi sikhoza kupanga tikiti yolipira kukhala yaulere.",
       "paidUseCheckout": "Ticket iyi ikufuna payment.",
       "oversell": "Siliponso",
       "attendeeNamesRequired": "Lembani dzina pa ticket iliyonse.",

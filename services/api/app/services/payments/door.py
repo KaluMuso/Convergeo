@@ -819,12 +819,56 @@ def _book_collection(attempt: DoorAttempt) -> str:
     )
     if posted.kind != LedgerTemplate.DOOR_PAYMENT_COLLECTED.value:
         # Cash was booked for this order outside the door flow: money twice.
+        _open_double_collection_exception(attempt, booked_kind=posted.kind)
+    return posted.id
+
+
+def _open_double_collection_exception(attempt: DoorAttempt, *, booked_kind: str) -> None:
+    """Mobile Money arrived for an order whose cash was already booked (#1249).
+
+    Opens (once) an ``already_settled`` exception for ops and books the Mobile Money
+    that really reached Lenco to door-payment suspense, so the customer's second
+    payment is visible, reconciled and refundable instead of only logged. Idempotent:
+    the exception is unique per attempt and the suspense booking has a stable key.
+    """
+    attempt_sql = sql_uuid(attempt.id, "attempt_id")
+    rows = json_rows(
+        f"""
+WITH ins AS (
+  INSERT INTO public.door_payment_exceptions (
+    attempt_id, order_id, reason, expected_amount_ngwee, observed_amount_ngwee
+  )
+  VALUES ({attempt_sql}, {sql_uuid(attempt.order_id, "order_id")}, 'already_settled',
+          {int(attempt.amount_ngwee)},
+          {"NULL" if attempt.observed_amount_ngwee is None else int(attempt.observed_amount_ngwee)})
+  ON CONFLICT (attempt_id) DO NOTHING
+  RETURNING id, attempt_id, order_id
+), aud AS (
+  INSERT INTO public.audit_log (actor, action, entity_type, entity_id, before, after)
+  SELECT NULL, 'door_payment.exception.opened', 'door_payment', ins.id, NULL,
+         json_build_object('attempt_id', ins.attempt_id, 'order_id', ins.order_id,
+                           'reason', 'already_settled',
+                           'booked_kind', {sql_literal(booked_kind)})::jsonb
+  FROM ins
+)
+SELECT json_build_object('id', id, 'new', true)::text FROM ins
+UNION ALL
+SELECT json_build_object('id', e.id, 'new', false)::text
+FROM public.door_payment_exceptions e
+WHERE e.attempt_id = {attempt_sql} AND NOT EXISTS (SELECT 1 FROM ins);
+""",
+        context="door double collection exception",
+    )
+    if not rows:
+        raise RuntimeError("door double collection exception missing")
+    exception_id = str(rows[0]["id"])
+    if rows[0].get("new"):
         logger.error(
             "door payment settled an order whose collection was booked as %s",
-            posted.kind,
+            booked_kind,
             extra={"alert": "door_payment_double_collection", "attempt_id": attempt.id},
         )
-    return posted.id
+    _book_exception(attempt, exception_id)
 
 
 def _transaction_id(idempotency_key: str) -> str | None:
