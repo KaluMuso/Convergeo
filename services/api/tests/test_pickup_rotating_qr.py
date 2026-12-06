@@ -111,5 +111,5 @@ def test_buyer_name_shown_for_normal_order_hidden_for_gift() -> None:
 
     normal = _Client({"customer_id": "c", "is_gift": False})
     gift = _Client({"customer_id": "c", "is_gift": True})
-    assert _buyer_name(normal, "o") == "Mwila Banda"  # type: ignore[arg-type]
-    assert _buyer_name(gift, "o") is None  # type: ignore[arg-type]
+    assert _buyer_name(normal, "o") == "Mwila Banda"
+    assert _buyer_name(gift, "o") is None
