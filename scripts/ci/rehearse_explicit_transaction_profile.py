@@ -179,7 +179,7 @@ REVIEWED_SUFFIX = (
     "20261205110000_admin_category_ai_assist.sql",
     # Service/event slug-keyed category presentations (additive, documented down).
     "20261205120000_taxonomy_slug_presentations.sql",
-    # Review submit: service-role insert passes verified-purchase trigger (additive, documented down).
+    # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000_reviews_service_role_insert.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
