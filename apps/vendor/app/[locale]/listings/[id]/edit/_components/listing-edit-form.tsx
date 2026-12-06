@@ -462,7 +462,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             label={statusLabel}
           />
         </div>
-        <ListingVisibilityHint status={listing.status} />
+        <ListingVisibilityHint status={listing.status} productStatus={listing.product_status} />
         <ListingProductStatusChip
           listingStatus={listing.status}
           productStatus={listing.product_status}
