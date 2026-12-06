@@ -142,3 +142,30 @@ revoke all on function public.ai_assist_reset_text_kill(text)
   from public, anon, authenticated;
 grant execute on function public.ai_assist_add_text_spend(text, bigint, bigint) to service_role;
 grant execute on function public.ai_assist_reset_text_kill(text) to service_role;
+
+-- Register rate-counter scopes used by AI assist. admin_ai_image / admin_ai_text are
+-- bumped by the existing admin category AI quota (f-string scope, so the coverage test
+-- never saw them) and were never registered; without them bump_rate_counter raises
+-- "invalid rate counter scope". Rebuilds rate_counters_scope_check from the full manifest.
+-- Down: delete from private.rate_counter_scope_manifest where scope in
+--   ('ai_assist_vendor_text', 'admin_ai_image', 'admin_ai_text'); then rebuild the check.
+insert into private.rate_counter_scope_manifest (scope) values
+  ('ai_assist_vendor_text'),
+  ('admin_ai_image'),
+  ('admin_ai_text')
+on conflict (scope) do nothing;
+
+do $$
+declare
+  v_list text;
+begin
+  select string_agg(quote_literal(scope), ', ' order by scope)
+    into v_list
+  from private.rate_counter_scope_manifest;
+  execute 'alter table public.rate_counters drop constraint if exists rate_counters_scope_check';
+  execute format(
+    'alter table public.rate_counters add constraint rate_counters_scope_check check (scope in (%s))',
+    v_list
+  );
+end;
+$$;
