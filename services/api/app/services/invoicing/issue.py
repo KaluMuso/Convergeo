@@ -8,15 +8,12 @@ state, so every public ``try_*`` function swallows and logs errors.
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import os
 import re
 from typing import Any
-from urllib.parse import urlparse
 
-import httpx
 from app.services.invoicing.builder import (
     InvoiceInputLine,
     InvoicePayload,
@@ -77,28 +74,6 @@ PLATFORM_LEGAL_NAME = "Convergeo Online Services"
 PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
 PLATFORM_PACRA = "320180016220"
 MARKETPLACE_LINE = "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
-_LOGO_HOST = "res.cloudinary.com"
-_LOGO_MAX_BYTES = 150_000
-
-
-def _fetch_shop_logo_b64(logo_url: str | None) -> str | None:
-    """Small PNG of the shop logo from Cloudinary only (SSRF guard), or None. Never raises."""
-    if not logo_url:
-        return None
-    try:
-        parsed = urlparse(logo_url)
-        if parsed.scheme != "https" or parsed.hostname != _LOGO_HOST:
-            return None
-        if "/image/upload/" not in logo_url:
-            return None
-        url = logo_url.replace("/image/upload/", "/image/upload/w_240,f_png/", 1)
-        response = httpx.get(url, timeout=3.0, follow_redirects=False)
-        if response.status_code != 200 or len(response.content) > _LOGO_MAX_BYTES:
-            return None
-        return base64.b64encode(response.content).decode("ascii")
-    except Exception:
-        logger.info("shop logo fetch failed", exc_info=True)
-        return None
 
 
 def load_invoice_meta(order_id: str) -> dict[str, Any]:
@@ -111,7 +86,6 @@ SELECT json_build_object(
   'fulfilment', o.fulfilment,
   'cod', o.cod,
   'shop_name', v.display_name,
-  'shop_logo_url', v.logo_url,
   'buyer_name', p.display_name,
   'payment_rail', pay.rail,
   'payment_reference', pay.lenco_reference,
@@ -140,7 +114,9 @@ WHERE o.id = {order_sql};
             "name": row.get("shop_name") or "Vergeo5 shop",
             # vendor TPIN column lands with the TPIN migration; until then "not yet provided".
             "tpin": None,
-            "logo_png_b64": _fetch_shop_logo_b64(row.get("shop_logo_url")),
+            # No network call inside the payment/transition request (it would add latency to the
+            # webhook). The shop logo is added when cached at upload time (follow-up PR).
+            "logo_png_b64": None,
         },
         "platform": {
             "legal_name": PLATFORM_LEGAL_NAME,

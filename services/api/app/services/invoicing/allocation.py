@@ -64,6 +64,11 @@ def allocate_and_persist_invoice(
         raise ValueError("vat_ngwee must be non-negative")
 
     series_sql = sql_literal(normalized)
+    # Match on the prefix (RCT / INV / CRN), not the year: a retry across 31 Dec -> 1 Jan
+    # must find the already-issued document instead of issuing a second one.
+    prefix = normalized.rsplit("-", 1)[0] if "-" in normalized else normalized
+    prefix_sql = sql_literal(prefix)
+    like_sql = sql_literal(prefix + "-%")
     id_sql = sql_literal(invoice_id)
     order_sql = sql_literal(order_id)
     snapshot_sql = sql_literal(json.dumps(snapshot, separators=(",", ":")))
@@ -78,10 +83,10 @@ def allocate_and_persist_invoice(
     # sees the first's row and returns its number WITHOUT consuming a new one, so a
     # retry or a duplicate hook never issues twice and never leaves a gap.
     script = f"""BEGIN;
-SELECT pg_advisory_xact_lock(hashtextextended('invoice:' || {order_sql} || ':' || {series_sql}, 0));
+SELECT pg_advisory_xact_lock(hashtextextended('invoice:' || {order_sql} || ':' || {prefix_sql}, 0));
 WITH existing AS (
   SELECT no FROM public.invoices
-  WHERE order_id = {order_sql}::uuid AND series = {series_sql}
+  WHERE order_id = {order_sql}::uuid AND series LIKE {like_sql}
   ORDER BY created_at ASC LIMIT 1
 ),
 allocated AS MATERIALIZED (

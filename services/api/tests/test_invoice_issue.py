@@ -168,3 +168,30 @@ def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() ->
         assert f"{series}-000001" in invoice_filename(payload.to_snapshot())
     assert b"TPIN not yet provided" in pdf
     assert b"Sold via Vergeo5" in pdf
+
+
+def test_already_issued_check_matches_prefix_not_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    scripts: list[str] = []
+    monkeypatch.setattr(
+        allocation, "run_sql_script", lambda s: (scripts.append(s), SqlResult(True, ["3"]))[1]
+    )
+    allocation.allocate_and_persist_invoice(
+        series="RCT-2027",
+        invoice_id="11111111-1111-1111-1111-111111111111",
+        order_id=ORDER,
+        snapshot={},
+        vat_flag=False,
+        vat_ngwee=0,
+    )
+    sql = scripts[0]
+    assert "series LIKE 'RCT-%'" in sql  # a 31 Dec -> 1 Jan retry finds RCT-2026
+    assert "':' || 'RCT'" in sql  # lock key has no year
+
+
+def test_invoice_meta_makes_no_network_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    row = json.dumps({"order_ref": ORDER, "shop_name": "Shop", "cod": False, "payment_rail": "mtn"})
+    monkeypatch.setattr(issue, "run_sql_script", lambda _s: SqlResult(True, [row]))
+    assert not hasattr(issue, "httpx")  # nothing in the hook path can fetch a logo
+    meta = issue.load_invoice_meta(ORDER)
+    assert meta["seller"]["logo_png_b64"] is None
+    assert meta["payment"]["rail"] == "mtn"
