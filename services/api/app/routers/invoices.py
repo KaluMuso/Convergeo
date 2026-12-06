@@ -24,7 +24,7 @@ import time
 from datetime import timedelta
 from typing import Annotated, Any, Protocol
 
-from app.core.auth import CurrentUser, get_current_user
+from app.core.auth import CurrentUser, _load_user_roles, get_current_user
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -132,8 +132,9 @@ def _vendor_id_for_owner(service: _ServiceRoleClient, owner_user_id: str) -> str
     response = (
         scope_owner_vendor_query(
             service.client.table("vendors")
-        .select("id, owner_user_id")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
@@ -141,16 +142,26 @@ def _vendor_id_for_owner(service: _ServiceRoleClient, owner_user_id: str) -> str
     return str(row["id"]) if row and row.get("id") is not None else None
 
 
+_ADMIN_ROLES = frozenset({"superadmin", "admin"})
+
+
 def authorize_invoice_access(
     service: _ServiceRoleClient,
     *,
     order_id: str,
     subject_id: str,
+    roles: frozenset[str] = frozenset(),
 ) -> str:
-    """Return the requester's role (``customer``/``vendor``) or raise 404 (no IDOR leak)."""
+    """Return the requester's role (``customer``/``vendor``/``admin``) or raise 404.
+
+    ``roles`` are the caller's LIVE roles (never taken from a token). Admins may read
+    any invoice (support); everyone else is owner-scoped with a uniform 404.
+    """
     order_row = _load_order(service, order_id)
     if order_row is None:
         raise _not_found()
+    if roles & _ADMIN_ROLES:
+        return "admin"
     if str(order_row.get("customer_id")) == subject_id:
         return "customer"
     vendor_id = _vendor_id_for_owner(service, subject_id)
@@ -218,7 +229,9 @@ def create_signed_invoice_url(
     kind: str | None = None,
 ) -> dict[str, Any]:
     """Owner-scoped: mint a short-lived signed link a browser can follow without a bearer."""
-    role = authorize_invoice_access(service, order_id=order_id, subject_id=current_user.id)
+    role = authorize_invoice_access(
+        service, order_id=order_id, subject_id=current_user.id, roles=current_user.roles
+    )
     _load_invoice_snapshot(service, order_id=order_id, kind=kind)  # 404 if not issued yet
     _rate_limit(service, current_user.id)
     expires_at = int(time.time()) + _SIGNED_URL_TTL_SECONDS
@@ -244,8 +257,18 @@ def download_signed_invoice(
 ) -> Response:
     """Public route guarded by an HMAC-signed, short-lived, order-bound token."""
     subject_id, _role = verify_invoice_token(token, order_id=order_id)
-    # Re-check ownership against live data (defence in depth beyond the signature).
-    authorize_invoice_access(service, order_id=order_id, subject_id=subject_id)
+    # Re-check access against LIVE data (defence in depth beyond the signature):
+    # ownership, and for admins the current roles, so a revoked admin loses access.
+    authorize_invoice_access(
+        service,
+        order_id=order_id,
+        subject_id=subject_id,
+        roles=(
+            _load_user_roles(subject_id, service)  # type: ignore[arg-type]
+            if _role == "admin"
+            else frozenset()
+        ),
+    )
     snapshot = _load_invoice_snapshot(service, order_id=order_id, kind=kind)
     return _pdf_response(snapshot)
 
@@ -258,7 +281,9 @@ def download_invoice(
     kind: str | None = None,
 ) -> Response:
     """Bearer-authenticated owner-scoped invoice/receipt PDF stream. Non-owner => 404."""
-    authorize_invoice_access(service, order_id=order_id, subject_id=current_user.id)
+    authorize_invoice_access(
+        service, order_id=order_id, subject_id=current_user.id, roles=current_user.roles
+    )
     snapshot = _load_invoice_snapshot(service, order_id=order_id, kind=kind)
     _rate_limit(service, current_user.id)
     return _pdf_response(snapshot)

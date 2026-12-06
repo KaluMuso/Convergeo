@@ -116,3 +116,29 @@ def test_discount_line_is_negative_and_vat_off() -> None:
     assert payload.total_ngwee == 700
     assert payload.vat_ngwee == 0
     assert builder.RECEIPT_SERIES == "RCP"
+
+
+def test_admin_can_access_any_invoice_but_strangers_cannot() -> None:
+    from app.errors import AppError
+    from app.routers.invoices import authorize_invoice_access
+    from tests.test_invoices import FakeSupabase, _seed
+
+    fake = FakeSupabase()
+    _seed(fake)
+    service = type("S", (), {"client": fake})()
+    stranger = "77777777-7777-7777-7777-777777777777"
+    order = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+
+    assert (
+        authorize_invoice_access(
+            service, order_id=order, subject_id=stranger, roles=frozenset({"admin"})
+        )
+        == "admin"
+    )
+    with pytest.raises(AppError) as excinfo:
+        authorize_invoice_access(
+            service, order_id=order, subject_id=stranger, roles=frozenset({"customer"})
+        )
+    assert excinfo.value.http_status == 404
+    with pytest.raises(AppError):
+        authorize_invoice_access(service, order_id=order, subject_id=stranger)
