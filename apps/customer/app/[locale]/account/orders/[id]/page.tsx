@@ -353,11 +353,14 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         <div className="min-w-0 order-10">
           <InvoiceLinkBlock
             invoice={order.invoice}
+            orderId={order.id}
+            accessToken={accessToken}
             labels={{
               title: t("invoice.title"),
               download: t("invoice.download"),
               stubHelp: t("invoice.stubHelp"),
               unavailable: t("invoice.unavailable"),
+              error: t("invoice.error"),
             }}
           />
         </div>

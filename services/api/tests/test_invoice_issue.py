@@ -1,0 +1,118 @@
+"""Invoice issuing hooks: assembled lines, idempotent allocation SQL, never-raise guarantees."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from app.services.db import SqlResult
+from app.services.invoicing import allocation, builder, issue
+from app.services.invoicing.builder import InvoiceInputLine, build_invoice_payload
+
+ORDER = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+CHECKOUT = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+PAYMENT = "pppppppp-pppp-pppp-pppp-pppppppppppp"
+
+
+def _order_json(*, delivery: int = 0, coupon: int = 0) -> str:
+    return json.dumps(
+        {
+            "items": [{"title": "Phone case", "qty": 2, "unit": 5000}],
+            "delivery": delivery,
+            "coupon": coupon,
+        }
+    )
+
+
+def test_lines_total_matches_amount_paid(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        issue,
+        "run_sql_script",
+        lambda _s: SqlResult(True, [_order_json(delivery=1500, coupon=200)]),
+    )
+    lines = issue.load_order_invoice_lines(ORDER)
+    payload = build_invoice_payload(
+        kind="tax_invoice", series="TAX", invoice_no=1, order_id=ORDER, lines=lines
+    )
+    assert payload.total_ngwee == 2 * 5000 + 1500 - 200
+    assert [line.description for line in lines][-1] == "Coupon discount"
+    assert payload.lines[-1].line_total_ngwee == -200
+
+
+def test_order_without_items_is_not_invoiced(monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = json.dumps({"items": [], "delivery": 0, "coupon": 0})
+    monkeypatch.setattr(issue, "run_sql_script", lambda _s: SqlResult(True, [empty]))
+    with pytest.raises(ValueError):
+        issue.load_order_invoice_lines(ORDER)
+
+
+def test_missing_order_is_not_invoiced(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(issue, "run_sql_script", lambda _s: SqlResult(True, []))
+    with pytest.raises(LookupError):
+        issue.load_order_invoice_lines(ORDER)
+
+
+def test_hooks_never_raise(monkeypatch: pytest.MonkeyPatch) -> None:
+    boom = SqlResult(False, [], "db down")
+    monkeypatch.setattr(issue, "run_sql_script", lambda _s: boom)
+    issue.try_issue_tax_invoice(ORDER)  # must not raise
+    issue.try_issue_receipts_for_checkout(payment_id=PAYMENT, checkout_group_id=CHECKOUT)
+
+
+def test_receipt_hook_issues_one_per_order_and_survives_one_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    second = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+    monkeypatch.setattr(issue, "_checkout_order_ids", lambda _cg: [ORDER, second])
+    seen: list[str] = []
+
+    def fake_issue(order_id: str, *, payment_id: str) -> None:
+        seen.append(order_id)
+        if order_id == ORDER:
+            raise RuntimeError("first fails")
+
+    monkeypatch.setattr(issue, "issue_receipt_for_order", fake_issue)
+    issue.try_issue_receipts_for_checkout(payment_id=PAYMENT, checkout_group_id=CHECKOUT)
+    assert seen == [ORDER, second]
+
+
+def test_allocation_is_locked_and_idempotent_per_order_and_series(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scripts: list[str] = []
+
+    def fake(script: str) -> SqlResult:
+        scripts.append(script)
+        return SqlResult(True, ["BEGIN", "7", "COMMIT"])
+
+    monkeypatch.setattr(allocation, "run_sql_script", fake)
+    no = allocation.allocate_and_persist_invoice(
+        series="RCP",
+        invoice_id="11111111-1111-1111-1111-111111111111",
+        order_id=ORDER,
+        snapshot={"k": 1},
+        vat_flag=False,
+        vat_ngwee=0,
+    )
+    assert no == 7
+    sql = scripts[0]
+    assert "pg_advisory_xact_lock" in sql
+    # The number is only consumed when no invoice exists for (order, series).
+    assert "WHERE NOT EXISTS (SELECT 1 FROM existing)" in sql
+    assert sql.index("pg_advisory_xact_lock") < sql.index("next_invoice_no")
+
+
+def test_discount_line_is_negative_and_vat_off() -> None:
+    payload = build_invoice_payload(
+        kind="receipt",
+        series="RCP",
+        invoice_no=1,
+        order_id=ORDER,
+        lines=(
+            InvoiceInputLine("Item", 1, 1000),
+            InvoiceInputLine("Coupon discount", 1, 300, is_discount=True),
+        ),
+    )
+    assert payload.total_ngwee == 700
+    assert payload.vat_ngwee == 0
+    assert builder.RECEIPT_SERIES == "RCP"

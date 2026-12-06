@@ -74,9 +74,19 @@ def allocate_and_persist_invoice(
     # and the trailing SELECT echoes it as a single clean numeric line for parsing.
     # If the INSERT fails, the transaction rolls back and the number is released — no
     # gap in the series (ZRA gapless requirement).
+    # Per-(order, series) advisory lock serialises concurrent issuers; the second
+    # sees the first's row and returns its number WITHOUT consuming a new one, so a
+    # retry or a duplicate hook never issues twice and never leaves a gap.
     script = f"""BEGIN;
-WITH allocated AS MATERIALIZED (
+SELECT pg_advisory_xact_lock(hashtextextended('invoice:' || {order_sql} || ':' || {series_sql}, 0));
+WITH existing AS (
+  SELECT no FROM public.invoices
+  WHERE order_id = {order_sql}::uuid AND series = {series_sql}
+  ORDER BY created_at ASC LIMIT 1
+),
+allocated AS MATERIALIZED (
   SELECT public.next_invoice_no({series_sql})::bigint AS alloc_no
+  WHERE NOT EXISTS (SELECT 1 FROM existing)
 ),
 inserted AS (
   INSERT INTO public.invoices (id, series, no, order_id, snapshot, vat_flag, vat_ngwee)
@@ -91,7 +101,7 @@ inserted AS (
   FROM allocated
   RETURNING no
 )
-SELECT no::text FROM inserted;
+SELECT no::text FROM inserted UNION ALL SELECT no::text FROM existing;
 COMMIT;
 """
     result = run_sql_script(script)

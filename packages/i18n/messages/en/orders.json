@@ -100,7 +100,8 @@
     "title": "Receipt",
     "download": "Download receipt",
     "stubHelp": "You can download it soon.",
-    "unavailable": "Receipt not available yet"
+    "unavailable": "Receipt not available yet",
+    "error": "We couldn't open your receipt. Try again."
   },
   "errors": {
     "loadFailed": "We couldn't open your orders. Check your internet and try again.",

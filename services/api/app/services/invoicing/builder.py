@@ -23,6 +23,8 @@ class InvoiceInputLine:
     description: str
     qty: int
     unit_price_ngwee: int
+    #: Discount line (coupon): rendered as a negative line total.
+    is_discount: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +97,9 @@ def _build_lines(
     built: list[InvoiceLine] = []
     for item in input_lines:
         line_total = _line_total_ngwee(item.qty, item.unit_price_ngwee)
-        line_vat = (line_total * vat_rate_bps) // 10_000 if vat_flag else 0
+        if item.is_discount:
+            line_total = -line_total
+        line_vat = (line_total * vat_rate_bps) // 10_000 if vat_flag else 0  # VAT off at launch
         built.append(
             InvoiceLine(
                 description=item.description,
