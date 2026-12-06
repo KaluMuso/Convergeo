@@ -196,6 +196,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /config/categories/ai/{category_id}/suggest-copy": SENSITIVE_WRITE,
     "POST /config/categories/ai/{category_id}/translate-copy": SENSITIVE_WRITE,
     "POST /ai-assist/suggest": SENSITIVE_WRITE,
+    "POST /ai-assist/reset-text-kill": ADMIN_WRITE,
     "POST /ai-assist/suggestions/{suggestion_id}/decision": ADMIN_WRITE,
     "POST /vendor/ai-assist/suggest": SENSITIVE_WRITE,
     "POST /vendor/ai-assist/suggestions/{suggestion_id}/decision": STANDARD_WRITE,

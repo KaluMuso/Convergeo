@@ -97,6 +97,15 @@ async def run_suggestion(
             detail={"role": role, "kind": kind, "web_lookup": web_lookup},
         )
     except Exception as exc:
+        if isinstance(exc, clients.OpenRouterBadReply) and exc.tokens > 0:
+            # The provider charged for a reply we could not use: still count the spend.
+            record_admin_ai_spend(
+                client=client,
+                micros=estimate_cost_micros(
+                    kind="text", units=exc.tokens, model=exc.model, client=client
+                ),
+                kind="text",
+            )
         cost_log.write_cost_log(
             client,
             actor_id=actor_id,
@@ -111,7 +120,17 @@ async def run_suggestion(
         raise _fail("ai_assist.failed", "aiAssist.failed") from exc
 
     output = prompts.sanitize_output(parsed)
-    kept_sources = sources if web_lookup else []
+    kept_sources = (
+        [
+            {**s, "title": "" if prompts.has_price(s.get("title", "")) else s.get("title", "")}
+            for s in sources
+        ]
+        if web_lookup
+        else []
+    )
+    if web_lookup and not kept_sources:
+        # Spend is already recorded; a lookup without sources is not stored or shown.
+        raise _fail("ai_assist.no_sources", "aiAssist.noSources", 422)
     inserted = _rows(
         client.table(TABLE)
         .insert(

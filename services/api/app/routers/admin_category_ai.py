@@ -176,7 +176,7 @@ async def generate_images(
 ) -> GenerateImagesResponse:
     client = service_client.client
     _require_enabled(client)
-    consume_daily_quota(client=client, kind="image")
+    consume_daily_quota(client=client, kind="image", units_per_request=clients.OPTION_COUNT)
     _category_row(client, str(category_id))
     if body.kind == "icon":
         prompt, negative = prompts.icon_prompt(

@@ -27,7 +27,7 @@ SYSTEM_PROMPT = (
 )
 
 _PRICE_RE = re.compile(
-    r"(\bK\s?\d|\bZMW\b|\bkwacha\b|\bngwee\b|[$£€]\s?\d|\bUSD\b|\bprice[sd]?\b|\bcosts?\b|\bdiscount)",
+    r"(\bZK\s?\d|\d\s?ZK\b|\bK\s?\d|\bZMW\b|\bkwacha\b|\bngwee\b|[$£€]\s?\d|\bUSD\b|\bprice[sd]?\b|\bcosts?\b|\bdiscount)",
     re.IGNORECASE,
 )
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")

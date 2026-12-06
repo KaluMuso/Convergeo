@@ -8,6 +8,12 @@
 --     where key = 'admin_ai_daily_image_quota' and value = '5'::jsonb;
 --   drop table if exists public.ai_assist_suggestions;
 --   drop table if exists public.ai_assist_spend_monthly;
+--   drop function if exists public.ai_assist_add_text_spend(text, bigint, bigint);
+--   drop function if exists public.ai_assist_reset_text_kill(text);
+--
+-- Kill switch: the text spend row is keyed by month, so it clears itself at month
+-- rollover. Manual reset (also at POST /admin/ai-assist/reset-text-kill):
+--   select public.ai_assist_reset_text_kill();
 
 insert into public.platform_config (key, value, description)
 values
@@ -71,3 +77,68 @@ grant select, insert, update on public.ai_assist_suggestions to service_role;
 
 comment on table public.ai_assist_suggestions is
   'AI text suggestions shown for review. Nothing here publishes; accept/reject is recorded for audit. Web lookup rows (admin only) keep source URLs.';
+
+
+-- Atomic spend add: one statement, so concurrent calls cannot lose an increment.
+-- Trips the kill switch when the total reaches the cap (and re-trips after a reset
+-- once spend is still at or over the cap).
+create or replace function public.ai_assist_add_text_spend(
+  p_month_key text,
+  p_micros bigint,
+  p_cap bigint
+)
+returns table (total_usd_micros bigint, killed boolean)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_micros < 0 or p_cap <= 0 then
+    raise exception 'ai_assist_add_text_spend: invalid arguments';
+  end if;
+  return query
+  insert into public.ai_assist_spend_monthly as s (month_key, total_usd_micros, killed_at)
+  values (
+    p_month_key,
+    p_micros,
+    case when p_micros >= p_cap then timezone('utc', now()) end
+  )
+  on conflict (month_key) do update
+  set total_usd_micros = s.total_usd_micros + excluded.total_usd_micros,
+      killed_at = case
+        when s.total_usd_micros + excluded.total_usd_micros >= p_cap
+          and (s.killed_at is null
+               or (s.admin_reset_at is not null and s.admin_reset_at >= s.killed_at))
+        then timezone('utc', now())
+        else s.killed_at
+      end
+  returning s.total_usd_micros,
+    (s.killed_at is not null
+     and (s.admin_reset_at is null or s.admin_reset_at < s.killed_at));
+end;
+$$;
+
+create or replace function public.ai_assist_reset_text_kill(p_month_key text default null)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_key text := coalesce(nullif(trim(p_month_key), ''), to_char(timezone('utc', now()), 'YYYY-MM'));
+begin
+  insert into public.ai_assist_spend_monthly (month_key) values (v_key)
+  on conflict (month_key) do nothing;
+  update public.ai_assist_spend_monthly
+  set admin_reset_at = timezone('utc', now())
+  where month_key = v_key and killed_at is not null;
+  return found;
+end;
+$$;
+
+revoke all on function public.ai_assist_add_text_spend(text, bigint, bigint)
+  from public, anon, authenticated;
+revoke all on function public.ai_assist_reset_text_kill(text)
+  from public, anon, authenticated;
+grant execute on function public.ai_assist_add_text_spend(text, bigint, bigint) to service_role;
+grant execute on function public.ai_assist_reset_text_kill(text) to service_role;

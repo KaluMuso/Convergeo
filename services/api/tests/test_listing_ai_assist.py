@@ -52,6 +52,9 @@ class Query(_BaseQuery):
 
     def execute(self) -> MagicMock:
         n = self._name
+        if n == "audit_log" and self._insert:
+            self._s.audit = [*getattr(self._s, "audit", []), self._insert]
+            return MagicMock(data=[{"id": "a1", **self._insert}])
         if n == "vendors":
             return MagicMock(
                 data={"id": VENDOR_ID, "owner_user_id": USER_ID, "status": "active", "kyc_tier": 1}
@@ -99,11 +102,29 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Generator[Store, None, None]:
     sc = MagicMock()
     sc.client = MagicMock()
     sc.client.table.side_effect = lambda name: Query(fake, name)
-    sc.client.rpc.side_effect = lambda *_a, **_k: MagicMock(
-        execute=lambda: MagicMock(
-            data=[{"allowed": fake.rate_allowed, "retry_after_seconds": 5, "current_count": 1}]
+
+    def rpc(name: str, params: dict[str, Any] | None = None) -> MagicMock:
+        params = params or {}
+        if name == "ai_assist_add_text_spend":
+            if not fake.text_spend:
+                fake.text_spend.append({"month_key": params["p_month_key"], "total_usd_micros": 0})
+            row = fake.text_spend[0]
+            row["total_usd_micros"] = int(row.get("total_usd_micros") or 0) + params["p_micros"]
+            if row["total_usd_micros"] >= params["p_cap"] and not row.get("killed_at"):
+                row["killed_at"] = "2026-12-06T00:00:00+00:00"
+            return MagicMock(execute=lambda: MagicMock(data=[row]))
+        if name == "ai_assist_reset_text_kill":
+            had = bool(fake.text_spend and fake.text_spend[0].get("killed_at"))
+            if had:
+                fake.text_spend[0]["admin_reset_at"] = "2026-12-06T12:00:00+00:00"
+            return MagicMock(execute=lambda: MagicMock(data=had))
+        return MagicMock(
+            execute=lambda: MagicMock(
+                data=[{"allowed": fake.rate_allowed, "retry_after_seconds": 5, "current_count": 1}]
+            )
         )
-    )
+
+    sc.client.rpc.side_effect = rpc
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: sc)
     monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: sc)
     monkeypatch.setattr(
@@ -344,3 +365,86 @@ def test_catalog_options_known_specs_no_prices_no_ai_call(
         client.get(f"/vendor/ai-assist/catalog/{PRODUCT_ID}/options", headers=AUTH).status_code
         == 404
     )
+
+
+def test_bad_json_reply_still_records_spend(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.admin_category_ai.clients import OpenRouterBadReply
+
+    _roles(monkeypatch, "vendor")
+    monkeypatch.setattr(
+        "app.services.admin_category_ai.clients.call_openrouter_chat",
+        AsyncMock(side_effect=OpenRouterBadReply("non-JSON", tokens=2000, model="m")),
+    )
+    assert client.post("/vendor/ai-assist/suggest", headers=AUTH, json=BODY).status_code == 502
+    assert store.text_spend[0]["total_usd_micros"] > 0
+    assert not store.suggestions
+
+
+def test_web_lookup_without_sources_is_refused_and_not_stored(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "admin")
+    _llm(monkeypatch, sources=[])
+    res = client.post("/admin/ai-assist/suggest", headers=AUTH, json={**BODY, "web_lookup": True})
+    assert res.status_code == 422
+    assert not store.suggestions
+    assert store.text_spend[0]["total_usd_micros"] > 0  # the call was paid for
+
+
+def test_zk_prices_are_scrubbed() -> None:
+    out = prompts.sanitize_output(
+        {
+            "description": "Nice phone. Sells for ZK500 today. Has 4GB RAM.",
+            "spec": {"Note": "ZK 500"},
+        }
+    )
+    assert "ZK" not in out["description"] and out["spec"] == {}
+    assert "4GB RAM." in out["description"]
+
+
+def test_combined_cap_blocks_text_when_ask_spend_is_high(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    llm = _llm(monkeypatch)
+    monkeypatch.setattr(
+        "app.services.ask.spend.current_month_total_usd_micros", lambda **_k: 15_000_000
+    )
+    assert client.post("/vendor/ai-assist/suggest", headers=AUTH, json=BODY).status_code == 503
+    llm.assert_not_called()
+
+
+def test_image_quota_counts_images_not_requests(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.admin_category_ai import guard
+
+    seen: dict[str, Any] = {}
+
+    def fake_bump(**kw: Any) -> tuple[bool, int]:
+        seen.update(kw)
+        return True, 0
+
+    monkeypatch.setattr(guard, "bump_rate_counter", fake_bump)
+    sc = MagicMock()
+    sc.table.side_effect = lambda name: Query(store, name)
+    guard.consume_daily_quota(client=sc, kind="image", units_per_request=3)
+    assert seen["limit"] == 1  # quota 5 images, 3 per request -> 1 request/day (3 images)
+
+
+def test_reset_text_kill_is_admin_only_and_audited(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.text_spend.append(
+        {"month_key": "2026-12", "total_usd_micros": 10_000_000, "killed_at": "x"}
+    )
+    _roles(monkeypatch, "vendor")
+    assert client.post("/admin/ai-assist/reset-text-kill", headers=AUTH).status_code in (401, 403)
+    _roles(monkeypatch, "admin")
+    res = client.post("/admin/ai-assist/reset-text-kill", headers=AUTH)
+    assert res.status_code == 200, res.text
+    assert res.json()["reset"] is True
+    assert store.text_spend[0]["admin_reset_at"]
+    assert store.audit[-1]["action"] == "ai_assist.text_kill.reset"

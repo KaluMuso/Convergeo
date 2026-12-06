@@ -99,6 +99,15 @@ async def destroy_public_ids(public_ids: list[str]) -> None:
             )
 
 
+class OpenRouterBadReply(RuntimeError):
+    """The provider replied (and charged) but the content was unusable."""
+
+    def __init__(self, message: str, *, tokens: int, model: str) -> None:
+        super().__init__(message)
+        self.tokens = tokens
+        self.model = model
+
+
 async def call_openrouter_json(*, system: str, user: str) -> tuple[dict[str, Any], str, int]:
     parsed, model, tokens, _sources = await call_openrouter_chat(system=system, user=user)
     return parsed, model, tokens
@@ -156,10 +165,14 @@ async def call_openrouter_chat(
     message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str):
-        raise RuntimeError("OpenRouter returned empty content")
+        raise OpenRouterBadReply(
+            "OpenRouter returned empty content", tokens=total_tokens, model=model
+        )
     parsed = _extract_json(content)
     if parsed is None:
-        raise RuntimeError("OpenRouter returned non-JSON content")
+        raise OpenRouterBadReply(
+            "OpenRouter returned non-JSON content", tokens=total_tokens, model=model
+        )
     return parsed, model, total_tokens, _citations(message)
 
 

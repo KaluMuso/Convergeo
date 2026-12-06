@@ -160,8 +160,33 @@ def is_monthly_killed(
     return True
 
 
+def combined_month_spend_micros(client: Any | None = None) -> int:
+    """Image + text assist spend plus Ask Vergeo spend for the current month."""
+    service = client or _service_client()
+    key = current_month_key()
+    total = 0
+    for kind in ("image", "text"):
+        row = _month_row(service, key, kind)
+        total += int(row.get("total_usd_micros") or 0) if row else 0
+    from app.services.ask import spend as ask_spend
+
+    total += ask_spend.current_month_total_usd_micros(client=service, month_key=key)
+    return total
+
+
 def raise_if_monthly_killed(client: Any | None = None, kind: QuotaKind = "image") -> None:
     if is_monthly_killed(client, kind=kind):
+        raise AppError(
+            code="admin_ai.monthly_cap",
+            message="admin.config.categories.ai.monthlyCap",
+            http_status=503,
+            details={"i18n_key": "admin.config.categories.ai.monthlyCap"},
+        )
+    # Overall ceiling (the Ask Vergeo $15 kill-switch figure) across image + text + Ask.
+    # Read-only here: Ask itself is never blocked by assist spend.
+    from app.services.ask import spend as ask_spend
+
+    if combined_month_spend_micros(client) >= ask_spend.monthly_cap_usd_micros(client):
         raise AppError(
             code="admin_ai.monthly_cap",
             message="admin.config.categories.ai.monthlyCap",
@@ -199,10 +224,17 @@ def consume_vendor_text_quota(*, client: Any | None = None, vendor_id: str) -> N
         )
 
 
-def consume_daily_quota(*, client: Any | None = None, kind: QuotaKind) -> None:
-    """Bump platform-wide daily counter; raises when cap is hit."""
+def consume_daily_quota(
+    *, client: Any | None = None, kind: QuotaKind, units_per_request: int = 1
+) -> None:
+    """Bump platform-wide daily counter; raises when cap is hit.
+
+    The configured quota counts items (images), so a request that makes
+    ``units_per_request`` items is allowed ``quota // units_per_request`` times a day
+    (at least once).
+    """
     service = client or _service_client()
-    limit = daily_limit(client=service, kind=kind)
+    limit = max(daily_limit(client=service, kind=kind) // max(units_per_request, 1), 1)
     scope = f"admin_ai_{kind}"
     key = f"platform:{lusaka_day_key()}"
     allowed, _retry = bump_rate_counter(
@@ -258,6 +290,13 @@ def record_admin_ai_spend(
     service = client or _service_client()
     key = month_key or current_month_key()
     cap = monthly_cap_usd_micros(service, kind)
+    if kind == "text":
+        # Atomic add + kill-switch trip in one SQL statement (no lost updates).
+        service.rpc(
+            "ai_assist_add_text_spend",
+            {"p_month_key": key, "p_micros": micros, "p_cap": cap},
+        ).execute()
+        return
     row = _month_row(service, key, kind)
     total = int(row.get("total_usd_micros") or 0) if row else 0
     total += micros
@@ -269,3 +308,11 @@ def record_admin_ai_spend(
     if total >= cap and not (row and row.get("killed_at")):
         payload["killed_at"] = datetime.now(UTC).isoformat()
     service.table(_spend_table(kind)).upsert(payload, on_conflict="month_key").execute()
+
+
+def reset_text_kill(client: Any | None = None, month_key: str | None = None) -> bool:
+    """Admin reset of the text kill switch (month rollover also clears it)."""
+    service = client or _service_client()
+    params = {"p_month_key": month_key} if month_key else {}
+    data = getattr(service.rpc("ai_assist_reset_text_kill", params).execute(), "data", None)
+    return bool(data)

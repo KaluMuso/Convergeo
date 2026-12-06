@@ -386,6 +386,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/config/category-media/sign",
         # Category AI assist (20261205110000): same admin-config tier as the tree.
         "POST /admin/ai-assist/suggest",
+        "POST /admin/ai-assist/reset-text-kill",
         "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
         "GET /admin/config/categories/ai/status",
