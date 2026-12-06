@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any, Literal, Protocol
 
 from app.core.local_ttl import get_local, set_local
@@ -41,6 +42,10 @@ PUBLIC_PRODUCT_CACHE_CONTROL = "public, s-maxage=30, stale-while-revalidate=60"
 PUBLIC_PRODUCT_LOCAL_TTL_SECONDS = 30.0
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+#: Independent PostgREST reads for one product page run side by side (each is a network
+#: round trip; they used to run back to back). Bounded and shared across requests.
+_FANOUT = ThreadPoolExecutor(max_workers=8, thread_name_prefix="pdp-fanout")
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -552,6 +557,7 @@ def build_product_detail(
     product_id = str(product["id"])
     product_name = str(product["name"])
 
+    canonical_future = _FANOUT.submit(_canonical_public_ids, client, product_id)
     listings_response = (
         client.table("vendor_listings")
         .select(
@@ -581,9 +587,39 @@ def build_product_detail(
     listing_rows = retail_rows
 
     listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
+    all_vendor_ids = list(
+        dict.fromkeys(
+            str(row["vendors"]["id"])
+            for row in listing_rows
+            if isinstance(row.get("vendors"), dict) and row["vendors"].get("id")
+        )
+    )
+
+    def _load_images() -> list[dict[str, Any]]:
+        if not listing_ids:
+            return []
+        return chunked_in_query(
+            listing_ids,
+            run=lambda chunk: (
+                client.table("listing_images")
+                .select("listing_id, cloudinary_public_id, position")
+                .in_("listing_id", chunk)
+                .order("position")
+                .execute()
+            ),
+        )
+
+    # Everything below depends only on the (already fetched) listing set, so the reads run
+    # together. Images/variants/ratings are fetched for all retail listings and the demo
+    # filter is applied afterwards: a demo listing's extra rows are simply dropped.
+    demo_future = _FANOUT.submit(fetch_demo_listing_ids, client, listing_ids)
+    images_future = _FANOUT.submit(_load_images)
+    ratings_future = _FANOUT.submit(_aggregate_vendor_ratings, client, all_vendor_ids)
+    variants_future = _FANOUT.submit(load_variant_sets, client, listing_ids)
+
     # D25 / VC-P06: hide demo seed inventory on the public PDP. When every
     # active listing is demo, hide the product (demo only on demo routes).
-    demo_listing_ids = fetch_demo_listing_ids(client, listing_ids)
+    demo_listing_ids = demo_future.result()
     if demo_listing_ids:
         remaining = [
             row for row in listing_rows if str(row.get("id") or "") not in demo_listing_ids
@@ -596,30 +632,13 @@ def build_product_detail(
     images_by_listing: dict[str, list[dict[str, Any]]] = {
         listing_id: [] for listing_id in listing_ids
     }
+    for image_row in images_future.result():
+        listing_id = str(image_row.get("listing_id") or "")
+        if listing_id in images_by_listing:
+            images_by_listing[listing_id].append(image_row)
 
-    if listing_ids:
-        image_rows = chunked_in_query(
-            listing_ids,
-            run=lambda chunk: (
-                client.table("listing_images")
-                .select("listing_id, cloudinary_public_id, position")
-                .in_("listing_id", chunk)
-                .order("position")
-                .execute()
-            ),
-        )
-        for image_row in image_rows:
-            listing_id = str(image_row.get("listing_id") or "")
-            if listing_id in images_by_listing:
-                images_by_listing[listing_id].append(image_row)
-
-    vendor_ids = []
-    for row in listing_rows:
-        vendor = row.get("vendors")
-        if isinstance(vendor, dict) and vendor.get("id"):
-            vendor_ids.append(str(vendor["id"]))
-    vendor_ratings = _aggregate_vendor_ratings(client, list(dict.fromkeys(vendor_ids)))
-    variant_sets = load_variant_sets(client, listing_ids)
+    vendor_ratings = ratings_future.result()
+    variant_sets = variants_future.result()
 
     primary_listing_id = str(listing_rows[0]["id"]) if listing_rows else None
     gallery_images = _collect_images(
@@ -627,7 +646,7 @@ def build_product_detail(
         images_by_listing,
         primary_listing_id=primary_listing_id,
     )
-    canonical_public_ids = _canonical_public_ids(client, product_id)
+    canonical_public_ids = canonical_future.result()
     if canonical_public_ids:
         gallery_images = _merge_canonical_gallery(
             canonical_public_ids, gallery_images, primary_listing_id=primary_listing_id or ""
