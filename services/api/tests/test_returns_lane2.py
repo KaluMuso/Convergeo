@@ -348,7 +348,7 @@ VERIFIED_DESTINATION = ("260971234567", "mtn")
 @pytest.fixture(autouse=True)
 def _verified_destination(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.services.returns.lane2._load_customer_refund_destination",
+        "app.services.returns.lane2.load_verified_refund_destination",
         lambda *_a, **_k: VERIFIED_DESTINATION,
     )
 
@@ -533,13 +533,52 @@ class TestCreateLane2Return:
         assert record.refund.amount_ngwee == preview.refund_ngwee
 
     @patch("app.services.returns.lane2.execute_refund")
+    def test_destination_lookup_outage_is_503_before_any_write(
+        self, mock_execute: MagicMock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.services.identity import AuthLookupError
+        from app.services.returns.lane1 import load_verified_refund_destination
+
+        # Use the real lane-1 loader (the autouse fixture stubs it) with the
+        # identity lookup down: lane 2 must fail closed with a retryable 503.
+        monkeypatch.setattr(
+            "app.services.returns.lane2.load_verified_refund_destination",
+            load_verified_refund_destination,
+        )
+
+        def down(*_a: Any, **_k: Any) -> None:
+            raise AuthLookupError("gotrue down")
+
+        monkeypatch.setattr(
+            "app.services.events.refund_jobs.load_customer_refund_destination", down
+        )
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        with pytest.raises(AppError) as exc:
+            create_lane2_return(
+                FakeServiceClient(fake),
+                order_item_id=ORDER_ITEM_ID,
+                customer_id=CUSTOMER_ID,
+                unused_declared=True,
+            )
+        assert exc.value.code == "refund.destination_check_unavailable"
+        assert exc.value.http_status == 503
+        assert fake.tables["returns"].rows == []
+        mock_execute.assert_not_called()
+
+    @patch("app.services.returns.lane2.execute_refund")
     def test_unverified_destination_refuses_before_any_write(
         self, mock_execute: MagicMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def refuse(*_a: Any, **_k: Any) -> None:
             raise AppError("refund.destination_unverified", "no verified number", 422)
 
-        monkeypatch.setattr("app.services.returns.lane2._load_customer_refund_destination", refuse)
+        monkeypatch.setattr("app.services.returns.lane2.load_verified_refund_destination", refuse)
         fake = FakeSupabaseClient()
         _seed_eligible_order(
             fake,

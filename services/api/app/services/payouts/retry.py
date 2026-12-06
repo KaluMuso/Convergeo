@@ -619,6 +619,7 @@ async def retry_pending_payouts(
             .select("id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot")
             .in_("status", ["pending", "processing"])
             .order("created_at")
+            .order("id")
             .range(start, start + limit - 1)
             .execute()
         )
