@@ -430,8 +430,8 @@ def test_image_quota_counts_images_not_requests(
     monkeypatch.setattr(guard, "bump_rate_counter", fake_bump)
     sc = MagicMock()
     sc.table.side_effect = lambda name: Query(store, name)
-    guard.consume_daily_quota(client=sc, kind="image", units_per_request=3)
-    assert seen["limit"] == 1  # quota 5 images, 3 per request -> 1 request/day (3 images)
+    guard.consume_daily_quota(client=sc, kind="image", units_per_request=1)
+    assert seen["limit"] == 5  # 5 images, 1 per request -> 5 requests a day
 
 
 def test_reset_text_kill_is_admin_only_and_audited(

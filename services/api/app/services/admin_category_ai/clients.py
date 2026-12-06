@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 MediaKind = Literal["icon", "banner"]
 GENERATION_TAG = "admin_ai_candidate"
-OPTION_COUNT = 3
+OPTION_COUNT = 1
 
 _JSON_RE = re.compile(r"\{[\s\S]*\}")
 
@@ -48,7 +48,7 @@ async def generate_image_options(
     negative_prompt: str,
     folder: str,
 ) -> list[dict[str, str]]:
-    """Return exactly three Cloudinary public ids (candidate uploads)."""
+    """Return OPTION_COUNT Cloudinary public ids (candidate uploads)."""
     cloud_name, api_key, api_secret = _cloudinary_creds()
     session = str(uuid.uuid4())
     tag = f"{GENERATION_TAG}:{session}"
