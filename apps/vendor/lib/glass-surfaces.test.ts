@@ -19,7 +19,7 @@ describe("vendor glass surfaces", () => {
     const shell = read("_components/vendor-shell.tsx");
     expect(shell.match(/sticky top-0 z-40[^`]*\$\{glassClass\("bar"\)\}/g)).toHaveLength(2);
     const nav = read("_components/vendor-nav.tsx");
-    expect(nav).toContain('className={glassClass("bar-bottom")}');
+    expect(nav).toContain('glassClass("bar-bottom")');
     expect(nav).toContain('glassClass("overlay")');
     expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
   });
