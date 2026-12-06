@@ -110,6 +110,17 @@ def ledger_readout_sql(order_id: str) -> str:
     )
 
 
+def clear_cart_actions(cart: dict[str, Any]) -> list[tuple[str, str]]:
+    """(method, path) calls that empty the DRILL buyer's cart: every product and ticket line.
+
+    Checkout needs one fulfilment choice per vendor group, so a leftover line from an earlier
+    drill run (another vendor) would otherwise make `checkout.invalid_groups`.
+    """
+    calls = [("DELETE", f"/cart/items/{i['listing_id']}") for i in cart.get("items", [])]
+    calls += [("DELETE", f"/cart/tickets/{t['id']}") for t in cart.get("ticket_lines", [])]
+    return calls
+
+
 def _rows(db: Any, sql: str) -> list[str]:
     import subprocess
 
@@ -158,9 +169,8 @@ def place(env: dict[str, str], listing_id: str) -> dict[str, Any]:
     _buyer_id, buyer = _buyer_session(env)
     base = env["DRILL_API_BASE_URL"].rstrip("/")
     with httpx.Client(base_url=base, timeout=60.0) as api:
-        api.request(
-            "DELETE", f"/cart/items/{listing_id}", headers={"Authorization": f"Bearer {buyer}"}
-        )
+        for method, path in clear_cart_actions(leg._call(api, "GET", "/cart", buyer)):
+            leg._call(api, method, path, buyer)
         leg._call(
             api, "POST", "/cart/items", buyer,
             json={"listing_id": listing_id, "qty": 1, "fulfilment": "pickup",

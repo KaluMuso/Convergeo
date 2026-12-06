@@ -58,3 +58,16 @@ def test_finish_refuses_another_customers_order() -> None:
         with pytest.raises(sbo.leg.GuardError):
             sbo.require_drill_buyer_order(owner, GOOD)
     sbo.require_drill_buyer_order(GOOD, GOOD)  # the DRILL buyer's own order passes
+
+
+def test_clear_cart_removes_every_product_and_ticket_line() -> None:
+    cart = {
+        "items": [{"listing_id": "l1"}, {"listing_id": "l2"}],
+        "ticket_lines": [{"id": "t1"}],
+    }
+    assert sbo.clear_cart_actions(cart) == [
+        ("DELETE", "/cart/items/l1"),
+        ("DELETE", "/cart/items/l2"),
+        ("DELETE", "/cart/tickets/t1"),
+    ]
+    assert sbo.clear_cart_actions({}) == []
