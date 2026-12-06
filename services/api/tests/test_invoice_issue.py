@@ -172,9 +172,12 @@ def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() ->
 
 def test_already_issued_check_matches_prefix_not_year(monkeypatch: pytest.MonkeyPatch) -> None:
     scripts: list[str] = []
-    monkeypatch.setattr(
-        allocation, "run_sql_script", lambda s: (scripts.append(s), SqlResult(True, ["3"]))[1]
-    )
+
+    def fake_run(script: str) -> SqlResult:
+        scripts.append(script)
+        return SqlResult(True, ["3"])
+
+    monkeypatch.setattr(allocation, "run_sql_script", fake_run)
     allocation.allocate_and_persist_invoice(
         series="RCT-2027",
         invoice_id="11111111-1111-1111-1111-111111111111",
