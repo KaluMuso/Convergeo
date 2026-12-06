@@ -33,7 +33,7 @@ type PullToRefreshListProps = {
   label: string;
 };
 
-const QUEUE_POLL_MS = 20_000;
+const QUEUE_POLL_MS = 30_000;
 
 export function PullToRefreshList({ children, onRefresh, label }: PullToRefreshListProps) {
   const [pulling, setPulling] = useState(false);

@@ -85,12 +85,13 @@ def _buyer_name(service_client: _ServiceRoleClient, order_id: str) -> str | None
     try:
         order = _single_row(
             service_client.client.table("orders")
-            .select("customer_id")
+            .select("customer_id, is_gift")
             .eq("id", order_id)
             .maybe_single()
             .execute()
         )
-        if not order or not order.get("customer_id"):
+        # Gift orders: the payer is not the person collecting, so show no name.
+        if not order or not order.get("customer_id") or order.get("is_gift"):
             return None
         profile = _single_row(
             service_client.client.table("profiles")

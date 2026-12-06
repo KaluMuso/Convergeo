@@ -10,6 +10,8 @@ import { useSession } from "../../../../../lib/customer-session";
 
 import type { PickupCredentials } from "./orders-api";
 
+export const QR_STALE_AFTER_MS = 85_000;
+
 export type PickupCredentialsLabels = {
   title: string;
   qrLabel: string;
@@ -18,6 +20,8 @@ export type PickupCredentialsLabels = {
   pinAria: string;
   /** Gift orders: "We sent the pickup PIN to the person you're gifting." */
   sentToRecipient?: string;
+  /** Shown instead of the QR when it could not be refreshed in time. */
+  qrRefreshing?: string;
 };
 
 type PickupCredentialsBlockProps = {
@@ -36,6 +40,8 @@ export function PickupCredentialsBlock({
   const [pickup, setPickup] = useState<PickupCredentials>(initial);
   const token = session?.access_token ?? null;
   const rotating = Boolean(orderId && token && initial.qr_token && !initial.sent_to_recipient);
+  const [lastOkAt, setLastOkAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const rotateMs = Math.max(10, initial.qr_rotate_seconds ?? 60) * 1000;
 
   const refresh = useCallback(async () => {
@@ -46,6 +52,7 @@ export function PickupCredentialsBlock({
       `/account/orders/${encodeURIComponent(orderId)}/pickup-qr`,
     );
     setPickup(next);
+    setLastOkAt(Date.now());
   }, [orderId, token]);
 
   // Fetch a fresh code straight away (the server-rendered one may be old), then every minute.
@@ -53,6 +60,14 @@ export function PickupCredentialsBlock({
   useEffect(() => {
     if (rotating) void refresh().catch(() => undefined);
   }, [rotating, refresh]);
+  // Codes die ~90s after minting: if a refresh failed (dropped data, expired
+  // session), hide the QR rather than show one the vendor's scanner will reject.
+  useEffect(() => {
+    if (!rotating) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, [rotating]);
+  const qrStale = rotating && now - lastOkAt > QR_STALE_AFTER_MS;
 
   return (
     <section
@@ -69,7 +84,11 @@ export function PickupCredentialsBlock({
         <p className="text-sm text-text-2">{labels.stubBody}</p>
       ) : (
         <div className="space-y-4">
-          {pickup.qr_token ? (
+          {pickup.qr_token && qrStale ? (
+            <p role="status" className="text-sm text-text-2">
+              {labels.qrRefreshing}
+            </p>
+          ) : pickup.qr_token ? (
             <div className="space-y-1">
               <p className="text-sm font-medium text-display-ink">{labels.qrLabel}</p>
               {/* Real scannable QR (inline SVG, rendered on the server). The vendor scanner

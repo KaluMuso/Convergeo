@@ -334,6 +334,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 pinLabel: t("pickup.pinLabel"),
                 stubBody: t("pickup.stubBody"),
                 pinAria: String(t.raw("pickup.pinAria")),
+                qrRefreshing: t("pickup.qrRefreshing"),
                 sentToRecipient: t("gift.pinSentToRecipient"),
               }}
             />

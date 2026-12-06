@@ -70,3 +70,46 @@ def test_verify_by_qr_rejects_static_token() -> None:
     with pytest.raises(AppError) as exc:
         verify_mod.verify_pickup_by_qr(qr_token=static, vendor_id=VENDOR, actor_id="a")
     assert exc.value.code == "pickup_token_stale"
+
+
+class _Resp:
+    def __init__(self, data: object) -> None:
+        self.data = data
+
+
+class _Tbl:
+    def __init__(self, row: dict[str, object]) -> None:
+        self._row = row
+
+    def select(self, *_a: object) -> _Tbl:
+        return self
+
+    def eq(self, *_a: object) -> _Tbl:
+        return self
+
+    def maybe_single(self) -> _Tbl:
+        return self
+
+    def execute(self) -> _Resp:
+        return _Resp(self._row)
+
+
+class _Client:
+    def __init__(self, orders: dict[str, object]) -> None:
+        self._orders = orders
+
+    @property
+    def client(self) -> _Client:
+        return self
+
+    def table(self, name: str) -> _Tbl:
+        return _Tbl(self._orders if name == "orders" else {"display_name": "Mwila Banda"})
+
+
+def test_buyer_name_shown_for_normal_order_hidden_for_gift() -> None:
+    from app.routers.pickup_verify import _buyer_name
+
+    normal = _Client({"customer_id": "c", "is_gift": False})
+    gift = _Client({"customer_id": "c", "is_gift": True})
+    assert _buyer_name(normal, "o") == "Mwila Banda"  # type: ignore[arg-type]
+    assert _buyer_name(gift, "o") is None  # type: ignore[arg-type]
