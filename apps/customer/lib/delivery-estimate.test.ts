@@ -132,3 +132,24 @@ describe("delivery promise: Order before 2 pm, get it today", () => {
     });
   });
 });
+
+describe("Lusaka clock arithmetic (fixed UTC+2)", () => {
+  it("rolls past midnight into the next Lusaka day (Sunday has no delivery, so Monday)", () => {
+    // 23:30 UTC Sat 5 Dec = 01:30 Sun 6 Dec in Lusaka.
+    const now = new Date("2026-12-05T23:30:00Z");
+    expect(lusakaHour(now)).toBe(1);
+    expect(deliveryPromise(now, "home").date).toBe("2026-12-07");
+  });
+
+  it("matches Intl for the Lusaka hour across a full day", () => {
+    const fmt = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Lusaka",
+      hour: "2-digit",
+      hourCycle: "h23",
+    });
+    for (let h = 0; h < 24; h += 1) {
+      const now = new Date(Date.UTC(2026, 11, 5, h, 17));
+      expect(lusakaHour(now)).toBe(Number.parseInt(fmt.format(now), 10) % 24);
+    }
+  });
+});
