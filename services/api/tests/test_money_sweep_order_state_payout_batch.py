@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 from app.errors import AppError
+from app.services.db import SqlResult
+from app.services.ledger.engine import LedgerError
 from app.services.orders import state as st
 from app.services.payouts import batching
 from app.services.payouts.execution import PayoutExecutionResult, PayoutOutcome
@@ -245,7 +247,6 @@ def _wire(
         "compute_eligibility",
         lambda _svc, v: SimpleNamespace(available_ngwee=available.get(v, 0)),
     )
-    monkeypatch.setattr(batching, "released_balance_ngwee", lambda v: available.get(v, 0))
 
     async def fake_exec(_svc: Any, *, vendor_id: str, amount_ngwee: Any, **_k: Any) -> Any:
         calls.append(vendor_id)
@@ -320,30 +321,66 @@ async def test_batch_respects_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     assert stats.paid == 2
 
 
-@pytest.mark.anyio
-async def test_batch_discovers_only_vendors_with_available_balance(
+def _sql(monkeypatch: pytest.MonkeyPatch, rows: list[str], *, ok: bool = True) -> list[str]:
+    scripts: list[str] = []
+
+    def fake(script: str) -> SqlResult:
+        scripts.append(script)
+        return SqlResult(ok=ok, rows=rows, error=None if ok else "boom")
+
+    monkeypatch.setattr(batching, "run_sql_script", fake)
+    return scripts
+
+
+def test_discovery_keeps_only_candidates_with_available_balance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[str] = []
-    # VENDOR_2 has released balance but it is all reserved (available 0); VENDOR_3 has none.
-    monkeypatch.setattr(
-        batching, "released_balance_ngwee", lambda v: {VENDOR_1: 900, VENDOR_2: 900}.get(v, 0)
-    )
+    # The ledger query returns VENDOR_1 and VENDOR_2 (both in credit). VENDOR_2's
+    # balance is all reserved (available 0), so eligibility must drop it.
+    _sql(monkeypatch, [VENDOR_1, VENDOR_2])
     avail = {VENDOR_1: 900, VENDOR_2: 0}
     monkeypatch.setattr(
         batching,
         "compute_eligibility",
         lambda _s, v: SimpleNamespace(available_ngwee=avail.get(v, 0)),
     )
-    found = batching.list_vendors_with_released_balance(_Svc([VENDOR_1, VENDOR_2, VENDOR_3]))
-    assert found == [VENDOR_1]
-    assert calls == []
+    assert batching.list_vendors_with_released_balance(_Svc([])) == [VENDOR_1]
+
+
+def test_discovery_query_is_ledger_derived_active_only_and_bounded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scripts = _sql(monkeypatch, [])
+    batching.list_vendors_with_released_balance(_Svc([]), min_ngwee=20_000, limit=7)
+    (script,) = scripts
+    assert "v.status = 'active'" in script
+    assert "la.kind = 'vendor_payable'" in script
+    assert "HAVING -sum(lp.amount_ngwee) >= 20000" in script
+    assert "LIMIT 7" in script
+
+
+def test_discovery_skips_blank_rows_and_preserves_ledger_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _sql(monkeypatch, ["", f"  {VENDOR_2} ", VENDOR_1])
+    monkeypatch.setattr(
+        batching, "compute_eligibility", lambda _s, _v: SimpleNamespace(available_ngwee=5)
+    )
+    assert batching.list_vendors_with_released_balance(_Svc([])) == [VENDOR_2, VENDOR_1]
+
+
+def test_discovery_sql_failure_raises_instead_of_paying_nobody_silently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _sql(monkeypatch, [], ok=False)
+    with pytest.raises(LedgerError, match="payable vendor lookup failed"):
+        batching.list_vendors_with_released_balance(_Svc([]))
 
 
 @pytest.mark.anyio
 async def test_batch_with_no_vendors_is_a_noop(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     _wire(monkeypatch, {}, {}, calls)
-    monkeypatch.setattr(batching, "released_balance_ngwee", lambda _v: 0)
+    _sql(monkeypatch, [])
     stats, results = await _run(_Svc([VENDOR_1]))
     assert (stats.vendors_scanned, stats.payouts_attempted, results, calls) == (0, 0, [], [])

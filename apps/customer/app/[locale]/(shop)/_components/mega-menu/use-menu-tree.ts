@@ -65,6 +65,44 @@ function fallbackTree(labels: Record<string, string>): NavCategory[] {
 
 type PublicCategoryRow = CategoryRecord & { path?: string };
 
+/** A stalled connection (e.g. a broken HTTP/3 path) must not hold the menu on "Loading". */
+export const MENU_FETCH_TIMEOUT_MS = 6000;
+export const MENU_FETCH_RETRY_DELAY_MS = 500;
+const MENU_FETCH_ATTEMPTS = 3;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function requestCategoriesWithRetry(
+  request: () => Promise<PublicCategoryRow[]>,
+): Promise<PublicCategoryRow[]> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < MENU_FETCH_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, MENU_FETCH_RETRY_DELAY_MS * attempt));
+    }
+    try {
+      return await withTimeout(request(), MENU_FETCH_TIMEOUT_MS);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 async function fetchTree(fallbackLabels: Record<string, string>): Promise<NavCategory[]> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
@@ -72,7 +110,9 @@ async function fetchTree(fallbackLabels: Record<string, string>): Promise<NavCat
   }
   try {
     const client = createApiClient({ baseUrl });
-    const rows = await client.request<PublicCategoryRow[]>("/categories");
+    const rows = await requestCategoriesWithRetry(() =>
+      client.request<PublicCategoryRow[]>("/categories"),
+    );
     if (!Array.isArray(rows)) {
       return fallbackTree(fallbackLabels);
     }
