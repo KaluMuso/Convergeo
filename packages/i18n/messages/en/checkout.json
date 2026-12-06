@@ -253,6 +253,8 @@
       "railRequired": "Choose MTN or Airtel",
       "codRejected": "This order is too big to pay when it arrives. Remove some items.",
       "railRejected": "We can't take this mobile money network. Choose another one.",
+      "railMismatch": "This number is on a different network. Pick the network that matches it.",
+      "railZamtel": "We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
       "error": "We couldn't save how you will pay. Try again.",
       "paymentsDisabled": "Online payment is not working right now. Choose Pay when it arrives, or try again later.",
       "escrowExplainer": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
@@ -375,7 +377,12 @@
       "airtelHelp": "Look at your phone for the Airtel Money message. Enter your PIN to pay {amount}.",
       "genericHelp": "We sent a mobile money message to your phone. Enter your PIN to pay {amount}.",
       "waiting": "Waiting for you to pay…",
-      "doNotClose": "Keep this page open while you pay on your phone."
+      "doNotClose": "Keep this page open while you pay on your phone.",
+      "noPromptTitle": "No prompt? Check the network or try again",
+      "noPromptBody": "We sent the request to {phone} on {network}. If that number or network is wrong, the request will end on its own and you can try again with the right one.",
+      "noPromptCheck": "Check again now",
+      "networkMtn": "MTN",
+      "networkAirtel": "Airtel"
     },
     "card": {
       "pageTitle": "Pay with card",

@@ -499,3 +499,22 @@ class TestPaymentRetryHardening:
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "checkout.invalid_payer_number"
         assert len(fake_client.tables["payments"].rows) == 1
+
+    def test_retry_rejects_rail_that_does_not_match_the_number(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        service_wrapper = self._setup(monkeypatch, fake_client)
+        response = self._post(
+            service_wrapper,
+            {
+                "checkout_group_id": CHECKOUT_GROUP_ID,
+                "payer_number": "+260971715270",
+                "rail": "mtn",
+            },
+        )
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert error["code"] == "checkout.rail_number_mismatch"
+        assert error["details"]["detected_rail"] == "airtel"
+        # No second collection was started for the wrong network.
+        assert len(fake_client.tables["payments"].rows) == 1

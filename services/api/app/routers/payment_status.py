@@ -21,6 +21,7 @@ from app.services.payments.base import (
     PaymentStrategy,
 )
 from app.services.payments.initiate import InitiatePaymentRequest, initiate_checkout_payment
+from app.services.payments.network import network_for_msisdn, rail_matches_number
 from app.services.payments.state import PaymentStatus
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
@@ -425,6 +426,18 @@ async def retry_payment(
             message="Enter a valid Zambian mobile number (MTN 096/076 or Airtel 097/077)",
             http_status=422,
             details={"field": "payer_number"},
+        )
+
+    if body.rail in {"mtn", "airtel"} and not rail_matches_number(payer_phone, body.rail):
+        raise AppError(
+            code="checkout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={
+                "field": "rail",
+                "rail": body.rail,
+                "detected_rail": network_for_msisdn(payer_phone),
+            },
         )
 
     rail: MomoRail

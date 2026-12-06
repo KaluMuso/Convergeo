@@ -76,6 +76,11 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
       genericHelp: String(t.raw("checkout.ussd.genericHelp")),
       waiting: t("checkout.ussd.waiting"),
       doNotClose: t("checkout.ussd.doNotClose"),
+      noPromptTitle: t("checkout.ussd.noPromptTitle"),
+      noPromptBody: String(t.raw("checkout.ussd.noPromptBody")),
+      noPromptCheck: t("checkout.ussd.noPromptCheck"),
+      networkMtn: t("checkout.ussd.networkMtn"),
+      networkAirtel: t("checkout.ussd.networkAirtel"),
       pollAria: t("checkout.pending.pollAria"),
     },
     failed: {

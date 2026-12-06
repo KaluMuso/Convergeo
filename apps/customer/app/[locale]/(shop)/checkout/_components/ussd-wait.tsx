@@ -78,6 +78,13 @@ export type UssdWaitLabels = {
   waiting: string;
   doNotClose: string;
   pollAria: string;
+  /** Shown after ~60s without an answer: "No prompt? Check the network or try again". */
+  noPromptTitle?: string;
+  /** Templates use {phone} and {network}. */
+  noPromptBody?: string;
+  noPromptCheck?: string;
+  networkMtn?: string;
+  networkAirtel?: string;
 };
 
 type UssdWaitProps = {
@@ -85,7 +92,16 @@ type UssdWaitProps = {
   amountNgwee: number;
   rail: string | null;
   labels: UssdWaitLabels;
+  /** Number the prompt was sent to, so the buyer can spot a wrong number or network. */
+  payerPhone?: string | null;
+  /** Re-reads the payment status now (no new payment is started). */
+  onCheckNow?: () => void;
+  /** Test seam; production uses {@link NO_PROMPT_AFTER_MS}. */
+  noPromptAfterMs?: number;
 };
+
+/** A prompt normally arrives within seconds; tell the buyer if none has by now. */
+export const NO_PROMPT_AFTER_MS = 60_000;
 
 const INITIAL_POLL_MS = 2000;
 const MAX_POLL_MS = 15000;
@@ -99,11 +115,7 @@ function nextPollDelay(attempt: number): number {
   return Math.min(delay, MAX_POLL_MS);
 }
 
-function railHelp(
-  rail: string | null,
-  amount: string,
-  labels: UssdWaitLabels,
-): string {
+function railHelp(rail: string | null, amount: string, labels: UssdWaitLabels): string {
   if (rail === "mtn") {
     return labels.mtnHelp.replace("{amount}", amount);
   }
@@ -113,9 +125,28 @@ function railHelp(
   return labels.genericHelp.replace("{amount}", amount);
 }
 
-export function UssdWait({ locale, amountNgwee, rail, labels }: UssdWaitProps) {
+export function UssdWait({
+  locale,
+  amountNgwee,
+  rail,
+  labels,
+  payerPhone = null,
+  onCheckNow,
+  noPromptAfterMs = NO_PROMPT_AFTER_MS,
+}: UssdWaitProps) {
   const amountLocale = `${locale}-ZM`;
   const formattedAmount = formatK(amountNgwee, { locale: amountLocale });
+  const [noPrompt, setNoPrompt] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setNoPrompt(true), noPromptAfterMs);
+    return () => clearTimeout(timer);
+  }, [noPromptAfterMs]);
+  const networkLabel =
+    rail === "mtn"
+      ? (labels.networkMtn ?? "MTN")
+      : rail === "airtel"
+        ? (labels.networkAirtel ?? "Airtel")
+        : "";
 
   return (
     <div
@@ -128,9 +159,7 @@ export function UssdWait({ locale, amountNgwee, rail, labels }: UssdWaitProps) {
       <div className="flex flex-col items-center gap-4 text-center">
         <Spinner label={labels.waiting} size="lg" />
         <div className="space-y-1">
-          <h2 className="font-display text-h2 text-display-ink">
-            {labels.title}
-          </h2>
+          <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
           <p className="font-body text-sm text-text-2">
             {labels.subtitle.replace("{amount}", formattedAmount)}
           </p>
@@ -141,15 +170,39 @@ export function UssdWait({ locale, amountNgwee, rail, labels }: UssdWaitProps) {
         <p className="font-body text-xs uppercase tracking-wide text-text-3">
           {labels.amountLabel}
         </p>
-        <p className="font-mono text-2xl font-semibold text-text">
-          {formattedAmount}
-        </p>
+        <p className="font-mono text-2xl font-semibold text-text">{formattedAmount}</p>
       </div>
 
-      <p className="font-body text-sm text-text-2">
-        {railHelp(rail, formattedAmount, labels)}
-      </p>
+      <p className="font-body text-sm text-text-2">{railHelp(rail, formattedAmount, labels)}</p>
       <p className="font-body text-xs text-text-3">{labels.doNotClose}</p>
+      {noPrompt && labels.noPromptTitle ? (
+        <div
+          role="status"
+          className="space-y-2 rounded-card border border-warning/40 bg-warning/10 px-4 py-3"
+          data-testid="ussd-no-prompt"
+        >
+          <p className="font-body text-sm font-semibold text-text">{labels.noPromptTitle}</p>
+          {labels.noPromptBody ? (
+            <p className="font-body text-sm text-text-2">
+              {labels.noPromptBody
+                .split("{phone}")
+                .join(payerPhone ?? "")
+                .split("{network}")
+                .join(networkLabel)}
+            </p>
+          ) : null}
+          {onCheckNow && labels.noPromptCheck ? (
+            <button
+              type="button"
+              onClick={onCheckNow}
+              className="inline-flex min-h-11 items-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+              data-testid="ussd-check-now"
+            >
+              {labels.noPromptCheck}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -176,8 +229,7 @@ export function PendingPaymentShell({
 }: PendingPaymentShellProps) {
   const router = useRouter();
   const { session, loading: sessionLoading } = useSession();
-  const [statusPayload, setStatusPayload] =
-    useState<PaymentStatusPayload | null>(null);
+  const [statusPayload, setStatusPayload] = useState<PaymentStatusPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -190,21 +242,18 @@ export function PendingPaymentShell({
   const checkoutPath = groupRoutes?.checkout ?? `/${locale}/checkout`;
   const successPath = groupRoutes?.success ?? null;
 
-  const fetchStatus =
-    useCallback(async (): Promise<PaymentStatusPayload | null> => {
-      const token = session?.access_token;
-      const apiBase = getApiBaseUrl();
-      if (!token || !apiBase) {
-        return null;
-      }
-      const client = createApiClient({
-        baseUrl: apiBase,
-        getToken: () => token,
-      });
-      return client.request<PaymentStatusPayload>(
-        `/payments/status?group=${groupId}`,
-      );
-    }, [groupId, session?.access_token]);
+  const fetchStatus = useCallback(async (): Promise<PaymentStatusPayload | null> => {
+    const token = session?.access_token;
+    const apiBase = getApiBaseUrl();
+    if (!token || !apiBase) {
+      return null;
+    }
+    const client = createApiClient({
+      baseUrl: apiBase,
+      getToken: () => token,
+    });
+    return client.request<PaymentStatusPayload>(`/payments/status?group=${groupId}`);
+  }, [groupId, session?.access_token]);
 
   const schedulePoll = useCallback((fetcher: () => Promise<void>) => {
     if (timeoutRef.current) {
@@ -276,13 +325,7 @@ export function PendingPaymentShell({
     };
     // `locale`/`router` are deliberately absent: this effect no longer
     // navigates. Redirecting is the separate, state-driven effect below.
-  }, [
-    fetchStatus,
-    labels.error,
-    schedulePoll,
-    session?.access_token,
-    sessionLoading,
-  ]);
+  }, [fetchStatus, labels.error, schedulePoll, session?.access_token, sessionLoading]);
 
   /**
    * Provider success -> authoritative order state, in two committed steps.
@@ -366,9 +409,7 @@ export function PendingPaymentShell({
   if (sessionLoading || (!statusPayload && !loadError)) {
     return (
       <div className="space-y-4" aria-live="polite">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.pageTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
         <div className="flex items-center gap-3">
           <Spinner label={labels.loading} />
           <p className="font-body text-sm text-text-3">{labels.loading}</p>
@@ -380,9 +421,7 @@ export function PendingPaymentShell({
   if (loadError) {
     return (
       <div className="space-y-4" data-testid="payment-status-error">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.pageTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
         <p role="alert" className="font-body text-sm text-danger">
           {loadError}
         </p>
@@ -406,19 +445,12 @@ export function PendingPaymentShell({
       : null;
     return (
       <div className="space-y-5" data-testid="payment-cod">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.codTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.codTitle}</h1>
         <div className="space-y-4 rounded-card border border-border bg-surface p-5">
           {cod && orderNumber ? (
-            <dl
-              className="grid grid-cols-2 gap-3"
-              data-testid="payment-cod-summary"
-            >
+            <dl className="grid grid-cols-2 gap-3" data-testid="payment-cod-summary">
               <div className="space-y-0.5">
-                <dt className="font-body text-xs text-text-2">
-                  {cod.orderNumberLabel}
-                </dt>
+                <dt className="font-body text-xs text-text-2">{cod.orderNumberLabel}</dt>
                 <dd
                   className="font-mono text-h3 font-semibold tracking-wide text-display-ink"
                   data-testid="payment-cod-order-number"
@@ -427,9 +459,7 @@ export function PendingPaymentShell({
                 </dd>
               </div>
               <div className="space-y-0.5">
-                <dt className="font-body text-xs text-text-2">
-                  {cod.amountDueLabel}
-                </dt>
+                <dt className="font-body text-xs text-text-2">{cod.amountDueLabel}</dt>
                 <dd className="font-mono text-h3 font-semibold text-[var(--price)]">
                   {formattedAmount}
                 </dd>
@@ -480,10 +510,7 @@ export function PendingPaymentShell({
               aria-labelledby="payment-cod-help"
               className="space-y-2 rounded-card border border-border bg-bg-2 p-4"
             >
-              <h2
-                id="payment-cod-help"
-                className="font-body text-sm font-semibold text-text"
-              >
+              <h2 id="payment-cod-help" className="font-body text-sm font-semibold text-text">
                 {cod.helpTitle}
               </h2>
               <p className="font-body text-sm text-text-2">{cod.helpBody}</p>
@@ -513,9 +540,7 @@ export function PendingPaymentShell({
     // Brief confirming state while navigation completes — never a "paid" claim.
     return (
       <div className="space-y-4" data-testid="payment-confirming">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.confirmingTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.confirmingTitle}</h1>
         <p className="font-body text-sm text-text-2">{labels.confirmingBody}</p>
         <Spinner label={labels.confirmingBody} />
       </div>
@@ -537,9 +562,7 @@ export function PendingPaymentShell({
             ? labels.failed.cancelledTitle
             : labels.failed.timeoutTitle}
         </h1>
-        <p className="font-body text-sm text-text-2">
-          {labels.ticketUnavailableBody}
-        </p>
+        <p className="font-body text-sm text-text-2">{labels.ticketUnavailableBody}</p>
         <LinkButton
           href={orderPath}
           variant="secondary"
@@ -556,9 +579,7 @@ export function PendingPaymentShell({
   if (statusPayload.status === "cancelled") {
     return (
       <div className="space-y-4">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.pageTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
         <PaymentFailed
           locale={locale}
           amountNgwee={statusPayload.amount_ngwee}
@@ -573,9 +594,7 @@ export function PendingPaymentShell({
   if (statusPayload.status === "failed" || statusPayload.status === "expired") {
     return (
       <div className="space-y-4">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.pageTitle}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
         <PaymentFailed
           locale={locale}
           amountNgwee={statusPayload.amount_ngwee}
@@ -591,14 +610,25 @@ export function PendingPaymentShell({
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-h1 text-display-ink">
-        {labels.pageTitle}
-      </h1>
+      <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
       <UssdWait
         locale={locale}
         amountNgwee={statusPayload.amount_ngwee}
         rail={statusPayload.rail}
         labels={labels.ussd}
+        payerPhone={statusPayload.payer_phone}
+        onCheckNow={() => {
+          void (async () => {
+            try {
+              const payload = await fetchStatus();
+              if (payload) {
+                setStatusPayload(payload);
+              }
+            } catch {
+              // The regular poll keeps running; a failed manual check changes nothing.
+            }
+          })();
+        }}
       />
     </div>
   );
