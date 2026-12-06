@@ -13,6 +13,7 @@ voids the ticket, and enqueues ``event_refund_jobs``.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -23,7 +24,10 @@ from app.services.events.refund_jobs import (
     SOURCE_RESCHEDULE_OPT_OUT,
     enqueue_event_refund_job,
 )
+from app.services.orders.audit import sql_literal
 from app.services.stock.claim import run_sql_script, sql_uuid
+
+logger = logging.getLogger(__name__)
 
 ADMIN_FEE_BPS = 500
 FULL_WINDOW = timedelta(days=7)
@@ -229,6 +233,43 @@ RETURNING id::text;
     return bool(result.rows)
 
 
+def _restore_voided_ticket(ticket_id: str, holder_user_id: str) -> None:
+    """Compensate a void whose refund job could not be queued (ticket back to issued)."""
+    ticket_sql = sql_uuid(ticket_id, "ticket_id")
+    holder_sql = sql_uuid(holder_user_id, "holder_user_id")
+    # Never un-void when a refund job for this ticket exists: an ambiguous enqueue
+    # failure (insert committed, response lost) would otherwise refund the buyer AND
+    # leave them a usable ticket.
+    run_sql_script(
+        f"""
+UPDATE public.tickets
+SET status = 'issued'
+WHERE id = {ticket_sql}
+  AND holder_user_id = {holder_sql}
+  AND status = 'void'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.event_refund_jobs j
+    WHERE j.source_key = {sql_literal(ticket_id)}
+      AND j.source IN ('buyer_cancel', 'reschedule_opt_out')
+  );
+"""
+    )
+
+
+def _enqueue_or_restore(*, ticket_id: str, holder_user_id: str, **job: Any) -> bool:
+    """Queue the refund job; on failure un-void the ticket so a retry can still refund."""
+    try:
+        return enqueue_event_refund_job(**job)
+    except Exception:
+        try:
+            _restore_voided_ticket(ticket_id, holder_user_id)
+        except Exception:
+            logger.exception(
+                "buyer cancel: could not restore voided ticket", extra={"ticket_id": ticket_id}
+            )
+        raise
+
+
 def _ticket_paid_ngwee(row: dict[str, Any]) -> int:
     unit = int(row["unit_price_ngwee"])
     qty = max(int(row["qty"]), 1)
@@ -274,7 +315,9 @@ def cancel_buyer_ticket(*, ticket_id: str, holder_user_id: str) -> BuyerCancelRe
             http_status=409,
             details={"message_key": "events.wallet.cancel.errors.notCancellable"},
         )
-    queued = enqueue_event_refund_job(
+    queued = _enqueue_or_restore(
+        ticket_id=ticket_id,
+        holder_user_id=holder_user_id,
         event_id=str(row["event_id"]),
         order_id=str(row["order_id"]),
         customer_id=str(row["customer_id"]),
@@ -329,7 +372,9 @@ def opt_out_rescheduled_ticket(*, ticket_id: str, holder_user_id: str) -> BuyerC
             message="Only unused tickets can opt out of a reschedule",
             http_status=409,
         )
-    queued = enqueue_event_refund_job(
+    queued = _enqueue_or_restore(
+        ticket_id=ticket_id,
+        holder_user_id=holder_user_id,
         event_id=str(row["event_id"]),
         order_id=str(row["order_id"]),
         customer_id=str(row["customer_id"]),
