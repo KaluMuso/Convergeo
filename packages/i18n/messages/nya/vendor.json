@@ -1529,7 +1529,7 @@
     },
     "hold": {
       "noticeTitle": "⚠ Payouts paused for 24 hours",
-      "noticeBody": "⚠ After changing your mobile-money number, payouts are held for 24 hours while we verify the change. You will be notified when payouts resume."
+      "noticeBody": "⚠ After changing your mobile-money number, payouts stay paused until {time} while we verify the change. You will be notified when payouts resume."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
