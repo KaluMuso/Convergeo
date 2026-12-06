@@ -13,6 +13,7 @@ import { getAccountListSession } from "../../_components/account-list-server";
 import { BuyAgain } from "../_components/buy-again";
 import { buildBuyAgainLabels } from "../_components/buy-again-labels";
 import { InvoiceLinkBlock } from "../_components/invoice-link";
+import { LiveOrderRefresh } from "../_components/live-order-refresh";
 import { OrderTimeline } from "../_components/order-timeline";
 import {
   createOrdersApiClient,
@@ -185,6 +186,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
 
   const content = (
     <section className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-6">
+      <LiveOrderRefresh status={order.status} />
       <header className="space-y-2 lg:col-span-2 min-w-0">
         <Link
           href={`/${locale}/account/orders`}
@@ -324,6 +326,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {order.pickup ? (
           <div className="min-w-0 order-7">
             <PickupCredentialsBlock
+              orderId={order.id}
               pickup={order.pickup}
               labels={{
                 title: t("pickup.title"),

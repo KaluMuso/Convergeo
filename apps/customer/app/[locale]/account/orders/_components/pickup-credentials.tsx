@@ -1,4 +1,12 @@
+"use client";
+
+import { createApiClient } from "@vergeo/config";
 import { QrCode } from "@vergeo/ui/src/qr";
+import { useVisiblePolling } from "@vergeo/ui/src/use-visible-polling";
+import { useCallback, useEffect, useState } from "react";
+
+import { resolveApiBaseUrl } from "../../../../../lib/api-base-url";
+import { useSession } from "../../../../../lib/customer-session";
 
 import type { PickupCredentials } from "./orders-api";
 
@@ -15,9 +23,37 @@ export type PickupCredentialsLabels = {
 type PickupCredentialsBlockProps = {
   pickup: PickupCredentials;
   labels: PickupCredentialsLabels;
+  /** When set, the QR is re-fetched while the page is open (each code lives ~90s). */
+  orderId?: string;
 };
 
-export function PickupCredentialsBlock({ pickup, labels }: PickupCredentialsBlockProps) {
+export function PickupCredentialsBlock({
+  pickup: initial,
+  labels,
+  orderId,
+}: PickupCredentialsBlockProps) {
+  const { session } = useSession();
+  const [pickup, setPickup] = useState<PickupCredentials>(initial);
+  const token = session?.access_token ?? null;
+  const rotating = Boolean(orderId && token && initial.qr_token && !initial.sent_to_recipient);
+  const rotateMs = Math.max(10, initial.qr_rotate_seconds ?? 60) * 1000;
+
+  const refresh = useCallback(async () => {
+    const baseUrl = resolveApiBaseUrl();
+    if (!orderId || !token || !baseUrl) return;
+    const client = createApiClient({ baseUrl, getToken: () => token });
+    const next = await client.request<PickupCredentials>(
+      `/account/orders/${encodeURIComponent(orderId)}/pickup-qr`,
+    );
+    setPickup(next);
+  }, [orderId, token]);
+
+  // Fetch a fresh code straight away (the server-rendered one may be old), then every minute.
+  useVisiblePolling(refresh, rotateMs, rotating);
+  useEffect(() => {
+    if (rotating) void refresh().catch(() => undefined);
+  }, [rotating, refresh]);
+
   return (
     <section
       aria-labelledby="pickup-credentials-heading"
