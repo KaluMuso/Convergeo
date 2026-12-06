@@ -352,6 +352,8 @@ def test_coupon_returned_so_far_is_reread_under_the_money_gate(
     def summarize(order_id: str) -> Any:
         raise _Stop
 
+    monkeypatch.setattr(refund_mod, "_refuse_if_key_belongs_to_other_order", lambda *_a, **_k: None)
+    monkeypatch.setattr(refund_mod, "_refuse_if_previous_attempt_failed", lambda *_a, **_k: None)
     monkeypatch.setattr(refund_mod, "_find_existing_refund", lambda *_a, **_k: None)
     monkeypatch.setattr(refund_mod, "assert_service_booking_not_consumed", lambda *_a, **_k: None)
     monkeypatch.setattr(refund_mod, "assert_customer_refund_allowed", lambda **_k: None)
