@@ -790,7 +790,7 @@
       "addPhotoLink": "Add photo",
       "statusLabel": "Status",
       "productStatus": {
-        "inReview": "Live, in review: buyers see it once Vergeo5 approves it",
+        "inReview": "In review: buyers see it once Vergeo5 approves the product",
         "rejected": "Product rejected"
       },
       "stock": {
@@ -825,6 +825,7 @@
       "statusHint": {
         "draft": "Ndinu nokha mukuona",
         "active": "Ogula angaone ndi kuyitanitsa",
+        "activeInReview": "Waiting for Vergeo5 to approve the product. Buyers cannot see or order it yet.",
         "paused": "Yabisidwa kwa ogula"
       },
       "removed": {

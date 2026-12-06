@@ -790,7 +790,7 @@
       "addPhotoLink": "Add photo",
       "statusLabel": "Status",
       "productStatus": {
-        "inReview": "Live, in review: buyers see it once Vergeo5 approves it",
+        "inReview": "In review: buyers see it once Vergeo5 approves the product",
         "rejected": "Product rejected"
       },
       "stock": {
@@ -825,6 +825,7 @@
       "statusHint": {
         "draft": "Only you can see this",
         "active": "Buyers can see and order this",
+        "activeInReview": "Waiting for Vergeo5 to approve the product. Buyers cannot see or order it yet.",
         "paused": "Hidden from buyers"
       },
       "removed": {
