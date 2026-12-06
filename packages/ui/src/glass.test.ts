@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "./brand-theme";
 import { glassClass } from "./glass";
+import { tokens } from "./tokens";
 
 const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
 
@@ -20,11 +22,30 @@ describe("glass css contract", () => {
       /@supports \(\(-webkit-backdrop-filter: blur\(1px\)\) or \(backdrop-filter: blur\(1px\)\)\)/,
     );
     expect(css).toMatch(/prefers-reduced-transparency: reduce/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce/);
+    expect(css).toMatch(/--glass-bg:/);
   });
   it("defines dark overrides", () => {
     expect(css).toMatch(/\[data-theme="dark"\] \{\s*--glass-border/);
   });
   it("has an opaque fallback background on .v-glass", () => {
     expect(css).toMatch(/\.v-glass \{\s*background: var\(--glass-bg-fallback\)/);
+  });
+});
+
+describe("glass text contrast (WCAG AA on opaque fallback)", () => {
+  it("meets 4.5:1 for primary body text in light and dark", () => {
+    const lightBg = tokens.colors.surface;
+    expect(contrastRatio(tokens.colors.text, lightBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(tokens.colors.text2, lightBg)).toBeGreaterThanOrEqual(4.5);
+
+    const dark = tokens.darkColors;
+    const darkBg = dark.surfaceElevated;
+    expect(contrastRatio(dark.text, darkBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark.text2, darkBg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("meets 4.5:1 for hero panel copy on the malachite panel ground", () => {
+    expect(contrastRatio(tokens.colors.panelText, tokens.colors.panel)).toBeGreaterThanOrEqual(4.5);
   });
 });
