@@ -25,6 +25,7 @@ type AttachFormProps = {
   client: ListingClient;
   productId: string;
   wholesaleEnabled: boolean;
+  showProductClassSelect: boolean;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   labels: {
@@ -47,6 +48,7 @@ export function AttachForm({
   client,
   productId,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   labels,
@@ -184,6 +186,7 @@ export function AttachForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses={false}
+        showProductClassSelect={showProductClassSelect}
       />
 
       <Button

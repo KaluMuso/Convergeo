@@ -29,6 +29,7 @@ const DEFAULT_FIELDS: ListingFieldValues = {
 type QuickListFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
+  showProductClassSelect: boolean;
   onSuccess: (
     response: ListingCreateResponse,
     requiresEvidence: boolean,
@@ -69,6 +70,7 @@ type QuickListFormProps = {
 export function QuickListForm({
   client,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   onRequestCatalog,
@@ -296,6 +298,7 @@ export function QuickListForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses
+        showProductClassSelect={showProductClassSelect}
       />
 
       <Button
