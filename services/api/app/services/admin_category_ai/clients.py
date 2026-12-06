@@ -100,17 +100,49 @@ async def destroy_public_ids(public_ids: list[str]) -> None:
 
 
 async def call_openrouter_json(*, system: str, user: str) -> tuple[dict[str, Any], str, int]:
+    parsed, model, tokens, _sources = await call_openrouter_chat(system=system, user=user)
+    return parsed, model, tokens
+
+
+def _citations(message: dict[str, Any]) -> list[dict[str, str]]:
+    """http(s) url_citation annotations from an OpenRouter web-search reply."""
+    out: list[dict[str, str]] = []
+    annotations = message.get("annotations")
+    if not isinstance(annotations, list):
+        return out
+    for item in annotations:
+        cite = item.get("url_citation") if isinstance(item, dict) else None
+        if not isinstance(cite, dict):
+            continue
+        url = cite.get("url")
+        if not isinstance(url, str) or not re.match(r"^https?://", url):
+            continue
+        if any(o["url"] == url for o in out):
+            continue
+        out.append({"url": url[:500], "title": str(cite.get("title") or "")[:200]})
+        if len(out) >= 8:
+            break
+    return out
+
+
+async def call_openrouter_chat(
+    *,
+    system: str,
+    user: str,
+    max_tokens: int = 400,
+    model: str | None = None,
+) -> tuple[dict[str, Any], str, int, list[dict[str, str]]]:
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not configured")
     url = os.environ.get("OPENROUTER_CHAT_URL", "https://openrouter.ai/api/v1/chat/completions")
-    model = os.environ.get("ADMIN_AI_TEXT_MODEL", "openai/gpt-4o-mini")
+    model = model or os.environ.get("ADMIN_AI_TEXT_MODEL", "openai/gpt-4o-mini")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     body = {
         "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 400,
+        "max_tokens": max_tokens,
     }
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(url, headers=headers, json=body)
@@ -121,13 +153,14 @@ async def call_openrouter_json(*, system: str, user: str) -> tuple[dict[str, Any
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
         raise RuntimeError("OpenRouter returned no choices")
-    content = choices[0].get("message", {}).get("content") if isinstance(choices[0], dict) else None
+    message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
+    content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str):
         raise RuntimeError("OpenRouter returned empty content")
     parsed = _extract_json(content)
     if parsed is None:
         raise RuntimeError("OpenRouter returned non-JSON content")
-    return parsed, model, total_tokens
+    return parsed, model, total_tokens, _citations(message)
 
 
 def icon_folder() -> str:

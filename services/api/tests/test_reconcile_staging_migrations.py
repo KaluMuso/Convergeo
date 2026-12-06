@@ -199,6 +199,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261205110000",
     # Service/event slug-keyed category presentations (additive, documented down).
     "20261205120000",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000",
 }
 
 

@@ -212,6 +212,8 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261205110000",
     # Service/event slug-keyed category presentations (additive, documented down).
     "20261205120000",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000",
 ]
 
 
@@ -255,7 +257,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 220
+    assert len(sql_files) == len(migrations) == 221
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -329,10 +331,11 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     bundle_offer_guarded_write = ["20261205100000"]
     admin_category_ai = ["20261205110000"]
     taxonomy_slug_presentations = ["20261205120000"]
+    ai_assist_text_budget = ["20261206130000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-81:] == (
+    assert actual_versions[-82:] == (
         repairs
         + post_repair
         + queued_features
@@ -386,6 +389,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + bundle_offer_guarded_write
         + admin_category_ai
         + taxonomy_slug_presentations
+        + ai_assist_text_budget
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

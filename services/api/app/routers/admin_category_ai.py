@@ -122,9 +122,9 @@ class CostLogRow(StrictModel):
     created_at: str
 
 
-def _require_enabled(client: Any) -> None:
+def _require_enabled(client: Any, kind: Literal["image", "text"] = "image") -> None:
     assert_admin_ai_enabled(client)
-    raise_if_monthly_killed(client)
+    raise_if_monthly_killed(client, kind)
 
 
 def _category_row(client: Any, category_id: str) -> dict[str, Any]:
@@ -289,7 +289,7 @@ async def suggest_copy(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> SuggestCopyResponse:
     client = service_client.client
-    _require_enabled(client)
+    _require_enabled(client, "text")
     consume_daily_quota(client=client, kind="text")
     _category_row(client, str(category_id))
     user_prompt = prompts.suggest_copy_prompt(
@@ -303,7 +303,7 @@ async def suggest_copy(
         title = str(parsed.get("title", ""))[:MAX_BANNER_TITLE_CHARS]
         description = str(parsed.get("description", ""))[:MAX_BANNER_DESCRIPTION_CHARS]
         micros = estimate_cost_micros(kind="text", units=tokens, model=model, client=client)
-        record_admin_ai_spend(client=client, micros=micros)
+        record_admin_ai_spend(client=client, micros=micros, kind="text")
         cost_log.write_cost_log(
             client,
             actor_id=current_user.id,
@@ -344,7 +344,7 @@ async def translate_copy(
     service_client: Annotated[Any, Depends(get_supabase_client)],
 ) -> TranslateCopyResponse:
     client = service_client.client
-    _require_enabled(client)
+    _require_enabled(client, "text")
     consume_daily_quota(client=client, kind="text")
     _category_row(client, str(category_id))
     user_prompt = prompts.translate_copy_prompt(
@@ -356,7 +356,7 @@ async def translate_copy(
             user=user_prompt,
         )
         micros = estimate_cost_micros(kind="text", units=tokens, model=model, client=client)
-        record_admin_ai_spend(client=client, micros=micros)
+        record_admin_ai_spend(client=client, micros=micros, kind="text")
         cost_log.write_cost_log(
             client,
             actor_id=current_user.id,
