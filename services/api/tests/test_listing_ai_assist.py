@@ -38,6 +38,7 @@ class Store(_BaseStore):
             {"key": "ai_assist_vendor_daily_text_quota", "value": 20},
         ]
         self.rate_allowed = True
+        self.audit: list[dict[str, Any]] = []
 
 
 class Query(_BaseQuery):
@@ -53,7 +54,7 @@ class Query(_BaseQuery):
     def execute(self) -> MagicMock:
         n = self._name
         if n == "audit_log" and self._insert:
-            self._s.audit = [*getattr(self._s, "audit", []), self._insert]
+            self._s.audit.append(self._insert)
             return MagicMock(data=[{"id": "a1", **self._insert}])
         if n == "vendors":
             return MagicMock(
