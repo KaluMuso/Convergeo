@@ -60,13 +60,17 @@ def listing_lookup_sql(listing_id: str) -> str:
         raise ValueError("not a uuid")
     return (
         "SELECT concat(l.vendor_id, '|', l.price_ngwee, '|', "
-        "coalesce(s.location_id::text, ''), '|', coalesce(s.stock_qty, 0)) "
+        "coalesce(s.location_id::text, v.location_id::text, ''), '|', "
+        "coalesce(s.stock_qty, l.stock_qty, 0)) "
         "FROM public.vendor_listings l "
         "LEFT JOIN LATERAL (SELECT ls.location_id, ls.stock_qty "
         "  FROM public.listing_location_stock ls "
         "  JOIN public.vendor_locations vl ON vl.id = ls.location_id AND vl.status = 'active' "
         "  WHERE ls.listing_id = l.id AND ls.stock_qty > 0 "
         "  ORDER BY ls.stock_qty DESC LIMIT 1) s ON true "
+        "LEFT JOIN LATERAL (SELECT vl.id AS location_id FROM public.vendor_locations vl "
+        "  WHERE vl.vendor_id = l.vendor_id AND vl.status = 'active' "
+        "  ORDER BY vl.is_primary DESC, vl.created_at LIMIT 1) v ON true "
         f"WHERE l.id = '{listing_id}'::uuid AND l.status = 'active';"
     )
 
@@ -78,8 +82,8 @@ def parse_listing(row: str | None) -> tuple[str, int, str, int]:
     vendor_id, price, location_id, qty = (row.split("|") + ["", "", "", ""])[:4]
     if not location_id or int(qty or 0) < 1:
         raise RuntimeError(
-            "listing has no active pickup location with stock; the vendor must add a "
-            "location and stock first (listing_location_stock)"
+            "listing has no active pickup location or no stock; the vendor must add a "
+            "location and stock first"
         )
     return vendor_id, int(price), location_id, int(qty)
 
