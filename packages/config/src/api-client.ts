@@ -103,7 +103,16 @@ export function createApiClient(options: ApiClientOptions) {
 
     const contentType = response.headers.get("content-type") ?? "";
     const isJson = contentType.includes("application/json");
-    const payload: unknown = isJson ? await response.json() : null;
+    // 204/205 (e.g. DELETE) have no body: calling .json() throws "Unexpected end of JSON input".
+    const hasBody = response.status !== 204 && response.status !== 205;
+    let payload: unknown = null;
+    if (isJson && hasBody) {
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null; // empty or malformed body
+      }
+    }
 
     if (!response.ok) {
       if (isApiErrorEnvelope(payload)) {
