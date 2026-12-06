@@ -8,7 +8,11 @@ import { loadNamespace } from "../../../../../../packages/i18n/src/request";
 import { canUseWholesaleCapabilities } from "../../_lib/kyc-integrity";
 
 import { ListingCreateFlow } from "./_components/listing-create-flow";
-import { applyListingFieldPatch, DEFAULT_LISTING_FIELDS } from "./_components/listing-fields";
+import {
+  applyListingFieldPatch,
+  DEFAULT_LISTING_FIELDS,
+  ListingFields,
+} from "./_components/listing-fields";
 import { QuickListForm } from "./_components/quick-list-form";
 import { listingCreateErrorMessage } from "./_lib/listing-errors";
 import { isValidUnitDecimal, unitDecimalToMilli } from "./_lib/measure";
@@ -36,13 +40,12 @@ describe("listings i18n", () => {
     expect(vendorMessages.listings.title).toBe("Create listing");
     expect(vendorMessages.listings.commission.rate).toBe("{rate}%");
     expect(vendorMessages.listings.attach.publish).toBe("Start selling");
-    expect(vendorMessages.listings.fields.classA).toBe(
-      "A. Brand product, same everywhere (branded SKU)",
-    );
-    expect(vendorMessages.listings.fields.classB).toBe(
-      "B. Brand product with sizes or colours (variant)",
-    );
-    expect(vendorMessages.listings.fields.classC).toBe("C. Everyday goods, no brand (commodity)");
+    // Plain wording: no class letters or trade jargon (#1208).
+    expect(vendorMessages.listings.fields.classA).toBe("Brand product, same everywhere");
+    expect(vendorMessages.listings.fields.classB).toBe("Brand product with sizes or colours");
+    expect(vendorMessages.listings.fields.classC).toBe("Everyday goods, no brand");
+    expect(vendorMessages.listings.fields.classD).toBe("One-of-a-kind item");
+    expect(vendorMessages.listings.fields.classE).toBe("Made for each buyer");
     expect(vendorMessages.listings.errors.standalone_required).toBeTruthy();
   });
 });
@@ -56,6 +59,61 @@ describe("listing unit-step conversion", () => {
   it("returns a validation error for unsafe or over-precise increments", () => {
     expect(isValidUnitDecimal("9007199254740992")).toBe(false);
     expect(isValidUnitDecimal("0.0001")).toBe(false);
+  });
+});
+
+describe("ListingFields product-class visibility", () => {
+  function listingFieldLabelProps() {
+    return {
+      ...vendorMessages.listings.fields,
+      required: vendorMessages.listings.errors.required,
+      evidenceDraftNotice: vendorMessages.listings.quickList.draftNotice,
+      saveDraft: vendorMessages.listings.quickList.saveDraft,
+      savingDraft: vendorMessages.listings.quickList.savingDraft,
+    };
+  }
+
+  it("hides the class picker for normal vendors", () => {
+    render(
+      createElement(ListingFields, {
+        values: DEFAULT_LISTING_FIELDS,
+        onChange: vi.fn(),
+        wholesaleEnabled: false,
+        labels: listingFieldLabelProps(),
+        showProductClassSelect: false,
+      }),
+    );
+    expect(
+      screen.queryByLabelText(vendorMessages.listings.fields.productClassLabel, {
+        exact: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("shows the class picker for admins", () => {
+    render(
+      createElement(ListingFields, {
+        values: DEFAULT_LISTING_FIELDS,
+        onChange: vi.fn(),
+        wholesaleEnabled: false,
+        labels: listingFieldLabelProps(),
+        showProductClassSelect: true,
+      }),
+    );
+    expect(
+      screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, { exact: false }),
+    ).toBeTruthy();
+  });
+});
+
+describe("QuickList vendor product-class visibility", () => {
+  it("hides the class picker on quick list for normal vendors", () => {
+    mountQuick(makeClient(), false, false);
+    expect(
+      screen.queryByLabelText(vendorMessages.listings.fields.productClassLabel, {
+        exact: false,
+      }),
+    ).toBeNull();
   });
 });
 
@@ -129,7 +187,10 @@ describe("listing create KYC capability gate", () => {
 });
 
 const flowMocks = vi.hoisted(() => ({
-  session: { access_token: "unit-test-token" },
+  session: {
+    access_token: "unit-test-token",
+    user: { app_metadata: { roles: ["vendor", "admin"] } },
+  },
   getApplication: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -212,13 +273,18 @@ function quickLabels() {
     required: vendorMessages.listings.errors.required,
   };
 }
-function mountQuick(client = makeClient(), wholesaleEnabled = false) {
+function mountQuick(
+  client = makeClient(),
+  wholesaleEnabled = false,
+  showProductClassSelect = true,
+) {
   const onError = vi.fn();
   const onSuccess = vi.fn();
   const onRequestCatalog = vi.fn();
   const props = {
     client,
     wholesaleEnabled,
+    showProductClassSelect,
     onError,
     onSuccess,
     onRequestCatalog,
@@ -646,6 +712,13 @@ describe("QuickList parent-flow success", () => {
           name: vendorMessages.listings.tabs.quickList,
         }),
       );
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, {
+            exact: false,
+          }),
+        ).toBeTruthy(),
+      );
       await fillDraft("E");
       if (requiresEvidence) {
         fireEvent.change(input(vendorMessages.listings.fields.conditionLabel), {
@@ -683,6 +756,11 @@ describe("QuickList parent-flow success", () => {
       await screen.findByRole("tab", {
         name: vendorMessages.listings.tabs.quickList,
       }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }),
+      ).toBeTruthy(),
     );
     fireEvent.click(screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }));
     expect(

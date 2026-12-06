@@ -8,6 +8,7 @@ import { Button, Spinner } from "../_lib/ui";
 
 import { CommissionBanner } from "./commission-banner";
 import {
+  applyListingFieldPatch,
   DEFAULT_LISTING_FIELDS,
   ListingFields,
   listingFieldErrors,
@@ -25,6 +26,7 @@ type AttachFormProps = {
   client: ListingClient;
   productId: string;
   wholesaleEnabled: boolean;
+  showProductClassSelect: boolean;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   labels: {
@@ -47,6 +49,7 @@ export function AttachForm({
   client,
   productId,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   labels,
@@ -65,6 +68,9 @@ export function AttachForm({
       .then((data) => {
         if (!cancelled) {
           setPreview(data);
+          setFields((current) =>
+            applyListingFieldPatch(current, { productClass: data.product_class }),
+          );
         }
       })
       .catch(() => {
@@ -184,6 +190,7 @@ export function AttachForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses={false}
+        showProductClassSelect={showProductClassSelect}
       />
 
       <Button
