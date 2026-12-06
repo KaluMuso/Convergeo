@@ -1517,7 +1517,7 @@
     },
     "hold": {
       "noticeTitle": "打款暂停 24 小时",
-      "noticeBody": "您更换了移动钱包号码。为安全起见我们等待 24 小时，恢复后会通知您。"
+      "noticeBody": "您更换了移动钱包号码。为安全起见，打款将暂停至 {time}，恢复后我们会通知您。"
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {

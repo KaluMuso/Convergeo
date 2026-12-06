@@ -99,11 +99,32 @@ it("shows payout date above the reference in history", async () => {
 });
 
 it("keeps the 24-hour method-change hold separate from the platform pause", async () => {
-  getBalances.mockResolvedValue(balances({ payouts_blocked: true }));
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
   getHistory.mockResolvedValue({ items: [] });
 
   renderView();
 
   expect(await screen.findByText(copy.hold.noticeTitle)).toBeInTheDocument();
   expect(screen.queryByTestId("payouts-paused-notice")).not.toBeInTheDocument();
+});
+
+it("shows the hold end time in Lusaka on the 24-hour banner", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  const body = await screen.findByTestId("payout-hold-notice-body");
+  expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
+  expect(body.textContent).toContain("until");
 });

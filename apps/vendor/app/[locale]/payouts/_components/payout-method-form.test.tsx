@@ -146,4 +146,16 @@ describe("PayoutMethodForm", () => {
     render(<PayoutMethodForm locale="en" />);
     expect(await screen.findByTestId("payout-hold-notice")).toBeInTheDocument();
   });
+
+  it("shows the hold end time in Lusaka on the banner", async () => {
+    getBalances.mockResolvedValue({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+    });
+    render(<PayoutMethodForm locale="en" />);
+    const body = await screen.findByTestId("payout-hold-notice-body");
+    expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
+  });
 });
