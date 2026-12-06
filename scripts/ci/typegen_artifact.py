@@ -160,6 +160,8 @@ POST_REPAIR_ORDER = [
     "20261205110000",
     # Service/event slug-keyed category presentations (additive, documented down).
     "20261205120000",
+    # Review submit: service-role insert passes verified-purchase trigger (additive, documented down).
+    "20261206140000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

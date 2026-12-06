@@ -638,7 +638,8 @@
     "20261201150000_checkout_contact_phone.sql": "04b6c9c232ca3eec063e165512c26bfb52cbb304d6195321e4b86b996c4d68a7",
     "20261205100000_bundle_offer_guarded_write.sql": "07becc1484685ea13923d993032c1794729bfdcbd4a07d73f8a82bcafd36b224",
     "20261205110000_admin_category_ai_assist.sql": "e8879d3a51a1a052382c2156bbc0431140f7fb033dd921df1ce4a2f8e14bdbbe",
-    "20261205120000_taxonomy_slug_presentations.sql": "63856111e56ccf9b9a4d4248dbe60b82ac0c35137b30b4bca965e7f248570a61"
+    "20261205120000_taxonomy_slug_presentations.sql": "63856111e56ccf9b9a4d4248dbe60b82ac0c35137b30b4bca965e7f248570a61",
+    "20261206140000_reviews_service_role_insert.sql": "ee4bf27101dda2f1bea1bc3f330a2650803acb8438d23f8432c05458482a7220"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
