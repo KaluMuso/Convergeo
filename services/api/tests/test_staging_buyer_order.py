@@ -50,3 +50,11 @@ def test_guards_refuse_prod_and_unknown_api(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("DRILL_API_BASE_URL", "https://api.vergeo5.com")
     assert sbo.main(["place", "--listing-id", GOOD]) == 2
     assert sbo.main(["finish", "--order-id", GOOD]) == 2
+
+
+def test_finish_refuses_another_customers_order() -> None:
+    other = "11111111-1111-4111-8111-111111111111"
+    for owner in (None, "", other):
+        with pytest.raises(sbo.leg.GuardError):
+            sbo.require_drill_buyer_order(owner, GOOD)
+    sbo.require_drill_buyer_order(GOOD, GOOD)  # the DRILL buyer's own order passes

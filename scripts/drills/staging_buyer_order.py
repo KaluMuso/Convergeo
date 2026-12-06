@@ -10,7 +10,9 @@ vendor side can be walked in the vendor UI. Same hard guards as `coupon_pay_leg.
            403, #1185). Prints the order id. It never signs in as, or edits, any vendor.
   finish:  after the vendor has accepted, packed and verified the pickup PIN in the vendor UI,
            the buyer confirms receipt, the release job ticks, and the ledger for the order is
-           printed (escrow, commission, vendor release).
+           printed (escrow, commission, vendor release). It refuses any order not owned (by
+           user id) by the DRILL buyer. The release tick is global, so on staging it also
+           releases any other eligible orders; that is accepted on staging.
 
 Usage (staging host, env from /root/vergeo5-api-staging.env):
   uv run python scripts/drills/staging_buyer_order.py place  --listing-id <uuid>
@@ -52,6 +54,12 @@ INSERT INTO public.user_roles (user_id, role) VALUES ('{buyer_id}', 'customer')
 ON CONFLICT (user_id, role) DO NOTHING;
 COMMIT;
 """
+
+
+def require_drill_buyer_order(order_customer_id: str | None, buyer_id: str) -> None:
+    """Refuse any order that is not owned, by user id, by the DRILL buyer."""
+    if not order_customer_id or order_customer_id != buyer_id:
+        raise leg.GuardError("order does not belong to the DRILL buyer; refusing")
 
 
 def listing_lookup_sql(listing_id: str) -> str:
@@ -125,7 +133,8 @@ def _guarded_env() -> dict[str, str]:
     return env
 
 
-def _buyer_token(env: dict[str, str]) -> str:
+def _buyer_session(env: dict[str, str]) -> tuple[str, str]:
+    """Ensure the DRILL buyer exists and sign in. Returns (buyer user id, access token)."""
     import lenco_sandbox_money_drill as drill
 
     sess = leg.Session(
@@ -137,7 +146,7 @@ def _buyer_token(env: dict[str, str]) -> str:
     password = secrets.token_urlsafe(24)
     buyer_id = sess.ensure_user(email=leg.BUYER_EMAIL, phone=leg.BUYER_PHONE, password=password)
     drill.PgConn(env["SUPABASE_DB_URL"]).run(buyer_seed_sql(buyer_id))
-    return sess.sign_in(leg.BUYER_EMAIL, password)
+    return buyer_id, sess.sign_in(leg.BUYER_EMAIL, password)
 
 
 def place(env: dict[str, str], listing_id: str) -> dict[str, Any]:
@@ -146,7 +155,7 @@ def place(env: dict[str, str], listing_id: str) -> dict[str, Any]:
 
     db = drill.PgConn(env["SUPABASE_DB_URL"])
     vendor_id, price, location_id, _qty = parse_listing(db.scalar(listing_lookup_sql(listing_id)))
-    buyer = _buyer_token(env)
+    _buyer_id, buyer = _buyer_session(env)
     base = env["DRILL_API_BASE_URL"].rstrip("/")
     with httpx.Client(base_url=base, timeout=60.0) as api:
         api.request(
@@ -219,13 +228,11 @@ def finish(env: dict[str, str], order_id: str) -> dict[str, Any]:
     if not _UUID_RE.match(order_id):
         raise ValueError("order id is not a uuid")
     db = drill.PgConn(env["SUPABASE_DB_URL"])
-    owner = db.scalar(
-        "SELECT p.display_name FROM public.orders o JOIN public.profiles p ON p.id = o.customer_id "
-        f"WHERE o.id = '{order_id}'::uuid;"
-    )
-    if owner != f"{leg.TAG} coupon buyer":
-        raise leg.GuardError("order does not belong to the DRILL buyer; refusing")
-    buyer = _buyer_token(env)
+    buyer_id, buyer = _buyer_session(env)
+    owner = db.scalar(f"SELECT customer_id::text FROM public.orders WHERE id = '{order_id}'::uuid;")
+    require_drill_buyer_order(owner, buyer_id)
+    if not env.get("INTERNAL_RELEASE_JOB_TOKEN", "").strip():
+        raise leg.GuardError("INTERNAL_RELEASE_JOB_TOKEN missing")
     with httpx.Client(base_url=env["DRILL_API_BASE_URL"].rstrip("/"), timeout=60.0) as api:
         leg._call(api, "POST", f"/orders/{order_id}/confirm-received", buyer)
         tick = api.post(
