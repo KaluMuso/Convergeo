@@ -459,6 +459,24 @@ def test_customer_refund_payouts_do_not_consume_vendor_velocity(
     enforce_payout_velocity(_t1_limits(), 5_000, service_client)
 
 
+def test_customer_refund_payouts_do_not_consume_vendor_amount_cap(
+    fake_client: FakeSupabaseClient,
+    service_client: ServiceRoleClient,
+) -> None:
+    """A 95,000 refund payout plus a 6,000 vendor request would pass the 100,000
+    daily amount cap only if the refund is (correctly) not counted."""
+    fake_client.tables["payouts"].rows.append(
+        {
+            "vendor_id": VENDOR_ID,
+            "payout_kind": "customer_refund",
+            "amount_ngwee": 95_000,
+            "status": "pending",
+            "created_at": "2099-01-01T00:00:00+00:00",
+        }
+    )
+    enforce_payout_velocity(_t1_limits(), 6_000, service_client)
+
+
 def test_vendor_payout_still_counts_next_to_a_refund_payout(
     fake_client: FakeSupabaseClient,
     service_client: ServiceRoleClient,
