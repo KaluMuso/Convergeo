@@ -17,6 +17,7 @@ begin
 end;
 $$;
 
+-- TEST-ONLY: lets the tester switch to service_role below. Never copy into a migration.
 grant service_role to vergeo_rls_tester;
 grant all on table auth.users to service_role;
 grant usage on schema public, auth, extensions to vergeo_rls_tester, service_role;
@@ -24,7 +25,7 @@ grant all on all tables in schema public to vergeo_rls_tester, service_role;
 grant execute on all functions in schema public to vergeo_rls_tester, service_role;
 grant execute on all functions in schema extensions to vergeo_rls_tester, service_role;
 
-select extensions.plan(16);
+select extensions.plan(17);
 
 -- ---------------------------------------------------------------------------
 -- Fixture seed (service_role bypasses RLS)
@@ -575,6 +576,17 @@ select extensions.throws_ok(
 );
 
 set local role vergeo_rls_tester;
+
+-- Logged-in non-owner must still be rejected by the ownership check (not service_role).
+select pg_temp.set_auth('55555555-5555-5555-5555-555555555555');
+
+select extensions.throws_ok(
+  $$insert into public.reviews (order_item_id, rating, body)
+    values ('e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 1, 'not the buyer')$$,
+  'P0001',
+  'review author must be the order customer',
+  'authenticated non-owner still rejected by trigger ownership check'
+);
 
 -- Non-owner insert denied (RLS + trigger)
 select pg_temp.set_auth('55555555-5555-5555-5555-555555555555');

@@ -200,6 +200,7 @@ function LivePayoutsView({ locale }: { locale: string }) {
                 {formatK(
                   balances.escrow_held_ngwee +
                     balances.released_available_ngwee +
+                    (balances.reserved_ngwee ?? 0) +
                     balances.paid_out_ngwee,
                 )}
               </span>

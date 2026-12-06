@@ -128,3 +128,20 @@ it("shows earned, held and paid amounts plus history while payouts are off (K17.
   expect(screen.getByText(copy.balances.paidOut).parentElement).toHaveTextContent("K2.00");
   expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
 });
+
+it("keeps total earned steady while a payout is in flight (reserved counts toward earned)", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_paused: false,
+      released_available_ngwee: 776,
+      reserved_ngwee: 950,
+      escrow_held_ngwee: 0,
+      paid_out_ngwee: 0,
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  expect(await screen.findByTestId("payouts-earned")).toHaveTextContent("K17.26");
+});
