@@ -35,13 +35,20 @@ export type DeliveryEstimateLabels = {
 export const LUSAKA_CUTOFF_HOUR = 14;
 
 /** Current hour (0–23) in Africa/Lusaka. */
+// Intl.DateTimeFormat construction with a timeZone is expensive (ICU lookup); every listing
+// card calls these on hydration, so build each formatter once and reuse it.
+// Africa/Lusaka is a fixed UTC+2 zone (CAT, no DST), so the Lusaka wall clock is plain
+// arithmetic on the UTC fields. Constructing Intl.DateTimeFormat with a timeZone costs
+// ~10-15 ms of ICU setup on first use, which landed in the hydration window on every
+// page that renders a listing card.
+const LUSAKA_OFFSET_MS = 2 * 60 * 60 * 1000;
+function lusakaClock(now: Date): Date {
+  return new Date(now.getTime() + LUSAKA_OFFSET_MS);
+}
+const estimateDateFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function lusakaHour(now: Date): number {
-  const hour = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Lusaka",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
-  return Number.parseInt(hour, 10) % 24;
+  return lusakaClock(now).getUTCHours();
 }
 
 export function estimateDelivery(
@@ -107,12 +114,18 @@ function intlLocale(locale: string): string {
 
 /** "Fri 28 Nov" — day + month in the viewer's language, always on the Lusaka calendar. */
 export function formatEstimateDate(date: Date, locale: string): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    timeZone: "Africa/Lusaka",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(date);
+  const key = intlLocale(locale);
+  let format = estimateDateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(key, {
+      timeZone: "Africa/Lusaka",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    estimateDateFormats.set(key, format);
+  }
+  return format.format(date);
 }
 
 export type AddressType = "home" | "work";
@@ -128,24 +141,13 @@ export type DeliveryPromise = {
 
 type LusakaParts = { date: string; weekday: number; minutes: number };
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 function lusakaParts(now: Date): LusakaParts {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Lusaka",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const c = lusakaClock(now);
+  const pad = (n: number) => String(n).padStart(2, "0");
   return {
-    date: `${get("year")}-${get("month")}-${get("day")}`,
-    weekday: WEEKDAYS.indexOf(get("weekday")),
-    minutes: (Number.parseInt(get("hour"), 10) % 24) * 60 + Number.parseInt(get("minute"), 10),
+    date: `${c.getUTCFullYear()}-${pad(c.getUTCMonth() + 1)}-${pad(c.getUTCDate())}`,
+    weekday: c.getUTCDay(),
+    minutes: c.getUTCHours() * 60 + c.getUTCMinutes(),
   };
 }
 
