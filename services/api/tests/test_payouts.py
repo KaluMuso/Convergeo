@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
@@ -101,6 +101,13 @@ def _fake_column_value(row: dict[str, Any], column: str) -> Any:
     return row.get(column)
 
 
+def _order_key(column: str) -> Callable[[dict[str, Any]], Any]:
+    def key(row: dict[str, Any]) -> Any:
+        return row.get(column, "")
+
+    return key
+
+
 class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
@@ -183,7 +190,7 @@ class FakeQuery:
         rows = self._apply_filters(self._parent.rows)
         # Multi-key order: stable sorts applied from the last key to the first.
         for column, desc in reversed(self._order):
-            rows = sorted(rows, key=lambda row, c=column: row.get(c, ""), reverse=desc)
+            rows = sorted(rows, key=_order_key(column), reverse=desc)
         if self._range is not None:
             rows = rows[self._range[0] : self._range[1] + 1]
         if self._limit is not None:
