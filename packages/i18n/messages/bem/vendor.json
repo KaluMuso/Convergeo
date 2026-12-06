@@ -1593,7 +1593,8 @@
       "payoutsPaused": "⚠ Payouts are paused after a payout method change.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "⚠ Too many payout method changes today. Try again tomorrow.",
-      "retryHint": "Check your connection, then try again."
+      "retryHint": "Check your connection, then try again.",
+      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it."
     },
     "pilot": {
       "badge": "Tacilaisulwa",
