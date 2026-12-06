@@ -34,6 +34,27 @@ class DetectCiScopeTests(unittest.TestCase):
         for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
             self.assertFalse(result[key], key)
 
+    def test_test_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
+        for files in (
+            ["services/api/tests/test_orders_unit.py"],
+            ["apps/customer/components/cart.test.tsx", "packages/ui/src/__tests__/a.ts"],
+        ):
+            result = pr(files, base="master")
+            self.assertTrue(result["run_js"] and result["run_python"] and result["run_security"])
+            for key in ("run_typegen", "run_heavy", "run_perf"):
+                self.assertFalse(result[key], (files, key))
+
+    def test_test_only_exceptions_keep_normal_tiering(self) -> None:
+        for path in (
+            "services/api/tests/rls/test_x.py",
+            "services/api/tests/test_cart_add_idempotency_db.py",
+            "services/api/tests/test_f1_payout_real_stack.py",
+            "services/api/tests/conftest.py",
+        ):
+            self.assertTrue(pr([path], base="master")["run_heavy"], path)
+        mixed = pr(["services/api/tests/test_a.py", "services/api/app/main.py"], base="master")
+        self.assertTrue(mixed["run_heavy"])
+
     def test_docs_txt_is_not_docs_only(self) -> None:
         result = pr(["docs/ops/lenco/f2-required-nodes.txt"])
         self.assertFalse(result["docs_only"])
