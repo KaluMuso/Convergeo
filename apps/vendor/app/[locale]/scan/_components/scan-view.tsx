@@ -76,10 +76,10 @@ export function ScanView(_props: ScanViewProps) {
     setResultState({ kind: "idle" });
   }, []);
 
-  const handleVerifySuccess = useCallback((orderId: string) => {
+  const handleVerifySuccess = useCallback((orderId: string, buyerName?: string | null) => {
     playPickupSuccessHaptic();
     setRecent(appendRecentVerification(orderId));
-    setResultState({ kind: "success", orderId });
+    setResultState({ kind: "success", orderId, buyerName: buyerName ?? null });
     verifyingRef.current = false;
   }, []);
 
@@ -96,7 +96,10 @@ export function ScanView(_props: ScanViewProps) {
   }, []);
 
   const runVerify = useCallback(
-    async (action: () => Promise<{ order_id: string }>, source: "qr" | "pin") => {
+    async (
+      action: () => Promise<{ order_id: string; buyer_name?: string | null }>,
+      source: "qr" | "pin",
+    ) => {
       if (!online) {
         setResultState({ kind: "error", errorKind: "offline" });
         return;
@@ -108,7 +111,7 @@ export function ScanView(_props: ScanViewProps) {
       setResultState({ kind: "verifying" });
       try {
         const response = await action();
-        handleVerifySuccess(response.order_id);
+        handleVerifySuccess(response.order_id, response.buyer_name);
       } catch (error) {
         handleVerifyFailure(error, source);
       }
