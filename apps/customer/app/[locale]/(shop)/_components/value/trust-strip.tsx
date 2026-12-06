@@ -3,6 +3,8 @@
  * items render only when the caller provides the matching string (max four).
  */
 
+import { glassClass } from "@vergeo/ui/src/glass";
+
 export type ValueTrustStripProps = {
   ariaLabel: string;
   escrow?: string;
@@ -64,7 +66,7 @@ export function ValueTrustStrip({
     <section
       data-testid="value-trust-strip"
       aria-label={ariaLabel}
-      className="rounded-lg border border-border bg-surface px-2 py-1.5"
+      className={`rounded-lg px-2 py-1.5 ${glassClass("card")}`}
     >
       <ul className="m-0 grid list-none gap-x-2 gap-y-1 p-0 sm:grid-cols-2">
         {items.map((item) => (

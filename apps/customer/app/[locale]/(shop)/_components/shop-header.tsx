@@ -1,5 +1,6 @@
 "use client";
 
+import { glassClass } from "@vergeo/ui/src/glass";
 import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -222,7 +223,7 @@ export function ShopHeader({
     <header
       data-testid="shop-header"
       data-scrolled={scrolled ? "true" : "false"}
-      className="v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip"
+      className={`v-shop-header ${glassClass("bar")} sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip`}
     >
       <a
         href={`#${mainId}`}

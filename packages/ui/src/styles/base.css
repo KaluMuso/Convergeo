@@ -1099,6 +1099,54 @@
 }
 
 /* ── Hero (merch/hero-carousel.tsx) ─────────────────────────────────────── */
+/* Legibility scrim over slide media; blur uses shared glass tokens when supported. */
+.v-hero__media-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--panel) 88%, transparent) 0%,
+      color-mix(in srgb, var(--panel) 55%, transparent) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--panel) 92%, transparent) 0%,
+      color-mix(in srgb, var(--panel) 50%, transparent) 50%,
+      transparent 85%
+    );
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .v-hero__media-scrim {
+    -webkit-backdrop-filter: saturate(var(--glass-saturate))
+      blur(clamp(8px, var(--glass-blur), 16px));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(clamp(8px, var(--glass-blur), 16px));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .v-hero__media-scrim {
+    background:
+      linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--panel) 96%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 78%, transparent) 50%,
+        transparent 82%
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--panel) 96%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 72%, transparent) 55%,
+        transparent 90%
+      );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .v-hero__content {
   position: relative;
   display: flex;
@@ -1208,7 +1256,6 @@
 
 .v-hero__dots-pill {
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
 }
 
 .v-hero__brand {

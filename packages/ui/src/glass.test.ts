@@ -24,6 +24,11 @@ describe("glass css contract", () => {
   it("defines dark overrides", () => {
     expect(css).toMatch(/\[data-theme="dark"\] \{\s*--glass-border/);
   });
+  it("documents hero overlay scrim fallbacks", () => {
+    expect(css).toMatch(/\.v-hero__media-scrim/);
+    expect(css).toMatch(/prefers-reduced-transparency: reduce\)[\s\S]*\.v-hero__media-scrim/);
+  });
+
   it("has an opaque fallback background on .v-glass", () => {
     expect(css).toMatch(/\.v-glass \{\s*background: var\(--glass-bg-fallback\)/);
   });

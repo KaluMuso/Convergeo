@@ -1,5 +1,6 @@
 "use client";
 
+import { glassClass } from "@vergeo/ui/src/glass";
 import { CloudinaryImage } from "@vergeo/ui/src/media/cloudinary-image";
 import { useCallback, useEffect, useState } from "react";
 
@@ -76,10 +77,9 @@ export function PdpSectionNav({
       <nav
         data-testid="pdp-section-nav"
         aria-label={productTitle}
-        className={[
-          "z-30 border-b border-border bg-surface/95 backdrop-blur",
-          stuck ? "sticky top-0 shadow-sm" : "relative",
-        ].join(" ")}
+        className={[glassClass("bar"), "z-30", stuck ? "sticky top-0 shadow-sm" : "relative"].join(
+          " ",
+        )}
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-1 py-2">
           {thumbnailPublicId ? (

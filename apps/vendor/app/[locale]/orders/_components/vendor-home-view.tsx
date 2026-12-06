@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
+import { glassClass } from "@vergeo/ui/src/glass";
 import {
   LcClipboardList,
   LcLayoutGrid,
@@ -450,7 +451,13 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       ) : null}
 
-      <section className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 border-t border-border bg-bg/90 px-1 py-3 backdrop-blur-sm lg:static lg:border-0 lg:bg-transparent lg:py-0 lg:backdrop-blur-none">
+      <section
+        className={[
+          glassClass("bar-bottom"),
+          "sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3",
+          "lg:static lg:border-0 lg:!border-transparent lg:!bg-transparent lg:py-0 lg:![backdrop-filter:none] lg:![-webkit-backdrop-filter:none] lg:!shadow-none",
+        ].join(" ")}
+      >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"
           href={`/${locale}/orders`}

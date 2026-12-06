@@ -22,6 +22,7 @@ describe("vendor glass surfaces", () => {
     expect(nav).toContain('className={glassClass("bar-bottom")}');
     expect(nav).toContain('glassClass("overlay")');
     expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
+    expect(read("orders/_components/vendor-home-view.tsx")).toContain('glassClass("bar-bottom")');
   });
 
   it("adds no ad-hoc colours: the old opaque surface classes are gone from those panels", () => {
