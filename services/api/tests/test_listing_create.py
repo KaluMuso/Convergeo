@@ -167,6 +167,7 @@ def _seed_base(fake: FakeSupabaseClient, *, kyc_tier: int = 1, listing_count: in
             "spec": {"storage": "128GB"},
             "category_id": CATEGORY_ID,
             "status": "active",
+            "product_class": "B",
             "categories": {"name": "Electronics", "commission_key": "electronics"},
         }
     )
@@ -915,6 +916,7 @@ def test_canonical_preview_returns_commission(listing_client: TestClient) -> Non
     assert response.status_code == 200
     body = response.json()
     assert body["name"] == "Smartphone X1"
+    assert body["product_class"] == "B"
     assert body["commission"]["rate_bps"] == 500
     assert body["commission"]["rate_percent"] == 5.0
 

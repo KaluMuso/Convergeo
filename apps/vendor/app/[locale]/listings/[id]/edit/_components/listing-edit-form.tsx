@@ -16,6 +16,7 @@ import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
 import { VariantsEditor } from "../../../_components/variants-editor";
+import { canPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
   ListingFields,
   listingFieldErrors,
@@ -90,6 +91,8 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   );
 
   const fieldErrorMessages = useMemo(() => readFieldErrorMessages(t.raw(FIELD_ERRORS_KEY)), [t]);
+
+  const showProductClassSelect = canPickListingProductClass(session?.user);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -505,6 +508,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
               labels={fieldLabels}
               errors={fieldErrors}
               allowStandaloneClasses={listing.product_id === null}
+              showProductClassSelect={showProductClassSelect}
             />
 
             <StockEditor

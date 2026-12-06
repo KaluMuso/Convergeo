@@ -81,6 +81,7 @@ beforeEach(() => {
     spec: {},
     category_id: "appliances",
     category_name: "Appliances",
+    product_class: "A",
     commission: { category_key: "default", rate_bps: 500, rate_percent: 5 },
   }));
   mocks.suggestProducts.mockResolvedValue([
