@@ -176,3 +176,23 @@ flowchart LR
   digest[admin-digest.json] --> api_digest[POST /internal/digest]
   api_digest --> wa_direct[WhatsApp Cloud API - founder]
 ```
+
+## Live prod workflow not in `infra/n8n/`: "payment reconciliation crons"
+
+Prod runs n8n workflow `C1MpTNjrfLACMG3f` ("Vergeo5 — payment reconciliation crons"), which
+was created in n8n directly. It is not the inactive `reconciliation.json` template. It runs
+the webhook drain (1m), reconciliation poll (30m), payment sweeper (10m) and daily report
+(02:00 Lusaka = 00:00 UTC). Failures go to the "Ops alert router (production)" workflow
+(`ma444zE8RFJCtcvl`), which emails the operators through Resend.
+
+Changed 2026-12-05 (before: version `ff90171d-3a29-4bec-918d-99f2ccd7941f`, after:
+`7affb4f3-93d1-406a-b3ca-c332abd8b2bb`):
+
+1. "Webhook drain tick" retries 3 times, 5 s apart, so a short API restart during a deploy
+   no longer pages.
+2. New Code node "Fail If Needs Attention" after "Daily reconciliation report": when the
+   response has `needs_attention: true` it throws with only the `attention_reasons` keys, so
+   real mismatches reach the email router. Policy-only caveats never set the flag. Older API
+   builds without the field pass through unchanged.
+
+Restore the earlier version with n8n version history if needed.
