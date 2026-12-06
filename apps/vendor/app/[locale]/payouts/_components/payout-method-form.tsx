@@ -187,7 +187,9 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
           <Input
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={8}
+            minLength={6}
+            pattern="[0-9]{6,8}"
             placeholder={t("payouts.method.otpPlaceholder")}
             value={otp}
             onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}

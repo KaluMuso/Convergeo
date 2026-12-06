@@ -84,7 +84,8 @@ ReauthChannel = Literal["email", "sms"]
 
 class DeleteAccountRequest(BaseModel):
     confirmation_phrase: str = Field(min_length=1)
-    otp: str = Field(min_length=6, max_length=6)
+    # Supabase email OTPs are 6-8 digits (prod uses 8); never pin the length to 6.
+    otp: str = Field(min_length=6, max_length=8)
     channel: ReauthChannel = "email"
 
     @field_validator("otp")

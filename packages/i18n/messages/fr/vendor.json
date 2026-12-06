@@ -1558,9 +1558,9 @@
         "airtel": "Airtel",
         "zamtel": "Zamtel"
       },
-      "otpLabel": "Code reçu",
-      "otpPlaceholder": "6 chiffres",
-      "otpHelp": "Nous avons envoyé un code à votre téléphone enregistré. Saisissez-le pour confirmer.",
+      "otpLabel": "Le code reçu par e-mail",
+      "otpPlaceholder": "6 à 8 chiffres",
+      "otpHelp": "Nous vous avons envoyé un code par e-mail (6 à 8 chiffres). Saisissez-le pour confirmer.",
       "submit": "Enregistrer le numéro",
       "saving": "Enregistrement…",
       "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent."
