@@ -93,6 +93,7 @@ export function PdpInteractiveGallery({
   const [zoomReady, setZoomReady] = useState(false);
   const [zoomLayout, setZoomLayout] = useState<ZoomLayout | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
+  const lightboxOpenerRef = useRef<HTMLButtonElement>(null);
   const coarse = useMemo(() => isCoarsePointer(), []);
 
   useEffect(() => {
@@ -250,6 +251,7 @@ export function PdpInteractiveGallery({
           onPointerLeave={onPointerLeave}
         >
           <button
+            ref={lightboxOpenerRef}
             type="button"
             className="relative block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={t("pdp.gallery.openLightbox")}
@@ -343,6 +345,7 @@ export function PdpInteractiveGallery({
           labels={lightboxLabels}
           productTitle={productTitle}
           variantSummary={variantSummary}
+          returnFocusRef={lightboxOpenerRef}
           onClose={closeLightbox}
         />
       ) : null}

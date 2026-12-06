@@ -45,6 +45,8 @@ export type LightboxProps = {
   onClose: (lastIndex: number) => void;
   productTitle?: string;
   variantSummary?: string;
+  /** Element to restore focus to when the viewer closes (e.g. the gallery hero control). */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 };
 
 export function clampZoom(value: number): number {
@@ -97,6 +99,7 @@ export function Lightbox({
   onClose,
   productTitle,
   variantSummary,
+  returnFocusRef,
 }: LightboxProps) {
   const total = images.length;
   const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), total - 1));
@@ -107,6 +110,7 @@ export function Lightbox({
   const stageRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<Element | null>(null);
+  const swipeLock = useRef<"none" | "horizontal" | "vertical">("none");
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{
     startDistance: number;
@@ -147,18 +151,23 @@ export function Lightbox({
 
   // Focus management + body scroll lock.
   useEffect(() => {
-    openerRef.current = document.activeElement;
+    const explicitOpener = returnFocusRef?.current;
+    openerRef.current =
+      explicitOpener ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const dialog = dialogRef.current;
+    dialog?.focus({ preventScroll: true });
     closeRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previousOverflow;
-      const opener = openerRef.current;
+      const opener = returnFocusRef?.current ?? openerRef.current;
       if (opener instanceof HTMLElement) {
-        opener.focus();
+        opener.focus({ preventScroll: true });
       }
     };
-  }, []);
+  }, [returnFocusRef]);
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -248,6 +257,7 @@ export function Lightbox({
       };
       if (points.length === 1 && gesture.current) {
         gesture.current.moved = false;
+        swipeLock.current = "none";
       }
     },
     [pan, zoom],
@@ -276,6 +286,9 @@ export function Lightbox({
       const dy = event.clientY - start.startY;
       if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
         start.moved = true;
+        if (swipeLock.current === "none") {
+          swipeLock.current = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : "vertical";
+        }
       }
       if (zoom > MIN_ZOOM) {
         setPan(clampPan({ x: start.startPan.x + dx, y: start.startPan.y + dy }, zoom, stageBox()));
@@ -293,6 +306,7 @@ export function Lightbox({
       }
       gesture.current = null;
       const dx = event.clientX - start.startX;
+      const dy = event.clientY - start.startY;
       if (!start.moved) {
         if (event.pointerType === "touch" || event.pointerType === "pen") {
           // Touch: a single tap does nothing (so it cannot fight swipe/pinch);
@@ -315,9 +329,15 @@ export function Lightbox({
         applyZoom(zoom > MIN_ZOOM ? MIN_ZOOM : STEP_ZOOM);
         return;
       }
-      if (zoom === MIN_ZOOM && Math.abs(dx) > 50) {
+      if (
+        zoom === MIN_ZOOM &&
+        swipeLock.current !== "vertical" &&
+        Math.abs(dx) > 50 &&
+        Math.abs(dx) > Math.abs(dy)
+      ) {
         go(dx < 0 ? 1 : -1);
       }
+      swipeLock.current = "none";
     },
     [applyZoom, go, zoom],
   );
@@ -335,13 +355,14 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={labels.dialog}
+      tabIndex={-1}
       data-testid="pdp-lightbox"
       onKeyDown={onKeyDown}
       className="v-glass-scrim fixed inset-0 z-50 text-text"
     >
       <div
         data-testid="pdp-lightbox-panel"
-        className={`${glassClass("overlay")} absolute inset-2 flex flex-col overflow-hidden rounded-2xl sm:inset-4`}
+        className={`${glassClass("overlay")} absolute inset-0 flex flex-col overflow-hidden rounded-none sm:inset-4 sm:rounded-2xl`}
       >
         <div className={`${glassClass("bar")} flex items-center justify-between gap-2 px-3 py-2`}>
           <div className="flex min-w-0 flex-col">
@@ -388,7 +409,7 @@ export function Lightbox({
               aria-label={labels.close}
               data-testid="pdp-lightbox-close"
               onClick={close}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded text-xl"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface text-xl text-text shadow-sm"
             >
               <span aria-hidden="true">×</span>
             </button>
@@ -429,14 +450,14 @@ export function Lightbox({
               />
             </MotionWrap>
             {total > 1 ? (
-              <div className="absolute inset-y-0 flex w-full items-center justify-between px-1">
+              <div className="pointer-events-none absolute inset-y-0 flex w-full items-center justify-between px-1">
                 <button
                   type="button"
                   aria-label={labels.previous}
                   data-testid="pdp-lightbox-prev"
                   onClick={() => go(-1)}
                   disabled={index === 0}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl disabled:opacity-40 ${glassClass("card")}`}
+                  className={`pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl disabled:opacity-40 ${glassClass("card")}`}
                 >
                   <span aria-hidden="true">‹</span>
                 </button>
@@ -446,7 +467,7 @@ export function Lightbox({
                   data-testid="pdp-lightbox-next"
                   onClick={() => go(1)}
                   disabled={index === total - 1}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl disabled:opacity-40 ${glassClass("card")}`}
+                  className={`pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-2xl disabled:opacity-40 ${glassClass("card")}`}
                 >
                   <span aria-hidden="true">›</span>
                 </button>
