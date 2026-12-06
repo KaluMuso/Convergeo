@@ -30,8 +30,7 @@ import {
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
-import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
-import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
+import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 
 import { OrderCard } from "./order-card";
@@ -61,7 +60,6 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [offline, setOffline] = useState(false);
   const [kycApp, setKycApp] = useState<KycApplication | null>(null);
   const [payoutMissing, setPayoutMissing] = useState<boolean | null>(null);
-  const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
   const cutoff = useDispatchCutoff();
 
@@ -135,7 +133,6 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   useEffect(() => {
     if (!session) {
       setPayoutMissing(null);
-      setPayoutBalances(null);
       return;
     }
     let cancelled = false;
@@ -145,14 +142,12 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         if (cancelled) {
           return;
         }
-        setPayoutBalances(balances);
         const msisdn = balances.payout_msisdn?.trim() ?? "";
         setPayoutMissing(msisdn.length === 0);
       })
       .catch(() => {
         if (!cancelled) {
           setPayoutMissing(null);
-          setPayoutBalances(null);
         }
       });
     return () => {
@@ -209,9 +204,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   }
 
   const needsCount = dashboard?.queue_counts.needs_action ?? 0;
-  const customersPaidTodayNgwee = dashboard?.takings_ngwee ?? 0;
-  const itemValueNgwee = analyticsSummary?.gmv_ngwee;
-  const earnedNgwee = payoutBalances !== null ? vendorTotalEarnedNgwee(payoutBalances) : null;
+  const takings = dashboard?.takings_ngwee ?? 0;
 
   const kycApproved = kycApp
     ? isAuditableApproved({
@@ -308,15 +301,15 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       <VendorGrid cols="stats">
         <StatCard
           label={t("home.takings.label")}
-          value={formatK(customersPaidTodayNgwee)}
+          value={formatK(takings)}
           icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
           iconHue="teal"
           delta={
-            customersPaidTodayNgwee > 0
+            takings > 0
               ? { text: t("home.stats.live"), trend: "up" }
               : { text: t("home.stats.quiet"), trend: "neutral" }
           }
-          data-testid="vendor-home-stat-customers-paid"
+          data-testid="vendor-home-stat-takings"
         />
         <StatCard
           label={t("home.needsAction.heading")}
@@ -329,26 +322,37 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
               : { text: t("home.stats.caughtUp"), trend: "up" }
           }
         />
-        <StatCard
-          label={analyticsSummary ? t("home.analytics.views") : t("home.analytics.orders")}
-          value={analyticsSummary ? analyticsSummary.total_views.toLocaleString() : "—"}
-          icon={<LcLayoutGrid className="size-5" duotone aria-hidden />}
-          iconHue={analyticsSummary ? "blue" : "slate"}
-        />
-        <StatCard
-          label={t("home.analytics.gmv")}
-          value={itemValueNgwee !== undefined ? formatK(itemValueNgwee) : "—"}
-          icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
-          iconHue={itemValueNgwee !== undefined ? "green" : "slate"}
-          data-testid="vendor-home-stat-item-value"
-        />
-        <StatCard
-          label={t("home.analytics.earn")}
-          value={earnedNgwee !== null ? formatK(earnedNgwee) : "—"}
-          icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
-          iconHue={earnedNgwee !== null ? "purple" : "slate"}
-          data-testid="vendor-home-stat-you-earn"
-        />
+        {analyticsSummary ? (
+          <>
+            <StatCard
+              label={t("home.analytics.views")}
+              value={analyticsSummary.total_views.toLocaleString()}
+              icon={<LcLayoutGrid className="size-5" duotone aria-hidden />}
+              iconHue="blue"
+            />
+            <StatCard
+              label={t("home.analytics.gmv")}
+              value={formatK(analyticsSummary.gmv_ngwee)}
+              icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
+              iconHue="green"
+            />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label={t("home.analytics.orders")}
+              value="—"
+              icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
+              iconHue="slate"
+            />
+            <StatCard
+              label={t("home.analytics.gmv")}
+              value="—"
+              icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
+              iconHue="slate"
+            />
+          </>
+        )}
       </VendorGrid>
 
       {offline ? (
