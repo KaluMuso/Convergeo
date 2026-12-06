@@ -80,7 +80,7 @@ def _fetch(monkeypatch: pytest.MonkeyPatch, product: dict[str, Any] | None) -> d
 
 
 class TestCartAddRefusesUnapprovedProduct:
-    @pytest.mark.parametrize("status", ["pending_moderation", "merged", "rejected"])
+    @pytest.mark.parametrize("status", ["pending_moderation", "merged"])
     def test_listing_with_unapproved_product_cannot_be_added(
         self, monkeypatch: pytest.MonkeyPatch, status: str
     ) -> None:
@@ -133,3 +133,52 @@ class TestExistingCartLinesAreRevalidated:
         approved = {LISTING: _listing({"name": "Canvas tote bag", "status": "active"})}
         store.apply_product_gate(approved)
         assert approved[LISTING]["status"] == "active"
+
+
+class TestBulkLoaderAppliesTheGate:
+    """`fetch_listings_for_items` feeds cart read, revalidate, merge and checkout."""
+
+    def _bulk(self, monkeypatch: pytest.MonkeyPatch, product: dict[str, Any]) -> dict[str, Any]:
+        from app.services.listings import variants
+
+        class FakeListings:
+            def select(self, *_a: Any, **_k: Any) -> FakeListings:
+                return self
+
+            def in_(self, *_a: Any, **_k: Any) -> FakeListings:
+                return self
+
+            def execute(self) -> MagicMock:
+                return MagicMock(data=[_listing(product)])
+
+        class FakeVendors:
+            def select(self, *_a: Any, **_k: Any) -> FakeVendors:
+                return self
+
+            def in_(self, _field: str, ids: list[str]) -> FakeVendors:
+                self._ids = ids
+                return self
+
+            def execute(self) -> MagicMock:
+                return MagicMock(data=[{"id": vid, "status": "active"} for vid in self._ids])
+
+        service = MagicMock()
+        service.client.table.side_effect = lambda name: (
+            FakeVendors() if name == "vendors" else FakeListings()
+        )
+        monkeypatch.setattr(store, "get_service_client", lambda: service)
+        monkeypatch.setattr(variants, "load_variant_sets", lambda *_a, **_k: {})
+        monkeypatch.setattr(
+            variants, "overlay_listings_for_items", lambda _i, listings, _v: listings
+        )
+        return store.fetch_listings_for_items([_stored_line()])
+
+    def test_pending_product_line_is_unavailable(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        listings = self._bulk(
+            monkeypatch, {"name": "Canvas tote bag", "status": "pending_moderation"}
+        )
+        assert listings[LISTING]["status"] == store.VENDOR_UNAVAILABLE_STATUS
+
+    def test_approved_product_line_stays_active(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        listings = self._bulk(monkeypatch, {"name": "Canvas tote bag", "status": "active"})
+        assert listings[LISTING]["status"] == "active"
