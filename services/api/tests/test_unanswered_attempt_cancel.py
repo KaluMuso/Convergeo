@@ -104,7 +104,7 @@ async def _run(
     service: _Service, query: Any, *, min_age: int = BUYER_MIN_AGE_SECONDS, role: ActorRole
 ) -> UnansweredOutcome:
     return await cancel_unanswered_attempt(
-        service,  # type: ignore[arg-type]
+        service,
         checkout_group_id=GROUP,
         actor_role=role,
         actor_id=CUSTOMER,
