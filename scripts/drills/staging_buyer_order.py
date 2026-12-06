@@ -14,8 +14,12 @@ vendor side can be walked in the vendor UI. Same hard guards as `coupon_pay_leg.
            user id) by the DRILL buyer. The release tick is global, so on staging it also
            releases any other eligible orders; that is accepted on staging.
 
+  pin:     prints the pickup PIN from the DRILL buyer's own order detail (stdout only; a
+           staging drill PIN, never write it to files or PRs). Same ownership refusal.
+
 Usage (staging host, env from /root/vergeo5-api-staging.env):
   uv run python scripts/drills/staging_buyer_order.py place  --listing-id <uuid>
+  uv run python scripts/drills/staging_buyer_order.py pin    --order-id <uuid>
   uv run python scripts/drills/staging_buyer_order.py finish --order-id <uuid>
 """
 
@@ -231,6 +235,25 @@ def place(env: dict[str, str], listing_id: str) -> dict[str, Any]:
     raise RuntimeError(f"payment did not succeed (last status: {status})")
 
 
+def pin(env: dict[str, str], order_id: str) -> dict[str, Any]:
+    """Read the pickup PIN from the DRILL buyer's own order detail (stdout only, never stored)."""
+    import httpx
+    import lenco_sandbox_money_drill as drill
+
+    if not _UUID_RE.match(order_id):
+        raise ValueError("order id is not a uuid")
+    db = drill.PgConn(env["SUPABASE_DB_URL"])
+    buyer_id, buyer = _buyer_session(env)
+    owner = db.scalar(f"SELECT customer_id::text FROM public.orders WHERE id = '{order_id}'::uuid;")
+    require_drill_buyer_order(owner, buyer_id)
+    with httpx.Client(base_url=env["DRILL_API_BASE_URL"].rstrip("/"), timeout=60.0) as api:
+        detail = leg._call(api, "GET", f"/account/orders/{order_id}", buyer)
+    value = str((detail.get("pickup") or {}).get("pin") or "")
+    if not value:
+        raise RuntimeError("no pickup PIN yet; the vendor must mark the order ready first")
+    return {"order_id": order_id, "pickup_pin": value}
+
+
 def finish(env: dict[str, str], order_id: str) -> dict[str, Any]:
     import httpx
     import lenco_sandbox_money_drill as drill
@@ -259,10 +282,16 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("place").add_argument("--listing-id", required=True)
     sub.add_parser("finish").add_argument("--order-id", required=True)
+    sub.add_parser("pin").add_argument("--order-id", required=True)
     args = p.parse_args(argv)
     try:
         env = _guarded_env()
-        out = place(env, args.listing_id) if args.cmd == "place" else finish(env, args.order_id)
+        if args.cmd == "place":
+            out = place(env, args.listing_id)
+        elif args.cmd == "pin":
+            out = pin(env, args.order_id)
+        else:
+            out = finish(env, args.order_id)
     except leg.GuardError as exc:
         print(f"BLOCKED: {exc}")
         return 2
