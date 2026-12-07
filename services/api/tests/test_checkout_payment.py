@@ -140,12 +140,12 @@ class TestPaymentMethodValidationUnit:
         rail, payer = _validate_payment_method(
             method="momo",
             rail="mtn",
-            payer_number="+260971234567",
+            payer_number="+260961234567",
             total_ngwee=10_000,
             cod_cap_ngwee=COD_CAP,
         )
         assert rail == "mtn"
-        assert payer == "+260971234567"
+        assert payer == "+260961234567"
 
     def test_airtel_rail_accepted(self) -> None:
         rail, payer = _validate_payment_method(
@@ -157,6 +157,44 @@ class TestPaymentMethodValidationUnit:
         )
         assert rail == "airtel"
         assert payer == "+260971234567"
+
+    @pytest.mark.parametrize(
+        ("rail", "number", "detected"),
+        [
+            ("mtn", "+260971715270", "airtel"),  # order 13645793: Airtel number, MTN chosen
+            ("mtn", "+260771234567", "airtel"),
+            ("airtel", "+260961234567", "mtn"),
+            ("airtel", "+260761234567", "mtn"),
+            ("mtn", "+260951234567", "zamtel"),
+            ("airtel", "+260951234567", "zamtel"),
+        ],
+    )
+    def test_rail_must_match_number_prefix(self, rail: str, number: str, detected: str) -> None:
+        with pytest.raises(AppError) as exc_info:
+            _validate_payment_method(
+                method="momo",
+                rail=rail,
+                payer_number=number,
+                total_ngwee=10_000,
+                cod_cap_ngwee=COD_CAP,
+            )
+        assert exc_info.value.code == "checkout.rail_number_mismatch"
+        assert exc_info.value.http_status == 422
+        assert exc_info.value.details["detected_rail"] == detected
+
+    @pytest.mark.parametrize(
+        ("rail", "number"),
+        [("mtn", "961234567"), ("mtn", "260761234567"), ("airtel", "+260771234567")],
+    )
+    def test_matching_prefix_accepted_in_any_entry_style(self, rail: str, number: str) -> None:
+        accepted_rail, _ = _validate_payment_method(
+            method="momo",
+            rail=rail,
+            payer_number=number,
+            total_ngwee=10_000,
+            cod_cap_ngwee=COD_CAP,
+        )
+        assert accepted_rail == rail
 
 
 class TestCodNeedsVerifiedPhone:
@@ -173,7 +211,7 @@ class TestCodNeedsVerifiedPhone:
         )
         body = {"session_id": session_id, "method": method}
         if method == "momo":
-            body.update({"rail": "mtn", "payer_number": "+260971234567"})
+            body.update({"rail": "mtn", "payer_number": "+260961234567"})
         return client.post(
             "/checkout/steps/payment",
             headers={"Authorization": f"Bearer {VALID_TOKEN}"},
@@ -314,14 +352,41 @@ class TestPaymentMethodEndpoint:
                 "session_id": session_id,
                 "method": "momo",
                 "rail": "mtn",
-                "payer_number": "+260971234567",
+                "payer_number": "+260961234567",
             },
         )
 
         assert response.status_code == 200, response.text
         payload = response.json()
         assert payload["rail"] == "mtn"
-        assert payload["payer_number"] == "+260971234567"
+        assert payload["payer_number"] == "+260961234567"
+
+    def test_momo_airtel_number_with_mtn_rail_rejected(self) -> None:
+        """Order 13645793: an Airtel number paid via MTN sat unanswered and held stock."""
+        session_id = str(uuid.uuid4())
+        client = _client_with_service(
+            _mock_service(
+                session_id=session_id,
+                subtotal=25_000,
+                delivery_fee=0,
+                total=25_000,
+            )
+        )
+        response = client.post(
+            "/checkout/steps/payment",
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            json={
+                "session_id": session_id,
+                "method": "momo",
+                "rail": "mtn",
+                "payer_number": "+260971715270",
+            },
+        )
+
+        assert response.status_code == 422, response.text
+        error = response.json()["error"]
+        assert error["code"] == "checkout.rail_number_mismatch"
+        assert error["details"]["detected_rail"] == "airtel"
 
     def test_invalid_payer_number_rejected(self) -> None:
         session_id = str(uuid.uuid4())
