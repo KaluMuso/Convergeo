@@ -186,7 +186,7 @@ FORWARD = [
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207160000_whatsapp_opt_in_timestamp.sql",
+    "20261207170000_whatsapp_opt_in_timestamp.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

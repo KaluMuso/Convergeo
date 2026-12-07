@@ -640,7 +640,7 @@
     "20261205110000_admin_category_ai_assist.sql": "e8879d3a51a1a052382c2156bbc0431140f7fb033dd921df1ce4a2f8e14bdbbe",
     "20261205120000_taxonomy_slug_presentations.sql": "63856111e56ccf9b9a4d4248dbe60b82ac0c35137b30b4bca965e7f248570a61",
     "20261206040000_revoke_client_writes_audit_and_roles.sql": "5037694455b94892b8ba783727f52ae43b95c311509e710e0a74a8e6e7528b35",
-    "20261207160000_whatsapp_opt_in_timestamp.sql": "460926717e9fed029a4d3052e29d93f2a7fa08e7c5f7c5e57389f09c831745e5"
+    "20261207170000_whatsapp_opt_in_timestamp.sql": "460926717e9fed029a4d3052e29d93f2a7fa08e7c5f7c5e57389f09c831745e5"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

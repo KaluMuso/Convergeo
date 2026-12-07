@@ -163,7 +163,7 @@ POST_REPAIR_ORDER = [
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207160000",
+    "20261207170000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

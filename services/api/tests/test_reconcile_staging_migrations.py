@@ -202,7 +202,7 @@ PENDING_REPAIR_VERSIONS = {
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207160000",
+    "20261207170000",
 }
 
 

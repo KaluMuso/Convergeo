@@ -215,7 +215,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207160000",
+    "20261207170000",
 ]
 
 
@@ -334,7 +334,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     admin_category_ai = ["20261205110000"]
     taxonomy_slug_presentations = ["20261205120000"]
     revoke_client_audit_writes = ["20261206040000"]
-    whatsapp_opt_in_timestamp = ["20261207160000"]
+    whatsapp_opt_in_timestamp = ["20261207170000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
