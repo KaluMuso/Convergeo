@@ -1174,6 +1174,35 @@ class TestOnboardingNudges:
         key = fake_client.tables["notification_outbox"].rows[0]["dedupe_key"]
         assert key == f"vendor_onboarding_nudge:{VENDOR_ID}-kyc:whatsapp"
 
+    def test_batch_cap_counts_stuck_vendors_not_all_candidates(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        """120 finished vendors older than one stuck vendor must not hide the stuck one."""
+        self._vendor(fake_client, status="draft")
+        fake_client.tables["vendors"].rows[0]["created_at"] = _stale_iso(30)
+        done = fake_client.tables["vendors"].rows[0]
+        for i in range(120):
+            fake_client.tables["vendors"].rows.append(
+                {
+                    **done,
+                    "id": f"00000000-0000-4000-8000-{i:012d}",
+                    "status": "active",
+                    "payout_msisdn": "+260971234567",
+                    "created_at": _stale_iso(48 + 1),
+                }
+            )
+            fake_client.tables["vendor_listings"].rows.append(
+                {
+                    "id": f"l{i}",
+                    "vendor_id": f"00000000-0000-4000-8000-{i:012d}",
+                    "status": "active",
+                }
+            )
+        body = n8n_client.get(
+            "/internal/n8n/onboarding-nudges", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert [i["vendor_id"] for i in body["items"]] == [VENDOR_ID]
+
     def test_active_vendor_steps_payout_then_listing(
         self, n8n_client: TestClient, fake_client: FakeSupabaseClient
     ) -> None:

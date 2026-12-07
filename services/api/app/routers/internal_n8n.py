@@ -47,6 +47,7 @@ REVIEW_REQUEST_HOURS = 24
 REVIEW_REQUEST_MAX_AGE_DAYS = 7
 ONBOARDING_MIN_AGE_HOURS = 24
 ONBOARDING_MAX_AGE_DAYS = 30
+_ONBOARDING_CANDIDATE_LIMIT = 1000
 STALE_LISTING_DAYS_KEY = "stale_listing_days"
 DEFAULT_STALE_LISTING_DAYS = 30
 PAYOUT_FAILURE_LOOKBACK_HOURS = 24
@@ -515,28 +516,32 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
         .gte("created_at", oldest)
         .lt("created_at", newest)
         .order("created_at")
-        .limit(_BATCH_LIMIT)
+        .limit(_ONBOARDING_CANDIDATE_LIMIT)
         .execute()
     )
     if not vendor_rows:
         return []
     vendor_ids = sorted(str(row["id"]) for row in vendor_rows)
-    kyc_vendors = {
-        str(r["vendor_id"])
-        for r in _rows(
-            _table(client, "kyc_records").select("vendor_id").in_("vendor_id", vendor_ids).execute()
-        )
-    }
-    listing_vendors = {
-        str(r["vendor_id"])
-        for r in _rows(
-            _table(client, "vendor_listings")
-            .select("vendor_id")
-            .in_("vendor_id", vendor_ids)
-            .eq("status", "active")
-            .execute()
-        )
-    }
+    kyc_vendors: set[str] = set()
+    listing_vendors: set[str] = set()
+    for start in range(0, len(vendor_ids), 100):
+        chunk = vendor_ids[start : start + 100]
+        kyc_vendors |= {
+            str(r["vendor_id"])
+            for r in _rows(
+                _table(client, "kyc_records").select("vendor_id").in_("vendor_id", chunk).execute()
+            )
+        }
+        listing_vendors |= {
+            str(r["vendor_id"])
+            for r in _rows(
+                _table(client, "vendor_listings")
+                .select("vendor_id")
+                .in_("vendor_id", chunk)
+                .eq("status", "active")
+                .execute()
+            )
+        }
     profiles = _load_profiles(
         client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
     )
@@ -547,6 +552,8 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
     }
     items: list[dict[str, Any]] = []
     for vendor in vendor_rows:
+        if len(items) >= _BATCH_LIMIT:
+            break  # cap applies to vendors that are actually stuck, not to all candidates
         vendor_id = str(vendor["id"])
         status = str(vendor.get("status", ""))
         step: str | None = None

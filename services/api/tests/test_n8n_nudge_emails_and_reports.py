@@ -81,6 +81,7 @@ def test_payout_prep_reports_states_and_never_full_number(monkeypatch: pytest.Mo
     ids = ["v-ready", "v-hold", "v-nonum"]
     monkeypatch.setattr(reports, "list_vendors_with_released_balance", lambda *_a, **_k: ids)
     monkeypatch.setattr(reports, "payouts_enabled", lambda: False)
+    monkeypatch.setattr(reports, "check_velocity_deferred", lambda *_a, **_k: False)
     balance = {"v-ready": 1726, "v-hold": 5000, "v-nonum": 900}
     monkeypatch.setattr(
         reports,
@@ -108,6 +109,23 @@ def test_payout_prep_reports_states_and_never_full_number(monkeypatch: pytest.Mo
     assert out["payouts_enabled"] is False
     assert "0761005555" not in str(out) and "260761005555" not in str(out)
     assert {r["payout_number_last4"] for r in out["vendors"]} >= {"5555", "9005"}
+
+
+def test_payout_prep_velocity_capped_vendor_is_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reports, "list_vendors_with_released_balance", lambda *_a, **_k: ["v1"])
+    monkeypatch.setattr(reports, "payouts_enabled", lambda: False)
+    monkeypatch.setattr(
+        reports,
+        "compute_eligibility",
+        lambda _c, _v: SimpleNamespace(available_ngwee=5000, reserved_ngwee=0),
+    )
+    monkeypatch.setattr(reports, "check_velocity_deferred", lambda *_a, **_k: True)
+    client = _Client(
+        {"vendors": [{"id": "v1", "display_name": "Capped", "payout_msisdn": "+260761005555"}]}
+    )
+    out = reports.build_payout_prep(client)
+    assert out["vendors"][0]["state"] == "velocity_deferred"
+    assert out["ready_count"] == 0 and out["ready_total_ngwee"] == 0
 
 
 def test_ops_digest_has_counts_only(monkeypatch: pytest.MonkeyPatch) -> None:

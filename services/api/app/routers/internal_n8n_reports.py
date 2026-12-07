@@ -17,7 +17,7 @@ from app.routers.internal_n8n import (
     require_internal_n8n_token,
 )
 from app.services.payouts.batching import list_vendors_with_released_balance
-from app.services.payouts.eligibility import compute_eligibility
+from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from fastapi import APIRouter, Depends
 
@@ -82,6 +82,10 @@ def build_payout_prep(client: Any) -> dict[str, Any]:
             state = "number_hold_active"
         elif snapshot.available_ngwee <= 0:
             state = "nothing_available"
+        elif check_velocity_deferred(
+            client, vendor_id=vendor_id, amount_ngwee=snapshot.available_ngwee
+        ):
+            state = "velocity_deferred"
         else:
             state = "ready"
             total_ready += snapshot.available_ngwee
