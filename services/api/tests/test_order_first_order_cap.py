@@ -232,7 +232,7 @@ def _post_momo(
             "session_id": session_id,
             "idempotency_key": f"idem-{uuid.uuid4()}",
             "method": "momo",
-            "rail": "mtn",
+            "rail": "airtel",
             "payer_number": PAYER,
             "groups": [
                 {
