@@ -546,7 +546,15 @@ class NotificationDispatcher:
         if (
             channel == "whatsapp"
             and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
-            and (not whatsapp_configured() or not str(payload_dict.get("phone_e164") or "").strip())
+            and (
+                not whatsapp_configured()
+                # Rows that carry an explicit blank phone (n8n nudges for phoneless vendors)
+                # can never go out on WhatsApp; rows without the key resolve it from the profile.
+                or (
+                    "phone_e164" in payload_dict
+                    and not str(payload_dict["phone_e164"] or "").strip()
+                )
+            )
         ):
             if not channel_enabled("email", notif_prefs):
                 self.mark_suppressed(
