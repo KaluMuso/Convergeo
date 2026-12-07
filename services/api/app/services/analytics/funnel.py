@@ -38,6 +38,8 @@ FUNNEL_STAGES: tuple[FunnelStage, ...] = (
 _ABANDONED_CHECKOUT_FLAG = "abandoned_cart"
 _ABANDONED_OUTBOX_EVENT = "abandoned_checkout"
 _ABANDONED_OUTBOX_TEMPLATE = "abandoned_cart_recovery"
+_ABANDONED_DELAY_KEY = "abandoned_checkout_delay_hours"
+DEFAULT_ABANDONED_DELAY_HOURS = 24
 _OUTBOX_CHANNEL = "whatsapp"
 
 _UUID_RE = re.compile(
@@ -330,12 +332,68 @@ def _maybe_enqueue_abandoned_checkout(
     )
 
 
+def _abandoned_delay_hours() -> int:
+    """Hours to wait after abandonment before emailing (platform_config, default 24)."""
+    result = run_sql_script(
+        f"""
+SELECT (value #>> '{{}}')
+FROM public.platform_config
+WHERE key = {_sql_literal(_ABANDONED_DELAY_KEY)}
+LIMIT 1;
+"""
+    )
+    if result.ok and result.rows and result.rows[0].strip().isdigit():
+        return min(int(result.rows[0].strip()), 168)
+    return DEFAULT_ABANDONED_DELAY_HOURS
+
+
+def enqueue_due_abandoned_notifications() -> int:
+    """Enqueue recovery emails for checkouts abandoned ``delay`` to ``delay + 24`` hours ago.
+
+    Analytics recording (``sweep_abandoned``) stays immediate; only the customer
+    notification waits. The window's upper bound stops a newly enabled flag from
+    mailing old history. Outbox dedupe makes repeated passes harmless.
+    """
+    if not _is_feature_flag_enabled(_ABANDONED_CHECKOUT_FLAG):
+        return 0
+    delay = _abandoned_delay_hours()
+    result = run_sql_script(
+        f"""
+SELECT fe.checkout_group_id::text, fe.snapshot::text
+FROM public.funnel_events fe
+WHERE fe.stage = 'abandoned'
+  AND fe.checkout_group_id IS NOT NULL
+  AND fe.customer_id IS NOT NULL
+  AND fe.created_at <= timezone('utc', now()) - make_interval(hours => {int(delay)})
+  AND fe.created_at > timezone('utc', now()) - make_interval(hours => {int(delay) + 24})
+  AND NOT EXISTS (
+    SELECT 1 FROM public.orders o WHERE o.checkout_group_id = fe.checkout_group_id
+  )
+ORDER BY fe.created_at
+LIMIT 200;
+"""
+    )
+    if not result.ok:
+        raise RuntimeError(f"fetch due abandoned notifications failed: {result.error}")
+    enqueued = 0
+    for row in result.rows:
+        group_id, _, snapshot_text = row.partition("|")
+        try:
+            snapshot = json.loads(snapshot_text)
+        except ValueError:
+            continue
+        if not isinstance(snapshot, dict):
+            continue
+        if _maybe_enqueue_abandoned_checkout(checkout_group_id=group_id, snapshot=snapshot):
+            enqueued += 1
+    return enqueued
+
+
 def sweep_abandoned(now: datetime | None = None) -> AbandonSweepResult:
     """Detect checkout abandonment on reservation expiry; optionally enqueue recovery outbox."""
     _ = now  # reserved for deterministic tests; queries use DB clock
     candidates = _fetch_abandon_candidates()
     abandoned = 0
-    notifications_enqueued = 0
 
     for checkout_group_id in candidates:
         snapshot = _build_cart_snapshot(checkout_group_id)
@@ -350,11 +408,9 @@ def sweep_abandoned(now: datetime | None = None) -> AbandonSweepResult:
         if recorded is None:
             continue
         abandoned += 1
-        if _maybe_enqueue_abandoned_checkout(
-            checkout_group_id=checkout_group_id,
-            snapshot=snapshot,
-        ):
-            notifications_enqueued += 1
+
+    # Notifications wait for the configured delay (default 24h); see the function above.
+    notifications_enqueued = enqueue_due_abandoned_notifications()
 
     return AbandonSweepResult(
         scanned=len(candidates),

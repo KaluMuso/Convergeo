@@ -140,3 +140,95 @@ def test_phoneless_marketing_row_is_routed_to_email_even_when_whatsapp_configure
 
     source = inspect.getsource(dispatcher)
     assert 'payload_dict.get("phone_e164")' in source
+
+
+class _Sql:
+    """Scripted run_sql_script: answers by substring, records every script."""
+
+    def __init__(self, delay: str | None, due_rows: list[str], flag: bool = True) -> None:
+        self.delay, self.due_rows, self.flag = delay, due_rows, flag
+        self.scripts: list[str] = []
+
+    def __call__(self, script: str) -> Any:
+        self.scripts.append(script)
+        if "public.feature_flags" in script:
+            return SimpleNamespace(ok=True, rows=["true" if self.flag else "false"], error=None)
+        if "public.platform_config" in script:
+            return SimpleNamespace(ok=True, rows=[self.delay] if self.delay else [], error=None)
+        if "FROM public.funnel_events fe" in script:
+            return SimpleNamespace(ok=True, rows=self.due_rows, error=None)
+        return SimpleNamespace(ok=True, rows=[], error=None)
+
+
+def _due_row() -> str:
+    group = "11111111-1111-1111-1111-111111111111"
+    return group + '|{"customer_id":"22222222-2222-2222-2222-222222222222","lines":[]}'
+
+
+def test_abandoned_email_default_delay_is_24h_with_24h_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.analytics import funnel
+
+    sql = _Sql(delay=None, due_rows=[_due_row()])
+    sent: list[str] = []
+    monkeypatch.setattr(funnel, "run_sql_script", sql)
+
+    def fake_enqueue(*, checkout_group_id: str, snapshot: dict[str, Any]) -> bool:
+        sent.append(checkout_group_id)
+        return True
+
+    monkeypatch.setattr(funnel, "_maybe_enqueue_abandoned_checkout", fake_enqueue)
+    assert funnel.enqueue_due_abandoned_notifications() == 1
+    query = next(s for s in sql.scripts if "FROM public.funnel_events fe" in s)
+    assert "make_interval(hours => 24)" in query
+    assert "make_interval(hours => 48)" in query
+    assert sent == ["11111111-1111-1111-1111-111111111111"]
+
+
+def test_abandoned_email_delay_is_configurable_and_clamped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.analytics import funnel
+
+    for configured, expected in (("6", 6), ("0", 0), ("9999", 168)):
+        monkeypatch.setattr(funnel, "run_sql_script", _Sql(delay=configured, due_rows=[]))
+        assert funnel._abandoned_delay_hours() == expected
+
+
+def test_abandoned_email_off_when_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.analytics import funnel
+
+    sql = _Sql(delay=None, due_rows=[_due_row()], flag=False)
+    monkeypatch.setattr(funnel, "run_sql_script", sql)
+    assert funnel.enqueue_due_abandoned_notifications() == 0
+    assert not any("FROM public.funnel_events fe" in s for s in sql.scripts)
+
+
+def test_sweep_records_but_never_emails_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.analytics import funnel
+
+    monkeypatch.setattr(funnel, "_fetch_abandon_candidates", lambda: [])
+    monkeypatch.setattr(funnel, "enqueue_due_abandoned_notifications", lambda: 3)
+    assert funnel.sweep_abandoned().notifications_enqueued == 3
+
+
+def test_payout_prep_flags_truncation(monkeypatch: pytest.MonkeyPatch) -> None:
+    ids = [f"v{i}" for i in range(101)]
+    seen: dict[str, Any] = {}
+
+    def fake_list(_c: Any, **kwargs: Any) -> list[str]:
+        seen.update(kwargs)
+        return ids
+
+    monkeypatch.setattr(reports, "list_vendors_with_released_balance", fake_list)
+    monkeypatch.setattr(reports, "payouts_enabled", lambda: False)
+    monkeypatch.setattr(
+        reports,
+        "compute_eligibility",
+        lambda _c, _v: SimpleNamespace(available_ngwee=0, reserved_ngwee=0),
+    )
+    out = reports.build_payout_prep(_Client({"vendors": []}))
+    assert seen["limit"] == 101
+    assert out["truncated"] is True
+    assert len(out["vendors"]) == 100

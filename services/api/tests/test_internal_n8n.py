@@ -1243,7 +1243,8 @@ class TestStaleListings:
         again = n8n_client.post(
             "/internal/n8n/stale-listings/tick", headers={"X-Internal-Token": VALID_TOKEN}
         ).json()
-        assert (again["enqueued"], again["skipped"]) == (0, 1)
+        # Already alerted this week: not selected again, so nothing is enqueued.
+        assert (again["count"], again["enqueued"]) == (0, 0)
 
     def test_inactive_vendor_is_ignored(
         self, n8n_client: TestClient, fake_client: FakeSupabaseClient
@@ -1284,3 +1285,38 @@ class TestAbandonedCartWindow:
             "/internal/n8n/abandoned-carts", headers={"X-Internal-Token": VALID_TOKEN}
         ).json()
         assert [i["cart_id"] for i in body["items"]] == ["c-ok"]
+
+
+class TestStaleListingsBeyondOneBatch:
+    def test_batches_past_100_vendors_and_skips_already_alerted(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        fake_client.tables["profiles"].rows.clear()
+        fake_client.tables["vendors"].rows.clear()
+        for i in range(130):
+            owner = f"00000000-0000-0000-0000-{i:012d}"
+            vendor = f"10000000-0000-0000-0000-{i:012d}"
+            fake_client.tables["profiles"].rows.append({"id": owner, "locale": "en"})
+            fake_client.tables["vendors"].rows.append(
+                {"id": vendor, "owner_user_id": owner, "display_name": f"V{i}", "status": "active"}
+            )
+            fake_client.tables["vendor_listings"].rows.append(
+                {
+                    "id": f"20000000-0000-0000-0000-{i:012d}",
+                    "vendor_id": vendor,
+                    "status": "active",
+                    "updated_at": _stale_iso(24 * 60),
+                }
+            )
+        first = n8n_client.post(
+            "/internal/n8n/stale-listings/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert first["count"] == 100
+        # A second run in the same week moves on to the vendors not yet alerted.
+        second = n8n_client.post(
+            "/internal/n8n/stale-listings/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert second["count"] == 30 and second["enqueued"] == 30
+        ids = {i["vendor_id"] for i in first["items"]} | {i["vendor_id"] for i in second["items"]}
+        assert len(ids) == 130

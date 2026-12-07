@@ -48,7 +48,10 @@ def _last4(value: Any) -> str:
 def build_payout_prep(client: Any) -> dict[str, Any]:
     """Who could be paid today and what blocks them. Read-only; executes nothing."""
     now = datetime.now(UTC)
-    vendor_ids = list_vendors_with_released_balance(client, limit=_PAYOUT_PREP_LIMIT)
+    # Ask for one extra so a full page can be told apart from "exactly 100".
+    vendor_ids = list_vendors_with_released_balance(client, limit=_PAYOUT_PREP_LIMIT + 1)
+    truncated = len(vendor_ids) > _PAYOUT_PREP_LIMIT
+    vendor_ids = vendor_ids[:_PAYOUT_PREP_LIMIT]
     vendors_by_id: dict[str, dict[str, Any]] = {}
     if vendor_ids:
         vendors_by_id = {
@@ -97,6 +100,7 @@ def build_payout_prep(client: Any) -> dict[str, Any]:
         "generated_at": now.isoformat(),
         "payouts_enabled": payouts_enabled(),
         "vendors": rows,
+        "truncated": truncated,
         "ready_count": sum(1 for r in rows if r["state"] == "ready"),
         "ready_total_ngwee": total_ready,
         "pending_payouts": _count(client, "payouts", status="pending"),

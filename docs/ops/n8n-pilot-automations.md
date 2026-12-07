@@ -13,7 +13,7 @@ the API flag named in the table is on.
 | 3a | Low-stock alert | `low-stock-alert.json` (existing) | 09:00 daily | vendor email | none |
 | 3b | Stale-listing alert | `stale-listing-alert.json` | Mon 08:00 | vendor email | none |
 | 4 | Review request, 1 day after completion | `review-request.json` (existing) | every 4h | customer email | none; only orders completed 24h to 7 days ago |
-| 5 | Abandoned-checkout email | `funnel-abandon.json` (existing sweeper) | every 5 min | customer email | API flag `abandoned_cart` (off on prod); only checkouts expired in the last 48h, carts abandoned 24-48h ago |
+| 5 | Abandoned-checkout email | `funnel-abandon.json` (existing sweeper) | every 5 min | customer email | API flag `abandoned_cart` (off on prod); email goes out `abandoned_checkout_delay_hours` (platform_config, default 24, max 168) after abandonment, for 24h only |
 | 6 | Daily ops digest | `ops-digest-slack.json` | 07:30 daily | Slack #convergeo-reports | `OPS_REPORTS_SLACK_POST=true` |
 | 7 | Unanswered Mobile Money prompt expiry | `unanswered-prompt-cancel.json` | every 10 min | none (cancels orders) | see `n8n/unanswered-prompt-cancel-import-steps.md`; needs #1295 on prod |
 
@@ -72,3 +72,5 @@ to `cancelled` in `notification_outbox`.
 6. **Slack reports on dry run:** leave `OPS_REPORTS_SLACK_POST` set to `false` (not unset), so the gate node evaluates cleanly.
 7. Activation order: payout prep (dry run), ops digest, then vendor nudges after the GET previews. Customer-facing ones last.
 8. When WhatsApp goes live, phone-less users still go by email for these templates (guarded in the dispatcher).
+9. **Abandoned-checkout delay:** analytics still records abandonment immediately; the email waits `platform_config.abandoned_checkout_delay_hours` (default 24h) and only covers checkouts abandoned between `delay` and `delay + 24h` ago.
+10. **Report limits:** payout prep lists at most 100 vendors and says "LIST TRUNCATED" if there are more. Stale-listing alerts take 100 vendors per run, skip vendors already alerted this ISO week, and rotate the start point weekly.

@@ -604,8 +604,19 @@ def fetch_stale_listings(client: Any) -> list[dict[str, Any]]:
     profiles = _load_profiles(
         client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
     )
+    # Skip vendors already alerted this week, then rotate the start by ISO week so
+    # vendors beyond the first batch are reached on later runs.
+    week = _iso_week_label()
+    already = _existing_dedupe_keys(client, event_type="stale_listing_alert")
+    due = sorted(
+        (v for v in vendor_rows if f"stale_listing_alert:{v['id']}-{week}:whatsapp" not in already),
+        key=lambda v: str(v["id"]),
+    )
+    if len(due) > _BATCH_LIMIT:
+        start = (_iso_now().isocalendar().week * _BATCH_LIMIT) % len(due)
+        due = (due[start:] + due[:start])[:_BATCH_LIMIT]
     items: list[dict[str, Any]] = []
-    for vendor in vendor_rows[:_BATCH_LIMIT]:
+    for vendor in due:
         vendor_id = str(vendor["id"])
         owner_id = str(vendor.get("owner_user_id") or "")
         if not owner_id:
