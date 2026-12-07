@@ -506,8 +506,9 @@ async def cancel_unanswered_payment(
     """Buyer's "Cancel and try again" for a Mobile Money prompt that never came.
 
     Only after ~60s, only for the caller's own unpaid prepaid order, and only once
-    Lenco confirms nothing was collected. Cancels the attempt and the placed order
-    (stock and coupon are released); the buyer then checks out again.
+    Lenco confirms nothing was collected. Closes the attempt only: the order stays
+    "Awaiting payment" (stock and coupon still reserved until the unpaid-order window ends)
+    and the buyer can pay it again from Account > Orders > To pay.
     """
     ip_key = get_client_ip(request) or "unknown"
     try:

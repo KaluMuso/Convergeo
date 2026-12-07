@@ -19,9 +19,12 @@ from tests.test_order_jobs import (  # noqa: F401  (fixtures re-exported for thi
 )
 
 PATH = "/internal/order-jobs/cancel-unpaid"
-SET_HOURS = (
-    "UPDATE public.platform_config SET value = '{}'::jsonb WHERE key = 'unpaid_order_cancel_hours';"
+SET_MINUTES = (
+    "INSERT INTO public.platform_config (key, value, description) "
+    "VALUES ('unpaid_order_window_minutes', '{}'::jsonb, 'test') "
+    "ON CONFLICT (key) DO UPDATE SET value = excluded.value;"
 )
+CLEAR_MINUTES = "DELETE FROM public.platform_config WHERE key = 'unpaid_order_window_minutes';"
 HEADERS = {"X-Internal-Token": INTERNAL_TOKEN}
 
 
@@ -70,12 +73,12 @@ class TestCancelUnpaid:
     def test_requires_token(self, jobs_client: TestClient) -> None:
         assert jobs_client.post(PATH, json={}).status_code == 401
 
-    def test_unpaid_prepaid_at_13h_is_cancelled_with_system_audit(
+    def test_unpaid_prepaid_past_the_120_min_default_is_cancelled_with_system_audit(
         self,
         db: PgConn,
         jobs_client: TestClient,
     ) -> None:
-        order_id, _ = _place(db, age_hours=13)
+        order_id, _ = _place(db, age_hours=3)
         body = _run(jobs_client)
         assert body["cancelled"] == 1
         assert _status(db, order_id) == "cancelled"
@@ -86,14 +89,14 @@ class TestCancelUnpaid:
         )
         assert event.ok and event.rows, event.error
         assert event.rows[0].startswith("00000000-0000-0000-0000-000000000001|cancelled|")
-        assert "unpaid after 12h" in event.rows[0]
+        assert "unpaid after 120 min" in event.rows[0]
 
-    def test_unpaid_prepaid_at_11h_is_kept(
+    def test_unpaid_prepaid_inside_the_window_is_kept(
         self,
         db: PgConn,
         jobs_client: TestClient,
     ) -> None:
-        order_id, _ = _place(db, age_hours=11)
+        order_id, _ = _place(db, age_hours=1.5)
         assert _run(jobs_client)["cancelled"] == 0
         assert _status(db, order_id) == "placed"
 
@@ -203,11 +206,11 @@ class TestCancelUnpaid:
         db: PgConn,
         jobs_client: TestClient,
     ) -> None:
-        order_id, _ = _place(db, age_hours=13)
-        db.run(SET_HOURS.format(24))
+        order_id, _ = _place(db, age_hours=3)
+        db.run(SET_MINUTES.format(600))
         try:
             assert _run(jobs_client)["cancelled"] == 0
             assert _status(db, order_id) == "placed"
         finally:
-            db.run(SET_HOURS.format(12))
+            db.run(CLEAR_MINUTES)
         assert _run(jobs_client)["cancelled"] == 1

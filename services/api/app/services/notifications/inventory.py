@@ -64,6 +64,23 @@ INVENTORY: tuple[Entry, ...] = (
     _e("order_completed", "customer", "Order completed", "db_trigger"),
     _e("order_cancelled", "customer", "Order cancelled", "db_trigger"),
     _e("order_refund_required", "customer", "Vendor cancels a paid order", "python"),
+    # Pay-later: in-app only (no email/WhatsApp until King approves messages to real users).
+    _e(
+        "unpaid_order_reminder",
+        "customer",
+        "Unpaid order expires in about 30 minutes",
+        "python",
+        "/account/orders",
+        kind=_OPS,
+    ),
+    _e(
+        "unpaid_order_expired",
+        "customer",
+        "Unpaid order auto-cancelled, payment not received",
+        "python",
+        "/account/orders",
+        kind=_OPS,
+    ),
     _e("dispute_resolved", "customer", "Dispute resolved", "db_trigger"),
     _e("business_verified", "customer", "Business buyer verified", "python", "/account"),
     _e("business_rejected", "customer", "Business buyer rejected", "python", "/account"),

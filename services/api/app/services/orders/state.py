@@ -560,8 +560,12 @@ def transition_order(
     note: str,
     refund_path: bool = False,
     return_restock: bool = False,
+    notify: bool = True,
 ) -> TransitionOutcome:
     """Execute a guarded order transition via service-role row-locked update.
+
+    ``notify=False`` skips the generic lifecycle notice (the unpaid-order sweeper sends its
+    own "payment not received" notice instead of "any payment will be refunded").
 
     ``return_restock`` (logistics phase 1) is only meaningful for an ADMIN
     ``cancel`` from ``shipped`` after the shop acknowledged the returned goods:
@@ -775,7 +779,8 @@ COMMIT;
 
     # The guarded transition has committed: tell the customer. Best-effort and
     # idempotent (outbox dedupe on event + order); never blocks or rolls back.
-    _notify_committed_transition(order_id, to_status)
+    if notify:
+        _notify_committed_transition(order_id, to_status)
 
     return TransitionOutcome(
         order_id=order_id,

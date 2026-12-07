@@ -271,6 +271,8 @@
       "event_schedule_changed": "An event you booked has a new date or venue.",
       "flag_dismissed": "We reviewed your report and no action was needed.",
       "order_refund_required": "The seller could not complete your order, so we are arranging your refund.",
+      "unpaid_order_expired": "Order cancelled — payment not received",
+      "unpaid_order_reminder": "Order {ref} is awaiting payment. Pay within 30 minutes or it will be cancelled.",
       "payment_received": "We received your payment. It is held safely by Vergeo5 until delivery.",
       "rfq_expired": "Your service request expired without a quote. You can post it again.",
       "rfq_reply": "You have a new reply on your request."

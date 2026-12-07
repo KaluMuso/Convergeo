@@ -8,6 +8,7 @@ from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.listings.variants import snapshot_options
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.unpaid_window import DEFAULT_WINDOW_MINUTES, load_window_minutes, pay_by
 from app.services.pickup.tokens import derive_pin, verify_pin
 from app.services.refunds.constants import AWAITING_PROVIDER_STATUSES
 from fastapi import APIRouter, Depends
@@ -121,6 +122,9 @@ class OrderSummaryOut(StrictModel):
     created_at: str
     discount_ngwee: NgweeInt = 0
     is_gift: bool = False
+    #: Pay-later: a placed, unpaid prepaid order can still be paid until ``pay_by``.
+    awaiting_payment: bool = False
+    pay_by: str | None = None
 
 
 class CheckoutGroupOut(StrictModel):
@@ -128,6 +132,11 @@ class CheckoutGroupOut(StrictModel):
     created_at: str
     total_ngwee: NgweeInt
     orders: list[OrderSummaryOut]
+    #: Orders of this checkout still awaiting payment, their combined total ("Pay all")
+    #: and the earliest deadline among them. ``None`` deadline when nothing is awaiting.
+    awaiting_payment_count: int = 0
+    awaiting_payment_total_ngwee: NgweeInt = 0
+    pay_by: str | None = None
 
 
 class OrderListResponse(StrictModel):
@@ -497,11 +506,13 @@ def _build_order_summary(
     vendor_name: str,
     items: list[OrderItemSummary],
     paid: bool,
+    window_minutes: int = DEFAULT_WINDOW_MINUTES,
 ) -> OrderSummaryOut:
     subtotal = _sum_items_ngwee(items)
     delivery_fee = int(order_row.get("delivery_fee_ngwee") or 0)
     discount = _order_discount_ngwee(order_row)
     cod = bool(order_row.get("cod"))
+    awaiting = str(order_row["status"]) == "placed" and not cod and not paid
     return OrderSummaryOut(
         id=str(order_row["id"]),
         vendor_id=str(order_row["vendor_id"]),
@@ -516,6 +527,8 @@ def _build_order_summary(
         created_at=str(order_row["created_at"]),
         discount_ngwee=discount,
         is_gift=bool(order_row.get("is_gift")),
+        awaiting_payment=awaiting,
+        pay_by=pay_by(order_row["created_at"], window_minutes).isoformat() if awaiting else None,
     )
 
 
@@ -669,6 +682,7 @@ def list_customer_orders(
         checkout_groups.setdefault(group_id, []).append(row)
 
     items_by_order = _load_order_items_many(service_client, [str(row["id"]) for row in order_rows])
+    window_minutes = load_window_minutes(service_client.client)
     groups: list[CheckoutGroupOut] = []
     for group_id, rows in checkout_groups.items():
         summaries: list[OrderSummaryOut] = []
@@ -682,18 +696,23 @@ def list_customer_orders(
                 vendor_name=vendor_names.get(str(row["vendor_id"]), "Vendor"),
                 items=items,
                 paid=paid,
+                window_minutes=window_minutes,
             )
             summaries.append(summary)
             group_total += summary.total_ngwee
             if str(row["created_at"]) > str(group_created_at):
                 group_created_at = row["created_at"]
 
+        awaiting = [o for o in summaries if o.awaiting_payment]
         groups.append(
             CheckoutGroupOut(
                 checkout_group_id=group_id,
                 created_at=str(group_created_at),
                 total_ngwee=group_total,
                 orders=summaries,
+                awaiting_payment_count=len(awaiting),
+                awaiting_payment_total_ngwee=sum(o.total_ngwee for o in awaiting),
+                pay_by=min((o.pay_by for o in awaiting if o.pay_by), default=None),
             )
         )
 
@@ -724,6 +743,7 @@ def get_customer_order(
     vendor_ids = {str(row["vendor_id"]) for row in related_rows}
     vendor_names = _load_vendor_names(service_client, vendor_ids)
 
+    window_minutes = load_window_minutes(service_client.client)
     related_summaries: list[OrderSummaryOut] = []
     related_items = _load_order_items_many(service_client, [str(row["id"]) for row in related_rows])
     for row in related_rows:
@@ -735,6 +755,7 @@ def get_customer_order(
                 vendor_name=vendor_names.get(str(row["vendor_id"]), "Vendor"),
                 items=items,
                 paid=paid,
+                window_minutes=window_minutes,
             )
         )
 

@@ -237,6 +237,8 @@
       "event_schedule_changed": "您预订的活动有了新的日期或地点。",
       "flag_dismissed": "我们已审核您的举报，无需采取行动。",
       "order_refund_required": "卖家无法完成您的订单，我们正在为您安排退款。",
+      "unpaid_order_expired": "订单已取消 — 未收到付款",
+      "unpaid_order_reminder": "订单 {ref} 正在等待付款。请在 30 分钟内付款，否则订单将被取消。",
       "payment_received": "我们已收到您的付款，Vergeo5 会在送达前妥善保管。",
       "rfq_expired": "您的服务请求已过期且无报价，可重新发布。",
       "rfq_reply": "您的询价有新的回复。"

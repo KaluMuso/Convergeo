@@ -32,7 +32,9 @@
         "quote_received": "Mwapokelela quote iipya. Linganyeni no kusuminisha mu app.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
-        "ticket_issued": "Tiketi yenu naipwa. Langisheni QR code pa mwinshi."
+        "ticket_issued": "Tiketi yenu naipwa. Langisheni QR code pa mwinshi.",
+        "unpaid_order_expired": "⚠ Order cancelled — payment not received",
+        "unpaid_order_reminder": "⚠ Order {ref} is awaiting payment. Pay within 30 minutes or it will be cancelled."
       },
       "fallback": "Mwakwata ifipya.",
       "vendor": {
@@ -111,7 +113,9 @@
         "quote_received": "You received a new quote. Compare and accept it in the app.",
         "rfq_expired": "Your service request expired without a quote. You can post it again.",
         "rfq_reply": "You have a new reply on your request.",
-        "ticket_issued": "Your ticket is ready. Open it to show the QR code at the gate."
+        "ticket_issued": "Your ticket is ready. Open it to show the QR code at the gate.",
+        "unpaid_order_expired": "Order cancelled — payment not received",
+        "unpaid_order_reminder": "Order {ref} is awaiting payment. Pay within 30 minutes or it will be cancelled."
       },
       "fallback": "You have a new update.",
       "vendor": {
@@ -190,7 +194,9 @@
         "quote_received": "Vous avez reçu un nouveau devis. Comparez-le et acceptez-le dans l'application.",
         "rfq_expired": "Votre demande de service a expiré sans devis. Vous pouvez la republier.",
         "rfq_reply": "Vous avez une nouvelle réponse à votre demande.",
-        "ticket_issued": "Votre billet est prêt. Ouvrez-le pour présenter le QR code à l'entrée."
+        "ticket_issued": "Votre billet est prêt. Ouvrez-le pour présenter le QR code à l'entrée.",
+        "unpaid_order_expired": "Commande annulée — paiement non reçu",
+        "unpaid_order_reminder": "La commande {ref} attend votre paiement. Payez dans les 30 minutes, sinon elle sera annulée."
       },
       "fallback": "Vous avez une nouvelle mise à jour.",
       "vendor": {
@@ -269,7 +275,9 @@
         "quote_received": "Mwalandira quote yatsopano. Yerekezerani ndi kuvomereza mu app.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
-        "ticket_issued": "Tikiti yanu yakonzeka. Onetsani QR code pa geti."
+        "ticket_issued": "Tikiti yanu yakonzeka. Onetsani QR code pa geti.",
+        "unpaid_order_expired": "⚠ Order cancelled — payment not received",
+        "unpaid_order_reminder": "⚠ Order {ref} is awaiting payment. Pay within 30 minutes or it will be cancelled."
       },
       "fallback": "Muli ndi zatsopano.",
       "vendor": {
@@ -348,7 +356,9 @@
         "quote_received": "您收到了新的报价。请在应用中比较并接受。",
         "rfq_expired": "您的服务请求已过期且无报价，可重新发布。",
         "rfq_reply": "您的询价有新的回复。",
-        "ticket_issued": "您的门票已就绪。入场时请出示二维码。"
+        "ticket_issued": "您的门票已就绪。入场时请出示二维码。",
+        "unpaid_order_expired": "订单已取消 — 未收到付款",
+        "unpaid_order_reminder": "订单 {ref} 正在等待付款。请在 30 分钟内付款，否则订单将被取消。"
       },
       "fallback": "您有一条新动态。",
       "vendor": {
