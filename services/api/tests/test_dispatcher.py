@@ -286,9 +286,9 @@ async def test_crash_mid_batch_replay_no_double_send(
     original_mark_sent = dispatcher.mark_sent
     sent_count = 0
 
-    def crash_after_two(row_id: str) -> bool:
+    def crash_after_two(row_id: str, **kwargs: Any) -> bool:
         nonlocal sent_count
-        result = original_mark_sent(row_id)
+        result = original_mark_sent(row_id, **kwargs)
         if result:
             sent_count += 1
             if sent_count == 2:
@@ -785,3 +785,38 @@ async def test_vendor_digest_suppressed_when_email_opted_out_and_whatsapp_off(
     assert noop.sent == []
     row = next(iter(store.outbox.values()))
     assert row["payload"]["suppression_reason"] == "whatsapp_unavailable_email_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    class _WamidAdapter:
+        async def send(self, message: Any) -> SendResult:
+            return SendResult(success=True, provider_message_id="wamid.ABC123")
+
+    dispatcher._adapters["whatsapp"] = _WamidAdapter()  # type: ignore[assignment]
+    row = _seed_row(store, event_type="order_confirmed", entity_id="ord-wamid")
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 7, 8, 12, 0, tzinfo=UTC))
+
+    assert stats.sent == 1
+    updated = store.outbox[row["id"]]
+    assert updated["status"] == "sent"
+    assert updated["payload"]["whatsapp_message_id"] == "wamid.ABC123"
+
+
+@pytest.mark.asyncio
+async def test_sent_row_without_provider_id_keeps_payload_unchanged(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    row = _seed_row(store, event_type="order_confirmed", entity_id="ord-nowamid")
+    before = copy.deepcopy(store.outbox[row["id"]]["payload"])
+
+    await dispatcher.run_batch(now=datetime(2026, 7, 8, 12, 0, tzinfo=UTC))
+
+    updated = store.outbox[row["id"]]
+    assert updated["status"] == "sent"
+    assert updated["payload"] == before

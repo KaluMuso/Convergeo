@@ -352,10 +352,22 @@ class NotificationDispatcher:
         row = response.data
         return row if isinstance(row, dict) else None
 
-    def mark_sent(self, row_id: str) -> bool:
+    def mark_sent(
+        self,
+        row_id: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        provider_message_id: str | None = None,
+    ) -> bool:
+        update_body: dict[str, Any] = {"status": "sent"}
+        if provider_message_id and payload is not None:
+            # Stored so Meta delivery webhooks (failed/undelivered) can find this row
+            # and trigger the SMS fallback. Uses the enqueue-time payload, never the
+            # send payload (which can carry a derived pickup PIN).
+            update_body["payload"] = {**payload, "whatsapp_message_id": provider_message_id}
         response = (
             self.client.table(OUTBOX_TABLE)
-            .update({"status": "sent"})
+            .update(update_body)
             .eq("id", row_id)
             .eq("status", "pending")
             .execute()
@@ -609,7 +621,11 @@ class NotificationDispatcher:
 
         result = await adapter.send(message)
         if result.success:
-            if self.mark_sent(row_id):
+            if self.mark_sent(
+                row_id,
+                payload=payload_dict,
+                provider_message_id=result.provider_message_id,
+            ):
                 return "sent"
             return "skipped"
 
