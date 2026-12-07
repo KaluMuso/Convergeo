@@ -1622,7 +1622,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
+    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown on your statement. During the pilot, our team approves each payout before it is sent."
   },
   "scan": {
     "meta": {
@@ -3316,7 +3316,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
+        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
       }
     },
     "jobs": {

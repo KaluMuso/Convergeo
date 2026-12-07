@@ -365,6 +365,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.payout_sent.body",
             "body": (
                 "<p>Your payout of K{amount} is on its way to your {destination_label}.</p>"
+                "{payout_fee_line}"
                 "<p>It should arrive shortly. Thank you for selling on Vergeo5.</p>"
             ),
         },
@@ -468,6 +469,18 @@ def _format_amount(payload: dict[str, Any]) -> str:
     return "0.00"
 
 
+def _payout_fee_line(payload: dict[str, Any]) -> str:
+    """ "Payout K150.00 − Transfer fee K8.50 = K141.50 sent" when a fee was deducted."""
+    fee = payload.get("fee_ngwee")
+    net = payload.get("net_ngwee")
+    if not (isinstance(fee, int) and isinstance(net, int) and fee > 0):
+        return ""
+    return html.escape(
+        f"Payout K{_format_amount(payload)} − Transfer fee K{ngwee_to_major_str(fee)} "
+        f"= K{ngwee_to_major_str(net)} sent"
+    ).join(("<p>", "</p>"))
+
+
 def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     """Integer-ngwee payload field → major-unit string, or '0.00' when absent."""
     value = payload.get(key)
@@ -527,6 +540,7 @@ def render_email_html(
         "destination_label": html.escape(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
+        "payout_fee_line": _payout_fee_line(payload),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
         ),

@@ -1604,7 +1604,7 @@
         "cta": "Ajouter ou modifier le numéro de versement"
       }
     },
-    "feeNote": "Vergeo5 prend en charge les frais de versement pendant la phase pilote. Les versements sont envoyés une fois par jour dès que K200 ou plus sont libérés. Des frais pourront s'appliquer après la phase pilote, avec un préavis de 30 jours."
+    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés sur votre relevé. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
   },
   "scan": {
     "meta": {
@@ -3237,7 +3237,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Versements quotidiens par notre équipe",
-        "body": "Pendant la phase pilote, notre équipe vous verse vos gains une fois par jour, dès K200 libérés. Vergeo5 prend en charge les frais de versement. Ouvrez Versements pour ajouter votre numéro."
+        "body": "Pendant la phase pilote, notre équipe approuve chaque versement. Dès que votre solde libéré atteint K150, nous l'envoyons, moins les frais de transfert Lenco (actuellement K8,50). Ouvrez Versements pour ajouter votre numéro."
       }
     },
     "jobs": {
