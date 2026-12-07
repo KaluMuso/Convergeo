@@ -26,6 +26,7 @@ from app.services.kyc.caps import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.field_errors import (
+    COMPARE_AT_MAX_MULTIPLE,
     issues_from_validation_error,
     listing_field_error,
     map_listing_db_error,
@@ -166,6 +167,16 @@ class ListingUpdateRequest(StrictModel):
                 "compare_at_ngwee",
                 "compare_at_ngwee must be greater than price_ngwee",
                 "compare_at_too_low",
+            )
+        if (
+            self.compare_at_ngwee is not None
+            and self.price_ngwee is not None
+            and self.compare_at_ngwee > self.price_ngwee * COMPARE_AT_MAX_MULTIPLE
+        ):
+            raise field_value_error(
+                "compare_at_ngwee",
+                "compare_at_ngwee must be at most 2x price_ngwee",
+                "compare_at_too_high",
             )
         return self
 
@@ -704,8 +715,12 @@ def _apply_listing_update(
         if "compare_at_ngwee" in update_payload
         else listing.get("compare_at_ngwee")
     )
+    # Only enforce the 2x cap when this edit touches the price or the compare-at, so
+    # a legacy row never blocks an unrelated edit (e.g. stock).
     assert_compare_at_above_price(
-        new_compare_at, int(update_payload.get("price_ngwee", old_price))
+        new_compare_at,
+        int(update_payload.get("price_ngwee", old_price)),
+        enforce_cap="compare_at_ngwee" in update_payload or "price_ngwee" in update_payload,
     )
     price_changed = (
         (body.price_ngwee is not None and int(body.price_ngwee) != old_price)
