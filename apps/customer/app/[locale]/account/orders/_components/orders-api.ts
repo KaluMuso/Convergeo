@@ -16,6 +16,9 @@ export type OrderSummary = {
   created_at: string;
   discount_ngwee?: number;
   is_gift?: boolean;
+  /** Pay-later (GET /account/orders, PR #1316). */
+  awaiting_payment?: boolean;
+  pay_by?: string | null;
 };
 
 export type CheckoutGroup = {
@@ -23,6 +26,20 @@ export type CheckoutGroup = {
   created_at: string;
   total_ngwee: number;
   orders: OrderSummary[];
+  awaiting_payment_count?: number;
+  awaiting_payment_total_ngwee?: number;
+  pay_by?: string | null;
+};
+
+export type PaymentStatusPayload = {
+  checkout_group_id: string;
+  payment_id: string | null;
+  status: string;
+  amount_ngwee: number;
+  rail: string | null;
+  cod: boolean;
+  order_id: string;
+  payer_phone: string | null;
 };
 
 export type OrderItem = {
@@ -154,6 +171,29 @@ export function createOrdersApiClient(getToken: () => string | null | Promise<st
 
   return {
     listOrders: () => client.request<{ groups: CheckoutGroup[] }>("/account/orders"),
+    getPaymentStatus: (checkoutGroupId: string) =>
+      client.request<PaymentStatusPayload>(
+        `/payments/status?group=${encodeURIComponent(checkoutGroupId)}`,
+      ),
+    retryPayment: (body: {
+      checkout_group_id: string;
+      payer_number: string;
+      rail: "mtn" | "airtel";
+    }) =>
+      client.request<{
+        checkout_group_id: string;
+        payment_id: string;
+        status: string;
+        order_count: number;
+      }>("/payments/retry", { method: "POST", body: JSON.stringify(body) }),
+    cancelPaymentAttempt: (checkoutGroupId: string) =>
+      client.request<{ checkout_group_id: string; result: "cancelled" }>(
+        "/payments/cancel-attempt",
+        {
+          method: "POST",
+          body: JSON.stringify({ checkout_group_id: checkoutGroupId }),
+        },
+      ),
     getOrder: (orderId: string) => client.request<OrderDetail>(`/account/orders/${orderId}`),
     getGiftReceipt: (orderId: string) =>
       client.request<GiftReceipt>(`/account/orders/${orderId}/gift-receipt`),

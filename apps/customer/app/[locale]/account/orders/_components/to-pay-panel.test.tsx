@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ToPayPanel } from "./to-pay-panel";
+
+import type { CheckoutGroup, PaymentStatusPayload } from "./orders-api";
+import type { ToPayLabels } from "./to-pay-labels";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh: vi.fn() }),
+}));
+
+const getPaymentStatus = vi.fn();
+const retryPayment = vi.fn();
+const cancelPaymentAttempt = vi.fn();
+
+vi.mock("./orders-api", () => ({
+  createOrdersApiClient: () => ({
+    getPaymentStatus,
+    retryPayment,
+    cancelPaymentAttempt,
+  }),
+}));
+
+const labels: ToPayLabels = {
+  emptyTitle: "Empty",
+  emptyBody: "Nothing here",
+  countdownHeadline: "Pay before time runs out",
+  countdown: {
+    days: "d",
+    hours: "h",
+    minutes: "m",
+    seconds: "s",
+    expired: "Ended",
+    ariaLabel: (time) => `Time left: ${time}`,
+  },
+  expired: "Window ended",
+  priceTotal: "Total",
+  vendorLine: "From {vendor}",
+  itemCount: "{count} items",
+  viewOrder: "View",
+  phoneLabel: "Phone",
+  phoneHelp: "Help",
+  phonePlaceholder: "97…",
+  networkLegend: "Network",
+  railMtn: "MTN",
+  railAirtel: "Airtel",
+  payAll: "Pay all",
+  payOne: "Pay now",
+  paying: "Paying",
+  stickySummary: "Pay {amount} · {count} orders",
+  inProgress: "In progress",
+  cancelPrompt: "Cancel attempt",
+  cancelConfirmTitle: "Cancel?",
+  cancelConfirmBody: "Sure?",
+  cancelConfirmAction: "Yes cancel",
+  cancelConfirmDismiss: "No",
+  cancelling: "Cancelling",
+  cancelError: "Cancel failed",
+  cancelCollected: "Already paid",
+  errors: {
+    invalidPhone: "Bad phone",
+    railMismatch: "Mismatch",
+    railZamtel: "Zamtel",
+    inFlight: "Busy",
+    generic: "Error",
+  },
+};
+
+const group: CheckoutGroup = {
+  checkout_group_id: "11111111-1111-4111-8111-111111111111",
+  created_at: "2026-12-07T10:00:00Z",
+  total_ngwee: 10_000,
+  awaiting_payment_count: 2,
+  awaiting_payment_total_ngwee: 10_000,
+  pay_by: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  orders: [
+    {
+      id: "aaaa",
+      vendor_id: "v1",
+      vendor_name: "Alpha",
+      status: "placed",
+      fulfilment: "delivery",
+      cod: false,
+      paid: false,
+      payment_mode: "prepaid",
+      total_ngwee: 6000,
+      item_count: 1,
+      created_at: "2026-12-07T10:00:00Z",
+      awaiting_payment: true,
+    },
+    {
+      id: "bbbb",
+      vendor_id: "v2",
+      vendor_name: "Beta",
+      status: "placed",
+      fulfilment: "pickup",
+      cod: false,
+      paid: false,
+      payment_mode: "prepaid",
+      total_ngwee: 4000,
+      item_count: 2,
+      created_at: "2026-12-07T10:00:00Z",
+      awaiting_payment: true,
+    },
+  ],
+};
+
+const idleStatus: PaymentStatusPayload = {
+  checkout_group_id: group.checkout_group_id,
+  payment_id: null,
+  status: "failed",
+  amount_ngwee: 10_000,
+  rail: null,
+  cod: false,
+  order_id: "aaaa",
+  payer_phone: null,
+};
+
+const waitingStatus: PaymentStatusPayload = {
+  ...idleStatus,
+  payment_id: "pay-1",
+  status: "ussd_pushed",
+};
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+beforeEach(() => {
+  getPaymentStatus.mockResolvedValue(idleStatus);
+  retryPayment.mockResolvedValue({
+    checkout_group_id: group.checkout_group_id,
+    payment_id: "pay-2",
+    status: "ussd_pushed",
+    order_count: 2,
+  });
+  cancelPaymentAttempt.mockResolvedValue({
+    checkout_group_id: group.checkout_group_id,
+    result: "cancelled",
+  });
+});
+
+describe("ToPayPanel", () => {
+  it("renders a countdown strip for a future pay_by", async () => {
+    render(<ToPayPanel locale="en" accessToken="token" groups={[group]} labels={labels} />);
+    expect(await screen.findByTestId("to-pay-countdown-strip")).toBeInTheDocument();
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
+  });
+
+  it("shows expiry and disables Pay all when pay_by is in the past", async () => {
+    const expired = {
+      ...group,
+      pay_by: new Date(Date.now() - 60_000).toISOString(),
+    };
+    render(<ToPayPanel locale="en" accessToken="token" groups={[expired]} labels={labels} />);
+    expect(await screen.findByTestId("to-pay-expired")).toHaveTextContent("Window ended");
+    expect(screen.getByTestId("to-pay-sticky-pay-all")).toBeDisabled();
+  });
+
+  it("keeps Pay all disabled until a valid phone is entered", async () => {
+    render(<ToPayPanel locale="en" accessToken="token" groups={[group]} labels={labels} />);
+    await screen.findByTestId("to-pay-sticky-pay-all");
+    expect(screen.getByTestId("to-pay-sticky-pay-all")).toBeDisabled();
+    await userEvent.type(screen.getByTestId("to-pay-phone"), "961234567");
+    await waitFor(() => expect(screen.getByTestId("to-pay-sticky-pay-all")).toBeEnabled());
+  });
+
+  it("calls retry for Pay all with the checkout group and payer number", async () => {
+    render(<ToPayPanel locale="en" accessToken="token" groups={[group]} labels={labels} />);
+    await userEvent.type(screen.getByTestId("to-pay-phone"), "961234567");
+    await waitFor(() => expect(screen.getByTestId("to-pay-sticky-pay-all")).toBeEnabled());
+    await userEvent.click(screen.getByTestId("to-pay-sticky-pay-all"));
+    await waitFor(() =>
+      expect(retryPayment).toHaveBeenCalledWith({
+        checkout_group_id: group.checkout_group_id,
+        payer_number: "+260961234567",
+        rail: "mtn",
+      }),
+    );
+    expect(push).toHaveBeenCalledWith(
+      `/en/checkout/pending/${encodeURIComponent(group.checkout_group_id)}`,
+    );
+  });
+
+  it("blocks Pay all while a prompt is in progress", async () => {
+    getPaymentStatus.mockResolvedValue(waitingStatus);
+    render(<ToPayPanel locale="en" accessToken="token" groups={[group]} labels={labels} />);
+    await userEvent.type(screen.getByTestId("to-pay-phone"), "961234567");
+    await waitFor(() => expect(screen.getByTestId("to-pay-in-progress")).toBeInTheDocument());
+    expect(screen.getByTestId("to-pay-sticky-pay-all")).toBeDisabled();
+  });
+
+  it("asks for confirmation before cancel-attempt", async () => {
+    getPaymentStatus.mockResolvedValue(waitingStatus);
+    render(
+      <ToPayPanel
+        locale="en"
+        accessToken="token"
+        groups={[group]}
+        labels={labels}
+        cancelMinMs={0}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId("to-pay-cancel-prompt")).toBeInTheDocument());
+    await userEvent.click(screen.getByTestId("to-pay-cancel-prompt"));
+    expect(screen.getByTestId("to-pay-cancel-modal")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("to-pay-cancel-confirm"));
+    await waitFor(() => expect(cancelPaymentAttempt).toHaveBeenCalledWith(group.checkout_group_id));
+  });
+});

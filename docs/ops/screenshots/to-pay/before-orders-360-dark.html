@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders before — dark</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1511;
+        --surface: #14241d;
+        --text: #e8f2ec;
+        --muted: #9fb3a8;
+        --border: #2a3d34;
+        --primary: #3ecf9a;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+      .wrap { padding: 16px; }
+      h1 { font-size: 1.35rem; margin: 0 0 12px; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tab { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+      .tab.active { background: var(--primary); color: #0b1511; border-color: var(--primary); }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+      .muted { color: var(--muted); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Your orders</h1>
+      <div class="tabs" aria-label="Order lists">
+        <div class="tab active">All orders</div>
+      </div>
+      <div class="card">
+        <div class="muted">Ordered 7 Dec 2026</div>
+        <strong>From Example Shop</strong>
+        <p class="muted">Unpaid prepaid orders only show a warning inline — no To pay tab yet.</p>
+      </div>
+    </div>
+  </body>
+</html>
