@@ -271,3 +271,24 @@ class TestCustomerFlags:
             paid=kwargs.get("paid", False),
         )
         assert summary.awaiting_payment is False and summary.pay_by is None
+
+
+class TestClaimMigration:
+    """Pay now after a closed attempt: claim_payable_payment must not be blocked by `cancelled`."""
+
+    SQL = (
+        __import__("pathlib").Path(__file__).resolve().parents[3]
+        / "supabase/migrations/20261207160000_claim_payment_after_cancelled_attempt.sql"
+    ).read_text()
+
+    def test_cancelled_attempt_no_longer_blocks_a_new_claim(self) -> None:
+        assert "p.status not in ('failed','cancelled')" in self.SQL
+        assert "p.status<>'cancelled'" in self.SQL
+
+    def test_success_live_expired_and_exception_guards_are_kept(self) -> None:
+        assert "p.status='success' or" in self.SQL  # a paid checkout is never claimable again
+        assert "'unresolved_attempt'" in self.SQL  # live/expired/unterminated failed still block
+        assert "'collection_exception'" in self.SQL  # a late-collected closed prompt blocks
+        assert "c.status <> 'pending'" in self.SQL and "o.cod or o.status <> 'placed'" in self.SQL
+        assert "grant execute" in self.SQL and "to service_role" in self.SQL
+        assert "from public,anon,authenticated" in self.SQL

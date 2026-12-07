@@ -201,6 +201,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261205120000",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
+    # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
+    "20261207160000",
 }
 
 
