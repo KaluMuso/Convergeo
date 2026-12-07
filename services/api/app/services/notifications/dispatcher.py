@@ -108,13 +108,24 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     # Engagement digests (quiet hours + consent apply; in-app always lands).
     "points_earned": TemplateClass.MARKETING,
     "vendor_weekly_digest": TemplateClass.MARKETING,
+    "vendor_onboarding_nudge": TemplateClass.MARKETING,
+    "stale_listing_alert": TemplateClass.MARKETING,
 }
 
 
 #: WhatsApp-first marketing digests that have an email template but no SMS body. While
 #: WhatsApp credentials are not configured they go straight to email (no SMS leg, no
 #: guaranteed-to-fail WhatsApp attempt). The in-app notification is enqueued separately.
-EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset({"vendor_weekly_digest"})
+EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
+    {
+        "vendor_weekly_digest",
+        "review_request",
+        "abandoned_cart_recovery",
+        "kyc_nudge",
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+    }
+)
 
 
 def get_template_class(template: str | None) -> TemplateClass:

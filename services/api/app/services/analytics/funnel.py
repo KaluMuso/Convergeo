@@ -310,14 +310,14 @@ def _maybe_enqueue_abandoned_checkout(
         return False
 
     contact = _load_customer_contact(customer_id)
-    phone = contact.get("phone")
-    if not isinstance(phone, str) or not phone.strip():
-        return False
+    # Phone is optional: email reaches customers while WhatsApp/SMS are off.
+    raw_phone = contact.get("phone")
+    phone = raw_phone.strip() if isinstance(raw_phone, str) else ""
 
     payload: dict[str, Any] = {
         "checkout_group_id": checkout_group_id,
         "recipient_id": customer_id,
-        "phone_e164": phone.strip(),
+        "phone_e164": phone,
         "locale": str(contact.get("locale", "en")),
         "total_ngwee": snapshot.get("total_ngwee"),
         "lines": snapshot.get("lines", []),

@@ -157,6 +157,8 @@ class FakeSupabaseClient:
             "notification_outbox": FakeTable(self),
             "feature_flags": FakeTable(self),
             "carts": FakeTable(self),
+            "order_items": FakeTable(self),
+            "reviews": FakeTable(self),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -191,6 +193,11 @@ def _seed_common(fake: FakeSupabaseClient) -> None:
     )
     fake.tables["platform_config"].rows.append({"key": "low_stock_threshold", "value": 5})
     fake.tables["feature_flags"].rows.append({"flag": "abandoned_cart", "enabled": False})
+
+
+def _week() -> str:
+    iso = datetime.now(UTC).isocalendar()
+    return f"{iso.year}W{iso.week:02d}"
 
 
 def _mock_supabase(monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient) -> None:
@@ -458,8 +465,8 @@ class TestLowStockEndpoint:
         assert first.json()["enqueued"] == 2
         assert first.json()["skipped"] == 0
         assert {row["dedupe_key"] for row in fake_client.tables["notification_outbox"].rows} == {
-            f"low_stock_alert:{LISTING_ID}:whatsapp",
-            "low_stock_alert:11111111-2222-3333-4444-555555555555:whatsapp",
+            f"low_stock_alert:{LISTING_ID}-{_week()}:whatsapp",
+            f"low_stock_alert:11111111-2222-3333-4444-555555555555-{_week()}:whatsapp",
         }
 
         original_execute = FakeQuery.execute
@@ -504,7 +511,8 @@ class TestLowStockEndpoint:
                 and query._parent is fake_client.tables["notification_outbox"]
                 and query._pending_op == "insert"
                 and query._payload is not None
-                and query._payload.get("dedupe_key") == f"low_stock_alert:{second_id}:whatsapp"
+                and query._payload.get("dedupe_key")
+                == f"low_stock_alert:{second_id}-{_week()}:whatsapp"
             ):
                 fail_once = False
                 raise APIError({"code": "42501", "message": "mock write failure"})
@@ -788,7 +796,7 @@ class TestTickEnqueue:
         original_enqueue = enqueue_outbox_row
 
         def fail_second_item(*args: Any, **kwargs: Any) -> Any:
-            if kwargs["entity_id"] == ids[1]:
+            if kwargs["entity_id"].startswith(ids[1]):
                 raise APIError({"code": "23514", "message": "mock row check failure"})
             return original_enqueue(*args, **kwargs)
 
@@ -806,8 +814,8 @@ class TestTickEnqueue:
         }
         outbox = fake_client.tables["notification_outbox"].rows
         assert {row["dedupe_key"] for row in outbox} == {
-            f"low_stock_alert:{ids[0]}:whatsapp",
-            f"low_stock_alert:{ids[2]}:whatsapp",
+            f"low_stock_alert:{ids[0]}-{_week()}:whatsapp",
+            f"low_stock_alert:{ids[2]}-{_week()}:whatsapp",
         }
 
         monkeypatch.setattr(internal_n8n, "enqueue_outbox_row", original_enqueue)
@@ -843,7 +851,7 @@ class TestTickEnqueue:
 
         def systemic_failure(*args: Any, **kwargs: Any) -> Any:
             attempted.append(kwargs["entity_id"])
-            if kwargs["entity_id"] == ids[1]:
+            if kwargs["entity_id"].startswith(ids[1]):
                 raise APIError({"code": "42501", "message": "mock permission failure"})
             return original_enqueue(*args, **kwargs)
 
@@ -1053,3 +1061,201 @@ class TestPreferredBadgeTick:
         assert again.status_code == 200
         assert again.json()["changed"] == 0
         assert again.json()["granted"] == 0
+
+
+class TestEmailOnlyRecipients:
+    """A user without a phone still gets nudged (email reaches them while WhatsApp is off)."""
+
+    def _no_phone(self, fake: FakeSupabaseClient) -> None:
+        fake.tables["profiles"].rows[0]["phone"] = None
+
+    def _completed_order(self, fake: FakeSupabaseClient, *, age_hours: int) -> None:
+        fake.tables["orders"].rows.append(
+            {
+                "id": ORDER_ID,
+                "customer_id": USER_ID,
+                "vendor_id": VENDOR_ID,
+                "status": "completed",
+                "updated_at": _stale_iso(age_hours),
+            }
+        )
+        fake.tables["order_events"].rows.append(
+            {"order_id": ORDER_ID, "to_status": "completed", "created_at": _stale_iso(age_hours)}
+        )
+
+    def test_review_request_without_phone_is_enqueued(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        self._no_phone(fake_client)
+        self._completed_order(fake_client, age_hours=30)
+        body = n8n_client.post(
+            "/internal/n8n/review-requests/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert (body["count"], body["enqueued"]) == (1, 1)
+        assert body["items"][0]["shop_name"] == "Test Vendor"
+
+    def test_review_request_ignores_too_new_and_too_old_orders(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        self._completed_order(fake_client, age_hours=2)
+        assert (
+            n8n_client.get(
+                "/internal/n8n/review-requests", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()["count"]
+            == 0
+        )
+        fake_client.tables["orders"].rows.clear()
+        fake_client.tables["order_events"].rows.clear()
+        self._completed_order(fake_client, age_hours=24 * 20)
+        assert (
+            n8n_client.get(
+                "/internal/n8n/review-requests", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()["count"]
+            == 0
+        )
+
+    def test_review_request_skips_orders_already_reviewed(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        self._completed_order(fake_client, age_hours=30)
+        fake_client.tables["order_items"].rows.append({"id": "item-1", "order_id": ORDER_ID})
+        fake_client.tables["reviews"].rows.append({"order_item_id": "item-1"})
+        assert (
+            n8n_client.get(
+                "/internal/n8n/review-requests", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()["count"]
+            == 0
+        )
+
+    def test_kyc_nudge_without_phone_is_enqueued(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        self._no_phone(fake_client)
+        fake_client.tables["kyc_records"].rows.append(
+            {
+                "id": KYC_ID,
+                "vendor_id": VENDOR_ID,
+                "tier": 1,
+                "status": "pending",
+                "created_at": _stale_iso(60),
+                "updated_at": _stale_iso(60),
+            }
+        )
+        body = n8n_client.post(
+            "/internal/n8n/kyc-stalled/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert (body["count"], body["enqueued"]) == (1, 1)
+
+
+class TestOnboardingNudges:
+    def _vendor(self, fake: FakeSupabaseClient, **fields: Any) -> None:
+        _seed_common(fake)
+        fake.tables["vendors"].rows[0].update(
+            {"created_at": _stale_iso(48), "payout_msisdn": None, **fields}
+        )
+
+    def test_unverified_vendor_gets_kyc_step_once(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        self._vendor(fake_client, status="draft")
+        first = n8n_client.post(
+            "/internal/n8n/onboarding-nudges/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert first["items"][0]["step"] == "kyc"
+        assert (first["enqueued"], first["skipped"]) == (1, 0)
+        again = n8n_client.post(
+            "/internal/n8n/onboarding-nudges/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert (again["enqueued"], again["skipped"]) == (0, 1)
+        key = fake_client.tables["notification_outbox"].rows[0]["dedupe_key"]
+        assert key == f"vendor_onboarding_nudge:{VENDOR_ID}-kyc:whatsapp"
+
+    def test_active_vendor_steps_payout_then_listing(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        self._vendor(fake_client, status="active")
+        get = lambda: n8n_client.get(  # noqa: E731
+            "/internal/n8n/onboarding-nudges", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert get()["items"][0]["step"] == "payout"
+        fake_client.tables["vendors"].rows[0]["payout_msisdn"] = "+260971234567"
+        assert get()["items"][0]["step"] == "listing"
+        fake_client.tables["vendor_listings"].rows.append(
+            {"id": LISTING_ID, "vendor_id": VENDOR_ID, "status": "active"}
+        )
+        assert get()["count"] == 0
+
+    def test_brand_new_vendor_is_left_alone_for_24h(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        self._vendor(fake_client, status="draft", created_at=_stale_iso(3))
+        assert (
+            n8n_client.get(
+                "/internal/n8n/onboarding-nudges", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()["count"]
+            == 0
+        )
+
+    def test_requires_token(self, n8n_client: TestClient) -> None:
+        assert n8n_client.post("/internal/n8n/onboarding-nudges/tick").status_code == 401
+
+
+class TestStaleListings:
+    def test_one_row_per_vendor_weekly_dedupe(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        fake_client.tables["vendors"].rows[0]["status"] = "active"
+        for index, age in enumerate((24 * 40, 24 * 45)):
+            fake_client.tables["vendor_listings"].rows.append(
+                {
+                    "id": f"0000000{index}-0000-0000-0000-000000000000",
+                    "vendor_id": VENDOR_ID,
+                    "title_override": f"Item {index}",
+                    "status": "active",
+                    "updated_at": _stale_iso(age),
+                }
+            )
+        fake_client.tables["vendor_listings"].rows.append(
+            {
+                "id": LISTING_ID,
+                "vendor_id": VENDOR_ID,
+                "title_override": "Fresh",
+                "status": "active",
+                "updated_at": _stale_iso(5),
+            }
+        )
+        first = n8n_client.post(
+            "/internal/n8n/stale-listings/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert first["count"] == 1
+        assert first["items"][0]["stale_count"] == 2
+        assert "Fresh" not in first["items"][0]["stale_titles"]
+        assert first["enqueued"] == 1
+        again = n8n_client.post(
+            "/internal/n8n/stale-listings/tick", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert (again["enqueued"], again["skipped"]) == (0, 1)
+
+    def test_inactive_vendor_is_ignored(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)  # vendor is pending_kyc
+        fake_client.tables["vendor_listings"].rows.append(
+            {
+                "id": LISTING_ID,
+                "vendor_id": VENDOR_ID,
+                "status": "active",
+                "updated_at": _stale_iso(24 * 60),
+            }
+        )
+        assert (
+            n8n_client.get(
+                "/internal/n8n/stale-listings", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()["count"]
+            == 0
+        )
