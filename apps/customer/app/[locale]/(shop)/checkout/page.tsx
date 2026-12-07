@@ -208,6 +208,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
       railRejected: t("checkout.payment.railRejected"),
+      railMismatch: t("checkout.payment.railMismatch"),
+      railZamtel: t("checkout.payment.railZamtel"),
       error: t("checkout.payment.error"),
       paymentsDisabled: t("checkout.payment.paymentsDisabled"),
       codGuide: {

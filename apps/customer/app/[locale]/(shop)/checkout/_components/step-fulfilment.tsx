@@ -413,6 +413,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       railRequired: messages.payment.railRequired,
       codRejected: messages.payment.codRejected,
       railRejected: messages.payment.railRejected,
+      railMismatch: messages.payment.railMismatch,
+      railZamtel: messages.payment.railZamtel,
       error: messages.payment.error,
       paymentsDisabled: messages.payment.paymentsDisabled,
       codGuide: messages.payment.codGuide,
@@ -576,7 +578,10 @@ function IdentityCheckoutShell({
           // Keep the contact number on the new checkout session (calls only).
           await client.request("/checkout/steps/contact", {
             method: "POST",
-            body: JSON.stringify({ phone: unverifiedPhone, session_id: response.session_id }),
+            body: JSON.stringify({
+              phone: unverifiedPhone,
+              session_id: response.session_id,
+            }),
           });
           if (!isCurrent()) return;
         }
