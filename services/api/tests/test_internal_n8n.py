@@ -1178,9 +1178,13 @@ class TestOnboardingNudges:
         self, n8n_client: TestClient, fake_client: FakeSupabaseClient
     ) -> None:
         self._vendor(fake_client, status="active")
-        get = lambda: n8n_client.get(  # noqa: E731
-            "/internal/n8n/onboarding-nudges", headers={"X-Internal-Token": VALID_TOKEN}
-        ).json()
+
+        def get() -> dict[str, Any]:
+            body: dict[str, Any] = n8n_client.get(
+                "/internal/n8n/onboarding-nudges", headers={"X-Internal-Token": VALID_TOKEN}
+            ).json()
+            return body
+
         assert get()["items"][0]["step"] == "payout"
         fake_client.tables["vendors"].rows[0]["payout_msisdn"] = "+260971234567"
         assert get()["items"][0]["step"] == "listing"
