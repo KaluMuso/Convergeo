@@ -120,6 +120,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       needContactPhone: t("checkout.contact.needContactPhone"),
       contactOnlyNote: t("checkout.contact.contactOnlyNote"),
       saveContactPhone: t("checkout.contact.saveContactPhone"),
+      whatsappOptIn: t("checkout.contact.whatsappOptIn"),
+      whatsappStopHint: t("checkout.contact.whatsappStopHint"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),

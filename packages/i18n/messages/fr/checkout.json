@@ -158,7 +158,9 @@
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
       "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
-      "saveContactPhone": "Enregistrer le numéro et continuer"
+      "saveContactPhone": "Enregistrer le numéro et continuer",
+      "whatsappOptIn": "Envoyez-moi les mises à jour de commande sur WhatsApp",
+      "whatsappStopHint": "Répondez STOP pour vous désabonner."
     },
     "fulfilment": {
       "title": "Livraison ou retrait ?",

@@ -354,6 +354,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       needContactPhone: messages.contact.needContactPhone,
       contactOnlyNote: messages.contact.contactOnlyNote,
       saveContactPhone: messages.contact.saveContactPhone,
+      whatsappOptIn: messages.contact.whatsappOptIn,
+      whatsappStopHint: messages.contact.whatsappStopHint,
     },
     fulfilment: {
       title: messages.fulfilment.title,
