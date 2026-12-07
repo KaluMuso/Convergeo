@@ -4,6 +4,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { createLoginLabels } from "../../../../../customer/app/[locale]/(auth)/_components/auth-labels";
 import { AuthLoginShell } from "../../../../../customer/app/[locale]/(auth)/_components/login-shell";
+import { VendorAuthChrome } from "../_components/vendor-auth-chrome";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -36,21 +37,16 @@ export default async function VendorLoginPage({ params, searchParams }: PageProp
   const labels = createLoginLabels(locale, messages, { variant: "vendor" });
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="flex items-center justify-center px-4 py-6">
-        <p className="font-display text-lg text-display-ink">{tCommon("app.name")}</p>
-      </header>
-      <main className="mx-auto flex w-full max-w-[360px] flex-1 flex-col px-4 pb-8">
-        <AuthLoginShell
-          locale={locale}
-          variant="vendor"
-          labels={labels}
-          defaultNextPath={`/${locale}`}
-          nextParam={next}
-          showSignupLink
-          phoneEnabled
-        />
-      </main>
-    </div>
+    <VendorAuthChrome appName={tCommon("app.name")}>
+      <AuthLoginShell
+        locale={locale}
+        variant="vendor"
+        labels={labels}
+        defaultNextPath={`/${locale}`}
+        nextParam={next}
+        showSignupLink
+        phoneEnabled
+      />
+    </VendorAuthChrome>
   );
 }

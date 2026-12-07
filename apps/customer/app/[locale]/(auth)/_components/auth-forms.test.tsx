@@ -93,6 +93,11 @@ const otpLabels = {
 };
 
 describe("PhoneForm", () => {
+  it("does not show required copy on a fresh form", () => {
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="signup" />);
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
+  });
+
   it.each(["login", "signup"] as const)(
     "keeps the +260 prefix bounded and the numeric input accessible in %s mode",
     async (mode) => {
