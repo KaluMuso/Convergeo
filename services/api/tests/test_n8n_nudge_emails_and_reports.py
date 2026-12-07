@@ -157,7 +157,7 @@ def test_phoneless_marketing_row_is_routed_to_email_even_when_whatsapp_configure
     from app.services.notifications import dispatcher
 
     source = inspect.getsource(dispatcher)
-    assert 'payload_dict.get("phone_e164")' in source
+    assert '"phone_e164" in payload_dict' in source
 
 
 class _Sql:
