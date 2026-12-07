@@ -12,7 +12,8 @@ export const ACCEPTED_LISTING_IMAGE_TYPES = new Set([
 ]);
 
 /** Stable codes matching API / admin vocabulary — UI maps these to i18n only. */
-export type ListingImageValidationProblem = "invalid_type" | "too_large" | "blurry_document";
+export type ListingImageValidationProblem =
+  "invalid_type" | "too_large" | "blurry_document" | "encode_failed";
 
 export function validateListingImageFileMeta(
   file: Pick<File, "type" | "size">,

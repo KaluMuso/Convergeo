@@ -20,6 +20,7 @@ from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
+from app.services.payments.network import network_for_msisdn, rail_matches_number
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from app.settings import Settings, get_settings
@@ -556,6 +557,18 @@ async def change_payout_method(
             code="invalid_rail",
             message="payout_rail must be mtn, airtel, or zamtel",
             http_status=400,
+        )
+
+    if not rail_matches_number(normalized_msisdn, body.payout_rail):
+        raise AppError(
+            code="payout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "rail": body.payout_rail,
+                "detected_rail": network_for_msisdn(normalized_msisdn),
+            },
         )
 
     # Idempotent repeat: the OTP is single-use, so a second Save of the number already

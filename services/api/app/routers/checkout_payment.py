@@ -11,6 +11,7 @@ from app.routers.checkout import _ensure_session_active, _extract_data, _fetch_c
 from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
+from app.services.payments.network import network_for_msisdn, rail_matches_number
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
@@ -238,6 +239,17 @@ def _validate_payment_method(
                 message="Enter a valid Zambian mobile number starting with +260",
                 http_status=422,
                 details={"field": "payer_number"},
+            )
+        if not rail_matches_number(normalized, rail):
+            raise AppError(
+                code="checkout.rail_number_mismatch",
+                message="This number belongs to a different mobile money network",
+                http_status=422,
+                details={
+                    "field": "rail",
+                    "rail": rail,
+                    "detected_rail": network_for_msisdn(normalized),
+                },
             )
         validated_rail: MomoRail = "mtn" if rail == "mtn" else "airtel"
         return validated_rail, normalized
