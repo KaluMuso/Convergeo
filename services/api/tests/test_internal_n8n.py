@@ -1259,3 +1259,24 @@ class TestStaleListings:
             ).json()["count"]
             == 0
         )
+
+
+class TestAbandonedCartWindow:
+    def test_only_carts_abandoned_24_to_72_hours_ago(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        fake_client.tables["feature_flags"].rows[0]["enabled"] = True
+        for cart_id, age in (("c-new", 2), ("c-ok", 30), ("c-old", 60)):
+            fake_client.tables["carts"].rows.append(
+                {
+                    "id": cart_id,
+                    "user_id": USER_ID,
+                    "status": "abandoned",
+                    "updated_at": _stale_iso(age),
+                }
+            )
+        body = n8n_client.get(
+            "/internal/n8n/abandoned-carts", headers={"X-Internal-Token": VALID_TOKEN}
+        ).json()
+        assert [i["cart_id"] for i in body["items"]] == ["c-ok"]

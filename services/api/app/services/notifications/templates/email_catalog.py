@@ -237,7 +237,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "stale_listing_alert": (
         VENDORS,
         "{stale_count} of your Vergeo5 listings need a refresh",
-        "<p>{stale_count} of your listings have not been updated for a month "
+        "<p>{stale_count} of your listings have not been updated for {stale_days} days "
         "(for example: {stale_titles}).</p>"
         "<p>Check the price and stock in the Vergeo5 vendor app, or pause what you no longer sell, "
         "so customers see accurate listings.</p>",

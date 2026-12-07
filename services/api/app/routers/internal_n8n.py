@@ -460,10 +460,13 @@ def fetch_abandoned_carts(client: Any) -> list[dict[str, Any]]:
         return []
 
     cutoff = (_iso_now() - timedelta(hours=24)).isoformat()
+    # Never mail old history when the flag is switched on: 24h to 48h only.
+    oldest = (_iso_now() - timedelta(hours=48)).isoformat()
     response = (
         _table(client, "carts")
         .select("id, user_id, status, updated_at")
         .eq("status", "abandoned")
+        .gte("updated_at", oldest)
         .lt("updated_at", cutoff)
         .limit(_BATCH_LIMIT)
         .execute()

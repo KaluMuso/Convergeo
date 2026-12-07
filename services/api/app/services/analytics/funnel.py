@@ -232,6 +232,7 @@ def _fetch_abandon_candidates() -> list[str]:
 SELECT DISTINCT sr.checkout_group_id::text
 FROM public.stock_reservations sr
 WHERE sr.expires_at < timezone('utc', now())
+  AND sr.expires_at > timezone('utc', now()) - interval '48 hours'
   AND NOT EXISTS (
     SELECT 1 FROM public.funnel_events fe
     WHERE fe.checkout_group_id = sr.checkout_group_id

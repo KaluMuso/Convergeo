@@ -13,7 +13,7 @@ the API flag named in the table is on.
 | 3a | Low-stock alert | `low-stock-alert.json` (existing) | 09:00 daily | vendor email | none |
 | 3b | Stale-listing alert | `stale-listing-alert.json` | Mon 08:00 | vendor email | none |
 | 4 | Review request, 1 day after completion | `review-request.json` (existing) | every 4h | customer email | none; only orders completed 24h to 7 days ago |
-| 5 | Abandoned-checkout email | `funnel-abandon.json` (existing sweeper) | every 5 min | customer email | API flag `abandoned_cart` (off on prod) |
+| 5 | Abandoned-checkout email | `funnel-abandon.json` (existing sweeper) | every 5 min | customer email | API flag `abandoned_cart` (off on prod); only checkouts expired in the last 48h, carts abandoned 24-48h ago |
 | 6 | Daily ops digest | `ops-digest-slack.json` | 07:30 daily | Slack #convergeo-reports | `OPS_REPORTS_SLACK_POST=true` |
 | 7 | Unanswered Mobile Money prompt expiry | `unanswered-prompt-cancel.json` | every 10 min | none (cancels orders) | see `n8n/unanswered-prompt-cancel-import-steps.md`; needs #1295 on prod |
 
@@ -59,3 +59,16 @@ which enqueues nothing.
 Toggle Active; watch the first 2 executions (failures go to the Ops alert router). Rollback:
 toggle Inactive. Queued outbox rows still send, so for a wrong batch also set the pending rows
 to `cancelled` in `notification_outbox`.
+
+## Before deploy and before first activation
+
+1. **Old pending rows.** On prod, run
+   `select template, status, count(*) from notification_outbox where template in ('review_request','abandoned_cart_recovery','kyc_nudge') and status in ('pending','failed') group by 1,2;`
+   These templates had no email copy before; old rows would send once the new code is live. Cancel any stale ones first.
+2. **Review request first run includes test orders.** The window is orders completed 1 to 7 days ago, so King's K10 and coupon test orders (and tester accounts) will get a review email. Preview with `GET /internal/n8n/review-requests` and cancel or exclude those before activating.
+3. **Onboarding nudge:** preview with `GET /internal/n8n/onboarding-nudges`; it mails every pilot vendor stuck on a step.
+4. **Stale listing alert** repeats weekly by design (one per vendor per ISO week).
+5. **Cron time zone:** crons are written in UTC with workflow timezone Africa/Lusaka. After import, confirm the "next execution" shown in n8n matches the Lusaka time in the table; adjust if it is shifted by 2 hours.
+6. **Slack reports on dry run:** leave `OPS_REPORTS_SLACK_POST` set to `false` (not unset), so the gate node evaluates cleanly.
+7. Activation order: payout prep (dry run), ops digest, then vendor nudges after the GET previews. Customer-facing ones last.
+8. When WhatsApp goes live, phone-less users still go by email for these templates (guarded in the dispatcher).

@@ -546,7 +546,7 @@ class NotificationDispatcher:
         if (
             channel == "whatsapp"
             and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
-            and not whatsapp_configured()
+            and (not whatsapp_configured() or not str(payload_dict.get("phone_e164") or "").strip())
         ):
             if not channel_enabled("email", notif_prefs):
                 self.mark_suppressed(

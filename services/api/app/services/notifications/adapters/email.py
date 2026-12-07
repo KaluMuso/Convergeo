@@ -558,6 +558,7 @@ def render_email_html(
     vars_map.update(
         {
             "nudge_step": html.escape(str(payload.get("nudge_step") or "open the vendor app")),
+            "stale_days": html.escape(str(payload.get("stale_days") or 30)),
             "stale_count": html.escape(str(payload.get("stale_count") or 0)),
             "stale_titles": html.escape(str(payload.get("stale_titles") or "your listings")),
         }

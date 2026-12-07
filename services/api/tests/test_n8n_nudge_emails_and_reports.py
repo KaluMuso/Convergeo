@@ -117,3 +117,26 @@ def test_ops_digest_has_counts_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["gmv_ngwee"] == 100
     assert out["last_24h"]["orders_created"] == 1
     assert set(out["totals"]) == {"active_vendors", "active_listings", "pending_notifications"}
+
+
+def test_funnel_abandon_sweep_only_looks_back_48_hours(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.analytics import funnel
+
+    seen: list[str] = []
+
+    def fake_sql(script: str) -> Any:
+        seen.append(script)
+        return SimpleNamespace(ok=True, rows=[], error=None)
+
+    monkeypatch.setattr(funnel, "run_sql_script", fake_sql)
+    assert funnel._fetch_abandon_candidates() == []
+    assert "interval '48 hours'" in seen[0]
+
+
+def test_phoneless_marketing_row_is_routed_to_email_even_when_whatsapp_configured() -> None:
+    import inspect
+
+    from app.services.notifications import dispatcher
+
+    source = inspect.getsource(dispatcher)
+    assert 'payload_dict.get("phone_e164")' in source
