@@ -335,12 +335,19 @@ def _map_dispute_resolved(payload: Mapping[str, Any]) -> tuple[str, ...]:
 
 
 def _map_payout_sent(payload: Mapping[str, Any]) -> tuple[str, ...]:
-    # Template text is fixed by Meta: first variable is the amount that reaches the
-    # vendor, so prefer the net (after the transfer fee) when the fee is deducted.
+    """{{1}} gross payout, {{2}} Lenco transfer fee, {{3}} net sent, {{4}} destination.
+
+    Fee 0 (platform absorbs it) renders K0.00 and net equals gross.
+    """
+    gross = _require_int(payload, "amount_ngwee")
+    fee = payload.get("fee_ngwee")
+    fee_ngwee = fee if isinstance(fee, int) and not isinstance(fee, bool) and fee > 0 else 0
     net = payload.get("net_ngwee")
-    amount = net if isinstance(net, int) and not isinstance(net, bool) else None
+    net_ngwee = net if isinstance(net, int) and not isinstance(net, bool) else gross - fee_ngwee
     return (
-        format_k(amount if amount is not None else _require_int(payload, "amount_ngwee")),
+        format_k(gross),
+        format_k(fee_ngwee),
+        format_k(net_ngwee),
         _optional_str(payload, "destination_label", fallback="Mobile Money number"),
     )
 
