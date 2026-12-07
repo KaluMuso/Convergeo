@@ -11,6 +11,7 @@ import {
   type ListingImageValidationProblem,
   validateListingImageFile,
 } from "../_lib/listing-image-validate";
+import { NormalizeError, normalizeListingImage } from "../_lib/normalize-listing-image";
 
 import { ListingPhotoGuidance } from "./listing-photo-guidance";
 
@@ -141,7 +142,10 @@ export async function downscaleImageFile(
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, "") || "listing-image";
-  return new File([blob], `${baseName}.jpg`, { type: mimeType, lastModified: Date.now() });
+  return new File([blob], `${baseName}.jpg`, {
+    type: mimeType,
+    lastModified: Date.now(),
+  });
 }
 
 export async function uploadToCloudinaryWithProgress(
@@ -340,7 +344,22 @@ export function ImageManager({
           };
 
           try {
-            const clientProblem = await validateListingImageFile(sourceFile);
+            let prepared: File;
+            try {
+              prepared = await normalizeListingImage(sourceFile);
+            } catch (caught) {
+              const message = listingClientErrorMessage(
+                caught instanceof NormalizeError ? caught.problem : "encode_failed",
+                t,
+              );
+              setPendingUploads((current) =>
+                current.map((item, itemIndex) =>
+                  itemIndex === index ? { ...item, error: message, progress: 0 } : item,
+                ),
+              );
+              continue;
+            }
+            const clientProblem = await validateListingImageFile(prepared);
             if (clientProblem) {
               const message = listingClientErrorMessage(clientProblem, t);
               setPendingUploads((current) =>
@@ -350,7 +369,7 @@ export function ImageManager({
               );
               continue;
             }
-            const downscaled = await downscaleImageFile(sourceFile);
+            const downscaled = await downscaleImageFile(prepared);
             // Dedup (flag `shared_canonical_photos`): skip bytes we already hold.
             const contentSha256 = await sha256Hex(downscaled);
             let publicId: string | null = null;
@@ -419,7 +438,8 @@ export function ImageManager({
 
         syncImages([...localImages, ...attached]);
         setPendingFiles([]);
-        setPendingUploads([]);
+        // Keep failed rows on screen so the vendor sees why; drop the successes.
+        setPendingUploads((current) => current.filter((item) => item.error !== null));
       } finally {
         setBusy(false);
       }
@@ -497,7 +517,9 @@ export function ImageManager({
         `/vendor/listings/${listingId}/images/reorder`,
         {
           method: "PATCH",
-          body: JSON.stringify({ image_ids: filtered.map((image) => image.id) }),
+          body: JSON.stringify({
+            image_ids: filtered.map((image) => image.id),
+          }),
         },
       );
       syncImages(reordered);
@@ -538,7 +560,12 @@ export function ImageManager({
     >
       <header style={{ display: "grid", gap: "var(--sp-2)" }}>
         <h2>{t("listings.images.heading")}</h2>
-        <p>{t("listings.images.intro", { count: totalCount, max: MAX_LISTING_IMAGES })}</p>
+        <p>
+          {t("listings.images.intro", {
+            count: totalCount,
+            max: MAX_LISTING_IMAGES,
+          })}
+        </p>
       </header>
 
       <ListingPhotoGuidance />
@@ -578,10 +605,18 @@ export function ImageManager({
                 <span>
                   {image.position === 1
                     ? t("listings.images.cover_badge")
-                    : t("listings.images.position_label", { position: image.position })}
+                    : t("listings.images.position_label", {
+                        position: image.position,
+                      })}
                 </span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--sp-1)",
+                }}
+              >
                 <button
                   type="button"
                   aria-label={t("listings.images.move_up")}

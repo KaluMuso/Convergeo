@@ -28,6 +28,7 @@ from app.services.kyc.caps import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.field_errors import (
+    COMPARE_AT_MAX_MULTIPLE,
     ListingIntent,
     issues_from_validation_error,
     listing_issue,
@@ -163,6 +164,15 @@ class ListingCreateRequest(StrictModel):
                 "compare_at_ngwee",
                 "compare_at_ngwee must be greater than price_ngwee",
                 "compare_at_too_low",
+            )
+        if (
+            self.compare_at_ngwee is not None
+            and self.compare_at_ngwee > self.price_ngwee * COMPARE_AT_MAX_MULTIPLE
+        ):
+            raise field_value_error(
+                "compare_at_ngwee",
+                "compare_at_ngwee must be at most 2x price_ngwee",
+                "compare_at_too_high",
             )
         # Invalid canonical/standalone pairings get a stable AppError at the
         # shared create seam, before any product or listing row is written.
