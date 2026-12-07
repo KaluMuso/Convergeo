@@ -25,7 +25,9 @@ from app.services.notifications.fallback import (
     DeliveryContext,
     channel_enabled,
     enqueue_fallback_row,
+    log_fallback_decision,
     resolve_fallback_channel,
+    resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.pickup.notify import (
@@ -39,6 +41,9 @@ logger = logging.getLogger(__name__)
 OUTBOX_TABLE = "notification_outbox"
 PROFILES_TABLE = "profiles"
 DEFAULT_BATCH_SIZE = 50
+# Replies to the user's own STOP/START message and login codes they just asked for do
+# not need a stored marketing-style opt-in.
+WHATSAPP_OPT_IN_EXEMPT_TEMPLATES = frozenset({"otp_login", "compliance_confirmation"})
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_BACKOFF_BASE_SECONDS = 60
 DEFAULT_CHANNEL_PACE_SECONDS: dict[str, float] = {
@@ -333,7 +338,7 @@ class NotificationDispatcher:
         try:
             response = (
                 self.client.table(PROFILES_TABLE)
-                .select("phone, locale, notif_prefs")
+                .select("phone, locale, notif_prefs, whatsapp_opt_in_at")
                 .eq("id", recipient_id)
                 .maybe_single()
                 .execute()
@@ -532,6 +537,21 @@ class NotificationDispatcher:
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
         channel = resolve_channel(requested_channel, notif_prefs)
+        if (
+            channel == "whatsapp"
+            and recipient_id is not None
+            and recipient
+            and not recipient.get("whatsapp_opt_in_at")
+            and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+        ):
+            # No recorded WhatsApp opt-in (Meta policy): use SMS or email instead.
+            decision = resolve_primary_channel(notif_prefs, whatsapp_opt_in=False)
+            channel = decision.next_channel or "email"
+            log_fallback_decision(
+                decision,
+                outbox_id=row_id,
+                event_type=str(fresh.get("dedupe_key", "")),
+            )
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
             # live; the bell row above always lands.

@@ -181,6 +181,8 @@ REVIEWED_SUFFIX = (
     "20261205120000_taxonomy_slug_presentations.sql",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261207160000_whatsapp_opt_in_timestamp.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"

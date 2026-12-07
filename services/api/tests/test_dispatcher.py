@@ -719,6 +719,7 @@ def _seed_digest_row(store: InMemoryOutboxStore) -> None:
         "phone": "+260970000001",
         "locale": "en",
         "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
     }
     row = enqueue_outbox_row(
         store,
@@ -820,3 +821,53 @@ async def test_sent_row_without_provider_id_keeps_payload_unchanged(
     updated = store.outbox[row["id"]]
     assert updated["status"] == "sent"
     assert updated["payload"] == before
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_row_goes_to_sms_when_recipient_has_no_opt_in(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-noopt",
+        payload={"recipient_id": "user-1"},
+    )
+
+    stats = await dispatcher.run_batch()
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["sms"]
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_row_stays_on_whatsapp_once_opted_in(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-07T10:00:00+00:00",
+    }
+    _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-opt",
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert [m.channel for m in noop.sent] == ["whatsapp"]

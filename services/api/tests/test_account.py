@@ -28,6 +28,7 @@ class FakeSupabaseStore:
                 "display_name": "Chisomo",
                 "locale": "en",
                 "notif_prefs": {"whatsapp": True, "sms": True, "email": False},
+                "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
             },
             USER_B: {
                 "id": USER_B,
@@ -528,12 +529,45 @@ def test_preferences_defaults_when_empty_json(account_client: TestClient) -> Non
     response = account_client.get("/account/preferences", headers=auth_header(TOKEN_B))
     assert response.status_code == 200
     body = response.json()
+    # No recorded WhatsApp opt-in: reads as off even though prefs default to on.
     assert body["notif_prefs"] == {
-        "whatsapp": True,
+        "whatsapp": False,
         "sms": True,
         "email": True,
     }
+    assert body["whatsapp_opt_in_at"] is None
     assert body["onboarding"] == {"interests": [], "completed_at": None}
+
+
+def test_whatsapp_tick_records_opt_in_timestamp_and_untick_clears_it(
+    account_client: TestClient,
+) -> None:
+    ticked = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": True},
+    )
+    assert ticked.status_code == 200
+    first = ticked.json()["whatsapp_opt_in_at"]
+    assert first is not None
+    assert ticked.json()["notif_prefs"]["whatsapp"] is True
+
+    again = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": True},
+    )
+    assert again.json()["whatsapp_opt_in_at"] == first
+
+    unticked = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": False},
+    )
+    assert unticked.json()["whatsapp_opt_in_at"] is None
+    assert unticked.json()["notif_prefs"]["whatsapp"] is False
+    follow_up = account_client.get("/account/preferences", headers=auth_header(TOKEN_B))
+    assert follow_up.json()["whatsapp_opt_in_at"] is None
 
 
 def test_onboarding_complete_persists_interests(account_client: TestClient) -> None:

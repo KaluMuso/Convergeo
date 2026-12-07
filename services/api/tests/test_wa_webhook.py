@@ -427,6 +427,7 @@ def test_stop_disables_all_channels(
     assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": False, "sms": False, "email": False}
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
 
 
 def test_stop_inbound_enqueues_stop_confirmation(
@@ -529,6 +530,7 @@ def test_start_reenables_all_channels(
     assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": True, "sms": True, "email": True}
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
 
 
 def test_duplicate_status_events_are_idempotent(

@@ -8,7 +8,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
@@ -367,8 +367,18 @@ def _enqueue_opt_confirmation(
         )
 
 
-def _write_notif_prefs(client: Any, profile_id: str, prefs: dict[str, bool]) -> None:
-    client.table(PROFILES_TABLE).update({"notif_prefs": prefs}).eq("id", profile_id).execute()
+def _write_notif_prefs(
+    client: Any,
+    profile_id: str,
+    prefs: dict[str, bool],
+    *,
+    opted_in: bool,
+) -> None:
+    # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
+    opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
+    client.table(PROFILES_TABLE).update(
+        {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
+    ).eq("id", profile_id).execute()
 
 
 def _handle_opt_keyword(
@@ -400,7 +410,7 @@ def _handle_opt_keyword(
         )
         return True
 
-    _write_notif_prefs(client, str(profile["id"]), prefs)
+    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
     if inbound_message_id:
         _enqueue_opt_confirmation(
             client,

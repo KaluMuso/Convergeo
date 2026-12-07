@@ -85,6 +85,7 @@ class OnboardingState(BaseModel):
 
 class PreferencesResponse(BaseModel):
     notif_prefs: NotificationPrefs
+    whatsapp_opt_in_at: str | None = None
     onboarding: OnboardingState
 
 
@@ -174,9 +175,14 @@ def _merge_notif_prefs(raw: Any, channel_prefs: NotificationPrefs) -> dict[str, 
     return merged
 
 
-def _preferences_response(raw: Any) -> PreferencesResponse:
+def _preferences_response(raw: Any, opt_in_at: Any = None) -> PreferencesResponse:
+    prefs = _normalize_notif_prefs(raw)
+    opted_in = isinstance(opt_in_at, str) and bool(opt_in_at)
+    # No recorded opt-in means WhatsApp is off, whatever the stored preference says.
+    prefs.whatsapp = prefs.whatsapp and opted_in
     return PreferencesResponse(
-        notif_prefs=_normalize_notif_prefs(raw),
+        notif_prefs=prefs,
+        whatsapp_opt_in_at=opt_in_at if opted_in else None,
         onboarding=_extract_onboarding(raw),
     )
 
@@ -460,7 +466,7 @@ def get_preferences(
     client = _user_client(current_user)
     response = (
         client.table("profiles")
-        .select("notif_prefs")
+        .select("notif_prefs, whatsapp_opt_in_at")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -472,7 +478,7 @@ def get_preferences(
             message="Profile not found",
             http_status=404,
         )
-    return _preferences_response(row.get("notif_prefs"))
+    return _preferences_response(row.get("notif_prefs"), row.get("whatsapp_opt_in_at"))
 
 
 @router.patch("/preferences", response_model=PreferencesResponse)
@@ -490,7 +496,7 @@ def patch_preferences(
     client = _user_client(current_user)
     existing_response = (
         client.table("profiles")
-        .select("notif_prefs")
+        .select("notif_prefs, whatsapp_opt_in_at")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -514,13 +520,21 @@ def patch_preferences(
 
     merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
 
-    response = (
-        client.table("profiles").update({"notif_prefs": merged}).eq("id", current_user.id).execute()
-    )
+    profile_updates: dict[str, Any] = {"notif_prefs": merged}
+    if body.whatsapp is True and not row.get("whatsapp_opt_in_at"):
+        # Consent evidence: first tick records when; later saves keep the original time.
+        profile_updates["whatsapp_opt_in_at"] = datetime.now(UTC).isoformat()
+    elif body.whatsapp is False:
+        profile_updates["whatsapp_opt_in_at"] = None
+    response = client.table("profiles").update(profile_updates).eq("id", current_user.id).execute()
     rows = _extract_data(response)
     if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return _preferences_response(rows[0].get("notif_prefs"))
-    return _preferences_response(merged)
+        return _preferences_response(
+            rows[0].get("notif_prefs"),
+            rows[0].get("whatsapp_opt_in_at", profile_updates.get("whatsapp_opt_in_at")),
+        )
+    opt_in_at = profile_updates.get("whatsapp_opt_in_at", row.get("whatsapp_opt_in_at"))
+    return _preferences_response(merged, opt_in_at)
 
 
 @router.patch("/onboarding", response_model=PreferencesResponse)
@@ -542,7 +556,7 @@ def complete_onboarding(
     client = _user_client(current_user)
     existing_response = (
         client.table("profiles")
-        .select("notif_prefs")
+        .select("notif_prefs, whatsapp_opt_in_at")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -569,8 +583,12 @@ def complete_onboarding(
     response = client.table("profiles").update(profile_updates).eq("id", current_user.id).execute()
     rows = _extract_data(response)
     if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return _preferences_response(rows[0].get("notif_prefs"))
-    return _preferences_response(merged)
+        return _preferences_response(
+            rows[0].get("notif_prefs"),
+            rows[0].get("whatsapp_opt_in_at", profile_updates.get("whatsapp_opt_in_at")),
+        )
+    opt_in_at = profile_updates.get("whatsapp_opt_in_at", row.get("whatsapp_opt_in_at"))
+    return _preferences_response(merged, opt_in_at)
 
 
 RECENTLY_VIEWED_MAX = 20

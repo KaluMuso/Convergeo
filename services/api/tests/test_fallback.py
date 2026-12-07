@@ -694,6 +694,7 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
         "phone": "+260970000000",
         "locale": "en",
         "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
     }
     whatsapp_row = enqueue_outbox_row(
         store,
