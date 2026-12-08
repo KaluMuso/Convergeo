@@ -151,7 +151,7 @@
     }
   },
   "apiErrors": {
-    "network": "We could not reach Vergeo5. Check your data or Wi-Fi and try again. You have not been charged.",
+    "network": "We could not reach Vergeo5. Check your data or Wi-Fi and try again. If you were paying, check My orders before paying again.",
     "signedOut": "Your session has ended. Please sign in again and retry.",
     "forbidden": "Your account cannot do this. If you think that is wrong, contact support.",
     "rateLimited": "Too many tries in a short time. Wait a minute and try again.",

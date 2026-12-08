@@ -156,7 +156,7 @@
     }
   },
   "apiErrors": {
-    "network": "Impossible de joindre Vergeo5. Vérifiez vos données ou le Wi-Fi puis réessayez. Vous n'avez pas été débité.",
+    "network": "Impossible de joindre Vergeo5. Vérifiez vos données ou le Wi-Fi puis réessayez. Si vous étiez en train de payer, consultez Mes commandes avant de payer à nouveau.",
     "signedOut": "Votre session a expiré. Reconnectez-vous puis réessayez.",
     "forbidden": "Votre compte ne peut pas faire cela. Si c'est une erreur, contactez le support.",
     "rateLimited": "Trop d'essais en peu de temps. Attendez une minute puis réessayez.",
