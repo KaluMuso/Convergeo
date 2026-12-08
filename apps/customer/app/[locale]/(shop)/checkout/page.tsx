@@ -79,8 +79,8 @@ export function generateStaticParams() {
 
 function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): CheckoutShellLabels {
   const t = createTranslator({ locale, messages, namespace: "checkout" });
-  // Shared plain-language API error sentences live in the always-loaded common messages.
-  const commonT = createTranslator({ locale, messages });
+  // Shared plain-language API error sentences live in the always-loaded `common` namespace.
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   return {
     pageTitle: t("checkout.pageTitle"),
