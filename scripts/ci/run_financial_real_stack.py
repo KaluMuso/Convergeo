@@ -185,6 +185,8 @@ FORWARD = [
     "20261205120000_taxonomy_slug_presentations.sql",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000_rls_helper_functions_private_schema.sql",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
     "20261207160000_claim_payment_after_cancelled_attempt.sql",
 ]
@@ -568,7 +570,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 222 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 223 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

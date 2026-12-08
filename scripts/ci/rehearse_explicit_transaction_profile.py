@@ -181,6 +181,8 @@ REVIEWED_SUFFIX = (
     "20261205120000_taxonomy_slug_presentations.sql",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000_rls_helper_functions_private_schema.sql",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
     "20261207160000_claim_payment_after_cancelled_attempt.sql",
 )
@@ -777,9 +779,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 222 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 223 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 222 source migrations",
+            "disposable copy does not match 223 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -865,7 +867,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 222 migrations",
+                        "error: disposable failure cleanup could not restore 223 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1235,7 +1237,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 222 migrations"
+                    "normal full replay did not restore 223 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")
