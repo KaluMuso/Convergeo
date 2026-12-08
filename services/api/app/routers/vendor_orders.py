@@ -442,7 +442,12 @@ def _vendor_reject_refund_key(order_id: str) -> str:
     return f"vendor-reject-{order_id}"
 
 
-def _start_vendor_reject_refund(service_client: _ServiceRoleClient, *, order_id: str) -> bool:
+def _start_vendor_reject_refund(
+    service_client: _ServiceRoleClient,
+    *,
+    order_id: str,
+    alert: str = "vendor_reject_refund_pending",
+) -> bool:
     """Create the full refund for a paid order the vendor just rejected.
 
     The refund goes ONLY to the number that paid (``resolve_operator_refund_destination``
@@ -467,7 +472,7 @@ def _start_vendor_reject_refund(service_client: _ServiceRoleClient, *, order_id:
         logger.error(
             "vendor reject refund not created; support must retry",
             extra={
-                "alert": "vendor_reject_refund_pending",
+                "alert": alert,
                 "order_id": order_id,
                 "error_code": getattr(exc, "code", type(exc).__name__),
             },

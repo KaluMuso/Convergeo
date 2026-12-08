@@ -103,7 +103,8 @@
     "title": "Receipt ndi invoice",
     "download": "Tsitsani receipt",
     "stubHelp": "PDF download idzakhala pano posachedwa.",
-    "unavailable": "Receipt silipo pano"
+    "unavailable": "Receipt silipo pano",
+    "error": "Sitinathe kutsegula receipt yanu. Yesaninso."
   },
   "dispatch": {
     "title": "Zosintha za delivery",

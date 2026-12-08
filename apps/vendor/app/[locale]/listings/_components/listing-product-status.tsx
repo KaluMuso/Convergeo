@@ -30,7 +30,7 @@ export function ListingProductStatusChip({
       <StatusChip
         tone="warning"
         label={t("listings.manage.productStatus.inReview")}
-        className={className}
+        className={`max-w-full whitespace-normal text-left leading-snug ${className ?? ""}`.trim()}
       />
     );
   }

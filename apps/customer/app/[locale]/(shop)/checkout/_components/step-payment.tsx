@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
@@ -64,6 +64,8 @@ export type PaymentStepLabels = {
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */
   paymentsDisabled: string;
+  /** Plain-language sentences for API error codes (shared map); used before the generic `error`. */
+  apiErrors?: ApiErrorMessages;
   /** UX pass 4 — plain-language COD explainer. Templates use {amount} / {cap} / {total}. */
   codGuide?: PaymentCodGuideLabels;
 };
@@ -274,7 +276,7 @@ export function StepPayment({
             ? labels.paymentsDisabled
             : error instanceof ApiError && error.code === "checkout.invalid_payer_number"
               ? labels.invalidPayer
-              : labels.error,
+              : (apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error),
         );
         setLoading(false);
       }
@@ -341,7 +343,7 @@ export function StepPayment({
           return;
         }
       }
-      setErrorMessage(labels.error);
+      setErrorMessage(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error);
     } finally {
       setLoading(false);
     }
