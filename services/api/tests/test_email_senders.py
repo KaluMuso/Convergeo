@@ -140,7 +140,7 @@ async def test_unknown_email_template_fails_permanently_instead_of_sending_a_rec
             id="m1",
             dedupe_key="abandoned_cart:c1:email",
             channel="email",
-            template="abandoned_cart_recovery",
+            template="price_drop_alert",
             payload={"email": "a@example.com"},
         )
     )

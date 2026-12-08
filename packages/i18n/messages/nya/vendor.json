@@ -14,7 +14,7 @@
       "30d": "Masiku 30"
     },
     "cards": {
-      "sales": "⚠ Sales",
+      "sales": "⚠ Sales (item value)",
       "orders": "Ma-order",
       "views": "Cart/checkout events"
     },
@@ -1296,7 +1296,7 @@
     "loading": "Ikuyenda dashboard…",
     "offlineNotice": "Showing saved data — connect to refresh.",
     "takings": {
-      "label": "Sales today",
+      "label": "⚠ Customers paid",
       "caption": "⚠ Tsimikizanied revenue for {date} (Lusaka time)",
       "emptyCaption": "⚠ No confirmed revenue yet today — totals come from real orders only."
     },
@@ -1306,8 +1306,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Sales",
+      "gmv": "⚠ Sales (item value)",
       "gmvCaption": "30 days",
+      "earn": "⚠ You earn",
+      "earnCaption": "⚠ After fees, all time",
       "unavailable": "We couldn't load shop stats. Check your connection and pull to refresh."
     },
     "needsAction": {
@@ -1650,7 +1652,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their order ID and PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their order ID and PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",
