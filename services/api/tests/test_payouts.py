@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
@@ -92,6 +92,13 @@ def _processing_payout_row(
     }
 
 
+def _sort_key(column: str) -> Callable[[dict[str, Any]], Any]:
+    def key(row: dict[str, Any]) -> Any:
+        return row.get(column, "")
+
+    return key
+
+
 def _fake_column_value(row: dict[str, Any], column: str) -> Any:
     """Model the one JSON-path equality used by the real PostgREST claim."""
     if column == "resolve_snapshot->dispatch->>state":
@@ -105,8 +112,9 @@ class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
         self._filters = filters
-        self._order: tuple[str, bool] | None = None
+        self._order: list[tuple[str, bool]] = []
         self._limit: int | None = None
+        self._range: tuple[int, int] | None = None
         self._maybe_single = False
         self._pending_op: str | None = None
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
@@ -130,11 +138,15 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._order.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
         self._limit = count
+        return self
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -176,9 +188,11 @@ class FakeQuery:
             return MagicMock(data=updated, count=len(updated))
 
         rows = self._apply_filters(self._parent.rows)
-        if self._order is not None:
-            column, desc = self._order
-            rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
+        # Multi-key order: stable sorts applied from the last key to the first.
+        for column, desc in reversed(self._order):
+            rows = sorted(rows, key=_sort_key(column), reverse=desc)
+        if self._range is not None:
+            rows = rows[self._range[0] : self._range[1] + 1]
         if self._limit is not None:
             rows = rows[: self._limit]
         if self._maybe_single:
@@ -195,9 +209,7 @@ class FakeQuery:
                 allowed = set(value)
                 filtered = [row for row in filtered if row.get(column) in allowed]
             elif op == "gte":
-                filtered = [
-                    row for row in filtered if str(row.get(column, "")) >= str(value)
-                ]
+                filtered = [row for row in filtered if str(row.get(column, "")) >= str(value)]
         return filtered
 
 
@@ -1570,20 +1582,29 @@ async def test_historical_pending_queries_original_reference_without_reposting(
     row["resolve_snapshot"].pop("dispatch")
     fake_client.tables["payouts"].rows.append(row)
     query = MagicMock()
-    query.query_transfer_status = AsyncMock(return_value=ProviderResult(
-        requested_reference=row["lenco_reference"], outcome=outcome,
-        reference=row["lenco_reference"], provider_reference="provider-historical-crash",
-        status=outcome.value, amount_major="300.00", currency="ZMW",
-        debit_account_id="lenco-acct-1",
-        destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
-    ))
+    query.query_transfer_status = AsyncMock(
+        return_value=ProviderResult(
+            requested_reference=row["lenco_reference"],
+            outcome=outcome,
+            reference=row["lenco_reference"],
+            provider_reference="provider-historical-crash",
+            status=outcome.value,
+            amount_major="300.00",
+            currency="ZMW",
+            debit_account_id="lenco-acct-1",
+            destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+        )
+    )
     post = AsyncMock()
     with patch(
         "app.services.payouts.retry._post_payout_ledger", return_value="ledger-old"
     ) as ledger:
         result = await retry_payout_row(
-            service_client, row, query_transfer_status=query,
-            initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock,
+            service_client,
+            row,
+            query_transfer_status=query,
+            initiate_momo_payout=post,
+            initiate_bank_payout=bank_payout_mock,
         )
     query.query_transfer_status.assert_awaited_once_with(row["lenco_reference"])
     post.assert_not_awaited()
@@ -1600,7 +1621,8 @@ async def test_historical_pending_queries_original_reference_without_reposting(
 
 @pytest.mark.asyncio
 async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
-    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
     bank_payout_mock: AsyncMock,
 ) -> None:
     row = _processing_payout_row(reference="pay-historical-timeout")
@@ -1611,20 +1633,29 @@ async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
     query.query_transfer_status = AsyncMock(side_effect=TimeoutError("synthetic timeout"))
     post = AsyncMock()
     with pytest.raises(TimeoutError):
-        await retry_payout_row(service_client, row, query_transfer_status=query,
-                               initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock)
+        await retry_payout_row(
+            service_client,
+            row,
+            query_transfer_status=query,
+            initiate_momo_payout=post,
+            initiate_bank_payout=bank_payout_mock,
+        )
     post.assert_not_awaited()
     assert row["status"] == "processing"
     assert row["resolve_snapshot"]["dispatch"]["state"] == "possibly_sent"
 
 
-@pytest.mark.parametrize("snapshot", [
-    {}, {"retry_attempts": 0},
-    {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
-    {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
-    {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
-    {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
-])
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        {},
+        {"retry_attempts": 0},
+        {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
+        {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
+        {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
+        {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
+    ],
+)
 def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str, Any]) -> None:
     from app.services.payouts.retry import _has_never_sent_provenance
 
@@ -1633,7 +1664,8 @@ def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str
 
 
 def test_first_dispatch_cas_rechecks_database_marker(
-    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.services.payouts.retry import _claim_first_dispatch
@@ -1644,13 +1676,21 @@ def test_first_dispatch_cas_rechecks_database_marker(
     stale = {**row["resolve_snapshot"], "dispatch": {"state": "never_sent"}}
     # Stored marker changed between the caller's read and its conditional UPDATE.
     fake_client.tables["payouts"].rows.append(row)
-    profile = VendorPayoutProfile(vendor_id=VENDOR_ID, owner_user_id=OWNER_ID,
-                                 phone="0961111111", operator="mtn",
-                                 legal_name="Synthetic", rail="mtn")
-    assert _claim_first_dispatch(service_client, payout_row=row, snapshot=stale,
-                                 profile=profile, clock=datetime.now(UTC)) is None
+    profile = VendorPayoutProfile(
+        vendor_id=VENDOR_ID,
+        owner_user_id=OWNER_ID,
+        phone="0961111111",
+        operator="mtn",
+        legal_name="Synthetic",
+        rail="mtn",
+    )
+    assert (
+        _claim_first_dispatch(
+            service_client, payout_row=row, snapshot=stale, profile=profile, clock=datetime.now(UTC)
+        )
+        is None
+    )
     assert row["resolve_snapshot"]["dispatch"]["state"] == "pending"
-
 
 
 async def _hold_then_clear(
@@ -1928,3 +1968,96 @@ async def test_destination_changed_alert_audit_failure_does_not_change_outcome(
     assert outcome == "manual"
     momo_payout.assert_not_awaited()
     assert row["resolve_snapshot"]["hold_reason"] == "destination_changed_after_hold"
+
+
+@pytest.mark.asyncio
+async def test_retry_sweep_pages_past_held_rows(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """qa-1 #1226: 60 parked rows must not hide a newer payout from the sweep."""
+    fake_client.tables["payouts"].rows = []
+    for i in range(60):
+        fake_client.tables["payouts"].rows.append(
+            {
+                "id": f"held-{i:03d}",
+                "vendor_id": VENDOR_ID,
+                "amount_ngwee": 1_000,
+                "status": "processing",
+                "created_at": f"2026-12-01T00:00:{i:02d}+00:00",
+                "resolve_snapshot": {"held": True},
+            }
+        )
+    fake_client.tables["payouts"].rows.append(
+        {
+            "id": "fresh-1",
+            "vendor_id": VENDOR_ID,
+            "amount_ngwee": 5_000,
+            "status": "pending",
+            "created_at": "2026-12-02T00:00:00+00:00",
+            "resolve_snapshot": {},
+        }
+    )
+    seen: list[str] = []
+
+    async def fake_retry(_client: Any, row: dict[str, Any], **_kw: Any) -> str:
+        seen.append(str(row["id"]))
+        return "completed"
+
+    with (
+        patch("app.services.payouts.retry.retry_payout_row", side_effect=fake_retry),
+        patch("app.services.payouts.gate.assert_payouts_execution_allowed"),
+    ):
+        stats = await retry_pending_payouts(
+            service_client,
+            query_transfer_status=MagicMock(),
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=AsyncMock(),
+        )
+
+    assert seen == ["fresh-1"]
+    assert stats.completed == 1
+    assert stats.skipped == 60
+    assert stats.scanned == 61
+
+
+def test_batch_lists_payable_vendors_from_one_ledger_query(
+    service_client: FakeServiceClient,
+) -> None:
+    """qa-1 #1226: vendors beyond the first 100 table rows are still batched."""
+    from app.services.db import SqlResult
+    from app.services.payouts.batching import list_vendors_with_released_balance
+
+    late_vendor = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    with (
+        patch(
+            "app.services.payouts.batching.run_sql_script",
+            return_value=SqlResult(ok=True, rows=[late_vendor, VENDOR_ID]),
+        ) as run,
+        patch(
+            "app.services.payouts.batching.compute_eligibility",
+            side_effect=lambda _c, vid: MagicMock(
+                available_ngwee=10_000 if vid == late_vendor else 0
+            ),
+        ),
+    ):
+        found = list_vendors_with_released_balance(service_client, min_ngwee=1)
+
+    assert found == [late_vendor]  # ineligible vendor filtered after the candidate query
+    assert run.call_count == 1
+    assert "vendor_payable" in run.call_args.args[0]
+
+
+def test_batch_candidate_query_failure_is_loud(service_client: FakeServiceClient) -> None:
+    from app.services.db import SqlResult
+    from app.services.ledger.engine import LedgerError
+    from app.services.payouts.batching import list_vendors_with_released_balance
+
+    with (
+        patch(
+            "app.services.payouts.batching.run_sql_script",
+            return_value=SqlResult(ok=False, rows=[], error="boom"),
+        ),
+        pytest.raises(LedgerError),
+    ):
+        list_vendors_with_released_balance(service_client)

@@ -631,8 +631,20 @@ def add_ticket_to_checkout(
         code=promo_code,
         line_total_ngwee=line_total,
     )
-    charged = line_total - discount
-    charged_unit = charged // qty if qty else 0
+    charged_unit = (line_total - discount) // qty
+    if charged_unit <= 0:
+        # order_items.unit_price_ngwee must be > 0: a promo that zeroes the ticket
+        # cannot ride the paid-ticket path (it used to 500 at the insert).
+        raise AppError(
+            code="promo_not_applicable",
+            message="This promo code cannot make a paid ticket free",
+            http_status=422,
+            details={"message_key": "events.ticketPurchase.errors.promoNotApplicable"},
+        )
+    # Whole-ngwee unit price: fold the remainder (< qty ngwee) into the discount so the
+    # order subtotal, GMV reservation, fee basis and promo redemption all agree.
+    charged = charged_unit * qty
+    discount = line_total - charged
     fee_payer = normalize_fee_payer(ctx["event"].get("platform_fee_payer"))
     fee = platform_fee_ngwee(line_total_ngwee=charged, fee_payer=fee_payer, is_free=False)
     title = str(ticket_type.get("name") or "Ticket")

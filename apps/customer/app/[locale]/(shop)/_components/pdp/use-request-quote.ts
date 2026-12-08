@@ -4,10 +4,7 @@ import { ApiError } from "@vergeo/config";
 import { useCallback, useMemo, useState } from "react";
 
 import { useSession } from "../../../../../lib/customer-session";
-import {
-  createRfqApiClient,
-  RFQ_DETAILS_MAX_CHARS,
-} from "../../../../../lib/rfq-api";
+import { createRfqApiClient, RFQ_DETAILS_MAX_CHARS } from "../../../../../lib/rfq-api";
 
 export type RequestQuoteStatus = "idle" | "sending" | "success" | "error";
 
@@ -54,16 +51,13 @@ function mapError(error: unknown): string {
 }
 
 export function useRequestQuote(): UseRequestQuoteResult {
-  const { session, loading } = useSession();
+  const { session, loading } = useSession({ defer: true });
   const [status, setStatus] = useState<RequestQuoteStatus>("idle");
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [reusedExistingThread, setReusedExistingThread] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
 
-  const getToken = useCallback(
-    () => session?.access_token ?? null,
-    [session?.access_token],
-  );
+  const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const rfqClient = useMemo(() => createRfqApiClient(getToken), [getToken]);
 
   const reset = useCallback(() => {

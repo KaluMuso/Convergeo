@@ -8,7 +8,6 @@ import {
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
-import { OtpField } from "@vergeo/ui/src/otp-field";
 import { Switch } from "@vergeo/ui/src/switch";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -334,7 +333,7 @@ function DeleteSection({ locale }: { locale: string }) {
   };
 
   const handleDelete = async () => {
-    if (phrase.trim() !== DELETE_CONFIRMATION_PHRASE || otp.length !== 6) {
+    if (phrase.trim() !== DELETE_CONFIRMATION_PHRASE || otp.length < 6 || otp.length > 8) {
       return;
     }
     setLoading(true);
@@ -360,7 +359,7 @@ function DeleteSection({ locale }: { locale: string }) {
   };
 
   const phraseMatches = phrase.trim() === DELETE_CONFIRMATION_PHRASE;
-  const canSubmit = phraseMatches && otp.length === 6 && !loading && !done;
+  const canSubmit = phraseMatches && otp.length >= 6 && otp.length <= 8 && !loading && !done;
 
   return (
     <section
@@ -405,11 +404,17 @@ function DeleteSection({ locale }: { locale: string }) {
             {otpSent ? t("otpResend") : t("sendOtp")}
           </Button>
         </div>
-        <OtpField
-          ariaLabel={t("otpAria")}
-          getDigitAriaLabel={(index) => t("otpDigit", { position: index + 1, total: 6 })}
-          onChange={setOtp}
-          onComplete={setOtp}
+        {/* Email OTPs are 6-8 digits (prod Supabase sends 8), so no fixed-box field here. */}
+        <input
+          aria-label={t("otpAria")}
+          autoComplete="one-time-code"
+          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-sm tracking-widest"
+          id="delete-otp"
+          inputMode="numeric"
+          maxLength={8}
+          onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))}
+          pattern="[0-9]{6,8}"
+          type="text"
           value={otp}
         />
       </div>

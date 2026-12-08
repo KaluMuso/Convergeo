@@ -225,6 +225,37 @@ def test_refund_lane2_golden() -> None:
     )
 
 
+def test_refund_lane2_pickup_order_drops_zero_vendor_retained_leg() -> None:
+    """qa-1 #1224: pickup + no return transport retains 0 for the vendor (no 0 leg)."""
+    result = refund_lane2(
+        escrow_release_ngwee=100_000,
+        refund_to_customer_ngwee=90_000,
+        vendor_retained_ngwee=0,
+        restocking_fee_ngwee=10_000,
+        vendor_id=VENDOR_A,
+    )
+    assert _sum_legs(result) == 0
+    assert result.legs == (
+        PostingLeg(AccountRef("escrow"), 100_000),
+        PostingLeg(AccountRef("platform_cash"), -90_000),
+        PostingLeg(AccountRef("commission_revenue"), -10_000),
+    )
+
+
+def test_refund_lane2_zero_restocking_fee_drops_commission_leg() -> None:
+    result = refund_lane2(
+        escrow_release_ngwee=100_000,
+        refund_to_customer_ngwee=100_000,
+        vendor_retained_ngwee=0,
+        restocking_fee_ngwee=0,
+        vendor_id=VENDOR_A,
+    )
+    assert result.legs == (
+        PostingLeg(AccountRef("escrow"), 100_000),
+        PostingLeg(AccountRef("platform_cash"), -100_000),
+    )
+
+
 def ensure_idempotency_column(conn: PgConn) -> None:
     result = conn.run(
         """

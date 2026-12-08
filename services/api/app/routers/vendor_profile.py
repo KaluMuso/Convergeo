@@ -413,6 +413,24 @@ def _assert_slug_available(
             http_status=409,
             details={"message_key": "vendor.profile.errors.slug_taken"},
         )
+    # A slug another shop gave up still redirects to that shop; do not let anyone reuse it.
+    retired = (
+        service_client.client.table("vendors")
+        .select("id")
+        .eq("caps_snapshot->>previous_slug", slug)
+        .limit(1)
+        .execute()
+    )
+    retired_rows = getattr(retired, "data", None)
+    if isinstance(retired_rows, list) and any(
+        isinstance(row, dict) and str(row.get("id")) != vendor_id for row in retired_rows
+    ):
+        raise AppError(
+            code="conflict",
+            message="slug is already taken",
+            http_status=409,
+            details={"message_key": "vendor.profile.errors.slug_taken"},
+        )
 
 
 def _apply_slug_change(

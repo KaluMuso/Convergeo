@@ -145,6 +145,7 @@
     "errors": {
       "generic": "Impossible de traiter la demande. Réessayez.",
       "freeUseRsvp": "C'est un événement gratuit — utilisez Réserver.",
+      "promoNotApplicable": "Ce code promo ne peut pas rendre un billet payant gratuit.",
       "paidUseCheckout": "Ce billet nécessite un paiement.",
       "oversell": "Plus disponible",
       "attendeeNamesRequired": "Saisissez un nom pour chaque billet.",

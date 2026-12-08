@@ -20,6 +20,7 @@ from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
+from app.services.payments.network import network_for_msisdn, rail_matches_number
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from app.settings import Settings, get_settings
@@ -43,6 +44,8 @@ class PayoutBalances(StrictModel):
     escrow_held_ngwee: int
     released_available_ngwee: int
     paid_out_ngwee: int
+    # Released money already committed to in-flight payouts (not yet paid out).
+    reserved_ngwee: int = 0
     payouts_blocked: bool
     # True while the platform payout kill switch is off: no payout will run for
     # any vendor, so the UI must not present balances as about to be paid.
@@ -68,7 +71,8 @@ class PayoutHistoryResponse(StrictModel):
 class PayoutMethodChangeRequest(StrictModel):
     payout_msisdn: str = Field(min_length=9, max_length=20)
     payout_rail: MomoOperator
-    otp: str = Field(min_length=6, max_length=6)
+    # Supabase email OTPs are 6-8 digits (prod uses 8); never pin the length to 6.
+    otp: str = Field(min_length=6, max_length=8)
     channel: ReauthChannel = "email"
 
     @field_validator("otp")
@@ -224,6 +228,7 @@ def compute_vendor_balances(
         escrow_held_ngwee=vendor_escrow_held_ngwee(vendor_id),
         released_available_ngwee=eligibility.available_ngwee,
         paid_out_ngwee=vendor_paid_out_ngwee(vendor_id),
+        reserved_ngwee=eligibility.reserved_ngwee,
         payouts_blocked=payouts_blocked,
         payouts_paused=not payouts_enabled(),
         payout_hold_until=payout_hold_until,
@@ -552,6 +557,18 @@ async def change_payout_method(
             code="invalid_rail",
             message="payout_rail must be mtn, airtel, or zamtel",
             http_status=400,
+        )
+
+    if not rail_matches_number(normalized_msisdn, body.payout_rail):
+        raise AppError(
+            code="payout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "rail": body.payout_rail,
+                "detected_rail": network_for_msisdn(normalized_msisdn),
+            },
         )
 
     # Idempotent repeat: the OTP is single-use, so a second Save of the number already

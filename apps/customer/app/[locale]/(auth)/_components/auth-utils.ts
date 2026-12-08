@@ -10,6 +10,7 @@ export type AuthErrorCode =
   | "invalid_credentials"
   | "email_not_confirmed"
   | "already_registered"
+  | "invalid_email"
   | "network"
   | "client_unavailable"
   | "service_unavailable"
@@ -86,6 +87,8 @@ export function parseAuthError(error: unknown): ParsedAuthError {
         return { code: "invalid_credentials" };
       case "email_not_confirmed":
         return { code: "email_not_confirmed" };
+      case "email_address_invalid":
+        return { code: "invalid_email" };
       case "otp_expired":
       case "flow_state_expired":
         return { code: "expired" };

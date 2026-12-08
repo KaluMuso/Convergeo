@@ -59,6 +59,10 @@ vi.mock("./_components/cart/lazy-cart-host-slot-on-other-routes", () => ({
   LazyCartHostSlotOnOtherRoutes: () => <div data-testid="cart-host-slot" />,
 }));
 
+vi.mock("../_components/lazy-checkout-messages", () => ({
+  LazyCheckoutMessages: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

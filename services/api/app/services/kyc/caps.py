@@ -450,16 +450,16 @@ def enforce_payout_velocity(
     client: ServiceClient = service_client.client
     response = (
         client.table("payouts")
-        .select("amount_ngwee", count="exact")
+        .select("amount_ngwee, payout_kind")
         .eq("vendor_id", limits.vendor_id)
         .gte("created_at", since)
         .in_("status", ["pending", "processing", "paid"])
         .execute()
     )
-    payouts = _rows(response)
-    payout_count = getattr(response, "count", None)
-    if not isinstance(payout_count, int):
-        payout_count = len(payouts)
+    # Customer refund payouts are parked under the order's vendor_id but are not
+    # vendor payouts: they must not consume the vendor's daily velocity caps.
+    payouts = [row for row in _rows(response) if row.get("payout_kind") != "customer_refund"]
+    payout_count = len(payouts)
 
     amount_total = sum(int(row.get("amount_ngwee", 0)) for row in payouts)
 

@@ -281,7 +281,7 @@ def test_fully_refunded_remainder_is_not_released(
 ) -> None:
     wired["ctx"] = _ctx(buyer_confirmed=True)
     monkeypatch.setattr(rel, "order_has_refund_remainder", lambda _o: True)
-    monkeypatch.setattr(rel, "remaining_escrow_ngwee", lambda _o: 0)
+    monkeypatch.setattr(rel, "release_remainder_snapshot", lambda _o: (0, 0, 0))
     r = _go()
     assert (r.outcome, r.reason) == ("not_eligible", "order_refunded")
     assert wired["posted"] == []
@@ -293,7 +293,7 @@ def test_refund_lookup_failure_holds(
     wired["ctx"] = _ctx(buyer_confirmed=True, delivery_fee_ngwee=2_000)
     monkeypatch.setattr(rel, "delivery_fee_already_captured", lambda _o: False)
     monkeypatch.setattr(rel, "order_has_refund_remainder", lambda _o: True)
-    monkeypatch.setattr(rel, "remaining_escrow_ngwee", lambda _o: 5_000)
+    monkeypatch.setattr(rel, "release_remainder_snapshot", lambda _o: (5_000, 0, 0))
 
     def boom(_o: str) -> int:
         raise ReleaseAccountingError("x")
@@ -301,6 +301,83 @@ def test_refund_lookup_failure_holds(
     monkeypatch.setattr(rel, "delivery_fee_refunded_ngwee", boom)
     r = _go()
     assert (r.outcome, r.reason) == ("held", "refund_lookup_failed")
+
+
+def test_refund_remainder_check_failure_holds_fail_closed(
+    monkeypatch: pytest.MonkeyPatch, wired: dict[str, Any]
+) -> None:
+    wired["ctx"] = _ctx(buyer_confirmed=True)
+    monkeypatch.setattr(rel, "delivery_fee_already_captured", lambda _o: False)
+
+    def boom(_o: str) -> bool:
+        raise ReleaseAccountingError("x")
+
+    monkeypatch.setattr(rel, "order_has_refund_remainder", boom)
+    r = _go()
+    assert (r.outcome, r.reason) == ("held", "ledger_lookup_failed")
+    assert wired["posted"] == []
+
+
+def test_remainder_snapshot_failure_holds_instead_of_reading_zero(
+    monkeypatch: pytest.MonkeyPatch, wired: dict[str, Any]
+) -> None:
+    wired["ctx"] = _ctx(buyer_confirmed=True)
+    monkeypatch.setattr(rel, "delivery_fee_already_captured", lambda _o: False)
+    monkeypatch.setattr(rel, "order_has_refund_remainder", lambda _o: True)
+
+    def boom(_o: str) -> tuple[int, int, int]:
+        raise ReleaseAccountingError("x")
+
+    monkeypatch.setattr(rel, "release_remainder_snapshot", boom)
+    r = _go()
+    # A failed read must never look like "nothing left" (order_refunded).
+    assert (r.outcome, r.reason) == ("held", "ledger_lookup_failed")
+    assert wired["posted"] == []
+
+
+class _Stop(Exception):
+    pass
+
+
+def _gross_seen_by_scaling(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    seen: dict[str, int] = {}
+
+    def spy(_snap: Any, *, target_gross_ngwee: int, original_gross_ngwee: int) -> Any:
+        seen["target"] = target_gross_ngwee
+        raise _Stop
+
+    monkeypatch.setattr(rel, "scale_commission_snapshot_for_gross", spy)
+    return seen
+
+
+def test_retry_after_crash_rebuilds_the_escrow_the_first_attempt_saw(
+    monkeypatch: pytest.MonkeyPatch, wired: dict[str, Any]
+) -> None:
+    # 8,000 left in escrow after a partial refund; 1,000 commission was already
+    # captured by the crashed first attempt. Vendor gross must still be 8,000 (not 7,000).
+    wired["ctx"] = _ctx(buyer_confirmed=True, delivery_fee_ngwee=0)
+    monkeypatch.setattr(rel, "delivery_fee_already_captured", lambda _o: False)
+    monkeypatch.setattr(rel, "order_has_refund_remainder", lambda _o: True)
+    monkeypatch.setattr(rel, "release_remainder_snapshot", lambda _o: (7_000, 1_000, 0))
+    seen = _gross_seen_by_scaling(monkeypatch)
+    with pytest.raises(_Stop):
+        _go()
+    assert seen["target"] == 8_000
+
+
+def test_retry_after_fee_capture_keeps_fee_out_of_vendor_gross(
+    monkeypatch: pytest.MonkeyPatch, wired: dict[str, Any]
+) -> None:
+    wired["ctx"] = _ctx(buyer_confirmed=True, delivery_fee_ngwee=2_000)
+    monkeypatch.setattr(rel, "delivery_fee_already_captured", lambda _o: False)
+    monkeypatch.setattr(rel, "order_has_refund_remainder", lambda _o: True)
+    monkeypatch.setattr(rel, "delivery_fee_refunded_ngwee", lambda _o: 0)
+    # 4,000 left now; 1,000 commission and 2,000 delivery fee already captured.
+    monkeypatch.setattr(rel, "release_remainder_snapshot", lambda _o: (4_000, 1_000, 2_000))
+    seen = _gross_seen_by_scaling(monkeypatch)
+    with pytest.raises(_Stop):
+        _go()
+    assert seen["target"] == 5_000  # 7,000 rebuilt escrow minus the 2,000 fee
 
 
 # --- sweep ------------------------------------------------------------------

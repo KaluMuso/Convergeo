@@ -79,9 +79,7 @@ def test_python_api_context_aggregates_every_shard() -> None:
     assert shard.count("--dist=load ") == 1
     assert "--spread tests/test_admin_role_route_matrix.py" in shard
     assert "continue-on-error" not in shard
-    assert _gate_lines(shard.split("    steps:", maxsplit=1)[0]) == [
-        _tier_gate("run_python")
-    ]
+    assert _gate_lines(shard.split("    steps:", maxsplit=1)[0]) == [_tier_gate("run_python")]
     # Lint and typing still gate the API exactly once.
     assert "uv run ruff check ." in shard and "uv run mypy app tests scripts" in shard
 
@@ -146,9 +144,7 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
     )
     assert re.search(
         r"(?m)^        image: pgvector/pgvector:0\.8\.0-pg17-trixie$", service.group(1)
-    ), (
-        "qualified disposable PostgreSQL image missing"
-    )
+    ), "qualified disposable PostgreSQL image missing"
     ports = re.findall(r"(?m)^          - (\d+):5432$", service.group(1))
     assert ports == ["54322"], "PostgreSQL service must expose local port 54322"
 
@@ -157,9 +153,7 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
     assert job_env is not None, "RLS job database environment missing"
     assert [
         value.strip() for value in re.findall(r"(?m)^      SUPABASE_DB_URL:(.*)$", job_env.group(1))
-    ] == [db_url], (
-        "RLS database target must be loopback on the disposable service"
-    )
+    ] == [db_url], "RLS database target must be loopback on the disposable service"
     for name, body in steps:
         overrides = [
             value.strip() for value in re.findall(r"(?m)^          SUPABASE_DB_URL:(.*)$", body)
@@ -174,8 +168,10 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
 
     replay = named.get("Replay migrations", "")
     for key, value in (
-        ("PGHOST", "localhost"), ("PGPORT", "54322"),
-        ("PGUSER", "postgres"), ("PGDATABASE", "postgres"),
+        ("PGHOST", "localhost"),
+        ("PGPORT", "54322"),
+        ("PGUSER", "postgres"),
+        ("PGDATABASE", "postgres"),
     ):
         assert re.search(rf"(?m)^          {key}: {value}$", replay), (
             f"migration replay {key} mismatch"
@@ -185,9 +181,7 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
     )
     assert names.index("Replay migrations") < names.index(
         "DB-backed integration (curated, isolation-clean)"
-    ), (
-        "migration replay must precede tests"
-    )
+    ), "migration replay must precede tests"
     assert names.index("Replay migrations") < names.index("RLS isolation matrix"), (
         "migration replay must precede matrix"
     )
@@ -195,31 +189,23 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
         r"(?im)\b(?:scripts/seed(?:_staging)?\.py|supabase db (?:reset|seed)|"
         r"--seed|seed\.sql)\b",
         rls,
-    ), (
-        "RLS job must not run a demo seed"
-    )
+    ), "RLS job must not run a demo seed"
 
     role = named.get("Provision RLS tester role", "")
     assert re.search(
         r'psql "\$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 '
-        r'-f ../../scripts/ci/provision-rls-tester\.sql',
+        r"-f ../../scripts/ci/provision-rls-tester\.sql",
         role,
-    ), (
-        "checked RLS tester provisioning missing"
-    )
+    ), "checked RLS tester provisioning missing"
     assert "exit 1" in role, "role provisioning failure must stop the job"
     assert re.search(
         r"CREATE ROLE vergeo_rls_tester\b[^;]*\bNOSUPERUSER\s+NOBYPASSRLS\b",
         _active_lines(provision),
-    ), (
-        "tester must be NOSUPERUSER and NOBYPASSRLS"
-    )
+    ), "tester must be NOSUPERUSER and NOBYPASSRLS"
     for browser_role in ("anon", "authenticated"):
         assert re.search(
             rf"GRANT {browser_role} TO vergeo_rls_tester;", _active_lines(provision)
-        ), (
-            f"tester needs {browser_role} membership"
-        )
+        ), f"tester needs {browser_role} membership"
     assert "IF attrs IS DISTINCT FROM 'false,false'" in _active_lines(provision), (
         "tester privilege assertion missing"
     )
@@ -228,29 +214,20 @@ def _rls_isolation_contract(ci: str, provision: str, verifier: str, fixture: str
     assert re.search(r"bash ../../scripts/ci/verify-postgres-runtime\.sh", verify), (
         "runtime verification missing"
     )
-    assert (
-        "vergeo_rls_tester" in _active_lines(verifier)
-        and '${role}|f|f' in _active_lines(verifier)
-    ), (
-        "runtime verifier must reject privileged tester"
-    )
+    assert "vergeo_rls_tester" in _active_lines(verifier) and "${role}|f|f" in _active_lines(
+        verifier
+    ), "runtime verifier must reject privileged tester"
     assert names.index("Provision RLS tester role") < names.index(
         "Verify PostgreSQL/vector runtime and role shape"
-    ), (
-        "role provisioning must precede verification"
-    )
+    ), "role provisioning must precede verification"
     assert names.index("Verify PostgreSQL/vector runtime and role shape") < names.index(
         "DB-backed integration (curated, isolation-clean)"
-    ), (
-        "runtime verification must precede database tests"
-    )
+    ), "runtime verification must precede database tests"
     curated = named["DB-backed integration (curated, isolation-clean)"]
     matrix = named["RLS isolation matrix"]
     assert re.search(
         r"(?m)^        run: uv run pytest tests/test_db_adapter\.py .+ -q$", curated
-    ), (
-        "curated database suite must execute"
-    )
+    ), "curated database suite must execute"
     assert re.search(r"(?m)^        run: uv run pytest tests/rls -q$", matrix), (
         "RLS matrix must execute"
     )
@@ -276,8 +253,7 @@ def test_rls_isolation_contract_rejects_unsafe_mutations() -> None:
         rls, later = job_and_later.split("  money-db-triggers:\n", 1)
         assert before in rls, f"mutation target absent: {before}"
         return (
-            prefix + "  rls:\n" + rls.replace(before, after, 1)
-            + "  money-db-triggers:\n" + later
+            prefix + "  rls:\n" + rls.replace(before, after, 1) + "  money-db-triggers:\n" + later
         )
 
     replay = "run: bash scripts/ci/migration-replay.sh"
@@ -290,24 +266,37 @@ def test_rls_isolation_contract_rejects_unsafe_mutations() -> None:
                 "      postgres:\n        image: pgvector",
                 "      shared_db:\n        image: pgvector",
             ),
-            provision, verifier, "service",
+            provision,
+            verifier,
+            "service",
         ),
         (
             "image",
             mutate_job("image: pgvector/pgvector:0.8.0-pg17-trixie", "image: postgres:latest"),
-            provision, verifier, "image",
+            provision,
+            verifier,
+            "image",
         ),
         (
-            "port", mutate_job("          - 54322:5432", "          - 54323:5432"),
-            provision, verifier, "port",
+            "port",
+            mutate_job("          - 54322:5432", "          - 54323:5432"),
+            provision,
+            verifier,
+            "port",
         ),
         (
-            "replay port", mutate_job("          PGPORT: 54322", "          PGPORT: 5432"),
-            provision, verifier, "PGPORT",
+            "replay port",
+            mutate_job("          PGPORT: 54322", "          PGPORT: 5432"),
+            provision,
+            verifier,
+            "PGPORT",
         ),
         (
-            "shared", mutate_job(local_url, "${{ secrets.SHARED_DATABASE_URL }}"),
-            provision, verifier, "loopback",
+            "shared",
+            mutate_job(local_url, "${{ secrets.SHARED_DATABASE_URL }}"),
+            provision,
+            verifier,
+            "loopback",
         ),
         (
             "override",
@@ -317,31 +306,42 @@ def test_rls_isolation_contract_rejects_unsafe_mutations() -> None:
                 "          SUPABASE_DB_URL: ${{ secrets.SHARED_DATABASE_URL }}\n"
                 "          PGPORT: 54322",
             ),
-            provision, verifier, "overrides",
+            provision,
+            verifier,
+            "overrides",
         ),
         ("replay", mutate_job(replay, "run: echo replay"), provision, verifier, "replay absent"),
         (
-            "suppressed replay", mutate_job(replay, replay + " || true"),
-            provision, verifier, "suppress failures",
+            "suppressed replay",
+            mutate_job(replay, replay + " || true"),
+            provision,
+            verifier,
+            "suppress failures",
         ),
         (
             "seed",
             mutate_job(
                 replay, replay + "\n\n      - name: Seed demo\n        run: python scripts/seed.py"
             ),
-            provision, verifier, "demo seed",
+            provision,
+            verifier,
+            "demo seed",
         ),
         (
             "role",
             mutate_job(
                 "-f ../../scripts/ci/provision-rls-tester.sql", "-f ../../scripts/ci/missing.sql"
             ),
-            provision, verifier, "provisioning",
+            provision,
+            verifier,
+            "provisioning",
         ),
         (
             "verification",
             mutate_job("bash ../../scripts/ci/verify-postgres-runtime.sh", "echo verified"),
-            provision, verifier, "verification",
+            provision,
+            verifier,
+            "verification",
         ),
         (
             "skipped verification",
@@ -350,7 +350,9 @@ def test_rls_isolation_contract_rejects_unsafe_mutations() -> None:
                 "      - name: Verify PostgreSQL/vector runtime and role shape\n"
                 "        if: false\n",
             ),
-            provision, verifier, "execute and block",
+            provision,
+            verifier,
+            "execute and block",
         ),
         (
             "missing curated",
@@ -358,22 +360,32 @@ def test_rls_isolation_contract_rejects_unsafe_mutations() -> None:
                 "run: uv run pytest tests/test_db_adapter.py",
                 "run: echo skipped tests/test_db_adapter.py",
             ),
-            provision, verifier, "curated database suite",
+            provision,
+            verifier,
+            "curated database suite",
         ),
         (
-            "missing matrix", mutate_job("run: uv run pytest tests/rls -q", "run: echo skipped"),
-            provision, verifier, "RLS matrix must execute",
+            "missing matrix",
+            mutate_job("run: uv run pytest tests/rls -q", "run: echo skipped"),
+            provision,
+            verifier,
+            "RLS matrix must execute",
         ),
         (
-            "privilege", CI, provision.replace(role_sql, role_sql.replace("NO", ""), 1),
-            verifier, "NOSUPERUSER",
+            "privilege",
+            CI,
+            provision.replace(role_sql, role_sql.replace("NO", ""), 1),
+            verifier,
+            "NOSUPERUSER",
         ),
         (
-            "membership", CI,
+            "membership",
+            CI,
             provision.replace(
                 "GRANT anon TO vergeo_rls_tester;", "-- GRANT anon TO vergeo_rls_tester;", 1
             ),
-            verifier, "anon membership",
+            verifier,
+            "anon membership",
         ),
     )
     for label, mutated_ci, mutated_provision, mutated_verifier, reason in cases:
@@ -426,3 +438,11 @@ def test_five_outbox_cases_keep_their_no_silent_skip_guard() -> None:
     assert "assert_outbox_regression_ran.py staging-cleanup-regression.xml" in money
     for case in expected_cases:
         assert case in guard
+
+
+def test_stock_claim_race_runs_in_money_job_with_no_silent_skip_guard() -> None:
+    money = job_block("money-db-triggers")
+    assert "uv run pytest tests/test_money_sweep_qty1_two_buyers_db.py -q" in money
+    assert "--junit-xml=stock-claim-race.xml" in money
+    assert "test_many_buyers_one_unit_exactly_one_reservation" in money
+    assert "test_mixed_quantities_never_oversell" in money
