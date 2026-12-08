@@ -215,8 +215,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "abandoned_cart_recovery": (
         ORDERS,
         "You left items waiting at checkout",
-        "<p>Your checkout of <strong>K{import_total}</strong> did not finish, "
-        "so we released the items.</p>"
+        "<p>Your checkout did not finish, so we released the items.</p>"
         "<p>Open Vergeo5 to pick up where you left off. "
         "Stock can run out, so do not wait too long.</p>",
     ),

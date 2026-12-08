@@ -40,9 +40,10 @@ def test_nudge_has_email_copy_stream_and_is_marketing(template: str) -> None:
     assert template in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
 
 
-def test_abandoned_cart_email_shows_total_in_kwacha() -> None:
-    _, body, _, _ = render_email_html("abandoned_cart_recovery", payload={"total_ngwee": 12_345})
-    assert "K123.45" in body
+def test_abandoned_cart_email_never_shows_a_made_up_amount() -> None:
+    """The tick payload carries no cart total, so the copy must not print one (no K0.00)."""
+    _, body, _, _ = render_email_html("abandoned_cart_recovery", payload={})
+    assert "K0.00" not in body and "0.00" not in body
 
 
 class _Table:
