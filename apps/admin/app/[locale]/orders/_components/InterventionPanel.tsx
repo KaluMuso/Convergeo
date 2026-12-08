@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessages, apiErrorSentence } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -24,6 +25,7 @@ type InterventionPanelProps = {
 
 export function InterventionPanel({ order, guard, payoutsOn, onSuccess }: InterventionPanelProps) {
   const t = useTranslations("admin.orders.intervention");
+  const tCommon = useTranslations("common");
   // Ship / mark-delivered carry courier details, so they live in the dispatch panel.
   const actions = allowedAdminActions(guard).filter((action) => !isDispatchEvent(action.event));
   const dispatchOffered = allowedAdminActions(guard).some((action) =>
@@ -61,8 +63,13 @@ export function InterventionPanel({ order, guard, payoutsOn, onSuccess }: Interv
       setSuccess(true);
       onSuccess();
       return true;
-    } catch {
-      setError(t("failure"));
+    } catch (caught) {
+      setError(
+        apiErrorSentence(
+          caught,
+          apiErrorMessages((key) => tCommon(key as never)),
+        ) ?? t("failure"),
+      );
       return false;
     }
   };

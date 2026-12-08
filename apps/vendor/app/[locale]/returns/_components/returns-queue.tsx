@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError, createApiClient } from "@vergeo/config";
+import { apiErrorMessages, apiErrorSentence, createApiClient } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { StatusChip } from "@vergeo/ui/src/status-chip";
 import { notify } from "@vergeo/ui/src/toast";
@@ -35,6 +35,7 @@ type PendingAction = { returnId: string; action: "accept" | "contest"; item: Ven
 
 export function VendorReturnsQueue({ locale }: { locale: string }) {
   const t = useTranslations("vendor.returns");
+  const tCommon = useTranslations("common");
   const { session } = useSession();
   const [items, setItems] = useState<VendorReturnItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,15 +58,16 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
       const rows = await client.request<VendorReturnItem[]>("/returns/vendor");
       setItems(rows);
     } catch (caught) {
-      if (caught instanceof ApiError) {
-        setError(t("errors.loadFailed"));
-      } else {
-        setError(t("errors.loadFailed"));
-      }
+      setError(
+        apiErrorSentence(
+          caught,
+          apiErrorMessages((key) => tCommon(key as never)),
+        ) ?? t("errors.loadFailed"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, t]);
+  }, [session?.access_token, t, tCommon]);
 
   useEffect(() => {
     void loadQueue();
@@ -94,14 +96,19 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
             ? t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) })
             : t("toast.contested"),
         );
-      } catch {
-        setError(t("errors.actionFailed"));
+      } catch (caught) {
+        setError(
+          apiErrorSentence(
+            caught,
+            apiErrorMessages((key) => tCommon(key as never)),
+          ) ?? t("errors.actionFailed"),
+        );
       } finally {
         setActingId(null);
         setPending(null);
       }
     },
-    [actingId, session?.access_token, t],
+    [actingId, session?.access_token, t, tCommon],
   );
 
   const laneReason = useCallback(
