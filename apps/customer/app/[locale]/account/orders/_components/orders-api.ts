@@ -49,6 +49,8 @@ export type PickupCredentials = {
   stub: boolean;
   /** Gift orders: the PIN went to the recipient's phone only. */
   sent_to_recipient?: boolean;
+  /** Seconds before the QR must be re-fetched; old codes stop verifying. */
+  qr_rotate_seconds?: number;
 };
 
 export type InvoiceLink = {

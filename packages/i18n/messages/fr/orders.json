@@ -94,7 +94,8 @@
     "qrLabel": "Montrez ce code au vendeur",
     "pinLabel": "Ou donnez ce numéro",
     "stubBody": "Votre code de retrait s'affiche ici quand le vendeur a préparé la commande.",
-    "pinAria": "PIN de retrait : {pin}"
+    "pinAria": "PIN de retrait : {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "Reçu",
