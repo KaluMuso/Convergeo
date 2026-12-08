@@ -2906,42 +2906,14 @@ EXPECTATIONS: TableExpectations = {
         Persona.ADMIN: all_permit(),
     },
     "user_roles": {
-        Persona.ANON: {
-            "select": "deny",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
-        Persona.CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "permit",
-        },
-        Persona.OTHER_CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "permit",
-        },
-        Persona.VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "permit",
-        },
-        Persona.OTHER_VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "permit",
-        },
-        Persona.ADMIN: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "permit",
-        },
+        # 20261206040000 (#1196): browser roles keep SELECT only (RLS limits the rows);
+        # every write is a permission denial, not a silent zero-row success.
+        Persona.ANON: deny_all(),
+        Persona.CUSTOMER: select_only(),
+        Persona.OTHER_CUSTOMER: select_only(),
+        Persona.VENDOR: select_only(),
+        Persona.OTHER_VENDOR: select_only(),
+        Persona.ADMIN: select_only(),
     },
     "user_wishlist": {
         # 0066: owner select/insert/delete. The policy grants admins all
@@ -2979,6 +2951,8 @@ EXPECTATIONS: TableExpectations = {
     "taxonomy_slug_presentations": client_invisible(),
     "admin_ai_cost_log": client_invisible(),
     "admin_ai_spend_monthly": client_invisible(),
+    "ai_assist_spend_monthly": client_invisible(),
+    "ai_assist_suggestions": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
