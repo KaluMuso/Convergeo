@@ -289,7 +289,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
         ),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=125_000),
+            return_value=MagicMock(available_ngwee=125_000, reserved_ngwee=30_000),
         ),
         patch(
             "app.routers.vendor_payouts.vendor_payable_ledger_balance_ngwee",
@@ -309,6 +309,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
     assert balances.paid_out_ngwee == 75_000
     assert balances.payouts_blocked is False
     assert balances.released_available_ngwee == 125_000
+    assert balances.reserved_ngwee == 30_000
 
 
 def test_method_change_sets_hold_and_blocks_payout(
@@ -329,7 +330,7 @@ def test_method_change_sets_hold_and_blocks_payout(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=0),
+            return_value=MagicMock(available_ngwee=0, reserved_ngwee=0),
         ),
     ):
         response = api_client.get(
@@ -386,7 +387,7 @@ def test_method_change_emits_notification(
             "app.routers.vendor_payouts.resolve_and_score_momo_name",
             new_callable=AsyncMock,
             return_value=MomoNameMatchResult(
-                phone="0977888777",
+                phone="0967888777",
                 operator="mtn",
                 resolved_name="Chanda Mwansa",
                 legal_name="Chanda Mwansa",
@@ -401,7 +402,7 @@ def test_method_change_emits_notification(
             "/vendor/payouts/method",
             headers={"Authorization": f"Bearer {TOKEN_A}"},
             json={
-                "payout_msisdn": "0977888777",
+                "payout_msisdn": "0967888777",
                 "payout_rail": "mtn",
                 "otp": "123456",
             },
@@ -409,7 +410,7 @@ def test_method_change_emits_notification(
 
     assert response.status_code == 200
     vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
-    assert vendor_row["payout_msisdn"] == "0977888777"
+    assert vendor_row["payout_msisdn"] == "0967888777"
     assert vendor_row["payout_rail"] == "mtn"
     assert vendor_row["payout_hold_until"] is not None
 
@@ -513,7 +514,7 @@ def test_balances_say_when_payouts_are_switched_off(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=40_000),
+            return_value=MagicMock(available_ngwee=40_000, reserved_ngwee=0),
         ),
     ):
         balances = compute_vendor_balances(
@@ -539,7 +540,7 @@ def test_method_change_reauth_required_without_confirmed_email(
         "/vendor/payouts/method",
         headers={"Authorization": f"Bearer {TOKEN_A}"},
         json={
-            "payout_msisdn": "0977888777",
+            "payout_msisdn": "0967888777",
             "payout_rail": "mtn",
             "otp": "123456",
             "channel": "email",
@@ -560,7 +561,7 @@ def test_method_change_reauth_rate_limited(
         "/vendor/payouts/method",
         headers={"Authorization": f"Bearer {TOKEN_A}"},
         json={
-            "payout_msisdn": "0977888777",
+            "payout_msisdn": "0967888777",
             "payout_rail": "mtn",
             "otp": "123456",
             "channel": "email",
@@ -577,13 +578,13 @@ def test_method_repeat_save_same_number_is_idempotent_without_otp(
 ) -> None:
     vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
     hold = "2026-12-06T10:00:00+00:00"
-    vendor_row.update(payout_msisdn="0977888777", payout_rail="mtn", payout_hold_until=hold)
+    vendor_row.update(payout_msisdn="0967888777", payout_rail="mtn", payout_hold_until=hold)
 
     with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
         response = api_client.post(
             "/vendor/payouts/method",
             headers={"Authorization": f"Bearer {TOKEN_A}"},
-            json={"payout_msisdn": "+260977888777", "payout_rail": "mtn", "otp": "000000"},
+            json={"payout_msisdn": "+260967888777", "payout_rail": "mtn", "otp": "000000"},
         )
 
     assert response.status_code == 200
@@ -598,7 +599,7 @@ def test_method_change_to_new_number_still_requires_otp(
 ) -> None:
     vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
     vendor_row.update(
-        payout_msisdn="0977888777",
+        payout_msisdn="0967888777",
         payout_rail="mtn",
         payout_hold_until="2026-12-06T10:00:00+00:00",
     )
@@ -615,16 +616,16 @@ def test_method_change_to_new_number_still_requires_otp(
 
     assert response.status_code == 403
     otp_mock.assert_called_once()
-    assert vendor_row["payout_msisdn"] == "0977888777"
+    assert vendor_row["payout_msisdn"] == "0967888777"
 
 
 @pytest.mark.parametrize(
     ("stored", "submitted_rail"),
     [
-        ({"payout_msisdn": "0977888777", "payout_rail": "mtn", "payout_hold_until": None}, "mtn"),
+        ({"payout_msisdn": "0967888777", "payout_rail": "mtn", "payout_hold_until": None}, "mtn"),
         (
             {
-                "payout_msisdn": "0977888777",
+                "payout_msisdn": "0967888777",
                 "payout_rail": "airtel",
                 "payout_hold_until": "2026-12-06T10:00:00+00:00",
             },
@@ -656,8 +657,41 @@ def test_method_repeat_save_requires_otp_unless_exact_match(
         response = api_client.post(
             "/vendor/payouts/method",
             headers={"Authorization": f"Bearer {TOKEN_A}"},
-            json={"payout_msisdn": "0977888777", "payout_rail": submitted_rail, "otp": "000000"},
+            json={"payout_msisdn": "0967888777", "payout_rail": submitted_rail, "otp": "000000"},
         )
 
     assert response.status_code == 403
     otp_mock.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("number", "rail", "detected"),
+    [
+        ("0971715270", "mtn", "airtel"),
+        ("0961234567", "airtel", "mtn"),
+        ("0951234567", "mtn", "zamtel"),
+    ],
+)
+def test_method_change_rejects_rail_that_does_not_match_number(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+    number: str,
+    rail: str,
+    detected: str,
+) -> None:
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": number, "payout_rail": rail, "otp": "000000"},
+        )
+
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "payout.rail_number_mismatch"
+    assert error["details"]["detected_rail"] == detected
+    otp_mock.assert_not_called()
+    assert vendor_row == before
