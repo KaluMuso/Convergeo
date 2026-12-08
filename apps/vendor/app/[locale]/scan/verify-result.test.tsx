@@ -59,3 +59,27 @@ describe("VerifyResult error states", () => {
     expect(screen.getByText(/Cannot verify offline/i)).toBeInTheDocument();
   });
 });
+
+describe("VerifyResult buyer name", () => {
+  it("shows who to hand the order to when the API returns a buyer name", () => {
+    render(
+      <VerifyResult
+        state={{ kind: "success", orderId: "abc12345-0000", buyerName: "Mwila Banda" }}
+        onScanAnother={() => undefined}
+        onRetry={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId("scan-buyer-name")).toHaveTextContent("Hand over to: Mwila Banda");
+  });
+
+  it("omits the line when no name is known", () => {
+    render(
+      <VerifyResult
+        state={{ kind: "success", orderId: "abc12345-0000", buyerName: null }}
+        onScanAnother={() => undefined}
+        onRetry={() => undefined}
+      />,
+    );
+    expect(screen.queryByTestId("scan-buyer-name")).toBeNull();
+  });
+});

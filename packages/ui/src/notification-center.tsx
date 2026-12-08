@@ -81,7 +81,7 @@ export type NotificationLabels = {
 
 export type NotificationMessageRenderer = (item: NotificationItem) => string;
 
-export const POLL_INTERVAL_MS = 60_000;
+export const POLL_INTERVAL_MS = 30_000;
 export const BADGE_CAP = 9;
 
 /** Structural subset of next-intl's `useTranslations("notifications")`. */
