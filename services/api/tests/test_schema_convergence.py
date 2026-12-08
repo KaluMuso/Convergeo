@@ -214,6 +214,8 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261205120000",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000",
     # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
     "20261206130000",
 ]
@@ -334,6 +336,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     admin_category_ai = ["20261205110000"]
     taxonomy_slug_presentations = ["20261205120000"]
     revoke_client_audit_writes = ["20261206040000"]
+    rls_helpers_private = ["20261206050000"]
     ai_assist_text_budget = ["20261206130000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
@@ -393,6 +396,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + admin_category_ai
         + taxonomy_slug_presentations
         + revoke_client_audit_writes
+        + rls_helpers_private
         + ai_assist_text_budget
     )
     assert all(path.stat().st_size > 0 for path in sql_files)

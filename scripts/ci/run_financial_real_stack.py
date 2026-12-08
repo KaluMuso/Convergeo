@@ -185,6 +185,8 @@ FORWARD = [
     "20261205120000_taxonomy_slug_presentations.sql",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000_rls_helper_functions_private_schema.sql",
     # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
     "20261206130000_ai_assist_text_budget.sql",
 ]
