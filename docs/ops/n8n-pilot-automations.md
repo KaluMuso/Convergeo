@@ -68,7 +68,7 @@ to `cancelled` in `notification_outbox`.
 2. **Review request first run includes test orders.** The window is orders completed 1 to 7 days ago, so King's K10 and coupon test orders (and tester accounts) will get a review email. Preview with `GET /internal/n8n/review-requests` and cancel or exclude those before activating.
 3. **Onboarding nudge:** preview with `GET /internal/n8n/onboarding-nudges`; it mails every pilot vendor stuck on a step.
 4. **Stale listing alert** repeats weekly by design (one per vendor per ISO week).
-5. **Cron time zone:** crons are written in UTC with workflow timezone Africa/Lusaka. After import, confirm the "next execution" shown in n8n matches the Lusaka time in the table; adjust if it is shifted by 2 hours.
+5. **Cron time zone:** cron hours are written in Lusaka local time because the workflow timezone is Africa/Lusaka (n8n reads the cron in that zone). After import, confirm the "next execution" shown in n8n matches the Lusaka time in the table.
 6. **Slack reports on dry run:** leave `OPS_REPORTS_SLACK_POST` set to `false` (not unset), so the gate node evaluates cleanly.
 7. Activation order: payout prep (dry run), ops digest, then vendor nudges after the GET previews. Customer-facing ones last.
 8. When WhatsApp goes live, phone-less users still go by email for these templates (guarded in the dispatcher).

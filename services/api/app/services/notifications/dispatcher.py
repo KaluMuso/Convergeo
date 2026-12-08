@@ -128,6 +128,12 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 )
 
 
+#: Templates that only exist as email (no WhatsApp provider template registered). They go to
+#: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
+#: render failure.
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+
+
 def get_template_class(template: str | None) -> TemplateClass:
     if not template:
         return TemplateClass.TRANSACTIONAL
@@ -547,7 +553,8 @@ class NotificationDispatcher:
             channel == "whatsapp"
             and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
             and (
-                not whatsapp_configured()
+                template_name in EMAIL_ONLY_TEMPLATES
+                or not whatsapp_configured()
                 # Rows that carry an explicit blank phone (n8n nudges for phoneless vendors)
                 # can never go out on WhatsApp; rows without the key resolve it from the profile.
                 or (
