@@ -25,6 +25,14 @@ TOKEN_A = "vendor-a-token"
 TOKEN_B = "vendor-b-token"
 
 
+def _cell(row: dict[str, Any], column: str) -> Any:
+    if "->>" in column:
+        base, key = column.split("->>", 1)
+        blob = row.get(base)
+        return blob.get(key) if isinstance(blob, dict) else None
+    return row.get(column)
+
+
 class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
@@ -97,11 +105,13 @@ class FakeQuery:
         rows = list(self._parent.rows)
         for op, column, value in self._filters:
             if op == "eq":
-                rows = [row for row in rows if row.get(column) == value]
+                rows = [row for row in rows if _cell(row, column) == value]
         return rows
 
     def _matches(self, row: dict[str, Any]) -> bool:
-        return all(row.get(column) == value for op, column, value in self._filters if op == "eq")
+        return all(
+            _cell(row, column) == value for op, column, value in self._filters if op == "eq"
+        )
 
 
 class FakeTable:
@@ -528,3 +538,21 @@ def test_patch_updates_display_and_location(profile_client: TestClient) -> None:
     assert payload["display_name"] == "Lusaka Electronics"
     assert payload["landmark"] == "Manda Hill Mall entrance"
     assert payload["completeness_score"] == 80
+
+
+def test_slug_retired_by_another_shop_cannot_be_reused(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A slug another shop gave up still 301s to that shop, so nobody may claim it."""
+    fake_client.tables["vendors"].rows[1]["caps_snapshot"] = {
+        "slug_locked": True,
+        "previous_slug": "old-b-name",
+    }
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={"slug": "old-b-name"},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "conflict"

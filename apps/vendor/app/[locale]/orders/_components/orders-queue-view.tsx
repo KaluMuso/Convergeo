@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
+import { useVisiblePolling } from "@vergeo/ui/src/use-visible-polling";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +32,8 @@ type PullToRefreshListProps = {
   onRefresh: () => Promise<void>;
   label: string;
 };
+
+const QUEUE_POLL_MS = 30_000;
 
 export function PullToRefreshList({ children, onRefresh, label }: PullToRefreshListProps) {
   const [pulling, setPulling] = useState(false);
@@ -86,6 +89,8 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const seenPlacedRef = useRef<Set<string> | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const queueClient = useMemo(() => createOrdersQueueClient(getToken), [getToken]);
@@ -106,6 +111,18 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
           queueClient.listQueue("all"),
         ]);
         const visible = visibleVendorQueueOrders(queueAll);
+        const placedIds = new Set(
+          visible.filter((order) => order.status === "placed").map((order) => order.id),
+        );
+        // First load only seeds the set; later polls alert on ids not seen before.
+        if (seenPlacedRef.current) {
+          const seen = seenPlacedRef.current;
+          const fresh = [...placedIds].filter((id) => !seen.has(id)).length;
+          if (fresh > 0) {
+            setNewOrderCount((n) => n + fresh);
+          }
+        }
+        seenPlacedRef.current = placedIds;
         const queue = filterVendorQueueByStatus(visible, statusFilter);
         setOrders(queue);
         setCounts(vendorQueueCounts(visible));
@@ -155,6 +172,9 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
     void load();
   }, [load, session, sessionLoading]);
 
+  // Pick up new orders and status changes without a manual pull-to-refresh.
+  useVisiblePolling(() => load({ background: true }), QUEUE_POLL_MS, Boolean(session));
+
   const filters = [
     { key: "needs_action", label: t("queue.filters.needsAction") },
     { key: "placed", label: t("queue.filters.placed") },
@@ -203,6 +223,20 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
           <p className="text-sm text-danger" role="alert">
             {error}
           </p>
+        ) : null}
+        {newOrderCount > 0 ? (
+          <button
+            type="button"
+            data-testid="new-order-alert"
+            role="status"
+            className="rounded-md bg-success/10 px-3 py-2 text-left text-sm font-medium text-text"
+            onClick={() => {
+              setNewOrderCount(0);
+              setStatusFilter("needs_action");
+            }}
+          >
+            {t("queue.newOrderAlert", { count: newOrderCount })}
+          </button>
         ) : null}
         {refreshing ? <p className="text-xs text-text-3">{t("queue.refreshing")}</p> : null}
 

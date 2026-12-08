@@ -177,6 +177,9 @@ class AppliedOfferResponse(BaseModel):
 
 class VendorGroupResponse(BaseModel):
     vendor_id: str
+    #: Shop display name; ``None`` when it cannot be read (the app then shows a
+    #: neutral label, never the raw vendor id).
+    vendor_name: str | None = None
     items: list[CartLineResponse]
     subtotal_ngwee: int
     delivery_eligible: bool
@@ -479,6 +482,26 @@ def _cart_response(
     )
 
 
+def _vendor_display_names(vendor_ids: list[str]) -> dict[str, str]:
+    """Shop names for the cart's vendor groups; never fails the cart read."""
+    ids = sorted({vendor_id for vendor_id in vendor_ids if vendor_id})
+    if not ids:
+        return {}
+    try:
+        response = (
+            service_db_client().table("vendors").select("id, display_name").in_("id", ids).execute()
+        )
+    except Exception:
+        logger.warning("cart.vendor_names_failed", exc_info=True)
+        return {}
+    rows = response.data if isinstance(response.data, list) else []
+    return {
+        str(row["id"]): str(row["display_name"]).strip()
+        for row in rows
+        if isinstance(row, dict) and row.get("id") and str(row.get("display_name") or "").strip()
+    }
+
+
 def _price_cart_offers(
     line_views: list[CartLineView], customer_id: str | None
 ) -> tuple[list[CartLineView], OfferPricing | None]:
@@ -569,6 +592,7 @@ def _build_cart_response(
         line_views, ticket_lines, customer_id
     )
     vendor_groups = group_by_vendor(line_views)
+    vendor_names = _vendor_display_names([group.vendor_id for group in vendor_groups])
     subtotal = (
         sum(line.line_total_ngwee for line in line_views)
         if offer_pricing is not None
@@ -609,6 +633,7 @@ def _build_cart_response(
         vendor_groups=[
             VendorGroupResponse(
                 vendor_id=group.vendor_id,
+                vendor_name=vendor_names.get(group.vendor_id),
                 items=[
                     CartLineResponse(
                         id=item.id,

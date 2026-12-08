@@ -11,7 +11,7 @@ import {
 } from "@vergeo/ui/src/seo/json-ld";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -442,6 +442,9 @@ export default async function VendorProfilePage({ params }: PageProps) {
     namespace: "common",
   })("share.label");
 
+  if (profileResult.kind === "redirect") {
+    redirect(`/${locale}/v/${encodeURIComponent(profileResult.slug)}`);
+  }
   if (profileResult.kind === "not_found") {
     notFound();
   }
