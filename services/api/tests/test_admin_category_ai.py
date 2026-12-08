@@ -22,7 +22,7 @@ class FakeStore:
     def __init__(self) -> None:
         self.feature_flags: list[dict[str, Any]] = [{"flag": "admin_ai_assist", "enabled": True}]
         self.platform_config: list[dict[str, Any]] = [
-            {"key": "admin_ai_daily_image_quota", "value": 20},
+            {"key": "admin_ai_daily_image_quota", "value": 5},
             {"key": "admin_ai_daily_text_quota", "value": 100},
             {"key": "admin_ai_monthly_cap_usd", "value": 3},
         ]

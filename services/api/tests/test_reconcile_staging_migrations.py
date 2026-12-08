@@ -203,6 +203,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261206040000",
     # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
     "20261206050000",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261207170000",
 }
