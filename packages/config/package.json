@@ -11,7 +11,8 @@
     "./server": "./src/env.ts",
     "./security-headers": "./src/security-headers.ts",
     "./api-base-url": "./src/api-base-url.ts",
-    "./ci-perf-server": "./src/ci-perf-server.ts"
+    "./ci-perf-server": "./src/ci-perf-server.ts",
+    "./zambia-network": "./src/zambia-network.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",
