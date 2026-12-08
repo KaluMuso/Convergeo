@@ -94,7 +94,8 @@
     "qrLabel": "Show this code to the seller",
     "pinLabel": "Or tell them this number",
     "stubBody": "Your pickup code shows here when the seller has your order ready.",
-    "pinAria": "Pickup PIN: {pin}"
+    "pinAria": "Pickup PIN: {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "Receipt",
