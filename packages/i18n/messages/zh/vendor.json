@@ -14,7 +14,7 @@
       "30d": "30 天"
     },
     "cards": {
-      "sales": "销售额",
+      "sales": "销售额（商品价值）",
       "orders": "订单",
       "views": "购物车/结账事件"
     },
@@ -1285,9 +1285,9 @@
     "loading": "正在加载仪表板…",
     "offlineNotice": "正在显示已保存的数据——请连接以刷新。",
     "takings": {
-      "label": "今日销售",
-      "caption": "{date}（卢萨卡时间）已确认订单的金额",
-      "emptyCaption": "今天还没有销售。合计只来自真实订单。"
+      "label": "客户实付",
+      "caption": "{date}（卢萨卡时间）您已确认订单的合计",
+      "emptyCaption": "今天还没有已确认订单。合计只来自真实订单。"
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1295,8 +1295,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "销售额",
-      "gmvCaption": "30 days"
+      "gmv": "销售额（商品价值）",
+      "gmvCaption": "30 days",
+      "earn": "您的收入",
+      "earnCaption": "扣费后，累计"
     },
     "needsAction": {
       "heading": "待处理",

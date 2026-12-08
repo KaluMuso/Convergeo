@@ -14,7 +14,7 @@
       "30d": "Masiku 30"
     },
     "cards": {
-      "sales": "⚠ Sales",
+      "sales": "⚠ Sales (item value)",
       "orders": "Ama-order",
       "views": "Cart/checkout events"
     },
@@ -1296,9 +1296,9 @@
     "loading": "Ilelodisha dashboard…",
     "offlineNotice": "Showing saved data — connect to refresh.",
     "takings": {
-      "label": "Sales today",
-      "caption": "⚠ Tukishishenied revenue for {date} (Lusaka time)",
-      "emptyCaption": "⚠ No confirmed revenue yet today — totals come from real orders only."
+      "label": "⚠ Customers paid",
+      "caption": "⚠ Order totals from orders you confirmed on {date} (Lusaka time)",
+      "emptyCaption": "⚠ No confirmed orders yet today — totals come from real orders only."
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1306,8 +1306,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Sales",
+      "gmv": "⚠ Sales (item value)",
       "gmvCaption": "30 days",
+      "earn": "⚠ You earn",
+      "earnCaption": "⚠ After fees, all time",
       "unavailable": "We couldn't load shop stats. Check your connection and pull to refresh."
     },
     "needsAction": {
