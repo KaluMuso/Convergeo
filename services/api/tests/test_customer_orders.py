@@ -561,7 +561,10 @@ def test_pickup_with_issued_credentials_shows_qr_and_pin(
     expected = _seed_pickup_credentials(fake_client, pin=None)
     pickup = _get_pickup(monkeypatch, fake_client)
     assert pickup is not None
-    assert pickup["qr_token"] == "qr-token-abc"
+    from app.services.pickup.tokens import parse_rotating_pickup_qr_token
+
+    parsed = parse_rotating_pickup_qr_token(str(pickup["qr_token"]))
+    assert parsed.order_id == ORDER_A_ID
     assert pickup["pin"] == expected
     assert pickup["stub"] is False
 
@@ -583,7 +586,7 @@ def test_pickup_legacy_random_pin_is_not_revealed(
     pickup = _get_pickup(monkeypatch, fake_client)
     assert pickup is not None
     assert pickup["pin"] is None
-    assert pickup["qr_token"] == "qr-token-abc"
+    assert str(pickup["qr_token"]).startswith("r1.")
 
 
 def test_pickup_credentials_hidden_for_gift_payer(
@@ -645,4 +648,32 @@ def test_invoice_link_stub_when_invoice_exists(
         assert invoice["stub"] is True
         assert invoice["download_url"] == f"/account/orders/{ORDER_A_ID}/invoice"
 
+    app.dependency_overrides.clear()
+
+
+def test_pickup_qr_endpoint_mints_fresh_token_and_404s_when_not_ready(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.services.pickup.tokens import parse_rotating_pickup_qr_token
+
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-signing-secret")
+    _seed_vendor(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, status="ready", fulfilment="pickup")
+    _seed_items(fake_client, ORDER_A_ID)
+    _seed_pickup_credentials(fake_client, pin=None)
+    _mock_auth(monkeypatch, CUSTOMER_A_ID)
+    service_wrapper = _mock_supabase(monkeypatch, fake_client)
+    app = create_app()
+    _apply_supabase_overrides(app, service_wrapper)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        ok = client.get(f"/account/orders/{ORDER_A_ID}/pickup-qr", headers=_auth_headers())
+        assert ok.status_code == 200
+        body = ok.json()
+        assert parse_rotating_pickup_qr_token(body["qr_token"]).order_id == ORDER_A_ID
+        assert body["qr_rotate_seconds"] == 60
+        for row in fake_client.tables["orders"].rows:
+            row["status"] = "processing"
+        gone = client.get(f"/account/orders/{ORDER_A_ID}/pickup-qr", headers=_auth_headers())
+        assert gone.status_code == 404
     app.dependency_overrides.clear()
