@@ -6,8 +6,6 @@ import { getApiBaseUrl } from "../../../../lib/api-base-url";
 export type PayoutBalances = {
   escrow_held_ngwee: number;
   released_available_ngwee: number;
-  /** Present when the API exposes in-flight payout reservations. */
-  reserved_ngwee?: number;
   paid_out_ngwee: number;
   /** Released money committed to in-flight payouts; counts toward total earned. */
   reserved_ngwee?: number;
