@@ -7,6 +7,8 @@ export type PayoutBalances = {
   escrow_held_ngwee: number;
   released_available_ngwee: number;
   paid_out_ngwee: number;
+  /** Released money committed to in-flight payouts; counts toward total earned. */
+  reserved_ngwee?: number;
   payouts_blocked: boolean;
   /** Platform payout switch is off: nothing is being paid out to anyone yet. */
   payouts_paused?: boolean;
