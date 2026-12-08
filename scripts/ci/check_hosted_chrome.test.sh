@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory(dir=fixture, prefix="metadata-") as temp:
             "Architecture": "amd64",
             "Filename": expected_name,
             "SHA256": expected_sha,
-            "Size": "152350628",
+            "Size": "151925020",
         }
         if fault == "retired_pin":
             fields["Version"] = "155.0.8059.39-1"
