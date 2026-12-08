@@ -789,6 +789,37 @@ async def test_vendor_digest_suppressed_when_email_opted_out_and_whatsapp_off(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("template", ["vendor_onboarding_nudge", "stale_listing_alert"])
+async def test_email_only_nudges_skip_whatsapp_even_when_configured(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+    template: str,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.user_emails["owner-1"] = "vendor@example.com"
+    store.profiles["owner-1"] = {
+        "id": "owner-1",
+        "phone": "+260970000001",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    row = enqueue_outbox_row(
+        store,
+        event_type=template,
+        entity_id="vendor-1-kyc",
+        channel="whatsapp",
+        template=template,
+        payload={"recipient_id": "owner-1", "shop_name": "Kabwe Phones"},
+    )
+    assert row is not None
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 11, 30, 10, 0, tzinfo=UTC))
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["email"]
 async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook(
     store: InMemoryOutboxStore,
     dispatcher: NotificationDispatcher,
