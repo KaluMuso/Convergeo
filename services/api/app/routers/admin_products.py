@@ -241,10 +241,7 @@ def find_duplicate_pairs(
     category_names: dict[str, str] = {}
     if category_ids:
         names_response = (
-            _table(client, "categories")
-            .select("id, name")
-            .in_("id", category_ids)
-            .execute()
+            _table(client, "categories").select("id, name").in_("id", category_ids).execute()
         )
         for row in _rows(names_response):
             category_names[str(row["id"])] = str(row.get("name") or "")

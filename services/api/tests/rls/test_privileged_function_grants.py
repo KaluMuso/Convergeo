@@ -131,14 +131,64 @@ def test_vendor_licence_is_valid_service_role_keeps_execute(db: PgConn) -> None:
     assert result.rows == ["t"]
 
 
-def test_rls_helper_functions_stay_callable_by_anon(as_anon: RoleSession) -> None:
-    """S12: these run inside anon-evaluated RLS policies, so EXECUTE must remain."""
-    for expr in (
-        f"public.clip_vendor_in_pilot('{VENDOR_A}'::uuid)",
-        "public.product_class_customer_released('A')",
-    ):
-        result = as_anon.execute(f"SELECT {expr}")
+RLS_HELPERS: tuple[tuple[str, str], ...] = (
+    ("clip_vendor_in_pilot", f"'{VENDOR_A}'::uuid"),
+    ("product_class_customer_released", "'A'"),
+)
+
+
+@pytest.mark.parametrize("routine, args", RLS_HELPERS)
+def test_rls_helpers_are_not_public_rpcs(
+    as_anon: RoleSession, as_customer: RoleSession, db: PgConn, routine: str, args: str
+) -> None:
+    """Advisor fix: the public RPC surface is closed for anon and authenticated."""
+    for session in (as_anon, as_customer):
+        result = session.execute(f"SELECT public.{routine}({args})")
+        assert not result.ok
+        assert "permission denied" in (result.error or "").lower()
+    assert _client_grantees(db, routine) == []
+    result = db.run(
+        f"SELECT has_function_privilege('service_role', "
+        f"(SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+        f"WHERE n.nspname = 'public' AND p.proname = '{routine}'), 'EXECUTE')"
+    )
+    assert result.ok, result.error
+    assert result.rows == ["t"]
+
+
+@pytest.mark.parametrize("routine, args", RLS_HELPERS)
+def test_private_rls_helpers_stay_callable_by_clients(
+    as_anon: RoleSession, as_customer: RoleSession, routine: str, args: str
+) -> None:
+    """The policies call the private twins as the querying role, so EXECUTE must remain."""
+    for session in (as_anon, as_customer):
+        result = session.execute(f"SELECT private.{routine}({args})")
         assert result.ok, result.error
+
+
+def test_anon_direct_reads_still_work_after_helper_move(as_anon: RoleSession) -> None:
+    """The seven policies must still evaluate for anon (no 'permission denied for function')."""
+    for table in (
+        "vendor_listings",
+        "vendor_listing_variants",
+        "listing_option_groups",
+        "listing_option_values",
+        "video_clips",
+    ):
+        result = as_anon.execute(f"SELECT count(*) FROM public.{table}")
+        assert result.ok, f"{table}: {result.error}"
+
+
+def test_no_policy_references_the_public_helpers(db: PgConn) -> None:
+    result = db.run(
+        """
+        SELECT count(*) FROM pg_policies
+        WHERE coalesce(qual, '') || ' ' || coalesce(with_check, '')
+              ~ '(^|[^.a-z_])(public\\.)?(clip_vendor_in_pilot|product_class_customer_released)\\('
+        """
+    )
+    assert result.ok, result.error
+    assert result.rows == ["0"]
 
 
 @pytest.mark.parametrize(

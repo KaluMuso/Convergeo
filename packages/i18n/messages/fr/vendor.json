@@ -1439,6 +1439,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "File d'attente des commandes — Vendeur Vergeo5",
       "description": "Voyez vos commandes et avancez-les d'un geste."
@@ -1512,6 +1513,7 @@
     "loading": "Chargement…",
     "balances": {
       "heading": "Votre argent",
+      "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
       "paidOut": "Envoyé (versé)",

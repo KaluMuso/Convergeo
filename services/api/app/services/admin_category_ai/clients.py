@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 MediaKind = Literal["icon", "banner"]
 GENERATION_TAG = "admin_ai_candidate"
-OPTION_COUNT = 3
+OPTION_COUNT = 1
 
 _JSON_RE = re.compile(r"\{[\s\S]*\}")
 
@@ -48,7 +48,7 @@ async def generate_image_options(
     negative_prompt: str,
     folder: str,
 ) -> list[dict[str, str]]:
-    """Return exactly three Cloudinary public ids (candidate uploads)."""
+    """Return OPTION_COUNT Cloudinary public ids (candidate uploads)."""
     cloud_name, api_key, api_secret = _cloudinary_creds()
     session = str(uuid.uuid4())
     tag = f"{GENERATION_TAG}:{session}"
@@ -99,18 +99,59 @@ async def destroy_public_ids(public_ids: list[str]) -> None:
             )
 
 
+class OpenRouterBadReply(RuntimeError):
+    """The provider replied (and charged) but the content was unusable."""
+
+    def __init__(self, message: str, *, tokens: int, model: str) -> None:
+        super().__init__(message)
+        self.tokens = tokens
+        self.model = model
+
+
 async def call_openrouter_json(*, system: str, user: str) -> tuple[dict[str, Any], str, int]:
+    parsed, model, tokens, _sources = await call_openrouter_chat(system=system, user=user)
+    return parsed, model, tokens
+
+
+def _citations(message: dict[str, Any]) -> list[dict[str, str]]:
+    """http(s) url_citation annotations from an OpenRouter web-search reply."""
+    out: list[dict[str, str]] = []
+    annotations = message.get("annotations")
+    if not isinstance(annotations, list):
+        return out
+    for item in annotations:
+        cite = item.get("url_citation") if isinstance(item, dict) else None
+        if not isinstance(cite, dict):
+            continue
+        url = cite.get("url")
+        if not isinstance(url, str) or not re.match(r"^https?://", url):
+            continue
+        if any(o["url"] == url for o in out):
+            continue
+        out.append({"url": url[:500], "title": str(cite.get("title") or "")[:200]})
+        if len(out) >= 8:
+            break
+    return out
+
+
+async def call_openrouter_chat(
+    *,
+    system: str,
+    user: str,
+    max_tokens: int = 400,
+    model: str | None = None,
+) -> tuple[dict[str, Any], str, int, list[dict[str, str]]]:
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not configured")
     url = os.environ.get("OPENROUTER_CHAT_URL", "https://openrouter.ai/api/v1/chat/completions")
-    model = os.environ.get("ADMIN_AI_TEXT_MODEL", "openai/gpt-4o-mini")
+    model = model or os.environ.get("ADMIN_AI_TEXT_MODEL", "openai/gpt-4o-mini")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     body = {
         "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 400,
+        "max_tokens": max_tokens,
     }
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(url, headers=headers, json=body)
@@ -121,13 +162,18 @@ async def call_openrouter_json(*, system: str, user: str) -> tuple[dict[str, Any
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
         raise RuntimeError("OpenRouter returned no choices")
-    content = choices[0].get("message", {}).get("content") if isinstance(choices[0], dict) else None
+    message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
+    content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str):
-        raise RuntimeError("OpenRouter returned empty content")
+        raise OpenRouterBadReply(
+            "OpenRouter returned empty content", tokens=total_tokens, model=model
+        )
     parsed = _extract_json(content)
     if parsed is None:
-        raise RuntimeError("OpenRouter returned non-JSON content")
-    return parsed, model, total_tokens
+        raise OpenRouterBadReply(
+            "OpenRouter returned non-JSON content", tokens=total_tokens, model=model
+        )
+    return parsed, model, total_tokens, _citations(message)
 
 
 def icon_folder() -> str:

@@ -480,9 +480,8 @@ def list_vendor_reviews(
 ) -> list[ReviewResponse]:
     vendor_response = (
         scope_owner_vendor_query(
-            service_client.client.table("vendors")
-        .select("id")
-        .eq("owner_user_id", current_user.id))
+            service_client.client.table("vendors").select("id").eq("owner_user_id", current_user.id)
+        )
         .maybe_single()
         .execute()
     )
