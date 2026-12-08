@@ -201,6 +201,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261205120000",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000",
 }
 
 
