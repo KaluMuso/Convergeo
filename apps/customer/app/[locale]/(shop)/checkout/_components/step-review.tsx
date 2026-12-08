@@ -514,6 +514,12 @@ export function StepReview({
         }}
       />
 
+      {!consent && !errorMessage ? (
+        <p className="font-body text-xs text-text-3" data-testid="checkout-consent-hint">
+          {labels.consentRequired}
+        </p>
+      ) : null}
+
       {errorMessage ? (
         <p ref={errorRef} role="alert" className="font-body text-sm text-danger">
           {errorMessage}
