@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, apiErrorMessages, apiErrorSentence } from "@vergeo/config";
+import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -24,7 +24,6 @@ const REFUND_DESTINATION_MISMATCH = "refund.destination_mismatch";
 
 export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const t = useTranslations("admin.disputes.detail.decision");
-  const tCommon = useTranslations("common");
   const payoutsOn = payoutsEnabled();
   const [decision, setDecision] = useState<AdminDecisionType>(
     payoutsOn ? "full_refund" : "release",
@@ -175,10 +174,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
             ? t("destinationUnverified")
             : err instanceof ApiError && err.code === REFUND_DESTINATION_MISMATCH
               ? t("destinationMismatch")
-              : (apiErrorSentence(
-                  err,
-                  apiErrorMessages((key) => tCommon(key as never)),
-                ) ?? t("failure")),
+              : t("failure"),
       );
       return false;
     } finally {
