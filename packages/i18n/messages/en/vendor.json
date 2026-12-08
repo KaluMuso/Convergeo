@@ -1525,6 +1525,7 @@
     "loading": "Loading…",
     "balances": {
       "heading": "Your money",
+      "earned": "Total earned",
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",

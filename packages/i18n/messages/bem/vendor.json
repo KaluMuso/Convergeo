@@ -1525,6 +1525,7 @@
     "loading": "⚠ Ilelodisha payouts…",
     "balances": {
       "heading": "⚠ Your balances",
+      "earned": "Total earned",
       "escrowHeld": "⚠ Held in escrow",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
