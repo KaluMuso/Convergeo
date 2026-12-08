@@ -14,7 +14,7 @@
       "30d": "30 days"
     },
     "cards": {
-      "sales": "Sales",
+      "sales": "Sales (item value)",
       "orders": "Orders",
       "views": "Cart/checkout events"
     },
@@ -1296,9 +1296,9 @@
     "loading": "Loading dashboard…",
     "offlineNotice": "Showing saved data — connect to refresh.",
     "takings": {
-      "label": "Sales today",
-      "caption": "Money from confirmed orders on {date} (Lusaka time)",
-      "emptyCaption": "No sales yet today. Totals come from real orders only."
+      "label": "Customers paid",
+      "caption": "Order totals from orders you confirmed on {date} (Lusaka time)",
+      "emptyCaption": "No confirmed orders yet today. Totals come from real orders only."
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1306,8 +1306,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Sales",
+      "gmv": "Sales (item value)",
       "gmvCaption": "30 days",
+      "earn": "You earn",
+      "earnCaption": "After fees, all time",
       "unavailable": "We couldn't load shop stats. Check your connection and pull to refresh."
     },
     "needsAction": {
@@ -1650,7 +1652,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their 8-character order code (or pick an order below) and the PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their 8-character order code (or pick an order below) and the PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",

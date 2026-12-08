@@ -63,6 +63,10 @@ their own documented activation gates.
 | `preferred-badge-recompute.json`  | Daily 00:00 UTC                                              | `POST /internal/n8n/preferred-badge/tick`                                            | Recompute D9 preferred-seller badges (inactive until founder activates; ≥20 completed orders, ≥4.5★, dispute <2%, cancel <5%)                                                                                                                                                                                                                                                                                                                                       | D9 / TRUST-OPS         |
 | `review-request.json`             | Every 4h                                                     | `POST /internal/n8n/review-requests/tick`                                            | Request customer reviews +24h post-completion                                                                                                                                                                                                                                                                                                                                                                                                                       | M14-P06                |
 | `abandoned-cart.json`             | Every 2h                                                     | `POST /internal/n8n/abandoned-carts/tick`                                            | Nudge customers with abandoned carts (flag-gated)                                                                                                                                                                                                                                                                                                                                                                                                                   | M14-P06                |
+| `vendor-onboarding-nudge.json` | Daily 08:00 Africa/Lusaka (inactive) | `POST /internal/n8n/onboarding-nudges/tick` | Email nudge for vendors 1-30 days old stuck on one step (verification, payout number, first listing). One email per vendor per step. Marketing consent applies. | pilot-automations |
+| `stale-listing-alert.json` | Mondays 08:00 Africa/Lusaka (inactive) | `POST /internal/n8n/stale-listings/tick` | Weekly email to vendors with active listings untouched for 30 days (`platform_config.stale_listing_days`). One per vendor per ISO week. | pilot-automations |
+| `payout-prep-report.json` | Daily 09:30 Africa/Lusaka (inactive) | `GET /internal/n8n/reports/payout-prep` | Read-only Slack report to #convergeo-reports: who is ready for payout, holds, payouts switch state. Pays nothing. Posts only when `OPS_REPORTS_SLACK_POST=true`. | pilot-automations |
+| `ops-digest-slack.json` | Daily 07:30 Africa/Lusaka (inactive) | `GET /internal/n8n/reports/ops-digest` | Read-only daily ops digest to Slack #convergeo-reports: 24h orders, signups, GMV, KYC queue, notification failures. Counts only. Posts only when `OPS_REPORTS_SLACK_POST=true`. | pilot-automations |
 | `order-jobs.json`                 | Every 1h                                                     | `POST /internal/order-jobs/{auto-confirm,auto-release}`                              | Auto-confirm delivered orders + auto-release escrow                                                                                                                                                                                                                                                                                                                                                                                                                 | M09-P10                |
 | `unpaid-order-cancel.json`        | Every 1h                                                     | `POST /internal/order-jobs/cancel-unpaid`                                            | Cancels PLACED prepaid (non-COD) orders unpaid after `platform_config.unpaid_order_cancel_hours` (default 12); skips orders with a successful or in-flight payment; uses the existing credential/token of `order-jobs.json`. Inactive until imported                                                                                                                                                                                                                | -                      |
 | `unanswered-prompt-cancel.json`   | Every 10 min                                                 | `POST /internal/order-jobs/cancel-unanswered`                                        | Cancels PLACED prepaid orders whose Mobile Money attempt has had no answer for 30 min, ONLY after Lenco confirms nothing was collected (Lenco unreachable or collected = skipped). Frees stock and coupon; a late approval is refunded by the late-collection path. Uses the credential/token of `order-jobs.json`. Inactive until imported                                                                                                                         | -                      |
@@ -177,3 +181,23 @@ flowchart LR
   digest[admin-digest.json] --> api_digest[POST /internal/digest]
   api_digest --> wa_direct[WhatsApp Cloud API - founder]
 ```
+
+## Live prod workflow not in `infra/n8n/`: "payment reconciliation crons"
+
+Prod runs n8n workflow `C1MpTNjrfLACMG3f` ("Vergeo5 — payment reconciliation crons"), which
+was created in n8n directly. It is not the inactive `reconciliation.json` template. It runs
+the webhook drain (1m), reconciliation poll (30m), payment sweeper (10m) and daily report
+(02:00 Lusaka = 00:00 UTC). Failures go to the "Ops alert router (production)" workflow
+(`ma444zE8RFJCtcvl`), which emails the operators through Resend.
+
+Changed 2026-12-05 (before: version `ff90171d-3a29-4bec-918d-99f2ccd7941f`, after:
+`7affb4f3-93d1-406a-b3ca-c332abd8b2bb`):
+
+1. "Webhook drain tick" retries 3 times, 5 s apart, so a short API restart during a deploy
+   no longer pages.
+2. New Code node "Fail If Needs Attention" after "Daily reconciliation report": when the
+   response has `needs_attention: true` it throws with only the `attention_reasons` keys, so
+   real mismatches reach the email router. Policy-only caveats never set the flag. Older API
+   builds without the field pass through unchanged.
+
+Restore the earlier version with n8n version history if needed.

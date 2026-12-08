@@ -103,7 +103,8 @@
     "title": "Receipt na invoice",
     "download": "Downloadeni receipt",
     "stubHelp": "PDF download ikaboneka posacedwa.",
-    "unavailable": "Receipt teyaisa nomba"
+    "unavailable": "Receipt teyaisa nomba",
+    "error": "Tatwalola receipt. Esha futi."
   },
   "dispatch": {
     "title": "Updates ya delivery",
