@@ -57,7 +57,7 @@ export function ListingFormAside({
           <div className="space-y-1 p-3">
             <p className="m-0 line-clamp-2 text-sm font-medium text-text">{title}</p>
             <PriceBlock ngwee={priceNgwee} />
-            <ListingVisibilityHint status={listingStatus} />
+            <ListingVisibilityHint status={listingStatus} productStatus={productStatus} />
             <ListingProductStatusChip listingStatus={listingStatus} productStatus={productStatus} />
           </div>
         </div>

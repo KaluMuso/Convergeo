@@ -54,7 +54,7 @@ def _one(response: Any) -> dict[str, Any] | None:
 def _order_row(client: Any, order_id: str) -> dict[str, Any] | None:
     return _one(
         client.table("orders")
-        .select("id, vendor_id, customer_id, total_ngwee")
+        .select("id, vendor_id, customer_id")
         .eq("id", order_id)
         .maybe_single()
         .execute()

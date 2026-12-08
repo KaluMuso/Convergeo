@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { AuthTransition, type CartMergeResolution, type CustomerSession } from "./auth-transition";
 import { mergeGuestCartIntoAccount } from "./cart-merge";
+import { runWhenIdle } from "./run-when-idle";
 
 async function mergeCustomerCart(
   session: CustomerSession,
@@ -82,7 +83,15 @@ export async function getReadyCustomerSession(
 
 const serverState = { session: null, loading: true, error: null, generation: 0 };
 
-export function useSession() {
+/**
+ * `defer: true` postpones the (heavy) Supabase client import + `getSession()` until after
+ * `load` and an idle moment, keeping it out of the hydration window. Use it where the
+ * session is only needed for a later user action or a non-critical UI hint. Callers that
+ * gate rendering on the session at mount (checkout, account) should NOT defer. Actions
+ * always go through `getReadyCustomerSession()`, which initialises on demand either way.
+ */
+export function useSession(options?: { defer?: boolean }) {
+  const defer = options?.defer === true;
   const state = useSyncExternalStore(
     customerAuth.subscribe,
     customerAuth.snapshot,
@@ -90,8 +99,13 @@ export function useSession() {
   );
 
   useEffect(() => {
+    if (defer) {
+      return runWhenIdle(() => {
+        void initializeCustomerSession().catch(() => undefined);
+      }, 2500);
+    }
     void initializeCustomerSession().catch(() => undefined);
-  }, []);
+  }, [defer]);
 
   return {
     ...state,

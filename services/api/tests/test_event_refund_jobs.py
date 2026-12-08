@@ -101,6 +101,10 @@ class FakeSqlState:
             status = self.refunds.get(REFUND_ID, "awaiting_payout")
             return SqlResult(ok=True, rows=[status])
 
+        if "stale_processing_recovered" in normalized:
+            # #1243 stale-processing recovery: nothing is stale in these fixtures.
+            return SqlResult(ok=True, rows=[])
+
         if (
             "UPDATE public.event_refund_jobs" in normalized
             and "status = 'processing'" in normalized

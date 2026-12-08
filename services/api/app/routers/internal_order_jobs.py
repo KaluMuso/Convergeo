@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -30,8 +31,15 @@ from app.services.orders.state import (
     transition_order,
 )
 from app.services.payments.cod import collection_idempotency_key
+from app.services.payments.unanswered import (
+    JOB_MIN_AGE_SECONDS,
+    UnansweredOutcome,
+    cancel_unanswered_attempt,
+)
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/internal/order-jobs", tags=["internal-order-jobs"])
 
@@ -346,7 +354,15 @@ def _process_auto_confirm(
             skipped += 1
             continue
 
-        evaluate_and_release(service_client, order_id)
+        try:
+            evaluate_and_release(service_client, order_id)
+        except Exception:
+            # The order is already completed; the age-gated escrow sweeper retries it. One bad
+            # order must not abort the rest of the batch.
+            logger.exception(
+                "auto-confirm: release failed; sweeper will retry",
+                extra={"order_id": order_id},
+            )
         confirmed += 1
     return confirmed, skipped, len(order_ids)
 
@@ -435,6 +451,81 @@ async def cancel_unpaid_batch(
         skipped=skipped,
         cancelled=cancelled,
         next_cursor=_next_cursor(order_ids, request.limit),
+    )
+
+
+def _list_unanswered_checkouts(*, limit: int, cursor: str | None, now: datetime) -> list[str]:
+    """Checkout groups whose placed prepaid order has an attempt unanswered for 30+ minutes."""
+    deadline_sql = sql_literal((now - timedelta(seconds=JOB_MIN_AGE_SECONDS)).isoformat())
+    cursor_filter = f"AND o.checkout_group_id > {sql_literal(cursor)}::uuid" if cursor else ""
+    script = f"""
+SELECT g.id::text FROM (SELECT DISTINCT o.checkout_group_id AS id
+FROM public.orders o
+JOIN public.payments p ON p.checkout_group_id = o.checkout_group_id
+WHERE o.status = 'placed'
+  AND o.cod = false
+  AND p.rail IN ('mtn', 'airtel')
+  AND p.status IN ('initiated', 'ussd_pushed', 'pay_offline')
+  AND p.created_at <= {deadline_sql}::timestamptz
+  AND NOT public.order_has_collected_money(o.id)
+  {cursor_filter}) g
+ORDER BY g.id
+LIMIT {int(limit)};
+"""
+    return _sql_rows_or_fail(run_sql_script(script), context="list_unanswered_checkouts")
+
+
+@router.post(
+    "/cancel-unanswered",
+    response_model=UnpaidCancelJobResponse,
+    dependencies=[Depends(require_internal_order_jobs_token)],
+)
+async def cancel_unanswered_batch(
+    body: BatchJobRequest | None = None,
+) -> UnpaidCancelJobResponse:
+    """Cancel Mobile Money attempts unanswered for 30 min, only when Lenco confirms no money.
+
+    Frees the stock and coupon an unanswered prompt would otherwise hold until the 12h
+    unpaid-order timer. Lenco unreachable or collected means skipped (re-checked next run).
+    """
+    from app.deps import get_supabase_client
+    from app.services.payments.registry import get
+
+    request = body or BatchJobRequest()
+    service = next(get_supabase_client())
+    group_ids = _list_unanswered_checkouts(
+        limit=request.limit, cursor=request.cursor, now=datetime.now(UTC)
+    )
+    query_status = get("lenco").query_status
+    cancelled = 0
+    skipped = 0
+    for group_id in group_ids:
+        try:
+            outcome = await cancel_unanswered_attempt(
+                service,
+                checkout_group_id=group_id,
+                actor_role=ActorRole.SYSTEM,
+                actor_id=SYSTEM_ACTOR_ID,
+                min_age_seconds=JOB_MIN_AGE_SECONDS,
+                query_status=query_status,
+            )
+        except Exception:
+            # One bad group must not stop the batch; it is re-checked on the next tick.
+            logger.warning(
+                "cancel_unanswered.group_failed", extra={"group": group_id}, exc_info=True
+            )
+            skipped += 1
+            continue
+        if outcome == UnansweredOutcome.CANCELLED:
+            cancelled += 1
+        else:
+            skipped += 1
+    return UnpaidCancelJobResponse(
+        scanned=len(group_ids),
+        processed=cancelled,
+        skipped=skipped,
+        cancelled=cancelled,
+        next_cursor=_next_cursor(group_ids, request.limit),
     )
 
 

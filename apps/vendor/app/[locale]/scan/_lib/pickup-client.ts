@@ -8,6 +8,8 @@ export type VerifyPickupResponse = {
   to_status: string;
   event: string;
   token_version: number;
+  /** Buyer's display name, so the vendor can greet the right person. */
+  buyer_name?: string | null;
 };
 
 export type PickupReadyOrder = {
