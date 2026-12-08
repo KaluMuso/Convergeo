@@ -1513,6 +1513,7 @@
     "loading": "Chargement…",
     "balances": {
       "heading": "Votre argent",
+      "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
       "paidOut": "Envoyé (versé)",
