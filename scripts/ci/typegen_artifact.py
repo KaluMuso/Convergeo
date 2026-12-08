@@ -23,7 +23,7 @@ META_IMAGE = (
     "a84cc713585eea7b401e4a2561ec4a1e48c87083d1c7ecb4502f204bb4391300"
 )
 META_ALIAS = "public.ecr.aws/supabase/postgres-meta:v0.96.6"
-MIGRATION_COUNT = 223
+MIGRATION_COUNT = 224
 REPAIR_ORDER = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
 # Reviewed variants (#762), money-path reconciliation (#759 into #718) and the
 # 2026-11 queued features (#764-#768) replay after repairs, in filename order.
@@ -164,6 +164,8 @@ POST_REPAIR_ORDER = [
     "20261206040000",
     # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
     "20261206050000",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
     "20261207160000",
 ]
