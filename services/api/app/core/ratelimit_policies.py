@@ -454,6 +454,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /payments/retry": PAYMENT_WRITE,
     "POST /payments/cancel-attempt": PAYMENT_WRITE,
     "POST /products/merge": ADMIN_WRITE,
+    "PATCH /products/canonical/{product_id}": ADMIN_WRITE,
     "PATCH /products/canonical/{product_id}/status": ADMIN_WRITE,
     "PUT /products/{product_id}/relations": ADMIN_WRITE,
     # Vendor plans + canonical product photos (admin sub-routers, un-prefixed
