@@ -1650,7 +1650,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their 8-character order code (or pick an order below) and the PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their 8-character order code (or pick an order below) and the PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",
