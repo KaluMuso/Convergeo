@@ -40,7 +40,7 @@ def test_admin_fixes_description_and_audits_it() -> None:
         UUID(PRODUCT_ID),
         CanonicalDetailsPatch(description="  80gsm A4 paper, 500 sheets.  ", brand="Typek"),
         ADMIN,  # type: ignore[arg-type]
-        service,  # type: ignore[arg-type]
+        service,
         recorder,
     )
     assert result.description == "80gsm A4 paper, 500 sheets."
@@ -57,7 +57,7 @@ def test_merged_product_cannot_be_edited() -> None:
             UUID(PRODUCT_ID),
             CanonicalDetailsPatch(description="x"),
             ADMIN,  # type: ignore[arg-type]
-            _client("merged"),  # type: ignore[arg-type]
+            _client("merged"),
             MagicMock(),
         )
     assert exc.value.http_status == 409
@@ -68,4 +68,4 @@ def test_merged_product_cannot_be_edited() -> None:
 )
 def test_empty_or_invalid_patch_is_rejected(payload: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
-        CanonicalDetailsPatch(**payload)
+        CanonicalDetailsPatch.model_validate(payload)

@@ -40,7 +40,7 @@ class _Table(_EmptyTableQuery):
 
 
 class _Client(FakeSupabaseClient):
-    def table(self, name: str) -> _Table:  # type: ignore[override]
+    def table(self, name: str) -> _Table:
         return _Table(name)
 
 
@@ -67,7 +67,7 @@ def test_vendor_canonical_search_finds_offerless_active_product_only() -> None:
     result = search_canonical_products(
         q="A4 Copy Paper Ream",
         _current_user=None,  # type: ignore[arg-type]
-        service_client=_Service(),  # type: ignore[arg-type]
+        service_client=_Service(),
         limit=8,
     )
     assert [s.entity_id for s in result.suggestions] == [str(ACTIVE_ID)]
