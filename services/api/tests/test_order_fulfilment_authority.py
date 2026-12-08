@@ -209,7 +209,7 @@ def _post(client: Any, *, group: dict[str, Any], address_id: str | None = None) 
             "session_id": str(uuid.uuid4()),
             "idempotency_key": f"idem-{uuid.uuid4()}",
             "method": "momo",
-            "rail": "mtn",
+            "rail": "airtel",
             "payer_number": PAYER,
             "address_id": address_id,
             "groups": [group],

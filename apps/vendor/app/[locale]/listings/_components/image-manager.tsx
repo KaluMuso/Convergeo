@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorMessages, apiErrorSentence, createApiClient } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -11,6 +11,7 @@ import {
   type ListingImageValidationProblem,
   validateListingImageFile,
 } from "../_lib/listing-image-validate";
+import { NormalizeError, normalizeListingImage } from "../_lib/normalize-listing-image";
 
 import { ListingPhotoGuidance } from "./listing-photo-guidance";
 
@@ -141,7 +142,10 @@ export async function downscaleImageFile(
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, "") || "listing-image";
-  return new File([blob], `${baseName}.jpg`, { type: mimeType, lastModified: Date.now() });
+  return new File([blob], `${baseName}.jpg`, {
+    type: mimeType,
+    lastModified: Date.now(),
+  });
 }
 
 export async function uploadToCloudinaryWithProgress(
@@ -232,7 +236,12 @@ function listingClientErrorMessage(problem: ListingImageValidationProblem, t: Tr
   return t(key);
 }
 
-function uploadErrorDetail(caught: unknown, fileName: string, t: Translate): string {
+function uploadErrorDetail(
+  caught: unknown,
+  fileName: string,
+  t: Translate,
+  tCommon: (key: string) => string,
+): string {
   const limitNotice = imageErrorNotice(caught, t);
   if (limitNotice) {
     return limitNotice;
@@ -241,10 +250,12 @@ function uploadErrorDetail(caught: unknown, fileName: string, t: Translate): str
     if (caught.code === "file_too_large") {
       return listingClientErrorMessage("too_large", t);
     }
-    return t("listings.images.upload_error_with_name", {
-      name: fileName,
-      detail: caught.message,
-    });
+    // Never show the raw API message: use the shared plain-language map, else a generic line.
+    const sentence = apiErrorSentence(
+      caught,
+      apiErrorMessages((key) => tCommon(key)),
+    );
+    return sentence ?? t("listings.images.upload_failed");
   }
   return t("listings.images.upload_failed");
 }
@@ -261,6 +272,8 @@ export function ImageManager({
   minimumImages = 0,
 }: ImageManagerProps) {
   const t = useTranslations("vendor");
+  const tCommonRaw = useTranslations("common");
+  const tCommon = useCallback((key: string) => tCommonRaw(key as never), [tCommonRaw]);
   const [localImages, setLocalImages] = useState<ListingImageRecord[]>(() =>
     sortByPosition(images),
   );
@@ -340,7 +353,22 @@ export function ImageManager({
           };
 
           try {
-            const clientProblem = await validateListingImageFile(sourceFile);
+            let prepared: File;
+            try {
+              prepared = await normalizeListingImage(sourceFile);
+            } catch (caught) {
+              const message = listingClientErrorMessage(
+                caught instanceof NormalizeError ? caught.problem : "encode_failed",
+                t,
+              );
+              setPendingUploads((current) =>
+                current.map((item, itemIndex) =>
+                  itemIndex === index ? { ...item, error: message, progress: 0 } : item,
+                ),
+              );
+              continue;
+            }
+            const clientProblem = await validateListingImageFile(prepared);
             if (clientProblem) {
               const message = listingClientErrorMessage(clientProblem, t);
               setPendingUploads((current) =>
@@ -350,7 +378,7 @@ export function ImageManager({
               );
               continue;
             }
-            const downscaled = await downscaleImageFile(sourceFile);
+            const downscaled = await downscaleImageFile(prepared);
             // Dedup (flag `shared_canonical_photos`): skip bytes we already hold.
             const contentSha256 = await sha256Hex(downscaled);
             let publicId: string | null = null;
@@ -407,7 +435,7 @@ export function ImageManager({
               if (attached.length > 0) syncImages([...localImages, ...attached]);
               return;
             }
-            const message = uploadErrorDetail(caught, sourceFile.name, t);
+            const message = uploadErrorDetail(caught, sourceFile.name, t, tCommon);
             setPendingUploads((current) =>
               current.map((item, itemIndex) =>
                 itemIndex === index ? { ...item, error: message, progress: 0 } : item,
@@ -419,12 +447,13 @@ export function ImageManager({
 
         syncImages([...localImages, ...attached]);
         setPendingFiles([]);
-        setPendingUploads([]);
+        // Keep failed rows on screen so the vendor sees why; drop the successes.
+        setPendingUploads((current) => current.filter((item) => item.error !== null));
       } finally {
         setBusy(false);
       }
     },
-    [apiClient, busy, listingId, localImages, syncImages, t],
+    [apiClient, busy, listingId, localImages, syncImages, t, tCommon],
   );
 
   const handleFilesChange = useCallback(
@@ -497,7 +526,9 @@ export function ImageManager({
         `/vendor/listings/${listingId}/images/reorder`,
         {
           method: "PATCH",
-          body: JSON.stringify({ image_ids: filtered.map((image) => image.id) }),
+          body: JSON.stringify({
+            image_ids: filtered.map((image) => image.id),
+          }),
         },
       );
       syncImages(reordered);
@@ -538,7 +569,12 @@ export function ImageManager({
     >
       <header style={{ display: "grid", gap: "var(--sp-2)" }}>
         <h2>{t("listings.images.heading")}</h2>
-        <p>{t("listings.images.intro", { count: totalCount, max: MAX_LISTING_IMAGES })}</p>
+        <p>
+          {t("listings.images.intro", {
+            count: totalCount,
+            max: MAX_LISTING_IMAGES,
+          })}
+        </p>
       </header>
 
       <ListingPhotoGuidance />
@@ -578,10 +614,18 @@ export function ImageManager({
                 <span>
                   {image.position === 1
                     ? t("listings.images.cover_badge")
-                    : t("listings.images.position_label", { position: image.position })}
+                    : t("listings.images.position_label", {
+                        position: image.position,
+                      })}
                 </span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--sp-1)",
+                }}
+              >
                 <button
                   type="button"
                   aria-label={t("listings.images.move_up")}

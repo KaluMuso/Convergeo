@@ -94,7 +94,8 @@
     "qrLabel": "把这个码给卖家看",
     "pinLabel": "或者告诉卖家这个数字",
     "stubBody": "卖家备好订单后，取货码会显示在这里。",
-    "pinAria": "自提 PIN：{pin}"
+    "pinAria": "自提 PIN：{pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "收据",

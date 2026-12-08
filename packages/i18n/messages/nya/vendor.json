@@ -454,8 +454,9 @@
         }
       },
       "errors": {
-        "invalid_type": "Choose a JPEG, PNG, WebP or AVIF image.",
+        "invalid_type": "That file type is not supported. Choose a photo (JPEG, PNG, WebP, HEIC or GIF).",
         "too_large": "That photo is over 10 MB. Pick a smaller file.",
+        "encode_failed": "We could not read or shrink that photo. Try another one or take a new picture.",
         "blurry_document": "This photo is too small or soft to show clearly. Retake it in good light."
       }
     },
@@ -950,6 +951,7 @@
       "standalone_required": "⚠ This class is a standalone offer, not attached to a catalogue product.",
       "fulfilment_options_invalid": "⚠ Choose at least one way for buyers to get this item.",
       "compare_at_too_low": "⚠ The compare-at price must be higher than the price.",
+      "compare_at_too_high": "The 'was' price can be at most double the price.",
       "evidence_required": "⚠ Add at least one photo of the item before it goes live.",
       "prohibited_listing": "⚠ This item or category cannot be sold on Vergeo5.",
       "listing_rejected": "⚠ The listing was rejected. Check the details and try again.",
@@ -1452,6 +1454,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "Order queue — Vergeo5 Vendor",
       "description": "See your orders and move them on with one tap."
@@ -1525,6 +1528,7 @@
     "loading": "⚠ Ikuyenda payouts…",
     "balances": {
       "heading": "⚠ Your balances",
+      "earned": "Total earned",
       "escrowHeld": "⚠ Held in escrow",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
@@ -1595,7 +1599,8 @@
       "payoutsPaused": "⚠ Payouts are paused after a payout method change.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "⚠ Too many payout method changes today. Try again tomorrow.",
-      "retryHint": "Check your connection, then try again."
+      "retryHint": "Check your connection, then try again.",
+      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it."
     },
     "pilot": {
       "badge": "Sizinayambe",
@@ -1647,7 +1652,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their order ID and PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their order ID and PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",
@@ -1663,6 +1668,7 @@
     "success": {
       "title": "Pickup verified",
       "body": "Order {orderId} marked as collected.",
+      "buyer": "Hand over to: {name}",
       "scanAnother": "Scan another"
     },
     "errors": {
