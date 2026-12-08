@@ -25,6 +25,8 @@ from app.services.orders.state import (
 )
 from app.services.pickup import issue_pickup_tokens
 from app.services.pickup.notify import PIN_PLACEHOLDER_DETAILS, PIN_REF_KEY, build_pin_ref
+from app.services.refunds.destination import resolve_operator_refund_destination
+from app.services.refunds.execute import execute_refund
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
@@ -436,6 +438,49 @@ def _enqueue_refund_notification(
     )
 
 
+def _vendor_reject_refund_key(order_id: str) -> str:
+    return f"vendor-reject-{order_id}"
+
+
+def _start_vendor_reject_refund(
+    service_client: _ServiceRoleClient,
+    *,
+    order_id: str,
+    alert: str = "vendor_reject_refund_pending",
+) -> bool:
+    """Create the full refund for a paid order the vendor just rejected.
+
+    The refund goes ONLY to the number that paid (``resolve_operator_refund_destination``
+    with no requested number). The order is already cancelled, so a failure here
+    (payouts switched off, no verified number, provider outage) must not undo the
+    reject: it is logged as a ``vendor_reject_refund_pending`` alert and the refund is
+    left for support to retry. The idempotency key makes any retry safe.
+    """
+    try:
+        number, rail = resolve_operator_refund_destination(
+            service_client, order_id=order_id, requested_momo=None
+        )
+        execute_refund(
+            service_client=service_client,  # type: ignore[arg-type]
+            order_id=order_id,
+            lane=1,
+            customer_rail=rail,
+            customer_momo=number,
+            idempotency_key=_vendor_reject_refund_key(order_id),
+        )
+    except Exception as exc:
+        logger.error(
+            "vendor reject refund not created; support must retry",
+            extra={
+                "alert": alert,
+                "order_id": order_id,
+                "error_code": getattr(exc, "code", type(exc).__name__),
+            },
+        )
+        return False
+    return True
+
+
 def _build_order_detail(
     service_client: _ServiceRoleClient,
     order_row: dict[str, Any],
@@ -516,6 +561,7 @@ def _execute_vendor_action(
             customer_id=customer_id,
             reason=note,
         )
+        _start_vendor_reject_refund(service_client, order_id=order_id)
 
     return OrderActionResponse(
         order_id=order_id,
