@@ -971,6 +971,10 @@ class CanonicalDetailsPatch(BaseModel):
             raise ValueError("at least one of name, description, brand is required")
         if "name" in self.model_fields_set and self.name is None:
             raise ValueError("name cannot be cleared")
+        if self.name is not None:
+            self.name = self.name.strip()
+            if len(self.name) < 2:
+                raise ValueError("name must have at least 2 characters")
         return self
 
 

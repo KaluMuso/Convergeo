@@ -63,7 +63,9 @@ def test_merged_product_cannot_be_edited() -> None:
     assert exc.value.http_status == 409
 
 
-@pytest.mark.parametrize("payload", [{}, {"name": None}, {"name": "x"}])
+@pytest.mark.parametrize(
+    "payload", [{}, {"name": None}, {"name": "x"}, {"name": "   "}, {"name": " a "}]
+)
 def test_empty_or_invalid_patch_is_rejected(payload: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         CanonicalDetailsPatch(**payload)
