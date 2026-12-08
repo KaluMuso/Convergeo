@@ -334,6 +334,75 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_assist_spend_monthly: {
+        Row: {
+          admin_reset_at: string | null
+          killed_at: string | null
+          month_key: string
+          total_usd_micros: number
+          updated_at: string
+        }
+        Insert: {
+          admin_reset_at?: string | null
+          killed_at?: string | null
+          month_key: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Update: {
+          admin_reset_at?: string | null
+          killed_at?: string | null
+          month_key?: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_assist_suggestions: {
+        Row: {
+          actor_id: string
+          actor_role: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          output: Json
+          sources: Json
+          status: string
+          subject_kind: string
+          subject_name: string
+          vendor_id: string | null
+          web_lookup: boolean
+        }
+        Insert: {
+          actor_id: string
+          actor_role: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          output?: Json
+          sources?: Json
+          status?: string
+          subject_kind: string
+          subject_name: string
+          vendor_id?: string | null
+          web_lookup?: boolean
+        }
+        Update: {
+          actor_id?: string
+          actor_role?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          output?: Json
+          sources?: Json
+          status?: string
+          subject_kind?: string
+          subject_name?: string
+          vendor_id?: string | null
+          web_lookup?: boolean
+        }
+        Relationships: []
+      }
       analytics_daily_rollup: {
         Row: {
           computed_at: string
@@ -11026,6 +11095,17 @@ export type Database = {
           p_vendor_id: string
         }
         Returns: Json
+      }
+      ai_assist_add_text_spend: {
+        Args: { p_cap: number; p_micros: number; p_month_key: string }
+        Returns: {
+          killed: boolean
+          total_usd_micros: number
+        }[]
+      }
+      ai_assist_reset_text_kill: {
+        Args: { p_month_key?: string }
+        Returns: boolean
       }
       analytics_commercial_daily: {
         Args: { p_from: string; p_to: string }
