@@ -1439,6 +1439,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "订单队列 —— Vergeo5 商家",
       "description": "查看订单，一键处理。"

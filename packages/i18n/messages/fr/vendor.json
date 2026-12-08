@@ -1439,6 +1439,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "File d'attente des commandes — Vendeur Vergeo5",
       "description": "Voyez vos commandes et avancez-les d'un geste."
