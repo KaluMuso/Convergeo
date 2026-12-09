@@ -140,6 +140,11 @@ def render_invoice_pdf(
     y -= 16
     canvas.setFont("Helvetica", 9)
     canvas.drawString(_MARGIN, y, _safe(f"Seller TPIN: {seller.get('tpin') or _TPIN_MISSING}"))
+    if seller.get("smart_invoice_no"):
+        y -= 13
+        canvas.drawString(
+            _MARGIN, y, _safe(f"ZRA Smart Invoice no: {str(seller['smart_invoice_no'])[:64]}")
+        )
     y -= 13
     marketplace = platform.get("marketplace_line") or (
         "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
