@@ -1608,7 +1608,7 @@
         "cta": "Ajouter ou modifier le numéro de versement"
       }
     },
-    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés sur votre relevé. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
+    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés dans votre historique de versements. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
   },
   "scan": {
     "meta": {

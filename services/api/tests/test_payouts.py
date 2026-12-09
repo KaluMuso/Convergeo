@@ -2103,6 +2103,7 @@ async def test_vendor_bears_fee_sends_net_posts_gross_and_records_fee(
         )
 
     assert result.outcome == PayoutOutcome.PAID
+    assert successful_momo_payout.await_args is not None
     sent = successful_momo_payout.await_args.args[0]
     assert sent.amount_ngwee == 14_150
     row = fake_client.tables["payouts"].rows[0]
@@ -2148,6 +2149,7 @@ async def test_platform_bearer_sends_full_amount_no_fee(
             skip_velocity=True,
         )
 
+    assert successful_momo_payout.await_args is not None
     assert successful_momo_payout.await_args.args[0].amount_ngwee == 1_726
     assert "payout_fee" not in fake_client.tables["payouts"].rows[0]["resolve_snapshot"]
     assert post.call_args.kwargs["fee_ngwee"] == 0
@@ -2220,6 +2222,7 @@ async def test_offboarding_pays_balance_below_threshold_above_fee(
             offboarding=True,
         )
     assert result.amount_ngwee == 2_000
+    assert successful_momo_payout.await_args is not None
     assert successful_momo_payout.await_args.args[0].amount_ngwee == 1_150
 
 
@@ -2286,6 +2289,7 @@ async def test_batch_pays_full_balance_when_auto_on_and_config_overrides_thresho
 
     assert listed["min_ngwee"] == 20_000
     assert stats.paid == 1
+    assert execute.await_args is not None
     assert execute.await_args.kwargs["amount_ngwee"] is None  # full balance
 
 

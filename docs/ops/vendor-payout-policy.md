@@ -4,7 +4,7 @@ Replaces the earlier "K200 daily" and "weekly Tuesday batch" ideas.
 
 ## Policy
 - When a vendor's **released** balance (past the 48h escrow hold) reaches **K150** (15000 ngwee), a payout of the **full balance** is queued.
-- The Lenco transfer fee (currently **K8.50**, 850 ngwee) is **deducted from the payout**. Example: `Payout K150.00 − Transfer fee K8.50 = K141.50 sent to MTN ••9005`. Shown on the vendor dashboard, in the SMS/email/WhatsApp payout message and on the statement/history.
+- The Lenco transfer fee (currently **K8.50**, 850 ngwee) is **deducted from the payout**. Example: `Payout K150.00 − Transfer fee K8.50 = K141.50 sent to MTN ••9005`. Shown on the vendor dashboard, in the SMS/email/WhatsApp payout message and in the payout history. The monthly statement CSV still shows the gross payout; a fee column is a follow-up.
 - Smaller balances roll over until they reach K150.
 - **Offboarding vendor:** pay any balance **above the fee** (below K150 is fine). If balance ≤ fee, nothing is sent, the balance stays owed and an `audit_log` row `payout.balance_not_above_fee` flags admin.
 - Customer-refund payouts are unchanged (platform pays the Lenco fee).

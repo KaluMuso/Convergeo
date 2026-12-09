@@ -1626,7 +1626,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown on your statement. During the pilot, our team approves each payout before it is sent."
+    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
   },
   "scan": {
     "meta": {
