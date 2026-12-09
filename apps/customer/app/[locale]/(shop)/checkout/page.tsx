@@ -443,7 +443,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   const labels = buildCheckoutLabels(locale, messages);
 
   return (
-    <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+    <div className="max-w-full overflow-x-clip lg:mx-auto lg:w-full lg:max-w-2xl">
       <CheckoutShellLazy locale={locale} labels={labels} />
     </div>
   );
