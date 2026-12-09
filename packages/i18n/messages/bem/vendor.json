@@ -524,7 +524,7 @@
       "descriptionInvalid": "Write a bit more — at least 20 letters.",
       "saveDraft": "Save for later",
       "savingDraft": "Saving…",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it.",
+      "canonicalRequired": "Brand products must be found in our list. Tap Find it.",
       "categoriesUnavailable": "Categories didn't load. Check your internet and try again."
     },
     "fields": {
@@ -618,7 +618,7 @@
       "permissionDenied": "Tamuli na access to this vendor catalogue.",
       "notFound": "We couldn't find that product in your shop.",
       "retryHint": "Loleni connection yenu, then try again.",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it, or New product.",
+      "canonicalRequired": "Brand products must be found in our list. Tap Find it, or New product.",
       "standaloneDetailsRequired": "Choose a category and write at least 20 letters about the item.",
       "policyBlocked": "⚠ This listing can't be published under the current category or release rules. Your draft is safe. Contact support if you need it live.",
       "draftInvalid": "⚠ We couldn't save this draft. Fix the highlighted fields and try again.",
