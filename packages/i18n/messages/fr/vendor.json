@@ -523,7 +523,7 @@
       "descriptionInvalid": "Écrivez un peu plus — au moins 20 caractères.",
       "saveDraft": "Enregistrer pour plus tard",
       "savingDraft": "Enregistrement…",
-      "canonicalRequired": "Les produits de marque doivent être trouvés dans notre liste. Touchez Le trouver.",
+      "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver.",
       "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez."
     },
     "fields": {
@@ -616,7 +616,7 @@
       "permissionDenied": "Ce compte ne peut pas ouvrir les produits de cette boutique.",
       "notFound": "Produit introuvable dans votre boutique.",
       "retryHint": "Vérifiez votre connexion, puis réessayez.",
-      "canonicalRequired": "Les produits de marque doivent être trouvés dans notre liste. Touchez Le trouver ou Nouveau produit.",
+      "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver ou Nouveau produit.",
       "standaloneDetailsRequired": "Choisissez une catégorie et écrivez au moins 20 caractères sur l'article.",
       "policyBlocked": "Cette annonce ne peut pas être publiée selon les règles actuelles de catégorie ou de lancement. Votre brouillon est conservé. Contactez le support si besoin.",
       "draftInvalid": "Impossible d'enregistrer ce brouillon. Corrigez les champs signalés et réessayez.",
