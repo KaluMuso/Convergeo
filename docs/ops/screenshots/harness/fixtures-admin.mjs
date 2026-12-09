@@ -424,6 +424,19 @@ const trials = [
   in_trial: days > 0,
 }));
 
+const featureFlags = [
+  { flag: "public_launch", enabled: true, description: "Marketplace open to shoppers" },
+  { flag: "payouts_enabled", enabled: true, description: "Vendor payout releases" },
+  { flag: "refunds", enabled: false, description: "Customer refund flows" },
+  { flag: "coupons", enabled: false, description: "Coupon codes at checkout" },
+  { flag: "checkout_unverified_contact_phone", enabled: true, description: "Checkout phone pilot" },
+  { flag: "abandoned_cart", enabled: false, description: "Abandoned-cart nudges" },
+  { flag: "events_live", enabled: true, description: "Event ticket sales" },
+  { flag: "vendor_plans", enabled: true, description: "Paid vendor tiers" },
+  { flag: "social_contacts", enabled: false, description: "People contacts discovery" },
+  { flag: "courier_dispatch", enabled: true, description: "Manual courier dispatch board" },
+];
+
 export const adminFixtures = [
   [
     "GET",
@@ -467,6 +480,7 @@ export const adminFixtures = [
     },
   ],
   ["GET", "/admin/accounts", { accounts }],
+  ["GET", "/admin/config/flags", featureFlags],
   ["GET", "/me/notifications/unseen-count", { unseen: 3 }],
   ["GET", "/me/notifications", { items: [], next_cursor: null }],
 ];

@@ -315,7 +315,22 @@
       "title": "Feature flags",
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
-      "enabled": "Status"
+      "enabled": "Status",
+      "moneyHint": "Flags marked money risk require a confirmation step before they change.",
+      "riskMoney": "Money risk",
+      "groups": {
+        "launch": "Launch and access",
+        "payments": "Payments and money movement",
+        "checkout": "Checkout and promotions",
+        "catalog": "Catalog releases",
+        "events": "Events",
+        "services": "Services",
+        "vendor": "Vendor platform",
+        "social": "Social and clips",
+        "engagement": "Engagement and notifications",
+        "operations": "Operations and analytics",
+        "other": "Other"
+      }
     },
     "categories": {
       "title": "Category tree",
