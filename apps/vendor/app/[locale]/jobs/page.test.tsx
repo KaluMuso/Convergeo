@@ -11,7 +11,8 @@ vi.mock("@vergeo/config", () => ({
   createApiClient: () => ({ request }),
 }));
 vi.mock("next-intl", () => ({
-  useTranslations: () => Object.assign((key: string) => key, { has: () => false }),
+  useTranslations: (ns?: string) =>
+    Object.assign((key: string) => (ns ? `${ns}.${key}` : key), { has: () => false }),
 }));
 
 import VendorJobsPage from "./page";
@@ -22,6 +23,13 @@ afterEach(() => {
 });
 
 describe("VendorJobsPage", () => {
+  it("shows an empty state when there are no matched jobs", async () => {
+    request.mockResolvedValue({ items: [] });
+    render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
+    expect(await screen.findByTestId("jobs-empty-state")).toBeTruthy();
+    expect(screen.getByText("vendor.boards.states.jobs.emptyTitle")).toBeTruthy();
+  });
+
   it("links each matched job card to its detail page", async () => {
     request.mockResolvedValue({
       items: [
@@ -38,7 +46,7 @@ describe("VendorJobsPage", () => {
       ],
     });
     render(<VendorJobsPage params={Promise.resolve({ locale: "fr" })} />);
-    const link = await screen.findByText("viewJob");
+    const link = await screen.findByText("vendor.jobs.viewJob");
     await vi.waitFor(() => expect(link.closest("a")?.getAttribute("href")).toBe("/fr/jobs/job-7"));
   });
 });

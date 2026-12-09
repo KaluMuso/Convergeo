@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../lib/api-base-url";
+import { VendorEmptyState, VendorErrorState } from "../_components/async-state";
 import { VendorPage } from "../_components/vendor-page";
 import { canOpenJobQuoteForm, showJobQuoteSummary } from "../_lib/job-quote-ui";
 import { Badge, Button, FormField, Input, Spinner } from "../listings/new/_lib/ui";
@@ -103,10 +104,13 @@ export default function VendorJobsPage({ params }: PageProps) {
   const [locale, setLocale] = useState("en");
   const t = useTranslations("vendor.jobs");
   const tR = useTranslations("vendor.requests.jobs");
+  const tEmpty = useTranslations("vendor.boards.states.jobs");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [jobs, setJobs] = useState<MatchedJob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, QuoteDraft>>({});
   const [submittingJobId, setSubmittingJobId] = useState<string | null>(null);
@@ -124,9 +128,10 @@ export default function VendorJobsPage({ params }: PageProps) {
     try {
       const response = await jobsClient.listMatchedJobs();
       setJobs(response.items);
-      setError(null);
+      setLoadFailed(false);
     } catch {
-      setError(t("errors.loadFailed"));
+      setJobs([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -210,7 +215,7 @@ export default function VendorJobsPage({ params }: PageProps) {
       await jobsClient.withdrawQuote(quoteId);
       await loadJobs();
     } catch {
-      setError(t("errors.withdrawFailed"));
+      setActionError(t("errors.withdrawFailed"));
     } finally {
       setSubmittingJobId(null);
     }
@@ -229,10 +234,40 @@ export default function VendorJobsPage({ params }: PageProps) {
   if (!session) {
     return (
       <VendorPage width="full">
-        <p className="text-sm text-text-2">{t("authRequired")}</p>
+        <VendorErrorState
+          title={t("authRequired")}
+          retryLabel={tCommon("common.retry")}
+          data-testid="jobs-auth-error-state"
+        />
       </VendorPage>
     );
   }
+
+  if (loadFailed) {
+    return (
+      <VendorPage width="full">
+        <VendorErrorState
+          title={tEmpty("errorTitle")}
+          body={tEmpty("errorBody")}
+          retryLabel={tCommon("common.retry")}
+          onRetry={() => {
+            setLoading(true);
+            void loadJobs();
+          }}
+          data-testid="jobs-error-state"
+        />
+      </VendorPage>
+    );
+  }
+
+  const servicesCta = (
+    <Link
+      href={`/${locale}/services`}
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+    >
+      {tEmpty("emptyCta")}
+    </Link>
+  );
 
   return (
     <VendorPage width="full" className="gap-3">
@@ -242,12 +277,16 @@ export default function VendorJobsPage({ params }: PageProps) {
         <p className="text-sm text-text-2">{t("intro")}</p>
       </header>
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
       {jobs.length === 0 ? (
-        <section className="rounded border border-border bg-surface p-6 text-center">
-          <p className="text-sm text-text-2">{t("empty")}</p>
-        </section>
+        <VendorEmptyState
+          illustration="no-results"
+          title={tEmpty("emptyTitle")}
+          body={tEmpty("emptyBody")}
+          action={servicesCta}
+          data-testid="jobs-empty-state"
+        />
       ) : (
         <ul className="space-y-4">
           {jobs.map((job) => {

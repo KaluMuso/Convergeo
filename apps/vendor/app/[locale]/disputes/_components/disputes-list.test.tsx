@@ -8,7 +8,7 @@ vi.mock("@vergeo/auth/use-session", () => ({
 }));
 vi.mock("@vergeo/config", () => ({ createApiClient: () => ({ request }) }));
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key),
 }));
 
 import { VendorDisputesListView } from "./disputes-list";
@@ -19,12 +19,19 @@ afterEach(() => {
 });
 
 describe("VendorDisputesListView", () => {
+  it("shows an empty state when the vendor has no disputes", async () => {
+    request.mockResolvedValue([]);
+    render(<VendorDisputesListView locale="en" />);
+    expect(await screen.findByTestId("disputes-empty-state")).toBeTruthy();
+    expect(screen.getByText("vendor.boards.states.disputes.emptyTitle")).toBeTruthy();
+  });
+
   it("links each dispute with a locale-absolute href", async () => {
     request.mockResolvedValue([
       { id: "dsp-1", order_id: "ord-1", status: "open", created_at: "2026-01-01T00:00:00Z" },
     ]);
     render(<VendorDisputesListView locale="nya" />);
-    const link = (await screen.findByText("disputes.list.order")).closest("a");
+    const link = (await screen.findByText("vendor.disputes.list.order")).closest("a");
     expect(link?.getAttribute("href")).toBe("/nya/disputes/dsp-1");
   });
 });

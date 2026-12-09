@@ -136,7 +136,8 @@
       "titleInvalid": "Lekeni title ya service iyakwata amalembo yabili nangu ukufulapo.",
       "bookablePrice": "Lekeni fixed booking price iyakila zero ukuleka direct booking.",
       "authRequired": "Ingilani ukumanage services shenu.",
-      "freeHasPrice": "⚠ A free service cannot have a price."
+      "freeHasPrice": "⚠ A free service cannot have a price.",
+      "retryHint": ":warning: Check your connection, then try again."
     },
     "packages": {
       "title": "Amapakeji",
@@ -189,6 +190,17 @@
       "newPackage": "New package",
       "moveUp": "Move {name} up",
       "moveDown": "Move {name} down"
+    },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": ":warning: No services yet",
+          "emptyBody": ":warning: Add a service listing so customers can browse and request quotes.",
+          "emptyCta": ":warning: Add service",
+          "errorTitle": ":warning: Could not load your services",
+          "errorBody": ":warning: Check your connection, then try again."
+        }
+      }
     }
   },
   "postJob": {

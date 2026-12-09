@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, Spinner } from "../../services/_lib/ui";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { ListSkeleton } from "../../_components/vendor-skeletons";
+import { Badge } from "../../services/_lib/ui";
 import { createOffersClient, type Offer } from "../_lib/offers-client";
 
 function statusVariant(offer: Offer): "free" | "new" | "sold_out" {
@@ -33,51 +35,78 @@ function offerSummary(offer: Offer, t: ReturnType<typeof useTranslations>): stri
 
 export function OffersList({ locale }: { locale: string }) {
   const t = useTranslations("vendor.offers");
+  const tEmpty = useTranslations("vendor.boards.states.offers");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const api = useMemo(() => createOffersClient(getToken), [getToken]);
   const [items, setItems] = useState<Offer[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(() => {
+    setLoadFailed(false);
     api
       .list()
       .then((response) => {
         setItems(response.items);
-        setError(null);
       })
       .catch(() => {
         setItems([]);
-        setError(t("errors.loadFailed"));
+        setLoadFailed(true);
       });
-  }, [api, t]);
+  }, [api]);
 
   useEffect(() => {
     if (sessionLoading || !session) {
       return;
     }
     load();
-  }, [load, session, sessionLoading]);
+  }, [load, reloadKey, session, sessionLoading]);
 
   const archive = async (offer: Offer) => {
     try {
       await api.archive(offer.id);
       load();
     } catch {
-      setError(t("errors.saveFailed"));
+      setActionError(t("errors.saveFailed"));
     }
   };
 
   if (sessionLoading || (session && items === null)) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner label={t("loading")} />
-      </div>
-    );
+    return <ListSkeleton label={t("loading")} rows={2} />;
   }
   if (!session) {
-    return <p className="text-sm text-text-2">{t("errors.authRequired")}</p>;
+    return (
+      <VendorErrorState
+        title={t("errors.authRequired")}
+        retryLabel={tCommon("common.retry")}
+        data-testid="offers-auth-error-state"
+      />
+    );
   }
+
+  if (loadFailed) {
+    return (
+      <VendorErrorState
+        title={tEmpty("errorTitle")}
+        body={tEmpty("errorBody")}
+        retryLabel={tCommon("common.retry")}
+        onRetry={() => setReloadKey((value) => value + 1)}
+        data-testid="offers-error-state"
+      />
+    );
+  }
+
+  const createOfferCta = (
+    <Link
+      href={`/${locale}/offers/new`}
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+    >
+      {tEmpty("emptyCta")}
+    </Link>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,13 +123,19 @@ export function OffersList({ locale }: { locale: string }) {
           {t("list.create")}
         </Link>
       </header>
-      {error ? (
+      {actionError ? (
         <p className="text-sm text-danger" role="alert">
-          {error}
+          {actionError}
         </p>
       ) : null}
       {items && items.length === 0 ? (
-        <p className="rounded-md border border-border p-4 text-sm text-text-2">{t("list.empty")}</p>
+        <VendorEmptyState
+          illustration="no-results"
+          title={tEmpty("emptyTitle")}
+          body={tEmpty("emptyBody")}
+          action={createOfferCta}
+          data-testid="offers-empty-state"
+        />
       ) : null}
       <ul className="flex flex-col gap-3">
         {(items ?? []).map((offer) => (

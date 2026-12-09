@@ -51,7 +51,7 @@ const APPS = {
     ],
   },
   vendor: {
-    task: "t33",
+    task: process.env.VENDOR_SCREENSHOT_TASK ?? "t33",
     base: process.env.VENDOR_URL ?? "http://127.0.0.1:3001",
     mockPort: 54332,
     roles: ["customer", "vendor"],
@@ -63,6 +63,13 @@ const APPS = {
       { name: "payouts", path: "/en/payouts" },
       { name: "analytics", path: "/en/analytics" },
       { name: "login", path: "/en/login", signedIn: false },
+      { name: "services-empty", path: "/en/services" },
+      { name: "returns-empty", path: "/en/returns" },
+      { name: "disputes-empty", path: "/en/disputes" },
+      { name: "reviews-empty", path: "/en/reviews" },
+      { name: "jobs-empty", path: "/en/jobs" },
+      { name: "rfq-empty", path: "/en/rfq" },
+      { name: "offers-empty", path: "/en/offers" },
     ],
   },
   admin: {

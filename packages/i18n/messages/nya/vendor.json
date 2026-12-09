@@ -3487,5 +3487,49 @@
         "referenceTooShort": "The reference must be at least 3 characters."
       }
     }
+  },
+  "boards": {
+    "states": {
+      "returns": {
+        "emptyTitle": ":warning: No return requests",
+        "emptyBody": ":warning: When a customer asks to return an item, it shows up here for you to accept or contest.",
+        "emptyCta": ":warning: View orders",
+        "errorTitle": ":warning: Could not load return requests",
+        "errorBody": ":warning: Check your connection, then try again."
+      },
+      "disputes": {
+        "emptyTitle": ":warning: No disputes",
+        "emptyBody": ":warning: If a customer opens a dispute on an order, you will see it here to respond.",
+        "errorTitle": ":warning: Could not load disputes",
+        "errorBody": ":warning: Check your connection, then try again."
+      },
+      "reviews": {
+        "emptyTitle": ":warning: No reviews yet",
+        "emptyBody": ":warning: Verified-purchase reviews from customers will appear here so you can reply.",
+        "errorTitle": ":warning: Could not load reviews",
+        "errorBody": ":warning: Check your connection, then try again."
+      },
+      "jobs": {
+        "emptyTitle": ":warning: No matched jobs",
+        "emptyBody": ":warning: Jobs that fit your service categories will appear here. Add or publish services to get matched.",
+        "emptyCta": ":warning: Manage services",
+        "errorTitle": ":warning: Could not load jobs",
+        "errorBody": ":warning: Check your connection, then try again."
+      },
+      "rfq": {
+        "emptyTitle": ":warning: No quote requests",
+        "emptyBody": ":warning: Direct quote requests on your made-to-order listings and quote-based services appear here.",
+        "emptyCta": ":warning: Add a service",
+        "errorTitle": ":warning: Could not load quote requests",
+        "errorBody": ":warning: Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": ":warning: No offers yet",
+        "emptyBody": ":warning: Create an offer to show deal badges on your products in the shop.",
+        "emptyCta": ":warning: Create offer",
+        "errorTitle": ":warning: Could not load offers",
+        "errorBody": ":warning: Check your connection, then try again."
+      }
+    }
   }
 }

@@ -168,7 +168,19 @@
       "bookablePrice": "Set a fixed booking price greater than zero to allow direct booking.",
       "authRequired": "Sign in to manage your services.",
       "freeHasPrice": "A free service cannot have a price.",
-      "invalidCategory": "That category is not available. Pick another one."
+      "invalidCategory": "That category is not available. Pick another one.",
+      "retryHint": "Check your connection, then try again."
+    },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": "No services yet",
+          "emptyBody": "Add a service listing so customers can browse and request quotes.",
+          "emptyCta": "Add service",
+          "errorTitle": "Could not load your services",
+          "errorBody": "Check your connection, then try again."
+        }
+      }
     },
     "packages": {
       "title": "Packages",
