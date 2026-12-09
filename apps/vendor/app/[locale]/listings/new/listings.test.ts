@@ -107,13 +107,51 @@ describe("ListingFields product-class visibility", () => {
 });
 
 describe("QuickList vendor product-class visibility", () => {
-  it("hides the class picker on quick list for normal vendors", () => {
+  it("hides the full class picker on quick list for normal vendors", () => {
     mountQuick(makeClient(), false, false);
+    expect(screen.queryByRole("combobox", { name: /what kind of product/i })).toBeNull();
+    for (const hidden of ["classA", "classB", "classC"] as const) {
+      expect(screen.queryByText(vendorMessages.listings.fields[hidden])).toBeNull();
+    }
+  });
+
+  it("offers only the plain One-off choices and starts as standalone", () => {
+    const view = mountQuick(makeClient(), false, false);
     expect(
-      screen.queryByLabelText(vendorMessages.listings.fields.productClassLabel, {
-        exact: false,
-      }),
-    ).toBeNull();
+      (
+        screen.getByRole("radio", {
+          name: vendorMessages.listings.fields.classD,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByText(vendorMessages.listings.quickList.canonicalRequired)).toBeNull();
+    expect(view.onRequestCatalog).not.toHaveBeenCalled();
+  });
+
+  it.each(["D", "E"] as const)(
+    "lets a normal vendor save a class %s draft without the hidden selector",
+    async (productClass) => {
+      const view = mountQuick(makeClient(), false, false);
+      await fillDraft(productClass, true);
+      saveDraft();
+      await waitFor(() => expect(view.onSuccess).toHaveBeenCalledOnce());
+      expect(view.client.createListing).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: "quick_list",
+          product_class: productClass,
+          publish: false,
+        }),
+      );
+    },
+  );
+
+  it("still blocks the draft when a normal vendor leaves required fields empty", async () => {
+    const view = mountQuick(makeClient(), false, false);
+    await waitFor(() => expect(screen.getByRole("option", { name: category.name })).toBeTruthy());
+    saveDraft();
+    await waitFor(() => expect(view.onError).toHaveBeenCalled());
+    expect(view.client.createListing).not.toHaveBeenCalled();
   });
 });
 
@@ -296,10 +334,18 @@ function mountQuick(
 function input(label: string) {
   return screen.getByLabelText(label, { exact: false });
 }
-async function fillDraft(productClass: "D" | "E") {
-  fireEvent.change(input(vendorMessages.listings.fields.productClassLabel), {
-    target: { value: productClass },
-  });
+async function fillDraft(productClass: "D" | "E", viaRadio = false) {
+  if (viaRadio) {
+    const label =
+      productClass === "D"
+        ? vendorMessages.listings.fields.classD
+        : vendorMessages.listings.fields.classE;
+    fireEvent.click(screen.getByRole("radio", { name: label }));
+  } else {
+    fireEvent.change(input(vendorMessages.listings.fields.productClassLabel), {
+      target: { value: productClass },
+    });
+  }
   await waitFor(() => expect(screen.getByRole("option", { name: category.name })).toBeTruthy());
   fireEvent.change(input(vendorMessages.listings.quickList.titleLabel), {
     target: { value: " Synthetic item " },
@@ -768,5 +814,66 @@ describe("QuickList parent-flow success", () => {
         .getByRole("tab", { name: vendorMessages.listings.tabs.attach })
         .getAttribute("aria-selected"),
     ).toBe("true");
+  });
+});
+
+describe("AttachForm seeds the canonical product class", () => {
+  async function mountAttach(productClass: "A" | "B" | undefined) {
+    const client = makeClient();
+    client.getCanonicalPreview.mockResolvedValue({
+      product_id: "p1",
+      name: "Synthetic product",
+      brand: null,
+      spec: {},
+      category_id: category.id,
+      category_name: category.name,
+      commission: category.commission,
+      ...(productClass ? { product_class: productClass } : {}),
+    });
+    const { AttachForm } = await import("./_components/attach-form");
+    render(
+      createElement(AttachForm, {
+        client,
+        productId: "p1",
+        wholesaleEnabled: false,
+        showProductClassSelect: false,
+        onSuccess: vi.fn(),
+        onError: vi.fn(),
+        labels: {
+          specHeading: "Spec",
+          publish: "Publish listing",
+          publishing: "Publishing",
+          fields: quickLabels().fields,
+          commission: {
+            heading: "c",
+            body: "{rate}",
+            rate: "5",
+          } as never,
+          submitError: "err",
+          standaloneRequired: "standalone",
+        },
+      }),
+    );
+    await waitFor(() => expect(screen.getByText("Synthetic product")).toBeTruthy());
+    fireEvent.change(input(vendorMessages.listings.fields.priceLabel), {
+      target: { value: "10" },
+    });
+    fireEvent.change(input(vendorMessages.listings.fields.stockQtyLabel), {
+      target: { value: "3" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publish listing" }));
+    return client;
+  }
+
+  it("submits Class B for a Class B canonical product", async () => {
+    const client = await mountAttach("B");
+    await waitFor(() => expect(client.createListing).toHaveBeenCalledOnce());
+    expect(client.createListing.mock.calls[0]?.[0].product_class).toBe("B");
+  });
+
+  it("falls back to Class A when the preview carries no class", async () => {
+    const client = await mountAttach(undefined);
+    await waitFor(() => expect(client.createListing).toHaveBeenCalledOnce());
+    expect(client.createListing.mock.calls[0]?.[0].product_class).toBe("A");
   });
 });

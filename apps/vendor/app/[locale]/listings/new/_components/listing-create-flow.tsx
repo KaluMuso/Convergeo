@@ -13,7 +13,7 @@ import { vendorErrorMessageKey } from "../../../_lib/vendor-errors";
 import { createKycClient } from "../../../onboarding/_lib/kyc-client";
 import { ListingTipsPanel } from "../../_components/listing-guide";
 import { PlanUsageCard } from "../../_components/plan-usage-card";
-import { canPickListingProductClass } from "../../_lib/listing-class-admin";
+import { useCanPickListingProductClass } from "../../_lib/listing-class-admin";
 import {
   buildListingFieldLabels,
   FIELD_ERRORS_KEY,
@@ -82,7 +82,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   const fieldErrorMessages = useMemo(() => readFieldErrorMessages(t.raw(FIELD_ERRORS_KEY)), [t]);
 
-  const showProductClassSelect = canPickListingProductClass(session?.user);
+  const showProductClassSelect = useCanPickListingProductClass(session);
 
   const commissionLabels = useMemo(
     () => ({
