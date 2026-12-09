@@ -747,3 +747,51 @@ def test_balance_difference_still_flags_red(fake_client: FakeSupabaseClient) -> 
         _versioned_report(1, discrepancies={"balance_diff_ngwee": 1300, "issues": []})
     )
     assert _latest_reconciliation(MagicMock(client=fake_client)).status == "red"
+
+
+@pytest.mark.parametrize(
+    ("summary", "discrepancies"),
+    [
+        ({"movement_reconciliation_clean": False}, {}),
+        ({}, {"matches": [{"difference_ngwee": 500}]}),
+        ({}, {"late_provider_movement_ids": ["m-late"]}),
+        ({}, {"duplicate_provider_movement_ids": ["m-dup"]}),
+    ],
+)
+def test_matched_amount_difference_and_failed_movement_check_flag_red(
+    fake_client: FakeSupabaseClient,
+    summary: dict[str, Any],
+    discrepancies: dict[str, Any],
+) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            summary={"certifiable": False, **summary},
+            discrepancies={"issues": list(PROVIDER_FACT_GAP_NOTES), **discrepancies},
+        )
+    )
+    tile = _latest_reconciliation(MagicMock(client=fake_client))
+    assert tile.status == "red"
+    assert tile.has_mismatch is True
+
+
+def test_zero_difference_match_with_clean_movement_check_is_not_red(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            summary={"certifiable": False, "movement_reconciliation_clean": True},
+            discrepancies={
+                "issues": list(PROVIDER_FACT_GAP_NOTES),
+                "matches": [{"difference_ngwee": 0}],
+            },
+        )
+    )
+    assert _latest_reconciliation(MagicMock(client=fake_client)).has_mismatch is False

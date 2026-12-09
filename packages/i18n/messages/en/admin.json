@@ -1218,7 +1218,7 @@
       "statusGreen": "Balanced",
       "statusRed": "Mismatch flagged",
       "statusUnknown": "No report",
-      "statusCaveats": "No mismatch found; provider notes open",
+      "statusCaveats": "No movement mismatch found; provider notes open",
       "caveatNotesTitle": "Provider notes (not mismatches)",
       "unmatchedTitle": "Unmatched payments",
       "sideLenco": "Lenco",

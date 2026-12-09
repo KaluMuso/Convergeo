@@ -905,7 +905,7 @@
       "statusGreen": "已平账",
       "statusRed": "标记为不匹配",
       "statusUnknown": "无报告",
-      "statusCaveats": "未发现差异；服务商说明待处理",
+      "statusCaveats": "未发现流水差异；服务商说明待处理",
       "caveatNotesTitle": "服务商说明（非差异）",
       "unmatchedTitle": "未匹配的付款",
       "sideLenco": "Lenco",

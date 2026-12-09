@@ -905,7 +905,7 @@
       "statusGreen": "Équilibré",
       "statusRed": "Écart signalé",
       "statusUnknown": "Aucun rapport",
-      "statusCaveats": "Aucun écart trouvé ; notes du prestataire ouvertes",
+      "statusCaveats": "Aucun écart de mouvement trouvé ; notes du prestataire ouvertes",
       "caveatNotesTitle": "Notes du prestataire (pas des écarts)",
       "unmatchedTitle": "Paiements non rapprochés",
       "sideLenco": "Lenco",

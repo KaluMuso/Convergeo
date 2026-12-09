@@ -328,7 +328,9 @@ def _latest_reconciliation(service_client: ServiceRoleClient) -> ReconciliationT
     valid_payload = isinstance(summary, dict) and isinstance(discrepancies, dict)
     discrepancies = discrepancies if isinstance(discrepancies, dict) else {}
     try:
-        mismatch = has_real_discrepancies(discrepancies)
+        mismatch = has_real_discrepancies(
+            discrepancies, summary if isinstance(summary, dict) else None
+        )
         _, caveat_notes = split_issues(discrepancies)
         unmatched_payments = _unmatched_payment_rows(discrepancies)
     except (TypeError, ValueError):

@@ -1034,10 +1034,28 @@ def split_issues(discrepancies: dict[str, Any]) -> tuple[list[str], list[str]]:
     return real, caveats
 
 
-def has_real_discrepancies(discrepancies: dict[str, Any]) -> bool:
-    """True only for concrete findings; the standing caveat notes never count."""
+def has_real_discrepancies(
+    discrepancies: dict[str, Any], summary: dict[str, Any] | None = None
+) -> bool:
+    """True only for concrete findings; the standing caveat notes never count.
+
+    Mirrors :func:`attention_reasons` so the tile and alerting agree: a matched
+    movement with a different amount, a late or duplicate provider movement, or a
+    report whose own movement check failed all count as findings.
+    """
     real, _ = split_issues(discrepancies)
     if real:
+        return True
+    if isinstance(summary, dict) and summary.get("movement_reconciliation_clean") is False:
+        return True
+    for key in ("late_provider_movement_ids", "duplicate_provider_movement_ids"):
+        value = discrepancies.get(key)
+        if isinstance(value, list) and value:
+            return True
+    matches = discrepancies.get("matches")
+    if isinstance(matches, list) and any(
+        isinstance(m, dict) and int(m.get("difference_ngwee", 0) or 0) != 0 for m in matches
+    ):
         return True
     return _has_discrepancies({**discrepancies, "issues": []})
 
