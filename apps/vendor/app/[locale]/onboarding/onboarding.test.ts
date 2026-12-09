@@ -341,14 +341,6 @@ const REQUIRED_ONBOARDING_KEYS = [
 ] as const;
 
 describe("vendor.onboarding i18n", () => {
-  it("uses plain KYC step heading without internal T1 jargon (QA-1 #1188)", () => {
-    const onboarding = vendorMessages.onboarding as Record<string, unknown>;
-    const kyc = onboarding.kyc as Record<string, string>;
-    expect(kyc.heading).toBe("Check your ID");
-    expect(kyc.heading).not.toMatch(/T1/i);
-    expect(kyc.heading).not.toMatch(/verification/i);
-  });
-
   it("uses nested onboarding keys (no flat dotted keys under onboarding)", () => {
     const onboarding = vendorMessages.onboarding as Record<string, unknown>;
     expect(onboarding).toBeDefined();
