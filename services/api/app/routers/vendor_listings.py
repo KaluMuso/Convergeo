@@ -28,6 +28,7 @@ from app.services.kyc.caps import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.field_errors import (
+    COMPARE_AT_MAX_MULTIPLE,
     ListingIntent,
     issues_from_validation_error,
     listing_issue,
@@ -35,7 +36,8 @@ from app.services.listings.field_errors import (
 )
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
-from fastapi import APIRouter, Depends
+from app.services.search import SuggestResponse, run_suggest
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 router = APIRouter(prefix="/vendor/listings", tags=["vendor-listings"])
@@ -164,6 +166,15 @@ class ListingCreateRequest(StrictModel):
                 "compare_at_ngwee must be greater than price_ngwee",
                 "compare_at_too_low",
             )
+        if (
+            self.compare_at_ngwee is not None
+            and self.compare_at_ngwee > self.price_ngwee * COMPARE_AT_MAX_MULTIPLE
+        ):
+            raise field_value_error(
+                "compare_at_ngwee",
+                "compare_at_ngwee must be at most 2x price_ngwee",
+                "compare_at_too_high",
+            )
         # Invalid canonical/standalone pairings get a stable AppError at the
         # shared create seam, before any product or listing row is written.
         if self.product_class in {"D", "E"} and (
@@ -256,8 +267,9 @@ def _load_vendor_for_owner(
     response = (
         scope_owner_vendor_query(
             service_client.client.table("vendors")
-        .select("id, owner_user_id, status, kyc_tier")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id, status, kyc_tier")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
@@ -496,6 +508,48 @@ def list_listing_categories(
             )
         )
     return options
+
+
+@router.get("/canonical-search", response_model=SuggestResponse)
+def search_canonical_products(
+    q: Annotated[str, Query(min_length=1, max_length=80)],
+    _current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    limit: Annotated[int, Query(ge=1, le=20)] = 8,
+) -> SuggestResponse:
+    """Find active catalogue products to attach a listing to.
+
+    Unlike the public ``/search/suggest`` this keeps products nobody sells yet (a
+    paused or deleted last listing), so a vendor never re-creates a product that
+    already exists. Only ``active`` products are returned; pending/merged ones
+    cannot be attached.
+    """
+    result = run_suggest(
+        service_client.client,
+        query=q,
+        kind="products",
+        limit=limit * 3,
+        include_wholesale=True,
+        include_offerless=True,
+    )
+    product_ids = [s.entity_id for s in result.suggestions if s.entity_kind == "product"]
+    if not product_ids:
+        return SuggestResponse(query=result.query, suggestions=[])
+    rows = (
+        service_client.client.table("products")
+        .select("id")
+        .in_("id", product_ids)
+        .eq("status", "active")
+        .execute()
+    )
+    data = getattr(rows, "data", None) or []
+    active = {str(row["id"]).lower() for row in data if isinstance(row, dict)}
+    kept = [
+        s
+        for s in result.suggestions
+        if s.entity_kind == "product" and s.entity_id.lower() in active
+    ][:limit]
+    return SuggestResponse(query=result.query, suggestions=kept)
 
 
 @router.get("/canonical/{product_id}", response_model=CanonicalPreviewResponse)
