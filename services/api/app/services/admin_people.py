@@ -65,9 +65,7 @@ def _email_for(service: ServiceRoleClient, user_id: str) -> str | None:
     return _str_or_none(getattr(getattr(response, "user", None), "email", None))
 
 
-def _emails_for_user_ids(
-    service: ServiceRoleClient, user_ids: list[str]
-) -> dict[str, str | None]:
+def _emails_for_user_ids(service: ServiceRoleClient, user_ids: list[str]) -> dict[str, str | None]:
     """Resolve emails for a bounded set of user ids via paginated ``list_users``."""
     want = {uid for uid in user_ids if is_uuid(uid)}
     emails: dict[str, str | None] = {uid: None for uid in user_ids}
@@ -208,10 +206,7 @@ def search_people(service: ServiceRoleClient, raw: str | None, *, limit: int = 2
 def distinct_audit_actor_ids(service: ServiceRoleClient) -> set[str]:
     try:
         response = (
-            service.client.table("audit_log")
-            .select("actor")
-            .limit(_DISTINCT_ACTOR_SCAN)
-            .execute()
+            service.client.table("audit_log").select("actor").limit(_DISTINCT_ACTOR_SCAN).execute()
         )
     except Exception:
         logger.warning("admin people: audit actor id scan failed", exc_info=True)

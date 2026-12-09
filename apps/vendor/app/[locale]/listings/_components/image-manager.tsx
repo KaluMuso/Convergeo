@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorMessages, apiErrorSentence, createApiClient } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -236,7 +236,12 @@ function listingClientErrorMessage(problem: ListingImageValidationProblem, t: Tr
   return t(key);
 }
 
-function uploadErrorDetail(caught: unknown, fileName: string, t: Translate): string {
+function uploadErrorDetail(
+  caught: unknown,
+  fileName: string,
+  t: Translate,
+  tCommon: (key: string) => string,
+): string {
   const limitNotice = imageErrorNotice(caught, t);
   if (limitNotice) {
     return limitNotice;
@@ -245,10 +250,12 @@ function uploadErrorDetail(caught: unknown, fileName: string, t: Translate): str
     if (caught.code === "file_too_large") {
       return listingClientErrorMessage("too_large", t);
     }
-    return t("listings.images.upload_error_with_name", {
-      name: fileName,
-      detail: caught.message,
-    });
+    // Never show the raw API message: use the shared plain-language map, else a generic line.
+    const sentence = apiErrorSentence(
+      caught,
+      apiErrorMessages((key) => tCommon(key)),
+    );
+    return sentence ?? t("listings.images.upload_failed");
   }
   return t("listings.images.upload_failed");
 }
@@ -265,6 +272,8 @@ export function ImageManager({
   minimumImages = 0,
 }: ImageManagerProps) {
   const t = useTranslations("vendor");
+  const tCommonRaw = useTranslations("common");
+  const tCommon = useCallback((key: string) => tCommonRaw(key as never), [tCommonRaw]);
   const [localImages, setLocalImages] = useState<ListingImageRecord[]>(() =>
     sortByPosition(images),
   );
@@ -426,7 +435,7 @@ export function ImageManager({
               if (attached.length > 0) syncImages([...localImages, ...attached]);
               return;
             }
-            const message = uploadErrorDetail(caught, sourceFile.name, t);
+            const message = uploadErrorDetail(caught, sourceFile.name, t, tCommon);
             setPendingUploads((current) =>
               current.map((item, itemIndex) =>
                 itemIndex === index ? { ...item, error: message, progress: 0 } : item,
@@ -444,7 +453,7 @@ export function ImageManager({
         setBusy(false);
       }
     },
-    [apiClient, busy, listingId, localImages, syncImages, t],
+    [apiClient, busy, listingId, localImages, syncImages, t, tCommon],
   );
 
   const handleFilesChange = useCallback(

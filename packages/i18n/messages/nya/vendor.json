@@ -14,7 +14,7 @@
       "30d": "Masiku 30"
     },
     "cards": {
-      "sales": "⚠ Sales",
+      "sales": "⚠ Sales (item value)",
       "orders": "Ma-order",
       "views": "Cart/checkout events"
     },
@@ -1296,7 +1296,7 @@
     "loading": "Ikuyenda dashboard…",
     "offlineNotice": "Showing saved data — connect to refresh.",
     "takings": {
-      "label": "Sales today",
+      "label": "⚠ Customers paid",
       "caption": "⚠ Tsimikizanied revenue for {date} (Lusaka time)",
       "emptyCaption": "⚠ No confirmed revenue yet today — totals come from real orders only."
     },
@@ -1306,8 +1306,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Sales",
+      "gmv": "⚠ Sales (item value)",
       "gmvCaption": "30 days",
+      "earn": "⚠ You earn",
+      "earnCaption": "⚠ After fees, all time",
       "unavailable": "We couldn't load shop stats. Check your connection and pull to refresh."
     },
     "needsAction": {
@@ -1624,7 +1626,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
+    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
   },
   "scan": {
     "meta": {
@@ -1650,7 +1652,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their order ID and PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their order ID and PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",
@@ -3319,7 +3321,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
+        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
       }
     },
     "jobs": {

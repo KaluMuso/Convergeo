@@ -804,6 +804,10 @@ COMMIT;
 
 
 def _notify_committed_transition(order_id: str, to_status: str) -> None:
+    if to_status == "completed":
+        from app.services.invoicing.issue import try_issue_tax_invoice
+
+        try_issue_tax_invoice(order_id)  # never raises; idempotent per order
     try:
         from app.services.notifications.lifecycle import notify_order_transition
 

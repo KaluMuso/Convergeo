@@ -8,6 +8,7 @@ import type { CartPageLabels } from "../../_components/cart/vendor-groups";
 export async function resolveCartShellCopy(locale: string): Promise<{
   title: string;
   loading: string;
+  trust: string;
 }> {
   const checkoutMessages = await loadNamespace(locale as Locale, "checkout");
   const t = createTranslator({
@@ -18,6 +19,7 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   return {
     title: t("cart.title"),
     loading: t("cart.loading"),
+    trust: t("payment.escrowExplainer"),
   };
 }
 
