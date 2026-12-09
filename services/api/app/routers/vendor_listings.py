@@ -238,6 +238,7 @@ class CanonicalPreviewResponse(StrictModel):
     spec: dict[str, Any]
     category_id: str
     category_name: str
+    product_class: str | None = None
     commission: CommissionPreview
 
 
@@ -405,7 +406,10 @@ def _load_product_with_category(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("products")
-        .select("id, name, brand, spec, category_id, status, categories(name, commission_key)")
+        .select(
+            "id, name, brand, spec, category_id, status, product_class, "
+            "categories(name, commission_key)"
+        )
         .eq("id", product_id)
         .maybe_single()
         .execute()
@@ -588,6 +592,7 @@ async def get_canonical_preview(
         spec=spec,
         category_id=str(product["category_id"]),
         category_name=str(categories.get("name", "")),
+        product_class=str(product["product_class"]) if product.get("product_class") else None,
         commission=commission,
     )
 
