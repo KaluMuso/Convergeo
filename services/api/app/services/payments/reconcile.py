@@ -768,12 +768,7 @@ async def run_daily_reconciliation_report(
         # settlement positions.  Keep these gaps explicit instead of coercing
         # absent provider facts to zero or comparing provider liquidity to the
         # unrelated platform_cash liability/accounting balance.
-        provider_fact_gaps = (
-            "provider statement identity and opening-funds basis are undocumented",
-            "transaction fee and reversal objects are not present in the documented feed",
-            "settled, unsettled and disputed positions require separate provider evidence",
-            "provider transaction ordering stability is undocumented",
-        )
+        provider_fact_gaps = PROVIDER_FACT_GAP_NOTES
         provider_origins = sorted(
             {row.evidence_origin.value for row in provider_collection.movements}
         )
@@ -863,11 +858,22 @@ async def run_daily_reconciliation_report(
                 for row in match_report.matches
             ],
             "provider_unmatched": [
-                {"identity": row.identity, "reason": row.reason}
+                {
+                    "identity": row.identity,
+                    "reason": row.reason,
+                    "amount_ngwee": row.amount_ngwee,
+                    "date": row.occurred_at,
+                }
                 for row in match_report.provider_unmatched
             ],
             "local_unmatched": [
-                {"identity": row.identity, "reason": row.reason}
+                {
+                    "identity": row.identity,
+                    "reason": row.reason,
+                    "amount_ngwee": row.amount_ngwee,
+                    # Local movements are read for exactly one UTC day.
+                    "date": target_date.isoformat(),
+                }
                 for row in match_report.local_unmatched
             ],
             "ambiguous": [
@@ -1004,6 +1010,36 @@ def attention_reasons(summary: dict[str, Any], discrepancies: dict[str, Any]) ->
     ):
         reasons.append("amount_mismatch")
     return reasons
+
+
+PROVIDER_FACT_GAP_NOTES: tuple[str, ...] = (
+    "provider statement identity and opening-funds basis are undocumented",
+    "transaction fee and reversal objects are not present in the documented feed",
+    "settled, unsettled and disputed positions require separate provider evidence",
+    "provider transaction ordering stability is undocumented",
+)
+
+
+def split_issues(discrepancies: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Return ``(real_issues, caveat_notes)``.
+
+    Caveat notes are the standing provider-feed gaps that appear on every report.
+    Anything else in ``issues`` (an incomplete page walk, an unresolved ledger
+    linkage) is a real finding.
+    """
+    raw = discrepancies.get("issues")
+    issues = [str(item) for item in raw] if isinstance(raw, list) else []
+    caveats = [item for item in issues if item in PROVIDER_FACT_GAP_NOTES]
+    real = [item for item in issues if item not in PROVIDER_FACT_GAP_NOTES]
+    return real, caveats
+
+
+def has_real_discrepancies(discrepancies: dict[str, Any]) -> bool:
+    """True only for concrete findings; the standing caveat notes never count."""
+    real, _ = split_issues(discrepancies)
+    if real:
+        return True
+    return _has_discrepancies({**discrepancies, "issues": []})
 
 
 def _has_discrepancies(discrepancies: dict[str, Any]) -> bool:

@@ -28,7 +28,7 @@ from app.services.ask.spend import (
 from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.orders.audit import run_sql_script
-from app.services.payments.reconcile import _has_discrepancies
+from app.services.payments.reconcile import has_real_discrepancies, split_issues
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -83,6 +83,12 @@ class ReconciliationTileOut(BaseModel):
     source_version: str | None = None
     certifiable: bool = False
     discrepancies: dict[str, Any] = Field(default_factory=dict)
+    # Real balance/movement findings are split from the standing provider-feed
+    # caveats: only the former set ``has_mismatch`` and turn the tile red.
+    caveat_notes: list[str] = Field(default_factory=list)
+    unmatched_payments: list[dict[str, Any]] = Field(default_factory=list)
+    provider_ledger_balance_ngwee: int | None = None
+    provider_available_balance_ngwee: int | None = None
 
 
 class CatalogCountsOut(BaseModel):
@@ -322,9 +328,13 @@ def _latest_reconciliation(service_client: ServiceRoleClient) -> ReconciliationT
     valid_payload = isinstance(summary, dict) and isinstance(discrepancies, dict)
     discrepancies = discrepancies if isinstance(discrepancies, dict) else {}
     try:
-        mismatch = _has_discrepancies(discrepancies)
+        mismatch = has_real_discrepancies(discrepancies)
+        _, caveat_notes = split_issues(discrepancies)
+        unmatched_payments = _unmatched_payment_rows(discrepancies)
     except (TypeError, ValueError):
         mismatch = False
+        caveat_notes = []
+        unmatched_payments = []
         valid_payload = False
     certifiable = isinstance(summary, dict) and summary.get("certifiable") is True
     if provenance.startswith("LEGACY"):
@@ -354,7 +364,41 @@ def _latest_reconciliation(service_client: ServiceRoleClient) -> ReconciliationT
         source_version=row.get("source_version"),
         certifiable=certifiable,
         discrepancies=discrepancies,
+        caveat_notes=caveat_notes,
+        unmatched_payments=unmatched_payments,
+        provider_ledger_balance_ngwee=_int_or_none(
+            summary.get("provider_ledger_balance_ngwee") if isinstance(summary, dict) else None
+        ),
+        provider_available_balance_ngwee=_int_or_none(
+            summary.get("provider_available_balance_ngwee") if isinstance(summary, dict) else None
+        ),
     )
+
+
+def _int_or_none(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _unmatched_payment_rows(discrepancies: dict[str, Any]) -> list[dict[str, Any]]:
+    """Unmatched provider/local movements as plain rows: side, amount, date."""
+    rows: list[dict[str, Any]] = []
+    for side, key in (("lenco", "provider_unmatched"), ("ledger", "local_unmatched")):
+        entries = discrepancies.get(key)
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            rows.append(
+                {
+                    "side": side,
+                    "amount_ngwee": _int_or_none(entry.get("amount_ngwee")),
+                    "date": entry.get("date") if isinstance(entry.get("date"), str) else None,
+                    "reference": str(entry.get("identity", "")),
+                    "reason": str(entry.get("reason", "")),
+                }
+            )
+    return rows
 
 
 def _ai_monthly_cap_usd(service_client: ServiceRoleClient) -> int:
