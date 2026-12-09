@@ -96,13 +96,15 @@
     "qrLabel": "Longeni QR code iyi kuli vendor",
     "pinLabel": "Nangu pepeni PIN iyi",
     "stubBody": "QR na PIN ya pickup fikaboneka apa ilyo vendor alemarka order yikwete.",
-    "pinAria": "PIN ya pickup: {pin}"
+    "pinAria": "PIN ya pickup: {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "Receipt na invoice",
     "download": "Downloadeni receipt",
     "stubHelp": "PDF download ikaboneka posacedwa.",
-    "unavailable": "Receipt teyaisa nomba"
+    "unavailable": "Receipt teyaisa nomba",
+    "error": "Tatwalola receipt. Esha futi."
   },
   "dispatch": {
     "title": "Updates ya delivery",

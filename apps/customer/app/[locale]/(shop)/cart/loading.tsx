@@ -1,21 +1,26 @@
 import { PageHeader } from "@vergeo/ui/src/page-header";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { CartPageSkeleton } from "../_components/cart/cart-page-skeleton";
 
-/** Paint the cart title while the page segment resolves the full label bundle. */
+import { resolveCartShellCopy } from "./_lib/build-cart-page-labels";
+
+/**
+ * Paint the cart title and escrow line while the page segment resolves.
+ * Copy is loaded straight from the checkout namespace (the server request
+ * context only carries `common`), and matches the page shell so nothing shifts.
+ */
 export default async function CartLoading() {
   const locale = await getLocale();
-  const t = await getTranslations({ locale, namespace: "checkout" });
+  const { title, loading, trust } = await resolveCartShellCopy(locale);
 
   return (
     <div className="mx-auto min-h-svh w-full max-w-lg px-4 py-6 lg:max-w-5xl">
-      <PageHeader
-        title={t("cart.title")}
-        className="border-0 pb-2"
-        data-testid="cart-page-header"
-      />
-      <CartPageSkeleton omitTitle loadingLabel={t("cart.loading")} />
+      <PageHeader title={title} className="border-0 pb-2" data-testid="cart-page-header" />
+      <p className="mb-4 font-body text-sm text-text" data-testid="cart-escrow-trust">
+        {trust}
+      </p>
+      <CartPageSkeleton omitTitle loadingLabel={loading} />
     </div>
   );
 }

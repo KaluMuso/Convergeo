@@ -569,6 +569,14 @@ def render_email_html(
             "hold_until": html.escape(str(payload.get("payout_hold_until") or "")[:10] or "soon"),
         }
     )
+    vars_map.update(
+        {
+            "nudge_step": html.escape(str(payload.get("nudge_step") or "open the vendor app")),
+            "stale_days": html.escape(str(payload.get("stale_days") or 30)),
+            "stale_count": html.escape(str(payload.get("stale_count") or 0)),
+            "stale_titles": html.escape(str(payload.get("stale_titles") or "your listings")),
+        }
+    )
     if template_name == "low_stock_alert":
         vars_map["product_title"] = html.escape(str(payload.get("title") or "your listing"))
     next_payout = payload.get("next_payout_ngwee")

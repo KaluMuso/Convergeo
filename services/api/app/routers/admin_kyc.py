@@ -275,9 +275,7 @@ def _signed_url_from_result(
     reference: datetime,
     path: str,
 ) -> SignedDocUrl:
-    signed_url = (
-        result.get("signedURL") or result.get("signedUrl") or result.get("signed_url")
-    )
+    signed_url = result.get("signedURL") or result.get("signedUrl") or result.get("signed_url")
     expires_in = result.get("expires_in") or result.get("expiresIn")
     if isinstance(expires_in, int | float):
         expires_at = reference + timedelta(seconds=int(expires_in))

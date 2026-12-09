@@ -45,6 +45,8 @@ class PayoutBalances(StrictModel):
     escrow_held_ngwee: int
     released_available_ngwee: int
     paid_out_ngwee: int
+    # Released money already committed to in-flight payouts (not yet paid out).
+    reserved_ngwee: int = 0
     payouts_blocked: bool
     # True while the platform payout kill switch is off: no payout will run for
     # any vendor, so the UI must not present balances as about to be paid.
@@ -236,6 +238,7 @@ def compute_vendor_balances(
         escrow_held_ngwee=vendor_escrow_held_ngwee(vendor_id),
         released_available_ngwee=eligibility.available_ngwee,
         paid_out_ngwee=vendor_paid_out_ngwee(vendor_id),
+        reserved_ngwee=eligibility.reserved_ngwee,
         payouts_blocked=payouts_blocked,
         payouts_paused=not payouts_enabled(),
         payout_hold_until=payout_hold_until,

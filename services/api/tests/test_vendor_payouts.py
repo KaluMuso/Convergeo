@@ -295,7 +295,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
         ),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=125_000),
+            return_value=MagicMock(available_ngwee=125_000, reserved_ngwee=30_000),
         ),
         patch(
             "app.routers.vendor_payouts.vendor_payable_ledger_balance_ngwee",
@@ -317,6 +317,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
     assert balances.payout_fee_ngwee == 850
     assert balances.payouts_blocked is False
     assert balances.released_available_ngwee == 125_000
+    assert balances.reserved_ngwee == 30_000
 
 
 def test_method_change_sets_hold_and_blocks_payout(
@@ -337,7 +338,7 @@ def test_method_change_sets_hold_and_blocks_payout(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=0),
+            return_value=MagicMock(available_ngwee=0, reserved_ngwee=0),
         ),
     ):
         response = api_client.get(
@@ -521,7 +522,7 @@ def test_balances_say_when_payouts_are_switched_off(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=40_000),
+            return_value=MagicMock(available_ngwee=40_000, reserved_ngwee=0),
         ),
     ):
         balances = compute_vendor_balances(
