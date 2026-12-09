@@ -127,7 +127,8 @@ body {
 
 /* ── Storefront header: glass surface from packages/ui (.v-glass--bar) ─── */
 .v-shop-header {
-  position: relative;
+  /* No `position` here: the element is `sticky` (layered utility); an unlayered
+     declaration would override it. Sticky is already a positioning context for ::after. */
   border-bottom-color: transparent;
   transition:
     background-color var(--dur) var(--ease-std),
