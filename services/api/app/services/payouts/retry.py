@@ -35,6 +35,7 @@ from app.services.payouts.obligation import (
     validate_transfer_observation,
 )
 from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
+from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
 from app.services.refunds.state import complete_refund_from_provider_payout
 
@@ -219,7 +220,7 @@ def _claim_first_dispatch(
     if not isinstance(obligation, dict):
         obligation = make_obligation(
             merchant_reference=str(payout_row["lenco_reference"]),
-            amount_ngwee=int(payout_row["amount_ngwee"]),
+            amount_ngwee=sent_amount_ngwee(int(payout_row["amount_ngwee"]), snapshot),
             debit_account_id=account_id,
             destination=destination_for_profile(profile),
         )
@@ -316,6 +317,7 @@ def _complete_verified_payout(
             vendor_id=str(payout_row["vendor_id"]),
             amount_ngwee=int(payout_row["amount_ngwee"]),
             lenco_reference=str(payout_row["lenco_reference"]),
+            fee_ngwee=snapshot_fee_ngwee(snapshot),
         )
     # C6: Lenco's transfer fee (vendor payout or customer refund payout),
     # booked idempotently per payout so platform_cash tracks the Lenco balance.
@@ -428,7 +430,7 @@ async def retry_payout_row(
             transfer = await _send_lenco_payout(
                 profile,
                 lenco_reference=lenco_reference,
-                amount_ngwee=amount_ngwee,
+                amount_ngwee=sent_amount_ngwee(amount_ngwee, snapshot),
                 initiate_momo_payout=initiate_momo_payout,
                 initiate_bank_payout=initiate_bank_payout,
                 account_id=account_id,
