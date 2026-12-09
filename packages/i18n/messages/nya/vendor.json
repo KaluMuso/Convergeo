@@ -524,7 +524,7 @@
       "descriptionInvalid": "Write a bit more — at least 20 letters.",
       "saveDraft": "Save for later",
       "savingDraft": "Saving…",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it.",
+      "canonicalRequired": "This product must be found in our list. Tap Find it.",
       "categoriesUnavailable": "Categories didn't load. Check your internet and try again."
     },
     "fields": {
@@ -533,13 +533,13 @@
       "priceHelp": "⚠ Enter kwacha and ngwee, e.g. 1,234.56",
       "pricePerStepHelp": "⚠ Price for one selected sale increment.",
       "priceInvalid": "⚠ Enter a valid price like 1234.56",
-      "productClassLabel": "⚠ Product class",
-      "classA": "⚠ Class A — Branded SKU",
-      "classB": "⚠ Class B — Branded variant",
-      "classC": "⚠ Class C — Commodity / generic",
-      "classD": "⚠ Class D — One-of-a-kind / unique",
-      "classE": "⚠ Class E — Made-to-order",
-      "standaloneClassHint": "⚠ Classes D and E are standalone. Use Quick list to create them.",
+      "productClassLabel": "⚠ What kind of product?",
+      "classA": "⚠ Brand product, same everywhere",
+      "classB": "⚠ Brand product with sizes or colours",
+      "classC": "⚠ Everyday goods, no brand",
+      "classD": "⚠ One-of-a-kind item",
+      "classE": "⚠ Made for each buyer",
+      "standaloneClassHint": "⚠ One-of-a-kind and made-for-each-buyer items are added with One-off item.",
       "saleUnitLabel": "⚠ Sold by",
       "unitEach": "⚠ Each",
       "unitMetre": "⚠ Metre",
@@ -618,7 +618,7 @@
       "permissionDenied": "Mulibe access to this vendor catalogue.",
       "notFound": "We couldn't find that product in your shop.",
       "retryHint": "Onani connection yanu, then try again.",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it, or New product.",
+      "canonicalRequired": "This product must be found in our list. Tap Find it, or New product.",
       "standaloneDetailsRequired": "Choose a category and write at least 20 letters about the item.",
       "policyBlocked": "⚠ This listing can't be published under the current category or release rules. Your draft is safe. Contact support if you need it live.",
       "draftInvalid": "⚠ We couldn't save this draft. Fix the highlighted fields and try again.",
@@ -638,7 +638,7 @@
         "body": "⚠ Use our CSV template with example rows. Prices are in ngwee (integer). SKU is your unique code per listing. Leave product_id blank to get catalogue-match suggestions in the preview.",
         "download": "Download CSV template",
         "stockNote": "Imports set opening stock for new SKUs. Reimporting an existing SKU preserves its current stock, stock mode, and units; it does not restock reserved or sold units.",
-        "unitsHelp": "Prices and stock counts are per sale step. For 250 g steps use sale_unit kg and unit_step_milli 250; min_steps 4 means a minimum of 1 kg. Wholesale tiers are for verified business buyers and require each units."
+        "unitsHelp": "⚠ Prices and stock counts are in units (quantity per tap on +/−). Example: to sell in 250 g amounts with kilograms as the base unit, set sold-by to kg, quantity per tap to 250 g, and minimum purchase to 4 taps (1 kg). Wholesale tiers are for verified business buyers and require per-piece units."
       },
       "upload": {
         "heading": "Upload CSV",
@@ -796,9 +796,9 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in sale steps, not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
         "refresh": "Refresh availability",
-        "units": "Sale unit: {unit}; each step is {step}/1000 of that unit.",
+        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
@@ -807,7 +807,7 @@
         "reason": "Reason",
         "retry": "Retry the same operation",
         "apply": "Apply adjustment",
-        "saved": "Recorded {old} → {next} available steps. Operation: {id}.",
+        "saved": "Recorded {old} → {next} available units. Operation: {id}.",
         "invalid": "Choose an active branch, a nonzero integer change and a reason.",
         "conflict": "The adjustment was rejected. Refresh availability, review the branch and units, then submit a new adjustment.",
         "retrySame": "The outcome is uncertain. Retry this same operation to retrieve its recorded result; do not create another adjustment.",
@@ -1626,7 +1626,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
+    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
   },
   "scan": {
     "meta": {
@@ -3321,7 +3321,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
+        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
       }
     },
     "jobs": {
