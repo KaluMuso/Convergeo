@@ -53,6 +53,9 @@ async def require_internal_payouts_token(request: Request) -> None:
 class ExecutePayoutBody(BaseModel):
     vendor_id: str
     amount_ngwee: int | None = Field(default=None, gt=0)
+    # Vendor offboarding: pay any balance above the transfer fee (below the K150
+    # threshold). A balance not above the fee is skipped and flagged to admin.
+    offboarding: bool = False
 
 
 def _lenco_adapters() -> tuple[LencoStrategy, Any]:
@@ -91,6 +94,8 @@ async def payouts_batch_tick(
         "deferred": stats.deferred,
         "failed": stats.failed,
         "skipped": stats.skipped,
+        "awaiting_approval": stats.awaiting_approval,
+        "threshold_ngwee": stats.threshold_ngwee,
     }
 
 
@@ -137,6 +142,7 @@ async def execute_single_payout(
         supabase,
         vendor_id=body.vendor_id,
         amount_ngwee=body.amount_ngwee,
+        offboarding=body.offboarding,
         resolve_account=strategy.resolve_account,
         resolve_bank_account=lenco_client.resolve_bank_account,
         initiate_momo_payout=strategy.initiate_momo_payout,

@@ -181,6 +181,12 @@ def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = Non
             "vendor_id": str(payout["vendor_id"]),
             "amount_ngwee": amount,
         }
+        from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
+
+        fee = snapshot_fee_ngwee(snapshot)
+        # Gross payout − transfer fee = net sent (fee 0 when the platform absorbs it).
+        payload["fee_ngwee"] = fee
+        payload["net_ngwee"] = sent_amount_ngwee(amount, snapshot)
         if sent:
             payload["destination_label"] = _destination_label(vendor)
         emit_event(
