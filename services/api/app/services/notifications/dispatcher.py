@@ -108,13 +108,30 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     # Engagement digests (quiet hours + consent apply; in-app always lands).
     "points_earned": TemplateClass.MARKETING,
     "vendor_weekly_digest": TemplateClass.MARKETING,
+    "vendor_onboarding_nudge": TemplateClass.MARKETING,
+    "stale_listing_alert": TemplateClass.MARKETING,
 }
 
 
 #: WhatsApp-first marketing digests that have an email template but no SMS body. While
 #: WhatsApp credentials are not configured they go straight to email (no SMS leg, no
 #: guaranteed-to-fail WhatsApp attempt). The in-app notification is enqueued separately.
-EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset({"vendor_weekly_digest"})
+EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
+    {
+        "vendor_weekly_digest",
+        "review_request",
+        "abandoned_cart_recovery",
+        "kyc_nudge",
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+    }
+)
+
+
+#: Templates that only exist as email (no WhatsApp provider template registered). They go to
+#: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
+#: render failure.
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -535,7 +552,16 @@ class NotificationDispatcher:
         if (
             channel == "whatsapp"
             and template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
-            and not whatsapp_configured()
+            and (
+                template_name in EMAIL_ONLY_TEMPLATES
+                or not whatsapp_configured()
+                # Rows that carry an explicit blank phone (n8n nudges for phoneless vendors)
+                # can never go out on WhatsApp; rows without the key resolve it from the profile.
+                or (
+                    "phone_e164" in payload_dict
+                    and not str(payload_dict["phone_e164"] or "").strip()
+                )
+            )
         ):
             if not channel_enabled("email", notif_prefs):
                 self.mark_suppressed(

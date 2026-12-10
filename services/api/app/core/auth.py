@@ -182,6 +182,7 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/products/{product_id}/relations"): "products.manage",
     ("POST", "/admin/products/merge"): "products.manage",
     ("PUT", "/admin/products/{product_id}/relations"): "products.manage",
+    ("PATCH", "/admin/products/canonical/{product_id}"): "products.manage",
     ("PATCH", "/admin/products/canonical/{product_id}/status"): "products.manage",
     ("GET", "/admin/products/{product_id}/images"): "products.manage",
     ("POST", "/admin/products/{product_id}/images"): "products.manage",

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe("immutable reconciliation evidence", () => {
-  it("mounts noncertifying evidence as unknown and shows its bound version", () => {
+  it("mounts noncertifying evidence with no mismatch as caveats-only and shows its bound version", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
@@ -47,7 +47,7 @@ describe("immutable reconciliation evidence", () => {
         />,
       ),
     );
-    expect(host.querySelector("[data-status]")?.getAttribute("data-status")).toBe("unknown");
+    expect(host.querySelector("[data-status]")?.getAttribute("data-status")).toBe("caveats");
     expect(host.textContent).toContain('"number":4');
     act(() => host.querySelector("button")!.click());
     expect(host.textContent).toContain("immutable-report-id");
@@ -81,5 +81,44 @@ describe("immutable reconciliation evidence", () => {
     act(() => host.querySelector("button")!.click());
     expect(host.textContent).toContain("movement-7");
     expect(host.textContent).toContain("unresolved-report-id");
+  });
+
+  it("lists unmatched payments by amount and date and keeps caveat notes separate", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() =>
+      root.render(
+        <ReconciliationTile
+          locale="en"
+          reconciliation={{
+            status: "red",
+            report_id: "r1",
+            report_date: "2026-12-07",
+            has_mismatch: true,
+            evidence_state: "unresolved",
+            provenance: "VERSIONED_ACCOUNT_BOUND",
+            provider_ledger_balance_ngwee: 3100,
+            caveat_notes: ["provider ordering stability is undocumented"],
+            unmatched_payments: [
+              {
+                side: "lenco",
+                amount_ngwee: 1300,
+                date: "2026-12-07T09:00:00+00:00",
+                reference: "m1",
+                reason: "no ref",
+              },
+            ],
+          }}
+        />,
+      ),
+    );
+    act(() => host.querySelector("button")!.click());
+    const list = host.querySelector("[data-testid=reconciliation-unmatched]");
+    expect(list?.textContent).toContain('"amount":"K13.00"');
+    expect(list?.textContent).toContain("sideLenco");
+    expect(host.textContent).toContain("provider ordering stability is undocumented");
+    expect(host.textContent).toContain('"amount":"K31.00"');
   });
 });

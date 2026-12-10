@@ -425,6 +425,7 @@ export function PdpInteractiveBody({
             buyBoxRef={buyBoxRef}
             seller={{
               displayName: selectedListing.vendor.displayName,
+              vendorSlug: selectedListing.vendor.slug,
               ratingLabel: sellerRatingLabel,
               preferred: selectedListing.vendor.preferredBadge,
             }}

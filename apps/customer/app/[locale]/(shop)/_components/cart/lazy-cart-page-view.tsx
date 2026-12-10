@@ -1,15 +1,19 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useEffect, useState, type ComponentType } from "react";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
 
 import type { CartPageLabels } from "./vendor-groups";
 
-const CartPageViewChunk = dynamic(() => import("./vendor-groups").then((mod) => mod.CartPageView), {
-  ssr: false,
-  loading: () => <CartPageSkeleton omitTitle />,
-});
+type CartViewProps = { locale: string; labels: CartPageLabels; omitPageHeader?: boolean };
+
+const loadCartView = () => import("./vendor-groups").then((mod) => mod.CartPageView);
+
+// Start fetching the cart chunk as soon as this module evaluates in the browser,
+// instead of waiting for hydration to reach a dynamic() boundary.
+const earlyLoad: Promise<ComponentType<CartViewProps>> | null =
+  typeof window === "undefined" ? null : loadCartView();
 
 type Props = {
   locale: string;
@@ -18,8 +22,22 @@ type Props = {
 
 /**
  * Full cart surface (store, line items, summaries) off the `/cart` entry JS;
- * the route keeps a server-painted title for LCP.
+ * the route keeps a server-painted title and escrow line (page shell) for LCP. Client-only
+ * view: the server and first client render both show the skeleton.
  */
 export function LazyCartPageView({ locale, labels }: Props) {
-  return <CartPageViewChunk locale={locale} labels={labels} omitPageHeader />;
+  const [View, setView] = useState<ComponentType<CartViewProps> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (earlyLoad ?? loadCartView()).then((component) => {
+      if (active) setView(() => component);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!View) return <CartPageSkeleton omitTitle />;
+  return <View locale={locale} labels={labels} omitPageHeader />;
 }

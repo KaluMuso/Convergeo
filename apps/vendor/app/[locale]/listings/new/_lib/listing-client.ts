@@ -22,13 +22,14 @@ export function createListingClient(
 
   return {
     suggestProducts(query: string): Promise<SuggestItem[]> {
-      const params = new URLSearchParams({
-        q: query,
-        kind: "products",
-        limit: "8",
-      });
+      // Vendor-only lookup: unlike the public /search/suggest it also returns
+      // catalogue products nobody sells right now, so vendors attach instead of
+      // creating duplicates.
+      const params = new URLSearchParams({ q: query, limit: "8" });
       return client
-        .request<SuggestResponse>(`/search/suggest?${params.toString()}`)
+        .request<SuggestResponse>(
+          `/vendor/listings/canonical-search?${params.toString()}`,
+        )
         .then((response) =>
           response.suggestions.filter((item) => item.entity_kind === "product"),
         );
