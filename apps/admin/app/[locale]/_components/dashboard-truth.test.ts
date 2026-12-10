@@ -46,7 +46,12 @@ function baseDashboard(overrides: Partial<DashboardData> = {}): DashboardData {
       has_mismatch: false,
     },
     counts: { vendors: 3, listings: 134, products: 150 },
-    ai_usage: { data_available: true, flagged: false, spend_usd: 0, cap_usd: 15 },
+    ai_usage: {
+      data_available: true,
+      flagged: false,
+      spend_usd: 0,
+      cap_usd: 15,
+    },
     funnel: emptyFunnel,
     cached_at: "2026-07-18T00:00:00Z",
     ...overrides,
@@ -105,8 +110,21 @@ describe("dashboard-truth", () => {
     ).toBe("red");
   });
 
-  it("keeps stale and noncertifying reports unknown even with report identities", () => {
-    for (const evidence_state of ["stale", "legacy_unbound", "noncertifying"]) {
+  it("shows a current noncertifying report with no mismatch as caveats-only, never green", () => {
+    expect(
+      reconciliationDisplayStatus({
+        status: "unknown",
+        report_id: "immutable-id",
+        report_date: "2026-09-30",
+        has_mismatch: false,
+        evidence_state: "noncertifying",
+        certifiable: false,
+      }),
+    ).toBe("caveats");
+  });
+
+  it("keeps stale and legacy reports unknown even with report identities", () => {
+    for (const evidence_state of ["stale", "legacy_unbound"]) {
       expect(
         reconciliationDisplayStatus({
           status: "unknown",

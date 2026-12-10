@@ -33,6 +33,7 @@ type ListingClient = ReturnType<typeof createListingClient>;
 type NewCanonicalFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
+  showProductClassSelect: boolean;
   onSuccess: (
     response: ListingCreateResponse,
     requiresEvidence: boolean,
@@ -66,6 +67,7 @@ type NewCanonicalFormProps = {
 export function NewCanonicalForm({
   client,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   labels,
@@ -276,6 +278,7 @@ export function NewCanonicalForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses={false}
+        showProductClassSelect={showProductClassSelect}
       />
 
       <p className="text-sm text-text-2">{labels.moderationNotice}</p>

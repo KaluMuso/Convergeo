@@ -719,6 +719,13 @@ def apply_payment_status(
         from app.services.payments.fees import book_collection_fee
 
         book_collection_fee(payment_id=payment_id, fee=provider_fee, bearer=bearer)
+        # Receipts: after-commit, idempotent (also heals a missed issue on duplicate
+        # webhooks), never raises, never blocks the money path.
+        from app.services.invoicing.issue import try_issue_receipts_for_checkout
+
+        try_issue_receipts_for_checkout(
+            payment_id=payment_id, checkout_group_id=snapshot.checkout_group_id
+        )
         if settlement_result == "duplicate":
             return None
         return TransitionOutcome(

@@ -36,9 +36,18 @@ export function isPayoutLiabilitiesEmpty(liabilities: PayoutLiabilities): boolea
  */
 export function reconciliationDisplayStatus(
   reconciliation: ReconciliationTile,
-): "green" | "red" | "unknown" {
+): "green" | "red" | "caveats" | "unknown" {
   if (reconciliation.has_mismatch || reconciliation.status === "red") {
     return "red";
+  }
+  // Current report, no real balance/movement finding, only the standing provider-feed notes.
+  if (
+    reconciliation.evidence_state === "noncertifying" &&
+    reconciliation.certifiable !== true &&
+    reconciliation.report_id &&
+    reconciliation.report_date
+  ) {
+    return "caveats";
   }
   if (
     reconciliation.status !== "green" ||
