@@ -419,6 +419,43 @@ const NOTIFICATIONS = {
   next_cursor: null,
 };
 
+const orderDetail = (orderId) => {
+  const row = ORDERS.find((order) => order.id === orderId) ?? ORDERS[0];
+  return {
+    id: row.id,
+    status: row.status,
+    fulfilment: row.fulfilment,
+    cod: false,
+    paid: row.status !== "placed",
+    delivery_fee_ngwee: row.fulfilment === "delivery" ? 4500 : 0,
+    created_at: ago(row.minutesAgo),
+    customer_id: "a0000000-0000-4000-8000-000000000001",
+    items: [
+      {
+        id: "i0000000-0000-4000-8000-000000000001",
+        title: row.preview_title,
+        qty: row.item_count,
+        unit_price_ngwee: Math.round(row.total_ngwee / Math.max(row.item_count, 1)),
+        variant_options: [],
+        variant_sku: null,
+      },
+    ],
+    timeline: [
+      {
+        id: "e0000000-0000-4000-8000-000000000001",
+        from_status: null,
+        to_status: "placed",
+        note: null,
+        created_at: ago(row.minutesAgo + 5),
+        actor: "system",
+      },
+    ],
+    available_actions: row.available_actions,
+  };
+};
+
+const ORDER_DETAIL_ID = ORDERS[5].id; // completed pickup — paid, editable Smart Invoice
+
 export const vendorFixtures = [
   // Anonymous server-side nav probes: 200 means "router registered".
   ["GET", "/rfq", { items: [] }],
@@ -440,6 +477,36 @@ export const vendorFixtures = [
   ["GET", "/vendor/plan", PLAN_STATUS],
   ["GET", "/vendor/businesses", BUSINESSES],
   ["GET", "/vendor/profile", PROFILE],
+  [
+    "GET",
+    "/vendor/profile/tpin",
+    () =>
+      process.env.SCREENSHOT_TAX_UNAVAILABLE === "1"
+        ? { __status: 503, message_key: "vendor.taxIds.errors.unavailable" }
+        : { tpin: "1002003004", tpin_verified_at: null },
+  ],
+  [
+    "GET",
+    /^\/vendor\/orders\/[0-9a-f-]+$/,
+    ({ match }) => orderDetail(match[0].replace("/vendor/orders/", "")),
+  ],
+  [
+    "GET",
+    /^\/vendor\/orders\/[0-9a-f-]+\/smart-invoice-no$/,
+    ({ match }) => {
+      if (process.env.SCREENSHOT_TAX_UNAVAILABLE === "1") {
+        return { __status: 503, message_key: "vendor.taxIds.errors.unavailable" };
+      }
+      const orderId = match[0]
+        .slice("/vendor/orders/".length)
+        .replace(/\/smart-invoice-no$/, "");
+      return {
+        order_id: orderId,
+        seller_smart_invoice_no: orderId === ORDER_DETAIL_ID ? "SI-2026/042" : null,
+        seller_smart_invoice_no_set_at: orderId === ORDER_DETAIL_ID ? ago(120) : null,
+      };
+    },
+  ],
 
   ["GET", "/vendor/orders/dashboard", dashboard],
   ["GET", "/vendor/orders/queue", queue],

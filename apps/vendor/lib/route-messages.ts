@@ -27,7 +27,7 @@ export const BASE_SPEC = {
 const IMAGES = ["listings.images", "plans"] as const;
 
 export const ROUTE_SPEC = {
-  home: { vendor: ["home", "requests", "queue", "orders"] },
+  home: { vendor: ["home", "requests", "queue", "orders", "taxIds"] },
   analytics: { vendor: ["analytics"] },
   businesses: { vendor: ["branches", "profile"] },
   clips: { vendor: ["clips"] },
@@ -43,10 +43,10 @@ export const ROUTE_SPEC = {
   listings: { vendor: ["listings", "plans"] },
   offers: { vendor: ["offers"] },
   onboarding: { vendor: ["onboarding"] },
-  orders: { vendor: ["home", "orders", "queue", "requests"] },
+  orders: { vendor: ["home", "orders", "queue", "requests", "taxIds"] },
   payouts: { vendor: ["payouts"] },
   plan: { vendor: ["plans"] },
-  profile: { vendor: ["profile", ...IMAGES] },
+  profile: { vendor: ["profile", "taxIds", ...IMAGES] },
   returns: { vendor: ["returns"] },
   reviews: { vendor: ["reviews", "requests"] },
   rfq: { vendor: ["rfq", "requests"] },
