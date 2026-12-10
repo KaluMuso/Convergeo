@@ -131,7 +131,13 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
-EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "abandoned_cart_recovery",
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+    }
+)
 
 
 def get_template_class(template: str | None) -> TemplateClass:

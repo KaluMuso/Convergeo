@@ -609,7 +609,7 @@ def render_email_html(
         if unsub:
             footer = (
                 f'<p style="color:#666;font-size:12px">'
-                f'<a href="{unsub}">Manage notification preferences</a> or reply STOP to opt out.'
+                f'<a href="{unsub}">Manage notification preferences</a> to opt out of marketing email.'
                 f"</p>{footer}"
             )
     wrapped = (

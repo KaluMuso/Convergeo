@@ -1127,6 +1127,26 @@ class TestEmailOnlyRecipients:
             == 0
         )
 
+    def test_review_request_delay_hours_default_clamp_and_config(
+        self, fake_client: FakeSupabaseClient
+    ) -> None:
+        from app.routers import internal_n8n as n8n
+
+        service = MagicMock()
+        service.client = fake_client
+        assert n8n._review_request_delay_hours(service) == n8n.DEFAULT_REVIEW_REQUEST_DELAY_HOURS
+
+        fake_client.tables["platform_config"].rows.append(
+            {"key": "review_request_delay_hours", "value": 6}
+        )
+        assert n8n._review_request_delay_hours(service) == 6
+
+        fake_client.tables["platform_config"].rows[-1]["value"] = 0
+        assert n8n._review_request_delay_hours(service) == 1
+
+        fake_client.tables["platform_config"].rows[-1]["value"] = 9999
+        assert n8n._review_request_delay_hours(service) == 168
+
     def test_review_request_skips_orders_already_reviewed(
         self, n8n_client: TestClient, fake_client: FakeSupabaseClient
     ) -> None:
@@ -1307,24 +1327,39 @@ class TestStaleListings:
 
 
 class TestAbandonedCartWindow:
-    def test_only_carts_abandoned_24_to_72_hours_ago(
-        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    def test_abandoned_carts_come_from_funnel_recovery_list(
+        self,
+        n8n_client: TestClient,
+        fake_client: FakeSupabaseClient,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        from app.services.analytics import funnel
+
         _seed_common(fake_client)
         fake_client.tables["feature_flags"].rows[0]["enabled"] = True
-        for cart_id, age in (("c-new", 2), ("c-ok", 30), ("c-old", 60)):
-            fake_client.tables["carts"].rows.append(
+        group_ok = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"
+        group_old = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"
+        monkeypatch.setattr(
+            funnel,
+            "list_abandoned_recovery_candidates",
+            lambda: [
                 {
-                    "id": cart_id,
-                    "user_id": USER_ID,
-                    "status": "abandoned",
-                    "updated_at": _stale_iso(age),
+                    "cart_id": group_ok,
+                    "checkout_group_id": group_ok,
+                    "dedupe_entity": USER_ID,
+                    "recipient_id": USER_ID,
+                    "locale": "en",
+                    "phone_e164": "",
+                    "checkout_url": "https://vergeo5.com/en/checkout",
+                    "unsubscribe_url": "https://vergeo5.com/en/account/preferences",
                 }
-            )
+            ],
+        )
         body = n8n_client.get(
             "/internal/n8n/abandoned-carts", headers={"X-Internal-Token": VALID_TOKEN}
         ).json()
-        assert [i["cart_id"] for i in body["items"]] == ["c-ok"]
+        assert [i["cart_id"] for i in body["items"]] == [group_ok]
+        assert group_old not in {i["cart_id"] for i in body["items"]}
 
 
 class TestStaleListingsBeyondOneBatch:

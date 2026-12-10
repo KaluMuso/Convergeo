@@ -48,10 +48,11 @@ def _last4(value: Any) -> str:
 
 
 def _refunds_pending(client: Any) -> dict[str, int]:
-    rows = _rows(_table(client, "refunds").select("amount_ngwee, status").execute())
-    pending = [r for r in rows if str(r.get("status")) == "pending"]
-    total = sum(int(r.get("amount_ngwee", 0)) for r in pending)
-    return {"count": len(pending), "amount_ngwee": total}
+    rows = _rows(
+        _table(client, "refunds").select("amount_ngwee").eq("status", "pending").execute()
+    )
+    total = sum(int(r.get("amount_ngwee", 0)) for r in rows)
+    return {"count": len(rows), "amount_ngwee": total}
 
 
 def build_payout_prep(

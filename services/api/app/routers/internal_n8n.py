@@ -16,6 +16,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.dispatcher import has_any_channel_enabled
+from app.services.notifications.fallback import channel_enabled
 from app.services.notifications.marketing_urls import customer_marketing_urls, order_review_url
 from fastapi import APIRouter, Depends, Request
 from postgrest.exceptions import APIError
@@ -641,20 +642,28 @@ def _enqueue_items(
         profiles_by_id = _load_profiles(client, recipient_ids)
 
     for item in items:
+        outbox_channel = "whatsapp"
         if marketing:
             recipient_id = str(item.get("recipient_id", ""))
             profile = profiles_by_id.get(recipient_id, {})
             notif_prefs = profile.get("notif_prefs")
             prefs = notif_prefs if isinstance(notif_prefs, dict) else {}
-            if not has_any_channel_enabled(prefs):
+            if event_type == "abandoned_cart":
+                if not channel_enabled("email", prefs):
+                    skipped += 1
+                    continue
+                outbox_channel = "email"
+            elif not has_any_channel_enabled(prefs):
                 skipped += 1
                 continue
         entity_id = str(item.get("dedupe_entity") or item[entity_key])
+        if event_type == "abandoned_cart":
+            entity_id = str(item.get("dedupe_entity") or item.get("recipient_id") or entity_id)
         row = enqueue_outbox_row(
             client.client,
             event_type=event_type,
             entity_id=entity_id,
-            channel="whatsapp",
+            channel=outbox_channel,
             template=template,
             payload=item,
         )

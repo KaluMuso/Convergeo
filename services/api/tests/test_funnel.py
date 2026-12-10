@@ -115,12 +115,12 @@ def _funnel_rows(db: PgConn, checkout_group_id: str) -> list[dict[str, Any]]:
     return rows
 
 
-def _outbox_count(db: PgConn, checkout_group_id: str) -> int:
+def _outbox_count(db: PgConn, customer_id: str) -> int:
     result = db.run(
         f"""
         SELECT count(*)::text
         FROM public.notification_outbox
-        WHERE dedupe_key LIKE 'abandoned_cart:{checkout_group_id}:%';
+        WHERE dedupe_key LIKE 'abandoned_cart:{customer_id}:%';
         """
     )
     assert result.ok and result.rows
@@ -364,7 +364,7 @@ class TestFlagGating:
 
         sweep_abandoned()
         assert any(row["stage"] == "abandoned" for row in _funnel_rows(db, group_id))
-        assert _outbox_count(db, group_id) == 0
+        assert _outbox_count(db, CUSTOMER_ID) == 0
         _set_flag(db, previous_flag)
 
     def test_flag_on_enqueues_abandoned_checkout_outbox(self, db: PgConn) -> None:
@@ -392,7 +392,7 @@ class TestFlagGating:
         sweep_abandoned()
         assert any(row["stage"] == "abandoned" for row in _funnel_rows(db, group_id))
         # The email waits for the delay (default 24h); the analytics event does not.
-        assert _outbox_count(db, group_id) == 0
+        assert _outbox_count(db, CUSTOMER_ID) == 0
         db.run(
             f"""
             UPDATE public.funnel_events
@@ -401,14 +401,14 @@ class TestFlagGating:
             """
         )
         sweep_abandoned()
-        assert _outbox_count(db, group_id) == 1
+        assert _outbox_count(db, CUSTOMER_ID) == 1
         _set_flag(db, previous_flag)
 
         outbox = db.run(
             f"""
             SELECT payload::text
             FROM public.notification_outbox
-            WHERE dedupe_key LIKE 'abandoned_cart:{group_id}:%'
+            WHERE dedupe_key LIKE 'abandoned_cart:{CUSTOMER_ID}:%'
             LIMIT 1;
             """
         )
