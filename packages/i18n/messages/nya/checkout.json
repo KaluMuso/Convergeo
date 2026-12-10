@@ -180,7 +180,9 @@
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
-      "saveContactPhone": "Save number and continue"
+      "saveContactPhone": "Save number and continue",
+      "whatsappOptIn": "⚠ Send me order updates on WhatsApp",
+      "whatsappStopHint": "⚠ Reply STOP to opt out."
     },
     "fulfilment": {
       "title": "Mungafune kutumizira bwanji?",
