@@ -86,6 +86,7 @@ describe("canonical detail authoring", () => {
         <NewCanonicalForm
           client={client}
           wholesaleEnabled={false}
+          showProductClassSelect={false}
           onSuccess={success}
           onError={onError}
           labels={labels}

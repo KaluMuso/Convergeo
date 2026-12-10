@@ -144,6 +144,42 @@ def test_admin_can_access_any_invoice_but_strangers_cannot() -> None:
         authorize_invoice_access(service, order_id=order, subject_id=stranger)
 
 
+def _text(pdf: bytes) -> bytes:
+    """PDF string literals escape parentheses."""
+    return pdf.replace(b"\\(", b"(").replace(b"\\)", b")")
+
+
+def _assert_no_tax_invoice_claim(pdf: bytes) -> None:
+    """Guard (ZRA, 9 Dec): the only 'tax invoice' wording allowed is the disclaimer."""
+    import re
+
+    text = _text(pdf).decode("latin-1")
+    for allowed in (
+        "Payment receipt (not a tax invoice)",
+        "Credit note (not a tax credit note)",
+        "This is not a tax invoice. The seller issues the tax invoice for this sale.",
+        "VAT, if any, is shown on the seller's tax invoice",
+    ):
+        text = text.replace(allowed, "")
+    assert not re.search(r"tax\s+invoice", text, re.I)
+    assert not re.search(r"\(Invoice\)|\bInvoice\b", text)
+
+
+def test_credit_note_title_is_not_a_tax_credit_note() -> None:
+    from app.services.invoicing.pdf import render_invoice_pdf
+
+    payload = build_invoice_payload(
+        kind="invoice",
+        series="CRN-2026",
+        invoice_no=1,
+        order_id=ORDER,
+        lines=(InvoiceInputLine("Item", 1, 1000),),
+    )
+    pdf = render_invoice_pdf(payload.to_snapshot())
+    assert b"Credit note (not a tax credit note)" in _text(pdf)
+    _assert_no_tax_invoice_claim(pdf)
+
+
 def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() -> None:
     from datetime import UTC, datetime
 
@@ -154,7 +190,10 @@ def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() ->
     assert series_for("INV", datetime(2026, 12, 31, 23, 30, tzinfo=UTC)) == "INV-2027"
     assert series_for("RCT", datetime(2026, 6, 1, tzinfo=UTC)) == "RCT-2026"
 
-    for series, title in (("RCT-2026", b"Payment receipt"), ("INV-2026", b"Invoice")):
+    for series, title in (
+        ("RCT-2026", b"Payment receipt (not a tax invoice)"),
+        ("INV-2026", b"Payment receipt (not a tax invoice)"),
+    ):
         payload = build_invoice_payload(
             kind="receipt" if series.startswith("RCT") else "invoice",
             series=series,
@@ -163,9 +202,12 @@ def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() ->
             lines=(InvoiceInputLine("Item", 1, 1000),),
         )
         pdf = render_invoice_pdf(payload.to_snapshot())
-        assert title in pdf
-        assert b"TAX INVOICE" not in pdf.upper()
-        assert f"{series}-000001" in invoice_filename(payload.to_snapshot())
+        assert title in _text(pdf)
+        _assert_no_tax_invoice_claim(pdf)
+        name = invoice_filename(payload.to_snapshot())
+        assert name == f"receipt-{series}-000001.pdf"
+        assert b"seller issues the tax invoice" in pdf
+        assert b"seller not VAT registered" not in pdf
     assert b"TPIN not yet provided" in pdf
     assert b"Sold via Vergeo5" in pdf
 
