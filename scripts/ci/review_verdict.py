@@ -77,9 +77,20 @@ def _labels(repo: str, number: str) -> set[str]:
     return {line for line in out.splitlines() if line}
 
 
+MAX_LISTED_FILES = 3000  # the PR files API caps here; at the cap we fail closed
+
+
 def _changed_files(repo: str, number: str) -> list[str]:
-    out = _gh("api", "--paginate", f"repos/{repo}/pulls/{number}/files", "--jq", ".[].filename")
-    return [line for line in out.splitlines() if line]
+    """Changed paths incl. rename sources (previous_filename), so a rename can't hide a gate edit."""
+    out = _gh(
+        "api", "--paginate", f"repos/{repo}/pulls/{number}/files",
+        "--jq", ".[]|.filename, (.previous_filename // empty)",
+    )
+    files = [line for line in out.splitlines() if line]
+    if len(files) >= MAX_LISTED_FILES:
+        # The listing may be truncated: treat as touching the gate (needs King's label).
+        files.append(GATE_PATHS[0])
+    return files
 
 
 def _approval_labeled_at(repo: str, number: str) -> str | None:

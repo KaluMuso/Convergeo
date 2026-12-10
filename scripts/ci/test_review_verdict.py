@@ -143,3 +143,14 @@ class MainFlowTests(unittest.TestCase):
         rc, _ = self._run("review-approved\ngate-change-king", "2026-12-10T10:00:03Z",
                           files="scripts/ci/review_verdict.py")
         self.assertEqual(rc, 0)
+
+    def test_renaming_the_gate_script_is_caught_via_previous_filename(self) -> None:
+        # the jq output lists both the new name and previous_filename
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z",
+                          files="scripts/ci/other.py\nscripts/ci/review_verdict.py")
+        self.assertEqual(rc, 1)
+
+    def test_truncated_file_listing_fails_closed(self) -> None:
+        many = "\n".join(f"apps/f{i}.ts" for i in range(3000))
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z", files=many)
+        self.assertEqual(rc, 1)
