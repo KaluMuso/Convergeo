@@ -8,6 +8,7 @@ import type { CartPageLabels } from "../../_components/cart/vendor-groups";
 export async function resolveCartShellCopy(locale: string): Promise<{
   title: string;
   loading: string;
+  trust: string;
 }> {
   const checkoutMessages = await loadNamespace(locale as Locale, "checkout");
   const t = createTranslator({
@@ -18,6 +19,7 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   return {
     title: t("cart.title"),
     loading: t("cart.loading"),
+    trust: t("payment.escrowExplainer"),
   };
 }
 
@@ -40,6 +42,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       pickup: t("cart.emptyTrustPickup"),
     },
     browseCta: t("cart.browseCta"),
+    emptyReturnsCta: t("cart.emptyReturnsCta"),
     subtotal: t("cart.subtotal"),
     total: t("cart.total"),
     checkoutCta: t("cart.checkoutCta"),
@@ -51,6 +54,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
     escrowTeaser: t("cart.escrowTeaser"),
     escrowSteps: [t("cart.escrowStep1"), t("cart.escrowStep2"), t("cart.escrowStep3")],
     stockUnavailableNotice: t("cart.stockUnavailableNotice"),
+    checkoutEmptyNotice: t("checkout.emptyCart"),
     reservationExpiredNotice: t("checkout.reservationExpired"),
     summaryHeading: t("cart.summaryHeading"),
     offerSavings: t("cart.offerSavings"),

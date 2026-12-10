@@ -1,7 +1,35 @@
+const LUSAKA_TZ = "Africa/Lusaka";
+
+/** Intl has no bem/nya data; use Zambian English date/time formats. */
+function intlLocale(locale: string): string {
+  return locale === "fr" || locale === "zh" ? locale : "en-ZM";
+}
+
 export function formatDate(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
   }).format(date);
+}
+
+/** Weekday + date + 24h clock on the Lusaka calendar, e.g. "Mon, 7 Dec, 08:51". */
+export function formatLusakaDateTime(date: Date, locale: string): string {
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: LUSAKA_TZ,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+export function formatLusakaDateTimeFromIso(iso: string, locale: string): string | null {
+  const formatted = formatLusakaDateTime(new Date(iso), locale);
+  return formatted || null;
 }

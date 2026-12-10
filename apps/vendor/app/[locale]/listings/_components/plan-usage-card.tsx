@@ -99,7 +99,7 @@ export function PlanUsageCard({ locale, refreshKey = 0 }: PlanUsageCardProps) {
     <section
       data-testid="vendor-plan-card"
       aria-labelledby="vendor-plan-heading"
-      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-4"
+      className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="vendor-plan-heading" className="text-base font-semibold text-text">

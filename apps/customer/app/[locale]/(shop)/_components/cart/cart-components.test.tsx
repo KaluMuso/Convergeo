@@ -231,7 +231,10 @@ describe("VendorGroups", () => {
         groups={[untitled]}
         noticesByListingId={{}}
         labels={vendorLabels}
-        lineLabels={{ ...lineLabels, untitledItem: checkoutMessages.cart.untitledItem }}
+        lineLabels={{
+          ...lineLabels,
+          untitledItem: checkoutMessages.cart.untitledItem,
+        }}
         onQtyChange={vi.fn().mockResolvedValue(undefined)}
         onRemove={vi.fn().mockResolvedValue(undefined)}
       />,
@@ -405,6 +408,7 @@ describe("empty cart render state", () => {
           emptyBody: checkoutMessages.cart.emptyBody,
           emptyTrust: emptyTrustLabels,
           browseCta: checkoutMessages.cart.browseCta,
+          emptyReturnsCta: checkoutMessages.cart.emptyReturnsCta,
         }}
       />,
     );
@@ -431,6 +435,7 @@ describe("empty cart render state", () => {
           emptyBody: checkoutMessages.cart.emptyBody,
           emptyTrust: emptyTrustLabels,
           browseCta: checkoutMessages.cart.browseCta,
+          emptyReturnsCta: checkoutMessages.cart.emptyReturnsCta,
         }}
       />,
     );
@@ -485,9 +490,32 @@ describe("vendorGroupLabel", () => {
     ).toBe("Lusaka Phones");
   });
 
-  it("falls back to truncated vendor_id when name is missing", () => {
-    expect(vendorGroupLabel({ vendor_id: "abcdef12-3456", vendor_name: null })).toBe("abcdef12");
-    expect(vendorGroupLabel({ vendor_id: "abcdef12-3456" })).toBe("abcdef12");
+  it("never exposes the raw vendor id when the name is missing", () => {
+    expect(vendorGroupLabel({ vendor_id: "abcdef12-3456", vendor_name: null })).toBe("");
+    expect(vendorGroupLabel({ vendor_id: "abcdef12-3456" })).toBe("");
+    expect(vendorGroupLabel({ vendor_id: "abcdef12-3456", vendor_name: "  " })).toBe("");
+  });
+
+  it("shows a neutral seller label, not the vendor id, when the name is missing", () => {
+    render(
+      <VendorGroups
+        groups={[
+          {
+            ...belowThresholdGroup,
+            vendor_id: "6950197c-029d",
+            vendor_name: null,
+          },
+        ]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.queryByText(/6950197c/)).not.toBeInTheDocument();
+    expect(screen.getByText(vendorLabels.vendorGroup)).toBeInTheDocument();
   });
 
   it("renders vendor_name in cart vendor groups when present", () => {

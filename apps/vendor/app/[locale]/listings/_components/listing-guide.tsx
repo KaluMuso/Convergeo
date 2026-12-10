@@ -13,12 +13,12 @@ export function ListingTipsPanel({ defaultOpen = false }: { defaultOpen?: boolea
   const t = useTranslations("vendor");
   return (
     <details
-      className="group rounded-xl border border-border bg-surface p-3"
+      className="group min-w-0 rounded-xl border border-border bg-surface p-3"
       open={defaultOpen}
       data-testid="vendor-listing-tips"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-text">
-        <span>{t("listings.guide.heading")}</span>
+        <span className="min-w-0 flex-1">{t("listings.guide.heading")}</span>
         <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-90">
           ›
         </span>
@@ -40,11 +40,11 @@ export function ListingStatusGuide() {
   const t = useTranslations("vendor");
   return (
     <details
-      className="group rounded-xl border border-border bg-bg-2 p-3"
+      className="group min-w-0 rounded-xl border border-border bg-bg-2 p-3"
       data-testid="vendor-listing-status-guide"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-text">
-        <span>{t("listings.manage.statusGuide.heading")}</span>
+        <span className="min-w-0 flex-1">{t("listings.manage.statusGuide.heading")}</span>
         <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-90">
           ›
         </span>
@@ -63,10 +63,20 @@ export function ListingStatusGuide() {
 }
 
 /** One line under a listing card: who can see it right now. */
-export function ListingVisibilityHint({ status }: { status: string }) {
+export function ListingVisibilityHint({
+  status,
+  productStatus,
+}: {
+  status: string;
+  productStatus?: string | null;
+}) {
   const t = useTranslations("vendor");
   if (status !== "draft" && status !== "active" && status !== "paused") {
     return null;
+  }
+  // A published listing whose new product is still being checked is not visible to buyers.
+  if (status === "active" && productStatus === "pending_moderation") {
+    return <p className="text-xs text-text-2">{t("listings.manage.statusHint.activeInReview")}</p>;
   }
   return <p className="text-xs text-text-2">{t(`listings.manage.statusHint.${status}`)}</p>;
 }

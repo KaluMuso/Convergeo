@@ -24,6 +24,7 @@ describe("CustomerTrustStrip", () => {
       />,
     );
 
+    expect(screen.getByTestId("trust-strip")).toHaveClass("v-glass", "v-glass--strip");
     expect(screen.getByTestId("trust-strip")).toBeInTheDocument();
     expect(screen.getByTestId("trust-cod")).toHaveTextContent("Pay on delivery");
   });

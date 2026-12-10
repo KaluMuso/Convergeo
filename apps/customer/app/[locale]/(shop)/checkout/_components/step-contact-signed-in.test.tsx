@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { contactRequest, FakeApiError, verifyOtp } = vi.hoisted(() => {
+const { contactRequest, patchPreferences, FakeApiError, verifyOtp } = vi.hoisted(() => {
   class FakeApiError extends Error {
     readonly code: string;
     readonly details: Record<string, unknown>;
@@ -17,6 +17,7 @@ const { contactRequest, FakeApiError, verifyOtp } = vi.hoisted(() => {
   }
   return {
     contactRequest: vi.fn(),
+    patchPreferences: vi.fn(),
     FakeApiError,
     updateUser: vi.fn(),
     verifyOtp: vi.fn(),
@@ -38,6 +39,16 @@ vi.mock("../../../../../lib/customer-session", () => ({
 vi.mock("@vergeo/config", () => ({
   ApiError: FakeApiError,
   createApiClient: () => ({ request: contactRequest }),
+}));
+
+vi.mock("../../../account/_components/account-api", () => ({
+  createAccountApiClient: () => ({ patchPreferences }),
+  patchWhatsappOptInIfTicked: async (
+    patch: (body: { whatsapp: boolean }) => Promise<unknown>,
+    ticked: boolean,
+  ) => {
+    if (ticked) await patch({ whatsapp: true });
+  },
 }));
 
 import { StepContact, type ContactStepLabels } from "./step-contact";
@@ -70,6 +81,8 @@ const labels = {
   savePhone: "Save and continue",
   saveFailed: "Could not continue",
   phoneTaken: "That number is linked to another account",
+  whatsappOptIn: "WhatsApp updates",
+  whatsappStopHint: "Reply STOP to opt out.",
 } satisfies ContactStepLabels;
 
 afterEach(() => {

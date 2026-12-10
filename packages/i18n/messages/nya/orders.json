@@ -48,7 +48,8 @@
     "vendorOrder": "Kuchokera kwa {vendor}",
     "viewOrder": "Onani order",
     "paymentPending": "Payment ikudikira",
-    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa."
+    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa.",
+    "returnsGuide": "Tsegulani order, kenako dinani Request a return kapena Report a problem pa zomwe mwagula. Ndalama zanu za escrow zimasungidwa bwino pamene tikukuthandizani."
   },
   "status": {
     "cancelled": "Yacotsedwa",
@@ -96,13 +97,15 @@
     "qrLabel": "Onetsani QR code iyi kwa vendor",
     "pinLabel": "Kapena perekani PIN iyi",
     "stubBody": "QR ndi PIN ya pickup zidzaonekera apa vendor akamaka order yakonzeka.",
-    "pinAria": "PIN ya pickup: {pin}"
+    "pinAria": "PIN ya pickup: {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "Receipt ndi invoice",
     "download": "Tsitsani receipt",
     "stubHelp": "PDF download idzakhala pano posachedwa.",
-    "unavailable": "Receipt silipo pano"
+    "unavailable": "Receipt silipo pano",
+    "error": "Sitinathe kutsegula receipt yanu. Yesaninso."
   },
   "dispatch": {
     "title": "Zosintha za delivery",

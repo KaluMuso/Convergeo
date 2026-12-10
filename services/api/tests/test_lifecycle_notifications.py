@@ -40,7 +40,7 @@ def _client() -> _FakeClient:
         {"id": CHECKOUT_GROUP_ID, "customer_id": CUSTOMER_ID}
     )
     client.tables["orders"].rows.append(
-        {"id": ORDER_ID, "vendor_id": VENDOR_ID, "customer_id": CUSTOMER_ID, "total_ngwee": 5000}
+        {"id": ORDER_ID, "vendor_id": VENDOR_ID, "customer_id": CUSTOMER_ID}
     )
     client.tables["payments"].rows.append(
         {"id": PAYMENT_ID, "checkout_group_id": CHECKOUT_GROUP_ID, "amount_ngwee": 12345}
@@ -233,3 +233,21 @@ def test_payment_failed_hook_never_changes_the_outcome(
     )
     assert result is sentinel
     assert seen == [PAYMENT_ID]
+
+
+def test_order_row_selects_only_columns_that_exist_on_orders() -> None:
+    """Prod orders has no total_ngwee; selecting it failed every order_cancelled send (#1296)."""
+    from unittest.mock import MagicMock
+
+    from app.services.notifications.lifecycle import _order_row
+
+    client = MagicMock()
+    chain = client.table.return_value.select.return_value.eq.return_value.maybe_single
+    chain.return_value.execute.return_value.data = {"id": ORDER_ID}
+
+    _order_row(client, ORDER_ID)
+
+    client.table.assert_called_once_with("orders")
+    selected = client.table.return_value.select.call_args.args[0]
+    assert "total_ngwee" not in selected
+    assert {"id", "vendor_id", "customer_id"} <= {part.strip() for part in selected.split(",")}

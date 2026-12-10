@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorGrid } from "../../_components/vendor-page";
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
@@ -105,36 +106,32 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
     );
   }
 
+  const createListingHref = `/${locale}/listings/new`;
+  const createListingCta = (
+    <Link
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+      href={createListingHref}
+    >
+      {t("listings.manage.createCta")}
+    </Link>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 w-full flex-col gap-5 pb-4">
       <VendorRouteHeader
         title={t("listings.manage.title")}
         subtitle={t("listings.manage.intro")}
         actions={
-          <Link
-            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-            href={`/${locale}/listings/new`}
-          >
-            {t("listings.manage.createCta")}
-          </Link>
+          <span className="hidden w-full min-w-0 sm:block sm:w-auto">{createListingCta}</span>
         }
       />
 
-      <div className="px-1">
-        <PlanUsageCard locale={locale} refreshKey={listings.length} />
-      </div>
+      <div className="min-w-0 sm:hidden">{createListingCta}</div>
 
-      <div className="px-1">
-        <Link
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-surface"
-          href={`/${locale}/listings/new`}
-        >
-          {t("listings.manage.createCta")}
-        </Link>
-      </div>
+      <PlanUsageCard locale={locale} refreshKey={listings.length} />
 
       {listings.length === 0 ? (
-        <div className="flex flex-col gap-3 px-1">
+        <div className="flex min-w-0 flex-col gap-3">
           <VendorEmptyState
             illustration="no-products"
             title={t("listings.manage.emptyTitle")}
@@ -144,10 +141,10 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
         </div>
       ) : (
         <>
-          <div className="px-1">
+          <div className="min-w-0">
             <ListingStatusGuide />
           </div>
-          <div className="grid grid-cols-1 gap-4 px-1 md:grid-cols-2 2xl:grid-cols-3">
+          <VendorGrid cols="cards">
             {listings.map((listing) => {
               const coverImage = [...(listing.images ?? [])].sort(
                 (left, right) => left.position - right.position,
@@ -155,7 +152,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
               return (
                 <div
                   key={listing.id}
-                  className="flex min-w-0 flex-col rounded-lg border border-border p-4 shadow-sm lg:p-5"
+                  className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border p-4 shadow-sm lg:p-5"
                 >
                   <div className="flex items-start gap-3">
                     {coverImage ? (
@@ -190,7 +187,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                     className="mt-3 flex flex-col gap-2 border-t border-border pt-3"
                     data-testid="listing-status-row"
                   >
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="sr-only">{t("listings.manage.statusLabel")}</span>
                       <Badge
                         variant={statusVariant(listing.status)}
@@ -201,23 +198,25 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                         productStatus={listing.product_status}
                       />
                     </div>
-                    <ListingVisibilityHint status={listing.status} />
+                    <ListingVisibilityHint
+                      status={listing.status}
+                      productStatus={listing.product_status}
+                    />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <div className="text-xs text-text-2">
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                    <p className="min-w-0 text-xs text-text-2">
                       <span className="font-medium text-text">
                         {t("listings.manage.stockLabel")}
-                      </span>
-                      <span className="sr-only"> </span>
+                      </span>{" "}
                       {listing.stock_mode === "always_available"
                         ? t("listings.manage.stockAlways")
                         : t("listings.manage.stockValue", { qty: listing.stock_qty ?? 0 })}
-                    </div>
+                    </p>
 
                     {listing.stock_mode === "tracked" ? (
                       <Link
-                        className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                        className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-md border border-border px-3 text-center text-sm sm:w-auto"
                         href={`/${locale}/listings/${listing.id}/edit#stock`}
                       >
                         {t("listings.manage.stock.heading")}
@@ -234,7 +233,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                 </div>
               );
             })}
-          </div>
+          </VendorGrid>
         </>
       )}
     </div>

@@ -11,6 +11,7 @@
     "emptyTrustDelivery": "You see the Lusaka delivery fee before you order.",
     "emptyTrustPickup": "Outside Lusaka? Use pickup from the seller.",
     "browseCta": "Continue shopping",
+    "emptyReturnsCta": "Returns or report a problem",
     "itemCount": "{count, plural, one {# item} other {# items}}",
     "subtotal": "Subtotal",
     "total": "Total",
@@ -161,7 +162,9 @@
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
-      "saveContactPhone": "Save number and continue"
+      "saveContactPhone": "Save number and continue",
+      "whatsappOptIn": "Send me order updates on WhatsApp",
+      "whatsappStopHint": "Reply STOP to opt out."
     },
     "fulfilment": {
       "title": "Delivery or pickup?",
@@ -178,7 +181,7 @@
       "pickupAt": "Collect at {landmark}",
       "pickupHours": "Open: {hours}",
       "pickupClosed": "Closed",
-      "outsideZone": "We don't deliver here yet. You can collect from the seller.",
+      "outsideZone": "We deliver in Lusaka only. Pick your Lusaka area (or a known landmark), or collect from the seller.",
       "mixedHint": "You can get delivery from one seller and collect from another.",
       "continue": "Continue",
       "subtotal": "Subtotal",
@@ -253,6 +256,8 @@
       "railRequired": "Choose MTN or Airtel",
       "codRejected": "This order is too big to pay when it arrives. Remove some items.",
       "railRejected": "We can't take this mobile money network. Choose another one.",
+      "railMismatch": "This number is on a different network. Pick the network that matches it.",
+      "railZamtel": "We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
       "error": "We couldn't save how you will pay. Try again.",
       "paymentsDisabled": "Online payment is not working right now. Choose Pay when it arrives, or try again later.",
       "escrowExplainer": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
@@ -375,7 +380,16 @@
       "airtelHelp": "Look at your phone for the Airtel Money message. Enter your PIN to pay {amount}.",
       "genericHelp": "We sent a mobile money message to your phone. Enter your PIN to pay {amount}.",
       "waiting": "Waiting for you to pay…",
-      "doNotClose": "Keep this page open while you pay on your phone."
+      "doNotClose": "Keep this page open while you pay on your phone.",
+      "noPromptTitle": "No prompt? Check the network or try again",
+      "noPromptBody": "We sent the request to {phone} on {network}. If that number or network is wrong, cancel and try again with the right one. If you already approved it, wait here.",
+      "noPromptCheck": "Check again now",
+      "noPromptCancel": "Cancel and try again",
+      "noPromptCancelling": "Cancelling…",
+      "noPromptCancelError": "We couldn't cancel yet. Try again in a moment.",
+      "noPromptCollected": "Your payment is being confirmed. Please do not pay again.",
+      "networkMtn": "MTN",
+      "networkAirtel": "Airtel"
     },
     "card": {
       "pageTitle": "Pay with card",
