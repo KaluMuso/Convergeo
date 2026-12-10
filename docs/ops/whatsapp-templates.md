@@ -243,3 +243,17 @@ Ready for founder action **F5** (Meta Business / WhatsApp Manager). Create each 
 2. Set env vars on staging API.
 3. Enqueue an outbox row with `channel=whatsapp`, `template=order_confirmed`, and a fixture payload (see tests).
 4. Trigger internal dispatch cron — expect `message_status=sent` webhook (M14-P03).
+
+---
+
+## `payout_sent` (Utility, vendor-facing; 4 variables since the K150 payout policy)
+
+**Variables:** `{{1}}` gross payout · `{{2}}` Lenco transfer fee · `{{3}}` net sent · `{{4}}` destination label. All money is K-formatted server-side from integer ngwee; the fee is `K0.00` when Vergeo5 absorbs it.
+
+| Locale | Body |
+| ------ | ---- |
+| **en** | Vergeo5 payout: {{1}} − Transfer fee {{2}} = {{3}} sent to {{4}}. It can take a few minutes to arrive. |
+
+**Footer:** `Reply STOP to opt out`
+
+**Sample values:** `K150.00` · `K8.50` · `K141.50` · `MTN number ending 1234`

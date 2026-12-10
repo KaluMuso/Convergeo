@@ -204,4 +204,41 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>We could not accept your product submission.</p>"
         "<p><strong>Reason:</strong> {reason}</p>",
     ),
+    # --- Pilot nudges (email only while WhatsApp/SMS are off; marketing consent applies) --
+    "review_request": (
+        ORDERS,
+        "How was your order from {shop_name}?",
+        "<p>Your order from <strong>{shop_name}</strong> was completed.</p>"
+        "<p>Open Vergeo5, go to My orders and leave a short review. "
+        "It helps other buyers and the seller.</p>",
+    ),
+    "abandoned_cart_recovery": (
+        ORDERS,
+        "You left items waiting at checkout",
+        "<p>Your checkout did not finish, so we released the items.</p>"
+        "<p>Open Vergeo5 to pick up where you left off. "
+        "Stock can run out, so do not wait too long.</p>",
+    ),
+    "kyc_nudge": (
+        VENDORS,
+        "Finish your Vergeo5 verification",
+        "<p>Your vendor verification has been waiting for a while.</p>"
+        "<p>Open the Vergeo5 vendor app and go to Verification to finish it. "
+        "Reply to this email if you are stuck and we will help.</p>",
+    ),
+    "vendor_onboarding_nudge": (
+        VENDORS,
+        "Next step for {shop_name} on Vergeo5",
+        "<p>Welcome to Vergeo5. Your next step for <strong>{shop_name}</strong>: "
+        "<strong>{nudge_step}</strong></p>"
+        "<p>Open the Vergeo5 vendor app to do it. Reply to this email if you need help.</p>",
+    ),
+    "stale_listing_alert": (
+        VENDORS,
+        "{stale_count} of your Vergeo5 listings need a refresh",
+        "<p>{stale_count} of your listings have not been updated for {stale_days} days "
+        "(for example: {stale_titles}).</p>"
+        "<p>Check the price and stock in the Vergeo5 vendor app, or pause what you no longer sell, "
+        "so customers see accurate listings.</p>",
+    ),
 }

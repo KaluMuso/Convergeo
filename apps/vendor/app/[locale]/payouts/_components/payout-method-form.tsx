@@ -2,7 +2,7 @@
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages, apiErrorSentence } from "@vergeo/config";
 import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -19,6 +19,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [msisdn, setMsisdn] = useState("");
   const [rail, setRail] = useState<"mtn" | "airtel" | "zamtel">("mtn");
@@ -115,7 +116,12 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
       } else if (err instanceof ApiError && err.code === "reauth_failed") {
         setError(t("payouts.errors.otpFailed"));
       } else {
-        setError(t("payouts.errors.methodFailed"));
+        setError(
+          apiErrorSentence(
+            err,
+            apiErrorMessages((key) => tCommon(key as never)),
+          ) ?? t("payouts.errors.methodFailed"),
+        );
       }
     } finally {
       setSubmitting(false);
