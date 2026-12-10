@@ -99,7 +99,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "收据",
+    "title": "付款收据（非税务发票）",
     "download": "下载收据",
     "stubHelp": "很快就能下载。",
     "unavailable": "收据尚不可用"
