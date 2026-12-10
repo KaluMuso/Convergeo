@@ -2025,6 +2025,175 @@ export type Database = {
           },
         ]
       }
+      customer_clip_consents: {
+        Row: {
+          accepted_at: string | null
+          adult_confirmed_at: string | null
+          clips_suspended_until: string | null
+          created_at: string
+          guidelines_version: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          adult_confirmed_at?: string | null
+          clips_suspended_until?: string | null
+          created_at?: string
+          guidelines_version?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          adult_confirmed_at?: string | null
+          clips_suspended_until?: string | null
+          created_at?: string
+          guidelines_version?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_clip_consents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_clips: {
+        Row: {
+          caption: string | null
+          cloudinary_public_id: string | null
+          created_at: string
+          duration_s: number | null
+          id: string
+          owner_user_id: string
+          poster_url: string | null
+          published_at: string | null
+          rejection_reason: string | null
+          renditions: Json
+          status: string
+          taken_down_at: string | null
+          updated_at: string
+          view_count: number
+        }
+        Insert: {
+          caption?: string | null
+          cloudinary_public_id?: string | null
+          created_at?: string
+          duration_s?: number | null
+          id?: string
+          owner_user_id: string
+          poster_url?: string | null
+          published_at?: string | null
+          rejection_reason?: string | null
+          renditions?: Json
+          status?: string
+          taken_down_at?: string | null
+          updated_at?: string
+          view_count?: number
+        }
+        Update: {
+          caption?: string | null
+          cloudinary_public_id?: string | null
+          created_at?: string
+          duration_s?: number | null
+          id?: string
+          owner_user_id?: string
+          poster_url?: string | null
+          published_at?: string | null
+          rejection_reason?: string | null
+          renditions?: Json
+          status?: string
+          taken_down_at?: string | null
+          updated_at?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_clips_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_clip_reports: {
+        Row: {
+          clip_id: string
+          created_at: string
+          id: string
+          reason: string
+          reporter_id: string
+        }
+        Insert: {
+          clip_id: string
+          created_at?: string
+          id?: string
+          reason: string
+          reporter_id: string
+        }
+        Update: {
+          clip_id?: string
+          created_at?: string
+          id?: string
+          reason?: string
+          reporter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_clip_reports_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "customer_clips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_clip_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_clip_spend_monthly: {
+        Row: {
+          admin_reset_at: string | null
+          bytes_served: number
+          clips_transcoded: number
+          created_at: string
+          killed_at: string | null
+          month_key: string
+          total_usd_micros: number
+          updated_at: string
+        }
+        Insert: {
+          admin_reset_at?: string | null
+          bytes_served?: number
+          clips_transcoded?: number
+          created_at?: string
+          killed_at?: string | null
+          month_key: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Update: {
+          admin_reset_at?: string | null
+          bytes_served?: number
+          clips_transcoded?: number
+          created_at?: string
+          killed_at?: string | null
+          month_key?: string
+          total_usd_micros?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       commission_rates: {
         Row: {
           category_key: string
@@ -11381,6 +11550,20 @@ export type Database = {
         Returns: Json
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      customer_clip_bump_counter: {
+        Args: { p_clip_id: string; p_delta: number }
+        Returns: number
+      }
+      customer_clip_record_spend: {
+        Args: {
+          p_bytes: number
+          p_cap_usd_micros: number
+          p_clips: number
+          p_month_key: string
+          p_usd_micros: number
+        }
+        Returns: number
+      }
       deactivate_admin_account: {
         Args: {
           p_actor: string
@@ -11745,6 +11928,10 @@ export type Database = {
         Args: { p_month_key: string }
         Returns: boolean
       }
+      reset_customer_clip_kill_switch: {
+        Args: { p_month_key: string }
+        Returns: boolean
+      }
       respond_contact_request: {
         Args: { p_action: string; p_actor?: string; p_request_id: string }
         Returns: {
@@ -11899,6 +12086,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      transition_customer_clip: {
+        Args: {
+          p_actor: string
+          p_clip_id: string
+          p_reason?: string
+          p_to: string
+        }
+        Returns: string
       }
       transition_service_free_booking: {
         Args: { p_actor: string; p_booking_id: string; p_to: string }

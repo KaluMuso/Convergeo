@@ -29,6 +29,19 @@ SERVICE_ROLE_ONLY_RPCS: tuple[tuple[str, str], ...] = (
         "'2026-08', 0::bigint, 0, 0::bigint, 1000000::bigint",
     ),
     ("reset_clip_kill_switch", "'2026-08'"),
+    (
+        "customer_clip_bump_counter",
+        "NULL::uuid, 1",
+    ),
+    (
+        "customer_clip_record_spend",
+        "'2026-08', 0::bigint, 0, 0::bigint, 3000000::bigint",
+    ),
+    ("reset_customer_clip_kill_switch", "'2026-08'"),
+    (
+        "transition_customer_clip",
+        "NULL::uuid, 'screening', '11111111-1111-1111-1111-111111111111'::uuid, NULL",
+    ),
     ("vendor_licence_is_valid", "'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'general'"),
 )
 
@@ -70,6 +83,16 @@ def test_anon_cannot_invoke_service_role_rpcs(
     as_anon: RoleSession, routine_name: str, args: str
 ) -> None:
     result = as_anon.execute(f"SELECT public.{routine_name}({args})")
+    assert not result.ok
+    assert result.error is not None
+    assert "permission denied" in result.error.lower()
+
+
+@pytest.mark.parametrize("routine_name, args", SERVICE_ROLE_ONLY_RPCS)
+def test_authenticated_cannot_invoke_service_role_rpcs(
+    as_customer: RoleSession, routine_name: str, args: str
+) -> None:
+    result = as_customer.execute(f"SELECT public.{routine_name}({args})")
     assert not result.ok
     assert result.error is not None
     assert "permission denied" in result.error.lower()
