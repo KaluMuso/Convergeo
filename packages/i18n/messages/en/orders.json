@@ -98,7 +98,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt",
+    "title": "Payment receipt (not a tax invoice)",
     "download": "Download receipt",
     "stubHelp": "You can download it soon.",
     "unavailable": "Receipt not available yet",
