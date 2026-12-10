@@ -730,7 +730,7 @@ function IdentityCheckoutShell({
   // boundaries. Only the controls wait for auth; mounting StepContact earlier
   // would also run its authenticated completion effect earlier.
   const renderShell = (content: ReactNode) => (
-    <div className="space-y-6" aria-busy={busy || undefined}>
+    <div className="max-w-full space-y-6 overflow-x-clip" aria-busy={busy || undefined}>
       <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
 
       <Stepper
