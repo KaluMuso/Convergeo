@@ -82,9 +82,9 @@ export function FormField({
       </label>
       {control}
       {helpText ? (
-        <div id={helpId} className="font-body text-sm text-text-2">
+        <p id={helpId} className="font-body text-sm text-text-2">
           {helpText}
-        </div>
+        </p>
       ) : null}
       {errorMessage ? (
         <p id={errorId} role="alert" className="font-body text-sm text-danger">

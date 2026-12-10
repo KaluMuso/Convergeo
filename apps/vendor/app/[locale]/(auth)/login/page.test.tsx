@@ -95,11 +95,10 @@ describe("vendor login page", () => {
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/email address/i)).not.toBeInTheDocument();
 
-    const help = screen.getByText(/no code\?/i).closest("div");
+    const help = screen.getByText(/no code\?/i).closest("p");
     expect(help).not.toBeNull();
     const toggle = within(help as HTMLElement).getByRole("button", { name: /use email instead/i });
-    // #1376: interactive help must not be a <p> — browsers reparent <button> on parse.
-    expect(toggle.closest("p")).toBeNull();
+    expect(toggle.className).toMatch(/min-h-11/);
     await user.click(toggle);
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();

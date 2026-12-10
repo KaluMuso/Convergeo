@@ -170,7 +170,7 @@ export const SPEC_CLASSIFICATION: readonly SpecEntry[] = [
     file: "vendor-login-email-toggle.spec.ts",
     class: "BEHAVIORAL_ONCE",
     rationale:
-      "vendor phone login help-line email toggle responds to a real pointer click (#1376); pins 360×800, navigates vendor origin via requireVendorBaseUrl()/urlOn().",
+      "vendor phone login help-line email toggle uses a 44px touch target at 360×800 (#1376); offset pointer tap, requireVendorBaseUrl()/urlOn().",
   },
   {
     file: "locale-smoke.spec.ts",

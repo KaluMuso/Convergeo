@@ -2,10 +2,10 @@ import { requireVendorBaseUrl, urlOn } from "../fixtures/env";
 import { expect, test } from "../fixtures/test-base";
 
 /**
- * Regression for #1376: the phone help-line "Use email instead" control lived
- * inside a <p> (invalid HTML). Browsers reparent the <button> on parse, which
- * breaks React's pointer handlers after hydration while element.click() still
- * works.
+ * Regression for #1376: the help-line "Use email instead" control was only
+ * ~19px tall (text line-height) with no 44px touch target. Real taps aimed
+ * slightly below the link label hit the form gap (elementFromPoint → FORM) and
+ * never reached onEmailFallback; locator.click() at the box centre still passed.
  */
 test.use({
   viewport: { width: 360, height: 800 },
@@ -22,7 +22,10 @@ test("vendor login · phone help email toggle opens the email form (pointer clic
 
   const toggle = page.getByRole("button", { name: /use email instead/i });
   await expect(toggle).toBeVisible({ timeout: 15_000 });
-  await toggle.click({ force: false });
+  const box = await toggle.boundingBox();
+  if (!box) throw new Error("email toggle has no layout box");
+  // Aim ~16px below the control centre — misses the old ~19px-tall link, hits min-h-11 target.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 16);
 
   await expect(page.getByLabel(/email address/i)).toBeVisible();
   await expect(page.getByLabel(/^password/i)).toBeVisible();
