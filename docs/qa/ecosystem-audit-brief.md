@@ -1,5 +1,7 @@
 > King's brief, saved verbatim 10 Dec 2026. Operating rules and the Phase 1 scope from his 10 Dec message: no real money, no prod data changes, no security loosening; transactional tests on STAGING only, prod browse-only; one owner per file; Phase 1 (before go/no-go) = fix #1318/#1319 CI, four Cursor area audits (APIs, DB, Auth/RBAC, Tests), Sonnet browser journeys on staging, issue triage, n8n inventory (all stay inactive); Phase 1 report 16:00 Lusaka. Report times 10:00/13:00/16:00/19:00 with Cursor % used. Phase 2 after go/no-go: board "QA Audit" + daily summary in #convergeo-dev.
 
+> Scope clarifications: in Phase 1 the n8n audit checks configuration and execution history only (all workflows stay inactive; no live trigger tests until King approves). Phase 1 fixes are limited to the #1318/#1319 CI failures; fixing other confirmed defects (section 10 and execution step 7) starts in Phase 2 after go/no-go, except pilot blockers King approves.
+
 # CONVERGEO — FULL ECOSYSTEM FUNCTIONALITY, INTEGRATION & QUALITY ASSURANCE AUDIT
 
 While the existing tasks and processes are running, can we run a comprehensive, parallel functionality and integration audit using **both Cursor and Claude**, including their respective agents, sub-agents and browser capabilities?
