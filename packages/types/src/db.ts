@@ -2063,6 +2063,65 @@ export type Database = {
           },
         ]
       }
+      customer_clips: {
+        Row: {
+          caption: string | null
+          cloudinary_public_id: string | null
+          created_at: string
+          duration_s: number | null
+          id: string
+          owner_user_id: string
+          poster_url: string | null
+          published_at: string | null
+          rejection_reason: string | null
+          renditions: Json
+          status: string
+          taken_down_at: string | null
+          updated_at: string
+          view_count: number
+        }
+        Insert: {
+          caption?: string | null
+          cloudinary_public_id?: string | null
+          created_at?: string
+          duration_s?: number | null
+          id?: string
+          owner_user_id: string
+          poster_url?: string | null
+          published_at?: string | null
+          rejection_reason?: string | null
+          renditions?: Json
+          status?: string
+          taken_down_at?: string | null
+          updated_at?: string
+          view_count?: number
+        }
+        Update: {
+          caption?: string | null
+          cloudinary_public_id?: string | null
+          created_at?: string
+          duration_s?: number | null
+          id?: string
+          owner_user_id?: string
+          poster_url?: string | null
+          published_at?: string | null
+          rejection_reason?: string | null
+          renditions?: Json
+          status?: string
+          taken_down_at?: string | null
+          updated_at?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_clips_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_clip_reports: {
         Row: {
           clip_id: string
@@ -2134,65 +2193,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
-      }
-      customer_clips: {
-        Row: {
-          caption: string | null
-          cloudinary_public_id: string | null
-          created_at: string
-          duration_s: number | null
-          id: string
-          owner_user_id: string
-          poster_url: string | null
-          published_at: string | null
-          rejection_reason: string | null
-          renditions: Json
-          status: string
-          taken_down_at: string | null
-          updated_at: string
-          view_count: number
-        }
-        Insert: {
-          caption?: string | null
-          cloudinary_public_id?: string | null
-          created_at?: string
-          duration_s?: number | null
-          id?: string
-          owner_user_id: string
-          poster_url?: string | null
-          published_at?: string | null
-          rejection_reason?: string | null
-          renditions?: Json
-          status?: string
-          taken_down_at?: string | null
-          updated_at?: string
-          view_count?: number
-        }
-        Update: {
-          caption?: string | null
-          cloudinary_public_id?: string | null
-          created_at?: string
-          duration_s?: number | null
-          id?: string
-          owner_user_id?: string
-          poster_url?: string | null
-          published_at?: string | null
-          rejection_reason?: string | null
-          renditions?: Json
-          status?: string
-          taken_down_at?: string | null
-          updated_at?: string
-          view_count?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "customer_clips_owner_user_id_fkey"
-            columns: ["owner_user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       commission_rates: {
         Row: {
@@ -11535,20 +11535,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      customer_clip_bump_counter: {
-        Args: { p_clip_id: string; p_delta: number }
-        Returns: number
-      }
-      customer_clip_record_spend: {
-        Args: {
-          p_bytes: number
-          p_cap_usd_micros: number
-          p_clips: number
-          p_month_key: string
-          p_usd_micros: number
-        }
-        Returns: number
-      }
       create_service_payment_obligations: {
         Args: {
           p_customer_id: string
@@ -11564,6 +11550,20 @@ export type Database = {
         Returns: Json
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      customer_clip_bump_counter: {
+        Args: { p_clip_id: string; p_delta: number }
+        Returns: number
+      }
+      customer_clip_record_spend: {
+        Args: {
+          p_bytes: number
+          p_cap_usd_micros: number
+          p_clips: number
+          p_month_key: string
+          p_usd_micros: number
+        }
+        Returns: number
+      }
       deactivate_admin_account: {
         Args: {
           p_actor: string

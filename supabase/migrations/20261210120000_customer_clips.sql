@@ -167,6 +167,8 @@ comment on function public.customer_clip_bump_counter(uuid, integer) is
   'Only path that moves customer_clips.view_count. service_role only.';
 
 revoke all on function public.customer_clip_bump_counter(uuid, integer) from public;
+revoke execute on function public.customer_clip_bump_counter(uuid, integer)
+  from public, anon, authenticated;
 grant execute on function public.customer_clip_bump_counter(uuid, integer) to service_role;
 
 -- ---------------------------------------------------------------------------
@@ -301,16 +303,24 @@ begin
 
   if p_cap_usd_micros > 0 and new_total >= p_cap_usd_micros then
     update public.customer_clip_spend_monthly
-       set killed_at = coalesce(killed_at, timezone('utc', now()))
-     where month_key = p_month_key;
+       set killed_at = timezone('utc', now())
+     where month_key = p_month_key
+       and (
+         killed_at is null
+         or (admin_reset_at is not null and admin_reset_at >= killed_at)
+       );
   end if;
 
   return new_total;
 end;
 $$;
 
-revoke all on function public.customer_clip_record_spend(text, bigint, integer, bigint, bigint) from public;
-grant execute on function public.customer_clip_record_spend(text, bigint, integer, bigint, bigint) to service_role;
+revoke all on function public.customer_clip_record_spend(text, bigint, integer, bigint, bigint)
+  from public;
+revoke execute on function public.customer_clip_record_spend(text, bigint, integer, bigint, bigint)
+  from public, anon, authenticated;
+grant execute on function public.customer_clip_record_spend(text, bigint, integer, bigint, bigint)
+  to service_role;
 
 create or replace function public.reset_customer_clip_kill_switch(p_month_key text)
 returns boolean
@@ -331,6 +341,8 @@ end;
 $$;
 
 revoke all on function public.reset_customer_clip_kill_switch(text) from public;
+revoke execute on function public.reset_customer_clip_kill_switch(text)
+  from public, anon, authenticated;
 grant execute on function public.reset_customer_clip_kill_switch(text) to service_role;
 
 -- ---------------------------------------------------------------------------
@@ -377,31 +389,11 @@ create policy customer_clip_consents_admin_select
   to authenticated
   using (public.has_role('admin'));
 
-create policy customer_clip_reports_self_insert
-  on public.customer_clip_reports
-  for insert
-  to authenticated
-  with check (
-    reporter_id = (select auth.uid())
-    and exists (
-      select 1 from public.customer_clips c
-      where c.id = customer_clip_reports.clip_id
-        and c.status = 'published'
-    )
-  );
-
-create policy customer_clip_reports_self_select
+create policy customer_clip_reports_admin_select
   on public.customer_clip_reports
   for select
   to authenticated
-  using (reporter_id = (select auth.uid()));
-
-create policy customer_clip_reports_admin_all
-  on public.customer_clip_reports
-  for all
-  to authenticated
-  using (public.has_role('admin'))
-  with check (public.has_role('admin'));
+  using (public.has_role('admin'));
 
 create policy customer_clip_spend_monthly_admin_select
   on public.customer_clip_spend_monthly
@@ -410,11 +402,25 @@ create policy customer_clip_spend_monthly_admin_select
   using (public.has_role('admin'));
 
 -- ---------------------------------------------------------------------------
--- Grants — no client writes on clips/consents/spend; reports insert+select own
+-- Grants — no client writes on clips/consents/spend/reports; API uses service role
 -- ---------------------------------------------------------------------------
-grant select on public.customer_clips to anon, authenticated;
+revoke select on public.customer_clips from anon, authenticated;
+grant select (
+  id,
+  status,
+  cloudinary_public_id,
+  poster_url,
+  renditions,
+  duration_s,
+  caption,
+  view_count,
+  published_at,
+  rejection_reason,
+  taken_down_at,
+  created_at,
+  updated_at
+) on public.customer_clips to anon, authenticated;
 grant select on public.customer_clip_consents to authenticated;
-grant insert, select on public.customer_clip_reports to authenticated;
 grant select on public.customer_clip_spend_monthly to authenticated;
 
 grant select, insert, update, delete on public.customer_clips to service_role;

@@ -785,38 +785,13 @@ EXPECTATIONS: TableExpectations = {
         },
     },
     "customer_clip_reports": {
-        # Insert requires a published clip; the matrix probe is not a valid report row.
+        # Reports are service-role writes only; admin reads for moderation dashboards.
         Persona.ANON: deny_all(),
-        Persona.CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
-        Persona.OTHER_CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
-        Persona.VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
-        Persona.OTHER_VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
-        Persona.ADMIN: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "deny",
-            "delete": "deny",
-        },
+        Persona.CUSTOMER: deny_all(),
+        Persona.OTHER_CUSTOMER: deny_all(),
+        Persona.VENDOR: deny_all(),
+        Persona.OTHER_VENDOR: deny_all(),
+        Persona.ADMIN: select_only(),
     },
     "customer_clip_spend_monthly": {
         Persona.ANON: deny_all(),

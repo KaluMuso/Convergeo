@@ -88,6 +88,16 @@ def test_anon_cannot_invoke_service_role_rpcs(
     assert "permission denied" in result.error.lower()
 
 
+@pytest.mark.parametrize("routine_name, args", SERVICE_ROLE_ONLY_RPCS)
+def test_authenticated_cannot_invoke_service_role_rpcs(
+    as_customer: RoleSession, routine_name: str, args: str
+) -> None:
+    result = as_customer.execute(f"SELECT public.{routine_name}({args})")
+    assert not result.ok
+    assert result.error is not None
+    assert "permission denied" in result.error.lower()
+
+
 def test_anon_cannot_invoke_internal_trigger_guard(as_anon: RoleSession) -> None:
     result = as_anon.execute("SELECT public.enquiry_threads_guard()")
     assert not result.ok

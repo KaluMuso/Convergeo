@@ -186,48 +186,56 @@ def test_takedown_hides_customer_clip_immediately(db: PgConn, as_anon: RoleSessi
         _cleanup_clip(db, clip_id)
 
 
-def test_customer_clip_report_insert_only_for_signed_in_on_published_clip(
+def test_customer_clip_reports_are_not_client_readable_or_writable(
     db: PgConn,
     as_anon: RoleSession,
     as_customer: RoleSession,
-    as_other_customer: RoleSession,
 ) -> None:
+    for session in (as_anon, as_customer):
+        assert not session.execute("SELECT count(*) FROM public.customer_clip_reports").ok
     clip_id = _seed_clip(db, owner_id=CUSTOMER_A, status="published")
     try:
-        anon = as_anon.execute(
+        insert = as_customer.execute(
             f"INSERT INTO public.customer_clip_reports (clip_id, reporter_id, reason) "
             f"VALUES ('{clip_id}', '{CUSTOMER_B}', 'spam')"
         )
-        assert not anon.ok
-
-        draft_id = _seed_clip(db, owner_id=CUSTOMER_A, status="draft")
-        try:
-            on_draft = as_other_customer.execute(
-                f"INSERT INTO public.customer_clip_reports (clip_id, reporter_id, reason) "
-                f"VALUES ('{draft_id}', '{CUSTOMER_B}', 'spam')"
-            )
-            assert not on_draft.ok
-        finally:
-            _cleanup_clip(db, draft_id)
-
-        ok = as_other_customer.execute(
-            f"INSERT INTO public.customer_clip_reports (clip_id, reporter_id, reason) "
-            f"VALUES ('{clip_id}', '{CUSTOMER_B}', 'spam')"
-        )
-        assert ok.ok, ok.error
-
-        dup = as_other_customer.execute(
-            f"INSERT INTO public.customer_clip_reports (clip_id, reporter_id, reason) "
-            f"VALUES ('{clip_id}', '{CUSTOMER_B}', 'spam again')"
-        )
-        assert not dup.ok
+        assert not insert.ok
     finally:
         _cleanup_clip(db, clip_id)
 
 
-def test_anon_cannot_read_customer_clip_reports(db: PgConn, as_anon: RoleSession) -> None:
-    result = as_anon.execute("SELECT count(*) FROM public.customer_clip_reports")
-    assert not result.ok
+def test_owner_user_id_is_not_client_selectable(
+    db: PgConn, as_anon: RoleSession, as_customer: RoleSession
+) -> None:
+    clip_id = _seed_clip(db, owner_id=CUSTOMER_A, status="published")
+    try:
+        for session in (as_anon, as_customer):
+            result = session.execute(
+                f"SELECT owner_user_id FROM public.customer_clips WHERE id = '{clip_id}'"
+            )
+            assert not result.ok
+            assert "permission denied" in (result.error or "").lower()
+    finally:
+        _cleanup_clip(db, clip_id)
+
+
+def test_authenticated_cannot_update_status_or_owner_user_id(
+    db: PgConn, as_customer: RoleSession
+) -> None:
+    clip_id = _seed_clip(db, owner_id=CUSTOMER_A, status="draft")
+    try:
+        status = as_customer.execute(
+            f"UPDATE public.customer_clips SET status = 'published' WHERE id = '{clip_id}'"
+        )
+        assert not status.ok
+
+        owner = as_customer.execute(
+            f"UPDATE public.customer_clips SET owner_user_id = '{CUSTOMER_B}' "
+            f"WHERE id = '{clip_id}'"
+        )
+        assert not owner.ok
+    finally:
+        _cleanup_clip(db, clip_id)
 
 
 def test_clips_customer_flag_defaults_off(db: PgConn) -> None:
