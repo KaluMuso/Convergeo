@@ -61,5 +61,50 @@
     "article": {
       "comingSoon": "⚠ Coming soon: online payment is not available during the pilot. For now you pay cash when your order arrives."
     }
+  },
+  "verify": {
+    "meta": {
+      "title": "⚠ Verify a seller on Vergeo5",
+      "description": "⚠ Check a shop's verification badge, join date and KYC level before you pay — without exposing private documents or contact details."
+    },
+    "hero": {
+      "eyebrow": "⚠ Trust and safety",
+      "headline": "⚠ Verify a seller",
+      "subhead": "⚠ Enter the shop's Vergeo5 handle to see whether it is verified. Use this before you send money outside the app."
+    },
+    "form": {
+      "slugLabel": "⚠ Shop handle",
+      "slugPlaceholder": "⚠ e.g. lusaka-electronics",
+      "slugHint": "⚠ The short name from the shop link: vergeo5.com/v/handle",
+      "submit": "⚠ Look up shop"
+    },
+    "status": {
+      "verified": "⚠ Verified",
+      "unverified": "⚠ Unverified",
+      "verifiedDescription": "⚠ This shop passed Vergeo5 identity or business checks.",
+      "unverifiedDescription": "⚠ We have not completed verification for this shop yet, or it is self-listed only."
+    },
+    "fields": {
+      "joined": "⚠ Joined Vergeo5",
+      "kycLevel": "⚠ Verification level",
+      "shopName": "⚠ Shop name"
+    },
+    "kycLevel": {
+      "none": "⚠ No ID check on file",
+      "tier1": "⚠ Level 1 — ID verified",
+      "tier2": "⚠ Level 2 — Business verified",
+      "tier3": "⚠ Level 3 — Enhanced verification"
+    },
+    "empty": {
+      "title": "⚠ Look up a shop",
+      "body": "⚠ Enter a shop handle above to see its verification badge."
+    },
+    "errors": {
+      "notFound": "⚠ We could not find an active shop with that handle.",
+      "unavailable": "⚠ Verification lookup is temporarily unavailable. Please try again shortly.",
+      "invalidSlug": "⚠ Enter a valid shop handle (letters, numbers and hyphens only)."
+    },
+    "privacy": "⚠ We never show ID documents, phone numbers, TPIN or payout details on this page.",
+    "viewShop": "⚠ View shop on Vergeo5"
   }
 }

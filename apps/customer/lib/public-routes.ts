@@ -33,6 +33,7 @@ const PUBLIC_SEGMENTS = new Set([
   "sell",
   "offline",
   "clips",
+  "verify",
 ]);
 
 export function isPublicCustomerRoute(pathname: string, method = "GET"): boolean {

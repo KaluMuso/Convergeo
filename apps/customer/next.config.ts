@@ -130,6 +130,7 @@ const nextConfig: NextConfig = {
   // "Directory" was renamed to "Vendors" (owner, Nov 2026); keep old links working.
   async redirects() {
     return [
+      { source: "/verify", destination: "/en/verify", permanent: false },
       { source: "/:locale/directory", destination: "/:locale/vendors", permanent: true },
       { source: "/:locale/shops", destination: "/:locale/vendors", permanent: true },
     ];
