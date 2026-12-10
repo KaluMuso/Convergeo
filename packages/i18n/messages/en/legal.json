@@ -44,7 +44,7 @@
       },
       "tax": {
         "heading": "Tax posture",
-        "body": "Convergeo launches under Turnover Tax (5%, below the K5M threshold) with ZRA-ready sequential invoicing from day one. VAT is off at launch; invoices and receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
+        "body": "Convergeo launches under Turnover Tax (5%, below the K5M threshold) with ZRA-ready sequential receipt numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
       },
       "prohibited": {
         "heading": "Prohibited use",
@@ -98,7 +98,7 @@
       },
       "security": {
         "heading": "Security",
-        "body": "We use encryption in transit, row-level security on database tables, server-side secrets, and access controls. Sensitive documents (KYC, invoices) are stored in private buckets with strict access rules."
+        "body": "We use encryption in transit, row-level security on database tables, server-side secrets, and access controls. Sensitive documents (KYC, receipts) are stored in private buckets with strict access rules."
       },
       "dataRights": {
         "heading": "Your data rights",
@@ -194,7 +194,7 @@
       },
       "kyc": {
         "heading": "KYC & compliance",
-        "body": "Vendors must complete identity verification before payouts. We may request TPIN and business documents for tax invoicing. ZRA-ready invoices are generated for qualifying transactions."
+        "body": "Vendors must complete identity verification before payouts. We may request TPIN and business documents for tax records. ZRA-ready receipts are generated for qualifying transactions."
       },
       "termination": {
         "heading": "Suspension & termination",

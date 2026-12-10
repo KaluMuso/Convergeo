@@ -530,14 +530,54 @@ export const customerFixtures = [
   ["POST", "/telemetry/views", { accepted: true }],
   ["POST", "/analytics/collect", { accepted: true }],
 
-  // PDP + reviews for screenshot / a11y harness routes.
-  ["GET", /^\/products\/([^/]+)$/, ({ match }) => {
-    const slug = decodeURIComponent(match[1]);
-    if (slug === PRODUCT_HP.slug) {
-      return PRODUCT_HP;
-    }
-    return null;
-  }],
+  // PDP + reviews for screenshot / a11y harness; checkout stubs from 360 pass harness.
+  [
+    "GET",
+    /^\/products\/([^/]+)$/,
+    ({ match }) => {
+      const slug = decodeURIComponent(match[1]);
+      if (slug === PRODUCT_HP.slug) {
+        return PRODUCT_HP;
+      }
+      const item = Object.values(L).find((entry) => entry.product_slug === slug) ?? L.laptop;
+      const hub = vendor("kabulonga-tech-hub");
+      return {
+        id: `8b1c0000-0000-4000-8000-${String(item.id.slice(-3)).padStart(12, "0")}`,
+        name: item.title.split(",")[0],
+        slug: item.product_slug,
+        brand: "HP",
+        description: "Everyday laptop for school, office and small business use in Lusaka.",
+        spec: { Processor: "Intel Core i5", Memory: "8 GB RAM", Storage: "512 GB SSD" },
+        category_id: CATEGORIES[0].id,
+        images: [{ public_id: item.image_public_id, position: 0, listing_id: item.id }],
+        listings: [
+          {
+            id: item.id,
+            title: item.title,
+            price_ngwee: item.price_ngwee,
+            condition: item.condition ?? "new",
+            stock_mode: "tracked",
+            stock_qty: 8,
+            moq: 1,
+            wholesale: false,
+            in_stock: true,
+            vendor: {
+              id: hub.id,
+              slug: hub.slug,
+              display_name: hub.display_name,
+              preferred_badge: true,
+              rating_avg: hub.rating_avg,
+              rating_count: hub.rating_count,
+              location: { landmark: hub.landmark, lat: -15.3875, lng: 28.3228 },
+              verified: true,
+            },
+            images: [{ public_id: item.image_public_id, position: 0, listing_id: item.id }],
+          },
+        ],
+        listing_count: 1,
+      };
+    },
+  ],
   [
     "GET",
     /^\/products\/listings\/([^/]+)\/pickup-locations$/,
@@ -546,32 +586,161 @@ export const customerFixtures = [
       locations: [],
     }),
   ],
-  ["GET", /^\/products\/([^/]+)\/comparison$/, ({ match }) => {
-    const slug = decodeURIComponent(match[1]);
-    if (slug === PRODUCT_HP.slug) {
-      return PRODUCT_COMPARISON;
-    }
-    return null;
-  }],
+  [
+    "GET",
+    /^\/products\/([^/]+)\/comparison$/,
+    ({ match }) => {
+      const slug = decodeURIComponent(match[1]);
+      if (slug === PRODUCT_HP.slug) {
+        return PRODUCT_COMPARISON;
+      }
+      const item = Object.values(L).find((entry) => entry.product_slug === match[1]) ?? L.laptop;
+      return {
+        product: { slug: item.product_slug, name: item.title },
+        listings: [],
+        listing_count: 1,
+      };
+    },
+  ],
+  [
+    "GET",
+    /^\/products\/([^/]+)\/related-rails$/,
+    ({ match }) => ({
+      product_slug: match[1],
+      listing_id: L.laptop.id,
+      vendor_name: vendor("kabulonga-tech-hub").display_name,
+      same_vendor: [],
+      same_category: [],
+      source: "related-rails",
+    }),
+  ],
+  [
+    "GET",
+    /^\/products\/([^/]+)\/recommendations$/,
+    () => ({ items: NEWEST.slice(0, 4), scope: "store" }),
+  ],
   [
     "GET",
     "/reviews",
     () => ({
       items: [],
       aggregate: { rating_avg: 4.5, rating_count: 23 },
+      rating_avg: 4.5,
+      rating_count: 23,
     }),
   ],
-  ["GET", "/search/suggest", ({ url }) => {
-    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
-  const suggestions = [L.laptop, L.laptop2]
-      .filter((row) => row.title.toLowerCase().includes(q) || q.length < 2)
-      .slice(0, 8)
-      .map((row) => ({
-        title: row.title,
-        entity_kind: "product",
-        entity_id: row.id,
-        slug: row.product_slug,
+  [
+    "GET",
+    "/search/suggest",
+    ({ url }) => {
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const suggestions = [L.laptop, L.laptop2]
+        .filter((row) => row.title.toLowerCase().includes(q) || q.length < 2)
+        .slice(0, 8)
+        .map((row) => ({
+          title: row.title,
+          entity_kind: "product",
+          entity_id: row.id,
+          slug: row.product_slug,
+        }));
+      return { query: q, suggestions };
+    },
+  ],
+  [
+    "GET",
+    "/public/config/areas",
+    {
+      areas: [
+        { slug: "kabulonga", name: "Kabulonga", zone: "A" },
+        { slug: "woodlands", name: "Woodlands", zone: "B" },
+        { slug: "kamwala", name: "Kamwala", zone: "C" },
+      ],
+    },
+  ],
+  [
+    "POST",
+    "/checkout/steps/contact",
+    () => ({ verified: true, skipped: false }),
+  ],
+  [
+    "POST",
+    "/checkout/session",
+    ({ signedIn }) => {
+      if (!signedIn) {
+        return { error: { code: "auth.required", message: "Sign in required" } };
+      }
+      const groups = CART.vendor_groups.map((group) => ({
+        vendor_id: group.vendor_id,
+        vendor_name: group.vendor_name,
+        items: group.items.map(
+          ({
+            id,
+            listing_id,
+            vendor_id,
+            qty,
+            unit_price_ngwee,
+            line_total_ngwee,
+            title_override,
+            sale_unit,
+            fulfilment_mode,
+            lead_time_days,
+            listing_variant_id,
+            variant_options,
+          }) => ({
+            id,
+            listing_id,
+            vendor_id,
+            qty,
+            unit_price_ngwee,
+            line_total_ngwee,
+            title_override,
+            sale_unit,
+            fulfilment_mode,
+            lead_time_days,
+            listing_variant_id,
+            variant_options,
+          }),
+        ),
+        subtotal_ngwee: group.subtotal_ngwee,
+        delivery_eligible: group.delivery_eligible,
+        delivery_offered: true,
+        pickup_offered: true,
+        pickup_location: group.delivery_eligible
+          ? null
+          : {
+              landmark: "Kamwala Market, Stand 42",
+              lat: -15.416,
+              lng: 28.287,
+              hours: { mon: { open: "08:00", close: "18:00" } },
+            },
       }));
-    return { query: q, suggestions };
-  }],
+      return {
+        session_id: "ch470000-0000-4000-8000-0000000000ff",
+        expires_at: new Date(Date.now() + 900_000).toISOString(),
+        reservation_ttl_min: 15,
+        contact_skipped: true,
+        subtotal_ngwee: CART.subtotal_ngwee,
+        vendor_groups: groups,
+        cod_allowed: false,
+        platform_fee_ngwee: 0,
+        total_ngwee: CART.subtotal_ngwee,
+      };
+    },
+  ],
+  [
+    "GET",
+    "/checkout/steps/payment-options",
+    ({ url }) => {
+      const total = CART.subtotal_ngwee;
+      return {
+        session_id: url.searchParams.get("session_id") ?? "ch470000-0000-4000-8000-0000000000ff",
+        subtotal_ngwee: total,
+        delivery_fee_ngwee: 0,
+        total_ngwee: total,
+        cod_cap_ngwee: 50_000,
+        cod_eligible: false,
+        available_methods: ["momo", "card"],
+      };
+    },
+  ],
 ];

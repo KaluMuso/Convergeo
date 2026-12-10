@@ -18,6 +18,7 @@ import {
 import { useCartStore } from "../../_components/cart/cart-store";
 import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
+import { CheckoutEmptyCart } from "./checkout-empty-cart";
 import {
   ContactStepIntro,
   ContactStepSkeleton,
@@ -281,6 +282,8 @@ export type CheckoutShellLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   /** `{cap}` — shown at checkout start when no payment method can take this total. */
@@ -310,6 +313,8 @@ type ResolvedCheckoutLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   overCodCap: ((cap: string) => string) | null;
@@ -476,6 +481,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
     loading: messages.loading,
     error: messages.error,
     emptyCart: messages.emptyCart,
+    continueShopping: messages.continueShopping,
+    returnsCta: messages.returnsCta,
     retry: messages.retry,
     backToCart: messages.backToCart,
     overCodCap: messages.overCodCapTemplate
@@ -591,7 +598,7 @@ function IdentityCheckoutShell({
           // An empty cart is not an error: send the shopper to the cart, which
           // owns the empty state and the way back into the catalogue.
           started.current = false;
-          router.replace(cartPath);
+          router.replace(`${cartPath}?notice=checkout_empty`);
           return;
         }
         setCheckoutSession(response);
@@ -603,7 +610,7 @@ function IdentityCheckoutShell({
         started.current = false;
         if (error instanceof ApiError) {
           if (error.code === "checkout.cart_empty") {
-            router.replace(cartPath);
+            router.replace(`${cartPath}?notice=checkout_empty`);
             return;
           }
           if (
@@ -723,7 +730,7 @@ function IdentityCheckoutShell({
   // boundaries. Only the controls wait for auth; mounting StepContact earlier
   // would also run its authenticated completion effect earlier.
   const renderShell = (content: ReactNode) => (
-    <div className="space-y-6" aria-busy={busy || undefined}>
+    <div className="max-w-full space-y-6 overflow-x-clip" aria-busy={busy || undefined}>
       <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
 
       <Stepper
@@ -749,12 +756,12 @@ function IdentityCheckoutShell({
     // Render the empty state in place (no client redirect): navigating away mid-load
     // broke Lighthouse and axe on /checkout, and a stable page is clearer for shoppers.
     return (
-      <div role="status" className="space-y-3" data-testid="checkout-empty-cart">
-        <p className="font-body text-sm text-text">{labels.emptyCart}</p>
-        <Link href={cartPath} className="font-body text-sm underline">
-          {labels.backToCart}
-        </Link>
-      </div>
+      <CheckoutEmptyCart
+        locale={locale}
+        emptyCart={labels.emptyCart}
+        continueShopping={labels.continueShopping}
+        returnsCta={labels.returnsCta}
+      />
     );
   }
 

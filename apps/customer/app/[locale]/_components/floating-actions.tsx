@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { shouldRenderShopBottomNav } from "../(shop)/_components/bottom-nav-client";
+
 export type FloatingActionsLabels = {
   ask: string;
   askTitle: string;
@@ -194,80 +196,84 @@ export function FloatingActions({
   };
 
   const onAskPage = pathname.startsWith(`/${locale}/ask`);
+  // Same rule as the mobile tab bar: no FAB stack on cart/checkout so payment CTAs stay clear.
+  const showFabStack = shouldRenderShopBottomNav(pathname, locale);
 
   return (
     <>
       {inlineFooter && !home && !auth ? footer : null}
 
-      <div
-        className={[
-          "v-fab-stack",
-          raised ? "v-fab-stack--raised" : "",
-          account ? "v-fab-stack--account" : "",
-          lifted ? "v-fab-stack--lifted" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        data-testid="floating-actions"
-      >
-        {home ? (
-          <button
-            type="button"
-            className="v-fab v-fab--small"
-            aria-expanded={footerOpen}
-            aria-controls={footerSheetId}
-            aria-label={footerOpen ? labels.hideFooter : labels.showFooter}
-            title={footerOpen ? labels.hideFooter : labels.showFooter}
-            data-testid="fab-footer-toggle"
-            onClick={() => setFooterOpen((open) => !open)}
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
+      {showFabStack ? (
+        <div
+          className={[
+            "v-fab-stack",
+            raised ? "v-fab-stack--raised" : "",
+            account ? "v-fab-stack--account" : "",
+            lifted ? "v-fab-stack--lifted" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          data-testid="floating-actions"
+        >
+          {home ? (
+            <button
+              type="button"
+              className="v-fab v-fab--small"
+              aria-expanded={footerOpen}
+              aria-controls={footerSheetId}
+              aria-label={footerOpen ? labels.hideFooter : labels.showFooter}
+              title={footerOpen ? labels.hideFooter : labels.showFooter}
+              data-testid="fab-footer-toggle"
+              onClick={() => setFooterOpen((open) => !open)}
             >
-              {footerOpen ? <path d="M6 9l6 6 6-6" /> : <path d="M4 7h16M4 12h16M4 17h10" />}
-            </svg>
-          </button>
-        ) : null}
-        {onAskPage ? null : (
-          <button
-            ref={askTriggerRef}
-            type="button"
-            className="v-fab"
-            aria-haspopup="dialog"
-            aria-expanded={askOpen}
-            aria-label={labels.ask}
-            title={labels.ask}
-            data-testid="fab-ask"
-            onClick={() => (askOpen ? closeAsk() : setAskOpen(true))}
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                {footerOpen ? <path d="M6 9l6 6 6-6" /> : <path d="M4 7h16M4 12h16M4 17h10" />}
+              </svg>
+            </button>
+          ) : null}
+          {onAskPage ? null : (
+            <button
+              ref={askTriggerRef}
+              type="button"
+              className="v-fab"
+              aria-haspopup="dialog"
+              aria-expanded={askOpen}
+              aria-label={labels.ask}
+              title={labels.ask}
+              data-testid="fab-ask"
+              onClick={() => (askOpen ? closeAsk() : setAskOpen(true))}
             >
-              <path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8.5L4 18.5Z" />
-              <path
-                d="M12 7.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-          </button>
-        )}
-      </div>
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8.5L4 18.5Z" />
+                <path
+                  d="M12 7.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {askOpen ? (
         <div

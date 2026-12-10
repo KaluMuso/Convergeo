@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Required "Review verdict" PR check.
+
+Rules (see docs/ops/review-verdict-check.md):
+  * FAIL while the PR carries the label ``changes-requested`` (it wins over everything).
+  * PASS only while the PR carries ``review-approved`` and is not a draft.
+  * Otherwise FAIL ("no verdict yet").
+  * A push (``synchronize``) drops ``review-approved`` so every new head needs a fresh
+    verdict. A label applied AFTER this run started is kept, so a reviewer who approves
+    the new head right after pushing is not raced.
+
+Only the standard library and the ``gh`` CLI are used. The script always runs from the
+base branch (the workflow uses ``pull_request_target`` and never checks out PR code).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+APPROVED = "review-approved"
+CHANGES = "changes-requested"
+
+
+def evaluate(labels: set[str], draft: bool = False) -> tuple[bool, str]:
+    """Return (passes, message) for the labels currently on a PR."""
+    if CHANGES in labels:
+        return False, f"Changes requested: remove '{CHANGES}' after the fixes are re-reviewed."
+    if draft:
+        return False, "Draft PR: mark it ready for review before it can get a verdict."
+    if APPROVED in labels:
+        return True, f"Review verdict: approved ('{APPROVED}' on this head)."
+    return False, f"No verdict yet: needs an independent review with '{APPROVED}'."
+
+
+def approval_is_stale(labeled_at: str | None, run_started_at: str) -> bool:
+    """True when the approval was applied before this run started (so it covers an old head).
+
+    Both values are GitHub ISO-8601 UTC timestamps (YYYY-MM-DDTHH:MM:SSZ), which sort
+    lexicographically. An approval with no recorded label event is treated as stale.
+    """
+    if not labeled_at:
+        return True
+    return labeled_at < run_started_at
+
+
+def _gh(*args: str) -> str:
+    return subprocess.run(
+        ["gh", *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _labels(repo: str, number: str) -> set[str]:
+    out = _gh("api", "--paginate", f"repos/{repo}/issues/{number}/labels", "--jq", ".[].name")
+    return {line for line in out.splitlines() if line}
+
+
+def _approval_labeled_at(repo: str, number: str) -> str | None:
+    out = _gh(
+        "api",
+        "--paginate",
+        f"repos/{repo}/issues/{number}/events",
+        "--jq",
+        f'.[]|select(.event=="labeled" and .label.name=="{APPROVED}")|.created_at',
+    )
+    times = [line for line in out.splitlines() if line]
+    return max(times) if times else None
+
+
+def main() -> int:
+    repo = os.environ["REPO"]
+    number = os.environ["PR_NUMBER"]
+    action = os.environ.get("EVENT_ACTION", "")
+    draft = os.environ.get("PR_DRAFT", "false").lower() == "true"
+
+    labels = _labels(repo, number)
+
+    if action == "synchronize" and APPROVED in labels:
+        run_started = json.loads(
+            _gh("api", f"repos/{repo}/actions/runs/{os.environ['RUN_ID']}")
+        )["run_started_at"]
+        if approval_is_stale(_approval_labeled_at(repo, number), run_started):
+            try:
+                _gh("api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{APPROVED}")
+                labels.discard(APPROVED)
+                print(f"New push: dropped '{APPROVED}'; the new head needs a fresh verdict.")
+            except subprocess.CalledProcessError as exc:  # read-only token (e.g. Dependabot)
+                labels.discard(APPROVED)
+                print(f"::warning::could not remove '{APPROVED}' ({exc.stderr.strip()}); "
+                      "treating the approval as stale for this run.")
+
+    ok, message = evaluate(labels, draft)
+    print(message)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(f"### Review verdict\n\n{message}\n")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
