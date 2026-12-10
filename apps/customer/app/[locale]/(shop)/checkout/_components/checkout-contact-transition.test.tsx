@@ -252,7 +252,9 @@ it("does not present an empty vendor response as usable fulfilment", async () =>
   );
   await start();
   // An empty cart is not an error: send the buyer back to the cart with an empty state.
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/cart"));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith("/en/cart?notice=checkout_empty"),
+  );
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });
 

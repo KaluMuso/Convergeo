@@ -10,6 +10,7 @@
     "emptyTrustDelivery": "下单前就能看到卢萨卡运费。",
     "emptyTrustPickup": "不在卢萨卡？可到卖家处自取。",
     "browseCta": "继续购物",
+    "emptyReturnsCta": "退货或报告问题",
     "itemCount": "{count, plural, one {# 件商品} other {# 件商品}}",
     "subtotal": "小计",
     "total": "总计",

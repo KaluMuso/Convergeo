@@ -48,7 +48,8 @@
     "vendorOrder": "Ukufuma ku {vendor}",
     "viewOrder": "Loleni order",
     "paymentPending": "Payment iletekele",
-    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa."
+    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa.",
+    "returnsGuide": "Pingulani order, no kukanda Request a return nangu Report a problem pa fyo mwashita. Indalama yenu mu escrow ikalafwa ukulindwa ilyo tulemwafwa."
   },
   "status": {
     "cancelled": "Yafutwa",
@@ -100,7 +101,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt na invoice",
+    "title": "⚠ Payment receipt (not a tax invoice)",
     "download": "Downloadeni receipt",
     "stubHelp": "PDF download ikaboneka posacedwa.",
     "unavailable": "Receipt teyaisa nomba",

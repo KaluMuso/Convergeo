@@ -15,7 +15,8 @@
     "paymentCod": "Payer à l'arrivée",
     "paymentPrepaid": "Payé",
     "paymentPending": "Pas encore payé",
-    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée."
+    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée.",
+    "returnsGuide": "Ouvrez une commande, puis appuyez sur Demander un retour ou Signaler un problème. Votre paiement en séquestre reste protégé pendant que nous vous aidons."
   },
   "detail": {
     "title": "Détails de la commande",
@@ -98,7 +99,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Reçu",
+    "title": "Reçu de paiement (pas une facture fiscale)",
     "download": "Télécharger le reçu",
     "stubHelp": "Bientôt téléchargeable.",
     "unavailable": "Reçu pas encore disponible",
