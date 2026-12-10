@@ -172,6 +172,8 @@ POST_REPAIR_ORDER = [
     "20261210000000",
     # Vendor orders+payouts CSV export rate-limit scope (additive, documented down).
     "20261210110000",
+    # WhatsApp inbound support inbox tables + rate scope (additive, documented down).
+    "20261210130000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

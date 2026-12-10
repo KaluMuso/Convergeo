@@ -148,13 +148,13 @@ async def reply_whatsapp_conversation(
     _require_inbox_flag(service_client)
     _rate_limit_reply(request, current_user.id, service_client)
 
-    outbound_id = f"out-{body.message_id}"
+    idempotency_key = f"out-{body.message_id}"
     stored = await inbox.send_admin_reply(
         service_client.client,
         peer_phone=body.peer_phone,
         body_text=body.body,
         admin_actor_id=current_user.id,
-        outbound_wa_message_id=outbound_id,
+        idempotency_key=idempotency_key,
     )
     row_id = stored.get("id")
     return ReplyResponse(

@@ -9,10 +9,9 @@ import { PayoutsView } from "./payouts-view";
 
 import type { PayoutBalances } from "../_lib/payouts-client";
 
-const { getBalances, getHistory, downloadOrdersPayoutsCsv } = vi.hoisted(() => ({
+const { getBalances, getHistory } = vi.hoisted(() => ({
   getBalances: vi.fn(),
   getHistory: vi.fn(),
-  downloadOrdersPayoutsCsv: vi.fn(),
 }));
 
 vi.mock("@vergeo/auth/use-session", () => ({
@@ -22,7 +21,7 @@ vi.mock("@vergeo/auth/use-session", () => ({
   }),
 }));
 vi.mock("../_lib/payouts-client", () => ({
-  createPayoutsClient: () => ({ getBalances, getHistory, downloadOrdersPayoutsCsv }),
+  createPayoutsClient: () => ({ getBalances, getHistory }),
 }));
 
 const copy = vendorMessages.payouts;
@@ -149,19 +148,6 @@ it("shows earned, held and paid amounts plus history while payouts are off (K17.
   expect(screen.getByText(copy.balances.released).parentElement).toHaveTextContent("K17.26");
   expect(screen.getByText(copy.balances.paidOut).parentElement).toHaveTextContent("K2.00");
   expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
-});
-
-it("shows the orders and payouts CSV export with a date range", async () => {
-  getBalances.mockResolvedValue(balances({}));
-  getHistory.mockResolvedValue({ items: [] });
-
-  renderView();
-
-  const section = await screen.findByTestId("payouts-orders-export");
-  expect(section).toHaveTextContent(copy.exportOrdersPayouts.heading);
-  expect(
-    screen.getByRole("button", { name: copy.exportOrdersPayouts.downloadCsv }),
-  ).toBeInTheDocument();
 });
 
 it("keeps total earned steady while a payout is in flight (reserved counts toward earned)", async () => {

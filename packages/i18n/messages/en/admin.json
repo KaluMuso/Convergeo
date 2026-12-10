@@ -1504,7 +1504,7 @@
       "loading": "Loading conversations…",
       "empty": {
         "title": "No WhatsApp threads",
-        "body": "When customers message Vergeo5 on WhatsApp, threads appear here."
+        "body": "When customers message Convergeo on WhatsApp, threads appear here."
       },
       "unread": "{count, plural, one {# unread} other {# unread}}",
       "selectConversation": "Select a conversation",

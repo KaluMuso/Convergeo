@@ -16,6 +16,7 @@ from app.main import create_app
 from app.services import whatsapp_inbound_inbox as inbox
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
+from tests.rls.conftest import PgConn
 
 APP_SECRET = "test-app-secret"
 PHONE_WA = "260971234567"
@@ -187,6 +188,12 @@ class InMemoryStore:
         return ordered[:limit]
 
     def insert_message(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        idem = payload.get("idempotency_key")
+        if idem:
+            for existing in self.messages.values():
+                if existing.get("idempotency_key") == idem:
+                    msg = "duplicate key value violates unique constraint"
+                    raise RuntimeError(msg)
         wa_id = payload["wa_message_id"]
         if wa_id in self.messages:
             msg = "duplicate key value violates unique constraint"
@@ -443,6 +450,46 @@ def test_outside_window_reply_rejected(store: InMemoryStore, api_client: TestCli
     assert response.json()["error"]["code"] == "whatsapp_session_closed"
 
 
+def test_reply_same_message_id_twice_sends_once(store: InMemoryStore, api_client: TestClient) -> None:
+    store.feature_flags[0]["enabled"] = True
+    store.insert_message(
+        {
+            "wa_message_id": "wamid.fresh",
+            "peer_phone": PHONE_WA,
+            "direction": "inbound",
+            "body_text": "Hi",
+        }
+    )
+    message_id = str(uuid.uuid4())
+    body = {
+        "message_id": message_id,
+        "peer_phone": PHONE_WA,
+        "body": "We are on it",
+    }
+    with patch(
+        "app.services.whatsapp_inbound_inbox._send_whatsapp_text_sync",
+        return_value="wamid.out-1",
+    ) as send_mock:
+        first = api_client.post(
+            "/admin/support/whatsapp/reply",
+            headers={"Authorization": "Bearer test"},
+            json=body,
+        )
+        second = api_client.post(
+            "/admin/support/whatsapp/reply",
+            headers={"Authorization": "Bearer test"},
+            json=body,
+        )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["deduped"] is True
+    assert send_mock.call_count == 1
+    outbound = [m for m in store.messages.values() if m["direction"] == "outbound"]
+    assert len(outbound) == 1
+    assert outbound[0]["idempotency_key"] == f"out-{message_id}"
+    assert outbound[0]["wa_message_id"] == "wamid.out-1"
+
+
 def test_reply_within_window_sends(store: InMemoryStore, api_client: TestClient) -> None:
     store.feature_flags[0]["enabled"] = True
     store.insert_message(
@@ -470,3 +517,16 @@ def test_reply_within_window_sends(store: InMemoryStore, api_client: TestClient)
     outbound = [m for m in store.messages.values() if m["direction"] == "outbound"]
     assert len(outbound) == 1
     assert outbound[0]["body_text"] == "We are on it"
+
+
+def test_whatsapp_inbound_admin_reply_rate_scope_accepted(db: PgConn) -> None:
+    key = f"wa-inbox-scope-{uuid.uuid4()}"
+    try:
+        result = db.run(
+            "SELECT allowed FROM public.bump_rate_counter("
+            f"'whatsapp_inbound_admin_reply', '{key}', interval '1 minute', 5);"
+        )
+        assert result.ok, result.error
+        assert result.rows[-1] == "t"
+    finally:
+        db.run(f"DELETE FROM public.rate_counters WHERE key = '{key}';")

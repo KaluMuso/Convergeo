@@ -31,6 +31,7 @@ CONFIG_INBOX_URL = "whatsapp_inbound_admin_inbox_url"
 ALERT_TEMPLATE = "whatsapp_inbound_alert"
 ALERT_EVENT = "whatsapp_inbound_alert"
 CUSTOMER_SERVICE_WINDOW = timedelta(hours=24)
+OUTBOUND_PENDING_TTL = timedelta(minutes=15)
 
 WHATSAPP_PHONE_NUMBER_ID_ENV = "WHATSAPP_PHONE_NUMBER_ID"
 WHATSAPP_TOKEN_ENV = "WHATSAPP_TOKEN"
@@ -215,8 +216,8 @@ def list_messages(client: _Client, *, peer_phone: str, limit: int = 100) -> list
     response = (
         client.table(TABLE)
         .select(
-            "id, wa_message_id, peer_phone, direction, body_text, "
-            "read_at, admin_actor_id, created_at"
+            "id, wa_message_id, idempotency_key, peer_phone, direction, body_text, "
+            "read_at, admin_actor_id, send_status, created_at"
         )
         .eq("peer_phone", peer)
         .order("created_at", desc=True)
@@ -226,9 +227,17 @@ def list_messages(client: _Client, *, peer_phone: str, limit: int = 100) -> list
     rows = _extract_data(response)
     if not isinstance(rows, list):
         return []
-    ordered = [dict(row) for row in rows]
-    ordered.reverse()
-    return ordered
+    visible: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        direction = str(row.get("direction") or "")
+        send_status = row.get("send_status")
+        if direction == "outbound" and send_status != "sent":
+            continue
+        visible.append(dict(row))
+    visible.reverse()
+    return visible
 
 
 def mark_conversation_read(client: _Client, *, peer_phone: str) -> int:
@@ -315,11 +324,15 @@ def _send_whatsapp_text_sync(*, to_phone: str, body: str) -> str:
         messages = body_json.get("messages") if isinstance(body_json, dict) else None
         if isinstance(messages, list) and messages and isinstance(messages[0], dict):
             mid = messages[0].get("id")
-            if isinstance(mid, str):
+            if isinstance(mid, str) and mid.strip():
                 return mid
-        return "sent"
+        return ""
 
-    error_code, error_subcode, error_message = _extract_error_fields(response.json())
+    try:
+        payload = response.json()
+    except Exception:
+        payload = None
+    error_code, error_subcode, error_message = _extract_error_fields(payload)
     failure_kind = classify_whatsapp_error(
         http_status=response.status_code,
         error_code=error_code,
@@ -339,19 +352,59 @@ def _is_unique_violation(exc: BaseException) -> bool:
     return "duplicate" in message or "unique" in message or "23505" in message
 
 
-def _fetch_outbound_by_wa_id(client: _Client, wa_message_id: str) -> dict[str, Any] | None:
+def _parse_db_timestamp(raw: object) -> datetime | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _fetch_outbound_by_idempotency_key(
+    client: _Client,
+    idempotency_key: str,
+) -> dict[str, Any] | None:
     response = (
         client.table(TABLE)
         .select(
-            "id, wa_message_id, peer_phone, direction, body_text, send_status, "
-            "admin_actor_id, created_at"
+            "id, wa_message_id, idempotency_key, peer_phone, direction, body_text, "
+            "send_status, admin_actor_id, created_at"
         )
-        .eq("wa_message_id", wa_message_id)
+        .eq("idempotency_key", idempotency_key)
         .maybe_single()
         .execute()
     )
     row = _extract_data(response)
     return dict(row) if isinstance(row, dict) else None
+
+
+def _pending_is_stale(row: dict[str, Any]) -> bool:
+    if str(row.get("send_status") or "") != "pending":
+        return False
+    created = _parse_db_timestamp(row.get("created_at"))
+    if created is None:
+        return True
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return datetime.now(UTC) - created > OUTBOUND_PENDING_TTL
+
+
+def _expire_stale_pending_replies(client: _Client, idempotency_key: str) -> None:
+    existing = _fetch_outbound_by_idempotency_key(client, idempotency_key)
+    if existing and _pending_is_stale(existing):
+        client.table(TABLE).update({"send_status": "failed"}).eq(
+            "idempotency_key", idempotency_key
+        ).execute()
+
+
+def _mark_outbound_failed(client: _Client, *, row_id: str | None, idempotency_key: str) -> None:
+    if row_id:
+        client.table(TABLE).update({"send_status": "failed"}).eq("id", row_id).execute()
+        return
+    client.table(TABLE).update({"send_status": "failed"}).eq(
+        "idempotency_key", idempotency_key
+    ).execute()
 
 
 async def send_admin_reply(
@@ -360,7 +413,7 @@ async def send_admin_reply(
     peer_phone: str,
     body_text: str,
     admin_actor_id: str,
-    outbound_wa_message_id: str,
+    idempotency_key: str,
 ) -> dict[str, Any]:
     peer = normalize_peer_phone(peer_phone)
     trimmed = body_text.strip()
@@ -372,9 +425,12 @@ async def send_admin_reply(
         )
 
     assert_within_customer_service_window(client, peer)
+    _expire_stale_pending_replies(client, idempotency_key)
 
+    pending_wa_message_id = f"pending:{idempotency_key}"
     pending_row = {
-        "wa_message_id": outbound_wa_message_id,
+        "wa_message_id": pending_wa_message_id,
+        "idempotency_key": idempotency_key,
         "peer_phone": peer,
         "direction": "outbound",
         "body_text": trimmed[:4096],
@@ -382,21 +438,22 @@ async def send_admin_reply(
         "send_status": "pending",
     }
 
-    existing = _fetch_outbound_by_wa_id(client, outbound_wa_message_id)
+    existing = _fetch_outbound_by_idempotency_key(client, idempotency_key)
     if existing:
         status = str(existing.get("send_status") or "")
         if status == "sent":
-            existing["cloud_api_message_id"] = existing.get("wa_message_id", outbound_wa_message_id)
+            cloud_id = str(existing.get("wa_message_id") or idempotency_key)
+            existing["cloud_api_message_id"] = cloud_id
             existing["deduped"] = True
             return existing
-        if status == "pending":
+        if status == "pending" and not _pending_is_stale(existing):
             raise AppError(
                 code="whatsapp_reply_in_flight",
                 message="A reply with this idempotency key is already being sent",
                 http_status=409,
             )
-        if status == "failed":
-            client.table(TABLE).delete().eq("wa_message_id", outbound_wa_message_id).execute()
+        if status == "failed" or _pending_is_stale(existing):
+            client.table(TABLE).delete().eq("idempotency_key", idempotency_key).execute()
 
     row_id: str | None = None
     try:
@@ -407,9 +464,10 @@ async def send_admin_reply(
     except Exception as exc:
         if not _is_unique_violation(exc):
             raise
-        existing = _fetch_outbound_by_wa_id(client, outbound_wa_message_id)
+        existing = _fetch_outbound_by_idempotency_key(client, idempotency_key)
         if existing and str(existing.get("send_status") or "") == "sent":
-            existing["cloud_api_message_id"] = existing.get("wa_message_id", outbound_wa_message_id)
+            cloud_id = str(existing.get("wa_message_id") or idempotency_key)
+            existing["cloud_api_message_id"] = cloud_id
             existing["deduped"] = True
             return existing
         raise AppError(
@@ -418,25 +476,49 @@ async def send_admin_reply(
             http_status=409,
         ) from exc
 
+    cloud_api_message_id = idempotency_key
     try:
         wa_id = await asyncio.to_thread(_send_whatsapp_text_sync, to_phone=peer, body=trimmed)
+        if wa_id:
+            cloud_api_message_id = wa_id
     except AppError:
-        client.table(TABLE).delete().eq("wa_message_id", outbound_wa_message_id).execute()
+        _mark_outbound_failed(client, row_id=row_id, idempotency_key=idempotency_key)
         raise
+    except Exception as exc:
+        logger.warning(
+            "WhatsApp outbound send failed unexpectedly",
+            exc_info=True,
+            extra={"idempotency_key": idempotency_key},
+        )
+        _mark_outbound_failed(client, row_id=row_id, idempotency_key=idempotency_key)
+        raise AppError(
+            code="whatsapp_send_failed",
+            message="Could not send WhatsApp reply",
+            http_status=502,
+        ) from exc
 
-    if row_id:
-        client.table(TABLE).update(
-            {"send_status": "sent", "wa_message_id": wa_id}
-        ).eq("id", row_id).execute()
-    else:
-        client.table(TABLE).update({"send_status": "sent", "wa_message_id": wa_id}).eq(
-            "wa_message_id", outbound_wa_message_id
-        ).execute()
+    update_payload = {"send_status": "sent", "wa_message_id": cloud_api_message_id}
+    try:
+        if row_id:
+            client.table(TABLE).update(update_payload).eq("id", row_id).execute()
+        else:
+            client.table(TABLE).update(update_payload).eq(
+                "idempotency_key", idempotency_key
+            ).execute()
+    except Exception:
+        logger.error(
+            "WhatsApp reply delivered but persistence update failed",
+            exc_info=True,
+            extra={
+                "idempotency_key": idempotency_key,
+                "cloud_api_message_id": cloud_api_message_id,
+            },
+        )
 
-    persisted = _fetch_outbound_by_wa_id(client, wa_id) or {
+    persisted = _fetch_outbound_by_idempotency_key(client, idempotency_key) or {
         **pending_row,
-        "wa_message_id": wa_id,
+        "wa_message_id": cloud_api_message_id,
         "send_status": "sent",
     }
-    persisted["cloud_api_message_id"] = wa_id
+    persisted["cloud_api_message_id"] = cloud_api_message_id
     return persisted

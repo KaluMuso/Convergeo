@@ -1,1 +1,0 @@
-"""Vendor-facing read-only exports (CSV and similar)."""

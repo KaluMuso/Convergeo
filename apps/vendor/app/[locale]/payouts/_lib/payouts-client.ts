@@ -72,29 +72,6 @@ export function createPayoutsClient(getToken: () => string | null | Promise<stri
       return response.blob();
     },
 
-    async downloadOrdersPayoutsCsv(
-      fromDay: string,
-      toDay: string,
-    ): Promise<{ blob: Blob; filename: string }> {
-      const baseUrl = getApiBaseUrl().replace(/\/$/, "");
-      const token = await getToken();
-      const query = new URLSearchParams({ from: fromDay, to: toDay });
-      const response = await fetch(`${baseUrl}/vendor/export/orders-payouts?${query.toString()}`, {
-        headers: {
-          ...actingBranchHeaders(),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      if (!response.ok) {
-        throw new Error("orders_payouts_export_failed");
-      }
-      const disposition = response.headers.get("content-disposition") ?? "";
-      const match = /filename="([^"]+)"/.exec(disposition);
-      const filename = match?.[1] ?? `orders-payouts-${fromDay}_${toDay}.csv`;
-      const blob = await response.blob();
-      return { blob, filename };
-    },
-
     changeMethod(payload: PayoutMethodChangePayload): Promise<PayoutMethodChangeResult> {
       return client.request<PayoutMethodChangeResult>("/vendor/payouts/method", {
         method: "POST",

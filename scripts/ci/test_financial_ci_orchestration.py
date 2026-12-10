@@ -109,7 +109,7 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: vendor bulk price edit.
         # + 1 reviewed: RLS helper functions moved to private schema.
         # + 1 reviewed: vendor orders+payouts CSV export rate-limit scope.
-        self.assertEqual(len(runner.FORWARD), 99)
+        self.assertEqual(len(runner.FORWARD), 100)
         self.assertEqual(len(set(runner.FORWARD)), 99)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")

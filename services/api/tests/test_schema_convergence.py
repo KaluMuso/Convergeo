@@ -347,7 +347,6 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     ai_assist_text_budget = ["20261206130000"]
     reviews_service_role_insert = ["20261206140000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
-    vendor_export_orders_payouts_scope = ["20261210110000"]
     whatsapp_inbound_inbox = ["20261210130000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
@@ -411,7 +410,6 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + ai_assist_text_budget
         + reviews_service_role_insert
         + vendor_tpin_smart_invoice
-        + vendor_export_orders_payouts_scope
         + whatsapp_inbound_inbox
     )
     assert all(path.stat().st_size > 0 for path in sql_files)

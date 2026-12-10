@@ -195,6 +195,8 @@ FORWARD = [
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
     # Vendor orders+payouts CSV export rate-limit scope (additive, documented down).
     "20261210110000_vendor_export_orders_payouts_rate_scope.sql",
+    # WhatsApp inbound support inbox tables + rate scope (additive, documented down).
+    "20261210130000_whatsapp_inbound_inbox.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

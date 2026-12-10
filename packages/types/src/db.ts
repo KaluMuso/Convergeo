@@ -10903,8 +10903,10 @@ export type Database = {
           created_at: string
           direction: string
           id: string
+          idempotency_key: string | null
           peer_phone: string
           read_at: string | null
+          send_status: string | null
           wa_message_id: string
         }
         Insert: {
@@ -10913,8 +10915,10 @@ export type Database = {
           created_at?: string
           direction: string
           id?: string
+          idempotency_key?: string | null
           peer_phone: string
           read_at?: string | null
+          send_status?: string | null
           wa_message_id: string
         }
         Update: {
@@ -10923,8 +10927,10 @@ export type Database = {
           created_at?: string
           direction?: string
           id?: string
+          idempotency_key?: string | null
           peer_phone?: string
           read_at?: string | null
+          send_status?: string | null
           wa_message_id?: string
         }
         Relationships: [

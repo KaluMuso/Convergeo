@@ -33,6 +33,7 @@ on conflict (key) do nothing;
 create table public.whatsapp_inbound_messages (
   id uuid primary key default gen_random_uuid(),
   wa_message_id text not null,
+  idempotency_key text,
   peer_phone text not null,
   direction text not null check (direction in ('inbound', 'outbound')),
   body_text text not null check (char_length(btrim(body_text)) between 1 and 4096),
@@ -41,6 +42,11 @@ create table public.whatsapp_inbound_messages (
   send_status text,
   created_at timestamptz not null default timezone('utc', now()),
   constraint whatsapp_inbound_messages_wa_message_id_key unique (wa_message_id),
+  constraint whatsapp_inbound_messages_idempotency_key_key unique (idempotency_key),
+  constraint whatsapp_inbound_messages_idempotency_chk check (
+    (direction = 'inbound' and idempotency_key is null)
+    or (direction = 'outbound' and idempotency_key is not null)
+  ),
   constraint whatsapp_inbound_messages_send_status_chk check (
     (direction = 'inbound' and send_status is null)
     or (direction = 'outbound' and send_status in ('pending', 'sent', 'failed'))
@@ -49,7 +55,7 @@ create table public.whatsapp_inbound_messages (
 
 comment on table public.whatsapp_inbound_messages is
   'Official WhatsApp Cloud API inbound/outbound support thread messages. '
-  'Service-role API only; dedupe on wa_message_id for webhook idempotency.';
+  'Service-role API only; inbound dedupe on wa_message_id; outbound reply dedupe on idempotency_key.';
 
 create index whatsapp_inbound_messages_peer_created_idx
   on public.whatsapp_inbound_messages (peer_phone, created_at desc);
@@ -57,6 +63,10 @@ create index whatsapp_inbound_messages_peer_created_idx
 create index whatsapp_inbound_messages_unread_idx
   on public.whatsapp_inbound_messages (peer_phone)
   where direction = 'inbound' and read_at is null;
+
+create index whatsapp_inbound_messages_outbound_pending_idx
+  on public.whatsapp_inbound_messages (idempotency_key)
+  where direction = 'outbound' and send_status = 'pending';
 
 alter table public.whatsapp_inbound_messages enable row level security;
 alter table public.whatsapp_inbound_messages force row level security;
@@ -68,6 +78,21 @@ insert into private.rate_counter_scope_manifest (scope) values
   ('whatsapp_inbound_admin_reply')
 on conflict (scope) do nothing;
 
+do $$
+declare
+  v_list text;
+begin
+  select string_agg(quote_literal(scope), ', ' order by scope)
+    into v_list
+  from private.rate_counter_scope_manifest;
+  execute 'alter table public.rate_counters drop constraint if exists rate_counters_scope_check';
+  execute format(
+    'alter table public.rate_counters add constraint rate_counters_scope_check check (scope in (%s))',
+    v_list
+  );
+end;
+$$;
+
 create or replace function public.list_whatsapp_inbound_conversations(p_limit int default 50)
 returns table (
   peer_phone text,
@@ -78,7 +103,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   with latest as (
     select distinct on (m.peer_phone)
@@ -86,6 +111,8 @@ as $$
       m.body_text,
       m.created_at
     from public.whatsapp_inbound_messages m
+    where m.direction = 'inbound'
+       or (m.direction = 'outbound' and m.send_status = 'sent')
     order by m.peer_phone, m.created_at desc
   ),
   unread as (
@@ -106,7 +133,7 @@ as $$
   limit greatest(1, least(coalesce(p_limit, 50), 200));
 $$;
 
-revoke all on function public.list_whatsapp_inbound_conversations(int) from public;
+revoke all on function public.list_whatsapp_inbound_conversations(int) from public, anon, authenticated;
 grant execute on function public.list_whatsapp_inbound_conversations(int) to service_role;
 
 -- DOWN (manual):
