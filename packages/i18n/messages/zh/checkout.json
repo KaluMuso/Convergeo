@@ -255,7 +255,7 @@
       "railZamtel": "结账暂不支持 Zamtel 号码，请使用 MTN 或 Airtel 号码。",
       "error": "无法保存付款方式。请重试。",
       "paymentsDisabled": "网上付款暂时不能用。请选择货到付款，或稍后再试。",
-      "escrowExplainer": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
+      "escrowExplainer": "您的付款由 Convergeo 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
       "momoHelp": "手机会弹出消息，输入 PIN 付款。",
       "cardHelp": "在 Lenco 的安全页面用卡付款。我们看不到您的卡号。",
       "codHelp": "订单送到时把现金交给骑手。",
@@ -318,7 +318,7 @@
       },
       "deliveryConsent": {
         "label": "同意将我的姓名、电话和地址提供给配送合作方，用于配送此订单",
-        "hint": "可选。持证快递员可能配送您的订单。若不同意，将由 Vergeo5 员工配送或先致电您。可随时在“账户 → 隐私”中更改。",
+        "hint": "可选。持证快递员可能配送您的订单。若不同意，将由 Convergeo 员工配送或先致电您。可随时在“账户 → 隐私”中更改。",
         "saveFailed": "无法保存此选择。您仍可以下单。"
       },
       "typeProducts": "商品",
@@ -403,7 +403,7 @@
       "pendingBody": "正在等待 Lenco 确认。此页面会自动更新。",
       "error": "出了点问题。请检查网络后重试。",
       "widgetUnavailable": "银行卡付款暂时不能用。请用移动钱包，或稍后再试。",
-      "widgetLabel": "Vergeo5 订单",
+      "widgetLabel": "Convergeo 订单",
       "secureNote": "由支付伙伴 Lenco 提供的安全付款页面（符合 PCI 标准）"
     },
     "tickets": {
@@ -416,7 +416,7 @@
       "applying": "正在验证…",
       "remove": "移除",
       "applied": "已使用 {code}：优惠 {amount}",
-      "paidByPlatform": "此优惠由 Vergeo5 承担，店铺仍收到全价。",
+      "paidByPlatform": "此优惠由 Convergeo 承担，店铺仍收到全价。",
       "paidByShop": "此优惠由店铺提供。",
       "prepaidOnly": "优惠券仅适用于移动支付或银行卡，不适用于货到付款。",
       "errors": {
@@ -444,7 +444,7 @@
       "recipientPhoneHelp": "赞比亚手机号码。我们只会就礼物给对方发送一条消息。",
       "message": "礼物留言（可选）",
       "messageHelp": "最多 200 个字符，不含链接。",
-      "consent": "对方已同意为此礼物向 Vergeo5 提供电话（以及送货地址）。",
+      "consent": "对方已同意为此礼物向 Convergeo 提供电话（以及送货地址）。",
       "pickupNote": "自取：取货 PIN 码发送给收礼人，而不是您。",
       "deliveryNote": "送货：请在送货步骤填写收礼人的地标。",
       "privacyNote": "对方信息仅用于此礼物，完成后删除。对方的收据不显示价格。",

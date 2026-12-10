@@ -147,7 +147,7 @@ class Spec(_Attrs):
 
 class RentalOffer(_OfferBase):
     unit: Literal["hour", "day", "week"] = "day"
-    #: Informational only: collected by the vendor, never by Vergeo5 (ST-8).
+    #: Informational only: collected by the vendor, never by Convergeo (ST-8).
     deposit_ngwee: NgweeInt | None = None
     quantity_available: int | None = Field(default=None, ge=0, le=500)
     specs: list[Spec] = Field(default_factory=list, max_length=8)

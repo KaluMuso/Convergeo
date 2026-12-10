@@ -32,7 +32,7 @@ def test_nudge_has_email_copy_stream_and_is_marketing(template: str) -> None:
         "stale_titles": "A, B",
     }
     subject, body, _, _ = render_email_html(template, payload=payload)
-    assert subject.startswith("[Vergeo5")
+    assert subject.startswith("[Convergeo")
     assert "{" not in subject and "{" not in body
     assert "WhatsApp" not in body and "MoMo" not in body
     assert template in TEMPLATE_STREAMS

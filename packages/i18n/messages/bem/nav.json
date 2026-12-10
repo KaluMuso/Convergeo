@@ -18,7 +18,7 @@
     "categoriesLoading": "Ilekete categories…",
     "categoriesEmpty": "Categories tashifikapo nomba. Wesheni limbi.",
     "viewAllCategories": "Loleni categories shyonse",
-    "featuredTitle": "Ifintu ifipya pa Vergeo5",
+    "featuredTitle": "⚠ Ifintu ifipya pa Convergeo",
     "featuredPromo": "Fikulanisheni abacushi no kulipila cash on delivery ku ma-order ayasuminishwa.",
     "featuredPromoCta": "Sakileni msika",
     "fallbackCategoryRoots": {
@@ -33,15 +33,15 @@
     "directory": "Malo a basellers",
     "services": "Imilimo",
     "events": "Ificitike",
-    "askVergeo": "Ipusheni Vergeo5",
+    "askVergeo": "⚠ Ipusheni Convergeo",
     "browseChipsAria": "Twaleni ukulingana na ifyo mulefwaya"
   },
   "marketing": {
     "ariaLabel": "Navigation ya marketing",
-    "about": "Paliba pa Vergeo5",
+    "about": "⚠ Paliba pa Convergeo",
     "contact": "Twalicilileni",
     "help": "Ulubuto",
-    "sell": "Gulitseni pa Vergeo5",
+    "sell": "⚠ Gulitseni pa Convergeo",
     "signIn": "Ingilani",
     "account": "Akaunti"
   },

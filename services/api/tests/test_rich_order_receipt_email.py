@@ -39,7 +39,7 @@ RICH_PAYLOAD: dict[str, Any] = {
 
 def test_rich_receipt_when_items_present() -> None:
     subject, html_body, _, _ = render_email_html("order_receipt", payload={**RICH_PAYLOAD})
-    assert subject.startswith("[Vergeo5 Order]")
+    assert subject.startswith("[Convergeo Order]")
     assert "Convergeo" in html_body
     assert "Payment receipt (not a tax invoice)" in html_body
     assert "RCT-2026-000007" in html_body
@@ -59,8 +59,9 @@ def test_plain_fallback_without_items() -> None:
         payload={"order_id": "ORD-1", "amount_ngwee": 1000},
     )
     assert "Thank you for your order." in html_body
-    assert "Convergeo" not in html_body
-    assert "Vergeo5 · vergeo5.com" in html_body
+    assert "Order receipt" not in html_body
+    assert 'width="64"' not in html_body
+    assert "Convergeo · shop at vergeo5.com" in html_body
 
 
 def test_plain_receipt_meta_when_number_present() -> None:
@@ -76,7 +77,7 @@ def test_plain_receipt_meta_when_number_present() -> None:
     assert "Payment receipt (not a tax invoice)" in html_body
     assert "INV-2026-000042" in html_body
     assert "Seller TPIN: 999" in html_body
-    assert "Convergeo" not in html_body
+    assert 'width="64"' not in html_body
 
 
 def test_other_templates_stay_plain() -> None:
@@ -85,7 +86,64 @@ def test_other_templates_stay_plain() -> None:
         payload={**RICH_PAYLOAD},
     )
     assert "Your order is confirmed." in html_body
-    assert "Convergeo" not in html_body
+    assert "Order receipt" not in html_body
+    assert 'width="64"' not in html_body
+
+
+def test_rejects_unsafe_image_and_order_urls() -> None:
+    payload = {
+        **RICH_PAYLOAD,
+        "order_url": "javascript:alert(1)",
+        "items": [
+            {
+                "title": "Gadget",
+                "qty": 1,
+                "unit_price_ngwee": 100,
+                "image_url": "data:text/html,<script>alert(1)</script>",
+            }
+        ],
+    }
+    _, html, _, _ = render_email_html("order_receipt", payload=payload)
+    assert "javascript:" not in html
+    assert "data:" not in html
+    assert "View order" not in html
+    assert "<img" not in html
+
+
+def test_https_order_url_on_unlisted_host_drops_button() -> None:
+    _, html, _, _ = render_email_html(
+        "order_receipt",
+        payload={**RICH_PAYLOAD, "order_url": "https://evil.example/steal"},
+    )
+    assert "View order" not in html
+    assert "evil.example" not in html
+
+
+def test_omits_line_price_when_ngwee_missing() -> None:
+    payload = {
+        **RICH_PAYLOAD,
+        "items": [{"title": "Gift wrap", "qty": 1}],
+    }
+    _, html, _, _ = render_email_html("order_receipt", payload=payload)
+    assert "Gift wrap" in html
+    assert "K0.00" not in html
+    plain = render_email_plain_text("order_receipt", payload=payload)
+    assert "K0.00" not in plain
+
+
+def test_plain_fallback_when_any_shown_item_lacks_title() -> None:
+    _, html, _, _ = render_email_html(
+        "order_receipt",
+        payload={
+            **RICH_PAYLOAD,
+            "items": [
+                {"title": "OK", "qty": 1, "unit_price_ngwee": 100},
+                {"title": "", "qty": 1, "unit_price_ngwee": 200},
+            ],
+        },
+    )
+    assert "Thank you for your order." in html
+    assert "Samsung A15 case" not in html
 
 
 def test_escapes_untrusted_values() -> None:
@@ -167,13 +225,15 @@ def test_render_screenshots_360_and_600(tmp_path: Path) -> None:
         f"<body style='margin:0;background:#f3f4f6'>{html_body}</body></html>",
         encoding="utf-8",
     )
-    artifacts = Path("/opt/cursor/artifacts")
-    artifacts.mkdir(parents=True, exist_ok=True)
+    shot_dir = tmp_path / "screenshots"
+    shot_dir.mkdir()
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for width, name in ((360, "order-receipt-email-360px"), (600, "order-receipt-email-600px")):
             page = browser.new_page(viewport={"width": width, "height": 900})
             page.goto(html_path.as_uri())
-            page.screenshot(path=str(artifacts / f"{name}.png"), full_page=True)
+            out = shot_dir / f"{name}.png"
+            page.screenshot(path=str(out), full_page=True)
+            assert out.stat().st_size > 0
             page.close()
         browser.close()
