@@ -44,6 +44,7 @@ function mount() {
         client={client}
         labels={labels}
         wholesaleEnabled={false}
+        showProductClassSelect
         onSuccess={onSuccess}
         onError={onError}
         onRequestCatalog={vi.fn()}
