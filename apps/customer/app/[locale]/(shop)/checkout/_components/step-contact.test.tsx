@@ -5,12 +5,14 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signInWithOtp, verifyOtp, reconcileCustomerSession, contactRequest } = vi.hoisted(() => ({
-  signInWithOtp: vi.fn(),
-  verifyOtp: vi.fn(),
-  reconcileCustomerSession: vi.fn(),
-  contactRequest: vi.fn(),
-}));
+const { signInWithOtp, verifyOtp, reconcileCustomerSession, contactRequest, patchPreferences } =
+  vi.hoisted(() => ({
+    signInWithOtp: vi.fn(),
+    verifyOtp: vi.fn(),
+    reconcileCustomerSession: vi.fn(),
+    contactRequest: vi.fn(),
+    patchPreferences: vi.fn(),
+  }));
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
@@ -26,6 +28,16 @@ vi.mock("../../../../../lib/customer-session", () => ({
 vi.mock("@vergeo/config", () => ({
   ApiError: class ApiError extends Error {},
   createApiClient: () => ({ request: contactRequest }),
+}));
+
+vi.mock("../../../account/_components/account-api", () => ({
+  createAccountApiClient: () => ({ patchPreferences }),
+  patchWhatsappOptInIfTicked: async (
+    patch: (body: { whatsapp: boolean }) => Promise<unknown>,
+    ticked: boolean,
+  ) => {
+    if (ticked) await patch({ whatsapp: true });
+  },
 }));
 
 import { StepContact, type ContactStepLabels } from "./step-contact";
@@ -58,6 +70,8 @@ const labels: ContactStepLabels = {
   phoneTaken: "Taken",
   savePhone: "Save and continue",
   saveFailed: "Could not continue",
+  whatsappOptIn: "WhatsApp updates",
+  whatsappStopHint: "Reply STOP to opt out.",
 };
 
 async function submitOtp(user: ReturnType<typeof userEvent.setup>) {

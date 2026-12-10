@@ -408,6 +408,7 @@ describe("empty cart render state", () => {
           emptyBody: checkoutMessages.cart.emptyBody,
           emptyTrust: emptyTrustLabels,
           browseCta: checkoutMessages.cart.browseCta,
+          emptyReturnsCta: checkoutMessages.cart.emptyReturnsCta,
         }}
       />,
     );
@@ -434,6 +435,7 @@ describe("empty cart render state", () => {
           emptyBody: checkoutMessages.cart.emptyBody,
           emptyTrust: emptyTrustLabels,
           browseCta: checkoutMessages.cart.browseCta,
+          emptyReturnsCta: checkoutMessages.cart.emptyReturnsCta,
         }}
       />,
     );

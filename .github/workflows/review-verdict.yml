@@ -1,0 +1,49 @@
+name: Review verdict
+
+# Required status check "Review verdict" (job name = check name).
+#   FAIL  while the PR has label `changes-requested`
+#   PASS  only with label `review-approved` (and not a draft)
+#   A push drops `review-approved`, so each new head needs a fresh verdict.
+# Docs: docs/ops/review-verdict-check.md
+#
+# pull_request_target on purpose: the workflow and script always come from the base
+# branch, so a PR cannot edit its own gate. Nothing from the PR is checked out or run.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: review-verdict-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-verdict:
+    name: Review verdict
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout base branch (gate script only)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Unit-test the verdict rules
+        working-directory: scripts/ci
+        run: python3 -m unittest test_review_verdict -v
+
+      - name: Evaluate verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          EVENT_ACTION: ${{ github.event.action }}
+          RUN_ID: ${{ github.run_id }}
+        run: python3 scripts/ci/review_verdict.py

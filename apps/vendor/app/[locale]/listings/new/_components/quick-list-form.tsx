@@ -27,6 +27,18 @@ const DEFAULT_FIELDS: ListingFieldValues = {
   stockQty: "",
 };
 
+/** Errors on fields always visible on the quick-list fast path (price is outside More details). */
+const QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS = new Set([
+  "title_override",
+  "category_id",
+  "description",
+  "price_ngwee",
+]);
+
+function hasMoreDetailsFieldError(errors: Record<string, string>): boolean {
+  return Object.keys(errors).some((key) => !QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS.has(key));
+}
+
 type QuickListFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
@@ -62,6 +74,7 @@ type QuickListFormProps = {
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
     required: string;
+    moreDetails: string;
   };
 };
 
@@ -86,6 +99,7 @@ export function QuickListForm({
   );
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const submissionInFlight = useRef(false);
   const standalone = fields.productClass === "D" || fields.productClass === "E";
 
@@ -150,6 +164,9 @@ export function QuickListForm({
     }
     if (!parsed || Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      if (hasMoreDetailsFieldError(nextErrors)) {
+        setMoreDetailsOpen(true);
+      }
       onError(labels.draftInvalid ?? labels.submitError);
       return;
     }
@@ -274,9 +291,6 @@ export function QuickListForm({
               onChange={(event) => setDescription(event.target.value)}
             />
           </FormField>
-          <p role="note" className="text-sm text-text-2">
-            {labels.draftNotice}
-          </p>
         </>
       ) : null}
 
@@ -312,6 +326,17 @@ export function QuickListForm({
         errors={fieldErrors}
         allowStandaloneClasses
         showProductClassSelect={showProductClassSelect}
+        optionalBehindDisclosure
+        moreDetailsLabel={labels.moreDetails}
+        moreDetailsOpen={moreDetailsOpen}
+        onMoreDetailsOpenChange={setMoreDetailsOpen}
+        moreDetailsFooter={
+          standalone ? (
+            <p role="note" className="text-sm text-text-2">
+              {labels.draftNotice}
+            </p>
+          ) : null
+        }
       />
 
       <Button

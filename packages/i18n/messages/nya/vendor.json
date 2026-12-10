@@ -429,6 +429,7 @@
       "limit_reached": "You've reached the photo limit.",
       "upload": "Add photos",
       "uploading": "Uploading…",
+      "upload_progress": "⚠ {percent}%",
       "upload_failed": "Photo didn't send. Try again.",
       "upload_error_with_name": "Could not upload \"{name}\": {detail}",
       "retry_one": "Retry this photo",
@@ -525,7 +526,8 @@
       "saveDraft": "Save for later",
       "savingDraft": "Saving…",
       "canonicalRequired": "This product must be found in our list. Tap Find it.",
-      "categoriesUnavailable": "Categories didn't load. Check your internet and try again."
+      "categoriesUnavailable": "Categories didn't load. Check your internet and try again.",
+      "moreDetails": "⚠ More details"
     },
     "fields": {
       "priceLabel": "⚠ Your price (ZMW)",
@@ -2837,7 +2839,11 @@
       "heading": "⚠ Notifications",
       "body": "⚠ See your alerts and choose where order updates reach you.",
       "open": "⚠ Open notifications",
-      "whatsapp": "⚠ WhatsApp number"
+      "whatsapp": "⚠ WhatsApp number",
+      "whatsappOptIn": "⚠ Send new-order alerts on WhatsApp",
+      "whatsappStopHint": "⚠ Reply STOP to opt out.",
+      "whatsappSaving": "⚠ Saving…",
+      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts."
     },
     "payout": {
       "heading": "⚠ Payout method",
