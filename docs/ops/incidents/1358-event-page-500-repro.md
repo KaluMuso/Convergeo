@@ -2,7 +2,18 @@
 
 ## Symptom
 
-Staging event detail URLs returned **HTTP 500** (generic Next.js error page). Server logs showed:
+Staging event detail URLs returned **HTTP 500** (generic Next.js error page).
+
+Verified 2026-12-10 (Africa/Harare) against production customer host (fix not deployed yet):
+
+```bash
+curl -sI https://www.vergeo5.com/en/e/stg-rv-20260719-launch-expo | head -1
+# HTTP/2 500
+```
+
+The response body is Next’s branded `500: Internal Server Error` shell (not a handled 404).
+
+Server logs showed:
 
 ```
 digest: 'DYNAMIC_SERVER_USAGE'
