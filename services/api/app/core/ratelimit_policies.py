@@ -364,6 +364,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/n8n/preferred-badge/tick": INTERNAL_CRON,
     "POST /internal/n8n/review-requests/tick": INTERNAL_CRON,
     "POST /internal/n8n/stale-listings/tick": INTERNAL_CRON,
+    "POST /internal/n8n/vendor-nudges/tick": INTERNAL_CRON,
     "POST /internal/order-jobs/auto-confirm": INTERNAL_CRON,
     "POST /internal/order-jobs/auto-release": INTERNAL_CRON,
     "POST /internal/order-jobs/cancel-unpaid": INTERNAL_CRON,

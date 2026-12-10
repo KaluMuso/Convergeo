@@ -481,6 +481,11 @@ def _payout_fee_line(payload: dict[str, Any]) -> str:
     ).join(("<p>", "</p>"))
 
 
+def _listing_count(payload: dict[str, Any]) -> int:
+    value = payload.get("listing_count")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
 def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     """Integer-ngwee payload field → major-unit string, or '0.00' when absent."""
     value = payload.get(key)
@@ -575,6 +580,9 @@ def render_email_html(
             "stale_days": html.escape(str(payload.get("stale_days") or 30)),
             "stale_count": html.escape(str(payload.get("stale_count") or 0)),
             "stale_titles": html.escape(str(payload.get("stale_titles") or "your listings")),
+            "listing_count": html.escape(str(_listing_count(payload))),
+            "listing_verb": "has" if _listing_count(payload) == 1 else "have",
+            "listing_titles": html.escape(str(payload.get("listing_titles") or "your listings")),
         }
     )
     if template_name == "low_stock_alert":

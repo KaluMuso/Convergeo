@@ -152,7 +152,38 @@ INVENTORY: tuple[Entry, ...] = (
     _e("abandoned_cart_recovery", "customer", "Cart nudge", "n/a", kind=_MKT),
     _e("kyc_nudge", "vendor", "Verification nudge", "n/a", kind=_MKT),
     _e("vendor_onboarding_nudge", "vendor", "Onboarding next-step nudge", "n/a", kind=_MKT),
-    _e("stale_listing_alert", "vendor", "Stale listing refresh nudge", "n/a", kind=_MKT),
+    _e(
+        "stale_listing_alert",
+        "vendor",
+        "Stale listing refresh nudge",
+        "python",
+        "/listings",
+        kind=_MKT,
+    ),
+    _e(
+        "vendor_nudge_add_photos",
+        "vendor",
+        "Active listings with no photos (flag)",
+        "python",
+        "/listings",
+        kind=_MKT,
+    ),
+    _e(
+        "vendor_nudge_no_stock",
+        "vendor",
+        "Active tracked listings at 0 stock (flag)",
+        "python",
+        "/listings",
+        kind=_MKT,
+    ),
+    _e(
+        "vendor_nudge_finish_id",
+        "vendor",
+        "ID check unfinished for 24h+ (flag)",
+        "python",
+        "/onboarding/status",
+        kind=_MKT,
+    ),
 )
 
 BY_TEMPLATE: dict[str, Entry] = {entry.template: entry for entry in INVENTORY}
@@ -223,6 +254,11 @@ def in_app_spec(
     order_id = payload.get("order_id")
     if isinstance(order_id, str) and order_id:
         params["ref"] = order_id[:8].upper()
+    for count_key in ("listing_count", "stale_count"):
+        count = payload.get(count_key)
+        if isinstance(count, int) and not isinstance(count, bool):
+            params["count"] = count
+            break
     title = payload.get("event_title")
     if isinstance(title, str) and title:
         params["title"] = title[:120]

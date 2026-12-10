@@ -15,6 +15,8 @@ from app.routers.internal_n8n import (
     _rows,
     _table,
     require_internal_n8n_token,
+    stale_admin_digest_line,
+    stale_listing_summary,
 )
 from app.services.payouts.batching import list_vendors_with_released_balance
 from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
@@ -122,8 +124,10 @@ def build_ops_digest(client: Any) -> dict[str, Any]:
     """Founder digest plus 24h activity counts. Counts only, no personal data."""
     since = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
     base = build_digest(client).model_dump(mode="json")
+    stale = stale_listing_summary(client)
     return {
         **base,
+        "stale_listings": {**stale, "line": stale_admin_digest_line(stale)},
         "last_24h": {
             "orders_created": _count(client, "orders", created_at__gte=since),
             "orders_completed": _count(client, "orders", status="completed", updated_at__gte=since),

@@ -110,6 +110,9 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "vendor_weekly_digest": TemplateClass.MARKETING,
     "vendor_onboarding_nudge": TemplateClass.MARKETING,
     "stale_listing_alert": TemplateClass.MARKETING,
+    "vendor_nudge_add_photos": TemplateClass.MARKETING,
+    "vendor_nudge_no_stock": TemplateClass.MARKETING,
+    "vendor_nudge_finish_id": TemplateClass.MARKETING,
 }
 
 
@@ -124,6 +127,9 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
         "kyc_nudge",
         "vendor_onboarding_nudge",
         "stale_listing_alert",
+        "vendor_nudge_add_photos",
+        "vendor_nudge_no_stock",
+        "vendor_nudge_finish_id",
     }
 )
 
@@ -131,7 +137,15 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
-EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+        "vendor_nudge_add_photos",
+        "vendor_nudge_no_stock",
+        "vendor_nudge_finish_id",
+    }
+)
 
 
 def get_template_class(template: str | None) -> TemplateClass:

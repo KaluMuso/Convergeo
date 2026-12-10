@@ -233,12 +233,39 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<strong>{nudge_step}</strong></p>"
         "<p>Open the Vergeo5 vendor app to do it. Reply to this email if you need help.</p>",
     ),
+    # Copy from here down is branded Convergeo and mirrored in
+    # packages/i18n/messages/en/notifications.json under email.<template>.
     "stale_listing_alert": (
         VENDORS,
-        "{stale_count} of your Vergeo5 listings need a refresh",
-        "<p>{stale_count} of your listings have not been updated for {stale_days} days "
-        "(for example: {stale_titles}).</p>"
-        "<p>Check the price and stock in the Vergeo5 vendor app, or pause what you no longer sell, "
-        "so customers see accurate listings.</p>",
+        "{stale_count} of your Convergeo listings need a refresh",
+        "<p>{stale_count} of your listings have had no stock or price update "
+        "for {stale_days} days (for example: {stale_titles}).</p>"
+        "<p>Open the Convergeo vendor app to check the price and stock, or pause what you "
+        "no longer sell, so buyers see accurate listings.</p>",
+    ),
+    "vendor_nudge_add_photos": (
+        VENDORS,
+        "Add photos so buyers can see what you sell",
+        "<p>{listing_count} of your listings on Convergeo {listing_verb} no photos "
+        "(for example: {listing_titles}).</p>"
+        "<p>Buyers rarely order without seeing the item. Open the Convergeo vendor app, "
+        "go to Listings and add at least one clear photo to each.</p>",
+    ),
+    "vendor_nudge_no_stock": (
+        VENDORS,
+        "{listing_count} of your listings {listing_verb} no stock",
+        "<p>{listing_count} of your listings on Convergeo {listing_verb} no stock, "
+        "so buyers cannot order them (for example: {listing_titles}).</p>"
+        "<p>Open the Convergeo vendor app, go to Listings and update the stock, "
+        "or pause what you no longer sell.</p>",
+    ),
+    "vendor_nudge_finish_id": (
+        VENDORS,
+        "Finish your ID check to start selling on Convergeo",
+        "<p>Your shop <strong>{shop_name}</strong> is almost ready, "
+        "but your ID check is not finished.</p>"
+        "<p>Open the Convergeo vendor app and go to Verification to add your ID. "
+        "You can start selling once we approve it.</p>"
+        "<p>Reply to this email if you are stuck and we will help.</p>",
     ),
 }
