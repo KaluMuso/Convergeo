@@ -6,6 +6,7 @@ Customer home (`merch-data.ts`) uses `GET /merch/slots?merch_preview=<token>` wh
 
 from __future__ import annotations
 
+import hmac
 import os
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
@@ -21,7 +22,6 @@ from pydantic import BaseModel, Field
 
 LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
 DRAFT_PAYLOAD_KEY = "_merch_draft"
-DEFAULT_PREVIEW_TOKEN = "draft"
 
 HERO_VARIANT_KEYS = frozenset({"editorial-light", "gradient-dark", "carousel", "default"})
 SLOT_KEYS = frozenset(
@@ -121,8 +121,17 @@ class HeroVariantOut(BaseModel):
     label: str
 
 
-def _preview_token() -> str:
-    return os.environ.get("MERCH_PREVIEW_TOKEN", DEFAULT_PREVIEW_TOKEN)
+def _preview_token() -> str | None:
+    """Draft-preview secret. Fails closed: unset or blank means no preview access."""
+    token = os.environ.get("MERCH_PREVIEW_TOKEN", "").strip()
+    return token or None
+
+
+def _preview_token_matches(candidate: str | None) -> bool:
+    token = _preview_token()
+    if token is None or candidate is None:
+        return False
+    return hmac.compare_digest(candidate.encode(), token.encode())
 
 
 def _table(client: ServiceRoleClient, name: str) -> Any:
@@ -625,6 +634,14 @@ def delete_merch_slot(
 @merch_admin_router.get("/preview-url")
 def get_preview_url() -> dict[str, str]:
     token = _preview_token()
+    if token is None:
+        # Fail closed but keep the slot board usable: no token, no preview link.
+        return {
+            "token": "",
+            "customer_path": "",
+            "api_path": "",
+            "hint": "Draft preview is off: set MERCH_PREVIEW_TOKEN to enable it.",
+        }
     return {
         "token": token,
         "customer_path": f"/en?merch_preview={token}",
@@ -638,7 +655,7 @@ def get_public_merch_slots(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     merch_preview: str | None = Query(default=None),
 ) -> list[ResolvedMerchSlotOut]:
-    include_drafts = merch_preview is not None and merch_preview == _preview_token()
+    include_drafts = _preview_token_matches(merch_preview)
     rows = _load_all_slots(service_client)
     return resolve_slots_for_display(rows, include_drafts=include_drafts)
 

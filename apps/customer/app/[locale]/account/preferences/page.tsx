@@ -2,7 +2,7 @@ import { LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
-import { createAccountApiClient } from "../_components/account-api";
+import { createAccountApiClient, withResolvedWhatsappPrefs } from "../_components/account-api";
 import {
   getAccountAccessToken,
   getAccountTranslator,
@@ -53,7 +53,7 @@ export default async function AccountPreferencesPage({ params }: PageProps) {
         <PreferencesForm
           accessToken={accessToken}
           locale={locale}
-          initialPrefs={preferences.notif_prefs}
+          initialPrefs={withResolvedWhatsappPrefs(preferences)}
           localeSwitcherLabels={localeSwitcherLabels}
           labels={{
             themeTitle: t("preferences.themeTitle"),

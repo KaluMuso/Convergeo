@@ -14,6 +14,7 @@
   "nav": {
     "overview": "Akalola",
     "orders": "Ama-order",
+    "returns": "Ama-return",
     "tickets": "Ama-ticket",
     "jobs": "Ama-job",
     "quotes": "Ama-quote ya product",
@@ -37,6 +38,9 @@
     "ordersTitle": "Ama-order",
     "ordersBody": "Loleni delivery, pickup, na payment pa ushitisha cila umo.",
     "ordersCta": "Lola ama-order",
+    "returnsTitle": "Returns na bwafya",
+    "returnsBody": "Pempeni return nangu mulondolole ubwafya pa order yalipilwa. Tukwata indalama sha Mobile Money na card mu escrow mpaka order yafika no kusuminishiwa.",
+    "returnsCta": "Tampeni ku ma-order yenu",
     "savedTitle": "Ifyasungwa",
     "savedEmpty": "Tacili ifyasungwa pa device ili.",
     "savedCount": "Ifyasungwa {count} pa device ili",

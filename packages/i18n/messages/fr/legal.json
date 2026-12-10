@@ -44,7 +44,7 @@
       },
       "tax": {
         "heading": "Régime fiscal",
-        "body": "Convergeo démarre sous le régime de la Turnover Tax (5 %, en dessous du seuil de K5M) avec une facturation séquentielle conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; factures et reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
+        "body": "Convergeo démarre sous le régime de la Turnover Tax (5 %, en dessous du seuil de K5M) avec une numérotation séquentielle des reçus conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; les reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
       },
       "prohibited": {
         "heading": "Usage interdit",
@@ -98,7 +98,7 @@
       },
       "security": {
         "heading": "Sécurité",
-        "body": "Nous utilisons le chiffrement en transit, la sécurité au niveau des lignes (RLS) sur les tables de base de données, des secrets côté serveur, et des contrôles d'accès. Les documents sensibles (KYC, factures) sont stockés dans des espaces privés avec des règles d'accès strictes."
+        "body": "Nous utilisons le chiffrement en transit, la sécurité au niveau des lignes (RLS) sur les tables de base de données, des secrets côté serveur, et des contrôles d'accès. Les documents sensibles (KYC, reçus) sont stockés dans des espaces privés avec des règles d'accès strictes."
       },
       "dataRights": {
         "heading": "Vos droits sur vos données",
@@ -194,7 +194,7 @@
       },
       "kyc": {
         "heading": "KYC et conformité",
-        "body": "Les vendeurs doivent compléter la vérification d'identité avant tout versement. Nous pouvons demander le TPIN et des documents d'entreprise pour la facturation fiscale. Des factures conformes ZRA sont générées pour les transactions éligibles."
+        "body": "Les vendeurs doivent compléter la vérification d'identité avant tout versement. Nous pouvons demander le TPIN et des documents d'entreprise pour les dossiers fiscaux. Des reçus conformes ZRA sont générées pour les transactions éligibles."
       },
       "termination": {
         "heading": "Suspension et résiliation",

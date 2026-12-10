@@ -15,7 +15,8 @@
     "paymentCod": "Pay when it arrives",
     "paymentPrepaid": "Paid",
     "paymentPending": "Not paid yet",
-    "paymentPendingHint": "We have not got your payment yet, so this order is not paid."
+    "paymentPendingHint": "We have not got your payment yet, so this order is not paid.",
+    "returnsGuide": "Open an order, then tap Request a return or Report a problem for that purchase. Your escrow payment stays protected while we help."
   },
   "detail": {
     "title": "Order details",
@@ -98,7 +99,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt",
+    "title": "Payment receipt (not a tax invoice)",
     "download": "Download receipt",
     "stubHelp": "You can download it soon.",
     "unavailable": "Receipt not available yet",
