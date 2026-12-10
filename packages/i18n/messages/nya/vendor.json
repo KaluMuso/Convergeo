@@ -3491,5 +3491,49 @@
         "referenceTooShort": "The reference must be at least 3 characters."
       }
     }
+  },
+  "boards": {
+    "states": {
+      "returns": {
+        "emptyTitle": "⚠ No return requests",
+        "emptyBody": "⚠ When a customer asks to return an item, it shows up here for you to accept or contest.",
+        "emptyCta": "⚠ View orders",
+        "errorTitle": "⚠ Could not load return requests",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "disputes": {
+        "emptyTitle": "⚠ No disputes",
+        "emptyBody": "⚠ If a customer opens a dispute on an order, you will see it here to respond.",
+        "errorTitle": "⚠ Could not load disputes",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "reviews": {
+        "emptyTitle": "⚠ No reviews yet",
+        "emptyBody": "⚠ Verified-purchase reviews from customers will appear here so you can reply.",
+        "errorTitle": "⚠ Could not load reviews",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "jobs": {
+        "emptyTitle": "⚠ No matched jobs",
+        "emptyBody": "⚠ Jobs that fit your service categories will appear here. Add or publish services to get matched.",
+        "emptyCta": "⚠ Manage services",
+        "errorTitle": "⚠ Could not load jobs",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "rfq": {
+        "emptyTitle": "⚠ No quote requests",
+        "emptyBody": "⚠ Direct quote requests on your made-to-order listings and quote-based services appear here.",
+        "emptyCta": "⚠ Add a service",
+        "errorTitle": "⚠ Could not load quote requests",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "⚠ No offers yet",
+        "emptyBody": "⚠ Create an offer to show deal badges on your products in the shop.",
+        "emptyCta": "⚠ Create offer",
+        "errorTitle": "⚠ Could not load offers",
+        "errorBody": "⚠ Check your connection, then try again."
+      }
+    }
   }
 }
