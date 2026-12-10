@@ -83,12 +83,15 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
     genericError: t("errors.generic"),
   };
 
+  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
+
   return (
     <AuthSignupShell
       locale={locale}
       labels={labels}
       defaultNextPath={`/${locale}`}
       nextParam={next}
+      phoneOtpEnabled={phoneOtpEnabled}
     />
   );
 }

@@ -173,6 +173,12 @@ class FakeSupabaseClient:
         }
         self.rpc_results: dict[str, list[dict[str, Any]]] = {}
 
+    @property
+    def client(self) -> FakeSupabaseClient:
+        # Mirrors the service-role wrapper; the payout policy read falls back to
+        # defaults because this fake has no platform_config table.
+        return self
+
     def table(self, name: str) -> FakeTable:
         return self.tables[name]
 
@@ -289,7 +295,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
         ),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=125_000),
+            return_value=MagicMock(available_ngwee=125_000, reserved_ngwee=30_000),
         ),
         patch(
             "app.routers.vendor_payouts.vendor_payable_ledger_balance_ngwee",
@@ -307,8 +313,11 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
     assert balances.escrow_held_ngwee == 250_000
     assert balances.released_available_ngwee == 125_000
     assert balances.paid_out_ngwee == 75_000
+    assert balances.payout_threshold_ngwee == 15_000
+    assert balances.payout_fee_ngwee == 850
     assert balances.payouts_blocked is False
     assert balances.released_available_ngwee == 125_000
+    assert balances.reserved_ngwee == 30_000
 
 
 def test_method_change_sets_hold_and_blocks_payout(
@@ -329,7 +338,7 @@ def test_method_change_sets_hold_and_blocks_payout(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=0),
+            return_value=MagicMock(available_ngwee=0, reserved_ngwee=0),
         ),
     ):
         response = api_client.get(
@@ -513,7 +522,7 @@ def test_balances_say_when_payouts_are_switched_off(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=40_000),
+            return_value=MagicMock(available_ngwee=40_000, reserved_ngwee=0),
         ),
     ):
         balances = compute_vendor_balances(

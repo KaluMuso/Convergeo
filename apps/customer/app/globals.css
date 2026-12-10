@@ -117,12 +117,6 @@ body {
   transition: transform var(--dur-fast) var(--ease-std);
 }
 
-/* Sticky header polish while scrolling */
-[data-testid="app-header"][data-compact="true"] {
-  backdrop-filter: blur(10px);
-  background-color: color-mix(in srgb, var(--surface) 92%, transparent);
-}
-
 /* Utility bar social icons: slightly larger hit area on touch */
 @media (max-width: 640px) {
   [data-testid="top-utility-bar"] a[aria-label] {
@@ -131,21 +125,14 @@ body {
   }
 }
 
-/* ── Storefront header: full-bleed glass bar that blends into the page ───── */
+/* ── Storefront header: glass surface from packages/ui (.v-glass--bar) ─── */
 .v-shop-header {
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-  border-bottom: 1px solid transparent;
+  /* No `position` here: the element is `sticky` (layered utility); an unlayered
+     declaration would override it. Sticky is already a positioning context for ::after. */
+  border-bottom-color: transparent;
   transition:
     background-color var(--dur) var(--ease-std),
     border-color var(--dur) var(--ease-std);
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .v-shop-header {
-    background: color-mix(in srgb, var(--surface) 78%, transparent);
-    -webkit-backdrop-filter: saturate(1.5) blur(14px);
-    backdrop-filter: saturate(1.5) blur(14px);
-  }
 }
 
 /* Soft fade under the bar instead of a hard rule. */
@@ -166,7 +153,7 @@ body {
 }
 
 .v-shop-header[data-scrolled="true"] {
-  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+  border-bottom-color: var(--glass-border);
 }
 
 .v-shop-header[data-scrolled="true"]::after {

@@ -14,7 +14,7 @@
       "30d": "30 jours"
     },
     "cards": {
-      "sales": "Ventes",
+      "sales": "Ventes (valeur des articles)",
       "orders": "Commandes",
       "views": "Événements panier/caisse"
     },
@@ -523,7 +523,7 @@
       "descriptionInvalid": "Écrivez un peu plus — au moins 20 caractères.",
       "saveDraft": "Enregistrer pour plus tard",
       "savingDraft": "Enregistrement…",
-      "canonicalRequired": "Les produits de marque (A, B, C) doivent être trouvés dans notre liste. Touchez Le trouver.",
+      "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver.",
       "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez."
     },
     "fields": {
@@ -533,12 +533,12 @@
       "pricePerStepHelp": "Prix pour une unité de vente (voir ci-dessous).",
       "priceInvalid": "Saisissez un prix comme 1234,50",
       "productClassLabel": "Classe de produit — quel type ?",
-      "classA": "A. Produit de marque, identique partout (SKU de marque)",
-      "classB": "B. Produit de marque avec tailles ou couleurs (variante)",
-      "classC": "C. Produits courants, sans marque (générique)",
-      "classD": "D. Article unique",
-      "classE": "E. Fait pour chaque acheteur",
-      "standaloneClassHint": "Pour D et E, utilisez Article unique.",
+      "classA": "Produit de marque, identique partout",
+      "classB": "Produit de marque avec tailles ou couleurs",
+      "classC": "Produits courants, sans marque",
+      "classD": "Article unique",
+      "classE": "Fait pour chaque acheteur",
+      "standaloneClassHint": "Les articles uniques et ceux faits pour chaque acheteur s’ajoutent avec Article unique.",
       "saleUnitLabel": "Vendu par",
       "unitEach": "Unité",
       "unitMetre": "Mètre",
@@ -616,7 +616,7 @@
       "permissionDenied": "Ce compte ne peut pas ouvrir les produits de cette boutique.",
       "notFound": "Produit introuvable dans votre boutique.",
       "retryHint": "Vérifiez votre connexion, puis réessayez.",
-      "canonicalRequired": "Les produits de marque (A, B, C) doivent être trouvés dans notre liste. Touchez Le trouver ou Nouveau produit.",
+      "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver ou Nouveau produit.",
       "standaloneDetailsRequired": "Choisissez une catégorie et écrivez au moins 20 caractères sur l'article.",
       "policyBlocked": "Cette annonce ne peut pas être publiée selon les règles actuelles de catégorie ou de lancement. Votre brouillon est conservé. Contactez le support si besoin.",
       "draftInvalid": "Impossible d'enregistrer ce brouillon. Corrigez les champs signalés et réessayez.",
@@ -1285,9 +1285,9 @@
     "loading": "Chargement du tableau de bord…",
     "offlineNotice": "Affichage des données enregistrées — connectez-vous pour actualiser.",
     "takings": {
-      "label": "Ventes du jour",
-      "caption": "Argent des commandes confirmées le {date} (heure de Lusaka)",
-      "emptyCaption": "Pas encore de ventes aujourd'hui. Les totaux viennent uniquement de vraies commandes."
+      "label": "Clients ont payé",
+      "caption": "Totaux des commandes confirmées le {date} (heure de Lusaka)",
+      "emptyCaption": "Pas encore de commandes confirmées aujourd'hui. Les totaux viennent uniquement de vraies commandes."
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1295,8 +1295,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Ventes",
-      "gmvCaption": "30 days"
+      "gmv": "Ventes (valeur des articles)",
+      "gmvCaption": "30 days",
+      "earn": "Vous gagnez",
+      "earnCaption": "Après frais, tout le temps"
     },
     "needsAction": {
       "heading": "À faire",
@@ -1439,6 +1441,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "File d'attente des commandes — Vendeur Vergeo5",
       "description": "Voyez vos commandes et avancez-les d'un geste."
@@ -1512,6 +1515,7 @@
     "loading": "Chargement…",
     "balances": {
       "heading": "Votre argent",
+      "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
       "paidOut": "Envoyé (versé)",
@@ -1604,7 +1608,7 @@
         "cta": "Ajouter ou modifier le numéro de versement"
       }
     },
-    "feeNote": "Vergeo5 prend en charge les frais de versement pendant la phase pilote. Les versements sont envoyés une fois par jour dès que K200 ou plus sont libérés. Des frais pourront s'appliquer après la phase pilote, avec un préavis de 30 jours."
+    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés dans votre historique de versements. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
   },
   "scan": {
     "meta": {
@@ -3241,7 +3245,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Versements quotidiens par notre équipe",
-        "body": "Pendant la phase pilote, notre équipe vous verse vos gains une fois par jour, dès K200 libérés. Vergeo5 prend en charge les frais de versement. Ouvrez Versements pour ajouter votre numéro."
+        "body": "Pendant la phase pilote, notre équipe approuve chaque versement. Dès que votre solde libéré atteint K150, nous l'envoyons, moins les frais de transfert Lenco (actuellement K8,50). Ouvrez Versements pour ajouter votre numéro."
       }
     },
     "jobs": {
