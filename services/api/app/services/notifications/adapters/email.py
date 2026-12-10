@@ -5,7 +5,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from app.core.sentry import scrub
@@ -15,7 +15,12 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
-from app.services.notifications.templates.email_catalog import CATALOG
+from app.services.notifications.templates.email_catalog import (
+    CATALOG,
+    RICH_ORDER_RECEIPT_COPY,
+    RICH_ORDER_RECEIPT_LABELS,
+    RichOrderItem,
+)
 from app.services.payments.money import ngwee_to_major_str
 
 logger = logging.getLogger(__name__)
@@ -74,6 +79,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.receipt.body",
             "body": (
                 "<p>Thank you for your order.</p>"
+                "{receipt_meta_block}"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Total:</strong> K{amount}</p>"
             ),
@@ -487,6 +493,279 @@ def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     return ngwee_to_major_str(value) if isinstance(value, int) else "0.00"
 
 
+_RECEIPT_DOCUMENT_TITLE = "Payment receipt (not a tax invoice)"
+_SELLER_TPIN_LABEL = "Seller TPIN:"
+_TPIN_NOT_PROVIDED = "TPIN not yet provided"
+
+RICH_ORDER_RECEIPT_TEMPLATE = frozenset({"order_receipt"})
+
+_MAX_RICH_RECEIPT_ITEMS = 5
+_ITEM_IMAGE_PX = 64
+
+
+def _receipt_number_from_payload(payload: dict[str, Any]) -> str:
+    explicit = str(payload.get("receipt_number") or "").strip()
+    if explicit:
+        return explicit[:64]
+    series = str(payload.get("receipt_series") or "").strip()
+    invoice_no = payload.get("receipt_invoice_no")
+    if series and isinstance(invoice_no, int) and not isinstance(invoice_no, bool):
+        return f"{series}-{invoice_no:06d}"[:64]
+    return ""
+
+
+def _payload_has_receipt_meta(payload: dict[str, Any]) -> bool:
+    if _receipt_number_from_payload(payload):
+        return True
+    return "seller_tpin" in payload
+
+
+def _seller_tpin_value(payload: dict[str, Any]) -> str:
+    raw = payload.get("seller_tpin")
+    if raw is None or str(raw).strip() == "":
+        return _TPIN_NOT_PROVIDED
+    return str(raw).strip()[:64]
+
+
+def _receipt_meta_block_html(payload: dict[str, Any], *, rich: bool) -> str:
+    """King wording: Payment receipt title, optional No line, Seller TPIN label unchanged."""
+    if not rich and not _payload_has_receipt_meta(payload):
+        return ""
+    title = html.escape(_RECEIPT_DOCUMENT_TITLE)
+    number = _receipt_number_from_payload(payload)
+    tpin = html.escape(_seller_tpin_value(payload))
+    label = html.escape(_SELLER_TPIN_LABEL)
+    chunks = [f"<p><strong>{title}</strong></p>"]
+    if number:
+        chunks.append(f"<p><strong>No:</strong> {html.escape(number)}</p>")
+    chunks.append(f"<p>{label} {tpin}</p>")
+    return "".join(chunks)
+
+
+def _rich_receipt_labels(locale: str) -> dict[str, str]:
+    labels = dict(RICH_ORDER_RECEIPT_LABELS)
+    if locale in ("bem", "nya"):
+        return {key: f":warning: {text}" for key, text in labels.items()}
+    return labels
+
+
+def _rich_receipt_copy(locale: str, order_id: str) -> dict[str, str]:
+    raw = RICH_ORDER_RECEIPT_COPY
+    copy = {
+        "status": raw["status"],
+        "lead": raw["lead"].format(order_id=order_id),
+    }
+    if locale in ("bem", "nya"):
+        return {key: f":warning: {value}" for key, value in copy.items()}
+    return copy
+
+
+def _item_price_ngwee(item: RichOrderItem) -> int | None:
+    for key in ("unit_price_ngwee", "price_ngwee"):
+        value = item.get(key)
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def _payload_supports_rich_receipt(template: str, payload: dict[str, Any]) -> bool:
+    if template not in RICH_ORDER_RECEIPT_TEMPLATE:
+        return False
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        return False
+    first = items[0]
+    return isinstance(first, dict) and bool(str(first.get("title") or "").strip())
+
+
+def _bullet_button(label: str, href: str) -> str:
+    if not href:
+        return ""
+    safe_label = html.escape(label)
+    safe_href = html.escape(href, quote=True)
+    return (
+        '<table role="presentation" cellspacing="0" cellpadding="0" '
+        'style="margin:16px 0 0 0;width:100%;max-width:280px">'
+        "<tr><td>"
+        f'<a href="{safe_href}" style="display:block;box-sizing:border-box;width:100%;'
+        "padding:12px 16px;background:#111827;color:#ffffff;text-decoration:none;"
+        'font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;text-align:center;'
+        'border-radius:6px;">'
+        f"{safe_label}</a>"
+        "</td></tr></table>"
+    )
+
+
+def _receipt_item_row_html(item: RichOrderItem, labels: dict[str, str]) -> str:
+    title = html.escape(str(item.get("title") or "Item"))
+    qty = item.get("qty")
+    qty_label = labels["qty"].format(qty=html.escape(str(qty if qty is not None else 1)))
+    price_ngwee = _item_price_ngwee(item)
+    price_str = (
+        html.escape(f"K{ngwee_to_major_str(price_ngwee)}")
+        if price_ngwee is not None
+        else html.escape("K0.00")
+    )
+    discount = item.get("discount_percent")
+    compare_ngwee = item.get("compare_at_ngwee")
+    price_cell = price_str
+    if isinstance(discount, int) and discount >= 5 and isinstance(compare_ngwee, int):
+        compare_str = html.escape(f"K{ngwee_to_major_str(compare_ngwee)}")
+        pct = html.escape(str(discount))
+        price_cell = (
+            f'<span style="color:#9ca3af;text-decoration:line-through;font-size:12px">'
+            f"{compare_str}</span> "
+            f"{price_str} "
+            f'<span style="color:#dc2626;font-size:12px;font-weight:600">-{pct}%</span>'
+        )
+    image_url = str(item.get("image_url") or "").strip()
+    if image_url:
+        safe_img = html.escape(image_url, quote=True)
+        thumb = (
+            f'<img src="{safe_img}" alt="" width="{_ITEM_IMAGE_PX}" height="{_ITEM_IMAGE_PX}" '
+            f'style="display:block;width:{_ITEM_IMAGE_PX}px;height:{_ITEM_IMAGE_PX}px;'
+            'object-fit:cover;border-radius:6px;border:0" />'
+        )
+    else:
+        thumb = (
+            f'<p style="margin:0;width:{_ITEM_IMAGE_PX}px;height:{_ITEM_IMAGE_PX}px;'
+            "line-height:"
+            f'{_ITEM_IMAGE_PX}px;text-align:center;background:#e5e7eb;color:#6b7280;'
+            f'font-size:11px;border-radius:6px;font-family:Arial,Helvetica,sans-serif">'
+            "—</p>"
+        )
+    return (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="margin:0 0 12px 0;border-bottom:1px solid #eeeeee">'
+        "<tr>"
+        f'<td width="{_ITEM_IMAGE_PX}" valign="top" style="padding:0 12px 12px 0">{thumb}</td>'
+        '<td valign="top" style="padding:0 0 12px 0;font-family:Arial,Helvetica,sans-serif">'
+        '<p style="margin:0 0 6px 0;font-size:14px;line-height:1.35;'
+        'color:#111827;font-weight:600">'
+        f"{title}</p>"
+        f'<p style="margin:0 0 4px 0;font-size:12px;color:#6b7280">{qty_label}</p>'
+        f'<p style="margin:0;font-size:14px;color:#111827">{price_cell}</p>'
+        "</td></tr></table>"
+    )
+
+
+def build_rich_order_receipt_email_html(
+    *,
+    locale: str,
+    order_id: str,
+    amount_major: str,
+    payload: dict[str, Any],
+) -> str:
+    labels = _rich_receipt_labels(locale)
+    copy = _rich_receipt_copy(locale, order_id)
+    items_raw = payload.get("items")
+    items: list[RichOrderItem] = []
+    if isinstance(items_raw, list):
+        items = [cast(RichOrderItem, row) for row in items_raw if isinstance(row, dict)]
+    shown = items[:_MAX_RICH_RECEIPT_ITEMS]
+    extra = max(len(items) - len(shown), 0)
+    order_url = str(payload.get("order_url") or "").strip()
+    address = str(payload.get("address_label") or "").strip()
+    rows = "".join(_receipt_item_row_html(item, labels) for item in shown)
+    more_line = ""
+    if extra > 0:
+        more_line = (
+            f'<p style="margin:0 0 16px 0;font-size:13px;color:#6b7280;'
+            f'font-family:Arial,Helvetica,sans-serif">'
+            f'{html.escape(labels["and_more"].format(count=extra))}</p>'
+        )
+    address_block = ""
+    if address:
+        address_block = (
+            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+            'style="margin:16px 0;background:#f9fafb;border-radius:8px">'
+            '<tr><td style="padding:12px 14px;font-family:Arial,Helvetica,sans-serif">'
+            f'<p style="margin:0 0 4px 0;font-size:12px;color:#6b7280;font-weight:600">'
+            f'{html.escape(labels["delivery"])}</p>'
+            f'<p style="margin:0;font-size:14px;color:#111827;line-height:1.4">'
+            f"{html.escape(address)}</p>"
+            "</td></tr></table>"
+        )
+    receipt_meta = _receipt_meta_block_html(payload, rich=True)
+    total_line = (
+        f'<p style="margin:16px 0 4px 0;font-size:12px;color:#6b7280;'
+        f'font-family:Arial,Helvetica,sans-serif">{html.escape(labels["order_total"])}</p>'
+        f'<p style="margin:0 0 16px 0;font-size:18px;font-weight:700;color:#111827;'
+        f'font-family:Arial,Helvetica,sans-serif">K{html.escape(amount_major)}</p>'
+    )
+    view_order = _bullet_button(labels["view_order"], order_url)
+    return (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="max-width:600px;margin:0 auto;background:#ffffff">'
+        "<tr><td style=\"padding:20px 16px 8px 16px;font-family:Arial,Helvetica,sans-serif\">"
+        '<p style="margin:0 0 4px 0;font-size:22px;font-weight:700;color:#111827">Convergeo</p>'
+        '<p style="margin:0 0 16px 0;font-size:12px;color:#6b7280">shop at vergeo5.com</p>'
+        f'<p style="margin:0 0 8px 0;font-size:18px;font-weight:700;color:#111827">'
+        f'{html.escape(copy["status"])}</p>'
+        f'<p style="margin:0 0 16px 0;font-size:14px;line-height:1.45;color:#374151">'
+        f'{html.escape(copy["lead"])}</p>'
+        f"{receipt_meta}"
+        f'<p style="margin:0 0 12px 0;font-size:12px;color:#6b7280">'
+        f'Order <strong style="color:#111827">{html.escape(order_id)}</strong></p>'
+        f"{rows}{more_line}{address_block}{total_line}{view_order}"
+        "</td></tr></table>"
+    )
+
+
+def build_rich_order_receipt_email_plain(
+    *,
+    locale: str,
+    order_id: str,
+    amount_major: str,
+    payload: dict[str, Any],
+) -> str:
+    labels = _rich_receipt_labels(locale)
+    copy = _rich_receipt_copy(locale, order_id)
+    lines = [
+        "Convergeo",
+        "shop at vergeo5.com",
+        "",
+        copy["status"],
+        copy["lead"],
+        _RECEIPT_DOCUMENT_TITLE,
+    ]
+    number = _receipt_number_from_payload(payload)
+    if number:
+        lines.append(f"No: {number}")
+    lines.append(f"{_SELLER_TPIN_LABEL} {_seller_tpin_value(payload)}")
+    lines.extend(["", f"Order {order_id}", ""])
+    items_raw = payload.get("items")
+    if isinstance(items_raw, list):
+        shown = 0
+        for row in items_raw:
+            if not isinstance(row, dict) or shown >= _MAX_RICH_RECEIPT_ITEMS:
+                continue
+            title = str(row.get("title") or "Item")
+            qty = row.get("qty")
+            price_ngwee = _item_price_ngwee(cast(RichOrderItem, row))
+            price = f"K{ngwee_to_major_str(price_ngwee)}" if price_ngwee is not None else "K0.00"
+            lines.append(f"- {title} (Qty {qty if qty is not None else 1}) {price}")
+            shown += 1
+        extra = len(items_raw) - shown
+        if extra > 0:
+            lines.append(labels["and_more"].format(count=extra))
+    address = str(payload.get("address_label") or "").strip()
+    if address:
+        lines.extend(["", f"{labels['delivery']}: {address}"])
+    lines.extend(["", f"{labels['order_total']}: K{amount_major}", ""])
+    order_url = str(payload.get("order_url") or "").strip()
+    if order_url:
+        lines.append(f"{labels['view_order']}: {order_url}")
+    return "\n".join(lines)
+
+
+def _plain_text_from_html_body(html_body: str) -> str:
+    text = re.sub(r"<br\s*/?>", "\n", html_body, flags=re.IGNORECASE)
+    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\n{3,}", "\n\n", html.unescape(text)).strip()
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -595,18 +874,71 @@ def render_email_html(
             ),
         }
     )
+    vars_map["receipt_meta_block"] = _receipt_meta_block_html(payload, rich=False)
     stream = email_stream_for(template_name)
     subject = f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}"
-    body = strings["body"].format(**vars_map)
+    amount_major = _format_amount(payload)
+    display_order_id = vars_map["order_id"]
+    if _payload_supports_rich_receipt(template_name, payload):
+        body = build_rich_order_receipt_email_html(
+            locale=locale,
+            order_id=display_order_id,
+            amount_major=amount_major,
+            payload=payload,
+        )
+    else:
+        body = strings["body"].format(**vars_map)
     subject_key = strings["subject_key"]
     body_key = strings["body_key"]
-    wrapped = (
-        '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
-        f"{body}"
-        '<p style="color:#666;font-size:12px">Vergeo5 · vergeo5.com</p>'
-        "</div>"
-    )
+    if _payload_supports_rich_receipt(template_name, payload):
+        footer = (
+            f'<p style="margin:16px 0 0 0;color:#6b7280;font-size:12px;'
+            f'font-family:Arial,Helvetica,sans-serif;text-align:center">'
+            f"{html.escape(_rich_receipt_labels(locale)['footer'])}</p>"
+        )
+        wrapped = (
+            '<div style="margin:0;padding:0;background:#f3f4f6;color:#1a1a1a">'
+            f"{body}"
+            f"{footer}"
+            "</div>"
+        )
+    else:
+        wrapped = (
+            '<div style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;max-width:560px">'
+            f"{body}"
+            '<p style="color:#666;font-size:12px">Vergeo5 · vergeo5.com</p>'
+            "</div>"
+        )
     return subject, wrapped, subject_key, body_key
+
+
+def render_email_plain_text(
+    template: str | None,
+    *,
+    locale: str = "en",
+    payload: dict[str, Any],
+) -> str:
+    """Plain-text part for multipart/alternative emails (Resend ``text`` field)."""
+    if not template or template not in EMAIL_TEMPLATES:
+        raise UnknownEmailTemplateError(f"no email template for {template!r}")
+    order_id = str(
+        payload.get("order_reference")
+        or payload.get("order_id")
+        or payload.get("entity_id")
+        or ""
+    )
+    if len(order_id) == 36 and order_id.count("-") == 4:
+        order_id = order_id[:8].upper()
+    amount_major = _format_amount(payload)
+    if _payload_supports_rich_receipt(template, payload):
+        return build_rich_order_receipt_email_plain(
+            locale=locale,
+            order_id=order_id,
+            amount_major=amount_major,
+            payload=payload,
+        )
+    _, html_body, _, _ = render_email_html(template, locale=locale, payload=payload)
+    return _plain_text_from_html_body(html_body)
 
 
 _RESEND_TAG_INVALID = re.compile(r"[^A-Za-z0-9_-]")
@@ -711,6 +1043,11 @@ class ResendEmailAdapter:
             locale=locale,
             payload=message.payload,
         )
+        text_body = render_email_plain_text(
+            message.template,
+            locale=locale,
+            payload=message.payload,
+        )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -727,6 +1064,7 @@ class ResendEmailAdapter:
                     "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
+                    "text": text_body,
                     "tags": [
                         {
                             "name": "template",
