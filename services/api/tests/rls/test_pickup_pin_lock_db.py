@@ -94,7 +94,7 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     scrubbed = json.loads(res.rows[-1])
     assert "pickup_pin" not in scrubbed and "pickup_qr_token" not in scrubbed
     assert "123456" not in res.rows[-1]
-    # Scrub migration SQL is frozen until a reviewed follow-up migration; runtime copy uses Convergeo.
+    # Frozen scrub migration SQL (Vergeo5 literal); runtime notify copy is Convergeo.
     assert scrubbed["pickup_details"] == "Your pickup PIN is in your Vergeo5 order page."
     untouched = app_db.run(
         "select payload ->> 'pickup_details' from public.notification_outbox "
