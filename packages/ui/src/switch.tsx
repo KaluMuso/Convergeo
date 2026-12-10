@@ -27,7 +27,7 @@ export function Switch({
     <label
       htmlFor={id}
       className={cx(
-        "flex min-h-11 min-w-0 max-w-full cursor-pointer items-start gap-3",
+        "flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-3",
         disabled && "cursor-not-allowed opacity-60",
         className,
       )}
