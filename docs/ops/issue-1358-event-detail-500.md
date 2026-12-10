@@ -25,4 +25,4 @@ This is the same class of failure Next documents for mixing ISR segment config w
 
 ## Local repro (optional)
 
-Build and start customer app with production env, hit a public event slug while the old segment still exported `revalidate` alongside `cookies()` — render throws `DYNAMIC_SERVER_USAGE`. After the fix, the same URL returns 200 and `dynamic === "force-dynamic"`.
+Build and start customer app with production env, hit a public event slug while the old segment still exported `revalidate` alongside `cookies()` — render throws `DYNAMIC_SERVER_USAGE`. After the fix, the same URL is no longer **500** (`dynamic === "force-dynamic"`). Step-by-step + raw logs: `docs/ops/incidents/1358-event-page-500-repro.md` and `docs/ops/incidents/1358-next-start-curl-transcript.txt`.

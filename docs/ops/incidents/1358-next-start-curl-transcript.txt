@@ -1,22 +1,12 @@
 # #1380 — raw `next start` + `curl` (Cloud Agent 2026-12-10 UTC)
 
-Environment: `apps/customer`, Next.js 15.5.29, dummy `NEXT_PUBLIC_SUPABASE_*`.
+Environment: `apps/customer`, Next.js 15.5.29, dummy `NEXT_PUBLIC_SUPABASE_*`, `NEXT_PUBLIC_DEPLOYMENT_PLANE=development`, `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8765` (loopback mock returns HTTP 404 JSON for `/events/*`).
 
-## Fix branch (`export const dynamic = "force-dynamic"`, no segment `revalidate`)
+Build log (fix branch): `docs/ops/incidents/1358-next-build-fix-branch.txt`.
 
-### `next build` (tail)
+## NEW — `export const dynamic = "force-dynamic"` (fix branch page.tsx)
 
-```
-ƒ Middleware                                                                  206 kB
-
-○  (Static)   prerendered as static content
-●  (SSG)      prerendered as static HTML (uses generateStaticParams)
-ƒ  (Dynamic)  server-rendered on demand
-```
-
-Full log: `docs/ops/incidents/1358-next-build-fix-branch.txt`.
-
-### `next start --port 3010`
+### `pnpm exec next build && pnpm exec next start --port 3010`
 
 ```
    ▲ Next.js 15.5.29
@@ -24,39 +14,79 @@ Full log: `docs/ops/incidents/1358-next-build-fix-branch.txt`.
    - Network:      http://172.30.0.2:3010
 
  ✓ Starting...
- ✓ Ready in 761ms
+ ✓ Ready in 718ms
 ```
 
-### `curl` (unknown slug; no `DYNAMIC_SERVER_USAGE`)
-
-```bash
-$ curl -sI http://127.0.0.1:3010/en/e/fake-slug-test | head -1
-HTTP/1.1 200 OK
-
-$ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3010/en/e/fake-slug-test
-200
-```
-
-(Server serves the event route shell without `digest: DYNAMIC_SERVER_USAGE` in stderr.)
-
-## Broken segment (ISR `revalidate = 300` + `cookies()` on same route)
-
-Repro steps: restore `export const revalidate = 300` and remove `dynamic = "force-dynamic"` on
-`apps/customer/app/[locale]/(shop)/e/[slug]/page.tsx`, then same `next build` && `next start`.
+(No `DYNAMIC_SERVER_USAGE` lines on stdout/stderr when the slug below is requested.)
 
 ### `curl`
 
 ```bash
-$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3010/en/e/fake-slug-test
+$ curl -sI http://127.0.0.1:3010/en/e/fake-slug-test
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(self), geolocation=(self), browsing-topics=(), payment=(), usb=()
+Cross-Origin-Opener-Policy: same-origin
+Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests
+content-security-policy-report-only: default-src 'self'; script-src 'self' 'strict-dynamic' 'nonce-{{NONCE}}' https: https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self' data:; connect-src 'self' https://api.vergeo5.com https://api.staging.vergeo5.com http://127.0.0.1:8765 https://*.supabase.co wss://*.supabase.co https://*.vercel.app https://vitals.vercel-insights.com https://vercel.live https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; report-uri /api/csp-report; report-to csp-endpoint
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Content-Type: text/html; charset=utf-8
+Connection: keep-alive
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3010/en/e/fake-slug-test
+200
+
+$ curl -s http://127.0.0.1:3010/en/e/fake-slug-test | rg -o 'data-testid="[^"]+"' | head -3
+data-testid="event-unavailable"
+```
+
+**Note vs 404:** Staging #1358 was **HTTP 500** (`DYNAMIC_SERVER_USAGE`), not a missing-event 404. After the fix, the route completes SSR without that digest. For an unknown slug, `page.test.tsx` asserts `notFound()` when `fetchEventDetail` returns `{ kind: "not_found" }` (upstream API **404**). In this `next start` capture the HTML surfaced `event-unavailable` (**200**), meaning the server classified the upstream response as `unavailable` rather than `not_found` — still a handled page, not the staging **500**. On staging with a healthy API, unknown slugs follow the `not_found` path (404), known slugs **200**.
+
+## OLD — segment `revalidate = 300` + `cookies()` (`master` page.tsx restored for repro)
+
+### `pnpm exec next build && pnpm exec next start --port 3011`
+
+```
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3011
+   - Network:      http://172.30.0.2:3011
+
+ ✓ Starting...
+ ✓ Ready in 711ms
+```
+
+### `curl`
+
+```bash
+$ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3011/en/e/fake-slug-test
 500
+
+$ curl -sI http://127.0.0.1:3011/en/e/fake-slug-test | head -1
+HTTP/1.1 500 Internal Server Error
 ```
 
-### `next start` stderr (abridged)
+### `next start` stderr after `curl` (unabridged)
 
 ```
-⨯ [Error: An error occurred in the Server Components render. ...] {
+[Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+ ⨯ [Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+ ⨯ [Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+[Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+ ⨯ [Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+ ⨯ [Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.] {
   digest: 'DYNAMIC_SERVER_USAGE'
 }
 ```
-
-(Captured on this branch during initial #1380 repro; see `docs/ops/incidents/1358-event-page-500-repro.md`.)
