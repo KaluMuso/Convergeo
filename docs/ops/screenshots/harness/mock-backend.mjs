@@ -107,6 +107,19 @@ export function startMockBackend({ port = 54321, log = false } = {}) {
       if (!exact && !match) continue;
       const signedIn = Boolean(req.headers.authorization?.startsWith("Bearer ey"));
       const body = typeof handler === "function" ? handler({ url, match, signedIn }) : handler;
+      if (body && typeof body === "object" && body.__status === 503) {
+        if (log) console.log(`[mock] 503 ${key}`);
+        return reply(503, {
+          error: {
+            code: "service_unavailable",
+            message: "Tax identifiers are not available yet",
+            details: {
+              message_key: body.message_key ?? "vendor.taxIds.errors.unavailable",
+            },
+            request_id: "fixture",
+          },
+        });
+      }
       if (log) console.log(`[mock] 200 ${key}`);
       return reply(200, body);
     }

@@ -1126,6 +1126,38 @@
       "previewAccent": "New arrivals"
     }
   },
+  "taxIds": {
+    "tpin": {
+      "sectionTitle": ":warning: ZRA tax ID",
+      "intro": ":warning: Your 10-digit ZRA TPIN is printed on the buyer's payment receipt when you provide it.",
+      "label": ":warning: ZRA TPIN",
+      "placeholder": ":warning: e.g. 1002 003 004",
+      "help": ":warning: Optional. Enter all 10 digits; spaces are fine. Leave blank to remove it.",
+      "save": ":warning: Save TPIN",
+      "saving": ":warning: Saving…",
+      "saved": ":warning: TPIN saved. It will appear on new receipts."
+    },
+    "smartInvoice": {
+      "heading": ":warning: ZRA Smart Invoice",
+      "intro": ":warning: Optional. If you issued a ZRA Smart Invoice for this order, add its number here so it appears on the buyer's receipt.",
+      "label": ":warning: ZRA Smart Invoice no.",
+      "help": ":warning: Up to 64 characters: letters, digits, spaces, and . / _ -",
+      "whenPaid": ":warning: You can add a Smart Invoice number after the order is paid or marked pay-on-delivery.",
+      "save": ":warning: Save Smart Invoice no.",
+      "saving": ":warning: Saving…",
+      "saved": ":warning: Smart Invoice number saved for this order."
+    },
+    "errors": {
+      "unavailable": ":warning: Tax ID fields are not available yet. Try again later — your details are not hidden.",
+      "noBusiness": ":warning: Link your shop to a registered business before adding a TPIN.",
+      "notOwner": ":warning: Only the business owner can change the TPIN.",
+      "orderNotPaid": ":warning: You can only add a Smart Invoice number on a paid or pay-on-delivery order that is not cancelled.",
+      "tpinInvalid": ":warning: Enter exactly 10 digits, or leave the field blank to clear it.",
+      "smartInvoiceInvalid": ":warning: Use letters, digits, spaces, and . / _ - only (up to 64 characters), or leave blank to clear.",
+      "loadFailed": ":warning: Could not load tax details. Try again.",
+      "saveFailed": ":warning: Could not save. Try again."
+    }
+  },
   "orders": {
     "meta": {
       "title": "Order detail — Vergeo5 Vendor",
