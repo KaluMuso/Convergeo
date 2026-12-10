@@ -196,6 +196,7 @@ export function FloatingActions({
   };
 
   const onAskPage = pathname.startsWith(`/${locale}/ask`);
+  // Same rule as the mobile tab bar: no FAB stack on cart/checkout so payment CTAs stay clear.
   const showFabStack = shouldRenderShopBottomNav(pathname, locale);
 
   return (

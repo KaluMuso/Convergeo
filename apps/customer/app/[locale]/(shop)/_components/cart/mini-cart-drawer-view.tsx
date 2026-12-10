@@ -49,7 +49,10 @@ export function MiniCartEmptyState({
   onBrowse,
 }: {
   locale: string;
-  labels: Pick<MiniCartLabels, "emptyTitle" | "emptyBody" | "browseCta" | "emptyTrust">;
+  labels: Pick<
+    MiniCartLabels,
+    "emptyTitle" | "emptyBody" | "browseCta" | "emptyReturnsCta" | "emptyTrust"
+  >;
   onBrowse?: () => void;
 }) {
   return (
@@ -64,6 +67,14 @@ export function MiniCartEmptyState({
       <LinkButton href={`/${locale}`} variant="secondary" onClick={onBrowse} LinkComponent={Link}>
         {labels.browseCta}
       </LinkButton>
+      <Link
+        href={`/${locale}/account/orders?from=returns`}
+        className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+        data-testid="mini-cart-empty-returns-link"
+        onClick={onBrowse}
+      >
+        {labels.emptyReturnsCta}
+      </Link>
       <CartEmptyTrustList labels={labels.emptyTrust} compact />
     </div>
   );

@@ -6728,6 +6728,8 @@ export type Database = {
           pickup_token_version: number
           platform_fee_ngwee: number
           ready_at: string | null
+          seller_smart_invoice_no: string | null
+          seller_smart_invoice_no_set_at: string | null
           status: string
           updated_at: string
           vendor_id: string
@@ -6759,6 +6761,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id: string
@@ -6790,6 +6794,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id?: string
@@ -9543,6 +9549,8 @@ export type Database = {
           pacra_verified_by: string | null
           registration_type: string
           status: string
+          tpin: string | null
+          tpin_verified_at: string | null
           trial_ends_at: string
           updated_at: string
         }
@@ -9557,6 +9565,8 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
           updated_at?: string
         }
@@ -9571,6 +9581,8 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
           updated_at?: string
         }

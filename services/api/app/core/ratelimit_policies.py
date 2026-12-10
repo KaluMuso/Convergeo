@@ -243,6 +243,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /vendor/listings/{listing_id}/images/reorder": STANDARD_WRITE,
     "PATCH /vendor/listings/{listing_id}/stock": STANDARD_WRITE,
     "PATCH /vendor/profile": STANDARD_WRITE,
+    "PUT /vendor/profile/tpin": STANDARD_WRITE,
+    "PUT /vendor/orders/{order_id}/smart-invoice-no": STANDARD_WRITE,
     # Shop-wide free-delivery terms (money-adjacent). Enforced in-router
     # (vendor_delivery._limit), keyed by user.
     "PATCH /vendor/delivery-terms": SENSITIVE_WRITE,

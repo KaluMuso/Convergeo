@@ -14,6 +14,7 @@
   "nav": {
     "overview": "Chidziwitso",
     "orders": "Ma-order",
+    "returns": "Ma-return",
     "tickets": "Ma-ticket",
     "jobs": "Ma-job",
     "quotes": "Ma-quote ya product",
@@ -37,6 +38,9 @@
     "ordersTitle": "Ma-order",
     "ordersBody": "Tsatirani delivery, pickup, ndi payment pa seller aliyense.",
     "ordersCta": "Onani ma-order",
+    "returnsTitle": "Returns ndi mavuto",
+    "returnsBody": "Pemphani return kapena nenani vuto pa order yolipidwa. Timasunga ndalama za Mobile Money ndi card mu escrow mpaka kutumiza kutsimikizidwe.",
+    "returnsCta": "Yambani kuchokera ku ma-order anu",
     "savedTitle": "Zosungidwa",
     "savedEmpty": "Palibe zosungidwa pa device iyi.",
     "savedCount": "Zosungidwa {count} pa device iyi",

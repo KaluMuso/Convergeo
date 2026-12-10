@@ -166,6 +166,11 @@ describe("ShopHeader", () => {
     expect(screen.getAllByTestId("header-theme-toggle")[0]).toHaveAccessibleName(/Theme: /);
   });
 
+  it("uses the shared glass bar surface", () => {
+    render(<ShopHeader locale="en" labels={labels} />);
+    expect(screen.getByTestId("shop-header")).toHaveClass("v-glass", "v-glass--bar");
+  });
+
   it("matches the approved desktop chrome structure snapshot", () => {
     const { container } = render(<ShopHeader locale="en" labels={labels} />);
     expect(container.firstChild).toMatchSnapshot();
