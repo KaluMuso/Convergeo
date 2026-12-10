@@ -13,11 +13,11 @@ The phone login help control is a `<button type="button">` inside `FormField` he
 
 ## E2E spec — parent vs fix
 
-| SHA                                         | Role                                  | Expected `vendor-login-email-toggle.spec.ts` |
-| ------------------------------------------- | ------------------------------------- | -------------------------------------------- |
-| `5e7de375218c68fafb91b02bbd968f6933c51542`  | Parent (form-field help wrapper only) | **Fails** offset pointer click on 360×800    |
-| `170926fb861586ac7f500dddfa6d23c5ca81890b`  | Fix (`min-h-11` touch target)         | **Passes**                                   |
-| `HEAD` on `cursor/vendor-email-toggle-5945` | Same fix + master merge               | **Passes**                                   |
+| SHA                                        | Role                                  | Expected `vendor-login-email-toggle.spec.ts` |
+| ------------------------------------------ | ------------------------------------- | -------------------------------------------- |
+| `5e7de375218c68fafb91b02bbd968f6933c51542` | Parent (form-field help wrapper only) | **Fails** offset pointer click on 360×800    |
+| `170926fb861586ac7f500dddfa6d23c5ca81890b` | Fix (`min-h-11` touch target)         | **Passes**                                   |
+| `7a5fa464f2c7d74a400554444971fcbefd64ed1e` | Same fix + master merge (local proof) | **Passes**                                   |
 
 Repro locally (vendor app on `:3001`):
 
