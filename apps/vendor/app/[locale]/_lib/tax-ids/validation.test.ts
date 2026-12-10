@@ -23,6 +23,11 @@ describe("validateTpinInput", () => {
   it("rejects wrong length or non-digits", () => {
     expect(validateTpinInput("123")).toBe("invalid");
     expect(validateTpinInput("abcdefghij")).toBe("invalid");
+    expect(validateTpinInput("10020030041")).toBe("invalid");
+  });
+
+  it("maps whitespace-only input to a null save payload", () => {
+    expect(tpinPayload("   ")).toBeNull();
   });
 });
 
@@ -34,6 +39,20 @@ describe("validateSmartInvoiceInput", () => {
 
   it("rejects illegal characters", () => {
     expect(validateSmartInvoiceInput("SI#1")).toBe("invalid");
+  });
+
+  it("accepts up to 64 characters and rejects longer values", () => {
+    const max = `A${"b".repeat(63)}`;
+    expect(max).toHaveLength(64);
+    expect(validateSmartInvoiceInput(max)).toBe("ok");
+    expect(validateSmartInvoiceInput(`${max}x`)).toBe("invalid");
+  });
+
+  it("treats blank smart invoice input as clearable", () => {
+    expect(validateSmartInvoiceInput("")).toBe("empty");
+    expect(validateSmartInvoiceInput("   ")).toBe("empty");
+    expect(smartInvoicePayload("")).toBeNull();
+    expect(smartInvoicePayload("   ")).toBeNull();
   });
 });
 
