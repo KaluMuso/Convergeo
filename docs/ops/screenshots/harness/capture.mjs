@@ -28,7 +28,7 @@ const DEV_ONLY_PATHS = new Set(["/sw.js", "/favicon.ico"]);
 
 const APPS = {
   customer: {
-    task: "t32",
+    task: process.env.SCREENSHOT_TASK ?? "t32",
     base: process.env.CUSTOMER_URL ?? "http://127.0.0.1:3000",
     mockPort: 54331,
     roles: ["customer"],
@@ -48,10 +48,21 @@ const APPS = {
       { name: "search", path: "/en/search?q=laptop", signedIn: false },
       { name: "categories", path: "/en/categories", signedIn: false },
       { name: "help", path: "/en/help", signedIn: false },
+      {
+        name: "pdp",
+        path: "/en/p/hp-250-g9-core-i5",
+        signedIn: false,
+        height: { 360: 2200, 1280: 1800 },
+      },
+      {
+        name: "checkout",
+        path: "/en/checkout",
+        height: { 360: 1400, 1280: 1000 },
+      },
     ],
   },
   vendor: {
-    task: process.env.VENDOR_SCREENSHOT_TASK ?? "t33",
+    task: process.env.SCREENSHOT_TASK ?? "t33",
     base: process.env.VENDOR_URL ?? "http://127.0.0.1:3001",
     mockPort: 54332,
     roles: ["customer", "vendor"],

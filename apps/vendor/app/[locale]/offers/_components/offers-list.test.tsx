@@ -37,6 +37,25 @@ describe("OffersList", () => {
     expect(await screen.findByTestId("offers-empty-state")).toBeTruthy();
   });
 
+  it("does not show the empty state while retrying after a load failure", async () => {
+    const user = userEvent.setup();
+    let resolveRetry: (value: { items: [] }) => void = () => {};
+    list.mockRejectedValueOnce(new Error("network"));
+    list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        }),
+    );
+    render(<OffersList locale="en" />);
+    await screen.findByTestId("offers-error-state");
+    await user.click(screen.getByTestId("offers-error-state-retry"));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("offers-empty-state")).toBeNull();
+    resolveRetry({ items: [] });
+    expect(await screen.findByTestId("offers-empty-state")).toBeTruthy();
+  });
+
   it("shows action errors without replacing the list", async () => {
     const user = userEvent.setup();
     archive.mockRejectedValueOnce(new Error("fail"));

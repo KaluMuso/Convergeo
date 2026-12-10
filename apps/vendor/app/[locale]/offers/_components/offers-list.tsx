@@ -48,6 +48,7 @@ export function OffersList({ locale }: { locale: string }) {
 
   const load = useCallback(() => {
     setLoadFailed(false);
+    setItems(null);
     api
       .list()
       .then((response) => {

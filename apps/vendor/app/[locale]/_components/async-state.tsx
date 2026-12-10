@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 type VendorErrorStateProps = {
   title: string;
   body?: string;
-  retryLabel: string;
+  retryLabel?: string;
   onRetry?: () => void;
   action?: ReactNode;
   "data-testid"?: string;
@@ -58,7 +58,7 @@ export function VendorEmptyState({
       action={action}
       illustration={illustration}
       data-testid={dataTestId ?? "vendor-empty-state"}
-      className="w-full rounded-xl border border-border bg-surface"
+      className="w-full rounded-xl border border-dashed border-border bg-surface"
     />
   );
 }
