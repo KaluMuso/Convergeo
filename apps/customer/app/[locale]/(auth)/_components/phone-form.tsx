@@ -7,6 +7,7 @@ import { Input } from "@vergeo/ui/src/input";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { visibleAuthFieldError } from "./auth-deferred-errors";
 import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
@@ -60,20 +61,34 @@ export function PhoneForm({
   const router = useRouter();
   const [countryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [nationalNumber, setNationalNumber] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const phoneMissing = !nationalNumber.trim();
+  const phoneRequiredError = visibleAuthFieldError({
+    invalid: phoneMissing,
+    submitAttempted,
+    touched: phoneTouched,
+    message: labels.required,
+  });
+  const phoneFormatError =
+    submitAttempted && nationalNumber.trim() && !isValidZambianMobile(nationalNumber)
+      ? labels.invalidPhone
+      : undefined;
+  const phoneError = phoneFormatError ?? phoneRequiredError ?? formError ?? undefined;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage(null);
+    setFormError(null);
+    setSubmitAttempted(true);
 
     if (!nationalNumber.trim()) {
-      setErrorMessage(labels.required);
       return;
     }
 
     if (!isValidZambianMobile(nationalNumber)) {
-      setErrorMessage(labels.invalidPhone);
       return;
     }
 
@@ -92,17 +107,14 @@ export function PhoneForm({
       if (error) {
         const parsed = parseAuthError(error);
         if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
+          setFormError(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
         } else {
-          setErrorMessage(labels.sendFailed);
+          setFormError(labels.sendFailed);
         }
         return;
       }
 
       const params = new URLSearchParams({ phone });
-      // Only a destination that already survives the post-auth sanitizer is
-      // echoed forward; an external/absolute `next` is dropped here rather
-      // than round-tripped through the OTP URL.
       const forwardNext = forwardableNextParam(locale, nextParam);
       if (forwardNext) {
         params.set("next", forwardNext);
@@ -117,17 +129,21 @@ export function PhoneForm({
           body = undefined;
         }
         const retryAfter = parseRetryAfterFromResponse(response, body) ?? 60;
-        setErrorMessage(labels.throttled.replace("{seconds}", String(retryAfter)));
+        setFormError(labels.throttled.replace("{seconds}", String(retryAfter)));
         return;
       }
-      setErrorMessage(labels.sendFailed);
+      setFormError(labels.sendFailed);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form className="flex w-full flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
+    <form
+      className="flex w-full flex-col gap-4"
+      noValidate
+      onSubmit={(event) => void handleSubmit(event)}
+    >
       <FormField
         label={labels.phoneLabel}
         helpText={
@@ -146,7 +162,7 @@ export function PhoneForm({
             labels.phoneHelp
           )
         }
-        errorMessage={errorMessage ?? undefined}
+        errorMessage={phoneError}
         required
         requiredMarker="*"
         asGroup
@@ -172,10 +188,11 @@ export function PhoneForm({
               aria-label={labels.nationalNumber}
               aria-required
               value={nationalNumber}
-              error={Boolean(errorMessage)}
+              error={Boolean(phoneError)}
               onChange={(event) => {
                 setNationalNumber(normalizeNationalNumber(event.target.value));
               }}
+              onBlur={() => setPhoneTouched(true)}
             />
           </div>
         </div>

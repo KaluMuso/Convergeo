@@ -1538,7 +1538,7 @@
     },
     "hold": {
       "noticeTitle": "⚠ Payouts paused for 24 hours",
-      "noticeBody": "⚠ After changing your mobile-money number, payouts are held for 24 hours while we verify the change. You will be notified when payouts resume."
+      "noticeBody": "⚠ After changing your mobile-money number, payouts stay paused until {time} while we verify the change. You will be notified when payouts resume."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -2823,7 +2823,11 @@
       "heading": "⚠ Notifications",
       "body": "⚠ See your alerts and choose where order updates reach you.",
       "open": "⚠ Open notifications",
-      "whatsapp": "⚠ WhatsApp number"
+      "whatsapp": "⚠ WhatsApp number",
+      "whatsappOptIn": "⚠ Send new-order alerts on WhatsApp",
+      "whatsappStopHint": "⚠ Reply STOP to opt out.",
+      "whatsappSaving": "⚠ Saving…",
+      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts."
     },
     "payout": {
       "heading": "⚠ Payout method",

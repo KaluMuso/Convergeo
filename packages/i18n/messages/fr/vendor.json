@@ -1525,7 +1525,7 @@
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
-      "noticeBody": "Vous avez changé de numéro mobile money. Nous attendons 24 heures pour protéger votre argent. Nous vous écrirons à la reprise."
+      "noticeBody": "Vous avez changé de numéro mobile money. Les versements restent suspendus jusqu'à {time} pour protéger votre argent. Nous vous écrirons à la reprise."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -2780,7 +2780,11 @@
       "heading": "Notifications",
       "body": "Consultez vos alertes et choisissez où recevoir les mises à jour de commande.",
       "open": "Ouvrir les notifications",
-      "whatsapp": "Numéro WhatsApp"
+      "whatsapp": "Numéro WhatsApp sur votre boutique",
+      "whatsappOptIn": "Alertes nouvelles commandes sur WhatsApp",
+      "whatsappStopHint": "Répondez STOP pour vous désabonner.",
+      "whatsappSaving": "Enregistrement…",
+      "whatsappSaveFailed": "Impossible de mettre à jour les alertes WhatsApp."
     },
     "payout": {
       "heading": "Mode de versement",

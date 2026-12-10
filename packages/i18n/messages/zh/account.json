@@ -3,6 +3,7 @@
   "nav": {
     "overview": "概览",
     "orders": "订单",
+    "returns": "退货",
     "tickets": "门票",
     "jobs": "服务请求",
     "saved": "收藏",
@@ -200,6 +201,9 @@
     "ordersTitle": "订单",
     "ordersBody": "跟踪每位卖家的配送、自提与付款状态。",
     "ordersCta": "查看订单",
+    "returnsTitle": "退货与问题",
+    "returnsBody": "对已付款订单申请退货或报告问题。在您确认收货前，我们会在托管中保管移动支付和卡付款。",
+    "returnsCta": "从订单开始",
     "savedTitle": "收藏商品",
     "savedEmpty": "此设备上还没有收藏。",
     "savedCount": "此设备上有 {count} 件收藏",
