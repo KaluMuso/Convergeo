@@ -29,7 +29,7 @@ export async function fetchVendorProfile(
   const cacheInit =
     revalidate === false
       ? ({ cache: "no-store" } as const)
-      : ({ next: { revalidate, tags: [`vendor:${slug}`, "directory"] } } as const);
+      : { next: { revalidate, tags: [`vendor:${slug}`, "directory"] } };
   try {
     const response = await fetch(url, {
       ...cacheInit,
