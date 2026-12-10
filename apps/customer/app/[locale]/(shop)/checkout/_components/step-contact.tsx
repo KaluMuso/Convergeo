@@ -10,11 +10,6 @@ import { WhatsappOptInField } from "@vergeo/ui/src/whatsapp-opt-in-field";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
-  createAccountApiClient,
-  patchWhatsappOptInIfTicked,
-} from "../../../account/_components/account-api";
-
-import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
   isValidZambianMobile,
@@ -29,6 +24,10 @@ import {
   type CustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import {
+  createAccountApiClient,
+  patchWhatsappOptInIfTicked,
+} from "../../../account/_components/account-api";
 
 export type ContactStepLabels = {
   title: string;
