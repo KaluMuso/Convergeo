@@ -1,0 +1,46 @@
+# #1358 — Event detail `/e/[slug]` HTTP 500 (`DYNAMIC_SERVER_USAGE`)
+
+## Symptom
+
+Staging event detail URLs returned **HTTP 500** (generic Next.js error page). Server logs showed:
+
+```
+digest: 'DYNAMIC_SERVER_USAGE'
+```
+
+## Root cause
+
+The segment exported **`export const revalidate = 300`** (ISR) while the route handler calls **`cookies()`** for private-event access proof. On `next build` + `next start`, Next.js 15.5 serves prerendered ISR shells that cannot call `cookies()`, so the Server Components render throws and the client sees 500.
+
+`fetchEventDetail` still sets `next.revalidate` on its upstream fetch; removing segment `revalidate` does not remove HTTP caching for public slug fetches when no access cookie is sent.
+
+## Local repro (`next build` && `next start`)
+
+1. Temporarily restore `export const revalidate = 300` on  
+   `apps/customer/app/[locale]/(shop)/e/[slug]/page.tsx` (remove `export const dynamic = "force-dynamic"`).
+2. From `apps/customer`:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co \
+NEXT_PUBLIC_SUPABASE_ANON_KEY=dev \
+pnpm exec next build && pnpm exec next start --port 3010
+```
+
+3. Request any slug (API may 404; the failure happens before payload rendering):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3010/en/e/fake-slug-test
+# 500
+```
+
+4. Server stderr (abridged):
+
+```
+⨯ [Error: An error occurred in the Server Components render. ...] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+```
+
+5. With **`export const dynamic = "force-dynamic"`** (fix), the same curl returns **404** (unknown slug) or **200** (known slug), not 500.
+
+Captured in Cloud Agent repro on 2026-12-10 (Next.js 15.5.29).
