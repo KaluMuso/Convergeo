@@ -130,6 +130,24 @@ def _outbox(fake: FakeSupabaseClient) -> list[dict[str, Any]]:
     return fake.tables["notification_outbox"].rows
 
 
+def _prior_nudge(
+    fake: FakeSupabaseClient,
+    *,
+    template: str,
+    vendor_id: str,
+    day_suffix: str,
+    days_ago_created: int = 0,
+) -> None:
+    _outbox(fake).append(
+        {
+            "dedupe_key": f"{template}:{vendor_id}-{day_suffix}:email",
+            "template": template,
+            "created_at": (datetime.now(UTC) - timedelta(days=days_ago_created)).isoformat(),
+            "status": "sent",
+        }
+    )
+
+
 # --- Flags --------------------------------------------------------------------------------
 
 
@@ -179,6 +197,81 @@ def test_tick_requires_token(api: TestClient) -> None:
 
 
 # --- Selection ----------------------------------------------------------------------------
+
+
+def test_candidate_window_pages_past_nudged_vendors(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient
+) -> None:
+    """The first ``_CANDIDATE_LIMIT`` rows must not hide vendors beyond that window."""
+    monkeypatch.setattr(vendor_nudges, "BATCH_LIMIT", 10)
+    _flag(fake, "vendor_nudge_add_photos")
+    fake.tables["profiles"].rows.append({"id": OWNER_A, "locale": "en", "notif_prefs": {}})
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y%m%d")
+    for i in range(1200):
+        vendor_id = f"{i:08x}-0000-4000-8000-000000000001"
+        fake.tables["vendors"].rows.append(
+            {
+                "id": vendor_id,
+                "owner_user_id": OWNER_A,
+                "display_name": f"Shop {i}",
+                "status": "active",
+                "created_at": _stale_iso(48),
+            }
+        )
+        fake.tables["vendor_listings"].rows.append(
+            {
+                "id": f"{i:08x}-0000-4000-8000-000000000002",
+                "vendor_id": vendor_id,
+                "title_override": f"Item {i}",
+                "status": "active",
+                "stock_mode": "tracked",
+                "stock_qty": 3,
+                "created_at": (
+                    datetime.now(UTC) - timedelta(days=60, minutes=1200 - i)
+                ).isoformat(),
+                "updated_at": _stale_iso(2),
+            }
+        )
+        if i < 1000:
+            fake.tables["notification_outbox"].rows.append(
+                {
+                    "dedupe_key": f"vendor_nudge_add_photos:{vendor_id}-{yesterday}:email",
+                    "template": "vendor_nudge_add_photos",
+                    "created_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+                    "status": "sent",
+                }
+            )
+    service = type("S", (), {"client": fake})()
+    items, _ = vendor_nudges.fetch_vendor_nudges(service, only_enabled=True)
+    photo_items = [i for i in items if i["nudge"] == "add_photos"]
+    assert len(photo_items) == 10
+    assert all(int(i["vendor_id"].split("-", 1)[0], 16) >= 1000 for i in photo_items)
+
+
+def test_recently_nudged_queries_template_window_not_newest_cap(
+    fake: FakeSupabaseClient,
+) -> None:
+    template = "vendor_nudge_add_photos"
+    today = datetime.now(UTC).strftime("%Y%m%d")
+    for index in range(5001):
+        fake.tables["notification_outbox"].rows.append(
+            {
+                "dedupe_key": f"{template}:noise-{index}-{today}:email",
+                "template": template,
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+        )
+    fake.tables["notification_outbox"].rows.append(
+        {
+            "dedupe_key": f"{template}:{VENDOR_A}-{today}:email",
+            "template": template,
+            "created_at": (datetime.now(UTC) - timedelta(days=2)).isoformat(),
+        }
+    )
+    service = type("S", (), {"client": fake})()
+    assert VENDOR_A in vendor_nudges.recently_nudged(
+        service, template, now=datetime.now(UTC)
+    )
 
 
 def test_add_photos_counts_only_photo_less_active_listings(
@@ -301,8 +394,12 @@ def test_seven_day_window(
     _vendor(fake, VENDOR_A, OWNER_A)
     _listing(fake, "l-1", VENDOR_A, title="Kettle")
     earlier = (datetime.now(UTC) - timedelta(days=days_ago)).strftime("%Y%m%d")
-    _outbox(fake).append(
-        {"dedupe_key": f"vendor_nudge_add_photos:{VENDOR_A}-{earlier}:email", "status": "sent"}
+    _prior_nudge(
+        fake,
+        template="vendor_nudge_add_photos",
+        vendor_id=VENDOR_A,
+        day_suffix=earlier,
+        days_ago_created=days_ago,
     )
     assert (_tick(api)["enqueued"] == 1) is allowed
 
@@ -313,8 +410,11 @@ def test_dedupe_is_per_type(api: TestClient, fake: FakeSupabaseClient) -> None:
     _vendor(fake, VENDOR_A, OWNER_A)
     _listing(fake, "l-1", VENDOR_A, title="Empty", stock_qty=0)
     today = datetime.now(UTC).strftime("%Y%m%d")
-    _outbox(fake).append(
-        {"dedupe_key": f"vendor_nudge_no_stock:{VENDOR_A}-{today}:email", "status": "sent"}
+    _prior_nudge(
+        fake,
+        template="vendor_nudge_no_stock",
+        vendor_id=VENDOR_A,
+        day_suffix=today,
     )
     assert [i["nudge"] for i in _tick(api)["items"]] == ["add_photos"]
 
@@ -352,8 +452,12 @@ def test_vendor_isolation(api: TestClient, fake: FakeSupabaseClient) -> None:
     _listing(fake, "b-2", VENDOR_B, title="B fan", stock_qty=0, photos=1)
     # Vendor B was nudged about stock yesterday; that must not block vendor A.
     yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y%m%d")
-    _outbox(fake).append(
-        {"dedupe_key": f"vendor_nudge_no_stock:{VENDOR_B}-{yesterday}:email", "status": "sent"}
+    _prior_nudge(
+        fake,
+        template="vendor_nudge_no_stock",
+        vendor_id=VENDOR_B,
+        day_suffix=yesterday,
+        days_ago_created=1,
     )
     items = _tick(api)["items"]
     by_key = {(i["nudge"], i["vendor_id"]): i for i in items}

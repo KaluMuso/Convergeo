@@ -237,7 +237,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     # packages/i18n/messages/en/notifications.json under email.<template>.
     "stale_listing_alert": (
         VENDORS,
-        "{stale_count} of your Convergeo listings need a refresh",
+        "{stale_count} of your listings need a refresh",
         "<p>{stale_count} of your listings have had no stock or price update "
         "for {stale_days} days (for example: {stale_titles}).</p>"
         "<p>Open the Convergeo vendor app to check the price and stock, or pause what you "
@@ -261,7 +261,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     ),
     "vendor_nudge_finish_id": (
         VENDORS,
-        "Finish your ID check to start selling on Convergeo",
+        "Finish your ID check to start selling",
         "<p>Your shop <strong>{shop_name}</strong> is almost ready, "
         "but your ID check is not finished.</p>"
         "<p>Open the Convergeo vendor app and go to Verification to add your ID. "

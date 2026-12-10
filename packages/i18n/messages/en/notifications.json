@@ -200,7 +200,7 @@
       "body": "We prepared a landed-cost estimate for your import request. Open Source in the vendor app to see it."
     },
     "stale_listing_alert": {
-      "subject": "{stale_count} of your Convergeo listings need a refresh",
+      "subject": "{stale_count} of your listings need a refresh",
       "body": "<p>{stale_count} of your listings have had no stock or price update for {stale_days} days (for example: {stale_titles}).</p><p>Open the Convergeo vendor app to check the price and stock, or pause what you no longer sell, so buyers see accurate listings.</p>"
     },
     "vendor_nudge_add_photos": {
@@ -212,7 +212,7 @@
       "body": "<p>{listing_count} of your listings on Convergeo {listing_verb} no stock, so buyers cannot order them (for example: {listing_titles}).</p><p>Open the Convergeo vendor app, go to Listings and update the stock, or pause what you no longer sell.</p>"
     },
     "vendor_nudge_finish_id": {
-      "subject": "Finish your ID check to start selling on Convergeo",
+      "subject": "Finish your ID check to start selling",
       "body": "<p>Your shop <strong>{shop_name}</strong> is almost ready, but your ID check is not finished.</p><p>Open the Convergeo vendor app and go to Verification to add your ID. You can start selling once we approve it.</p><p>Reply to this email if you are stuck and we will help.</p>"
     }
   },
