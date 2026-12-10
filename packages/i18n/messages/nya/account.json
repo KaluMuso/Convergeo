@@ -204,12 +204,12 @@
       },
       "countdown": {
         "headline": "⚠ Pay before this time or the order is cancelled",
-        "days": "⚠ days",
-        "hours": "⚠ hrs",
-        "minutes": "⚠ min",
-        "seconds": "⚠ sec",
-        "expired": "⚠ Window ended",
-        "ariaLabel": "⚠ Time left: {time}"
+        "withinMinutes": "⚠ Pay within {minutes}m",
+        "withinHoursOnly": "⚠ Pay within {hours}h",
+        "withinHoursMinutes": "⚠ Pay within {hours}h {minutes}m",
+        "withinDaysHoursMinutes": "⚠ Pay within {days}d {hours}h {minutes}m",
+        "expired": "⚠ Expired",
+        "ariaLabel": "⚠ Pay within {time}"
       },
       "expired": "⚠ Payment window ended. This order can no longer be paid here.",
       "priceTotal": "⚠ Total to pay now",
