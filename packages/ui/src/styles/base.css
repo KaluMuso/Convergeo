@@ -1208,7 +1208,42 @@
 
 .v-hero__dots-pill {
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  padding: var(--sp-1);
+  color: var(--panel-text);
+}
+
+/* Frosted overlay on hero photography (panel ink stays on --panel-text). */
+.v-hero__slide-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--panel) 88%, transparent) 0%,
+      color-mix(in srgb, var(--panel) 55%, transparent) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--panel) 92%, transparent) 0%,
+      color-mix(in srgb, var(--panel) 50%, transparent) 50%,
+      transparent 85%
+    );
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .v-hero__slide-scrim::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 45%;
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+    backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+    mask-image: linear-gradient(to top, black 0%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 0%, transparent 100%);
+  }
 }
 
 .v-hero__brand {
@@ -1319,7 +1354,11 @@
    Fallbacks: no backdrop-filter support => near-opaque surface (text stays
    legible); prefers-reduced-transparency / prefers-contrast:more => opaque. */
 :root {
-  --glass-blur: 14px;
+  /* Shared names: glass-bg aliases the opaque fallback tint (legible without blur). */
+  --glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
+  --glass-blur-min: 8px;
+  --glass-blur-max: 16px;
+  --glass-blur: clamp(var(--glass-blur-min), 1.2vw + 10px, var(--glass-blur-max));
   --glass-saturate: 1.5;
   --glass-border: color-mix(in srgb, #ffffff 60%, transparent);
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
@@ -1327,7 +1366,8 @@
   --glass-bg-bar: color-mix(in srgb, var(--surface) 78%, transparent);
   --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 72%, transparent);
   --glass-bg-card: color-mix(in srgb, var(--surface) 64%, transparent);
-  --glass-bg-fallback: color-mix(in srgb, var(--surface) 96%, transparent);
+  --glass-bg-fallback: var(--glass-bg);
+  --glass-bg-strip: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 
 [data-theme="dark"] {
@@ -1337,6 +1377,7 @@
   --glass-bg-bar: color-mix(in srgb, var(--surface) 70%, transparent);
   --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 66%, transparent);
   --glass-bg-card: color-mix(in srgb, var(--surface) 58%, transparent);
+  --glass-bg-strip: color-mix(in srgb, var(--surface) 76%, transparent);
 }
 
 .v-glass {
@@ -1370,6 +1411,9 @@
   .v-glass--card {
     background: var(--glass-bg-card);
   }
+  .v-glass--strip {
+    background: var(--glass-bg-strip);
+  }
 }
 
 /* Dim + lightly frosted scrim behind glass modals and sheets. */
@@ -1394,11 +1438,21 @@
   .v-glass,
   .v-glass--bar,
   .v-glass--overlay,
-  .v-glass--card {
+  .v-glass--card,
+  .v-glass--strip,
+  .v-hero__dots-pill.v-glass--card {
     background: var(--surface-elevated);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     border-color: var(--border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-glass,
+  .v-glass-scrim,
+  .v-shop-header {
+    transition: none;
   }
 }
 

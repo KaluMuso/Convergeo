@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
+import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
 
 type PayoutMethodFormProps = {
@@ -162,7 +163,9 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
           data-testid="payout-hold-notice"
         >
           <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+          <p className="mt-1" data-testid="payout-hold-notice-body">
+            {payoutHoldNoticeBody(t, current.payout_hold_until, locale)}
+          </p>
         </div>
       ) : null}
 

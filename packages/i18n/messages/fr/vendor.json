@@ -428,6 +428,7 @@
       "limit_reached": "Vous avez atteint la limite de photos.",
       "upload": "Ajouter des photos",
       "uploading": "Envoi en cours…",
+      "upload_progress": "{percent} %",
       "upload_failed": "La photo n'est pas partie. Réessayez.",
       "upload_error_with_name": "Could not upload \"{name}\": {detail}",
       "retry_one": "Retry this photo",
@@ -524,7 +525,8 @@
       "saveDraft": "Enregistrer pour plus tard",
       "savingDraft": "Enregistrement…",
       "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver.",
-      "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez."
+      "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez.",
+      "moreDetails": "Plus de détails"
     },
     "fields": {
       "priceLabel": "Votre prix (K)",
@@ -1523,7 +1525,7 @@
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
-      "noticeBody": "Vous avez changé de numéro mobile money. Nous attendons 24 heures pour protéger votre argent. Nous vous écrirons à la reprise."
+      "noticeBody": "Vous avez changé de numéro mobile money. Les versements restent suspendus jusqu'à {time} pour protéger votre argent. Nous vous écrirons à la reprise."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -2778,7 +2780,11 @@
       "heading": "Notifications",
       "body": "Consultez vos alertes et choisissez où recevoir les mises à jour de commande.",
       "open": "Ouvrir les notifications",
-      "whatsapp": "Numéro WhatsApp"
+      "whatsapp": "Numéro WhatsApp sur votre boutique",
+      "whatsappOptIn": "Alertes nouvelles commandes sur WhatsApp",
+      "whatsappStopHint": "Répondez STOP pour vous désabonner.",
+      "whatsappSaving": "Enregistrement…",
+      "whatsappSaveFailed": "Impossible de mettre à jour les alertes WhatsApp."
     },
     "payout": {
       "heading": "Mode de versement",

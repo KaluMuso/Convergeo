@@ -23,103 +23,108 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 
 ## Customer, transactional
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `payment_received` | customer | Payment confirmed | payments@ | Dispatcher writes it | yes |
-| `payment_failed` | customer | Payment attempt failed | payments@ | DB trigger on outbox | yes |
-| `order_confirmed` | customer | Order confirmed | orders@ | DB trigger on outbox | yes |
-| `order_status_changed` | customer | Vendor moves the order status | orders@ | DB trigger on outbox | no |
-| `order_shipped` | customer | Order shipped | orders@ | DB trigger on outbox | yes |
-| `order_ready_pickup` | customer | Order ready for pickup (PIN on order page) | orders@ | DB trigger on outbox | yes |
-| `order_delivered` | customer | Order delivered | orders@ | DB trigger on outbox | yes |
-| `order_completed` | customer | Order completed | orders@ | DB trigger on outbox | yes |
-| `order_cancelled` | customer | Order cancelled | orders@ | DB trigger on outbox | yes |
-| `order_refund_required` | customer | Vendor cancels a paid order | orders@ | Dispatcher writes it | no |
-| `dispute_resolved` | customer | Dispute resolved | orders@ | DB trigger on outbox | yes |
-| `business_verified` | customer | Business buyer verified | vendors@ | Dispatcher writes it | no |
-| `business_rejected` | customer | Business buyer rejected | vendors@ | Dispatcher writes it | no |
-| `rfq_quoted` | customer | Provider sends a quote | orders@ | DB trigger on outbox | yes |
-| `rfq_expired` | customer | Request expired with no quote | orders@ | Dispatcher writes it | no |
-| `enquiry_reply` | customer | Seller replies to a question | orders@ | Dispatcher writes it | no |
-| `event_cancelled` | customer | Event cancelled | orders@ | Dispatcher writes it | yes |
-| `event_schedule_changed` | customer | Event date/venue changed | orders@ | Dispatcher writes it | yes |
-| `ticket_issued` | customer | Tickets issued | orders@ | DB trigger on table | yes |
-| `flag_dismissed` | customer | Admin dismisses the user's report | orders@ | Dispatcher writes it | no |
+| Template                 | Who      | When                                       | Email (stream) | In-app               | WhatsApp/SMS template |
+| ------------------------ | -------- | ------------------------------------------ | -------------- | -------------------- | --------------------- |
+| `payment_received`       | customer | Payment confirmed                          | payments@      | Dispatcher writes it | yes                   |
+| `payment_failed`         | customer | Payment attempt failed                     | payments@      | DB trigger on outbox | yes                   |
+| `order_confirmed`        | customer | Order confirmed                            | orders@        | DB trigger on outbox | yes                   |
+| `order_status_changed`   | customer | Vendor moves the order status              | orders@        | DB trigger on outbox | no                    |
+| `order_shipped`          | customer | Order shipped                              | orders@        | DB trigger on outbox | yes                   |
+| `order_ready_pickup`     | customer | Order ready for pickup (PIN on order page) | orders@        | DB trigger on outbox | yes                   |
+| `order_delivered`        | customer | Order delivered                            | orders@        | DB trigger on outbox | yes                   |
+| `order_completed`        | customer | Order completed                            | orders@        | DB trigger on outbox | yes                   |
+| `order_cancelled`        | customer | Order cancelled                            | orders@        | DB trigger on outbox | yes                   |
+| `order_refund_required`  | customer | Vendor cancels a paid order                | orders@        | Dispatcher writes it | no                    |
+| `dispute_resolved`       | customer | Dispute resolved                           | orders@        | DB trigger on outbox | yes                   |
+| `business_verified`      | customer | Business buyer verified                    | vendors@       | Dispatcher writes it | no                    |
+| `business_rejected`      | customer | Business buyer rejected                    | vendors@       | Dispatcher writes it | no                    |
+| `rfq_quoted`             | customer | Provider sends a quote                     | orders@        | DB trigger on outbox | yes                   |
+| `rfq_expired`            | customer | Request expired with no quote              | orders@        | Dispatcher writes it | no                    |
+| `enquiry_reply`          | customer | Seller replies to a question               | orders@        | Dispatcher writes it | no                    |
+| `event_cancelled`        | customer | Event cancelled                            | orders@        | Dispatcher writes it | yes                   |
+| `event_schedule_changed` | customer | Event date/venue changed                   | orders@        | Dispatcher writes it | yes                   |
+| `ticket_issued`          | customer | Tickets issued                             | orders@        | DB trigger on table  | yes                   |
+| `flag_dismissed`         | customer | Admin dismisses the user's report          | orders@        | Dispatcher writes it | no                    |
+
 ## Vendor, transactional
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `vendor_new_order` | vendor | New order placed | orders@ | DB trigger on outbox | yes |
-| `service_quote_accepted` | vendor | Customer accepts a quote | orders@ | DB trigger on outbox | yes |
-| `rfq_opened` | vendor | Customer opens a request | orders@ | DB trigger on outbox | yes |
-| `rfq_job_broadcast` | vendor | Job matches the vendor's category | orders@ | DB trigger on outbox | yes |
-| `enquiry_opened` | vendor | Customer asks a question | orders@ | Dispatcher writes it | no |
-| `return-vendor-action-required` | vendor | Customer starts a return | orders@ | Dispatcher writes it | no |
-| `dispute_opened` | vendor | Dispute opened on the vendor's order | orders@ | DB trigger on table | yes |
-| `payout_sent` | vendor | Payout sent | payments@ | DB trigger on outbox | yes |
-| `payout_failed` | vendor | Payout failed | payments@ | DB trigger on outbox | yes |
-| `payout_held` | vendor | Payout held (name mismatch) | payments@ | Dispatcher writes it | no |
-| `payout_method_changed` | vendor | Payout number changed | payments@ | Dispatcher writes it | no |
-| `low_stock_alert` | vendor | Tracked stock at or below threshold | orders@ | Dispatcher writes it | no |
-| `import_quote_ready` | vendor | Import landed-cost quote ready | orders@ | - | no |
-| `kyc_under_review` | vendor | KYC review started | vendors@ | Dispatcher writes it | no |
-| `kyc_approved` | vendor | KYC approved | vendors@ | DB trigger on outbox | no |
-| `kyc_rejected` | vendor | KYC rejected | vendors@ | DB trigger on outbox | no |
-| `kyc_resubmit_requested` | vendor | KYC documents requested | vendors@ | Dispatcher writes it | no |
-| `kyc_suspended` | vendor | KYC suspended | vendors@ | Dispatcher writes it | no |
-| `kyc_revoked` | vendor | KYC revoked | vendors@ | Dispatcher writes it | no |
-| `listing_unpublished` | vendor | Moderation: listing unpublished | vendors@ | Dispatcher writes it | no |
-| `listing_removed` | vendor | Moderation: listing removed | vendors@ | Dispatcher writes it | no |
-| `review_removed` | vendor | Moderation: review removed | vendors@ | Dispatcher writes it | no |
-| `vendor_warned` | vendor | Moderation: warning | vendors@ | Dispatcher writes it | no |
-| `vendor_suspended` | vendor | Moderation: suspension | vendors@ | Dispatcher writes it | no |
-| `clip_approved` | vendor | Video clip approved | vendors@ | Dispatcher writes it | no |
-| `clip_rejected` | vendor | Video clip rejected | vendors@ | Dispatcher writes it | no |
-| `clip_taken_down` | vendor | Video clip taken down | vendors@ | Dispatcher writes it | no |
-| `intake_approved` | vendor | Intake product approved (pilot flag off) | vendors@ | Dispatcher writes it | no |
-| `intake_changes_requested` | vendor | Intake changes requested (flag off) | vendors@ | Dispatcher writes it | no |
-| `intake_rejected` | vendor | Intake rejected (flag off) | vendors@ | Dispatcher writes it | no |
+| Template                        | Who    | When                                     | Email (stream) | In-app               | WhatsApp/SMS template |
+| ------------------------------- | ------ | ---------------------------------------- | -------------- | -------------------- | --------------------- |
+| `vendor_new_order`              | vendor | New order placed                         | orders@        | DB trigger on outbox | yes                   |
+| `service_quote_accepted`        | vendor | Customer accepts a quote                 | orders@        | DB trigger on outbox | yes                   |
+| `rfq_opened`                    | vendor | Customer opens a request                 | orders@        | DB trigger on outbox | yes                   |
+| `rfq_job_broadcast`             | vendor | Job matches the vendor's category        | orders@        | DB trigger on outbox | yes                   |
+| `enquiry_opened`                | vendor | Customer asks a question                 | orders@        | Dispatcher writes it | no                    |
+| `return-vendor-action-required` | vendor | Customer starts a return                 | orders@        | Dispatcher writes it | no                    |
+| `dispute_opened`                | vendor | Dispute opened on the vendor's order     | orders@        | DB trigger on table  | yes                   |
+| `payout_sent`                   | vendor | Payout sent                              | payments@      | DB trigger on outbox | yes                   |
+| `payout_failed`                 | vendor | Payout failed                            | payments@      | DB trigger on outbox | yes                   |
+| `payout_held`                   | vendor | Payout held (name mismatch)              | payments@      | Dispatcher writes it | no                    |
+| `payout_method_changed`         | vendor | Payout number changed                    | payments@      | Dispatcher writes it | no                    |
+| `low_stock_alert`               | vendor | Tracked stock at or below threshold      | orders@        | Dispatcher writes it | no                    |
+| `import_quote_ready`            | vendor | Import landed-cost quote ready           | orders@        | -                    | no                    |
+| `kyc_under_review`              | vendor | KYC review started                       | vendors@       | Dispatcher writes it | no                    |
+| `kyc_approved`                  | vendor | KYC approved                             | vendors@       | DB trigger on outbox | no                    |
+| `kyc_rejected`                  | vendor | KYC rejected                             | vendors@       | DB trigger on outbox | no                    |
+| `kyc_resubmit_requested`        | vendor | KYC documents requested                  | vendors@       | Dispatcher writes it | no                    |
+| `kyc_suspended`                 | vendor | KYC suspended                            | vendors@       | Dispatcher writes it | no                    |
+| `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
+| `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
+| `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
+| `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
+| `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
+| `clip_approved`                 | vendor | Video clip approved                      | vendors@       | Dispatcher writes it | no                    |
+| `clip_rejected`                 | vendor | Video clip rejected                      | vendors@       | Dispatcher writes it | no                    |
+| `clip_taken_down`               | vendor | Video clip taken down                    | vendors@       | Dispatcher writes it | no                    |
+| `intake_approved`               | vendor | Intake product approved (pilot flag off) | vendors@       | Dispatcher writes it | no                    |
+| `intake_changes_requested`      | vendor | Intake changes requested (flag off)      | vendors@       | Dispatcher writes it | no                    |
+| `intake_rejected`               | vendor | Intake rejected (flag off)               | vendors@       | Dispatcher writes it | no                    |
+
 ## Either side
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `rfq_reply` | auto | Counterparty replies on a request | orders@ | Dispatcher writes it | yes |
+| Template    | Who  | When                              | Email (stream) | In-app               | WhatsApp/SMS template |
+| ----------- | ---- | --------------------------------- | -------------- | -------------------- | --------------------- |
+| `rfq_reply` | auto | Counterparty replies on a request | orders@        | Dispatcher writes it | yes                   |
+
 ## Phone number only, cannot reach by email or bell
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `gift_ready_pickup` | ops | Gift pickup PIN to the recipient's phone | none | - | yes |
-| `gift_recipient_notice` | ops | Gift notice to the recipient's phone | none | - | yes |
-| `ticket_transfer_invite` | ops | Ticket transfer invite to a phone | none | - | no |
-| `otp_login` | ops | Login code (Supabase Auth sends email codes itself) | none | - | yes |
-| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp | none | - | yes |
+| Template                  | Who | When                                                | Email (stream) | In-app | WhatsApp/SMS template |
+| ------------------------- | --- | --------------------------------------------------- | -------------- | ------ | --------------------- |
+| `gift_ready_pickup`       | ops | Gift pickup PIN to the recipient's phone            | none           | -      | yes                   |
+| `gift_recipient_notice`   | ops | Gift notice to the recipient's phone                | none           | -      | yes                   |
+| `ticket_transfer_invite`  | ops | Ticket transfer invite to a phone                   | none           | -      | no                    |
+| `otp_login`               | ops | Login code (Supabase Auth sends email codes itself) | none           | -      | yes                   |
+| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp                      | none           | -      | yes                   |
+
 ## Operational (founder/ops, not user notifications)
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `courier_dispatch_request` | ops | Courier job message | orders@ | - | yes |
-| `dispatch_stale_alert` | ops | Courier did not accept | orders@ | - | yes |
-| `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm | none | - | yes |
-| `payout_failure_alert` | ops | Founder alert via n8n email | none | - | no |
-| `order-support-request` | ops | Support record | none | - | no |
-| `lane1-return-intent` | ops | Return intent record | none | - | no |
-| `admin-support-reply` | ops | Admin support reply | none | - | no |
-| `beta_feedback` | ops | Beta feedback to the team | none | - | no |
+| Template                         | Who | When                        | Email (stream) | In-app | WhatsApp/SMS template |
+| -------------------------------- | --- | --------------------------- | -------------- | ------ | --------------------- |
+| `courier_dispatch_request`       | ops | Courier job message         | orders@        | -      | yes                   |
+| `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
+| `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
+| `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
+| `order-support-request`          | ops | Support record              | none           | -      | no                    |
+| `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |
+| `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
+| `beta_feedback`                  | ops | Beta feedback to the team   | none           | -      | no                    |
+
 ## Marketing (consent + quiet hours; outside the never-silent set)
 
-| Template | Who | When | Email (stream) | In-app | WhatsApp/SMS template |
-|---|---|---|---|---|---|
-| `vendor_weekly_digest` | vendor | Weekly digest | vendors@ | DB trigger on outbox | yes |
-| `points_earned` | customer | Loyalty points | none | DB trigger on outbox | yes |
-| `birthday_greeting` | customer | Birthday offer | none | DB trigger on outbox | yes |
-| `price_drop_alert` | customer | Saved item price drop | none | - | no |
-| `back_in_stock_alert` | customer | Saved item restocked | none | - | no |
-| `saved_search_alert` | customer | Saved search match | none | - | no |
-| `review_request` | customer | Review nudge | orders@ | - | no |
-| `abandoned_cart_recovery` | customer | Cart nudge | orders@ | - | no |
-| `kyc_nudge` | vendor | Verification nudge | vendors@ | - | no |
-| `vendor_onboarding_nudge` | vendor | Onboarding next-step nudge | vendors@ | - | no |
-| `stale_listing_alert` | vendor | Stale listing refresh nudge | vendors@ | - | no |
+| Template                  | Who      | When                        | Email (stream) | In-app               | WhatsApp/SMS template |
+| ------------------------- | -------- | --------------------------- | -------------- | -------------------- | --------------------- |
+| `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox | yes                   |
+| `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox | yes                   |
+| `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
+| `price_drop_alert`        | customer | Saved item price drop       | none           | -                    | no                    |
+| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                    | no                    |
+| `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
+| `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
+| `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
+| `kyc_nudge`               | vendor   | Verification nudge          | vendors@       | -                    | no                    |
+| `vendor_onboarding_nudge` | vendor   | Onboarding next-step nudge  | vendors@       | -                    | no                    |
+| `stale_listing_alert`     | vendor   | Stale listing refresh nudge | vendors@       | -                    | no                    |
 
 ## Known gaps (need a decision, not code)
 

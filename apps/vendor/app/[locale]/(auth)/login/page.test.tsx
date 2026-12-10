@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { ThemeProvider } from "@vergeo/ui/src/theme-provider";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
@@ -31,6 +32,19 @@ vi.mock("next-intl/server", () => ({
   getRequestConfig: (fn: unknown) => fn,
 }));
 
+beforeEach(() => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
+
 afterEach(() => {
   vi.unstubAllEnvs();
   cleanup();
@@ -38,6 +52,19 @@ afterEach(() => {
 });
 
 import VendorLoginPage from "./page";
+
+async function renderVendorLoginPage(
+  props: {
+    params?: Promise<{ locale: string }>;
+    searchParams?: Promise<{ next?: string }>;
+  } = {},
+) {
+  const page = await VendorLoginPage({
+    params: props.params ?? Promise.resolve({ locale: "en" }),
+    searchParams: props.searchParams ?? Promise.resolve({}),
+  });
+  return render(<ThemeProvider>{page}</ThemeProvider>);
+}
 
 /**
  * PR-D root cause: this page previously passed `phoneEnabled={false}` to the
@@ -52,12 +79,7 @@ describe("vendor login page", () => {
   it("renders email/password by default while phone OTP is off, with phone reachable via toggle", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
     const user = userEvent.setup();
-    render(
-      await VendorLoginPage({
-        params: Promise.resolve({ locale: "en" }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
+    await renderVendorLoginPage();
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
@@ -68,17 +90,13 @@ describe("vendor login page", () => {
   it("renders phone login by default once phone OTP is enabled, with email reachable via toggle", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     const user = userEvent.setup();
-    render(
-      await VendorLoginPage({
-        params: Promise.resolve({ locale: "en" }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
+    await renderVendorLoginPage();
 
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/email address/i)).not.toBeInTheDocument();
 
-    const toggle = screen.getByRole("button", { name: /use email instead/i });
+    const help = screen.getByText(/no code\?/i).closest("p");
+    const toggle = within(help as HTMLElement).getByRole("button", { name: /use email instead/i });
     await user.click(toggle);
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
@@ -90,12 +108,7 @@ describe("vendor login page", () => {
   });
 
   it("links new sellers to self-serve sign-up (no invite needed)", async () => {
-    render(
-      await VendorLoginPage({
-        params: Promise.resolve({ locale: "en" }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
+    await renderVendorLoginPage();
 
     expect(screen.getByRole("link", { name: /create a seller account/i })).toHaveAttribute(
       "href",

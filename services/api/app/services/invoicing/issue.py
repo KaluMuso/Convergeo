@@ -76,6 +76,32 @@ PLATFORM_PACRA = "320180016220"
 MARKETPLACE_LINE = "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
 
 
+def load_seller_tax_ids(order_id: str) -> tuple[str | None, str | None]:
+    """(seller TPIN, seller Smart Invoice no) for the order; ``(None, None)`` on ANY problem.
+
+    Best effort by design: the columns come from migration 20261210000000, which may not be
+    pushed yet (or a row may be null), and a receipt must never fail because of this lookup.
+    """
+    try:
+        order_sql = _uuid_literal(order_id)
+        result = run_sql_script(
+            "SELECT json_build_object('tpin', b.tpin, "
+            "'smart_invoice_no', o.seller_smart_invoice_no)::text "
+            "FROM public.orders o JOIN public.vendors v ON v.id = o.vendor_id "
+            "LEFT JOIN public.vendor_businesses b ON b.id = v.business_id "
+            f"WHERE o.id = {order_sql};"
+        )
+        if not result.ok or not result.rows:
+            return None, None
+        row = json.loads(result.rows[-1])
+        tpin = str(row.get("tpin") or "").strip() or None
+        smart_no = str(row.get("smart_invoice_no") or "").strip() or None
+        return tpin, smart_no
+    except Exception:
+        logger.info("seller tax ids unavailable for order %s", order_id, exc_info=True)
+        return None, None
+
+
 def load_invoice_meta(order_id: str) -> dict[str, Any]:
     """Facts frozen into the snapshot: shop, buyer, payment, platform. TPIN may be absent."""
     order_sql = _uuid_literal(order_id)
@@ -105,6 +131,7 @@ WHERE o.id = {order_sql};
     if not result.ok or not result.rows:
         raise LookupError(f"order {order_id} not found for invoice meta: {result.error}")
     row: dict[str, Any] = json.loads(result.rows[-1])
+    seller_tpin, smart_invoice_no = load_seller_tax_ids(order_id)
     rail = "cod" if row.get("cod") and not row.get("payment_rail") else row.get("payment_rail")
     return {
         "order_ref": row["order_ref"],
@@ -112,8 +139,10 @@ WHERE o.id = {order_sql};
         "fulfilment": row.get("fulfilment"),
         "seller": {
             "name": row.get("shop_name") or "Vergeo5 shop",
-            # vendor TPIN column lands with the TPIN migration; until then "not yet provided".
-            "tpin": None,
+            # vendor_businesses.tpin (migration 20261210000000); None => "not yet provided".
+            "tpin": seller_tpin,
+            # Optional ZRA Smart Invoice no. the seller issued for this order.
+            "smart_invoice_no": smart_invoice_no,
             # No network call inside the payment/transition request (it would add latency to the
             # webhook). The shop logo is added when cached at upload time (follow-up PR).
             "logo_png_b64": None,

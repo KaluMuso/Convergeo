@@ -8,7 +8,11 @@ import { loadNamespace } from "../../../../../../packages/i18n/src/request";
 import { canUseWholesaleCapabilities } from "../../_lib/kyc-integrity";
 
 import { ListingCreateFlow } from "./_components/listing-create-flow";
-import { applyListingFieldPatch, DEFAULT_LISTING_FIELDS } from "./_components/listing-fields";
+import {
+  applyListingFieldPatch,
+  DEFAULT_LISTING_FIELDS,
+  ListingFields,
+} from "./_components/listing-fields";
 import { QuickListForm } from "./_components/quick-list-form";
 import { listingCreateErrorMessage } from "./_lib/listing-errors";
 import { isValidUnitDecimal, unitDecimalToMilli } from "./_lib/measure";
@@ -55,6 +59,99 @@ describe("listing unit-step conversion", () => {
   it("returns a validation error for unsafe or over-precise increments", () => {
     expect(isValidUnitDecimal("9007199254740992")).toBe(false);
     expect(isValidUnitDecimal("0.0001")).toBe(false);
+  });
+});
+
+describe("ListingFields product-class visibility", () => {
+  function listingFieldLabelProps() {
+    return {
+      ...vendorMessages.listings.fields,
+      required: vendorMessages.listings.errors.required,
+      evidenceDraftNotice: vendorMessages.listings.quickList.draftNotice,
+      saveDraft: vendorMessages.listings.quickList.saveDraft,
+      savingDraft: vendorMessages.listings.quickList.savingDraft,
+    };
+  }
+
+  it("hides the class picker for normal vendors", () => {
+    render(
+      createElement(ListingFields, {
+        values: DEFAULT_LISTING_FIELDS,
+        onChange: vi.fn(),
+        wholesaleEnabled: false,
+        labels: listingFieldLabelProps(),
+        showProductClassSelect: false,
+      }),
+    );
+    expect(
+      screen.queryByLabelText(vendorMessages.listings.fields.productClassLabel, {
+        exact: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("shows the class picker for admins", () => {
+    render(
+      createElement(ListingFields, {
+        values: DEFAULT_LISTING_FIELDS,
+        onChange: vi.fn(),
+        wholesaleEnabled: false,
+        labels: listingFieldLabelProps(),
+        showProductClassSelect: true,
+      }),
+    );
+    expect(
+      screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, { exact: false }),
+    ).toBeTruthy();
+  });
+});
+
+describe("QuickList vendor product-class visibility", () => {
+  it("hides the full class picker on quick list for normal vendors", () => {
+    mountQuick(makeClient(), false, false);
+    expect(screen.queryByRole("combobox", { name: /what kind of product/i })).toBeNull();
+    for (const hidden of ["classA", "classB", "classC"] as const) {
+      expect(screen.queryByText(vendorMessages.listings.fields[hidden])).toBeNull();
+    }
+  });
+
+  it("offers only the plain One-off choices and starts as standalone", () => {
+    const view = mountQuick(makeClient(), false, false);
+    expect(
+      (
+        screen.getByRole("radio", {
+          name: vendorMessages.listings.fields.classD,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByText(vendorMessages.listings.quickList.canonicalRequired)).toBeNull();
+    expect(view.onRequestCatalog).not.toHaveBeenCalled();
+  });
+
+  it.each(["D", "E"] as const)(
+    "lets a normal vendor save a class %s draft without the hidden selector",
+    async (productClass) => {
+      const view = mountQuick(makeClient(), false, false);
+      await fillDraft(productClass, true);
+      saveDraft();
+      await waitFor(() => expect(view.onSuccess).toHaveBeenCalledOnce());
+      expect(view.client.createListing).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: "quick_list",
+          product_class: productClass,
+          publish: false,
+        }),
+      );
+    },
+  );
+
+  it("still blocks the draft when a normal vendor leaves required fields empty", async () => {
+    const view = mountQuick(makeClient(), false, false);
+    await waitFor(() => expect(screen.getByRole("option", { name: category.name })).toBeTruthy());
+    saveDraft();
+    await waitFor(() => expect(view.onError).toHaveBeenCalled());
+    expect(view.client.createListing).not.toHaveBeenCalled();
   });
 });
 
@@ -128,7 +225,10 @@ describe("listing create KYC capability gate", () => {
 });
 
 const flowMocks = vi.hoisted(() => ({
-  session: { access_token: "unit-test-token" },
+  session: {
+    access_token: "unit-test-token",
+    user: { app_metadata: { roles: ["vendor", "admin"] } },
+  },
   getApplication: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -209,15 +309,29 @@ function quickLabels() {
     submitError: vendorMessages.listings.errors.submitFailed,
     standaloneRequired: vendorMessages.listings.errors.standalone_required,
     required: vendorMessages.listings.errors.required,
+    moreDetails: vendorMessages.listings.quickList.moreDetails,
   };
 }
-function mountQuick(client = makeClient(), wholesaleEnabled = false) {
+function openQuickListMoreDetails() {
+  const details = screen.getByTestId("listing-more-details");
+  if (!details.hasAttribute("open")) {
+    const summary = details.querySelector("summary");
+    if (!summary) throw new Error("Missing More details summary");
+    fireEvent.click(summary);
+  }
+}
+function mountQuick(
+  client = makeClient(),
+  wholesaleEnabled = false,
+  showProductClassSelect = true,
+) {
   const onError = vi.fn();
   const onSuccess = vi.fn();
   const onRequestCatalog = vi.fn();
   const props = {
     client,
     wholesaleEnabled,
+    showProductClassSelect,
     onError,
     onSuccess,
     onRequestCatalog,
@@ -229,10 +343,19 @@ function mountQuick(client = makeClient(), wholesaleEnabled = false) {
 function input(label: string) {
   return screen.getByLabelText(label, { exact: false });
 }
-async function fillDraft(productClass: "D" | "E") {
-  fireEvent.change(input(vendorMessages.listings.fields.productClassLabel), {
-    target: { value: productClass },
-  });
+async function fillDraft(productClass: "D" | "E", viaRadio = false) {
+  if (viaRadio) {
+    const label =
+      productClass === "D"
+        ? vendorMessages.listings.fields.classD
+        : vendorMessages.listings.fields.classE;
+    fireEvent.click(screen.getByRole("radio", { name: label }));
+  } else {
+    openQuickListMoreDetails();
+    fireEvent.change(input(vendorMessages.listings.fields.productClassLabel), {
+      target: { value: productClass },
+    });
+  }
   await waitFor(() => expect(screen.getByRole("option", { name: category.name })).toBeTruthy());
   fireEvent.change(input(vendorMessages.listings.quickList.titleLabel), {
     target: { value: " Synthetic item " },
@@ -246,6 +369,7 @@ async function fillDraft(productClass: "D" | "E") {
   fireEvent.change(input(vendorMessages.listings.fields.priceLabel), {
     target: { value: "1,234.56" },
   });
+  openQuickListMoreDetails();
   if (productClass === "D") {
     fireEvent.change(input(vendorMessages.listings.fields.conditionLabel), {
       target: { value: "used" },
@@ -645,6 +769,13 @@ describe("QuickList parent-flow success", () => {
           name: vendorMessages.listings.tabs.quickList,
         }),
       );
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, {
+            exact: false,
+          }),
+        ).toBeTruthy(),
+      );
       await fillDraft("E");
       if (requiresEvidence) {
         fireEvent.change(input(vendorMessages.listings.fields.conditionLabel), {
@@ -683,11 +814,77 @@ describe("QuickList parent-flow success", () => {
         name: vendorMessages.listings.tabs.quickList,
       }),
     );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }),
+      ).toBeTruthy(),
+    );
     fireEvent.click(screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }));
     expect(
       screen
         .getByRole("tab", { name: vendorMessages.listings.tabs.attach })
         .getAttribute("aria-selected"),
     ).toBe("true");
+  });
+});
+
+describe("AttachForm seeds the canonical product class", () => {
+  async function mountAttach(productClass: "A" | "B" | undefined) {
+    const client = makeClient();
+    client.getCanonicalPreview.mockResolvedValue({
+      product_id: "p1",
+      name: "Synthetic product",
+      brand: null,
+      spec: {},
+      category_id: category.id,
+      category_name: category.name,
+      commission: category.commission,
+      ...(productClass ? { product_class: productClass } : {}),
+    });
+    const { AttachForm } = await import("./_components/attach-form");
+    render(
+      createElement(AttachForm, {
+        client,
+        productId: "p1",
+        wholesaleEnabled: false,
+        showProductClassSelect: false,
+        onSuccess: vi.fn(),
+        onError: vi.fn(),
+        labels: {
+          specHeading: "Spec",
+          publish: "Publish listing",
+          publishing: "Publishing",
+          fields: quickLabels().fields,
+          commission: {
+            heading: "c",
+            body: "{rate}",
+            rate: "5",
+          } as never,
+          submitError: "err",
+          standaloneRequired: "standalone",
+        },
+      }),
+    );
+    await waitFor(() => expect(screen.getByText("Synthetic product")).toBeTruthy());
+    fireEvent.change(input(vendorMessages.listings.fields.priceLabel), {
+      target: { value: "10" },
+    });
+    fireEvent.change(input(vendorMessages.listings.fields.stockQtyLabel), {
+      target: { value: "3" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publish listing" }));
+    return client;
+  }
+
+  it("submits Class B for a Class B canonical product", async () => {
+    const client = await mountAttach("B");
+    await waitFor(() => expect(client.createListing).toHaveBeenCalledOnce());
+    expect(client.createListing.mock.calls[0]?.[0].product_class).toBe("B");
+  });
+
+  it("falls back to Class A when the preview carries no class", async () => {
+    const client = await mountAttach(undefined);
+    await waitFor(() => expect(client.createListing).toHaveBeenCalledOnce());
+    expect(client.createListing.mock.calls[0]?.[0].product_class).toBe("A");
   });
 });

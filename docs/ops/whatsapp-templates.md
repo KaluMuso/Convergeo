@@ -250,8 +250,8 @@ Ready for founder action **F5** (Meta Business / WhatsApp Manager). Create each 
 
 **Variables:** `{{1}}` gross payout · `{{2}}` Lenco transfer fee · `{{3}}` net sent · `{{4}}` destination label. All money is K-formatted server-side from integer ngwee; the fee is `K0.00` when Vergeo5 absorbs it.
 
-| Locale | Body |
-| ------ | ---- |
+| Locale | Body                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
 | **en** | Vergeo5 payout: {{1}} − Transfer fee {{2}} = {{3}} sent to {{4}}. It can take a few minutes to arrive. |
 
 **Footer:** `Reply STOP to opt out`

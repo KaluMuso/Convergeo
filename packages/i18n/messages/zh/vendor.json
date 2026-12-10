@@ -428,6 +428,7 @@
       "limit_reached": "您已达到照片数量上限。",
       "upload": "添加照片",
       "uploading": "上传中…",
+      "upload_progress": "{percent}%",
       "upload_failed": "照片上传失败。请重试。",
       "upload_error_with_name": "Could not upload \"{name}\": {detail}",
       "retry_one": "Retry this photo",
@@ -524,7 +525,8 @@
       "saveDraft": "先保存",
       "savingDraft": "正在保存…",
       "canonicalRequired": "此商品须在列表中查找。请点“查找商品”。",
-      "categoriesUnavailable": "分类没有加载。请检查网络后重试。"
+      "categoriesUnavailable": "分类没有加载。请检查网络后重试。",
+      "moreDetails": "更多详情"
     },
     "fields": {
       "priceLabel": "您的价格（K）",
@@ -1523,7 +1525,7 @@
     },
     "hold": {
       "noticeTitle": "打款暂停 24 小时",
-      "noticeBody": "您更换了移动钱包号码。为安全起见我们等待 24 小时，恢复后会通知您。"
+      "noticeBody": "您更换了移动钱包号码。为安全起见，打款将暂停至 {time}，恢复后我们会通知您。"
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
