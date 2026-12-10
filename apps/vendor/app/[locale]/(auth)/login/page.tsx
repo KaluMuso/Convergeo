@@ -35,6 +35,7 @@ export default async function VendorLoginPage({ params, searchParams }: PageProp
 
   const tCommon = createTranslator({ locale, messages, namespace: "common" });
   const labels = createLoginLabels(locale, messages, { variant: "vendor" });
+  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
 
   return (
     <VendorAuthChrome appName={tCommon("app.name")}>
@@ -46,6 +47,7 @@ export default async function VendorLoginPage({ params, searchParams }: PageProp
         nextParam={next}
         showSignupLink
         phoneEnabled
+        phoneOtpEnabled={phoneOtpEnabled}
       />
     </VendorAuthChrome>
   );

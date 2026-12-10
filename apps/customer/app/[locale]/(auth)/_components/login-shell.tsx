@@ -70,6 +70,8 @@ type AuthLoginShellProps = {
   nextParam?: string | null;
   showSignupLink?: boolean;
   phoneEnabled?: boolean;
+  /** Build-time phone OTP flag from the server page — keeps SSR and hydration aligned. */
+  phoneOtpEnabled?: boolean;
 };
 
 function useOAuthCodeCompletion({
@@ -151,11 +153,22 @@ export function AuthLoginShell({
   nextParam,
   showSignupLink = variant === "customer",
   phoneEnabled = true,
+  phoneOtpEnabled,
 }: AuthLoginShellProps) {
+  const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
   const [method, setMethod] = useState<"phone" | "email">(
-    phoneEnabled && isPhoneOtpEnabled() ? "phone" : "email",
+    phoneEnabled && otpEnabled ? "phone" : "email",
   );
   const [oauthError, setOauthError] = useState<string | null>(null);
+
+  const switchToEmail = () => {
+    setMethod("email");
+    setOauthError(null);
+  };
+  const switchToPhone = () => {
+    setMethod("phone");
+    setOauthError(null);
+  };
 
   const postAuthPath = resolvePostAuthPath(locale, nextParam, defaultNextPath);
 
@@ -181,14 +194,18 @@ export function AuthLoginShell({
         // built its OTP URL from `{ phone }` alone and silently dropped the
         // destination that email/OAuth both keep.
         <PhoneForm
+          key="phone"
           locale={locale}
           labels={labels.phone}
           otpPath={otpPath}
           mode="login"
           nextParam={nextParam}
+          emailFallbackLabel={labels.emailToggle}
+          onEmailFallback={switchToEmail}
         />
       ) : (
         <EmailForm
+          key="email"
           locale={locale}
           labels={labels.email}
           mode="login"
@@ -206,16 +223,13 @@ export function AuthLoginShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {phoneEnabled ? (
+      {phoneEnabled && method === "email" ? (
         <button
           type="button"
           className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-          onClick={() => {
-            setMethod((current) => (current === "phone" ? "email" : "phone"));
-            setOauthError(null);
-          }}
+          onClick={switchToPhone}
         >
-          {method === "phone" ? labels.emailToggle : labels.phoneToggle}
+          {labels.phoneToggle}
         </button>
       ) : null}
 
@@ -274,6 +288,7 @@ type AuthSignupShellProps = {
   nextParam?: string | null;
   /** Which portal the new account is created for (vendor = seller sign-up). */
   portal?: AuthPortal;
+  phoneOtpEnabled?: boolean;
 };
 
 export function AuthSignupShell({
@@ -284,9 +299,20 @@ export function AuthSignupShell({
   defaultNextPath,
   nextParam,
   portal = "customer",
+  phoneOtpEnabled,
 }: AuthSignupShellProps) {
-  const [method, setMethod] = useState<"phone" | "email">(isPhoneOtpEnabled() ? "phone" : "email");
+  const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
+  const [method, setMethod] = useState<"phone" | "email">(otpEnabled ? "phone" : "email");
   const [oauthError, setOauthError] = useState<string | null>(null);
+
+  const switchToEmail = () => {
+    setMethod("email");
+    setOauthError(null);
+  };
+  const switchToPhone = () => {
+    setMethod("phone");
+    setOauthError(null);
+  };
 
   const postAuthPath = resolvePostAuthPath(locale, nextParam, defaultNextPath);
 
@@ -308,14 +334,18 @@ export function AuthSignupShell({
 
       {method === "phone" ? (
         <PhoneForm
+          key="phone"
           locale={locale}
           labels={labels.phone}
           otpPath={otpPath}
           mode="signup"
           nextParam={nextParam}
+          emailFallbackLabel={labels.emailToggle}
+          onEmailFallback={switchToEmail}
         />
       ) : (
         <EmailForm
+          key="email"
           locale={locale}
           labels={labels.email}
           mode="signup"
@@ -333,13 +363,15 @@ export function AuthSignupShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      <button
-        type="button"
-        className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-        onClick={() => setMethod((current) => (current === "phone" ? "email" : "phone"))}
-      >
-        {method === "phone" ? labels.emailToggle : labels.phoneToggle}
-      </button>
+      {method === "email" ? (
+        <button
+          type="button"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+          onClick={switchToPhone}
+        >
+          {labels.phoneToggle}
+        </button>
+      ) : null}
 
       {isGoogleAuthEnabled() ? (
         <GoogleButton

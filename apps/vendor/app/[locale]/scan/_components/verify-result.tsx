@@ -11,7 +11,7 @@ import type { VerifyErrorKind } from "../_lib/verify-errors";
 export type VerifyResultState =
   | { kind: "idle" }
   | { kind: "verifying" }
-  | { kind: "success"; orderId: string }
+  | { kind: "success"; orderId: string; buyerName?: string | null }
   | { kind: "error"; errorKind: VerifyErrorKind };
 
 type VerifyResultProps = {
@@ -53,6 +53,14 @@ export function VerifyResult({ state, onScanAnother, onRetry }: VerifyResultProp
         <p style={{ margin: "var(--sp-2) 0 var(--sp-4)", color: "var(--text-2)" }}>
           {t("scan.success.body", { orderId: formatOrderCode(state.orderId) })}
         </p>
+        {state.buyerName ? (
+          <p
+            data-testid="scan-buyer-name"
+            style={{ margin: "0 0 var(--sp-4)", fontWeight: 600, color: "var(--text)" }}
+          >
+            {t("scan.success.buyer", { name: state.buyerName })}
+          </p>
+        ) : null}
         <Button
           type="button"
           loading={false}

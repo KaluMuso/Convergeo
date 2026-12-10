@@ -2,13 +2,14 @@
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages, apiErrorSentence } from "@vergeo/config";
 import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
+import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
 
 type PayoutMethodFormProps = {
@@ -19,6 +20,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [msisdn, setMsisdn] = useState("");
   const [rail, setRail] = useState<"mtn" | "airtel" | "zamtel">("mtn");
@@ -115,7 +117,12 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
       } else if (err instanceof ApiError && err.code === "reauth_failed") {
         setError(t("payouts.errors.otpFailed"));
       } else {
-        setError(t("payouts.errors.methodFailed"));
+        setError(
+          apiErrorSentence(
+            err,
+            apiErrorMessages((key) => tCommon(key as never)),
+          ) ?? t("payouts.errors.methodFailed"),
+        );
       }
     } finally {
       setSubmitting(false);
@@ -156,7 +163,9 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
           data-testid="payout-hold-notice"
         >
           <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+          <p className="mt-1" data-testid="payout-hold-notice-body">
+            {payoutHoldNoticeBody(t, current.payout_hold_until, locale)}
+          </p>
         </div>
       ) : null}
 

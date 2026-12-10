@@ -2951,6 +2951,8 @@ EXPECTATIONS: TableExpectations = {
     "taxonomy_slug_presentations": client_invisible(),
     "admin_ai_cost_log": client_invisible(),
     "admin_ai_spend_monthly": client_invisible(),
+    "ai_assist_spend_monthly": client_invisible(),
+    "ai_assist_suggestions": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),

@@ -8,8 +8,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { describeAuthFailure, type AuthFailureStage } from "./auth-diagnostics";
 import { visibleAuthFieldError } from "./auth-deferred-errors";
+import { describeAuthFailure, type AuthFailureStage } from "./auth-diagnostics";
 import { isPasswordLengthAllowed } from "./email-password-policy";
 import { navigateAfterPortalAuth } from "./post-auth-navigation";
 

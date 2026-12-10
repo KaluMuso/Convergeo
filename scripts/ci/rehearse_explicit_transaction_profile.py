@@ -181,6 +181,14 @@ REVIEWED_SUFFIX = (
     "20261205120000_taxonomy_slug_presentations.sql",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000_revoke_client_writes_audit_and_roles.sql",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000_rls_helper_functions_private_schema.sql",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000_ai_assist_text_budget.sql",
+    # Review submit: service-role insert passes trigger (additive, documented down).
+    "20261206140000_reviews_service_role_insert.sql",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -775,9 +783,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 221 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 225 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 221 source migrations",
+            "disposable copy does not match 225 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -863,7 +871,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 221 migrations",
+                        "error: disposable failure cleanup could not restore 225 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1233,7 +1241,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 221 migrations"
+                    "normal full replay did not restore 225 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")
