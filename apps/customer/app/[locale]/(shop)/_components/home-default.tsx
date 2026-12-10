@@ -46,6 +46,7 @@ type CatalogApiItem = {
   title: string;
   product_slug: string | null;
   vendor_name: string;
+  vendor_slug?: string | null;
   price_ngwee: number;
   compare_at_ngwee?: number | null;
   condition: string;
@@ -111,6 +112,7 @@ function mapListing(item: CatalogApiItem): CatalogListing {
     title: item.title,
     productSlug: item.product_slug,
     vendorName: item.vendor_name,
+    vendorSlug: item.vendor_slug ?? null,
     priceNgwee: item.price_ngwee,
     oldNgwee: item.compare_at_ngwee ?? undefined,
     condition: item.condition,
@@ -417,7 +419,10 @@ export function HomeProductRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -498,7 +503,10 @@ export function HomeServicesRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -594,7 +602,10 @@ export function HomeVendorsRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>

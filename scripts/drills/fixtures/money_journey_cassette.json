@@ -416,31 +416,6 @@
         "commission_ngwee": 2480,
         "refund_ngwee": 0,
         "refund_promo_return_ngwee": 0
-      },
-      {
-        "step": "payout",
-        "order_status": "completed",
-        "order_total_ngwee": 24800,
-        "ledger_sum_ngwee": 0,
-        "escrow_held_ngwee": 0,
-        "kind_counts": {
-          "escrow_hold": 1,
-          "release_to_vendor": 1,
-          "commission_capture": 1,
-          "payout_executed": 1
-        },
-        "payout_status": "paid",
-        "subtotal_ngwee": 25000,
-        "delivery_fee_ngwee": 0,
-        "discount_ngwee": 200,
-        "coupon_funder": "vendor",
-        "redemption_status": "applied",
-        "coupon_uses_count": 1,
-        "marketing_expense_ngwee": 0,
-        "vendor_released_ngwee": 22320,
-        "commission_ngwee": 2480,
-        "refund_ngwee": 0,
-        "refund_promo_return_ngwee": 0
       }
     ],
     "coupon_cancel": [

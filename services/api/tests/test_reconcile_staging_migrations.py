@@ -207,8 +207,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261206130000",
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261207160000",
+    "20261210060000",
 }
 
 

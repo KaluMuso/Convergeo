@@ -55,6 +55,16 @@ _DEFAULT_INTERNAL_TOKEN = "dev-internal-order-jobs"
 
 UNPAID_CANCEL_NOTE = "Auto-cancelled: prepaid order unpaid after {minutes} min"
 
+VENDOR_ACCEPT_HOURS_KEY = "vendor_accept_hours"
+DEFAULT_VENDOR_ACCEPT_HOURS = 24
+# A mistaken config (e.g. 1) must not cancel paid orders after an hour.
+MIN_VENDOR_ACCEPT_HOURS = 12
+# Only orders paid at/after this instant are ever auto-cancelled, so switching the flag
+# on never mass-cancels the backlog. Missing or unparseable = the job stays off.
+VENDOR_ACCEPT_SINCE_KEY = "vendor_accept_deadline_since"
+VENDOR_ACCEPT_FLAG = "vendor_accept_deadline"
+VENDOR_ACCEPT_NOTE = "Auto-cancelled: vendor did not accept this paid order within {hours}h"
+
 DEFAULT_BATCH_LIMIT = 50
 MAX_BATCH_LIMIT = 200
 
@@ -77,6 +87,15 @@ class UnpaidCancelJobResponse(StrictModel):
     processed: int
     skipped: int
     cancelled: int
+    next_cursor: str | None = None
+
+
+class VendorAcceptDeadlineJobResponse(StrictModel):
+    enabled: bool
+    scanned: int
+    cancelled: int
+    refund_started: int
+    skipped: int
     next_cursor: str | None = None
 
 
@@ -347,6 +366,106 @@ def _process_unpaid_cancel(order_ids: list[str], minutes: int) -> tuple[int, int
     return cancelled, skipped
 
 
+def _vendor_accept_hours() -> int:
+    hours = _read_config_int(VENDOR_ACCEPT_HOURS_KEY, DEFAULT_VENDOR_ACCEPT_HOURS)
+    return hours if hours >= MIN_VENDOR_ACCEPT_HOURS else DEFAULT_VENDOR_ACCEPT_HOURS
+
+
+def _vendor_accept_since() -> datetime | None:
+    result = run_sql_script(
+        "SELECT value #>> '{}' FROM public.platform_config "
+        f"WHERE key = {sql_literal(VENDOR_ACCEPT_SINCE_KEY)} LIMIT 1;"
+    )
+    if not result.ok or not result.rows:
+        return None
+    try:
+        parsed = datetime.fromisoformat(result.rows[0].strip())
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def _list_unaccepted_paid_candidates(
+    *,
+    limit: int,
+    cursor: str | None,
+    now: datetime,
+    hours: int,
+    since: datetime,
+) -> list[str]:
+    """Placed PREPAID orders whose money arrived over ``hours`` ago and the vendor never acted on.
+
+    The clock starts when the (latest) successful payment was recorded, not when the
+    order was created, so a slow buyer never shortens the vendor's window.
+    """
+    deadline_sql = sql_literal((now - timedelta(hours=hours)).isoformat())
+    since_sql = sql_literal(since.isoformat())
+    cursor_filter = _cursor_filter_sql(cursor)
+    script = f"""
+SELECT o.id::text
+FROM public.orders o
+WHERE o.status = 'placed'
+  AND o.cod = false
+  AND public.order_has_collected_money(o.id)
+  AND (
+    SELECT max(p.updated_at)
+    FROM public.order_payment_checkouts(o.id) scope
+    JOIN public.payments p ON p.checkout_group_id = scope.checkout_group_id
+    WHERE p.status = 'success'
+  ) BETWEEN {since_sql}::timestamptz AND {deadline_sql}::timestamptz
+  {cursor_filter}
+ORDER BY o.id ASC
+LIMIT {int(limit)};
+"""
+    result = run_sql_script(script)
+    return _sql_rows_or_fail(result, context="list_unaccepted_paid_candidates")
+
+
+def _process_vendor_accept_deadline(
+    service_client: Any, order_ids: list[str], hours: int
+) -> tuple[int, int, int]:
+    """Refund destination first, then reject, then refund. -> (cancelled, refund_started, skipped).
+
+    The destination is checked BEFORE the order is cancelled: a cancelled order is never
+    ``placed`` again, so a refund that could not start afterwards would strand the money
+    with nothing to retry it. An order with no provable paying number is left as it is
+    (``skipped``) for support, and is re-checked on the next run.
+    """
+    from app.routers.vendor_orders import _start_vendor_reject_refund
+    from app.services.refunds.destination import resolve_operator_refund_destination
+
+    cancelled = refund_started = skipped = 0
+    for order_id in order_ids:
+        try:
+            resolve_operator_refund_destination(
+                service_client, order_id=order_id, requested_momo=None
+            )
+            transition_order(
+                order_id=order_id,
+                event=OrderEvent.REJECT,
+                actor_role=ActorRole.SYSTEM,
+                actor_id=SYSTEM_ACTOR_ID,
+                note=VENDOR_ACCEPT_NOTE.format(hours=hours),
+                refund_path=True,
+            )
+        except Exception:
+            # No verified number, auth outage, the vendor acted meanwhile, or any other
+            # failure: leave this order, keep the rest of the batch going.
+            logger.warning(
+                "vendor accept deadline: order skipped",
+                extra={"order_id": order_id},
+                exc_info=True,
+            )
+            skipped += 1
+            continue
+        cancelled += 1
+        if _start_vendor_reject_refund(
+            service_client, order_id=order_id, alert="vendor_accept_refund_pending"
+        ):
+            refund_started += 1
+    return cancelled, refund_started, skipped
+
+
 def _process_auto_confirm(
     service_client: Any,
     order_ids: list[str],
@@ -597,6 +716,58 @@ async def cancel_unanswered_batch(
         skipped=skipped,
         cancelled=cancelled,
         next_cursor=_next_cursor(group_ids, request.limit),
+    )
+
+
+@router.post(
+    "/expire-unaccepted",
+    response_model=VendorAcceptDeadlineJobResponse,
+    dependencies=[Depends(require_internal_order_jobs_token)],
+)
+async def expire_unaccepted_batch(
+    body: BatchJobRequest | None = None,
+) -> VendorAcceptDeadlineJobResponse:
+    """Cancel and refund paid orders the vendor never accepted within the window.
+
+    Off unless the ``vendor_accept_deadline`` feature flag is on AND payouts are
+    enabled: the refund is a customer payout, so cancelling while payouts are off
+    would strand the buyer's money. Window: ``platform_config.vendor_accept_hours``
+    (default 24, minimum 12). Only orders paid at/after
+    ``platform_config.vendor_accept_deadline_since`` are touched; without that row the
+    job stays off.
+    """
+    from app.deps import get_supabase_client
+    from app.services.coupons.store import flag_enabled
+    from app.services.payouts.gate import payouts_enabled
+
+    service: Any = next(get_supabase_client())
+    request = body or BatchJobRequest()
+    if not flag_enabled(service, VENDOR_ACCEPT_FLAG) or not payouts_enabled():
+        return VendorAcceptDeadlineJobResponse(
+            enabled=False, scanned=0, cancelled=0, refund_started=0, skipped=0
+        )
+    since = _vendor_accept_since()
+    if since is None:
+        logger.warning("vendor accept deadline is on but %s is not set", VENDOR_ACCEPT_SINCE_KEY)
+        return VendorAcceptDeadlineJobResponse(
+            enabled=False, scanned=0, cancelled=0, refund_started=0, skipped=0
+        )
+    hours = _vendor_accept_hours()
+    order_ids = _list_unaccepted_paid_candidates(
+        limit=request.limit,
+        cursor=request.cursor,
+        now=datetime.now(UTC),
+        hours=hours,
+        since=since,
+    )
+    cancelled, refund_started, skipped = _process_vendor_accept_deadline(service, order_ids, hours)
+    return VendorAcceptDeadlineJobResponse(
+        enabled=True,
+        scanned=len(order_ids),
+        cancelled=cancelled,
+        refund_started=refund_started,
+        skipped=skipped,
+        next_cursor=_next_cursor(order_ids, request.limit),
     )
 
 

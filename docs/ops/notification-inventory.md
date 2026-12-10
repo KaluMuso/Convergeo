@@ -117,9 +117,11 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `price_drop_alert` | customer | Saved item price drop | none | - | no |
 | `back_in_stock_alert` | customer | Saved item restocked | none | - | no |
 | `saved_search_alert` | customer | Saved search match | none | - | no |
-| `review_request` | customer | Review nudge | none | - | no |
-| `abandoned_cart_recovery` | customer | Cart nudge | none | - | no |
-| `kyc_nudge` | vendor | Verification nudge | none | - | no |
+| `review_request` | customer | Review nudge | orders@ | - | no |
+| `abandoned_cart_recovery` | customer | Cart nudge | orders@ | - | no |
+| `kyc_nudge` | vendor | Verification nudge | vendors@ | - | no |
+| `vendor_onboarding_nudge` | vendor | Onboarding next-step nudge | vendors@ | - | no |
+| `stale_listing_alert` | vendor | Stale listing refresh nudge | vendors@ | - | no |
 
 ## Known gaps (need a decision, not code)
 
