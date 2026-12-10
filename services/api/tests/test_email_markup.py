@@ -30,7 +30,8 @@ PAYLOAD: dict[str, Any] = {
 def _parse(block: str) -> dict[str, Any]:
     match = re.fullmatch(r'<script type="application/ld\+json">(.*)</script>', block, re.S)
     assert match, block
-    return json.loads(match.group(1))
+    data: dict[str, Any] = json.loads(match.group(1))
+    return data
 
 
 @pytest.mark.parametrize(
