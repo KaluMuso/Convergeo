@@ -53,6 +53,30 @@ describe("FormField", () => {
     expect(input).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  it("allows interactive controls in help text (not wrapped in <p>)", () => {
+    render(
+      <FormField
+        id="phone"
+        label="field.phone.label"
+        helpText={
+          <>
+            field.phone.help <button type="button">field.phone.emailFallback</button>
+          </>
+        }
+        asGroup
+      >
+        <div>
+          <Input aria-label="field.phone.number" />
+        </div>
+      </FormField>,
+    );
+
+    const toggle = screen.getByRole("button", { name: "field.phone.emailFallback" });
+    const help = screen.getByText(/field\.phone\.help/);
+    expect(help.tagName).toBe("DIV");
+    expect(toggle.closest("p")).toBeNull();
+  });
+
   it("labels a group child via aria-labelledby and never puts aria-required on it (asGroup)", () => {
     render(
       <FormField

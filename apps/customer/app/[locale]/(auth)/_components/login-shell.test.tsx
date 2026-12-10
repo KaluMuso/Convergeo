@@ -187,7 +187,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/email address/i)).not.toBeInTheDocument();
 
-    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("div");
     expect(help).not.toBeNull();
     const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
     await user.click(toggle);
@@ -214,7 +214,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
       />,
     );
 
-    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("div");
     expect(
       within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
     ).toBeInTheDocument();

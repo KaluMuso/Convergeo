@@ -167,6 +167,12 @@ export const SPEC_CLASSIFICATION: readonly SpecEntry[] = [
       "REQUIRED_STRICT vendor sell flow; navigates the vendor origin via requireVendorBaseUrl()/urlOn(), covered by the portalBypass auto-fixture on any project.",
   },
   {
+    file: "vendor-login-email-toggle.spec.ts",
+    class: "BEHAVIORAL_ONCE",
+    rationale:
+      "vendor phone login help-line email toggle responds to a real pointer click (#1376); pins 360×800, navigates vendor origin via requireVendorBaseUrl()/urlOn().",
+  },
+  {
     file: "locale-smoke.spec.ts",
     class: "BEHAVIORAL_ONCE",
     rationale:

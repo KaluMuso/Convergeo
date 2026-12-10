@@ -132,7 +132,7 @@ describe("PhoneForm", () => {
       />,
     );
 
-    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("div");
     await user.click(
       within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
     );
