@@ -1356,7 +1356,9 @@
 :root {
   /* Shared names: glass-bg aliases the opaque fallback tint (legible without blur). */
   --glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
-  --glass-blur: 14px;
+  --glass-blur-min: 8px;
+  --glass-blur-max: 16px;
+  --glass-blur: clamp(var(--glass-blur-min), 1.2vw + 10px, var(--glass-blur-max));
   --glass-saturate: 1.5;
   --glass-border: color-mix(in srgb, #ffffff 60%, transparent);
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
