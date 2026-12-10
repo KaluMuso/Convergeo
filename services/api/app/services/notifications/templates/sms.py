@@ -152,6 +152,13 @@ def _dispute_resolved(p: Mapping[str, Any]) -> str:
 def _payout_sent(p: Mapping[str, Any]) -> str:
     amount = _amount(p, "amount_ngwee")
     dest = _text(p, "destination_label", "Mobile Money number")
+    fee = p.get("fee_ngwee")
+    net = p.get("net_ngwee")
+    if isinstance(fee, int) and isinstance(net, int) and fee > 0:
+        return (
+            f"Vergeo5: payout K{amount} - transfer fee K{_amount(p, 'fee_ngwee')} = "
+            f"K{_amount(p, 'net_ngwee')} sent to your {dest}."
+        )
     return f"Vergeo5: your payout of K{amount} is on its way to your {dest}."
 
 

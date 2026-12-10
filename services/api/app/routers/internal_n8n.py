@@ -30,12 +30,26 @@ _DEFAULT_LOW_STOCK_THRESHOLD = 5
 _ABANDONED_CART_FLAG = "abandoned_cart"
 _BATCH_LIMIT = 100
 _MARKETING_EVENT_TYPES = frozenset(
-    {"review_request", "kyc_nudge", "abandoned_cart"},
+    {
+        "review_request",
+        "kyc_nudge",
+        "abandoned_cart",
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+    },
 )
 _ISOLATABLE_OUTBOX_ERRORS = frozenset({"23502", "23503", "23514"})
 
 KYC_STALLED_HOURS = 48
 REVIEW_REQUEST_HOURS = 24
+# Never ask about orders completed longer ago than this: switching the job on must not
+# email the whole order history.
+REVIEW_REQUEST_MAX_AGE_DAYS = 7
+ONBOARDING_MIN_AGE_HOURS = 24
+ONBOARDING_MAX_AGE_DAYS = 30
+_ONBOARDING_CANDIDATE_LIMIT = 1000
+STALE_LISTING_DAYS_KEY = "stale_listing_days"
+DEFAULT_STALE_LISTING_DAYS = 30
 PAYOUT_FAILURE_LOOKBACK_HOURS = 24
 
 
@@ -144,6 +158,11 @@ def _existing_dedupe_keys(
     }
 
 
+def _iso_week_label() -> str:
+    iso = _iso_now().isocalendar()
+    return f"{iso.year}W{iso.week:02d}"
+
+
 def _envelope(items: list[dict[str, Any]]) -> dict[str, Any]:
     return {"items": items, "count": len(items)}
 
@@ -201,9 +220,9 @@ def fetch_kyc_stalled(client: Any) -> list[dict[str, Any]]:
             continue
         owner_id = str(vendor.get("owner_user_id", ""))
         profile = profiles.get(owner_id, {})
+        # Phone is optional: email reaches vendors while WhatsApp/SMS are off.
         phone = profile.get("phone")
-        if not isinstance(phone, str) or not phone.strip():
-            continue
+        phone = phone.strip() if isinstance(phone, str) else ""
         items.append(
             {
                 "kyc_record_id": str(kyc["id"]),
@@ -211,7 +230,7 @@ def fetch_kyc_stalled(client: Any) -> list[dict[str, Any]]:
                 "vendor_name": str(vendor.get("display_name", "")),
                 "tier": int(kyc.get("tier", 1)),
                 "recipient_id": owner_id,
-                "phone_e164": phone.strip(),
+                "phone_e164": phone,
                 "locale": str(profile.get("locale", "en")),
                 "stalled_since": str(kyc.get("updated_at", "")),
             }
@@ -320,6 +339,7 @@ def fetch_low_stock(client: Any) -> list[dict[str, Any]]:
                 "title": str(listing.get("title_override") or "Listing"),
                 "stock_qty": int(stock_qty) if stock_qty is not None else 0,
                 "threshold": threshold,
+                "dedupe_entity": f"{listing['id']}-{_iso_week_label()}",
                 "recipient_id": owner_id,
                 "phone_e164": phone,
                 "locale": str(profile.get("locale", "en")),
@@ -329,12 +349,17 @@ def fetch_low_stock(client: Any) -> list[dict[str, Any]]:
 
 
 def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
-    """Completed orders 24h+ ago without a prior review-request notification."""
-    completed_cutoff = (_iso_now() - timedelta(hours=REVIEW_REQUEST_HOURS)).isoformat()
+    """Orders completed 24h-7d ago with no review and no prior review-request row."""
+    now = _iso_now()
+    completed_cutoff = (now - timedelta(hours=REVIEW_REQUEST_HOURS)).isoformat()
+    oldest = (now - timedelta(days=REVIEW_REQUEST_MAX_AGE_DAYS)).isoformat()
     orders_response = (
         _table(client, "orders")
         .select("id, customer_id, vendor_id, status, updated_at")
         .eq("status", "completed")
+        .gte("updated_at", oldest)
+        .lt("updated_at", completed_cutoff)
+        .order("updated_at")
         .limit(_BATCH_LIMIT)
         .execute()
     )
@@ -360,6 +385,7 @@ def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
                 completed_at_by_order[order_id] = created_at
 
     existing_keys = _existing_dedupe_keys(client, event_type="review_request")
+    reviewed_orders = _orders_with_reviews(client, order_ids)
 
     vendor_ids = {str(row["vendor_id"]) for row in order_rows if row.get("vendor_id")}
     vendor_response = (
@@ -376,27 +402,57 @@ def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
         completed_at = completed_at_by_order.get(order_id) or str(order.get("updated_at", ""))
         if completed_at >= completed_cutoff:
             continue
+        if order_id in reviewed_orders:
+            continue
+        # Same key shape the enqueue uses (channel "whatsapp" is the requested channel).
         dedupe_key = f"review_request:{order_id}:whatsapp"
         if dedupe_key in existing_keys:
             continue
         customer_id = str(order.get("customer_id", ""))
-        profile = profiles.get(customer_id, {})
-        phone = profile.get("phone")
-        if not isinstance(phone, str) or not phone.strip():
+        if not customer_id:
             continue
+        profile = profiles.get(customer_id, {})
+        # Phone is optional: email reaches customers while WhatsApp/SMS are off.
+        phone = profile.get("phone")
+        phone = phone.strip() if isinstance(phone, str) else ""
         vendor = vendors_by_id.get(str(order.get("vendor_id", "")))
+        vendor_name = str(vendor.get("display_name", "")) if vendor else ""
         items.append(
             {
                 "order_id": order_id,
                 "customer_id": customer_id,
-                "vendor_name": str(vendor.get("display_name", "")) if vendor else "",
+                "vendor_name": vendor_name,
+                "shop_name": vendor_name or "the seller",
                 "completed_at": completed_at,
                 "recipient_id": customer_id,
-                "phone_e164": phone.strip(),
+                "phone_e164": phone,
                 "locale": str(profile.get("locale", "en")),
             }
         )
     return items
+
+
+def _orders_with_reviews(client: Any, order_ids: list[str]) -> set[str]:
+    """Order ids where at least one item already has a (non-removed) review."""
+    if not order_ids:
+        return set()
+    item_rows = _rows(
+        _table(client, "order_items").select("id, order_id").in_("order_id", order_ids).execute()
+    )
+    order_by_item = {str(r["id"]): str(r["order_id"]) for r in item_rows if r.get("id")}
+    if not order_by_item:
+        return set()
+    review_rows = _rows(
+        _table(client, "reviews")
+        .select("order_item_id")
+        .in_("order_item_id", sorted(order_by_item))
+        .execute()
+    )
+    return {
+        order_by_item[str(r["order_item_id"])]
+        for r in review_rows
+        if str(r.get("order_item_id", "")) in order_by_item
+    }
 
 
 def fetch_abandoned_carts(client: Any) -> list[dict[str, Any]]:
@@ -405,10 +461,13 @@ def fetch_abandoned_carts(client: Any) -> list[dict[str, Any]]:
         return []
 
     cutoff = (_iso_now() - timedelta(hours=24)).isoformat()
+    # Never mail old history when the flag is switched on: 24h to 48h only.
+    oldest = (_iso_now() - timedelta(hours=48)).isoformat()
     response = (
         _table(client, "carts")
         .select("id, user_id, status, updated_at")
         .eq("status", "abandoned")
+        .gte("updated_at", oldest)
         .lt("updated_at", cutoff)
         .limit(_BATCH_LIMIT)
         .execute()
@@ -428,15 +487,162 @@ def fetch_abandoned_carts(client: Any) -> list[dict[str, Any]]:
         customer_id = str(user_id)
         profile = profiles.get(customer_id, {})
         phone = profile.get("phone")
-        if not isinstance(phone, str) or not phone.strip():
-            continue
+        phone = phone.strip() if isinstance(phone, str) else ""
         items.append(
             {
                 "cart_id": str(cart["id"]),
                 "recipient_id": customer_id,
-                "phone_e164": phone.strip(),
+                "phone_e164": phone,
                 "locale": str(profile.get("locale", "en")),
                 "abandoned_at": str(cart.get("updated_at", "")),
+            }
+        )
+    return items
+
+
+def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
+    """Vendors 1-30 days old stuck on one onboarding step (email/in-app, never phone-only).
+
+    Steps, first match wins: ``kyc`` (no verification submitted), ``payout`` (active, no
+    payout number), ``listing`` (active, no active listing). One nudge per vendor per step.
+    """
+    now = _iso_now()
+    newest = (now - timedelta(hours=ONBOARDING_MIN_AGE_HOURS)).isoformat()
+    oldest = (now - timedelta(days=ONBOARDING_MAX_AGE_DAYS)).isoformat()
+    vendor_rows = _rows(
+        _table(client, "vendors")
+        .select("id, owner_user_id, display_name, status, payout_msisdn, created_at")
+        .in_("status", ["draft", "pending_kyc", "active"])
+        .gte("created_at", oldest)
+        .lt("created_at", newest)
+        .order("created_at")
+        .limit(_ONBOARDING_CANDIDATE_LIMIT)
+        .execute()
+    )
+    if not vendor_rows:
+        return []
+    vendor_ids = sorted(str(row["id"]) for row in vendor_rows)
+    kyc_vendors: set[str] = set()
+    listing_vendors: set[str] = set()
+    for start in range(0, len(vendor_ids), 100):
+        chunk = vendor_ids[start : start + 100]
+        kyc_vendors |= {
+            str(r["vendor_id"])
+            for r in _rows(
+                _table(client, "kyc_records").select("vendor_id").in_("vendor_id", chunk).execute()
+            )
+        }
+        listing_vendors |= {
+            str(r["vendor_id"])
+            for r in _rows(
+                _table(client, "vendor_listings")
+                .select("vendor_id")
+                .in_("vendor_id", chunk)
+                .eq("status", "active")
+                .execute()
+            )
+        }
+    profiles = _load_profiles(
+        client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
+    )
+    steps = {
+        "kyc": "submit your ID and business details under Verification",
+        "payout": "add your Mobile Money payout number under Payouts",
+        "listing": "publish your first listing",
+    }
+    items: list[dict[str, Any]] = []
+    for vendor in vendor_rows:
+        if len(items) >= _BATCH_LIMIT:
+            break  # cap applies to vendors that are actually stuck, not to all candidates
+        vendor_id = str(vendor["id"])
+        status = str(vendor.get("status", ""))
+        step: str | None = None
+        if status in ("draft", "pending_kyc") and vendor_id not in kyc_vendors:
+            step = "kyc"
+        elif status == "active" and not str(vendor.get("payout_msisdn") or "").strip():
+            step = "payout"
+        elif status == "active" and vendor_id not in listing_vendors:
+            step = "listing"
+        owner_id = str(vendor.get("owner_user_id") or "")
+        if step is None or not owner_id:
+            continue
+        profile = profiles.get(owner_id, {})
+        phone = profile.get("phone")
+        items.append(
+            {
+                "vendor_id": vendor_id,
+                "step": step,
+                "dedupe_entity": f"{vendor_id}-{step}",
+                "nudge_step": steps[step],
+                "shop_name": str(vendor.get("display_name") or "your shop"),
+                "recipient_id": owner_id,
+                "phone_e164": phone.strip() if isinstance(phone, str) else "",
+                "locale": str(profile.get("locale", "en")),
+            }
+        )
+    return items
+
+
+def fetch_stale_listings(client: Any) -> list[dict[str, Any]]:
+    """One row per vendor with active listings untouched for N days (default 30)."""
+    days = _read_platform_config_int(client, STALE_LISTING_DAYS_KEY, DEFAULT_STALE_LISTING_DAYS)
+    cutoff = (_iso_now() - timedelta(days=max(days, 1))).isoformat()
+    listing_rows = _rows(
+        _table(client, "vendor_listings")
+        .select("id, vendor_id, title_override, updated_at")
+        .eq("status", "active")
+        .lt("updated_at", cutoff)
+        .order("updated_at")
+        .limit(_BATCH_LIMIT * 5)
+        .execute()
+    )
+    if not listing_rows:
+        return []
+    by_vendor: dict[str, list[dict[str, Any]]] = {}
+    for row in listing_rows:
+        by_vendor.setdefault(str(row["vendor_id"]), []).append(row)
+    vendor_rows = _rows(
+        _table(client, "vendors")
+        .select("id, owner_user_id, display_name, status")
+        .in_("id", sorted(by_vendor))
+        .eq("status", "active")
+        .execute()
+    )
+    profiles = _load_profiles(
+        client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
+    )
+    # Skip vendors already alerted this week, then rotate the start by ISO week so
+    # vendors beyond the first batch are reached on later runs.
+    week = _iso_week_label()
+    already = _existing_dedupe_keys(client, event_type="stale_listing_alert")
+    due = sorted(
+        (v for v in vendor_rows if f"stale_listing_alert:{v['id']}-{week}:whatsapp" not in already),
+        key=lambda v: str(v["id"]),
+    )
+    if len(due) > _BATCH_LIMIT:
+        start = (_iso_now().isocalendar().week * _BATCH_LIMIT) % len(due)
+        due = (due[start:] + due[:start])[:_BATCH_LIMIT]
+    items: list[dict[str, Any]] = []
+    for vendor in due:
+        vendor_id = str(vendor["id"])
+        owner_id = str(vendor.get("owner_user_id") or "")
+        if not owner_id:
+            continue
+        listings = by_vendor.get(vendor_id, [])
+        titles = [str(r.get("title_override") or "Listing") for r in listings[:3]]
+        profile = profiles.get(owner_id, {})
+        phone = profile.get("phone")
+        items.append(
+            {
+                "vendor_id": vendor_id,
+                "dedupe_entity": f"{vendor_id}-{_iso_week_label()}",
+                "shop_name": str(vendor.get("display_name") or "your shop"),
+                "stale_count": len(listings),
+                "stale_titles": ", ".join(titles),
+                "stale_days": days,
+                "recipient_id": owner_id,
+                "phone_e164": phone.strip() if isinstance(phone, str) else "",
+                "locale": str(profile.get("locale", "en")),
             }
         )
     return items
@@ -467,7 +673,7 @@ def _enqueue_items(
             if not has_any_channel_enabled(prefs):
                 skipped += 1
                 continue
-        entity_id = str(item[entity_key])
+        entity_id = str(item.get("dedupe_entity") or item[entity_key])
         row = enqueue_outbox_row(
             client.client,
             event_type=event_type,
@@ -491,7 +697,7 @@ def _enqueue_low_stock_items(client: Any, items: list[dict[str, Any]]) -> tuple[
             row = enqueue_outbox_row(
                 client.client,
                 event_type="low_stock_alert",
-                entity_id=str(item["listing_id"]),
+                entity_id=str(item.get("dedupe_entity") or item["listing_id"]),
                 channel="whatsapp",
                 template="low_stock_alert",
                 payload=item,
@@ -761,5 +967,61 @@ async def dispatch_stale_tick(
         template="dispatch_stale_alert",
         items=items,
         entity_key="dispatch_id",
+    )
+    return _tick_envelope(items, enqueued=enqueued, skipped=skipped)
+
+
+@router.get(
+    "/onboarding-nudges",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def onboarding_nudges(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    return _envelope(fetch_onboarding_nudges(supabase))
+
+
+@router.post(
+    "/onboarding-nudges/tick",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def onboarding_nudges_tick(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    items = fetch_onboarding_nudges(supabase)
+    enqueued, skipped = _enqueue_items(
+        supabase,
+        event_type="vendor_onboarding_nudge",
+        template="vendor_onboarding_nudge",
+        items=items,
+        entity_key="vendor_id",
+    )
+    return _tick_envelope(items, enqueued=enqueued, skipped=skipped)
+
+
+@router.get(
+    "/stale-listings",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def stale_listings(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    return _envelope(fetch_stale_listings(supabase))
+
+
+@router.post(
+    "/stale-listings/tick",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def stale_listings_tick(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    items = fetch_stale_listings(supabase)
+    enqueued, skipped = _enqueue_items(
+        supabase,
+        event_type="stale_listing_alert",
+        template="stale_listing_alert",
+        items=items,
+        entity_key="vendor_id",
     )
     return _tick_envelope(items, enqueued=enqueued, skipped=skipped)

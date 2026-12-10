@@ -95,13 +95,15 @@
     "qrLabel": "Montrez ce code au vendeur",
     "pinLabel": "Ou donnez ce numéro",
     "stubBody": "Votre code de retrait s'affiche ici quand le vendeur a préparé la commande.",
-    "pinAria": "PIN de retrait : {pin}"
+    "pinAria": "PIN de retrait : {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
     "title": "Reçu",
     "download": "Télécharger le reçu",
     "stubHelp": "Bientôt téléchargeable.",
-    "unavailable": "Reçu pas encore disponible"
+    "unavailable": "Reçu pas encore disponible",
+    "error": "Impossible d'ouvrir votre reçu. Réessayez."
   },
   "errors": {
     "loadFailed": "Impossible d'ouvrir vos commandes. Vérifiez votre connexion et réessayez.",

@@ -176,7 +176,7 @@
       "pickupAt": "Retrait à {landmark}",
       "pickupHours": "Ouvert : {hours}",
       "pickupClosed": "Fermé",
-      "outsideZone": "Nous ne livrons pas encore ici. Vous pouvez récupérer chez le vendeur.",
+      "outsideZone": "Nous livrons uniquement à Lusaka. Choisissez votre quartier de Lusaka (ou un repère connu), ou récupérez chez le vendeur.",
       "mixedHint": "Vous pouvez vous faire livrer par un vendeur et récupérer chez un autre.",
       "continue": "Continuer",
       "subtotal": "Sous-total",

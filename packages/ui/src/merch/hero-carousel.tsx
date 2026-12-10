@@ -314,7 +314,7 @@ export function HeroCarousel({
                 }}
               >
                 {slide.media}
-                <div className="v-hero__media-scrim" aria-hidden />
+                <div className="v-hero__slide-scrim" aria-hidden />
               </div>
 
               {(slide.eyebrow || slide.title || slide.subtitle || slide.cta) && (

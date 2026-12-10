@@ -11,6 +11,7 @@ from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.coupons.store import require_flag
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.state import (
     ActorRole,
@@ -862,6 +863,9 @@ async def intervene_order(
     )
 
 
+MANUAL_ESCROW_FLAG = "admin_manual_escrow"
+
+
 @orders_router.post("/{order_id}/escrow", response_model=EscrowResponse)
 async def manual_escrow(
     order_id: UUID,
@@ -872,6 +876,9 @@ async def manual_escrow(
 ) -> EscrowResponse:
     order_key = str(order_id)
     _load_order_row(service_client, order_key)
+    # Off for the pilot: a hand-posted escrow hold/release moves ledger money with no
+    # state-machine guard. Fail closed (missing flag row = 404 feature_disabled).
+    require_flag(service_client, MANUAL_ESCROW_FLAG)
 
     ledger_result = post_manual_escrow_transaction(
         order_id=order_key,

@@ -14,7 +14,7 @@
       "30d": "30 天"
     },
     "cards": {
-      "sales": "销售额",
+      "sales": "销售额（商品价值）",
       "orders": "订单",
       "views": "购物车/结账事件"
     },
@@ -455,6 +455,7 @@
       "errors": {
         "invalid_type": "请选择 JPEG、PNG、WebP 或 AVIF 图片。",
         "too_large": "照片超过 10 MB，请换较小的文件。",
+        "encode_failed": "无法读取或压缩该照片，请换一张或重新拍摄。",
         "blurry_document": "照片太小或不够清晰，请在光线充足处重拍。"
       }
     },
@@ -522,7 +523,7 @@
       "descriptionInvalid": "请多写一点 — 至少 20 个字。",
       "saveDraft": "先保存",
       "savingDraft": "正在保存…",
-      "canonicalRequired": "品牌商品（A、B、C）须在列表中查找。请点“查找商品”。",
+      "canonicalRequired": "此商品须在列表中查找。请点“查找商品”。",
       "categoriesUnavailable": "分类没有加载。请检查网络后重试。"
     },
     "fields": {
@@ -532,12 +533,12 @@
       "pricePerStepHelp": "每份的价格（见下方）。",
       "priceInvalid": "请输入价格，例如 1234.50",
       "productClassLabel": "商品类别 — 什么类型的商品？",
-      "classA": "A. 各处相同的品牌商品（品牌 SKU）",
-      "classB": "B. 有尺码或颜色的品牌商品（变体）",
-      "classC": "C. 无品牌日常商品（通用品）",
-      "classD": "D. 独一件商品",
-      "classE": "E. 为每位买家定做",
-      "standaloneClassHint": "D 和 E 请用“单件商品”。",
+      "classA": "各处相同的品牌商品",
+      "classB": "有尺码或颜色的品牌商品",
+      "classC": "无品牌日常商品",
+      "classD": "独一无二的商品",
+      "classE": "为每位买家定做",
+      "standaloneClassHint": "独一无二和为每位买家定做的商品，请用“单件商品”添加。",
       "saleUnitLabel": "销售单位",
       "unitEach": "件",
       "unitMetre": "米",
@@ -615,7 +616,7 @@
       "permissionDenied": "此账户无法查看这个店铺的商品。",
       "notFound": "在您的店铺中找不到该商品。",
       "retryHint": "请检查网络后重试。",
-      "canonicalRequired": "品牌商品（A、B、C）须在列表中查找。请点“查找商品”或“新商品”。",
+      "canonicalRequired": "此商品须在列表中查找。请点“查找商品”或“新商品”。",
       "standaloneDetailsRequired": "请选择分类，并至少写 20 个字描述商品。",
       "policyBlocked": "按当前类别或发布规则，此商品暂无法上架。您的草稿已安全保存。如需上架请联系客服。",
       "draftInvalid": "无法保存此草稿。请修正标出的字段后重试。",
@@ -942,6 +943,7 @@
       "standalone_required": "此类别为独立商品，不关联目录商品。",
       "fulfilment_options_invalid": "请至少选择一种买家获取方式。",
       "compare_at_too_low": "对比价必须高于售价。",
+      "compare_at_too_high": "原价最多为现价的两倍。",
       "evidence_required": "上架前请至少添加一张商品照片。",
       "prohibited_listing": "此商品或类别不可在 Vergeo5 销售。",
       "listing_rejected": "商品被拒绝。请检查详情后重试。",
@@ -1283,9 +1285,9 @@
     "loading": "正在加载仪表板…",
     "offlineNotice": "正在显示已保存的数据——请连接以刷新。",
     "takings": {
-      "label": "今日销售",
-      "caption": "{date}（卢萨卡时间）已确认订单的金额",
-      "emptyCaption": "今天还没有销售。合计只来自真实订单。"
+      "label": "客户实付",
+      "caption": "{date}（卢萨卡时间）您已确认订单的合计",
+      "emptyCaption": "今天还没有已确认订单。合计只来自真实订单。"
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1293,8 +1295,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "销售额",
-      "gmvCaption": "30 days"
+      "gmv": "销售额（商品价值）",
+      "gmvCaption": "30 days",
+      "earn": "您的收入",
+      "earnCaption": "扣费后，累计"
     },
     "needsAction": {
       "heading": "待处理",
@@ -1437,6 +1441,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "订单队列 —— Vergeo5 商家",
       "description": "查看订单，一键处理。"
@@ -1510,6 +1515,7 @@
     "loading": "加载中…",
     "balances": {
       "heading": "您的收入",
+      "earned": "累计收入",
       "escrowHeld": "等待送达（平台托管中）",
       "released": "可打款给您（已释放）",
       "paidOut": "已打款",
@@ -1517,7 +1523,7 @@
     },
     "hold": {
       "noticeTitle": "打款暂停 24 小时",
-      "noticeBody": "您更换了移动钱包号码。为安全起见我们等待 24 小时，恢复后会通知您。"
+      "noticeBody": "您更换了移动钱包号码。为安全起见，打款将暂停至 {time}，恢复后我们会通知您。"
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -1602,7 +1608,7 @@
         "cta": "添加或更改收款号码"
       }
     },
-    "feeNote": "试点期间，结算费用由 Vergeo5 承担。已放款金额达到 K200 或以上时，每天结算一次。试点结束后可能收取费用，并提前 30 天通知。"
+    "feeNote": "已放款余额达到 K150 后，我们会发送全部余额。Lenco 转账费用（目前为 K8.50）将从每笔结算中扣除，并显示在您的结算记录中。试点期间，每笔结算在发送前由我们团队批准。"
   },
   "scan": {
     "meta": {
@@ -3235,7 +3241,7 @@
     "home": {
       "payoutsPilot": {
         "title": "由我们团队每日结算",
-        "body": "试点期间，我们团队每天结算一次，已放款金额达到 K200 即可。结算费用由 Vergeo5 承担。请打开“结算”添加您的收款号码。"
+        "body": "试点期间，每笔结算由我们团队批准。已放款余额达到 K150 后，我们会发送余额，并扣除 Lenco 转账费（目前为 K8.50）。请打开“结算”添加您的收款号码。"
       }
     },
     "jobs": {
