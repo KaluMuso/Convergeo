@@ -31,4 +31,11 @@ describe("customer glass surfaces", () => {
     expect(stickyCta).toMatch(/bg-surface\/95/);
     expect(stickyCta).not.toContain("glassClass");
   });
+
+  it("keeps PDP sticky prices on a solid panel inside the glass bar", () => {
+    const stickyAtc = read("(shop)/_components/pdp/sticky-mobile-atc.tsx");
+    expect(stickyAtc).toContain('glassClass("bar-bottom")');
+    expect(stickyAtc).toContain('data-testid="pdp-sticky-price-panel"');
+    expect(stickyAtc).toMatch(/bg-surface/);
+  });
 });
