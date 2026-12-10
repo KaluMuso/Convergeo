@@ -140,7 +140,7 @@ export function VendorGroups({
               ) : null}
               {group.delivery_eligible ? (
                 <p
-                  className="text-sm font-medium text-success"
+                  className="inline-flex rounded-pill border border-success bg-success/10 px-2.5 py-0.5 text-sm font-medium text-text"
                   data-testid="cart-free-delivery-unlocked"
                 >
                   {labels.freeDeliveryUnlocked}

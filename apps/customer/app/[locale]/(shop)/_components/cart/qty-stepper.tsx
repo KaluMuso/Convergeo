@@ -44,10 +44,7 @@ export function QtyStepper({
 
   const applyChange = useCallback(
     async (nextQty: number) => {
-      const clamped =
-        max === null
-          ? Math.max(min, nextQty)
-          : Math.min(Math.max(min, nextQty), max);
+      const clamped = max === null ? Math.max(min, nextQty) : Math.min(Math.max(min, nextQty), max);
       if (clamped === syncValue) {
         return;
       }
@@ -75,7 +72,7 @@ export function QtyStepper({
         data-testid={`${dataTestId}-decrease`}
         disabled={disabled || pending || atMin}
         onClick={() => void applyChange(shownQty - 1)}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-bg text-lg disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-bg text-lg transition-colors focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span aria-hidden>{labels.decreaseSymbol}</span>
       </button>
@@ -94,7 +91,7 @@ export function QtyStepper({
         data-testid={`${dataTestId}-increase`}
         disabled={disabled || pending || atMax}
         onClick={() => void applyChange(shownQty + 1)}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-bg text-lg disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-bg text-lg transition-colors focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span aria-hidden>{labels.increaseSymbol}</span>
       </button>
