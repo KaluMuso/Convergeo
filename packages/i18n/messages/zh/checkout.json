@@ -159,7 +159,9 @@
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "请添加电话号码，以便卖家或骑手就取货或送货联系您。",
       "contactOnlyNote": "我们仅使用此号码就本订单与您联系。退款将退回到您付款时使用的 Mobile Money 号码。",
-      "saveContactPhone": "保存号码并继续"
+      "saveContactPhone": "保存号码并继续",
+      "whatsappOptIn": "通过 WhatsApp 接收订单更新",
+      "whatsappStopHint": "回复 STOP 即可退订。"
     },
     "fulfilment": {
       "title": "送货还是自取？",
