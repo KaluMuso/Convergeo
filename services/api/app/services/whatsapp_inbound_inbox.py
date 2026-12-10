@@ -98,11 +98,14 @@ def _alert_email(client: _Client) -> str | None:
 
 
 def _inbox_url(client: _Client) -> str:
+    default = "https://admin.vergeo5.com/en/support/whatsapp"
     configured = _config_string(client, CONFIG_INBOX_URL)
-    if configured:
+    if configured and configured.startswith("https://admin."):
         return configured
     override = os.environ.get("WHATSAPP_INBOUND_ADMIN_INBOX_URL", "").strip()
-    return override or "https://admin.vergeo5.com/en/support/whatsapp"
+    if override.startswith("https://admin."):
+        return override
+    return default
 
 
 def store_inbound_text(
@@ -118,28 +121,24 @@ def store_inbound_text(
     if not trimmed:
         return False
 
-    existing = (
-        client.table(TABLE)
-        .select("id")
-        .eq("wa_message_id", wa_message_id)
-        .maybe_single()
-        .execute()
-    )
-    if isinstance(_extract_data(existing), dict):
-        return False
-
-    response = (
-        client.table(TABLE)
-        .insert(
-            {
-                "wa_message_id": wa_message_id,
-                "peer_phone": peer,
-                "direction": "inbound",
-                "body_text": trimmed[:4096],
-            }
+    try:
+        response = (
+            client.table(TABLE)
+            .insert(
+                {
+                    "wa_message_id": wa_message_id,
+                    "peer_phone": peer,
+                    "direction": "inbound",
+                    "body_text": trimmed[:4096],
+                }
+            )
+            .execute()
         )
-        .execute()
-    )
+    except Exception as exc:
+        message = str(exc).lower()
+        if "duplicate" in message or "unique" in message or "23505" in message:
+            return False
+        raise
     rows = _extract_data(response)
     return isinstance(rows, list) and bool(rows)
 
@@ -236,12 +235,16 @@ def list_messages(client: _Client, *, peer_phone: str, limit: int = 100) -> list
             "read_at, admin_actor_id, created_at"
         )
         .eq("peer_phone", peer)
-        .order("created_at", desc=False)
+        .order("created_at", desc=True)
         .limit(limit)
         .execute()
     )
     rows = _extract_data(response)
-    return [dict(row) for row in rows] if isinstance(rows, list) else []
+    if not isinstance(rows, list):
+        return []
+    ordered = [dict(row) for row in rows]
+    ordered.reverse()
+    return ordered
 
 
 def mark_conversation_read(client: _Client, *, peer_phone: str) -> int:
@@ -365,21 +368,22 @@ async def send_admin_reply(
         )
 
     assert_within_customer_service_window(client, peer)
-    wa_id = await asyncio.to_thread(_send_whatsapp_text_sync, to_phone=peer, body=trimmed)
 
-    row = {
+    pending_row = {
         "wa_message_id": outbound_wa_message_id,
         "peer_phone": peer,
         "direction": "outbound",
         "body_text": trimmed[:4096],
         "admin_actor_id": admin_actor_id,
     }
-    response = client.table(TABLE).insert(row).execute()
+    response = client.table(TABLE).insert(pending_row).execute()
     stored = _extract_data(response)
-    if isinstance(stored, list) and stored and isinstance(stored[0], dict):
-        result = dict(stored[0])
-        result["cloud_api_message_id"] = wa_id
-        return result
-    result = row
-    result["cloud_api_message_id"] = wa_id
-    return result
+    persisted = (
+        dict(stored[0])
+        if isinstance(stored, list) and stored and isinstance(stored[0], dict)
+        else dict(pending_row)
+    )
+
+    wa_id = await asyncio.to_thread(_send_whatsapp_text_sync, to_phone=peer, body=trimmed)
+    persisted["cloud_api_message_id"] = wa_id
+    return persisted

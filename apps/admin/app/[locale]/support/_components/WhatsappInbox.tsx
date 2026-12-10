@@ -3,7 +3,7 @@
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supportApi } from "./api";
 
@@ -24,6 +24,8 @@ type WaMessage = {
 
 export function WhatsappInbox() {
   const t = useTranslations("admin.support.whatsapp");
+  const tRef = useRef(t);
+  tRef.current = t;
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedPeer, setSelectedPeer] = useState<string | null>(null);
   const [messages, setMessages] = useState<WaMessage[]>([]);
@@ -43,12 +45,12 @@ export function WhatsappInbox() {
       );
       setConversations(data);
     } catch {
-      setError(t("errors.loadFailed"));
+      setError(tRef.current("errors.loadFailed"));
       setConversations([]);
     } finally {
       setLoadingList(false);
     }
-  }, [t]);
+  }, []);
 
   const loadThread = useCallback(
     async (peer: string) => {
@@ -75,8 +77,7 @@ export function WhatsappInbox() {
 
   useEffect(() => {
     void loadConversations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount refresh only
-  }, []);
+  }, [loadConversations]);
 
   useEffect(() => {
     if (selectedPeer) {

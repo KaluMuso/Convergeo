@@ -18,9 +18,10 @@ on conflict (flag) do nothing;
 insert into public.platform_config (key, value, description) values
   (
     'whatsapp_inbound_alert_email',
-    '"prosper2kaluba@gmail.com"'::jsonb,
+    '""'::jsonb,
     'Founder/support address for email alerts when a new inbound WhatsApp message is stored. '
-    'Value is a JSON string (email address). No message body is ever included in the alert.'
+    'Value is a JSON string (email address). Set via admin/platform_config or env at deploy. '
+    'No message body is ever included in the alert.'
   ),
   (
     'whatsapp_inbound_admin_inbox_url',

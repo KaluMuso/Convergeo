@@ -14,7 +14,6 @@ import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services import whatsapp_inbound_inbox as inbox
-from app.services.notifications.dedupe import build_dedupe_key
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
 
@@ -79,7 +78,12 @@ class _FakeQuery:
                 assert self._payload is not None
                 updated = self._store.update_messages(self._filters, self._payload)
                 return MagicMock(data=updated)
-            rows = self._store.select_messages(self._filters, self._order, self._limit, self._single)
+            rows = self._store.select_messages(
+                self._filters,
+                self._order,
+                self._limit,
+                self._single,
+            )
             if self._single:
                 return MagicMock(data=rows[0] if rows else None)
             return MagicMock(data=rows)
@@ -125,7 +129,10 @@ class InMemoryStore:
         self.feature_flags = [{"flag": inbox.FLAG, "enabled": False}]
         self.platform_config = [
             {"key": inbox.CONFIG_ALERT_EMAIL, "value": "founder@example.com"},
-            {"key": inbox.CONFIG_INBOX_URL, "value": "https://admin.example/en/support/whatsapp"},
+            {
+                "key": inbox.CONFIG_INBOX_URL,
+                "value": "https://admin.vergeo5.com/en/support/whatsapp",
+            },
         ]
         self.user_roles = [
             {"user_id": ADMIN_ID, "role": "admin"},
@@ -232,7 +239,10 @@ def store() -> InMemoryStore:
 
 
 @pytest.fixture
-def api_client(store: InMemoryStore, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
+def api_client(
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[TestClient, None, None]:
     monkeypatch.setenv("WHATSAPP_APP_SECRET", APP_SECRET)
     monkeypatch.setattr(
         "app.routers.admin_whatsapp_inbox.bump_rate_counter",
