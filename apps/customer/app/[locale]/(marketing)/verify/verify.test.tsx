@@ -76,7 +76,7 @@ describe("VendorVerifyResultCard", () => {
     viewShop: "View shop",
   };
 
-  it("does not expose phone, TPIN, or ID fields in rendered HTML", () => {
+  it("does not expose phone, TPIN, ID, KYC documents, or payout details in rendered HTML", () => {
     const { container } = render(
       <VendorVerifyResultCard
         locale="en"
@@ -91,9 +91,11 @@ describe("VendorVerifyResultCard", () => {
         labels={labels}
       />,
     );
-    const html = container.innerHTML;
-    expect(html).not.toMatch(/tpin|nrc|national.?id|business.?id|\+260|097\d{7}/i);
-    expect(html).not.toMatch(/whatsapp|msisdn|payout/i);
+    const html = container.innerHTML.toLowerCase();
+    expect(html).not.toMatch(/tpin|nrc|national.?id|business.?id|tax.?id/);
+    expect(html).not.toMatch(/\+260|097\d{7}|phone|msisdn|whatsapp/);
+    expect(html).not.toMatch(/kyc.?doc|document.?upload|docviewer|id.?card|passport/);
+    expect(html).not.toMatch(/payout|momo.?number|bank.?account|iban|sort.?code/);
   });
 });
 

@@ -26,10 +26,10 @@ export async function fetchVendorProfile(
   const url = absoluteApiUrl(`/directory/${encodeURIComponent(slug)}`);
   if (!url) return { kind: "unavailable" };
   const revalidate = options?.revalidate ?? 3600;
-  const cacheInit =
+  const cacheInit: RequestInit =
     revalidate === false
-      ? ({ cache: "no-store" } as const)
-      : ({ next: { revalidate, tags: [`vendor:${slug}`, "directory"] } } as const);
+      ? { cache: "no-store" }
+      : { next: { revalidate, tags: [`vendor:${slug}`, "directory"] } };
   try {
     const response = await fetch(url, {
       ...cacheInit,
