@@ -78,7 +78,7 @@ export function PdpSectionNav({
         data-testid="pdp-section-nav"
         aria-label={productTitle}
         className={[
-          `z-30 ${glassClass("bar")}`,
+          `z-30 border-b border-border ${glassClass("bar")}`,
           stuck ? "sticky top-0 shadow-sm" : "relative",
         ].join(" ")}
       >
@@ -98,7 +98,7 @@ export function PdpSectionNav({
           <p className="m-0 hidden max-w-[12rem] truncate text-sm font-medium text-text lg:block">
             {productTitle}
           </p>
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          <div className="flex min-w-0 flex-1 snap-x snap-proximity gap-2 overflow-x-auto pe-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items.map((item) => (
               <button
                 key={item.id}
