@@ -1,4 +1,4 @@
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages } from "@vergeo/config";
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,6 +85,8 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     /** Unformatted message, for templates the client fills in itself. */
     raw(key: string): unknown;
   };
+
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   const api = createOrdersApiClient(() => accessToken);
 
@@ -285,6 +287,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 noAttemptsLeft: t("doorPay.noAttemptsLeft"),
                 paid: t("doorPay.paid"),
                 cash: (amount) => t("doorPay.cash", { amount }),
+                apiErrors: apiErrorMessages((key) => commonT(key as never)),
                 errors: {
                   invalidPhone: t("doorPay.errors.invalidPhone"),
                   operatorUnsupported: t("doorPay.errors.operatorUnsupported"),

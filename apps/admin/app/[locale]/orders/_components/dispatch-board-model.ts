@@ -450,7 +450,7 @@ function point(lat: number | null | undefined, lng: number | null | undefined): 
 }
 
 /**
- * Google Maps directions link for the dispatcher (opens Google Maps; Vergeo5
+ * Google Maps directions link for the dispatcher (opens Google Maps; Convergeo
  * makes no Maps API call, so it costs nothing). Shop -> customer, with the
  * customer's area name + "Lusaka" when the address has no pin. Null when there
  * is no usable destination.

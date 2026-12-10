@@ -314,6 +314,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             fieldErrors: fieldErrorMessages,
             listingLimit: t("plans.limitReachedShort"),
             required: t("listings.errors.required"),
+            moreDetails: t("listings.quickList.moreDetails"),
           }}
         />
       ),

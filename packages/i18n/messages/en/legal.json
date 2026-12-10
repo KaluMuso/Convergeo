@@ -5,7 +5,7 @@
   "footer": {
     "legalHeading": "Legal",
     "helpHeading": "Help",
-    "sellHeading": "Sell on Vergeo5",
+    "sellHeading": "Sell on Convergeo",
     "paymentNote": "Mobile Money (MTN or Airtel) · Card",
     "copyright": "© {year} {appName}. All rights reserved.",
     "links": {
@@ -24,7 +24,7 @@
     "sections": {
       "introduction": {
         "heading": "Introduction",
-        "body": "Vergeo5 (vergeo5.com) is operated by Convergeo, the company behind it. It is a mobile-first marketplace connecting buyers and vendors across Zambia. By using our customer app, you agree to these terms. If you do not agree, please do not use the platform."
+        "body": "Convergeo (shop at vergeo5.com) is operated by Convergeo, the company behind it. It is a mobile-first marketplace connecting buyers and vendors across Zambia. By using our customer app, you agree to these terms. If you do not agree, please do not use the platform."
       },
       "marketplace": {
         "heading": "Marketplace role",
@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Escrow & payments",
-        "body": "Customer payments are held by Vergeo5 through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
+        "body": "Customer payments are held by Convergeo through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
       },
       "pricing": {
         "heading": "Pricing & currency",
@@ -178,7 +178,7 @@
       },
       "payouts": {
         "heading": "Payouts & settlement",
-        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Once your released balance reaches K150, we queue a payout of the full balance to your verified payout number. Smaller balances carry over until they reach K150. The transfer fee our payment provider, Lenco, charges for each payout (currently K8.50) is deducted from the payout and shown on your dashboard, in your payout message and in your payout history, for example: Payout K150.00 − Transfer fee K8.50 = K141.50 sent. When you leave Vergeo5, we pay out any balance above the transfer fee. During the pilot, our team approves each payout before it is sent. Vergeo5 pays the fee for customer refunds. Refunds owed after release are deducted from your next payout."
+        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Once your released balance reaches K150, we queue a payout of the full balance to your verified payout number. Smaller balances carry over until they reach K150. The transfer fee our payment provider, Lenco, charges for each payout (currently K8.50) is deducted from the payout and shown on your dashboard, in your payout message and in your payout history, for example: Payout K150.00 − Transfer fee K8.50 = K141.50 sent. When you leave Convergeo, we pay out any balance above the transfer fee. During the pilot, our team approves each payout before it is sent. Convergeo pays the fee for customer refunds. Refunds owed after release are deducted from your next payout."
       },
       "listing": {
         "heading": "Listing standards",

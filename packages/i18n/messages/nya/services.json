@@ -38,7 +38,7 @@
   },
   "detail": {
     "metaTitle": "{title} — Services",
-    "metaDescription": "{title} mu {area}. Onani portfolio ndi kupempha quote pa Vergeo5.",
+    "metaDescription": "⚠ {title} mu {area}. Onani portfolio ndi kupempha quote pa Convergeo.",
     "about": "Za service iyi",
     "whatsIncluded": "Zomwe zili mkati",
     "includeMarker": "✓",
@@ -61,7 +61,7 @@
       "heading": "How it works",
       "step1": "Request a quote and describe what you need",
       "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
+      "step3": "⚠ Pay safely through Convergeo",
       "escrow": "Your payment is held until the job is done."
     },
     "providerCard": {
@@ -172,7 +172,7 @@
         "delivery": "Delivery time must be a whole number of days from 1 to 90.",
         "revisions": "Revisions must be a whole number from 0 to 10.",
         "includes": "Use at most 8 items of up to 120 characters each.",
-        "prohibited": "This package mentions something that isn't allowed on Vergeo5.",
+        "prohibited": "⚠ This package mentions something that isn't allowed on Convergeo.",
         "rateLimited": "Too many changes at once. Wait a minute and try again.",
         "saveFailed": "Could not save the package.",
         "archiveFailed": "Could not remove the package.",
@@ -277,7 +277,7 @@
     "back": "← Bwerani ku ntchito",
     "empty": "Palibe quotes za active pano — providers nthawi zambiri amayankha mkati mwa tsiku.",
     "unknownProvider": "Provider",
-    "preferredBadge": "Vergeo5 Preferred",
+    "preferredBadge": "⚠ Convergeo Preferred",
     "rating": "{rating}★ ({count, plural, one {# review} other {# reviews}})",
     "validUntil": "Valid mpaka {date}",
     "status": {
@@ -310,7 +310,7 @@
     "totalLabel": "Total value ya ntchito",
     "depositLabel": "Deposit yofunika tsopano",
     "balanceLabel": "Balance pa completion",
-    "escrowNote": "Deposit yanu yasungidwa ndi Vergeo5 ndipo imatulutsidwa kwa provider pokhapokha ntchito yatsimikizidwa.",
+    "escrowNote": "⚠ Deposit yanu yasungidwa ndi Convergeo ndipo imatulutsidwa kwa provider pokhapokha ntchito yatsimikizidwa.",
     "confirmCta": "Lipirani deposit ya {amount}",
     "submitting": "Ikukonza deposit yanu…",
     "cancel": "Osati tsopano",
@@ -392,7 +392,7 @@
     "priceLabel": "Fixed price",
     "depositLabel": "Deposit yofunika tsopano",
     "balanceLabel": "Balance pa completion",
-    "escrowNote": "Mulipira → Yasungidwa ndi Vergeo5 → Yatulusidwa kwa provider mukatsimikiza kuti ntchito yatha.",
+    "escrowNote": "⚠ Mulipira → Yasungidwa ndi Convergeo → Yatulusidwa kwa provider mukatsimikiza kuti ntchito yatha.",
     "bookCta": "Bookani ndi kulipira deposit ya {amount}",
     "submitting": "Ikubooka…",
     "errors": {

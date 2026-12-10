@@ -18,7 +18,7 @@
     "untitledItem": "Icintu citapewa ishina"
   },
   "empty": {
-    "body": "Ilyo mwashita ukufuma ku basellers ba Vergeo5, ama-order no tracking fyaisa apa.",
+    "body": "⚠ Ilyo mwashita ukufuma ku basellers ba Convergeo, ama-order no tracking fyaisa apa.",
     "cta": "Tampeniko ukushita",
     "title": "Takwaba ama-order"
   },
@@ -29,12 +29,12 @@
   },
   "escrow": {
     "cod": "Lipileni mu cash ilyo mwapokelela order yenu.",
-    "held": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
+    "held": "⚠ Your payment is held by Convergeo through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
     "refunded": "Refund ilebwelela ku mobile money wallet yenu.",
     "released": "Indalama shyasuminishwa ku vendor pantu fulfilment.",
     "strip": {
       "paid": "Mwalishe kale",
-      "held": "Yikwata na Vergeo5",
+      "held": "⚠ Yikwata na Convergeo",
       "released": "Yasuminishwa"
     }
   },
@@ -68,7 +68,7 @@
     "confirmed": "Vendor yasuminisha order yenu",
     "delivered": "Yafika",
     "paymentCod": "Lipileni vendor pa delivery",
-    "paymentHeld": "Mwalipila — yikwata bwino na Vergeo5",
+    "paymentHeld": "⚠ Mwalipila — yikwata bwino na Convergeo",
     "placed": "Order yaiswa",
     "processing": "Vendor ilepanga order yenu",
     "ready": "Yikwete kale ku pickup",
@@ -77,7 +77,7 @@
     "title": "Progress ya order",
     "explain": {
       "placed": "Twapokelela order yenu no kuitumina seller.",
-      "paymentHeld": "Indalama yenu yasungwa na Vergeo5. Seller alipilwa fye pa numa ya delivery.",
+      "paymentHeld": "⚠ Indalama yenu yasungwa na Convergeo. Seller alipilwa fye pa numa ya delivery.",
       "paymentCod": "Tapali indalama yashimbwa. Mulalipila mu cash ilyo mwapokelela order.",
       "confirmed": "Seller asuminisha order yenu kabili alepekanya.",
       "processing": "Seller alepakila ifintu fyenu.",

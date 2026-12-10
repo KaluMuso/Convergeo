@@ -38,7 +38,7 @@
   },
   "detail": {
     "metaTitle": "{title} — Services",
-    "metaDescription": "{title} mu {area}. Lolesha portfolio no kufwaya quote pa Vergeo5.",
+    "metaDescription": "⚠ {title} mu {area}. Lolesha portfolio no kufwaya quote pa Convergeo.",
     "about": "Pali iyi service",
     "whatsIncluded": "Ifyo filimo",
     "includeMarker": "✓",
@@ -61,7 +61,7 @@
       "heading": "How it works",
       "step1": "Request a quote and describe what you need",
       "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
+      "step3": "⚠ Pay safely through Convergeo",
       "escrow": "Your payment is held until the job is done."
     },
     "providerCard": {
@@ -172,7 +172,7 @@
         "delivery": "Delivery time must be a whole number of days from 1 to 90.",
         "revisions": "Revisions must be a whole number from 0 to 10.",
         "includes": "Use at most 8 items of up to 120 characters each.",
-        "prohibited": "This package mentions something that isn't allowed on Vergeo5.",
+        "prohibited": "⚠ This package mentions something that isn't allowed on Convergeo.",
         "rateLimited": "Too many changes at once. Wait a minute and try again.",
         "saveFailed": "Could not save the package.",
         "archiveFailed": "Could not remove the package.",
@@ -277,7 +277,7 @@
     "back": "← Bwelako ku imilimo",
     "empty": "Takuli quotes sha active pano — providers basangwa ukusuka mu nsiku imo.",
     "unknownProvider": "Provider",
-    "preferredBadge": "Vergeo5 Preferred",
+    "preferredBadge": "⚠ Convergeo Preferred",
     "rating": "{rating}★ ({count, plural, one {# review} other {# reviews}})",
     "validUntil": "Valid ukufika {date}",
     "status": {
@@ -310,7 +310,7 @@
     "totalLabel": "Total value ya umulimo",
     "depositLabel": "Deposit ilefwailwa pano",
     "balanceLabel": "Balance pa completion",
-    "escrowNote": "Deposit yenu yalisungwa na Vergeo5 no kufumya ku provider fye nga umulimo wapokelwa.",
+    "escrowNote": "⚠ Deposit yenu yalisungwa na Convergeo no kufumya ku provider fye nga umulimo wapokelwa.",
     "confirmCta": "Lipila deposit ya {amount}",
     "submitting": "Ilesetup deposit yenu…",
     "cancel": "Te pano",
@@ -392,7 +392,7 @@
     "priceLabel": "Fixed price",
     "depositLabel": "Deposit ilefwailwa pano",
     "balanceLabel": "Balance pa completion",
-    "escrowNote": "Mwalipila → Yasungwa na Vergeo5 → Yafumya ku provider nga mwakonfirma ati umulimo wapwa.",
+    "escrowNote": "⚠ Mwalipila → Yasungwa na Convergeo → Yafumya ku provider nga mwakonfirma ati umulimo wapwa.",
     "bookCta": "Booka no kulipila deposit ya {amount}",
     "submitting": "Ilebooka…",
     "errors": {
