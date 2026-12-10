@@ -40,6 +40,15 @@ label, and always say which head SHA was reviewed.
 
 ## Security notes
 
+* **Label-based, not identity-based (known limit).** Anyone with triage or write access can
+  add `review-approved` and pass the check; the rule is only as strong as who can label.
+  GitHub has no per-label permission, so keep write/triage access to the people and Apps
+  that are allowed to review. If that is not enough later, the next step is to make the
+  script check the actor of the latest `labeled` event against an allow-list (a repo
+  variable) or to also require a non-author Review. Not done in this PR.
+* `actions/checkout` is pinned to a full commit SHA (`# v7`) because the job holds
+  `issues: write` and `pull-requests: write`.
+
 * Trigger is `pull_request_target`: the workflow and script come from `master`, so a PR
   cannot edit its own gate. No PR code is checked out or executed.
 * Dependabot PRs get a read-only token there, so the label cannot be removed on a push;

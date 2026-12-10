@@ -46,3 +46,58 @@ class StaleApprovalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MainFlowTests(unittest.TestCase):
+    """End-to-end decisions of main() with the gh CLI mocked (push-race cases)."""
+
+    RUN_STARTED = "2026-12-10T10:00:00Z"
+
+    def _run(self, labels: str, labeled_at: str, action: str = "synchronize"):
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        import review_verdict as rv
+
+        calls: list[tuple[str, ...]] = []
+
+        def fake_gh(*args: str) -> str:
+            calls.append(args)
+            joined = " ".join(args)
+            if "/labels" in joined and "-X" not in args:
+                return labels
+            if joined.endswith("/events") or "/events" in joined:
+                return labeled_at
+            if "/actions/runs/" in joined:
+                return '{"run_started_at": "%s"}' % self.RUN_STARTED
+            return ""  # DELETE label
+
+        env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": action,
+               "PR_DRAFT": "false", "RUN_ID": "99"}
+        with mock.patch.object(rv, "_gh", fake_gh), mock.patch.dict(os.environ, env), \
+                redirect_stdout(io.StringIO()):
+            rc = rv.main()
+        deleted = any("-X" in c and "DELETE" in c for c in calls)
+        return rc, deleted
+
+    def test_push_drops_approval_applied_before_the_push(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T09:30:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_push_keeps_approval_applied_after_the_push_started(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_approval_label_event_exactly_at_run_start_is_kept(self) -> None:
+        rc, deleted = self._run("review-approved", self.RUN_STARTED)
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_label_event_never_removes_an_approval(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T09:30:00Z", action="labeled")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_changes_requested_still_fails_after_a_fresh_approval(self) -> None:
+        rc, _ = self._run("review-approved\nchanges-requested", "2026-12-10T10:00:03Z")
+        self.assertEqual(rc, 1)
