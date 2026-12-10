@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,7 +48,7 @@ const labels: AuthLoginLabels = {
     countryCode: "Country code",
     nationalNumber: "Phone number",
     phoneLabel: "Mobile number",
-    phoneHelp: "SMS help",
+    phoneHelp: "We will send a code to your phone. No code?",
     phonePlaceholder: "97 123 4567",
     submit: "Continue with phone",
     loading: "Loading",
@@ -178,6 +178,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
         labels={labels}
         defaultNextPath="/en"
         showSignupLink={false}
+        phoneOtpEnabled
       />,
     );
 
@@ -186,8 +187,9 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/email address/i)).not.toBeInTheDocument();
 
-    // The toggle is present and switches to email/password without losing it.
-    const toggle = screen.getByRole("button", { name: "Use email instead" });
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    expect(help).not.toBeNull();
+    const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
     await user.click(toggle);
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
@@ -197,6 +199,29 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     // And back to phone — the email/password path never disappears from the UI.
     await user.click(screen.getByRole("button", { name: "Use phone instead" }));
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+  });
+
+  it("vendor: SMS help exposes a wired email control (not inert duplicate copy)", async () => {
+    const user = userEvent.setup();
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="vendor"
+        labels={labels}
+        defaultNextPath="/en"
+        showSignupLink={false}
+        phoneOtpEnabled
+      />,
+    );
+
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    expect(
+      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Use email instead" })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Use email instead" }));
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
   });
 
   it("admin: phone authentication remains disabled — email/password only, no toggle", () => {
@@ -221,7 +246,15 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
   });
 
   it("customer: existing default behavior unchanged — phone first, toggle to email", () => {
-    render(<AuthLoginShell locale="en" variant="customer" labels={labels} defaultNextPath="/en" />);
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled
+      />,
+    );
 
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use email instead" })).toBeInTheDocument();

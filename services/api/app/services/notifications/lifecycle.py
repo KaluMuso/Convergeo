@@ -54,7 +54,7 @@ def _one(response: Any) -> dict[str, Any] | None:
 def _order_row(client: Any, order_id: str) -> dict[str, Any] | None:
     return _one(
         client.table("orders")
-        .select("id, vendor_id, customer_id, total_ngwee")
+        .select("id, vendor_id, customer_id")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -181,6 +181,12 @@ def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = Non
             "vendor_id": str(payout["vendor_id"]),
             "amount_ngwee": amount,
         }
+        from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
+
+        fee = snapshot_fee_ngwee(snapshot)
+        # Gross payout − transfer fee = net sent (fee 0 when the platform absorbs it).
+        payload["fee_ngwee"] = fee
+        payload["net_ngwee"] = sent_amount_ngwee(amount, snapshot)
         if sent:
             payload["destination_label"] = _destination_label(vendor)
         emit_event(

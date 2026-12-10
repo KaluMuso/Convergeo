@@ -17,11 +17,19 @@ from app.routers.checkout_payment import (
     derive_momo_rail_from_number,
 )
 from app.schemas.base import NgweeInt, StrictModel
+from app.services.orders.state import ActorRole
 from app.services.payments.base import (
     PaymentStrategy,
 )
 from app.services.payments.initiate import InitiatePaymentRequest, initiate_checkout_payment
+from app.services.payments.network import network_for_msisdn, rail_matches_number
+from app.services.payments.registry import get
 from app.services.payments.state import PaymentStatus
+from app.services.payments.unanswered import (
+    BUYER_MIN_AGE_SECONDS,
+    UnansweredOutcome,
+    cancel_unanswered_attempt,
+)
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
@@ -76,6 +84,15 @@ class PaymentRetryRequest(StrictModel):
     payer_number: str | None = Field(default=None, max_length=20)
     # Preferred MoMo rail for first initiate when no prior payment row exists.
     rail: Literal["mtn", "airtel"] | None = None
+
+
+class PaymentCancelRequest(StrictModel):
+    checkout_group_id: str
+
+
+class PaymentCancelResponse(StrictModel):
+    checkout_group_id: str
+    result: Literal["cancelled"]
 
 
 class PaymentRetryResponse(StrictModel):
@@ -427,6 +444,18 @@ async def retry_payment(
             details={"field": "payer_number"},
         )
 
+    if body.rail in {"mtn", "airtel"} and not rail_matches_number(payer_phone, body.rail):
+        raise AppError(
+            code="checkout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={
+                "field": "rail",
+                "rail": body.rail,
+                "detected_rail": network_for_msisdn(payer_phone),
+            },
+        )
+
     rail: MomoRail
     if body.rail in {"mtn", "airtel"}:
         rail = body.rail
@@ -464,4 +493,85 @@ async def retry_payment(
         payment_id=payment_id,
         status=new_status.value,
         order_count=order_count,
+    )
+
+
+@router.post("/cancel-attempt", response_model=PaymentCancelResponse)
+async def cancel_unanswered_payment(
+    request: Request,
+    body: PaymentCancelRequest,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> PaymentCancelResponse:
+    """Buyer's "Cancel and try again" for a Mobile Money prompt that never came.
+
+    Only after ~60s, only for the caller's own unpaid prepaid order, and only once
+    Lenco confirms nothing was collected. Cancels the attempt and the placed order
+    (stock and coupon are released); the buyer then checks out again.
+    """
+    ip_key = get_client_ip(request) or "unknown"
+    try:
+        allowed_ip, retry_ip = bump_rate_counter(
+            scope=PAYMENT_WRITE.scope,
+            key=f"ip:{ip_key}",
+            window=PAYMENT_WRITE.window,
+            limit=PAYMENT_WRITE.limit,
+        )
+        allowed_user, retry_user = bump_rate_counter(
+            scope=PAYMENT_WRITE.scope,
+            key=f"user:{current_user.id}",
+            window=PAYMENT_WRITE.window,
+            limit=PAYMENT_WRITE.limit,
+        )
+    except Exception:
+        logger.warning("payments/cancel-attempt limiter unavailable; failing open", exc_info=True)
+        allowed_ip, retry_ip, allowed_user, retry_user = True, 0, True, 0
+    if not allowed_ip or not allowed_user:
+        raise_rate_limited(
+            retry_after=max(retry_ip, retry_user),
+            message_key="auth.errors.rate_limited",
+        )
+
+    _assert_group_owner(_load_checkout_group(service, body.checkout_group_id), current_user.id)
+    orders = _load_orders_for_group(service, body.checkout_group_id)
+    for order in orders:
+        if str(order.get("customer_id")) != current_user.id:
+            raise AppError(
+                code="forbidden",
+                message="You do not have access to this checkout group",
+                http_status=403,
+            )
+    if any(bool(order.get("cod")) for order in orders):
+        raise AppError(
+            code="payment.cod_no_retry",
+            message="Cash on delivery orders have no payment to cancel",
+            http_status=409,
+        )
+
+    outcome = await cancel_unanswered_attempt(
+        service,
+        checkout_group_id=body.checkout_group_id,
+        actor_role=ActorRole.CUSTOMER,
+        actor_id=current_user.id,
+        min_age_seconds=BUYER_MIN_AGE_SECONDS,
+        query_status=get("lenco").query_status,
+    )
+    if outcome == UnansweredOutcome.CANCELLED:
+        return PaymentCancelResponse(checkout_group_id=body.checkout_group_id, result="cancelled")
+    if outcome == UnansweredOutcome.COLLECTED:
+        raise AppError(
+            code="payment.already_collected",
+            message="Your payment is being confirmed. Do not pay again.",
+            http_status=409,
+        )
+    if outcome == UnansweredOutcome.UNVERIFIED:
+        raise AppError(
+            code="payment.cancel_unverified",
+            message="We could not check the payment with our provider. Try again shortly.",
+            http_status=503,
+        )
+    raise AppError(
+        code="payment.nothing_to_cancel",
+        message="There is no unanswered payment to cancel yet",
+        http_status=409,
     )

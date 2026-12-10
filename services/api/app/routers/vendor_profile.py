@@ -285,11 +285,12 @@ def _load_vendor_for_owner(
     response = (
         scope_owner_vendor_query(
             service_client.client.table("vendors")
-        .select(
-            "id, owner_user_id, slug, display_name, description, logo_url, cover_url, "
-            "whatsapp_msisdn, status, kyc_tier, preferred_badge, caps_snapshot, brand_theme"
+            .select(
+                "id, owner_user_id, slug, display_name, description, logo_url, cover_url, "
+                "whatsapp_msisdn, status, kyc_tier, preferred_badge, caps_snapshot, brand_theme"
+            )
+            .eq("owner_user_id", owner_user_id)
         )
-        .eq("owner_user_id", owner_user_id))
         .maybe_single()
         .execute()
     )
@@ -407,6 +408,24 @@ def _assert_slug_available(
     )
     existing = _single_row(response)
     if existing is not None and str(existing.get("id")) != vendor_id:
+        raise AppError(
+            code="conflict",
+            message="slug is already taken",
+            http_status=409,
+            details={"message_key": "vendor.profile.errors.slug_taken"},
+        )
+    # A slug another shop gave up still redirects to that shop; do not let anyone reuse it.
+    retired = (
+        service_client.client.table("vendors")
+        .select("id")
+        .eq("caps_snapshot->>previous_slug", slug)
+        .limit(1)
+        .execute()
+    )
+    retired_rows = getattr(retired, "data", None)
+    if isinstance(retired_rows, list) and any(
+        isinstance(row, dict) and str(row.get("id")) != vendor_id for row in retired_rows
+    ):
         raise AppError(
             code="conflict",
             message="slug is already taken",

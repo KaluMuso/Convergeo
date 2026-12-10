@@ -1,3 +1,4 @@
+import { apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -78,6 +79,8 @@ export function generateStaticParams() {
 
 function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): CheckoutShellLabels {
   const t = createTranslator({ locale, messages, namespace: "checkout" });
+  // Shared plain-language API error sentences live in the always-loaded `common` namespace.
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   return {
     pageTitle: t("checkout.pageTitle"),
@@ -208,8 +211,11 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
       railRejected: t("checkout.payment.railRejected"),
+      railMismatch: t("checkout.payment.railMismatch"),
+      railZamtel: t("checkout.payment.railZamtel"),
       error: t("checkout.payment.error"),
       paymentsDisabled: t("checkout.payment.paymentsDisabled"),
+      apiErrors: apiErrorMessages((key) => commonT(key as never)),
       codGuide: {
         title: t("checkout.payment.codGuide.title"),
         step1: t("checkout.payment.codGuide.step1"),

@@ -1,0 +1,223 @@
+{
+  "name": "Payout Prep Report to Slack (read-only)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily 09:30 Lusaka",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.API_URL}}/internal/n8n/reports/payout-prep",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_N8N_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "fetch-payout-prep",
+      "name": "Fetch Payout Prep",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal N8N"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const k = (n) => 'K' + Math.trunc(n / 100) + '.' + String(Math.abs(n % 100)).padStart(2, '0');\nconst r = $input.first().json;\nif (!r || !Array.isArray(r.vendors)) {\n  throw new Error('Payout prep returned an unexpected body');\n}\nconst label = {\n  ready: 'ready',\n  number_hold_active: 'payout number on hold',\n  no_payout_number: 'no payout number',\n  nothing_available: 'nothing available',\n  velocity_deferred: 'over payout limit, will be deferred',\n};\nconst lines = [\n  '*Vergeo5 payout prep* (read-only, nothing is paid by this report)',\n  'Payouts switch: ' + (r.payouts_enabled ? 'ON' : 'OFF'),\n  'Ready: ' + r.ready_count + ' vendor(s), ' + k(r.ready_total_ngwee),\n  'Queue: ' + r.pending_payouts + ' pending, ' + r.processing_payouts + ' processing, ' + r.failed_payouts_24h + ' failed in 24h',\n];\nfor (const v of r.vendors) {\n  const hold = v.hold_until && v.state === 'number_hold_active' ? ' until ' + v.hold_until.slice(0, 16).replace('T', ' ') + ' UTC' : '';\n  lines.push('- ' + v.vendor_name + ': ' + k(v.available_ngwee) + ', ' + (label[v.state] || v.state) + hold + (v.payout_number_last4 ? ', number ending ' + v.payout_number_last4 : ''));\n}\nif (r.truncated) { lines.push('- LIST TRUNCATED at ' + r.vendors.length + ' vendors: totals above cover only these'); }\nif (r.vendors.length === 0) { lines.push('- no vendor has a released balance'); }\nreturn [{ json: { text: lines.join('\\n') } }];"
+      },
+      "id": "format-report",
+      "name": "Format Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "slack-post-on",
+              "leftValue": "={{ $env.OPS_REPORTS_SLACK_POST }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "slack-gate",
+      "name": "Slack Posting On?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $env.OPS_REPORTS_SLACK_CHANNEL || 'C0CKP9EC3BQ', text: $json.text }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "post-slack",
+      "name": "Post To Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Slack Reports"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const res = $input.first().json;\nif (!res || res.ok !== true) {\n  throw new Error('Slack post failed: ' + String(res && res.error));\n}\nreturn [{ json: { posted: true } }];"
+      },
+      "id": "assert-slack",
+      "name": "Assert Slack Ok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 09:30 Lusaka": {
+      "main": [
+        [
+          {
+            "node": "Fetch Payout Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Payout Prep": {
+      "main": [
+        [
+          {
+            "node": "Format Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Report": {
+      "main": [
+        [
+          {
+            "node": "Slack Posting On?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Posting On?": {
+      "main": [
+        [
+          {
+            "node": "Post To Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Post To Slack": {
+      "main": [
+        [
+          {
+            "node": "Assert Slack Ok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka"
+  },
+  "versionId": "pilot-payout-prep-report",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "pilot-automations",
+      "createdAt": "2026-12-07T00:00:00.000Z",
+      "updatedAt": "2026-12-07T00:00:00.000Z"
+    }
+  ]
+}

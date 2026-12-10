@@ -40,6 +40,9 @@ _DB_RULES: tuple[tuple[str, str, str, bool], ...] = (
     ("active used listing", "evidence_images", "evidence_required", True),
 )
 
+# A "was" price more than this multiple of the price is treated as a fake discount.
+COMPARE_AT_MAX_MULTIPLE = 2
+
 _MESSAGES: dict[str, str] = {
     "class_not_released": "This product class is not open for public sale yet.",
     "category_policy_blocked": "This category does not allow that product class for live listings.",
@@ -57,6 +60,7 @@ _MESSAGES: dict[str, str] = {
     "standalone_required": "This class is a standalone offer, not attached to a catalogue product.",
     "fulfilment_options_invalid": "Choose at least one way to hand over this item.",
     "compare_at_too_low": "The compare-at price must be higher than the price.",
+    "compare_at_too_high": "The compare-at price can be at most double the price.",
     "evidence_required": "Add at least one photo of the item before it goes live.",
 }
 

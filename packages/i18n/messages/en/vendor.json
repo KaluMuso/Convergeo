@@ -14,7 +14,7 @@
       "30d": "30 days"
     },
     "cards": {
-      "sales": "Sales",
+      "sales": "Sales (item value)",
       "orders": "Orders",
       "views": "Cart/checkout events"
     },
@@ -454,8 +454,9 @@
         }
       },
       "errors": {
-        "invalid_type": "Choose a JPEG, PNG, WebP or AVIF image.",
+        "invalid_type": "That file type is not supported. Choose a photo (JPEG, PNG, WebP, HEIC or GIF).",
         "too_large": "That photo is over 10 MB. Pick a smaller file.",
+        "encode_failed": "We could not read or shrink that photo. Try another one or take a new picture.",
         "blurry_document": "This photo is too small or soft to show clearly. Retake it in good light."
       }
     },
@@ -523,7 +524,7 @@
       "descriptionInvalid": "Write a bit more — at least 20 letters.",
       "saveDraft": "Save for later",
       "savingDraft": "Saving…",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it.",
+      "canonicalRequired": "This product must be found in our list. Tap Find it.",
       "categoriesUnavailable": "Categories didn't load. Check your internet and try again."
     },
     "fields": {
@@ -532,13 +533,13 @@
       "priceHelp": "e.g. 1,234.50",
       "pricePerStepHelp": "Price for one step (see below).",
       "priceInvalid": "Type a price like 1234.50",
-      "productClassLabel": "Product class — what kind of product?",
-      "classA": "A. Brand product, same everywhere (branded SKU)",
-      "classB": "B. Brand product with sizes or colours (variant)",
-      "classC": "C. Everyday goods, no brand (commodity)",
-      "classD": "D. One-of-a-kind item",
-      "classE": "E. Made for each buyer",
-      "standaloneClassHint": "For D and E, use One-off item.",
+      "productClassLabel": "What kind of product?",
+      "classA": "Brand product, same everywhere",
+      "classB": "Brand product with sizes or colours",
+      "classC": "Everyday goods, no brand",
+      "classD": "One-of-a-kind item",
+      "classE": "Made for each buyer",
+      "standaloneClassHint": "One-of-a-kind and made-for-each-buyer items are added with One-off item.",
       "saleUnitLabel": "Sold by",
       "unitEach": "Each",
       "unitMetre": "Metre",
@@ -617,7 +618,7 @@
       "permissionDenied": "This account can't open this shop's products.",
       "notFound": "We couldn't find that product in your shop.",
       "retryHint": "Check your connection, then try again.",
-      "canonicalRequired": "Brand products (A, B, C) must be found in our list. Tap Find it, or New product.",
+      "canonicalRequired": "This product must be found in our list. Tap Find it, or New product.",
       "standaloneDetailsRequired": "Choose a category and write at least 20 letters about the item.",
       "policyBlocked": "This listing can't be published under the current category or release rules. Your draft is safe. Contact support if you need it live.",
       "draftInvalid": "We couldn't save this draft. Fix the highlighted fields and try again.",
@@ -637,7 +638,7 @@
         "body": "Use our CSV template with example rows. Prices are in ngwee (integer). SKU is your unique code per listing. Leave product_id blank to get catalogue-match suggestions in the preview.",
         "download": "Download CSV template",
         "stockNote": "Imports set opening stock for new SKUs. Reimporting an existing SKU preserves its current stock, stock mode, and units; it does not restock reserved or sold units.",
-        "unitsHelp": "Prices and stock counts are per sale step. For 250 g steps use sale_unit kg and unit_step_milli 250; min_steps 4 means a minimum of 1 kg. Wholesale tiers are for verified business buyers and require each units."
+        "unitsHelp": "Prices and stock counts are in units (quantity per tap on +/−). Example: to sell in 250 g amounts with kilograms as the base unit, set sold-by to kg, quantity per tap to 250 g, and minimum purchase to 4 taps (1 kg). Wholesale tiers are for verified business buyers and require per-piece units."
       },
       "upload": {
         "heading": "Upload CSV",
@@ -795,9 +796,9 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in sale steps, not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
         "refresh": "Refresh availability",
-        "units": "Sale unit: {unit}; each step is {step}/1000 of that unit.",
+        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
@@ -806,7 +807,7 @@
         "reason": "Reason",
         "retry": "Retry the same operation",
         "apply": "Apply adjustment",
-        "saved": "Recorded {old} → {next} available steps. Operation: {id}.",
+        "saved": "Recorded {old} → {next} available units. Operation: {id}.",
         "invalid": "Choose an active branch, a nonzero integer change and a reason.",
         "conflict": "The adjustment was rejected. Refresh availability, review the branch and units, then submit a new adjustment.",
         "retrySame": "The outcome is uncertain. Retry this same operation to retrieve its recorded result; do not create another adjustment.",
@@ -900,7 +901,7 @@
         "optionPerGroup": "Each combination needs one choice per option.",
         "unknownValue": "This combination uses a choice that no longer exists.",
         "duplicateCombination": "This combination is listed twice.",
-        "invalidCompareAt": "The 'was' price must be higher than the price.",
+        "invalidCompareAt": "The 'was' price must be higher than the price, and at most double it.",
         "imageNotOnListing": "Choose one of this listing's photos.",
         "invalidStatus": "Choose whether this combination is offered.",
         "invalidDisplay": "Choose how this option is shown.",
@@ -950,6 +951,7 @@
       "standalone_required": "This class is a standalone offer, not attached to a catalogue product.",
       "fulfilment_options_invalid": "Choose at least one way for buyers to get this item.",
       "compare_at_too_low": "The compare-at price must be higher than the price.",
+      "compare_at_too_high": "The 'was' price can be at most double the price.",
       "evidence_required": "Add at least one photo of the item before it goes live.",
       "prohibited_listing": "This item or category cannot be sold on Vergeo5.",
       "listing_rejected": "The listing was rejected. Check the details and try again.",
@@ -1294,9 +1296,9 @@
     "loading": "Loading dashboard…",
     "offlineNotice": "Showing saved data — connect to refresh.",
     "takings": {
-      "label": "Sales today",
-      "caption": "Money from confirmed orders on {date} (Lusaka time)",
-      "emptyCaption": "No sales yet today. Totals come from real orders only."
+      "label": "Customers paid",
+      "caption": "Order totals from orders you confirmed on {date} (Lusaka time)",
+      "emptyCaption": "No confirmed orders yet today. Totals come from real orders only."
     },
     "analytics": {
       "ariaLabel": "Your shop in the last 30 days",
@@ -1304,8 +1306,10 @@
       "viewsCaption": "30 days",
       "orders": "Orders",
       "ordersCaption": "30 days",
-      "gmv": "Sales",
+      "gmv": "Sales (item value)",
       "gmvCaption": "30 days",
+      "earn": "You earn",
+      "earnCaption": "After fees, all time",
       "unavailable": "We couldn't load shop stats. Check your connection and pull to refresh."
     },
     "needsAction": {
@@ -1450,6 +1454,7 @@
     }
   },
   "queue": {
+    "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
       "title": "Order queue — Vergeo5 Vendor",
       "description": "See your orders and move them on with one tap."
@@ -1523,6 +1528,7 @@
     "loading": "Loading…",
     "balances": {
       "heading": "Your money",
+      "earned": "Total earned",
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
@@ -1593,7 +1599,8 @@
       "payoutsPaused": "You changed your number, so money sending is paused for 24 hours.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "You changed the number too many times today. Try again tomorrow.",
-      "retryHint": "Check your connection, then try again."
+      "retryHint": "Check your connection, then try again.",
+      "networkMismatch": "This number is on a different network. Choose the network that matches it."
     },
     "pilot": {
       "badge": "Not switched on yet",
@@ -1619,7 +1626,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Vergeo5 pays the payout fee during the pilot. Payouts are sent once a day when you have K200 or more released. Fees may apply after the pilot, with 30 days' notice."
+    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
   },
   "scan": {
     "meta": {
@@ -1645,7 +1652,7 @@
     },
     "pin": {
       "heading": "Enter pickup PIN",
-      "intro": "The customer received a 6-digit PIN on WhatsApp. Enter their 8-character order code (or pick an order below) and the PIN.",
+      "intro": "The customer sees a 6-digit PIN on their order page. Enter their 8-character order code (or pick an order below) and the PIN.",
       "pickOrderLabel": "Orders ready for pickup",
       "pickOrderPlaceholder": "Choose an order (optional)",
       "pickOrderOption": "{code} — {title}",
@@ -1661,6 +1668,7 @@
     "success": {
       "title": "Pickup verified",
       "body": "Order {orderId} marked as collected.",
+      "buyer": "Hand over to: {name}",
       "scanAnother": "Scan another"
     },
     "errors": {
@@ -3313,7 +3321,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team pays you once a day, from K200 released. Vergeo5 pays the payout fee. Open Payouts to add your payout number."
+        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
       }
     },
     "jobs": {
