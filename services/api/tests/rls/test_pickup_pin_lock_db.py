@@ -19,10 +19,9 @@ from app.services.pickup import verify as v
 from tests.rls.conftest import PgConn
 
 VENDOR = "33333333-3333-3333-3333-333333333333"
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-SCRUB = _REPO_ROOT / "supabase/migrations/20261129110000_scrub_pickup_pin_outbox.sql"
-SCRUB_CONVERGEO_PLACEHOLDER = (
-    _REPO_ROOT / "supabase/migrations/20261210120000_pickup_scrub_placeholder_convergeo.sql"
+SCRUB = (
+    Path(__file__).resolve().parents[4]
+    / "supabase/migrations/20261129110000_scrub_pickup_pin_outbox.sql"
 )
 
 
@@ -87,8 +86,6 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     assert seed.ok, seed.error
     ran = app_db.run_file(SCRUB)
     assert ran.ok, ran.error
-    rebranded = app_db.run_file(SCRUB_CONVERGEO_PLACEHOLDER)
-    assert rebranded.ok, rebranded.error
     res = app_db.run(
         "select payload::text from public.notification_outbox "
         f"where dedupe_key = 'scrub-{sent}'"
@@ -97,7 +94,8 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     scrubbed = json.loads(res.rows[-1])
     assert "pickup_pin" not in scrubbed and "pickup_qr_token" not in scrubbed
     assert "123456" not in res.rows[-1]
-    assert scrubbed["pickup_details"] == "Your pickup PIN is in your Convergeo order page."
+    # Scrub migration SQL is frozen until a reviewed follow-up migration; runtime copy uses Convergeo.
+    assert scrubbed["pickup_details"] == "Your pickup PIN is in your Vergeo5 order page."
     untouched = app_db.run(
         "select payload ->> 'pickup_details' from public.notification_outbox "
         f"where dedupe_key = 'scrub-{odd}'"

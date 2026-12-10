@@ -47,7 +47,7 @@ def test_subject_starts_with_stream_prefix_once(template: str) -> None:
     prefix = TEMPLATE_STREAMS[template].subject_prefix
     assert subject.startswith(prefix + " ")
     assert subject.count("[Convergeo") == 1
-    assert "Convergeo" not in subject
+    assert "Vergeo5" not in subject
 
 
 @pytest.mark.asyncio
