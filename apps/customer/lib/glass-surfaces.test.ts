@@ -25,7 +25,7 @@ describe("customer glass surfaces", () => {
   });
 
   it("uses glass on trust status strips, not solid product price blocks", () => {
-    expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("card")');
+    expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("strip")');
     expect(readComponent("components/customer-trust-strip.tsx")).not.toContain("bg-surface");
     const stickyCta = read("(shop)/s/[slug]/_components/service-sticky-cta.tsx");
     expect(stickyCta).toMatch(/bg-surface\/95/);

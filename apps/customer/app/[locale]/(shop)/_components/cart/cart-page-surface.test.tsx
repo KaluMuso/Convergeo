@@ -93,6 +93,7 @@ const labels = {
     pickup: cartMessages.emptyTrustPickup,
   },
   browseCta: cartMessages.browseCta,
+  emptyReturnsCta: cartMessages.emptyReturnsCta as string,
   itemCount: cartMessages.itemCount,
   subtotal: cartMessages.subtotal,
   total: cartMessages.total,
@@ -105,6 +106,7 @@ const labels = {
   escrowTeaser: cartMessages.escrowTeaser,
   escrowSteps: ["You pay", "Held by Vergeo5", "Released"],
   stockUnavailableNotice: cartMessages.stockUnavailableNotice,
+  checkoutEmptyNotice: checkoutMessages.checkout.emptyCart as string,
   reservationExpiredNotice: "Your reservation expired — items were returned to your cart.",
   summaryHeading: cartMessages.summaryHeading,
   vendor: {
@@ -156,6 +158,7 @@ const labels = {
       pickup: cartMessages.emptyTrustPickup,
     },
     browseCta: cartMessages.browseCta,
+    emptyReturnsCta: cartMessages.emptyReturnsCta as string,
     subtotal: cartMessages.subtotal,
     vendorGroup: cartMessages.vendorGroup,
     loadError: cartMessages.loadErrorTitle,

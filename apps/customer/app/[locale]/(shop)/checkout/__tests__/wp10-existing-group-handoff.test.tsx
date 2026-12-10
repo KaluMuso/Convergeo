@@ -222,7 +222,9 @@ describe("WP10H existing checkout group handoff", () => {
 
   it("preserves the empty-product-cart redirect when no handoff is supplied", async () => {
     await visitCheckout({});
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/en/cart"));
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/en/cart?notice=checkout_empty"),
+    );
     expect(mocks.request).toHaveBeenCalledWith("/checkout/session", {
       method: "POST",
     });

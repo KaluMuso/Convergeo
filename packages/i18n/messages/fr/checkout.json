@@ -10,6 +10,7 @@
     "emptyTrustDelivery": "Vous voyez les frais de livraison à Lusaka avant de commander.",
     "emptyTrustPickup": "Hors de Lusaka ? Utilisez le retrait chez le vendeur.",
     "browseCta": "Continuer les achats",
+    "emptyReturnsCta": "Retours ou signaler un problème",
     "itemCount": "{count, plural, one {# article} other {# articles}}",
     "subtotal": "Sous-total",
     "total": "Total",
