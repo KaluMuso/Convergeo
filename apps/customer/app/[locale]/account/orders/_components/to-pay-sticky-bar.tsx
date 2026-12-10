@@ -37,12 +37,12 @@ export function ToPayStickyBar({
       className={`${glassClass("bar-bottom")} fixed inset-x-0 bottom-0 z-30 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
       data-testid="to-pay-sticky-bar"
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-text-2">{summary}</p>
+      <div className="mx-auto flex max-w-6xl min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <p className="min-w-0 text-sm text-text-2 sm:truncate">{summary}</p>
         <Button
           type="button"
           size="lg"
-          className="shrink-0"
+          className="w-full shrink-0 sm:w-auto"
           disabled={disabled}
           loading={loading}
           loadingLabel={payingLabel}

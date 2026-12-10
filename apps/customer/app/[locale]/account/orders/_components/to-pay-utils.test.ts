@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { filterAwaitingGroups, groupPayBy, isPayByExpired } from "./to-pay-utils";
+import {
+  computePayWithinParts,
+  filterAwaitingGroups,
+  formatPayWithinLabel,
+  groupPayBy,
+  isPayByExpired,
+} from "./to-pay-utils";
 
 import type { CheckoutGroup } from "./orders-api";
 
@@ -68,5 +74,25 @@ describe("to-pay-utils", () => {
   it("marks pay_by in the past as expired", () => {
     expect(isPayByExpired("2020-01-01T00:00:00Z", Date.parse("2026-01-01T00:00:00Z"))).toBe(true);
     expect(isPayByExpired("2099-01-01T00:00:00Z", Date.parse("2026-01-01T00:00:00Z"))).toBe(false);
+  });
+
+  it("formats pay-within labels for hours, minutes, and expiry", () => {
+    const templates = {
+      withinMinutes: "Pay within {minutes}m",
+      withinHoursOnly: "Pay within {hours}h",
+      withinHoursMinutes: "Pay within {hours}h {minutes}m",
+      withinDaysHoursMinutes: "Pay within {days}d {hours}h {minutes}m",
+      expired: "Expired",
+    };
+    const now = Date.parse("2026-12-10T10:00:00Z");
+    expect(
+      formatPayWithinLabel(computePayWithinParts("2026-12-10T11:48:00Z", now), templates),
+    ).toBe("Pay within 1h 48m");
+    expect(
+      formatPayWithinLabel(computePayWithinParts("2026-12-10T10:12:00Z", now), templates),
+    ).toBe("Pay within 12m");
+    expect(
+      formatPayWithinLabel(computePayWithinParts("2026-12-10T09:00:00Z", now), templates),
+    ).toBe("Expired");
   });
 });
