@@ -41,6 +41,17 @@ TPIN_RE = re.compile(r"^[0-9]{10}$")
 SMART_NO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,63}$")
 
 
+def normalize_tpin(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = "".join(value.split())
+    if cleaned == "":
+        return None
+    if not TPIN_RE.fullmatch(cleaned):
+        raise ValueError("TPIN must be exactly 10 digits")
+    return cleaned
+
+
 class TpinOut(StrictModel):
     tpin: str | None
     tpin_verified_at: str | None
@@ -53,14 +64,7 @@ class TpinUpdate(StrictModel):
     @field_validator("tpin")
     @classmethod
     def clean_tpin(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = "".join(value.split())
-        if cleaned == "":
-            return None
-        if not TPIN_RE.fullmatch(cleaned):
-            raise ValueError("TPIN must be exactly 10 digits")
-        return cleaned
+        return normalize_tpin(value)
 
 
 class SmartInvoiceNoOut(StrictModel):
@@ -92,6 +96,34 @@ def _unavailable() -> AppError:
         message="Tax identifiers are not available yet",
         http_status=503,
         details={"message_key": "vendor.taxIds.errors.unavailable"},
+    )
+
+
+def is_unique_violation(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "23505" in text or "duplicate key" in text or "vendor_businesses_tpin_key" in text
+
+
+def find_tpin_holder(client: Any, tpin: str, *, exclude_business_id: str) -> str | None:
+    """Id of ANOTHER business that already holds ``tpin`` (None when free)."""
+    try:
+        response = client.table("vendor_businesses").select("id").eq("tpin", tpin).execute()
+    except Exception as exc:
+        raise _unavailable() from exc
+    data = getattr(response, "data", None)
+    for row in data if isinstance(data, list) else []:
+        if isinstance(row, dict) and str(row.get("id")) != exclude_business_id:
+            return str(row["id"])
+    return None
+
+
+def tpin_taken_error() -> AppError:
+    """409 that never says who holds the TPIN."""
+    return AppError(
+        code="conflict",
+        message="This TPIN is already registered to another business",
+        http_status=409,
+        details={"message_key": "vendor.taxIds.errors.tpinTaken"},
     )
 
 
@@ -171,12 +203,18 @@ def put_tpin(
     before = _load_tpin(client, business_id)
     if before.tpin == body.tpin:
         return before
+    if body.tpin is not None and find_tpin_holder(
+        client, body.tpin, exclude_business_id=business_id
+    ):
+        raise tpin_taken_error()
     # A changed TPIN is no longer verified (verification is a separate admin step).
     try:
         client.table("vendor_businesses").update({"tpin": body.tpin, "tpin_verified_at": None}).eq(
             "id", business_id
         ).execute()
     except Exception as exc:
+        if is_unique_violation(exc):  # lost a race with another business
+            raise tpin_taken_error() from exc
         raise _unavailable() from exc
     return TpinOut(tpin=body.tpin, tpin_verified_at=None)
 

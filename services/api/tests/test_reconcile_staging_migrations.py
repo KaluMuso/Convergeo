@@ -209,6 +209,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261206140000",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000",
+    # One TPIN per vendor business (partial unique index; additive, documented down).
+    "20261210120000",
 }
 
 
