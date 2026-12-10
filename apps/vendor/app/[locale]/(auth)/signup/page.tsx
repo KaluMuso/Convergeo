@@ -3,6 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { AuthSignupShell } from "../../../../../customer/app/[locale]/(auth)/_components/login-shell";
+import { VendorAuthChrome } from "../_components/vendor-auth-chrome";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -39,6 +40,8 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
   const tCommon = createTranslator({ locale, messages, namespace: "common" });
   const t = createTranslator({ locale, messages, namespace: "auth" });
   const throttled = String(t.raw("errors.throttled"));
+
+  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
 
   const labels = {
     title: t("signup.vendorTitle"),
@@ -82,19 +85,15 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="flex items-center justify-center px-4 py-6">
-        <p className="font-display text-lg text-display-ink">{tCommon("app.name")}</p>
-      </header>
-      <main className="mx-auto flex w-full max-w-[360px] flex-1 flex-col px-4 pb-8">
-        <AuthSignupShell
-          locale={locale}
-          portal="vendor"
-          labels={labels}
-          defaultNextPath={`/${locale}/onboarding`}
-          nextParam={next}
-        />
-      </main>
-    </div>
+    <VendorAuthChrome appName={tCommon("app.name")}>
+      <AuthSignupShell
+        locale={locale}
+        portal="vendor"
+        labels={labels}
+        defaultNextPath={`/${locale}/onboarding`}
+        nextParam={next}
+        phoneOtpEnabled={phoneOtpEnabled}
+      />
+    </VendorAuthChrome>
   );
 }

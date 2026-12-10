@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
@@ -92,6 +92,13 @@ def _processing_payout_row(
     }
 
 
+def _sort_key(column: str) -> Callable[[dict[str, Any]], Any]:
+    def key(row: dict[str, Any]) -> Any:
+        return row.get(column, "")
+
+    return key
+
+
 def _fake_column_value(row: dict[str, Any], column: str) -> Any:
     """Model the one JSON-path equality used by the real PostgREST claim."""
     if column == "resolve_snapshot->dispatch->>state":
@@ -105,8 +112,9 @@ class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
         self._filters = filters
-        self._order: tuple[str, bool] | None = None
+        self._order: list[tuple[str, bool]] = []
         self._limit: int | None = None
+        self._range: tuple[int, int] | None = None
         self._maybe_single = False
         self._pending_op: str | None = None
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
@@ -130,11 +138,15 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._order.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
         self._limit = count
+        return self
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -176,9 +188,11 @@ class FakeQuery:
             return MagicMock(data=updated, count=len(updated))
 
         rows = self._apply_filters(self._parent.rows)
-        if self._order is not None:
-            column, desc = self._order
-            rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
+        # Multi-key order: stable sorts applied from the last key to the first.
+        for column, desc in reversed(self._order):
+            rows = sorted(rows, key=_sort_key(column), reverse=desc)
+        if self._range is not None:
+            rows = rows[self._range[0] : self._range[1] + 1]
         if self._limit is not None:
             rows = rows[: self._limit]
         if self._maybe_single:
@@ -195,9 +209,7 @@ class FakeQuery:
                 allowed = set(value)
                 filtered = [row for row in filtered if row.get(column) in allowed]
             elif op == "gte":
-                filtered = [
-                    row for row in filtered if str(row.get(column, "")) >= str(value)
-                ]
+                filtered = [row for row in filtered if str(row.get(column, "")) >= str(value)]
         return filtered
 
 
@@ -225,6 +237,7 @@ class FakeSupabaseClient:
             "audit_log": FakeTable(),
             "notification_outbox": FakeTable(),
             "refunds": FakeTable(),
+            "platform_config": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -1570,20 +1583,29 @@ async def test_historical_pending_queries_original_reference_without_reposting(
     row["resolve_snapshot"].pop("dispatch")
     fake_client.tables["payouts"].rows.append(row)
     query = MagicMock()
-    query.query_transfer_status = AsyncMock(return_value=ProviderResult(
-        requested_reference=row["lenco_reference"], outcome=outcome,
-        reference=row["lenco_reference"], provider_reference="provider-historical-crash",
-        status=outcome.value, amount_major="300.00", currency="ZMW",
-        debit_account_id="lenco-acct-1",
-        destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
-    ))
+    query.query_transfer_status = AsyncMock(
+        return_value=ProviderResult(
+            requested_reference=row["lenco_reference"],
+            outcome=outcome,
+            reference=row["lenco_reference"],
+            provider_reference="provider-historical-crash",
+            status=outcome.value,
+            amount_major="300.00",
+            currency="ZMW",
+            debit_account_id="lenco-acct-1",
+            destination={"type": "mobile-money", "phone": "0961111111", "operator": "mtn"},
+        )
+    )
     post = AsyncMock()
     with patch(
         "app.services.payouts.retry._post_payout_ledger", return_value="ledger-old"
     ) as ledger:
         result = await retry_payout_row(
-            service_client, row, query_transfer_status=query,
-            initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock,
+            service_client,
+            row,
+            query_transfer_status=query,
+            initiate_momo_payout=post,
+            initiate_bank_payout=bank_payout_mock,
         )
     query.query_transfer_status.assert_awaited_once_with(row["lenco_reference"])
     post.assert_not_awaited()
@@ -1600,7 +1622,8 @@ async def test_historical_pending_queries_original_reference_without_reposting(
 
 @pytest.mark.asyncio
 async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
-    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
     bank_payout_mock: AsyncMock,
 ) -> None:
     row = _processing_payout_row(reference="pay-historical-timeout")
@@ -1611,20 +1634,29 @@ async def test_historical_pending_query_timeout_never_creates_dispatch_marker(
     query.query_transfer_status = AsyncMock(side_effect=TimeoutError("synthetic timeout"))
     post = AsyncMock()
     with pytest.raises(TimeoutError):
-        await retry_payout_row(service_client, row, query_transfer_status=query,
-                               initiate_momo_payout=post, initiate_bank_payout=bank_payout_mock)
+        await retry_payout_row(
+            service_client,
+            row,
+            query_transfer_status=query,
+            initiate_momo_payout=post,
+            initiate_bank_payout=bank_payout_mock,
+        )
     post.assert_not_awaited()
     assert row["status"] == "processing"
     assert row["resolve_snapshot"]["dispatch"]["state"] == "possibly_sent"
 
 
-@pytest.mark.parametrize("snapshot", [
-    {}, {"retry_attempts": 0},
-    {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
-    {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
-    {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
-    {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
-])
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        {},
+        {"retry_attempts": 0},
+        {"dispatch": {"state": "never_sent"}, "retry_attempts": 1},
+        {"dispatch": {"state": "never_sent"}, "retry_attempts": False},
+        {"dispatch": {"state": "never_sent"}, "last_error": "lost response"},
+        {"dispatch": {"state": "never_sent", "claimed_at": "earlier"}},
+    ],
+)
 def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str, Any]) -> None:
     from app.services.payouts.retry import _has_never_sent_provenance
 
@@ -1633,7 +1665,8 @@ def test_first_dispatch_requires_unconsumed_server_provenance(snapshot: dict[str
 
 
 def test_first_dispatch_cas_rechecks_database_marker(
-    service_client: FakeServiceClient, fake_client: FakeSupabaseClient,
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.services.payouts.retry import _claim_first_dispatch
@@ -1644,13 +1677,21 @@ def test_first_dispatch_cas_rechecks_database_marker(
     stale = {**row["resolve_snapshot"], "dispatch": {"state": "never_sent"}}
     # Stored marker changed between the caller's read and its conditional UPDATE.
     fake_client.tables["payouts"].rows.append(row)
-    profile = VendorPayoutProfile(vendor_id=VENDOR_ID, owner_user_id=OWNER_ID,
-                                 phone="0961111111", operator="mtn",
-                                 legal_name="Synthetic", rail="mtn")
-    assert _claim_first_dispatch(service_client, payout_row=row, snapshot=stale,
-                                 profile=profile, clock=datetime.now(UTC)) is None
+    profile = VendorPayoutProfile(
+        vendor_id=VENDOR_ID,
+        owner_user_id=OWNER_ID,
+        phone="0961111111",
+        operator="mtn",
+        legal_name="Synthetic",
+        rail="mtn",
+    )
+    assert (
+        _claim_first_dispatch(
+            service_client, payout_row=row, snapshot=stale, profile=profile, clock=datetime.now(UTC)
+        )
+        is None
+    )
     assert row["resolve_snapshot"]["dispatch"]["state"] == "pending"
-
 
 
 async def _hold_then_clear(
@@ -1689,7 +1730,7 @@ def _echo_transfer() -> AsyncMock:
             reference=request.reference,
             provider_reference="lenco-held-1",
             status=TransferStatus.SUCCESSFUL,
-            amount_major="250.00",
+            amount_major=ngwee_to_major_str(request.amount_ngwee),
             debit_account_id=request.account_id,
             destination={
                 "type": "mobile-money",
@@ -1928,3 +1969,360 @@ async def test_destination_changed_alert_audit_failure_does_not_change_outcome(
     assert outcome == "manual"
     momo_payout.assert_not_awaited()
     assert row["resolve_snapshot"]["hold_reason"] == "destination_changed_after_hold"
+
+
+@pytest.mark.asyncio
+async def test_retry_sweep_pages_past_held_rows(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """qa-1 #1226: 60 parked rows must not hide a newer payout from the sweep."""
+    fake_client.tables["payouts"].rows = []
+    for i in range(60):
+        fake_client.tables["payouts"].rows.append(
+            {
+                "id": f"held-{i:03d}",
+                "vendor_id": VENDOR_ID,
+                "amount_ngwee": 1_000,
+                "status": "processing",
+                "created_at": f"2026-12-01T00:00:{i:02d}+00:00",
+                "resolve_snapshot": {"held": True},
+            }
+        )
+    fake_client.tables["payouts"].rows.append(
+        {
+            "id": "fresh-1",
+            "vendor_id": VENDOR_ID,
+            "amount_ngwee": 5_000,
+            "status": "pending",
+            "created_at": "2026-12-02T00:00:00+00:00",
+            "resolve_snapshot": {},
+        }
+    )
+    seen: list[str] = []
+
+    async def fake_retry(_client: Any, row: dict[str, Any], **_kw: Any) -> str:
+        seen.append(str(row["id"]))
+        return "completed"
+
+    with (
+        patch("app.services.payouts.retry.retry_payout_row", side_effect=fake_retry),
+        patch("app.services.payouts.gate.assert_payouts_execution_allowed"),
+    ):
+        stats = await retry_pending_payouts(
+            service_client,
+            query_transfer_status=MagicMock(),
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=AsyncMock(),
+        )
+
+    assert seen == ["fresh-1"]
+    assert stats.completed == 1
+    assert stats.skipped == 60
+    assert stats.scanned == 61
+
+
+def test_batch_lists_payable_vendors_from_one_ledger_query(
+    service_client: FakeServiceClient,
+) -> None:
+    """qa-1 #1226: vendors beyond the first 100 table rows are still batched."""
+    from app.services.db import SqlResult
+    from app.services.payouts.batching import list_vendors_with_released_balance
+
+    late_vendor = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    with (
+        patch(
+            "app.services.payouts.batching.run_sql_script",
+            return_value=SqlResult(ok=True, rows=[late_vendor, VENDOR_ID]),
+        ) as run,
+        patch(
+            "app.services.payouts.batching.compute_eligibility",
+            side_effect=lambda _c, vid: MagicMock(
+                available_ngwee=10_000 if vid == late_vendor else 0
+            ),
+        ),
+    ):
+        found = list_vendors_with_released_balance(service_client, min_ngwee=1)
+
+    assert found == [late_vendor]  # ineligible vendor filtered after the candidate query
+    assert run.call_count == 1
+    assert "vendor_payable" in run.call_args.args[0]
+
+
+def test_batch_candidate_query_failure_is_loud(service_client: FakeServiceClient) -> None:
+    from app.services.db import SqlResult
+    from app.services.ledger.engine import LedgerError
+    from app.services.payouts.batching import list_vendors_with_released_balance
+
+    with (
+        patch(
+            "app.services.payouts.batching.run_sql_script",
+            return_value=SqlResult(ok=False, rows=[], error="boom"),
+        ),
+        pytest.raises(LedgerError),
+    ):
+        list_vendors_with_released_balance(service_client)
+
+
+# ---- King payout policy (7 Dec): K150 threshold, Lenco fee deducted from payout ----
+
+
+def _set_policy(fake_client: FakeSupabaseClient, **values: Any) -> None:
+    fake_client.tables["platform_config"].rows = [
+        {"key": key, "value": value} for key, value in values.items()
+    ]
+
+
+@pytest.mark.asyncio
+async def test_vendor_bears_fee_sends_net_posts_gross_and_records_fee(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    successful_momo_payout: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """K150.00 payout − K8.50 fee: Lenco gets K141.50, row/ledger carry gross + fee."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    with (
+        patch(
+            "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+            return_value=-RELEASED_NGWEE,
+        ),
+        patch("app.services.payouts.execution._post_payout_ledger", return_value="txn-1") as post,
+        patch("app.services.payouts.execution.book_transfer_fee"),
+    ):
+        result = await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=15_000,
+            resolve_account=matched_resolve,
+            initiate_momo_payout=successful_momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+
+    assert result.outcome == PayoutOutcome.PAID
+    assert successful_momo_payout.await_args is not None
+    sent = successful_momo_payout.await_args.args[0]
+    assert sent.amount_ngwee == 14_150
+    row = fake_client.tables["payouts"].rows[0]
+    assert row["amount_ngwee"] == 15_000  # gross reserved against vendor_payable
+    assert row["resolve_snapshot"]["payout_fee"] == {
+        "bearer": "vendor",
+        "gross_ngwee": 15_000,
+        "fee_ngwee": 850,
+        "net_ngwee": 14_150,
+    }
+    assert row["resolve_snapshot"]["obligation"]["amount_ngwee"] == 14_150
+    assert post.call_args.kwargs["amount_ngwee"] == 15_000
+    assert post.call_args.kwargs["fee_ngwee"] == 850
+
+
+@pytest.mark.asyncio
+async def test_platform_bearer_sends_full_amount_no_fee(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    successful_momo_payout: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """platform_config payout_fee_bearer=platform (the K17.26 test payout): no deduction."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    _set_policy(fake_client, payout_fee_bearer="platform")
+    with (
+        patch(
+            "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+            return_value=-RELEASED_NGWEE,
+        ),
+        patch("app.services.payouts.execution._post_payout_ledger", return_value="txn-1") as post,
+        patch("app.services.payouts.execution.book_transfer_fee"),
+    ):
+        await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            amount_ngwee=1_726,
+            resolve_account=matched_resolve,
+            initiate_momo_payout=successful_momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+        )
+
+    assert successful_momo_payout.await_args is not None
+    assert successful_momo_payout.await_args.args[0].amount_ngwee == 1_726
+    assert "payout_fee" not in fake_client.tables["payouts"].rows[0]["resolve_snapshot"]
+    assert post.call_args.kwargs["fee_ngwee"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offboarding", [False, True])
+async def test_balance_not_above_fee_is_refused_nothing_sent_stays_owed(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    successful_momo_payout: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+    offboarding: bool,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    fake_client.tables["audit_log"].rows.clear()
+    with patch(
+        "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+        return_value=-850,
+    ):
+        with pytest.raises(AppError) as exc:
+            await execute_vendor_payout(
+                service_client,
+                vendor_id=VENDOR_ID,
+                resolve_account=matched_resolve,
+                initiate_momo_payout=successful_momo_payout,
+                initiate_bank_payout=bank_payout_mock,
+                skip_velocity=True,
+                offboarding=offboarding,
+            )
+
+    assert exc.value.code == "payout_not_above_fee"
+    successful_momo_payout.assert_not_awaited()
+    assert fake_client.tables["payouts"].rows == []
+    flagged = [
+        r
+        for r in fake_client.tables["audit_log"].rows
+        if r["action"] == "payout.balance_not_above_fee"
+    ]
+    assert len(flagged) == (1 if offboarding else 0)
+
+
+@pytest.mark.asyncio
+async def test_offboarding_pays_balance_below_threshold_above_fee(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    matched_resolve: AsyncMock,
+    successful_momo_payout: AsyncMock,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    with (
+        patch(
+            "app.services.payouts.eligibility.vendor_payable_balance_ngwee",
+            return_value=-2_000,
+        ),
+        patch("app.services.payouts.execution._post_payout_ledger", return_value="txn-1"),
+        patch("app.services.payouts.execution.book_transfer_fee"),
+    ):
+        result = await execute_vendor_payout(
+            service_client,
+            vendor_id=VENDOR_ID,
+            resolve_account=matched_resolve,
+            initiate_momo_payout=successful_momo_payout,
+            initiate_bank_payout=bank_payout_mock,
+            skip_velocity=True,
+            offboarding=True,
+        )
+    assert result.amount_ngwee == 2_000
+    assert successful_momo_payout.await_args is not None
+    assert successful_momo_payout.await_args.args[0].amount_ngwee == 1_150
+
+
+@pytest.mark.asyncio
+async def test_batch_uses_threshold_and_does_not_pay_when_auto_off(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.services.payouts.batching import run_payout_batch
+
+    listed: dict[str, Any] = {}
+
+    def fake_list(_client: Any, *, min_ngwee: int, limit: int) -> list[str]:
+        listed["min_ngwee"] = min_ngwee
+        return [VENDOR_ID]
+
+    execute = AsyncMock()
+    with (
+        patch("app.services.payouts.batching.list_vendors_with_released_balance", fake_list),
+        patch("app.services.payouts.batching.execute_vendor_payout", execute),
+    ):
+        stats, results = await run_payout_batch(
+            service_client,
+            resolve_account=AsyncMock(),
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=AsyncMock(),
+        )
+
+    assert listed["min_ngwee"] == 15_000
+    assert stats.awaiting_approval == 1
+    assert stats.payouts_attempted == 0
+    assert results == []
+    execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_batch_pays_full_balance_when_auto_on_and_config_overrides_threshold(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.services.payouts.batching import run_payout_batch
+    from app.services.payouts.eligibility import EligibilitySnapshot
+
+    _set_policy(fake_client, payout_auto_enabled=True, payout_threshold_ngwee=20_000)
+    listed: dict[str, Any] = {}
+
+    def fake_list(_client: Any, *, min_ngwee: int, limit: int) -> list[str]:
+        listed["min_ngwee"] = min_ngwee
+        return [VENDOR_ID]
+
+    snap = EligibilitySnapshot(VENDOR_ID, -25_000, 25_000, 0, 25_000)
+    execute = AsyncMock(return_value=MagicMock(outcome=PayoutOutcome.PAID, amount_ngwee=25_000))
+    with (
+        patch("app.services.payouts.batching.list_vendors_with_released_balance", fake_list),
+        patch("app.services.payouts.batching.compute_eligibility", return_value=snap),
+        patch("app.services.payouts.batching.execute_vendor_payout", execute),
+    ):
+        stats, _ = await run_payout_batch(
+            service_client,
+            resolve_account=AsyncMock(),
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=AsyncMock(),
+        )
+
+    assert listed["min_ngwee"] == 20_000
+    assert stats.paid == 1
+    assert execute.await_args is not None
+    assert execute.await_args.kwargs["amount_ngwee"] is None  # full balance
+
+
+def test_policy_defaults_and_invalid_values_fall_back() -> None:
+    from app.services.payouts.policy import PayoutPolicy, parse_policy
+
+    assert parse_policy([]) == PayoutPolicy(15_000, 850, "vendor", False)
+    bad = parse_policy(
+        [
+            {"key": "payout_threshold_ngwee", "value": -5},
+            {"key": "payout_transfer_fee_ngwee", "value": "abc"},
+            {"key": "payout_fee_bearer", "value": "nobody"},
+            {"key": "payout_auto_enabled", "value": "maybe"},
+        ]
+    )
+    assert bad == PayoutPolicy(15_000, 850, "vendor", False)
+    ok = parse_policy(
+        [
+            {"key": "payout_fee_bearer", "value": "platform"},
+            {"key": "payout_auto_enabled", "value": "true"},
+        ]
+    )
+    assert ok.vendor_fee_ngwee == 0 and ok.auto_enabled is True
+
+
+def test_ledger_payout_executed_with_fee_is_balanced_and_clears_gross() -> None:
+    from app.services.ledger.templates import payout_executed
+
+    with_fee = payout_executed(amount_ngwee=15_000, vendor_id=VENDOR_ID, fee_recovered_ngwee=850)
+    by_kind = {leg.account.kind: leg.amount_ngwee for leg in with_fee.legs}
+    assert by_kind == {"vendor_payable": 15_000, "platform_cash": -14_150, "fees": -850}
+    assert sum(leg.amount_ngwee for leg in with_fee.legs) == 0
+    plain = payout_executed(amount_ngwee=15_000, vendor_id=VENDOR_ID)
+    assert [leg.amount_ngwee for leg in plain.legs] == [15_000, -15_000]
+    with pytest.raises(ValueError):
+        payout_executed(amount_ngwee=850, vendor_id=VENDOR_ID, fee_recovered_ngwee=850)

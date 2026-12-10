@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from app.errors import AppError
@@ -648,3 +648,54 @@ def test_recent_orders_still_require_order_permission(
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
     )
     assert response.status_code == 403
+
+
+def _post_escrow(client: TestClient) -> Any:
+    return client.post(
+        f"/admin/orders/{ORDER_ID}/escrow",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={
+            "operation": "hold",
+            "amount_ngwee": 50000,
+            "reason": "Manual review",
+            "confirmation_phrase": "MANUAL ESCROW",
+        },
+    )
+
+
+def test_manual_escrow_is_off_by_default_and_posts_nothing(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)
+
+    with patch("app.routers.admin_orders.post_manual_escrow_transaction") as post:
+        response = _post_escrow(admin_orders_client)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "feature_disabled"
+    post.assert_not_called()
+
+
+def test_manual_escrow_runs_only_when_flag_is_on(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)
+
+    with (
+        patch("app.services.coupons.store.flag_enabled", return_value=True),
+        patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
+    ):
+        post.side_effect = RuntimeError("reached the ledger")
+        _post_escrow(admin_orders_client)
+
+    post.assert_called_once()

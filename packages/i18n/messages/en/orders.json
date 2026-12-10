@@ -15,7 +15,8 @@
     "paymentCod": "Pay when it arrives",
     "paymentPrepaid": "Paid",
     "paymentPending": "Not paid yet",
-    "paymentPendingHint": "We have not got your payment yet, so this order is not paid."
+    "paymentPendingHint": "We have not got your payment yet, so this order is not paid.",
+    "returnsGuide": "Open an order, then tap Request a return or Report a problem for that purchase. Your escrow payment stays protected while we help."
   },
   "detail": {
     "title": "Order details",
@@ -94,13 +95,15 @@
     "qrLabel": "Show this code to the seller",
     "pinLabel": "Or tell them this number",
     "stubBody": "Your pickup code shows here when the seller has your order ready.",
-    "pinAria": "Pickup PIN: {pin}"
+    "pinAria": "Pickup PIN: {pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt",
+    "title": "Payment receipt (not a tax invoice)",
     "download": "Download receipt",
     "stubHelp": "You can download it soon.",
-    "unavailable": "Receipt not available yet"
+    "unavailable": "Receipt not available yet",
+    "error": "We couldn't open your receipt. Try again."
   },
   "errors": {
     "loadFailed": "We couldn't open your orders. Check your internet and try again.",

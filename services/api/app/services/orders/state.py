@@ -88,6 +88,14 @@ PREPAID_PAYMENT_REQUIRED_EVENTS = frozenset(
 )
 
 
+# SQL-side prepaid-payment guard, derived from the same set the Python checks use so
+# the two cannot drift (a stale hand-written list used to leave ready_for_pickup,
+# verify_pickup, mark_delivered, confirm_received and auto_confirm unguarded).
+_PREPAID_GUARD_EVENTS_SQL = ", ".join(
+    sql_literal(event.value) for event in sorted(PREPAID_PAYMENT_REQUIRED_EVENTS)
+)
+
+
 @dataclass(frozen=True, slots=True)
 class TransitionSpec:
     from_status: OrderStatus
@@ -209,7 +217,9 @@ TRANSITION_TABLE: tuple[TransitionSpec, ...] = (
         OrderStatus.PLACED,
         OrderEvent.REJECT,
         OrderStatus.CANCELLED,
-        frozenset({ActorRole.VENDOR, ActorRole.ADMIN}),
+        # SYSTEM: the vendor-acceptance-deadline sweeper (internal_order_jobs) rejects
+        # a paid order the vendor never acted on, then refunds the buyer.
+        frozenset({ActorRole.VENDOR, ActorRole.ADMIN, ActorRole.SYSTEM}),
     ),
     TransitionSpec(
         OrderStatus.PLACED,
@@ -442,6 +452,20 @@ def _validate_actor_id(actor_role: ActorRole, actor_id: str) -> None:
         raise ValueError("actor_id must be a valid UUID for non-system actors")
 
 
+def _has_refund_authority(refund_path: bool, actor_role: ActorRole, event: OrderEvent) -> bool:
+    """May this caller cancel an order that holds collected money?
+
+    Admin and vendor may, on an explicit ``refund_path``. SYSTEM may only for a
+    ``reject`` (the acceptance-deadline sweeper); a system ``cancel`` of paid money
+    stays refused.
+    """
+    if not refund_path:
+        return False
+    if actor_role in {ActorRole.ADMIN, ActorRole.VENDOR}:
+        return True
+    return actor_role == ActorRole.SYSTEM and event == OrderEvent.REJECT
+
+
 def check_order_transition(
     *,
     order_id: str,
@@ -462,7 +486,7 @@ def check_order_transition(
     to_status = _validate_snapshot_transition(snapshot, event=event, actor_role=actor_role)
     # Read-only fail-fast mirrors of the money rules ``transition_order`` enforces
     # atomically in SQL. They can only refuse earlier; they never grant anything.
-    refund_authority = refund_path and actor_role in {ActorRole.ADMIN, ActorRole.VENDOR}
+    refund_authority = _has_refund_authority(refund_path, actor_role, event)
     if (
         event in CANCELLATION_EVENTS
         and is_order_paid(snapshot)
@@ -596,7 +620,7 @@ def transition_order(
         ActorRole.CUSTOMER,
         ActorRole.SYSTEM,
     }
-    refund_authority = refund_path and actor_role in {ActorRole.ADMIN, ActorRole.VENDOR}
+    refund_authority = _has_refund_authority(refund_path, actor_role, event)
     update_script = f"""
 BEGIN;
 SELECT set_config('app.order_actor', {sql_literal(actor_id)}, true);
@@ -690,11 +714,7 @@ UPDATE public.orders o
 SET status = '{to_status}'
 WHERE o.id = {order_sql} AND o.status = '{from_status}'
   AND (
-    '{event.value}' NOT IN (
-      -- 'mark_ready' kept as before (ready_for_pickup is NOT SQL-enforced here
-      -- today; see report); the new delivery readiness event is enforced.
-      'confirm', 'start_processing', 'mark_ready', 'ready_for_collection', 'ship'
-    )
+    '{event.value}' NOT IN ({_PREPAID_GUARD_EVENTS_SQL})
     OR o.cod
     OR EXISTS (SELECT 1 FROM public.payments p
                JOIN public.checkout_groups c ON c.id=p.checkout_group_id
@@ -784,6 +804,10 @@ COMMIT;
 
 
 def _notify_committed_transition(order_id: str, to_status: str) -> None:
+    if to_status == "completed":
+        from app.services.invoicing.issue import try_issue_tax_invoice
+
+        try_issue_tax_invoice(order_id)  # never raises; idempotent per order
     try:
         from app.services.notifications.lifecycle import notify_order_transition
 

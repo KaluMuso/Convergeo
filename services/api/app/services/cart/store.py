@@ -59,16 +59,11 @@ def _active_vendor_ids(service: Any, vendor_ids: set[str]) -> set[str]:
     if not vendor_ids:
         return set()
     response = (
-        service.client.table("vendors")
-        .select("id, status")
-        .in_("id", sorted(vendor_ids))
-        .execute()
+        service.client.table("vendors").select("id, status").in_("id", sorted(vendor_ids)).execute()
     )
     rows = response.data if isinstance(response.data, list) else []
     return {
-        str(row["id"])
-        for row in rows
-        if isinstance(row, dict) and row.get("status") == "active"
+        str(row["id"]) for row in rows if isinstance(row, dict) and row.get("status") == "active"
     }
 
 
@@ -77,6 +72,22 @@ def apply_vendor_gate(service: Any, listings: dict[str, dict[str, Any]]) -> None
     active = _active_vendor_ids(service, vendor_ids)
     for row in listings.values():
         if str(row.get("vendor_id")) not in active:
+            row["status"] = VENDOR_UNAVAILABLE_STATUS
+
+
+# A listing is also only purchasable once its canonical product is approved. A vendor can
+# publish a listing against a brand-new product that is still `pending_moderation`; the
+# product page and search already hide it, so cart and checkout must refuse it too. Same
+# projection as the vendor gate: the line reads as "unavailable" everywhere downstream.
+# Standalone listings (Class D/E) have no canonical product (`products` is None) and are
+# governed by the product-class release rules instead.
+def apply_product_gate(listings: dict[str, dict[str, Any]]) -> None:
+    for row in listings.values():
+        product = row.get("products")
+        if not isinstance(product, dict):
+            continue
+        status = product.get("status")
+        if status is not None and status != "active":
             row["status"] = VENDOR_UNAVAILABLE_STATUS
 
 
@@ -103,7 +114,7 @@ def fetch_listing(listing_id: str, *, business_eligible: bool = False) -> dict[s
             "id, vendor_id, title_override, price_ngwee, wholesale, moq, price_tiers, status, "
             "product_class, condition, fulfilment_mode, lead_time_days, vendor_capacity_per_week, "
             "defect_notes, "
-            "sale_unit, unit_step_milli, min_steps, stock_mode, stock_qty, products(name)"
+            "sale_unit, unit_step_milli, min_steps, stock_mode, stock_qty, products(name, status)"
         )
         .eq("id", listing_id)
         .limit(1)
@@ -114,6 +125,7 @@ def fetch_listing(listing_id: str, *, business_eligible: bool = False) -> dict[s
         raise _not_found()
     listing = rows[0]
     apply_vendor_gate(service, {listing_id: listing})
+    apply_product_gate({listing_id: listing})
 
     # D36 — a wholesale-only listing is omitted from every consumer surface, and a
     # direct hit is answered as though it never existed.
@@ -151,7 +163,7 @@ def fetch_listings_for_items(items: list[dict[str, Any]]) -> dict[str, dict[str,
             "id, vendor_id, title_override, price_ngwee, wholesale, moq, price_tiers, status, "
             "product_class, condition, fulfilment_mode, lead_time_days, vendor_capacity_per_week, "
             "defect_notes, "
-            "sale_unit, unit_step_milli, min_steps, stock_mode, stock_qty, products(name)"
+            "sale_unit, unit_step_milli, min_steps, stock_mode, stock_qty, products(name, status)"
         )
         .in_("id", listing_ids)
         .execute()
@@ -161,6 +173,7 @@ def fetch_listings_for_items(items: list[dict[str, Any]]) -> dict[str, dict[str,
         return {}
     listings = {str(row["id"]): row for row in rows if isinstance(row, dict)}
     apply_vendor_gate(service, listings)
+    apply_product_gate(listings)
     # One cart line per listing, so each listing can be viewed "as the line's
     # variant": price override, availability and label are overlaid here and
     # every downstream price derivation (read path, checkout, orders) agrees.

@@ -49,6 +49,8 @@ export type PickupCredentials = {
   stub: boolean;
   /** Gift orders: the PIN went to the recipient's phone only. */
   sent_to_recipient?: boolean;
+  /** Seconds before the QR must be re-fetched; old codes stop verifying. */
+  qr_rotate_seconds?: number;
 };
 
 export type InvoiceLink = {
@@ -134,20 +136,6 @@ export type OrderDeliveryResponse = {
   enabled: boolean;
   dispatch: CourierDelivery | null;
 };
-
-// Point the invoice link at the real signed download endpoint (M15-P07).
-// The API returns a relative stub path (`/account/orders/{id}/invoice`); we lift the
-// order id out of it and target the owner-scoped `/invoices/{id}` PDF stream.
-export function invoiceDownloadUrl(invoice: InvoiceLink): string | null {
-  if (!invoice.download_url) {
-    return null;
-  }
-  const match = invoice.download_url.match(/\/orders\/([^/]+)\/invoice/);
-  if (!match) {
-    return null;
-  }
-  return `${getApiBaseUrl()}/invoices/${match[1]}`;
-}
 
 export function createOrdersApiClient(getToken: () => string | null | Promise<string | null>) {
   const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });

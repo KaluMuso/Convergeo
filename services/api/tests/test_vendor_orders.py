@@ -409,9 +409,13 @@ def test_ship_requires_tracking_note(
     assert response.status_code == 422
 
 
+@patch("app.routers.vendor_orders.resolve_operator_refund_destination")
+@patch("app.routers.vendor_orders.execute_refund")
 @patch("app.routers.vendor_orders.transition_order")
 def test_reject_on_paid_order_enqueues_refund_event(
     mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    mock_dest: MagicMock,
     orders_client: TestClient,
     fake_client: FakeSupabaseClient,
 ) -> None:
@@ -439,6 +443,108 @@ def test_reject_on_paid_order_enqueues_refund_event(
     assert f"order-refund-required:{ORDER_A_ID}:whatsapp" in dedupe_keys
     refund_rows = [row for row in outbox if row["template"] == "order_refund_required"]
     assert refund_rows[0]["payload"]["reason"] == "Out of stock"
+
+
+def _reject_paid(orders_client: TestClient, fake_client: FakeSupabaseClient) -> Any:
+    _seed_payment(fake_client, status="success")
+    return orders_client.post(
+        f"/vendor/orders/{ORDER_A_ID}/reject",
+        headers=_auth_headers(),
+        json={"reason": "Out of stock"},
+    )
+
+
+@patch("app.routers.vendor_orders.resolve_operator_refund_destination")
+@patch("app.routers.vendor_orders.execute_refund")
+@patch("app.routers.vendor_orders.transition_order")
+def test_reject_paid_order_creates_refund_to_paying_number_only(
+    mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    mock_dest: MagicMock,
+    orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A_ID, from_status="placed", to_status="cancelled", event=OrderEvent.REJECT
+    )
+    mock_dest.return_value = ("260971234567", "mtn")
+
+    assert _reject_paid(orders_client, fake_client).status_code == 200
+
+    # Destination resolved from the paying number: the vendor can name no number.
+    assert mock_dest.call_args.kwargs["requested_momo"] is None
+    mock_refund.assert_called_once()
+    kwargs = mock_refund.call_args.kwargs
+    assert kwargs["order_id"] == ORDER_A_ID
+    assert kwargs["lane"] == 1
+    assert kwargs["customer_momo"] == "260971234567"
+    assert kwargs["customer_rail"] == "mtn"
+    assert kwargs["idempotency_key"] == f"vendor-reject-{ORDER_A_ID}"
+
+
+@patch("app.routers.vendor_orders.resolve_operator_refund_destination")
+@patch("app.routers.vendor_orders.execute_refund")
+@patch("app.routers.vendor_orders.transition_order")
+def test_reject_paid_order_refund_failure_keeps_reject_and_alerts(
+    mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    mock_dest: MagicMock,
+    orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A_ID, from_status="placed", to_status="cancelled", event=OrderEvent.REJECT
+    )
+    mock_dest.return_value = ("260971234567", "mtn")
+    mock_refund.side_effect = AppError(code="refund_unavailable", message="off", http_status=409)
+
+    with caplog.at_level("ERROR"):
+        response = _reject_paid(orders_client, fake_client)
+
+    assert response.status_code == 200
+    assert response.json()["to_status"] == "cancelled"
+    assert any(getattr(r, "alert", None) == "vendor_reject_refund_pending" for r in caplog.records)
+
+
+@patch("app.routers.vendor_orders.resolve_operator_refund_destination")
+@patch("app.routers.vendor_orders.execute_refund")
+@patch("app.routers.vendor_orders.transition_order")
+def test_reject_paid_order_without_verified_number_creates_no_refund(
+    mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    mock_dest: MagicMock,
+    orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A_ID, from_status="placed", to_status="cancelled", event=OrderEvent.REJECT
+    )
+    mock_dest.side_effect = AppError(
+        code="refund.destination_unverified", message="x", http_status=422
+    )
+
+    assert _reject_paid(orders_client, fake_client).status_code == 200
+    mock_refund.assert_not_called()
+
+
+@patch("app.routers.vendor_orders.execute_refund")
+@patch("app.routers.vendor_orders.transition_order")
+def test_reject_unpaid_order_creates_no_refund(
+    mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    orders_client: TestClient,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A_ID, from_status="placed", to_status="cancelled", event=OrderEvent.REJECT
+    )
+    response = orders_client.post(
+        f"/vendor/orders/{ORDER_A_ID}/reject",
+        headers=_auth_headers(),
+        json={"reason": "Out of stock"},
+    )
+    assert response.status_code == 200
+    mock_refund.assert_not_called()
 
 
 @patch("app.routers.vendor_orders.transition_order")

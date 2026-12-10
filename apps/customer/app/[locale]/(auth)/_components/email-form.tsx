@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { visibleAuthFieldError } from "./auth-deferred-errors";
 import { describeAuthFailure, type AuthFailureStage } from "./auth-diagnostics";
 import { isPasswordLengthAllowed } from "./email-password-policy";
 import { navigateAfterPortalAuth } from "./post-auth-navigation";
@@ -51,6 +52,9 @@ function messageForAuthError(
   if (parsed.code === "email_not_confirmed") {
     return labels.emailNotConfirmed;
   }
+  if (parsed.code === "invalid_email") {
+    return labels.invalidEmail;
+  }
   if (mode === "signup" && parsed.code === "already_registered") {
     return labels.alreadyRegistered;
   }
@@ -80,28 +84,51 @@ export function EmailForm({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [touched, setTouched] = useState({ email: false, password: false });
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const isValidEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+  const emailMissing = !email.trim();
+  const passwordMissing = !password.trim();
+  const emailRequiredError = visibleAuthFieldError({
+    invalid: emailMissing,
+    submitAttempted,
+    touched: touched.email,
+    message: labels.required,
+  });
+  const passwordRequiredError = visibleAuthFieldError({
+    invalid: passwordMissing,
+    submitAttempted,
+    touched: touched.password,
+    message: labels.required,
+  });
+  const emailFormatError =
+    submitAttempted && email.trim() && !isValidEmail(email) ? labels.invalidEmail : undefined;
+  const passwordFormatError =
+    submitAttempted && password.trim() && !isPasswordLengthAllowed(password, mode)
+      ? labels.invalidPassword
+      : undefined;
+  const emailError = emailFormatError ?? emailRequiredError;
+  const passwordError = passwordFormatError ?? passwordRequiredError;
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage(null);
+    setFormError(null);
+    setSubmitAttempted(true);
 
-    if (!email.trim() || !password.trim()) {
-      setErrorMessage(labels.required);
+    if (emailMissing || passwordMissing) {
       return;
     }
 
     if (!isValidEmail(email)) {
-      setErrorMessage(labels.invalidEmail);
       return;
     }
 
     if (!isPasswordLengthAllowed(password, mode)) {
-      setErrorMessage(labels.invalidPassword);
       return;
     }
 
@@ -111,7 +138,7 @@ export function EmailForm({
     const showFailure = (error: unknown) => {
       const { parsed, diagnostic } = describeAuthFailure(error, stage, portal, mode);
       console.warn("auth_failure", diagnostic);
-      setErrorMessage(messageForAuthError(parsed, labels, mode));
+      setFormError(messageForAuthError(parsed, labels, mode));
     };
 
     try {
@@ -161,26 +188,37 @@ export function EmailForm({
   }
 
   return (
-    <form className="flex w-full flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
-      <FormField label={labels.emailLabel} required requiredMarker="*">
+    <form
+      className="flex w-full flex-col gap-4"
+      noValidate
+      onSubmit={(event) => void handleSubmit(event)}
+    >
+      <FormField label={labels.emailLabel} required requiredMarker="*" errorMessage={emailError}>
         <Input
           size="lg"
           type="email"
           autoComplete="email"
           value={email}
-          error={Boolean(errorMessage)}
+          error={Boolean(emailError)}
           onChange={(event) => setEmail(event.target.value)}
+          onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
         />
       </FormField>
 
-      <FormField label={labels.passwordLabel} required requiredMarker="*">
+      <FormField
+        label={labels.passwordLabel}
+        required
+        requiredMarker="*"
+        errorMessage={passwordError}
+      >
         <Input
           size="lg"
           type="password"
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
           value={password}
-          error={Boolean(errorMessage)}
+          error={Boolean(passwordError)}
           onChange={(event) => setPassword(event.target.value)}
+          onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
         />
       </FormField>
 
@@ -195,9 +233,9 @@ export function EmailForm({
         </div>
       ) : null}
 
-      {errorMessage ? (
+      {formError ? (
         <p role="alert" className="font-body text-sm text-danger">
-          {errorMessage}
+          {formError}
         </p>
       ) : null}
 

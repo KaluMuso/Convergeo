@@ -35,6 +35,7 @@ from app.services.payouts.obligation import (
     validate_transfer_observation,
 )
 from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
+from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
 from app.services.refunds.state import complete_refund_from_provider_payout
 
@@ -219,7 +220,7 @@ def _claim_first_dispatch(
     if not isinstance(obligation, dict):
         obligation = make_obligation(
             merchant_reference=str(payout_row["lenco_reference"]),
-            amount_ngwee=int(payout_row["amount_ngwee"]),
+            amount_ngwee=sent_amount_ngwee(int(payout_row["amount_ngwee"]), snapshot),
             debit_account_id=account_id,
             destination=destination_for_profile(profile),
         )
@@ -316,6 +317,7 @@ def _complete_verified_payout(
             vendor_id=str(payout_row["vendor_id"]),
             amount_ngwee=int(payout_row["amount_ngwee"]),
             lenco_reference=str(payout_row["lenco_reference"]),
+            fee_ngwee=snapshot_fee_ngwee(snapshot),
         )
     # C6: Lenco's transfer fee (vendor payout or customer refund payout),
     # booked idempotently per payout so platform_cash tracks the Lenco balance.
@@ -428,7 +430,7 @@ async def retry_payout_row(
             transfer = await _send_lenco_payout(
                 profile,
                 lenco_reference=lenco_reference,
-                amount_ngwee=amount_ngwee,
+                amount_ngwee=sent_amount_ngwee(amount_ngwee, snapshot),
                 initiate_momo_payout=initiate_momo_payout,
                 initiate_bank_payout=initiate_bank_payout,
                 account_id=account_id,
@@ -590,6 +592,9 @@ async def retry_payout_row(
     return "manual"
 
 
+_RETRY_MAX_PAGES = 10
+
+
 async def retry_pending_payouts(
     service_client: ServiceRoleClient,
     *,
@@ -602,26 +607,42 @@ async def retry_pending_payouts(
     from app.services.payouts.gate import assert_payouts_execution_allowed
 
     assert_payouts_execution_allowed()
-    response = (
-        service_client.client.table("payouts")
-        .select("id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot")
-        .in_("status", ["pending", "processing"])
-        .order("created_at")
-        .limit(limit)
-        .execute()
+    # Page past held / deferred rows: they stay pending|processing for ops, so the
+    # oldest ``limit`` rows alone could be all parked and starve every newer payout
+    # and customer refund payout (qa-1 #1226). Bounded so a flood of parked rows
+    # cannot turn one sweep into an unbounded scan.
+    rows: list[dict[str, Any]] = []
+    scanned = 0
+    skipped_parked = 0
+    for page in range(_RETRY_MAX_PAGES):
+        start = page * limit
+        response = (
+            service_client.client.table("payouts")
+            .select("id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot")
+            .in_("status", ["pending", "processing"])
+            .order("created_at")
+            .order("id")
+            .range(start, start + limit - 1)
+            .execute()
+        )
+        batch = _rows(response)
+        scanned += len(batch)
+        for row in batch:
+            snapshot = row.get("resolve_snapshot")
+            if isinstance(snapshot, dict) and (
+                snapshot.get("held") is True or snapshot.get("deferred") is True
+            ):
+                skipped_parked += 1
+                continue
+            rows.append(row)
+        if len(rows) >= limit or len(batch) < limit:
+            break
+    rows = rows[:limit]
+    stats = RetryStats(
+        scanned=scanned, completed=0, retried=0, dead_lettered=0, skipped=skipped_parked
     )
-    rows = _rows(response)
-    stats = RetryStats(scanned=len(rows), completed=0, retried=0, dead_lettered=0, skipped=0)
 
     for row in rows:
-        snapshot = row.get("resolve_snapshot")
-        if isinstance(snapshot, dict) and snapshot.get("held") is True:
-            stats.skipped += 1
-            continue
-        if isinstance(snapshot, dict) and snapshot.get("deferred") is True:
-            stats.skipped += 1
-            continue
-
         try:
             outcome = await retry_payout_row(
                 service_client,

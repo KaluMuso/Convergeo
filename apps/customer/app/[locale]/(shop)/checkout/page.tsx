@@ -1,11 +1,12 @@
+import { apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
-import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
+import { CheckoutEmptyCart } from "./_components/checkout-empty-cart";
 import { CheckoutShellLazy } from "./_components/checkout-shell-lazy";
 import { ExistingCheckoutStatus } from "./_components/existing-checkout-status-lazy";
 import { GroupCheckoutLazy } from "./_components/group-checkout-lazy";
@@ -78,6 +79,8 @@ export function generateStaticParams() {
 
 function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): CheckoutShellLabels {
   const t = createTranslator({ locale, messages, namespace: "checkout" });
+  // Shared plain-language API error sentences live in the always-loaded `common` namespace.
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   return {
     pageTitle: t("checkout.pageTitle"),
@@ -120,6 +123,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       needContactPhone: t("checkout.contact.needContactPhone"),
       contactOnlyNote: t("checkout.contact.contactOnlyNote"),
       saveContactPhone: t("checkout.contact.saveContactPhone"),
+      whatsappOptIn: t("checkout.contact.whatsappOptIn"),
+      whatsappStopHint: t("checkout.contact.whatsappStopHint"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),
@@ -208,8 +213,11 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
       railRejected: t("checkout.payment.railRejected"),
+      railMismatch: t("checkout.payment.railMismatch"),
+      railZamtel: t("checkout.payment.railZamtel"),
       error: t("checkout.payment.error"),
       paymentsDisabled: t("checkout.payment.paymentsDisabled"),
+      apiErrors: apiErrorMessages((key) => commonT(key as never)),
       codGuide: {
         title: t("checkout.payment.codGuide.title"),
         step1: t("checkout.payment.codGuide.step1"),
@@ -299,6 +307,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
     loading: t("checkout.loading"),
     error: t("checkout.error"),
     emptyCart: t("checkout.emptyCart"),
+    continueShopping: t("cart.browseCta"),
+    returnsCta: t("cart.emptyReturnsCta"),
     retry: t("checkout.retry"),
     backToCart: t("checkout.backToCart"),
     overCodCapTemplate: t.raw("checkout.overCodCap") as string,
@@ -431,13 +441,23 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   }
   const snapshot = await readProductCartSnapshot();
   if (snapshot && isProductCartEmpty(snapshot)) {
-    redirect(`/${locale}/cart`);
+    const t = createTranslator({ locale, messages, namespace: "checkout" });
+    return (
+      <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+        <CheckoutEmptyCart
+          locale={locale}
+          emptyCart={t("checkout.emptyCart")}
+          continueShopping={t("cart.browseCta")}
+          returnsCta={t("cart.emptyReturnsCta")}
+        />
+      </div>
+    );
   }
 
   const labels = buildCheckoutLabels(locale, messages);
 
   return (
-    <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+    <div className="max-w-full overflow-x-clip lg:mx-auto lg:w-full lg:max-w-2xl">
       <CheckoutShellLazy locale={locale} labels={labels} />
     </div>
   );

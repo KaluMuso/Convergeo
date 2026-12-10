@@ -169,17 +169,30 @@ def release_to_vendor(*, net_ngwee: int, vendor_id: str) -> TemplateResult:
     return TemplateResult(kind=LedgerTemplate.RELEASE_TO_VENDOR, legs=legs)
 
 
-def payout_executed(*, amount_ngwee: int, vendor_id: str) -> TemplateResult:
+def payout_executed(
+    *, amount_ngwee: int, vendor_id: str, fee_recovered_ngwee: int = 0
+) -> TemplateResult:
     """Vendor payout sent via Lenco — clear payable and reduce platform cash.
 
+    ``amount_ngwee`` is the GROSS payout (what leaves vendor_payable).
+
     Debit vendor_payable (vendor) (+amount).
-    Credit platform_cash (−amount).
+    Credit platform_cash (−(amount − fee_recovered)) — what is transferred to the vendor.
+    Credit fees (−fee_recovered) — the Lenco transfer fee deducted from the vendor.
+        The actual Lenco fee is booked separately (``lenco_fee``: debit fees, credit
+        platform_cash), so the two net to zero on ``fees`` and ``platform_cash`` falls by
+        exactly amount (net sent + fee Lenco charges). 0 = platform absorbs the fee.
     """
     amount = parse_ngwee(amount_ngwee)
-    legs = (
+    fee = parse_ngwee(fee_recovered_ngwee) if fee_recovered_ngwee else 0
+    if fee >= amount and fee > 0:
+        raise ValueError("fee_recovered_ngwee must be smaller than the payout amount")
+    legs: tuple[PostingLeg, ...] = (
         PostingLeg(AccountRef("vendor_payable", vendor_id), amount),
-        PostingLeg(AccountRef("platform_cash"), -amount),
+        PostingLeg(AccountRef("platform_cash"), -(amount - fee)),
     )
+    if fee:
+        legs = (*legs, PostingLeg(AccountRef("fees"), -fee))
     _assert_balanced(legs)
     return TemplateResult(kind=LedgerTemplate.PAYOUT_EXECUTED, legs=legs)
 
@@ -245,8 +258,10 @@ def refund_lane2(
         PostingLeg(AccountRef("commission_revenue"), -restocking),
         PostingLeg(AccountRef("marketing_expense"), -promo),
     )
-    # Zero legs are dropped only for the coupon leg so the legacy shape is unchanged.
-    legs = candidates if promo else candidates[:4]
+    # A posting leg must be non-zero: pickup orders (no outbound delivery, no return
+    # transport) retain 0 for the vendor, and a 0% restocking fee posts none. Drop
+    # zero legs; the remaining legs still balance (escrow = refund + retained + fee).
+    legs = tuple(leg for leg in candidates if leg.amount_ngwee != 0)
     _assert_balanced(legs)
     return TemplateResult(kind=LedgerTemplate.REFUND_LANE2, legs=legs)
 

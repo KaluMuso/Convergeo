@@ -615,9 +615,7 @@ class TestAutoReleaseJobMocked:
         monkeypatch.setattr("app.routers.internal_order_jobs.evaluate_and_release", fake_release)
 
         first = jobs_client.post(AUTO_RELEASE_PATH, json={"limit": 10}, headers=_auth_headers())
-        second = jobs_client.post(
-            AUTO_RELEASE_PATH, json={"limit": 10}, headers=_auth_headers()
-        )
+        second = jobs_client.post(AUTO_RELEASE_PATH, json={"limit": 10}, headers=_auth_headers())
 
         assert first.status_code == 200
         assert first.json()["released"] == 1
@@ -663,3 +661,85 @@ class TestOrderJobsDatabaseFailures:
         )
         assert response.status_code == 503
         assert response.json()["error"]["code"] == "database_unavailable"
+
+
+class TestCancelUnansweredJob:
+    PATH = "/internal/order-jobs/cancel-unanswered"
+
+    def _patch(self, monkeypatch: pytest.MonkeyPatch, outcomes: dict[str, str]) -> list[str]:
+        from app.services.db import SqlResult
+        from app.services.payments.unanswered import UnansweredOutcome
+
+        seen: list[str] = []
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.run_sql_script",
+            lambda _script: SqlResult(ok=True, rows=list(outcomes), error=None),
+        )
+
+        async def fake_cancel(_service: object, *, checkout_group_id: str, **_kw: object) -> object:
+            seen.append(checkout_group_id)
+            return UnansweredOutcome(outcomes[checkout_group_id])
+
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.cancel_unanswered_attempt", fake_cancel
+        )
+        monkeypatch.setattr(
+            "app.services.payments.registry.get", lambda _p: type("S", (), {"query_status": None})()
+        )
+        monkeypatch.setattr("app.deps.get_supabase_client", lambda: iter([object()]))
+        return seen
+
+    def test_counts_cancelled_and_skips_collected_or_unverified(
+        self, jobs_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._patch(
+            monkeypatch,
+            {"g1": "cancelled", "g2": "collected", "g3": "unverified", "g4": "cancelled"},
+        )
+        response = jobs_client.post(self.PATH, json={"limit": 10}, headers=_auth_headers())
+        assert response.status_code == 200
+        body = response.json()
+        assert body["cancelled"] == 2
+        assert body["skipped"] == 2
+
+    def test_one_failing_group_does_not_stop_the_batch(
+        self, jobs_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.services.db import SqlResult
+        from app.services.payments.unanswered import UnansweredOutcome
+
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.run_sql_script",
+            lambda _script: SqlResult(ok=True, rows=["g1", "g2"], error=None),
+        )
+
+        async def flaky(_service: object, *, checkout_group_id: str, **_kw: object) -> object:
+            if checkout_group_id == "g1":
+                raise RuntimeError("db blip")
+            return UnansweredOutcome.CANCELLED
+
+        monkeypatch.setattr("app.routers.internal_order_jobs.cancel_unanswered_attempt", flaky)
+        monkeypatch.setattr(
+            "app.services.payments.registry.get", lambda _p: type("S", (), {"query_status": None})()
+        )
+        monkeypatch.setattr("app.deps.get_supabase_client", lambda: iter([object()]))
+        response = jobs_client.post(self.PATH, json={"limit": 10}, headers=_auth_headers())
+        assert response.status_code == 200
+        assert response.json()["cancelled"] == 1
+        assert response.json()["skipped"] == 1
+
+    def test_requires_the_internal_token(self, jobs_client: TestClient) -> None:
+        response = jobs_client.post(self.PATH, json={"limit": 1})
+        assert response.status_code == 401
+
+    def test_returns_503_when_candidate_query_fails(
+        self, jobs_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.services.db import SqlResult
+
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.run_sql_script",
+            lambda _script: SqlResult(ok=False, rows=[], error="timeout"),
+        )
+        response = jobs_client.post(self.PATH, json={"limit": 1}, headers=_auth_headers())
+        assert response.status_code == 503

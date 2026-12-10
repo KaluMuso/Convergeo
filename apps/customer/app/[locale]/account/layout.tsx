@@ -123,6 +123,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
               ariaLabel: t("title"),
               overview: t("nav.overview"),
               orders: t("nav.orders"),
+              returns: t("nav.returns"),
               rewards: t("nav.rewards"),
               tickets: t("nav.tickets"),
               jobs: t("nav.jobs"),

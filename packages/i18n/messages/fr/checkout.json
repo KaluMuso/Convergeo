@@ -10,6 +10,7 @@
     "emptyTrustDelivery": "Vous voyez les frais de livraison à Lusaka avant de commander.",
     "emptyTrustPickup": "Hors de Lusaka ? Utilisez le retrait chez le vendeur.",
     "browseCta": "Continuer les achats",
+    "emptyReturnsCta": "Retours ou signaler un problème",
     "itemCount": "{count, plural, one {# article} other {# articles}}",
     "subtotal": "Sous-total",
     "total": "Total",
@@ -158,7 +159,9 @@
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
       "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
-      "saveContactPhone": "Enregistrer le numéro et continuer"
+      "saveContactPhone": "Enregistrer le numéro et continuer",
+      "whatsappOptIn": "Envoyez-moi les mises à jour de commande sur WhatsApp",
+      "whatsappStopHint": "Répondez STOP pour vous désabonner."
     },
     "fulfilment": {
       "title": "Livraison ou retrait ?",
@@ -175,7 +178,7 @@
       "pickupAt": "Retrait à {landmark}",
       "pickupHours": "Ouvert : {hours}",
       "pickupClosed": "Fermé",
-      "outsideZone": "Nous ne livrons pas encore ici. Vous pouvez récupérer chez le vendeur.",
+      "outsideZone": "Nous livrons uniquement à Lusaka. Choisissez votre quartier de Lusaka (ou un repère connu), ou récupérez chez le vendeur.",
       "mixedHint": "Vous pouvez vous faire livrer par un vendeur et récupérer chez un autre.",
       "continue": "Continuer",
       "subtotal": "Sous-total",
@@ -250,6 +253,8 @@
       "railRequired": "Choisissez MTN ou Airtel",
       "codRejected": "Cette commande est trop élevée pour payer à l'arrivée. Retirez des articles.",
       "railRejected": "Nous n'acceptons pas ce réseau mobile money. Choisissez-en un autre.",
+      "railMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond.",
+      "railZamtel": "Les numéros Zamtel ne sont pas encore acceptés au paiement. Utilisez un numéro MTN ou Airtel.",
       "error": "Impossible d'enregistrer votre mode de paiement. Réessayez.",
       "paymentsDisabled": "Le paiement en ligne ne fonctionne pas pour le moment. Choisissez Payer à l'arrivée ou réessayez plus tard.",
       "escrowExplainer": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
@@ -371,7 +376,16 @@
       "airtelHelp": "Regardez le message Airtel Money sur votre téléphone. Entrez votre PIN pour payer {amount}.",
       "genericHelp": "Nous avons envoyé un message mobile money sur votre téléphone. Entrez votre PIN pour payer {amount}.",
       "waiting": "En attente de votre paiement…",
-      "doNotClose": "Gardez cette page ouverte pendant que vous payez sur votre téléphone."
+      "doNotClose": "Gardez cette page ouverte pendant que vous payez sur votre téléphone.",
+      "noPromptTitle": "Pas de demande ? Vérifiez le réseau ou réessayez",
+      "noPromptBody": "Nous avons envoyé la demande au {phone} sur {network}. Si ce numéro ou ce réseau est incorrect, annulez et réessayez avec le bon. Si vous avez déjà approuvé, patientez ici.",
+      "noPromptCheck": "Vérifier maintenant",
+      "noPromptCancel": "Annuler et réessayer",
+      "noPromptCancelling": "Annulation…",
+      "noPromptCancelError": "Impossible d'annuler pour l'instant. Réessayez dans un instant.",
+      "noPromptCollected": "Votre paiement est en cours de confirmation. Ne payez pas à nouveau.",
+      "networkMtn": "MTN",
+      "networkAirtel": "Airtel"
     },
     "card": {
       "pageTitle": "Payer par carte",

@@ -13,6 +13,7 @@ from app.services.refunds.config import load_restocking_fee_bps
 from app.services.refunds.execute import RefundExecutionResult, execute_refund
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
+from app.services.returns.lane1 import load_verified_refund_destination
 
 MIN_RETURN_WINDOW_HOURS = 48
 MAX_RETURN_WINDOW_HOURS = 168
@@ -310,7 +311,12 @@ def create_lane2_return(
     customer_momo: str | None = None,
     customer_rail: CustomerRail = "mtn",
 ) -> Lane2ReturnRecord:
-    """Insert lane-2 return row and execute M08-P10 lane-2 refund."""
+    """Insert lane-2 return row and execute M08-P10 lane-2 refund.
+
+    The refund goes only to the verified destination (the Mobile Money number that
+    paid, else the SMS-confirmed phone; qa-1 #1224). ``customer_momo`` and
+    ``customer_rail`` are ignored: a request can never choose where the money goes.
+    """
     if not unused_declared:
         raise AppError(
             "validation_error",
@@ -361,18 +367,16 @@ def create_lane2_return(
             {"order_item_id": order_item_id},
         )
 
-    if not customer_momo:
-        raise AppError(
-            "validation_error",
-            "customer_momo is required to execute lane-2 refund",
-            422,
-        )
-
     # Payout kill switch: a lane-2 return immediately executes a customer refund.
     # Refuse after read-only validation but before ANY write (return row, ledger,
     # refund row, payout row).
     assert_customer_refund_allowed(
         surface="returns_lane2_create", details={"order_item_id": order_item_id}
+    )
+
+    # Resolve the verified destination BEFORE any write: a refusal leaves no return row.
+    refund_momo, refund_rail = load_verified_refund_destination(
+        service_client, order_id=order_id, customer_id=customer_id
     )
 
     return_id = str(uuid.uuid4())
@@ -395,8 +399,8 @@ def create_lane2_return(
         order_id=order_id,
         lane=2,
         return_transport_ngwee=breakdown.return_transport,
-        customer_rail=customer_rail,
-        customer_momo=customer_momo,
+        customer_rail=refund_rail,
+        customer_momo=refund_momo,
         idempotency_key=f"return-{return_id}",
         # Scope the refund to the single returned item (and its prorated outbound
         # delivery) instead of the whole order, matching the previewed breakdown.

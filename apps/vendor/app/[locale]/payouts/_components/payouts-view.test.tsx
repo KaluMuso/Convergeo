@@ -43,8 +43,7 @@ function balances(patch: Partial<PayoutBalances>): PayoutBalances {
 function renderView() {
   return render(
     <NextIntlClientProvider locale="en" messages={{ vendor: { payouts: copy } }}>
-      {/* The live screen (build flag on); the pilot notice is covered by payouts-pilot.test.tsx. */}
-      <PayoutsView locale="en" payoutsEnabled />
+      <PayoutsView locale="en" />
     </NextIntlClientProvider>,
   );
 }
@@ -99,11 +98,71 @@ it("shows payout date above the reference in history", async () => {
 });
 
 it("keeps the 24-hour method-change hold separate from the platform pause", async () => {
-  getBalances.mockResolvedValue(balances({ payouts_blocked: true }));
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
   getHistory.mockResolvedValue({ items: [] });
 
   renderView();
 
   expect(await screen.findByText(copy.hold.noticeTitle)).toBeInTheDocument();
   expect(screen.queryByTestId("payouts-paused-notice")).not.toBeInTheDocument();
+});
+
+it("shows the hold end time in Lusaka on the 24-hour banner", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  const body = await screen.findByTestId("payout-hold-notice-body");
+  expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
+  expect(body.textContent).toContain("until");
+});
+
+it("shows earned, held and paid amounts plus history while payouts are off (K17.26 owed)", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_paused: true,
+      released_available_ngwee: 1_726,
+      escrow_held_ngwee: 500,
+      paid_out_ngwee: 200,
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  expect(await screen.findByTestId("payouts-paused-notice")).toBeInTheDocument();
+  expect(screen.queryByTestId("vendor-payouts-pilot")).not.toBeInTheDocument();
+  expect(screen.getByTestId("payouts-earned")).toHaveTextContent("K24.26");
+  expect(screen.getByText(copy.balances.escrowHeld).parentElement).toHaveTextContent("K5.00");
+  expect(screen.getByText(copy.balances.released).parentElement).toHaveTextContent("K17.26");
+  expect(screen.getByText(copy.balances.paidOut).parentElement).toHaveTextContent("K2.00");
+  expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
+});
+
+it("keeps total earned steady while a payout is in flight (reserved counts toward earned)", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_paused: false,
+      released_available_ngwee: 776,
+      reserved_ngwee: 950,
+      escrow_held_ngwee: 0,
+      paid_out_ngwee: 0,
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  expect(await screen.findByTestId("payouts-earned")).toHaveTextContent("K17.26");
 });

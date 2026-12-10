@@ -56,9 +56,10 @@ vi.mock("../../listings/new/_lib/ui", () => ({
 }));
 
 const getBalances = vi.fn();
+const changeMethod = vi.fn();
 
 vi.mock("../_lib/payouts-client", () => ({
-  createPayoutsClient: () => ({ changeMethod: vi.fn(), getBalances }),
+  createPayoutsClient: () => ({ changeMethod, getBalances }),
 }));
 
 import { PayoutMethodForm } from "./payout-method-form";
@@ -94,6 +95,49 @@ describe("PayoutMethodForm", () => {
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
   });
 
+  it("accepts an 8-digit email code without truncating and submits it whole", async () => {
+    changeMethod.mockResolvedValue({
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+      payout_hold_until: "2026-12-07T10:00:00+00:00",
+    });
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0761359005");
+    const otp = screen.getByPlaceholderText("payouts.method.otpPlaceholder");
+    expect(otp).toHaveAttribute("maxlength", "8");
+    await user.type(otp, "12345678");
+    // A 6-char cap (the old bug) would leave "123456" here.
+    expect(otp).toHaveValue("12345678");
+
+    await user.click(screen.getByRole("button", { name: "payouts.method.submit" }));
+    await waitFor(() =>
+      expect(changeMethod).toHaveBeenCalledWith(expect.objectContaining({ otp: "12345678" })),
+    );
+  });
+
+  it("auto-selects the network from the number prefix", async () => {
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+    const select = screen.getByRole("combobox");
+    expect(select).toHaveValue("mtn");
+
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0971715270");
+    expect(select).toHaveValue("airtel");
+  });
+
+  it("blocks Save when the chosen network does not match the number", async () => {
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0971715270");
+    await user.selectOptions(screen.getByRole("combobox"), "mtn");
+
+    expect(screen.getByTestId("payout-network-mismatch")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "payouts.method.submit" })).toBeDisabled();
+    expect(changeMethod).not.toHaveBeenCalled();
+  });
+
   it("hides the 24h hold banner and saved number when no number is saved", async () => {
     render(<PayoutMethodForm locale="en" />);
     await waitFor(() => expect(getBalances).toHaveBeenCalled());
@@ -122,5 +166,17 @@ describe("PayoutMethodForm", () => {
     });
     render(<PayoutMethodForm locale="en" />);
     expect(await screen.findByTestId("payout-hold-notice")).toBeInTheDocument();
+  });
+
+  it("shows the hold end time in Lusaka on the banner", async () => {
+    getBalances.mockResolvedValue({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+      payout_msisdn: "0761359005",
+      payout_rail: "mtn",
+    });
+    render(<PayoutMethodForm locale="en" />);
+    const body = await screen.findByTestId("payout-hold-notice-body");
+    expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
   });
 });

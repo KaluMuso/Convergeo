@@ -15,7 +15,8 @@
     "paymentCod": "货到付款",
     "paymentPrepaid": "已付款",
     "paymentPending": "尚未付款",
-    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。"
+    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。",
+    "returnsGuide": "打开订单，然后点“申请退货”或“报告问题”。我们处理期间，您的托管付款仍然受到保护。"
   },
   "detail": {
     "title": "订单详情",
@@ -94,10 +95,11 @@
     "qrLabel": "把这个码给卖家看",
     "pinLabel": "或者告诉卖家这个数字",
     "stubBody": "卖家备好订单后，取货码会显示在这里。",
-    "pinAria": "自提 PIN：{pin}"
+    "pinAria": "自提 PIN：{pin}",
+    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "收据",
+    "title": "付款收据（非税务发票）",
     "download": "下载收据",
     "stubHelp": "很快就能下载。",
     "unavailable": "收据尚不可用"

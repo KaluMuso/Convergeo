@@ -2,12 +2,14 @@
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages, apiErrorSentence } from "@vergeo/config";
+import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
+import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
 
 type PayoutMethodFormProps = {
@@ -18,6 +20,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [msisdn, setMsisdn] = useState("");
   const [rail, setRail] = useState<"mtn" | "airtel" | "zamtel">("mtn");
@@ -28,6 +31,9 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [current, setCurrent] = useState<PayoutBalances | null>(null);
+
+  const detectedNetwork = detectZambiaNetwork(msisdn);
+  const networkMismatch = detectedNetwork !== null && detectedNetwork !== rail;
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
@@ -84,6 +90,10 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (networkMismatch) {
+      setError(t("payouts.errors.networkMismatch"));
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -100,12 +110,19 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
     } catch (err) {
       if (err instanceof ApiError && err.code === "payout_method_name_mismatch") {
         setError(t("payouts.errors.nameMismatch"));
+      } else if (err instanceof ApiError && err.code === "payout.rail_number_mismatch") {
+        setError(t("payouts.errors.networkMismatch"));
       } else if (err instanceof ApiError && err.code === "reauth_required") {
         setError(t("payouts.errors.reauthRequired"));
       } else if (err instanceof ApiError && err.code === "reauth_failed") {
         setError(t("payouts.errors.otpFailed"));
       } else {
-        setError(t("payouts.errors.methodFailed"));
+        setError(
+          apiErrorSentence(
+            err,
+            apiErrorMessages((key) => tCommon(key as never)),
+          ) ?? t("payouts.errors.methodFailed"),
+        );
       }
     } finally {
       setSubmitting(false);
@@ -146,7 +163,9 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
           data-testid="payout-hold-notice"
         >
           <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+          <p className="mt-1" data-testid="payout-hold-notice-body">
+            {payoutHoldNoticeBody(t, current.payout_hold_until, locale)}
+          </p>
         </div>
       ) : null}
 
@@ -167,7 +186,15 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
             inputMode="tel"
             placeholder={t("payouts.method.msisdnPlaceholder")}
             value={msisdn}
-            onChange={(event) => setMsisdn(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setMsisdn(next);
+              // The number decides the network (096/076 MTN, 097/077 Airtel, 095 Zamtel).
+              const network = detectZambiaNetwork(next);
+              if (network) {
+                setRail(network);
+              }
+            }}
             required
           />
         </FormField>
@@ -183,11 +210,19 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
           </Select>
         </FormField>
 
+        {networkMismatch ? (
+          <p role="alert" className="text-sm text-danger" data-testid="payout-network-mismatch">
+            {t("payouts.errors.networkMismatch")}
+          </p>
+        ) : null}
+
         <FormField label={t("payouts.method.otpLabel")} id="payout-otp">
           <Input
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={8}
+            minLength={6}
+            pattern="[0-9]{6,8}"
             placeholder={t("payouts.method.otpPlaceholder")}
             value={otp}
             onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
@@ -209,7 +244,7 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         </Button>
 
         <Button
-          disabled={submitting || !session}
+          disabled={submitting || !session || networkMismatch}
           loading={submitting}
           loadingLabel={t("payouts.method.saving")}
           type="submit"

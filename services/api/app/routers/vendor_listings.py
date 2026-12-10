@@ -28,6 +28,7 @@ from app.services.kyc.caps import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.field_errors import (
+    COMPARE_AT_MAX_MULTIPLE,
     ListingIntent,
     issues_from_validation_error,
     listing_issue,
@@ -35,7 +36,8 @@ from app.services.listings.field_errors import (
 )
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
-from fastapi import APIRouter, Depends
+from app.services.search import SuggestResponse, run_suggest
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 router = APIRouter(prefix="/vendor/listings", tags=["vendor-listings"])
@@ -164,6 +166,15 @@ class ListingCreateRequest(StrictModel):
                 "compare_at_ngwee must be greater than price_ngwee",
                 "compare_at_too_low",
             )
+        if (
+            self.compare_at_ngwee is not None
+            and self.compare_at_ngwee > self.price_ngwee * COMPARE_AT_MAX_MULTIPLE
+        ):
+            raise field_value_error(
+                "compare_at_ngwee",
+                "compare_at_ngwee must be at most 2x price_ngwee",
+                "compare_at_too_high",
+            )
         # Invalid canonical/standalone pairings get a stable AppError at the
         # shared create seam, before any product or listing row is written.
         if self.product_class in {"D", "E"} and (
@@ -227,6 +238,7 @@ class CanonicalPreviewResponse(StrictModel):
     spec: dict[str, Any]
     category_id: str
     category_name: str
+    product_class: str | None = None
     commission: CommissionPreview
 
 
@@ -256,8 +268,9 @@ def _load_vendor_for_owner(
     response = (
         scope_owner_vendor_query(
             service_client.client.table("vendors")
-        .select("id, owner_user_id, status, kyc_tier")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id, status, kyc_tier")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
@@ -278,17 +291,37 @@ def _slugify(name: str) -> str:
     return slug[:80] or "product"
 
 
-def _unique_product_slug(service_client: ServiceRoleClient, base_name: str) -> str:
+def _product_slug_taken(client: Any, candidate: str) -> bool:
+    existing = client.table("products").select("id").eq("slug", candidate).maybe_single().execute()
+    return _single_row(existing) is not None
+
+
+def _unique_product_slug(
+    service_client: ServiceRoleClient,
+    base_name: str,
+    brand: str | None = None,
+) -> str:
+    """Public ``/p/<slug>`` URL for a new canonical product.
+
+    The plain name wins when free, so the first "A4 Copy Paper Ream" keeps a clean URL.
+    On a clash we add the brand, then a short random id: never a guessable ``-1``.
+    Existing slugs are never rewritten (merged products already 301 to the survivor),
+    so old links keep working.
+    """
     base = _slugify(base_name)
     client = service_client.client
-    for suffix in range(0, 100):
-        candidate = base if suffix == 0 else f"{base}-{suffix}"
-        existing = (
-            client.table("products").select("id").eq("slug", candidate).maybe_single().execute()
-        )
-        if _single_row(existing) is None:
+    candidates = [base]
+    brand_part = _slugify(brand) if brand and brand.strip() else ""
+    if brand_part and brand_part != "product" and brand_part not in base:
+        candidates.append(f"{base[: 80 - len(brand_part) - 1]}-{brand_part}")
+    for candidate in candidates:
+        if not _product_slug_taken(client, candidate):
             return candidate
-    return f"{base}-{uuid.uuid4().hex[:8]}"
+    for _ in range(5):
+        candidate = f"{base[:71]}-{uuid.uuid4().hex[:6]}"
+        if not _product_slug_taken(client, candidate):
+            return candidate
+    return f"{base[:60]}-{uuid.uuid4().hex[:12]}"
 
 
 def _validate_price_tiers_ordered(tiers: list[PriceTierInput]) -> None:
@@ -373,7 +406,10 @@ def _load_product_with_category(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("products")
-        .select("id, name, brand, spec, category_id, status, categories(name, commission_key)")
+        .select(
+            "id, name, brand, spec, category_id, status, product_class, "
+            "categories(name, commission_key)"
+        )
         .eq("id", product_id)
         .maybe_single()
         .execute()
@@ -478,6 +514,48 @@ def list_listing_categories(
     return options
 
 
+@router.get("/canonical-search", response_model=SuggestResponse)
+def search_canonical_products(
+    q: Annotated[str, Query(min_length=1, max_length=80)],
+    _current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    limit: Annotated[int, Query(ge=1, le=20)] = 8,
+) -> SuggestResponse:
+    """Find active catalogue products to attach a listing to.
+
+    Unlike the public ``/search/suggest`` this keeps products nobody sells yet (a
+    paused or deleted last listing), so a vendor never re-creates a product that
+    already exists. Only ``active`` products are returned; pending/merged ones
+    cannot be attached.
+    """
+    result = run_suggest(
+        service_client.client,
+        query=q,
+        kind="products",
+        limit=limit * 3,
+        include_wholesale=True,
+        include_offerless=True,
+    )
+    product_ids = [s.entity_id for s in result.suggestions if s.entity_kind == "product"]
+    if not product_ids:
+        return SuggestResponse(query=result.query, suggestions=[])
+    rows = (
+        service_client.client.table("products")
+        .select("id")
+        .in_("id", product_ids)
+        .eq("status", "active")
+        .execute()
+    )
+    data = getattr(rows, "data", None) or []
+    active = {str(row["id"]).lower() for row in data if isinstance(row, dict)}
+    kept = [
+        s
+        for s in result.suggestions
+        if s.entity_kind == "product" and s.entity_id.lower() in active
+    ][:limit]
+    return SuggestResponse(query=result.query, suggestions=kept)
+
+
 @router.get("/canonical/{product_id}", response_model=CanonicalPreviewResponse)
 async def get_canonical_preview(
     product_id: str,
@@ -514,6 +592,7 @@ async def get_canonical_preview(
         spec=spec,
         category_id=str(product["category_id"]),
         category_name=str(categories.get("name", "")),
+        product_class=str(product["product_class"]) if product.get("product_class") else None,
         commission=commission,
     )
 
@@ -691,7 +770,7 @@ def create_listing_for_vendor(
         assert body.category_id is not None
         assert resolved_commission_key is not None
         commission = _load_commission(service_client, resolved_commission_key)
-        slug = _unique_product_slug(service_client, body.product_name)
+        slug = _unique_product_slug(service_client, body.product_name, body.brand)
         product_insert = (
             client.table("products")
             .insert(
