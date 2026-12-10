@@ -22,7 +22,7 @@ afterEach(cleanup);
 describe("ListingVisibilityHint", () => {
   it("does not tell buyers they can order a listing whose product is still in review", () => {
     renderHint("active", "pending_moderation");
-    expect(screen.getByText(/waiting for vergeo5 to approve the product/i)).toBeInTheDocument();
+    expect(screen.getByText(/waiting for convergeo to approve the product/i)).toBeInTheDocument();
     expect(screen.queryByText(/buyers can see and order this/i)).not.toBeInTheDocument();
   });
 

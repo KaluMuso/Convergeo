@@ -48,6 +48,10 @@ class _FakeQuery:
         self._payload = payload
         return self
 
+    def delete(self) -> _FakeQuery:
+        self._operation = "delete"
+        return self
+
     def eq(self, column: str, value: Any) -> _FakeQuery:
         self._filters.append(("eq", column, value))
         return self
@@ -78,6 +82,9 @@ class _FakeQuery:
                 assert self._payload is not None
                 updated = self._store.update_messages(self._filters, self._payload)
                 return MagicMock(data=updated)
+            if self._operation == "delete":
+                deleted = self._store.delete_messages(self._filters)
+                return MagicMock(data=deleted)
             rows = self._store.select_messages(
                 self._filters,
                 self._order,
@@ -131,7 +138,7 @@ class InMemoryStore:
             {"key": inbox.CONFIG_ALERT_EMAIL, "value": "founder@example.com"},
             {
                 "key": inbox.CONFIG_INBOX_URL,
-                "value": "https://admin.vergeo5.com/en/support/whatsapp",
+                "value": "https://admin.vergeo5.com/",
             },
         ]
         self.user_roles = [
@@ -142,10 +149,48 @@ class InMemoryStore:
     def table(self, name: str) -> _FakeQuery:
         return _FakeQuery(self, name)
 
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> MagicMock:
+        if name == "list_whatsapp_inbound_conversations":
+            limit = int((params or {}).get("p_limit") or 50)
+            return MagicMock(data=self.list_conversations_rpc(limit))
+        raise AssertionError(f"unexpected rpc {name}")
+
+    def list_conversations_rpc(self, limit: int) -> list[dict[str, Any]]:
+        rows = sorted(
+            self.messages.values(),
+            key=lambda row: str(row.get("created_at") or ""),
+            reverse=True,
+        )
+        by_peer: dict[str, dict[str, Any]] = {}
+        unread: dict[str, int] = {}
+        for row in rows:
+            peer = str(row.get("peer_phone") or "")
+            if not peer:
+                continue
+            if row.get("direction") == "inbound" and row.get("read_at") is None:
+                unread[peer] = unread.get(peer, 0) + 1
+            if peer not in by_peer:
+                by_peer[peer] = {
+                    "peer_phone": peer,
+                    "last_message_at": row.get("created_at"),
+                    "last_preview": str(row.get("body_text") or "")[:120],
+                    "unread_count": unread.get(peer, 0),
+                }
+        for peer, count in unread.items():
+            if peer in by_peer:
+                by_peer[peer]["unread_count"] = count
+        ordered = sorted(
+            by_peer.values(),
+            key=lambda item: str(item.get("last_message_at") or ""),
+            reverse=True,
+        )
+        return ordered[:limit]
+
     def insert_message(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         wa_id = payload["wa_message_id"]
         if wa_id in self.messages:
-            return None
+            msg = "duplicate key value violates unique constraint"
+            raise RuntimeError(msg)
         row_id = str(uuid.uuid4())
         row = {
             "id": row_id,
@@ -182,7 +227,7 @@ class InMemoryStore:
         self, filters: list[tuple[str, str, Any]], payload: dict[str, Any]
     ) -> list[dict[str, Any]]:
         updated: list[dict[str, Any]] = []
-        for row in self.messages.values():
+        for wa_id, row in list(self.messages.items()):
             ok = True
             for op, col, val in filters:
                 if op == "eq" and row.get(col) != val:
@@ -192,7 +237,25 @@ class InMemoryStore:
             if ok:
                 row.update(copy.deepcopy(payload))
                 updated.append(copy.deepcopy(row))
+                new_wa_id = row.get("wa_message_id")
+                if isinstance(new_wa_id, str) and new_wa_id != wa_id:
+                    self.messages[new_wa_id] = row
+                    del self.messages[wa_id]
         return updated
+
+    def delete_messages(self, filters: list[tuple[str, str, Any]]) -> list[dict[str, Any]]:
+        to_delete: list[str] = []
+        for wa_id, row in self.messages.items():
+            ok = True
+            for op, col, val in filters:
+                if op == "eq" and row.get(col) != val:
+                    ok = False
+            if ok:
+                to_delete.append(wa_id)
+        deleted: list[dict[str, Any]] = []
+        for wa_id in to_delete:
+            deleted.append(copy.deepcopy(self.messages.pop(wa_id)))
+        return deleted
 
     def insert_outbox(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         key = payload["dedupe_key"]

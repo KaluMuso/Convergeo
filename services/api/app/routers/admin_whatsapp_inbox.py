@@ -149,17 +149,6 @@ async def reply_whatsapp_conversation(
     _rate_limit_reply(request, current_user.id, service_client)
 
     outbound_id = f"out-{body.message_id}"
-    existing = (
-        service_client.client.table(inbox.TABLE)
-        .select("id")
-        .eq("wa_message_id", outbound_id)
-        .maybe_single()
-        .execute()
-    )
-    data = getattr(existing, "data", None)
-    if isinstance(data, dict):
-        return ReplyResponse(id=body.message_id, cloud_api_message_id="deduped", deduped=True)
-
     stored = await inbox.send_admin_reply(
         service_client.client,
         peer_phone=body.peer_phone,
@@ -171,6 +160,7 @@ async def reply_whatsapp_conversation(
     return ReplyResponse(
         id=UUID(str(row_id)) if row_id else body.message_id,
         cloud_api_message_id=str(stored.get("cloud_api_message_id", "")),
+        deduped=bool(stored.get("deduped")),
     )
 
 

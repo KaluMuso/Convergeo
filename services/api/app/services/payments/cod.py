@@ -443,7 +443,7 @@ def confirm_cod_collection(
         # it, once the remittance arrives (otherwise platform_cash is invented).
         raise CodError(
             code="cod_platform_collects",
-            message="Cash for delivered COD orders is confirmed by Vergeo5 operations",
+            message="Cash for delivered COD orders is confirmed by Convergeo operations",
             http_status=403,
             details={"fulfilment": ctx.fulfilment, "collected_by": collected_by},
         )

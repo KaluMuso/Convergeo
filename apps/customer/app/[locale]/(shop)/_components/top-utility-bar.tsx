@@ -81,7 +81,7 @@ function SocialIcon({ kind }: { kind: "facebook" | "twitter" | "instagram" | "ma
 }
 
 /**
- * Thin utility strip: Zambia + language, contact, socials (legacy Vergeo5 chrome).
+ * Thin utility strip: Zambia + language, contact, socials (legacy Convergeo chrome).
  */
 export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
   const pathname = usePathname();

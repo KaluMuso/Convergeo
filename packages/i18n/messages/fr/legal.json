@@ -5,7 +5,7 @@
   "footer": {
     "legalHeading": "Mentions légales",
     "helpHeading": "Aide",
-    "sellHeading": "Vendre sur Vergeo5",
+    "sellHeading": "Vendre sur Convergeo",
     "paymentNote": "Mobile Money (MTN ou Airtel) · Carte",
     "copyright": "© {year} {appName}. Tous droits réservés.",
     "links": {
@@ -24,7 +24,7 @@
     "sections": {
       "introduction": {
         "heading": "Introduction",
-        "body": "Vergeo5 (vergeo5.com) est exploité par Convergeo, la société qui l'édite. C'est une place de marché conçue mobile d'abord, reliant acheteurs et vendeurs partout en Zambie. En utilisant notre application client, vous acceptez ces conditions. Si vous n'êtes pas d'accord, veuillez ne pas utiliser la plateforme."
+        "body": "Convergeo (shop at vergeo5.com) est exploité par Convergeo, la société qui l'édite. C'est une place de marché conçue mobile d'abord, reliant acheteurs et vendeurs partout en Zambie. En utilisant notre application client, vous acceptez ces conditions. Si vous n'êtes pas d'accord, veuillez ne pas utiliser la plateforme."
       },
       "marketplace": {
         "heading": "Rôle de la place de marché",
@@ -32,7 +32,7 @@
       },
       "escrow": {
         "heading": "Séquestre et paiements",
-        "body": "Les paiements des clients sont conservés par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et ne sont pas versés au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée. Convergeo tient un grand livre de plateforme faisant foi pour chaque versement et paiement. Le Mobile Money (MTN, Airtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
+        "body": "Les paiements des clients sont conservés par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et ne sont pas versés au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée. Convergeo tient un grand livre de plateforme faisant foi pour chaque versement et paiement. Le Mobile Money (MTN, Airtel) et les paiements par carte sont pris en charge lorsqu'ils sont disponibles."
       },
       "pricing": {
         "heading": "Tarification et devise",
@@ -178,7 +178,7 @@
       },
       "payouts": {
         "heading": "Versements et règlement",
-        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K150, nous mettons en file un versement de la totalité du solde vers votre numéro de versement vérifié. Les soldes inférieurs sont reportés jusqu'à K150. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K150,00 − Frais de transfert K8,50 = K141,50 envoyés. Si vous quittez Vergeo5, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Vergeo5 prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
+        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K150, nous mettons en file un versement de la totalité du solde vers votre numéro de versement vérifié. Les soldes inférieurs sont reportés jusqu'à K150. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K150,00 − Frais de transfert K8,50 = K141,50 envoyés. Si vous quittez Convergeo, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Convergeo prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
       },
       "listing": {
         "heading": "Normes d'annonces",

@@ -257,7 +257,7 @@
       "railZamtel": "Les numéros Zamtel ne sont pas encore acceptés au paiement. Utilisez un numéro MTN ou Airtel.",
       "error": "Impossible d'enregistrer votre mode de paiement. Réessayez.",
       "paymentsDisabled": "Le paiement en ligne ne fonctionne pas pour le moment. Choisissez Payer à l'arrivée ou réessayez plus tard.",
-      "escrowExplainer": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
+      "escrowExplainer": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
       "momoHelp": "Un message s'affiche sur votre téléphone. Entrez votre PIN pour payer.",
       "cardHelp": "Payez sur la page de carte sécurisée de Lenco. Nous ne voyons jamais votre numéro de carte.",
       "codHelp": "Payez en espèces au livreur à l'arrivée de la commande.",
@@ -320,7 +320,7 @@
       },
       "deliveryConsent": {
         "label": "Partager mon nom, mon téléphone et mon adresse avec le partenaire de livraison pour livrer cette commande",
-        "hint": "Facultatif. Un coursier agréé peut livrer votre commande. Sans cet accord, l'équipe Vergeo5 la livre ou vous appelle d'abord. Modifiable à tout moment dans Compte → Confidentialité.",
+        "hint": "Facultatif. Un coursier agréé peut livrer votre commande. Sans cet accord, l'équipe Convergeo la livre ou vous appelle d'abord. Modifiable à tout moment dans Compte → Confidentialité.",
         "saveFailed": "Impossible d'enregistrer ce choix. Vous pouvez quand même passer commande."
       },
       "typeProducts": "Produits",
@@ -405,7 +405,7 @@
       "pendingBody": "Nous attendons la confirmation de Lenco. Cette page se met à jour toute seule.",
       "error": "Un problème est survenu. Vérifiez votre connexion et réessayez.",
       "widgetUnavailable": "Le paiement par carte ne fonctionne pas pour le moment. Essayez le mobile money ou réessayez plus tard.",
-      "widgetLabel": "Commande Vergeo5",
+      "widgetLabel": "Commande Convergeo",
       "secureNote": "Page de carte sécurisée par Lenco, notre partenaire de paiement (conforme PCI)"
     },
     "tickets": {
@@ -418,7 +418,7 @@
       "applying": "Vérification…",
       "remove": "Retirer",
       "applied": "{code} appliqué : {amount} de remise",
-      "paidByPlatform": "Vergeo5 paie cette remise. La boutique reçoit son prix complet.",
+      "paidByPlatform": "Convergeo paie cette remise. La boutique reçoit son prix complet.",
       "paidByShop": "Cette remise est offerte par la boutique.",
       "prepaidOnly": "Les coupons fonctionnent avec le mobile money ou la carte, pas le paiement à la livraison.",
       "errors": {
@@ -446,7 +446,7 @@
       "recipientPhoneHelp": "Un numéro mobile zambien. Nous lui envoyons un seul message à propos du cadeau.",
       "message": "Message (facultatif)",
       "messageHelp": "200 caractères maximum. Pas de liens.",
-      "consent": "Cette personne a accepté de partager son téléphone (et son adresse, pour la livraison) avec Vergeo5 pour ce cadeau.",
+      "consent": "Cette personne a accepté de partager son téléphone (et son adresse, pour la livraison) avec Convergeo pour ce cadeau.",
       "pickupNote": "Retrait : nous lui envoyons le code PIN de retrait, pas à vous.",
       "deliveryNote": "Livraison : indiquez son repère à l'étape de livraison.",
       "privacyNote": "Ses données servent uniquement à ce cadeau et sont supprimées ensuite. Son reçu n'affiche aucun prix.",

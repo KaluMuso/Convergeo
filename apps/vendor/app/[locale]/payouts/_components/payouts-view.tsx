@@ -24,6 +24,19 @@ function currentMonthValue(): string {
   return `${now.getFullYear()}-${month}`;
 }
 
+function isoDayValue(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function defaultOrdersPayoutsRange(): { from: string; to: string } {
+  const to = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 29);
+  return { from: isoDayValue(from), to: isoDayValue(to) };
+}
+
 function statusVariant(status: string) {
   if (status === "paid") {
     return "free";
@@ -69,6 +82,8 @@ function LivePayoutsView({ locale }: { locale: string }) {
   const [month, setMonth] = useState(currentMonthValue);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [exportRange, setExportRange] = useState(defaultOrdersPayoutsRange);
+  const [exportingOrdersPayouts, setExportingOrdersPayouts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -108,6 +123,27 @@ function LivePayoutsView({ locale }: { locale: string }) {
       cancelled = true;
     };
   }, [load, session, sessionLoading, t, reloadKey]);
+
+  const handleOrdersPayoutsExport = async () => {
+    setExportingOrdersPayouts(true);
+    setError(null);
+    try {
+      const { blob, filename } = await payoutsClient.downloadOrdersPayoutsCsv(
+        exportRange.from,
+        exportRange.to,
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError(t("payouts.exportOrdersPayouts.errors.downloadFailed"));
+    } finally {
+      setExportingOrdersPayouts(false);
+    }
+  };
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -294,6 +330,52 @@ function LivePayoutsView({ locale }: { locale: string }) {
           {t("payouts.statement.downloadCsv")}
         </Button>
         <p className="text-xs text-text-3">{t("payouts.statement.pdfStub")}</p>
+      </section>
+
+      <section
+        className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4"
+        data-testid="payouts-orders-export"
+      >
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-text-3">
+          {t("payouts.exportOrdersPayouts.heading")}
+        </h2>
+        <p className="text-xs text-text-3">{t("payouts.exportOrdersPayouts.hint")}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm">
+            <span>{t("payouts.exportOrdersPayouts.fromLabel")}</span>
+            <input
+              className="min-h-11 rounded-md border border-border bg-surface px-3"
+              type="date"
+              value={exportRange.from}
+              max={exportRange.to}
+              onChange={(event) =>
+                setExportRange((current) => ({ ...current, from: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span>{t("payouts.exportOrdersPayouts.toLabel")}</span>
+            <input
+              className="min-h-11 rounded-md border border-border bg-surface px-3"
+              type="date"
+              value={exportRange.to}
+              min={exportRange.from}
+              max={isoDayValue(new Date())}
+              onChange={(event) =>
+                setExportRange((current) => ({ ...current, to: event.target.value }))
+              }
+            />
+          </label>
+        </div>
+        <Button
+          disabled={exportingOrdersPayouts}
+          loading={exportingOrdersPayouts}
+          loadingLabel={t("payouts.exportOrdersPayouts.downloading")}
+          onClick={() => void handleOrdersPayoutsExport()}
+          type="button"
+        >
+          {t("payouts.exportOrdersPayouts.downloadCsv")}
+        </Button>
       </section>
     </div>
   );

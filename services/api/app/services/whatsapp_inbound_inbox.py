@@ -98,14 +98,14 @@ def _alert_email(client: _Client) -> str | None:
 
 
 def _inbox_url(client: _Client) -> str:
-    default = "https://admin.vergeo5.com/en/support/whatsapp"
+    pinned = "https://admin.vergeo5.com/"
     configured = _config_string(client, CONFIG_INBOX_URL)
-    if configured and configured.startswith("https://admin."):
-        return configured
+    if configured == pinned:
+        return pinned
     override = os.environ.get("WHATSAPP_INBOUND_ADMIN_INBOX_URL", "").strip()
-    if override.startswith("https://admin."):
-        return override
-    return default
+    if override == pinned:
+        return pinned
+    return pinned
 
 
 def store_inbound_text(
@@ -182,48 +182,32 @@ def enqueue_inbound_alert_email(
 
 
 def list_conversations(client: _Client, *, limit: int = 50) -> list[dict[str, Any]]:
-    response = (
-        client.table(TABLE)
-        .select("peer_phone, body_text, direction, read_at, created_at")
-        .order("created_at", desc=True)
-        .limit(500)
-        .execute()
-    )
+    clamped = max(1, min(limit, 200))
+    response = client.rpc(
+        "list_whatsapp_inbound_conversations",
+        {"p_limit": clamped},
+    ).execute()
     rows = _extract_data(response)
     if not isinstance(rows, list):
         return []
 
-    by_peer: dict[str, dict[str, Any]] = {}
-    unread_totals: dict[str, int] = {}
+    conversations: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
             continue
         peer = str(row.get("peer_phone") or "")
         if not peer:
             continue
-        if str(row.get("direction")) == "inbound" and row.get("read_at") is None:
-            unread_totals[peer] = unread_totals.get(peer, 0) + 1
-        if peer in by_peer:
-            continue
-        preview = str(row.get("body_text") or "")[:120]
-        by_peer[peer] = {
-            "peer_phone": peer,
-            "masked_phone": mask_phone(peer),
-            "last_message_at": row.get("created_at"),
-            "last_preview": preview,
-            "unread_count": 0,
-        }
-
-    for peer, count in unread_totals.items():
-        if peer in by_peer:
-            by_peer[peer]["unread_count"] = count
-
-    conversations = sorted(
-        by_peer.values(),
-        key=lambda item: str(item.get("last_message_at") or ""),
-        reverse=True,
-    )
-    return conversations[:limit]
+        conversations.append(
+            {
+                "peer_phone": peer,
+                "masked_phone": mask_phone(peer),
+                "last_message_at": row.get("last_message_at"),
+                "last_preview": str(row.get("last_preview") or ""),
+                "unread_count": int(row.get("unread_count") or 0),
+            }
+        )
+    return conversations
 
 
 def list_messages(client: _Client, *, peer_phone: str, limit: int = 100) -> list[dict[str, Any]]:
@@ -350,6 +334,26 @@ def _send_whatsapp_text_sync(*, to_phone: str, body: str) -> str:
     )
 
 
+def _is_unique_violation(exc: BaseException) -> bool:
+    message = str(exc).lower()
+    return "duplicate" in message or "unique" in message or "23505" in message
+
+
+def _fetch_outbound_by_wa_id(client: _Client, wa_message_id: str) -> dict[str, Any] | None:
+    response = (
+        client.table(TABLE)
+        .select(
+            "id, wa_message_id, peer_phone, direction, body_text, send_status, "
+            "admin_actor_id, created_at"
+        )
+        .eq("wa_message_id", wa_message_id)
+        .maybe_single()
+        .execute()
+    )
+    row = _extract_data(response)
+    return dict(row) if isinstance(row, dict) else None
+
+
 async def send_admin_reply(
     client: _Client,
     *,
@@ -375,15 +379,64 @@ async def send_admin_reply(
         "direction": "outbound",
         "body_text": trimmed[:4096],
         "admin_actor_id": admin_actor_id,
+        "send_status": "pending",
     }
-    response = client.table(TABLE).insert(pending_row).execute()
-    stored = _extract_data(response)
-    persisted = (
-        dict(stored[0])
-        if isinstance(stored, list) and stored and isinstance(stored[0], dict)
-        else dict(pending_row)
-    )
 
-    wa_id = await asyncio.to_thread(_send_whatsapp_text_sync, to_phone=peer, body=trimmed)
+    existing = _fetch_outbound_by_wa_id(client, outbound_wa_message_id)
+    if existing:
+        status = str(existing.get("send_status") or "")
+        if status == "sent":
+            existing["cloud_api_message_id"] = existing.get("wa_message_id", outbound_wa_message_id)
+            existing["deduped"] = True
+            return existing
+        if status == "pending":
+            raise AppError(
+                code="whatsapp_reply_in_flight",
+                message="A reply with this idempotency key is already being sent",
+                http_status=409,
+            )
+        if status == "failed":
+            client.table(TABLE).delete().eq("wa_message_id", outbound_wa_message_id).execute()
+
+    row_id: str | None = None
+    try:
+        response = client.table(TABLE).insert(pending_row).execute()
+        stored = _extract_data(response)
+        if isinstance(stored, list) and stored and isinstance(stored[0], dict):
+            row_id = str(stored[0].get("id") or "")
+    except Exception as exc:
+        if not _is_unique_violation(exc):
+            raise
+        existing = _fetch_outbound_by_wa_id(client, outbound_wa_message_id)
+        if existing and str(existing.get("send_status") or "") == "sent":
+            existing["cloud_api_message_id"] = existing.get("wa_message_id", outbound_wa_message_id)
+            existing["deduped"] = True
+            return existing
+        raise AppError(
+            code="whatsapp_reply_in_flight",
+            message="A reply with this idempotency key is already being sent",
+            http_status=409,
+        ) from exc
+
+    try:
+        wa_id = await asyncio.to_thread(_send_whatsapp_text_sync, to_phone=peer, body=trimmed)
+    except AppError:
+        client.table(TABLE).delete().eq("wa_message_id", outbound_wa_message_id).execute()
+        raise
+
+    if row_id:
+        client.table(TABLE).update(
+            {"send_status": "sent", "wa_message_id": wa_id}
+        ).eq("id", row_id).execute()
+    else:
+        client.table(TABLE).update({"send_status": "sent", "wa_message_id": wa_id}).eq(
+            "wa_message_id", outbound_wa_message_id
+        ).execute()
+
+    persisted = _fetch_outbound_by_wa_id(client, wa_id) or {
+        **pending_row,
+        "wa_message_id": wa_id,
+        "send_status": "sent",
+    }
     persisted["cloud_api_message_id"] = wa_id
     return persisted
