@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from app.main import create_app
 from app.routers.admin_merch import (
-    DEFAULT_PREVIEW_TOKEN,
     DRAFT_PAYLOAD_KEY,
     is_slot_in_schedule,
     now_in_lusaka,
@@ -91,9 +90,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     row["updated_at"] = datetime.now(UTC).isoformat()
@@ -105,9 +102,7 @@ class FakeQuery:
             deleted: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     deleted.append(dict(row))
                 else:
@@ -350,6 +345,9 @@ def test_draft_not_live_until_published(
     assert len(audit_rows) >= 2
 
 
+PREVIEW_TOKEN = "test-preview-token-3f9a"
+
+
 def test_preview_token_gate(
     merch_client: TestClient,
     fake_client: FakeSupabaseClient,
@@ -360,6 +358,7 @@ def test_preview_token_gate(
     _mock_audit_insert(monkeypatch, fake_client)
     _seed_slots(fake_client)
 
+    monkeypatch.setenv("MERCH_PREVIEW_TOKEN", PREVIEW_TOKEN)
     merch_client.post(
         f"/admin/merch/slots/{HERO_ID}/draft",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
@@ -373,11 +372,47 @@ def test_preview_token_gate(
 
     valid = merch_client.get(
         "/merch/slots",
-        params={"merch_preview": DEFAULT_PREVIEW_TOKEN},
+        params={"merch_preview": PREVIEW_TOKEN},
     )
     hero_valid = next(slot for slot in valid.json() if slot["slot_key"] == "hero")
     assert hero_valid["variant_key"] == "carousel"
     assert hero_valid["is_preview"] is True
+
+
+@pytest.mark.parametrize("env_value", [None, "", "   "])
+def test_preview_fails_closed_when_token_unset(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    env_value: str | None,
+) -> None:
+    """Regression: the old default token "draft" exposed unpublished slots in prod."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    monkeypatch.setenv("MERCH_PREVIEW_TOKEN", "x")
+    merch_client.post(
+        f"/admin/merch/slots/{HERO_ID}/draft",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"variant_key": "carousel"},
+    )
+    if env_value is None:
+        monkeypatch.delenv("MERCH_PREVIEW_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("MERCH_PREVIEW_TOKEN", env_value)
+
+    for guess in ("draft", "", env_value or "none"):
+        response = merch_client.get("/merch/slots", params={"merch_preview": guess})
+        hero = next(slot for slot in response.json() if slot["slot_key"] == "hero")
+        assert hero["is_preview"] is False
+        assert hero["variant_key"] == "editorial-light"
+
+    link = merch_client.get(
+        "/admin/merch/preview-url",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+    assert link.status_code == 503
 
 
 def test_non_admin_returns_403(
