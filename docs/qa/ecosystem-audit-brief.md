@@ -20,6 +20,7 @@ Use both Cursor and Claude to conduct independent but coordinated audits.
 - **Coordination:** Ensure agents communicate through the existing Slack agent channels and GitHub issue board to avoid duplicated work and conflicting code changes.
 
 Assign dedicated agents to the following areas:
+
 1. Customer application.
 2. Vendor application.
 3. Admin application.
@@ -36,6 +37,7 @@ Assign dedicated agents to the following areas:
 Inspect every page, route and component across all three applications:
 
 ### Customer App
+
 - Every page, navigation item, menu and dropdown.
 - Every button, link, CTA and interactive component.
 - Forms, inputs, validation and submission processes.
@@ -48,6 +50,7 @@ Inspect every page, route and component across all three applications:
 - Every customer-facing transaction and workflow.
 
 ### Vendor App
+
 - Vendor registration, onboarding and verification.
 - Vendor dashboard and analytics.
 - Product and service management.
@@ -60,6 +63,7 @@ Inspect every page, route and component across all three applications:
 - Every vendor management workflow.
 
 ### Admin App
+
 - All administrative dashboards and modules.
 - Super Admin and other administrative roles.
 - Finance, Product, Vendor, Analytics and Services administration.
@@ -72,6 +76,7 @@ Inspect every page, route and component across all three applications:
 - Audit logs and administrative activity tracking.
 
 **For every component and interaction, establish:**
+
 - Does it render correctly?
 - Does it respond when clicked or interacted with?
 - Does it execute the correct action?
@@ -89,6 +94,7 @@ Do not mark something as functional simply because it is visible or clickable. V
 Trace the complete communication between the Customer App, Vendor App, Admin App and backend.
 
 Inspect:
+
 - All API endpoints and their implementations.
 - HTTP methods, request payloads and response structures.
 - Authentication tokens and session management.
@@ -103,6 +109,7 @@ Inspect:
 - Webhooks and event processing.
 
 Identify:
+
 - Frontend components calling nonexistent or incorrect endpoints.
 - API endpoints that exist but are not being used correctly.
 - Broken or incomplete integrations.
@@ -120,6 +127,7 @@ Trace important operations from the frontend through the API to the database and
 Inspect the entire database architecture and its connection to all three applications.
 
 Verify:
+
 - Tables, columns, relationships and foreign keys.
 - Row Level Security (RLS) policies.
 - Database functions, triggers and stored procedures.
@@ -143,6 +151,7 @@ Do not modify production data or weaken security policies during testing.
 Inspect every n8n workflow connected to Convergeo.
 
 Verify:
+
 - Whether workflows are active and executing successfully.
 - Whether triggers are firing correctly.
 - Whether webhooks are connected to the correct API endpoints.
@@ -170,6 +179,7 @@ Test complete business journeys across the entire Convergeo ecosystem.
 Examples:
 
 **Customer journey**
+
 1. Customer registers and logs in.
 2. Customer discovers a product or service.
 3. Customer completes an order or booking.
@@ -181,6 +191,7 @@ Examples:
 9. Relevant analytics and reports reflect the transaction.
 
 **Vendor journey**
+
 1. Vendor registers.
 2. Vendor completes onboarding.
 3. Vendor submits verification information.
@@ -191,6 +202,7 @@ Examples:
 8. Financial transactions and settlements are recorded correctly.
 
 **Admin journey**
+
 1. Admin logs in.
 2. Admin accesses permitted modules.
 3. Admin performs an authorized action.
@@ -207,6 +219,7 @@ I also want a clear picture of how existing GitHub issues are being addressed.
 Review the entire relevant GitHub issue backlog.
 
 For each issue, establish:
+
 - Is it open, closed, in progress or blocked?
 - Has anyone been assigned responsibility?
 - Has work actually started?
@@ -224,6 +237,7 @@ Create new GitHub issues for newly discovered defects, linking them to the relev
 Avoid creating duplicate issues. Where appropriate, update existing issues instead.
 
 Every issue should have:
+
 - Clear title.
 - Detailed description.
 - Application/module affected.
@@ -241,11 +255,13 @@ Use labels such as Critical, High, Medium, Low, Bug, UI/UX, Backend, API, Databa
 ## 8. Responsive Design, Performance and Accessibility
 
 Test all three applications across:
+
 - Desktop.
 - Tablet.
 - Mobile.
 
 Inspect:
+
 - Broken layouts and overlapping elements.
 - Horizontal scrolling.
 - Incorrect spacing and alignment.
@@ -265,15 +281,16 @@ Ensure the applications provide a consistent, reliable experience across support
 
 Every discovered issue must be categorised:
 
-| Severity | Definition |
-|---|---|
-| Critical | Security breach, data loss, major transaction failure or platform-wide outage. |
-| High | Core functionality broken or major business workflow blocked. |
-| Medium | Important feature partially dysfunctional or significant usability issue. |
-| Low | Minor visual, interaction or non-critical functionality defect. |
-| Improvement | Optimisation, performance enhancement or missing quality-of-life feature. |
+| Severity    | Definition                                                                     |
+| ----------- | ------------------------------------------------------------------------------ |
+| Critical    | Security breach, data loss, major transaction failure or platform-wide outage. |
+| High        | Core functionality broken or major business workflow blocked.                  |
+| Medium      | Important feature partially dysfunctional or significant usability issue.      |
+| Low         | Minor visual, interaction or non-critical functionality defect.                |
+| Improvement | Optimisation, performance enhancement or missing quality-of-life feature.      |
 
 Distinguish between:
+
 - Confirmed defects.
 - Suspected defects requiring further investigation.
 - Missing or incomplete functionality.
