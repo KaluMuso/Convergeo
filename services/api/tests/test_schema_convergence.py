@@ -345,10 +345,11 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     ai_assist_text_budget = ["20261206130000"]
     reviews_service_role_insert = ["20261206140000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
+    vendor_export_orders_payouts_scope = ["20261210110000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-86:] == (
+    assert actual_versions[-87:] == (
         repairs
         + post_repair
         + queued_features
@@ -407,6 +408,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + ai_assist_text_budget
         + reviews_service_role_insert
         + vendor_tpin_smart_invoice
+        + vendor_export_orders_payouts_scope
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 
