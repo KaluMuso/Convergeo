@@ -209,14 +209,14 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         ORDERS,
         "How was your order from {shop_name}?",
         "<p>Your order from <strong>{shop_name}</strong> was completed.</p>"
-        "<p>Open Vergeo5, go to My orders and leave a short review. "
-        "It helps other buyers and the seller.</p>",
+        "<p><a href=\"{review_url}\">Leave a short review</a> — it helps other buyers "
+        "and the seller.</p>",
     ),
     "abandoned_cart_recovery": (
         ORDERS,
         "You left items waiting at checkout",
         "<p>Your checkout did not finish, so we released the items.</p>"
-        "<p>Open Vergeo5 to pick up where you left off. "
+        "<p><a href=\"{checkout_url}\">Continue checkout on Vergeo5</a>. "
         "Stock can run out, so do not wait too long.</p>",
     ),
     "kyc_nudge": (

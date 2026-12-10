@@ -16,9 +16,11 @@ from app.routers.internal_n8n import (
     _table,
     require_internal_n8n_token,
 )
+from app.services.payments.reconcile import fetch_lenco_primary_account
 from app.services.payouts.batching import list_vendors_with_released_balance
 from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
 from app.services.payouts.gate import payouts_enabled
+from app.services.payouts.policy import load_payout_policy
 from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/internal/n8n/reports", tags=["internal-n8n-reports"])
@@ -45,9 +47,23 @@ def _last4(value: Any) -> str:
     return digits[-4:]
 
 
-def build_payout_prep(client: Any) -> dict[str, Any]:
+def _refunds_pending(client: Any) -> dict[str, int]:
+    rows = _rows(_table(client, "refunds").select("amount_ngwee, status").execute())
+    pending = [r for r in rows if str(r.get("status")) == "pending"]
+    total = sum(int(r.get("amount_ngwee", 0)) for r in pending)
+    return {"count": len(pending), "amount_ngwee": total}
+
+
+def build_payout_prep(
+    client: Any,
+    *,
+    lenco_balance_ngwee: int | None = None,
+    lenco_error: str | None = None,
+) -> dict[str, Any]:
     """Who could be paid today and what blocks them. Read-only; executes nothing."""
     now = datetime.now(UTC)
+    policy = load_payout_policy(client.client)
+    threshold = policy.threshold_ngwee
     # Ask for one extra so a full page can be told apart from "exactly 100".
     vendor_ids = list_vendors_with_released_balance(client, limit=_PAYOUT_PREP_LIMIT + 1)
     truncated = len(vendor_ids) > _PAYOUT_PREP_LIMIT
@@ -65,6 +81,7 @@ def build_payout_prep(client: Any) -> dict[str, Any]:
         }
     rows: list[dict[str, Any]] = []
     total_ready = 0
+    payable_total = 0
     for vendor_id in vendor_ids:
         vendor = vendors_by_id.get(vendor_id, {})
         snapshot = compute_eligibility(client, vendor_id)
@@ -89,6 +106,9 @@ def build_payout_prep(client: Any) -> dict[str, Any]:
         else:
             state = "ready"
             total_ready += snapshot.available_ngwee
+        payable = state == "ready" and snapshot.available_ngwee >= threshold
+        if payable:
+            payable_total += snapshot.available_ngwee
         rows.append(
             {
                 "vendor_name": str(vendor.get("display_name") or ""),
@@ -98,15 +118,26 @@ def build_payout_prep(client: Any) -> dict[str, Any]:
                 "payout_rail": str(vendor.get("payout_rail") or ""),
                 "hold_until": hold_until.isoformat() if hold_until else None,
                 "state": state,
+                "payable": payable,
             }
         )
+    shortfall_ngwee: int | None = None
+    if lenco_balance_ngwee is not None and payable_total > lenco_balance_ngwee:
+        shortfall_ngwee = payable_total - lenco_balance_ngwee
     return {
         "generated_at": now.isoformat(),
         "payouts_enabled": payouts_enabled(),
+        "payout_threshold_ngwee": threshold,
         "vendors": rows,
         "truncated": truncated,
         "ready_count": sum(1 for r in rows if r["state"] == "ready"),
         "ready_total_ngwee": total_ready,
+        "payable_count": sum(1 for r in rows if r["payable"]),
+        "payable_total_ngwee": payable_total,
+        "refunds_pending": _refunds_pending(client),
+        "lenco_balance_ngwee": lenco_balance_ngwee,
+        "lenco_error": lenco_error,
+        "shortfall_ngwee": shortfall_ngwee,
         "pending_payouts": _count(client, "payouts", status="pending"),
         "processing_payouts": _count(client, "payouts", status="processing"),
         "failed_payouts_24h": _count(
@@ -146,7 +177,18 @@ def build_ops_digest(client: Any) -> dict[str, Any]:
 async def payout_prep(
     supabase: Annotated[Any, Depends(get_supabase_client)],
 ) -> dict[str, Any]:
-    return build_payout_prep(supabase)
+    lenco_balance: int | None = None
+    lenco_error: str | None = None
+    try:
+        snapshot = await fetch_lenco_primary_account()
+        lenco_balance = snapshot.available_balance_ngwee
+    except Exception as exc:  # noqa: BLE001 — report must still return vendor rows
+        lenco_error = exc.__class__.__name__
+    return build_payout_prep(
+        supabase,
+        lenco_balance_ngwee=lenco_balance,
+        lenco_error=lenco_error,
+    )
 
 
 @router.get("/ops-digest", dependencies=[Depends(require_internal_n8n_token)])

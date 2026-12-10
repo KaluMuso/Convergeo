@@ -13,6 +13,8 @@ from uuid import UUID
 from app.services.analytics.flags import collect_v2_enabled
 from app.services.analytics.writer import get_writer
 from app.services.notifications.dedupe import build_dedupe_key
+from app.services.notifications.dispatcher import has_any_channel_enabled
+from app.services.notifications.marketing_urls import customer_marketing_urls
 from app.services.stock.claim import run_sql_script, sql_uuid
 
 logger = logging.getLogger(__name__)
@@ -36,10 +38,11 @@ FUNNEL_STAGES: tuple[FunnelStage, ...] = (
 )
 
 _ABANDONED_CHECKOUT_FLAG = "abandoned_cart"
-_ABANDONED_OUTBOX_EVENT = "abandoned_checkout"
+_ABANDONED_OUTBOX_EVENT = "abandoned_cart"
 _ABANDONED_OUTBOX_TEMPLATE = "abandoned_cart_recovery"
 _ABANDONED_DELAY_KEY = "abandoned_checkout_delay_hours"
-DEFAULT_ABANDONED_DELAY_HOURS = 24
+DEFAULT_ABANDONED_DELAY_HOURS = 3
+_REMINDER_WINDOW_HOURS = 1
 _OUTBOX_CHANNEL = "whatsapp"
 
 _UUID_RE = re.compile(
@@ -88,7 +91,7 @@ def _load_customer_contact(customer_id: str) -> dict[str, str]:
     customer_sql = sql_uuid(customer_id, "customer_id")
     result = run_sql_script(
         f"""
-SELECT coalesce(phone, ''), coalesce(locale, 'en')
+SELECT coalesce(phone, ''), coalesce(locale, 'en'), coalesce(notif_prefs::text, '{{}}')
 FROM public.profiles
 WHERE id = {customer_sql};
 """
@@ -96,9 +99,17 @@ WHERE id = {customer_sql};
     if not result.ok or not result.rows:
         return {}
     parts = result.rows[0].split("|")
-    if len(parts) != 2:
+    if len(parts) < 2:
         return {}
-    return {"phone": parts[0], "locale": parts[1]}
+    prefs: dict[str, Any] = {}
+    if len(parts) >= 3 and parts[2]:
+        try:
+            loaded = json.loads(parts[2])
+            if isinstance(loaded, dict):
+                prefs = loaded
+        except ValueError:
+            prefs = {}
+    return {"phone": parts[0], "locale": parts[1], "notif_prefs": prefs}
 
 
 def _enqueue_abandoned_checkout_sql(
@@ -313,18 +324,24 @@ def _maybe_enqueue_abandoned_checkout(
         return False
 
     contact = _load_customer_contact(customer_id)
+    notif_prefs = contact.get("notif_prefs")
+    prefs = notif_prefs if isinstance(notif_prefs, dict) else {}
+    if not has_any_channel_enabled(prefs):
+        return False
+
     # Phone is optional: email reaches customers while WhatsApp/SMS are off.
     raw_phone = contact.get("phone")
     phone = raw_phone.strip() if isinstance(raw_phone, str) else ""
+    locale = str(contact.get("locale", "en"))
 
     payload: dict[str, Any] = {
         "checkout_group_id": checkout_group_id,
+        "cart_id": checkout_group_id,
         "recipient_id": customer_id,
         "phone_e164": phone,
-        "locale": str(contact.get("locale", "en")),
-        "total_ngwee": snapshot.get("total_ngwee"),
-        "lines": snapshot.get("lines", []),
+        "locale": locale,
         "abandoned_at": datetime.now(UTC).isoformat(),
+        **customer_marketing_urls(locale=locale),
     }
     return _enqueue_abandoned_checkout_sql(
         checkout_group_id=checkout_group_id,
@@ -333,7 +350,7 @@ def _maybe_enqueue_abandoned_checkout(
 
 
 def _abandoned_delay_hours() -> int:
-    """Hours to wait after abandonment before emailing (platform_config, default 24)."""
+    """Hours to wait after abandonment before emailing (platform_config, default 3)."""
     result = run_sql_script(
         f"""
 SELECT (value #>> '{{}}')
@@ -347,16 +364,12 @@ LIMIT 1;
     return DEFAULT_ABANDONED_DELAY_HOURS
 
 
-def enqueue_due_abandoned_notifications() -> int:
-    """Enqueue recovery emails for checkouts abandoned ``delay`` to ``delay + 24`` hours ago.
-
-    Analytics recording (``sweep_abandoned``) stays immediate; only the customer
-    notification waits. The window's upper bound stops a newly enabled flag from
-    mailing old history. Outbox dedupe makes repeated passes harmless.
-    """
+def list_abandoned_recovery_candidates() -> list[dict[str, Any]]:
+    """Due abandoned checkouts for n8n preview/tick (no outbox writes)."""
     if not _is_feature_flag_enabled(_ABANDONED_CHECKOUT_FLAG):
-        return 0
+        return []
     delay = _abandoned_delay_hours()
+    window = _REMINDER_WINDOW_HOURS
     result = run_sql_script(
         f"""
 SELECT fe.checkout_group_id::text, fe.snapshot::text
@@ -365,7 +378,69 @@ WHERE fe.stage = 'abandoned'
   AND fe.checkout_group_id IS NOT NULL
   AND fe.customer_id IS NOT NULL
   AND fe.created_at <= timezone('utc', now()) - make_interval(hours => {int(delay)})
-  AND fe.created_at > timezone('utc', now()) - make_interval(hours => {int(delay) + 24})
+  AND fe.created_at > timezone('utc', now()) - make_interval(hours => {int(delay) + int(window)})
+  AND NOT EXISTS (
+    SELECT 1 FROM public.orders o WHERE o.checkout_group_id = fe.checkout_group_id
+  )
+ORDER BY fe.created_at
+LIMIT 200;
+"""
+    )
+    if not result.ok:
+        raise RuntimeError(f"fetch due abandoned notifications failed: {result.error}")
+    items: list[dict[str, Any]] = []
+    for row in result.rows:
+        group_id, _, snapshot_text = row.partition("|")
+        try:
+            snapshot = json.loads(snapshot_text)
+        except ValueError:
+            continue
+        if not isinstance(snapshot, dict):
+            continue
+        customer_id = snapshot.get("customer_id")
+        if not isinstance(customer_id, str) or not customer_id:
+            continue
+        contact = _load_customer_contact(customer_id)
+        notif_prefs = contact.get("notif_prefs")
+        prefs = notif_prefs if isinstance(notif_prefs, dict) else {}
+        if not has_any_channel_enabled(prefs):
+            continue
+        locale = str(contact.get("locale", "en"))
+        phone = contact.get("phone")
+        phone = phone.strip() if isinstance(phone, str) else ""
+        items.append(
+            {
+                "cart_id": group_id,
+                "checkout_group_id": group_id,
+                "recipient_id": customer_id,
+                "phone_e164": phone,
+                "locale": locale,
+                "abandoned_at": datetime.now(UTC).isoformat(),
+                **customer_marketing_urls(locale=locale),
+            }
+        )
+    return items
+
+
+def enqueue_due_abandoned_notifications() -> int:
+    """Enqueue one recovery email per checkout, ``delay`` to ``delay + 1`` hours after abandon.
+
+    Analytics recording (``sweep_abandoned``) stays immediate; only the customer
+    notification waits. The narrow window plus outbox dedupe guarantees a single mail.
+    """
+    if not _is_feature_flag_enabled(_ABANDONED_CHECKOUT_FLAG):
+        return 0
+    delay = _abandoned_delay_hours()
+    window = _REMINDER_WINDOW_HOURS
+    result = run_sql_script(
+        f"""
+SELECT fe.checkout_group_id::text, fe.snapshot::text
+FROM public.funnel_events fe
+WHERE fe.stage = 'abandoned'
+  AND fe.checkout_group_id IS NOT NULL
+  AND fe.customer_id IS NOT NULL
+  AND fe.created_at <= timezone('utc', now()) - make_interval(hours => {int(delay)})
+  AND fe.created_at > timezone('utc', now()) - make_interval(hours => {int(delay) + int(window)})
   AND NOT EXISTS (
     SELECT 1 FROM public.orders o WHERE o.checkout_group_id = fe.checkout_group_id
   )
@@ -409,7 +484,7 @@ def sweep_abandoned(now: datetime | None = None) -> AbandonSweepResult:
             continue
         abandoned += 1
 
-    # Notifications wait for the configured delay (default 24h); see the function above.
+    # Notifications wait for the configured delay (default 3h); see the function above.
     notifications_enqueued = enqueue_due_abandoned_notifications()
 
     return AbandonSweepResult(

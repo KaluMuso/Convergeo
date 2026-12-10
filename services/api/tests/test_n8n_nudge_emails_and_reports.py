@@ -46,6 +46,16 @@ def test_abandoned_cart_email_never_shows_a_made_up_amount() -> None:
     assert "K0.00" not in body and "0.00" not in body
 
 
+def test_marketing_email_includes_unsubscribe_link() -> None:
+    payload = {
+        "checkout_url": "https://vergeo5.com/en/checkout",
+        "unsubscribe_url": "https://vergeo5.com/en/account/preferences",
+    }
+    _, body, _, _ = render_email_html("abandoned_cart_recovery", payload=payload)
+    assert "account/preferences" in body
+    assert "Manage notification preferences" in body
+
+
 class _Table:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self._rows = rows
@@ -184,7 +194,7 @@ def _due_row() -> str:
     return group + '|{"customer_id":"22222222-2222-2222-2222-222222222222","lines":[]}'
 
 
-def test_abandoned_email_default_delay_is_24h_with_24h_window(
+def test_abandoned_email_default_delay_is_3h_with_1h_window(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.services.analytics import funnel
@@ -200,8 +210,8 @@ def test_abandoned_email_default_delay_is_24h_with_24h_window(
     monkeypatch.setattr(funnel, "_maybe_enqueue_abandoned_checkout", fake_enqueue)
     assert funnel.enqueue_due_abandoned_notifications() == 1
     query = next(s for s in sql.scripts if "FROM public.funnel_events fe" in s)
-    assert "make_interval(hours => 24)" in query
-    assert "make_interval(hours => 48)" in query
+    assert "make_interval(hours => 3)" in query
+    assert "make_interval(hours => 4)" in query
     assert sent == ["11111111-1111-1111-1111-111111111111"]
 
 
@@ -213,6 +223,19 @@ def test_abandoned_email_delay_is_configurable_and_clamped(
     for configured, expected in (("6", 6), ("0", 0), ("9999", 168)):
         monkeypatch.setattr(funnel, "run_sql_script", _Sql(delay=configured, due_rows=[]))
         assert funnel._abandoned_delay_hours() == expected
+
+
+def test_abandoned_email_skips_opted_out_customer(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.analytics import funnel
+
+    sql = _Sql(delay=None, due_rows=[_due_row()])
+
+    def contact(*_a: Any, **_k: Any) -> dict[str, Any]:
+        return {"phone": "", "locale": "en", "notif_prefs": {"email": False, "sms": False, "whatsapp": False}}
+
+    monkeypatch.setattr(funnel, "run_sql_script", sql)
+    monkeypatch.setattr(funnel, "_load_customer_contact", contact)
+    assert funnel.enqueue_due_abandoned_notifications() == 0
 
 
 def test_abandoned_email_off_when_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -251,3 +274,62 @@ def test_payout_prep_flags_truncation(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen["limit"] == 101
     assert out["truncated"] is True
     assert len(out["vendors"]) == 100
+
+
+def test_payout_prep_marks_shortfall_when_lenco_low(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reports, "list_vendors_with_released_balance", lambda *_a, **_k: ["v1"])
+    monkeypatch.setattr(reports, "payouts_enabled", lambda: False)
+    monkeypatch.setattr(reports, "load_payout_policy", lambda _c: SimpleNamespace(threshold_ngwee=15_000))
+    monkeypatch.setattr(
+        reports,
+        "compute_eligibility",
+        lambda _c, _v: SimpleNamespace(available_ngwee=20_000, reserved_ngwee=0),
+    )
+    monkeypatch.setattr(reports, "check_velocity_deferred", lambda *_a, **_k: False)
+    client = _Client(
+        {
+            "vendors": [{"id": "v1", "display_name": "Big", "payout_msisdn": "+260761005555"}],
+            "refunds": [],
+        }
+    )
+    out = reports.build_payout_prep(client, lenco_balance_ngwee=5_000)
+    assert out["payable_count"] == 1
+    assert out["shortfall_ngwee"] == 15_000
+
+
+def test_payout_prep_survives_lenco_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reports, "list_vendors_with_released_balance", lambda *_a, **_k: [])
+    monkeypatch.setattr(reports, "payouts_enabled", lambda: False)
+    out = reports.build_payout_prep(_Client({"vendors": [], "refunds": []}), lenco_error="RuntimeError")
+    assert out["lenco_balance_ngwee"] is None
+    assert out["lenco_error"] == "RuntimeError"
+
+
+def test_payout_prep_endpoint_never_triggers_payout_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.main import app
+    from fastapi.testclient import TestClient
+
+    calls: list[str] = []
+
+    def boom(*_a: Any, **_k: Any) -> None:
+        calls.append("execute")
+        raise AssertionError("payout execution must not run from payout-prep report")
+
+    monkeypatch.setattr(reports, "build_payout_prep", lambda *_a, **_k: {"vendors": [], "payable_count": 0})
+    monkeypatch.setattr(
+        "app.services.payouts.execution.execute_vendor_payout",
+        boom,
+    )
+    async def _fake_lenco() -> SimpleNamespace:
+        return SimpleNamespace(available_balance_ngwee=0)
+
+    monkeypatch.setattr("app.routers.internal_n8n_reports.fetch_lenco_primary_account", _fake_lenco)
+    client = TestClient(app)
+    response = client.get(
+        "/internal/n8n/reports/payout-prep",
+        headers={"X-Internal-Token": "dev-internal-n8n"},
+    )
+    assert response.status_code == 200
+    assert calls == []

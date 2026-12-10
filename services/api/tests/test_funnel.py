@@ -56,10 +56,10 @@ def db_url_env(db: PgConn) -> Generator[None, None, None]:
 
 @pytest.fixture(autouse=True)
 def clean_funnel_events(db: PgConn) -> Generator[None, None, None]:
-    db.run("DELETE FROM public.notification_outbox WHERE dedupe_key LIKE 'abandoned_checkout:%';")
+    db.run("DELETE FROM public.notification_outbox WHERE dedupe_key LIKE 'abandoned_cart:%';")
     db.run("DELETE FROM public.funnel_events;")
     yield
-    db.run("DELETE FROM public.notification_outbox WHERE dedupe_key LIKE 'abandoned_checkout:%';")
+    db.run("DELETE FROM public.notification_outbox WHERE dedupe_key LIKE 'abandoned_cart:%';")
     db.run("DELETE FROM public.funnel_events;")
 
 
@@ -120,7 +120,7 @@ def _outbox_count(db: PgConn, checkout_group_id: str) -> int:
         f"""
         SELECT count(*)::text
         FROM public.notification_outbox
-        WHERE dedupe_key LIKE 'abandoned_checkout:{checkout_group_id}:%';
+        WHERE dedupe_key LIKE 'abandoned_cart:{checkout_group_id}:%';
         """
     )
     assert result.ok and result.rows
@@ -408,7 +408,7 @@ class TestFlagGating:
             f"""
             SELECT payload::text
             FROM public.notification_outbox
-            WHERE dedupe_key LIKE 'abandoned_checkout:{group_id}:%'
+            WHERE dedupe_key LIKE 'abandoned_cart:{group_id}:%'
             LIMIT 1;
             """
         )

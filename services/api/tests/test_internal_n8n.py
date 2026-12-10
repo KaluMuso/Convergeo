@@ -747,17 +747,28 @@ class TestAbandonedCartFlagGating:
         assert response.json() == {"items": [], "count": 0}
 
     def test_returns_carts_when_flag_on(
-        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+        self,
+        n8n_client: TestClient,
+        fake_client: FakeSupabaseClient,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        from app.services.analytics import funnel
+
         _seed_common(fake_client)
         fake_client.tables["feature_flags"].rows[0]["enabled"] = True
-        fake_client.tables["carts"].rows.append(
-            {
-                "id": CART_ID,
-                "user_id": USER_ID,
-                "status": "abandoned",
-                "updated_at": _stale_iso(30),
-            }
+        monkeypatch.setattr(
+            funnel,
+            "list_abandoned_recovery_candidates",
+            lambda: [
+                {
+                    "cart_id": CART_ID,
+                    "recipient_id": USER_ID,
+                    "locale": "en",
+                    "phone_e164": "",
+                    "checkout_url": "https://vergeo5.com/en/checkout",
+                    "unsubscribe_url": "https://vergeo5.com/en/account/preferences",
+                }
+            ],
         )
         response = n8n_client.get(
             "/internal/n8n/abandoned-carts",
