@@ -36,6 +36,9 @@ type PhoneFormProps = {
   labels: PhoneFormLabels;
   otpPath: string;
   mode?: "login" | "signup";
+  /** When set with `onEmailFallback`, renders a real control in the help line. */
+  emailFallbackLabel?: string;
+  onEmailFallback?: () => void;
   /**
    * Destination the visitor was bounced here from (middleware's
    * `/{locale}/login?next=…`). Carried into the OTP URL so phone login lands
@@ -45,7 +48,15 @@ type PhoneFormProps = {
   nextParam?: string | null;
 };
 
-export function PhoneForm({ locale, labels, otpPath, mode = "login", nextParam }: PhoneFormProps) {
+export function PhoneForm({
+  locale,
+  labels,
+  otpPath,
+  mode = "login",
+  nextParam,
+  emailFallbackLabel,
+  onEmailFallback,
+}: PhoneFormProps) {
   const router = useRouter();
   const [countryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [nationalNumber, setNationalNumber] = useState("");
@@ -119,7 +130,22 @@ export function PhoneForm({ locale, labels, otpPath, mode = "login", nextParam }
     <form className="flex w-full flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
       <FormField
         label={labels.phoneLabel}
-        helpText={labels.phoneHelp}
+        helpText={
+          onEmailFallback && emailFallbackLabel ? (
+            <>
+              {labels.phoneHelp}{" "}
+              <button
+                type="button"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+                onClick={onEmailFallback}
+              >
+                {emailFallbackLabel}
+              </button>
+            </>
+          ) : (
+            labels.phoneHelp
+          )
+        }
         errorMessage={errorMessage ?? undefined}
         required
         requiredMarker="*"

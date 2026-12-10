@@ -12,7 +12,7 @@ from app.services.invoicing.allocation import allocate_and_persist_invoice
 # Series prefixes. The stored series is "<prefix>-<year>" (Lusaka year at issue), so the
 # gap-free counter restarts each year and a number reads RCT-2026-000001 / INV-2026-000001.
 RECEIPT_SERIES = "RCT"
-# King 6 Dec: no "Tax invoice" wording until VAT registration. Series INV, titled "Invoice".
+# No "Tax invoice" wording until we fiscalise. Series INV renders as a receipt (King, 9 Dec).
 TAX_INVOICE_SERIES = "INV"
 CREDIT_NOTE_SERIES = "CRN"  # reserved: refunds/cancellations, never delete an invoice
 VAT_ENABLED_AT_LAUNCH = False

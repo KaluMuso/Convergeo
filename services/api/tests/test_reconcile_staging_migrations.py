@@ -209,6 +209,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261206140000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261207170000",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000",
 }
 
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { glassClass } from "@vergeo/ui/src/glass";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -246,7 +247,9 @@ export function ClipsFeed({
 
   return (
     <div className="relative">
-      <div className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-bg/90 px-4 py-2 backdrop-blur">
+      <div
+        className={`sticky top-0 z-30 flex items-center justify-between gap-2 px-4 py-2 ${glassClass("bar")}`}
+      >
         <h1 className="text-h3 font-semibold text-text">{t("feed.title")}</h1>
         <DataSaverToggle on={dataSaverOn} onChange={onSaverChange} />
       </div>

@@ -13,6 +13,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services.payments.state import SYSTEM_ACTOR_ID
+
 logger = logging.getLogger(__name__)
 
 DESTINATION_CHANGED_ACTION = "payout.destination_changed_after_hold"
@@ -57,3 +59,52 @@ def alert_destination_changed_after_hold(
         ).execute()
     except Exception:
         logger.exception("destination-changed audit_log write failed for payout %s", payout_id)
+
+
+FEE_SHORTFALL_ACTION = "payout.balance_not_above_fee"
+FEE_SHORTFALL_ALERT = "payout_balance_not_above_fee"
+
+
+def alert_balance_not_above_fee(
+    client: Any,
+    *,
+    vendor_id: str,
+    balance_ngwee: int,
+    fee_ngwee: int,
+) -> None:
+    """Offboarding vendor whose released balance does not exceed the transfer fee.
+
+    Nothing is sent: the balance stays owed to the vendor and admin is flagged via an
+    ERROR ``alert`` log plus one audit_log row per (vendor, balance) so repeated
+    attempts do not spam. Failures are logged, never raised.
+    """
+    detail = {"vendor_id": vendor_id, "balance_ngwee": balance_ngwee, "fee_ngwee": fee_ngwee}
+    logger.error(
+        "offboarding payout skipped: balance does not exceed transfer fee; "
+        "balance stays owed, admin follow-up needed",
+        extra={"alert": FEE_SHORTFALL_ALERT, **detail},
+    )
+    try:
+        existing = (
+            client.table("audit_log")
+            .select("id")
+            .eq("entity_type", "vendor")
+            .eq("entity_id", vendor_id)
+            .eq("action", FEE_SHORTFALL_ACTION)
+            .eq("after->>balance_ngwee", str(balance_ngwee))
+            .execute()
+        )
+        if getattr(existing, "data", None):
+            return
+        client.table("audit_log").insert(
+            {
+                "actor": SYSTEM_ACTOR_ID,
+                "action": FEE_SHORTFALL_ACTION,
+                "entity_type": "vendor",
+                "entity_id": vendor_id,
+                "before": None,
+                "after": {**detail, "needs_review": True},
+            }
+        ).execute()
+    except Exception:
+        logger.exception("fee-shortfall audit_log write failed for vendor %s", vendor_id)

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -36,7 +37,9 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
             ? t("statusRed")
             : display === "green"
               ? t("statusGreen")
-              : t("statusUnknown")}
+              : display === "caveats"
+                ? t("statusCaveats")
+                : t("statusUnknown")}
         </p>
         {reconciliation.report_date ? (
           <p className="text-sm text-muted">
@@ -47,12 +50,21 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
         ) : (
           <p className="text-sm text-muted">{t("noReport")}</p>
         )}
+        {reconciliation.provider_ledger_balance_ngwee != null ? (
+          <p className="text-sm text-muted">
+            {t("providerBalance", {
+              amount: formatK(reconciliation.provider_ledger_balance_ngwee),
+            })}
+          </p>
+        ) : null}
         {display === "unknown" ? (
           <p className="text-xs text-muted">{t("noReportDependency")}</p>
         ) : null}
         {reconciliation.evidence_state ? (
           <p className="text-xs text-muted">
-            {t("evidenceState", { state: t(`states.${reconciliation.evidence_state}`) })}
+            {t("evidenceState", {
+              state: t(`states.${reconciliation.evidence_state}`),
+            })}
           </p>
         ) : null}
         {reconciliation.provenance ? (
@@ -85,9 +97,9 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
               <p className="mt-2 text-danger">{t("mismatchAlert")}</p>
             ) : display === "green" ? (
               <p className="mt-2 text-success">{t("cleanDay")}</p>
-            ) : (
+            ) : display === "unknown" ? (
               <p className="mt-2 text-warning">{t("noReportDependency")}</p>
-            )}
+            ) : null}
             {reconciliation.provider_account_id ? (
               <p className="mt-2 text-xs">
                 {t("accountCurrency", {
@@ -95,6 +107,32 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
                   currency: reconciliation.currency ?? "",
                 })}
               </p>
+            ) : null}
+            {reconciliation.unmatched_payments && reconciliation.unmatched_payments.length > 0 ? (
+              <div className="mt-2">
+                <p className="text-xs font-medium">{t("unmatchedTitle")}</p>
+                <ul className="mt-1 space-y-1 text-xs" data-testid="reconciliation-unmatched">
+                  {reconciliation.unmatched_payments.map((row, index) => (
+                    <li key={`${row.side}-${row.reference}-${index}`}>
+                      {t("unmatchedRow", {
+                        side: row.side === "lenco" ? t("sideLenco") : t("sideLedger"),
+                        amount: row.amount_ngwee == null ? "?" : formatK(row.amount_ngwee),
+                        date: row.date ? new Date(row.date).toLocaleDateString(locale) : "?",
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {reconciliation.caveat_notes && reconciliation.caveat_notes.length > 0 ? (
+              <div className="mt-2">
+                <p className="text-xs font-medium">{t("caveatNotesTitle")}</p>
+                <ul className="mt-1 list-disc pl-4 text-xs text-muted">
+                  {reconciliation.caveat_notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
             {reconciliation.discrepancies ? (
               <pre className="mt-2 whitespace-pre-wrap break-words text-xs">

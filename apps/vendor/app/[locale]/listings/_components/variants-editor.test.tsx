@@ -82,6 +82,39 @@ describe("VariantsEditor", () => {
     expect(screen.getByText(/listings\.variants\.errors\.stockRequired/)).toBeInTheDocument();
   });
 
+  it("does not reload options when the API client identity changes", async () => {
+    const api = client();
+    const view = render(
+      <VariantsEditor
+        listingId="listing-1"
+        client={api}
+        imagePublicIds={["img/1"]}
+        stockTracked
+        listingPriceNgwee={20_000}
+      />,
+    );
+    await screen.findByTestId("variants-matrix");
+    fireEvent.click(screen.getByTestId("variants-add-group"));
+    fireEvent.change(screen.getByTestId("variants-group-name-1"), { target: { value: "Size" } });
+    fireEvent.change(screen.getByTestId("variants-value-1-0"), { target: { value: "M" } });
+    expect(api.getVariants).toHaveBeenCalledTimes(1);
+    const nextClient = {
+      getVariants: vi.fn().mockResolvedValue(existing),
+      replaceVariants: api.replaceVariants,
+    };
+    view.rerender(
+      <VariantsEditor
+        listingId="listing-1"
+        client={nextClient}
+        imagePublicIds={["img/1"]}
+        stockTracked
+        listingPriceNgwee={20_000}
+      />,
+    );
+    await waitFor(() => expect(nextClient.getVariants).not.toHaveBeenCalled());
+    expect(screen.getByTestId("variants-group-name-1")).toHaveValue("Size");
+  });
+
   it("adds a Size option, keeps the draft across re-renders and saves the new matrix", async () => {
     const api = renderEditor();
     await screen.findByTestId("variants-matrix");
@@ -106,6 +139,28 @@ describe("VariantsEditor", () => {
       price_ngwee: null,
     });
     expect(payload.variants[1]).toMatchObject({ options: ["Blue", "M"], price_ngwee: null });
+  });
+
+  it("surfaces variants.invalid reasons with a specific message", async () => {
+    const api = {
+      getVariants: vi.fn().mockResolvedValue(existing),
+      replaceVariants: vi.fn().mockRejectedValue(
+        new ApiError("variants.invalid", "Variant options are invalid", {
+          status: 422,
+          details: { field: "variants", reason: "duplicateCombination" },
+        }),
+      ),
+    };
+    renderEditor(api);
+    await screen.findByTestId("variants-matrix");
+    fireEvent.change(screen.getByTestId("variants-stock-0"), { target: { value: "2" } });
+    fireEvent.change(screen.getByTestId("variants-stock-1"), { target: { value: "3" } });
+    fireEvent.click(screen.getByTestId("variants-save"));
+    await waitFor(() =>
+      expect(screen.getByTestId("variants-status")).toHaveTextContent(
+        "listings.variants.errors.duplicateCombination",
+      ),
+    );
   });
 
   it("surfaces API validation field errors without wiping the draft", async () => {
