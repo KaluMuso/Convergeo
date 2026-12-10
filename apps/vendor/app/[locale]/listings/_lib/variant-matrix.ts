@@ -69,7 +69,19 @@ export type VariantErrorKey =
   | "duplicateSku"
   | "invalidStock"
   | "stockRequired"
-  | "invalidPrice";
+  | "invalidPrice"
+  | "optionPerGroup"
+  | "unknownValue"
+  | "duplicateCombination"
+  | "invalidCompareAt"
+  | "imageNotOnListing"
+  | "invalidStatus"
+  | "invalidDisplay"
+  | "groupsRequired"
+  | "classEUnsupported"
+  | "wholesaleUnsupported"
+  | "measuredUnsupported"
+  | "saveFailed";
 
 export type VariantErrors = Record<string, VariantErrorKey>;
 
@@ -139,8 +151,10 @@ export function validateDraft(
         errors[`groups.${gi}.values.${vi}`] = "valueLabelRequired";
       } else if (labels.has(label.toLowerCase())) {
         errors[`groups.${gi}.values.${vi}`] = "duplicateValue";
-      } else if (group.display === "swatch" && value.swatchHex && !HEX_RE.test(value.swatchHex)) {
-        errors[`groups.${gi}.values.${vi}`] = "invalidSwatch";
+      } else if (group.display === "swatch") {
+        if (!value.swatchHex || !HEX_RE.test(value.swatchHex)) {
+          errors[`groups.${gi}.values.${vi}`] = "invalidSwatch";
+        }
       }
       labels.add(label.toLowerCase());
     });
