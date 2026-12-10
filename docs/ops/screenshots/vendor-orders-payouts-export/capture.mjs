@@ -39,27 +39,39 @@ async function captureDir(browser, backend, outDir, theme) {
 
 const STASH_LABEL = "vendor-orders-payouts-export-before";
 
+function stashList() {
+  return execSync("git stash list", { cwd: REPO, encoding: "utf8" });
+}
+
 const backend = await startMockBackend({ port: 54332 });
 backend.setRoles(["vendor"]);
 
 const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] });
 
+let restoreStashRef = null;
 try {
-  let stashed = false;
+  const beforeList = stashList();
   try {
     execSync(`git stash push -m "${STASH_LABEL}" -q -- ${PAYOUTS_VIEW}`, { cwd: REPO });
-    stashed = true;
+    const afterList = stashList();
+    if (afterList !== beforeList) {
+      restoreStashRef = "stash@{0}";
+    }
   } catch {
-    stashed = false;
+    restoreStashRef = null;
   }
   await captureDir(browser, backend, join(HERE, "before"), "light");
   await captureDir(browser, backend, join(HERE, "before"), "dark");
-  if (stashed) {
-    const stashRef = `stash^{/${STASH_LABEL}}`;
-    execSync(`git stash apply -q ${stashRef}`, { cwd: REPO });
-    execSync(`git stash drop -q ${stashRef}`, { cwd: REPO });
+} finally {
+  if (restoreStashRef) {
+    execSync(`git stash apply -q ${restoreStashRef}`, { cwd: REPO });
+    execSync(`git stash drop -q ${restoreStashRef}`, { cwd: REPO });
+    restoreStashRef = null;
     await new Promise((resolve) => setTimeout(resolve, 5_000));
   }
+}
+
+try {
   await captureDir(browser, backend, join(HERE, "after"), "light");
   await captureDir(browser, backend, join(HERE, "after"), "dark");
 } finally {

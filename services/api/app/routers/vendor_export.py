@@ -10,7 +10,7 @@ from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_orders import _load_vendor_for_owner
-from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
+from app.services.db_chunk import POSTGREST_PAGE_SIZE
 from app.services.vendor_exports.orders_payouts_csv import (
     MAX_EXPORT_ROWS,
     build_orders_payouts_csv,
@@ -108,6 +108,7 @@ def _paginate_vendor_rows(
             .gte("created_at", start.isoformat())
             .lt("created_at", end.isoformat())
             .order("created_at")
+            .order("id")
             .range(offset, offset + POSTGREST_PAGE_SIZE - 1)
             .execute()
         )
@@ -137,6 +138,41 @@ def _fetch_orders_in_range(
     )
 
 
+def _fetch_order_items_for_chunk(
+    service_client: _ServiceRoleClient,
+    chunk: list[str],
+) -> list[dict[str, Any]]:
+    collected: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        response = (
+            service_client.client.table("order_items")
+            .select("order_id, qty, unit_price_ngwee")
+            .in_("order_id", chunk)
+            .order("order_id")
+            .order("id")
+            .range(offset, offset + POSTGREST_PAGE_SIZE - 1)
+            .execute()
+        )
+        batch = _rows(response)
+        collected.extend(batch)
+        if len(batch) < POSTGREST_PAGE_SIZE:
+            break
+        offset += POSTGREST_PAGE_SIZE
+        if offset > MAX_EXPORT_ROWS:
+            raise AppError(
+                code="export.too_many_rows",
+                message=f"Export exceeds the maximum of {MAX_EXPORT_ROWS} order item rows",
+                http_status=400,
+                details={
+                    "message_key": "vendor.payouts.exportOrdersPayouts.errors.tooManyRows",
+                    "max_rows": MAX_EXPORT_ROWS,
+                    "table": "order_items",
+                },
+            )
+    return collected
+
+
 def _fetch_order_items(
     service_client: _ServiceRoleClient,
     order_ids: list[str],
@@ -144,18 +180,13 @@ def _fetch_order_items(
     if not order_ids:
         return {}
 
-    def run(chunk: list[str]) -> Any:
-        return (
-            service_client.client.table("order_items")
-            .select("order_id, qty, unit_price_ngwee")
-            .in_("order_id", chunk)
-            .execute()
-        )
-
     grouped: dict[str, list[dict[str, Any]]] = {}
-    for row in chunked_in_query(order_ids, run=run):
-        order_id = str(row["order_id"])
-        grouped.setdefault(order_id, []).append(row)
+    from app.services.db_chunk import chunk_ids
+
+    for chunk in chunk_ids(order_ids):
+        for row in _fetch_order_items_for_chunk(service_client, chunk):
+            order_id = str(row["order_id"])
+            grouped.setdefault(order_id, []).append(row)
     return grouped
 
 

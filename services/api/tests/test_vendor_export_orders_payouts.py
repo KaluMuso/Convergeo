@@ -35,7 +35,7 @@ class FakeQuery:
         self._parent = parent
         self._filters = filters
         self._maybe_single = False
-        self._order: tuple[str, bool] | None = None
+        self._orders: list[tuple[str, bool]] = []
         self._limit: int | None = None
         self._range: tuple[int, int] | None = None
         self._in_filters: list[tuple[str, list[Any]]] = []
@@ -63,7 +63,7 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._orders.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
@@ -80,9 +80,12 @@ class FakeQuery:
 
     def execute(self) -> MagicMock:
         rows = self._filtered_rows()
-        if self._order is not None:
-            column, desc = self._order
-            rows = sorted(rows, key=lambda row: str(row.get(column, "")), reverse=desc)
+        for column, desc in self._orders:
+            rows = sorted(
+                rows,
+                key=lambda row, col=column: str(row.get(col, "")),
+                reverse=desc,
+            )
         if self._range is not None:
             start, end = self._range
             rows = rows[start : end + 1]
