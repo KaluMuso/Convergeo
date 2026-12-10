@@ -29,8 +29,28 @@ test("vendor login · phone help email toggle opens the email form (pointer clic
   await expect(toggle).toBeVisible({ timeout: 15_000 });
   const box = await toggle.boundingBox();
   if (!box) throw new Error("email toggle has no layout box");
-  // Aim ~16px below the control centre — misses the old ~19px-tall link, hits min-h-11 target.
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 16);
+
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const tapY = centerY + 16;
+
+  const elementTagAt = (x: number, y: number) =>
+    page.evaluate(
+      ({ px, py }) => {
+        const el = document.elementFromPoint(px, py);
+        if (!el) return null;
+        const type = el instanceof HTMLButtonElement ? el.type : "";
+        return type ? `${el.tagName}[type=${type}]` : el.tagName;
+      },
+      { px: x, py: y },
+    );
+
+  // Centre of the control must be the fallback button (not an overlay / invalid markup reparent).
+  await expect(elementTagAt(centerX, centerY)).resolves.toMatch(/^BUTTON/i);
+  // Offset tap must still hit the button once min-h-11 expands the touch target (fails on parent ~19px box).
+  await expect(elementTagAt(centerX, tapY)).resolves.toMatch(/^BUTTON/i);
+
+  await page.mouse.click(centerX, tapY);
 
   await expect(page.getByLabel(/email address/i)).toBeVisible();
   await expect(page.getByLabel(/^password/i)).toBeVisible();
