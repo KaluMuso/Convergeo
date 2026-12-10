@@ -44,7 +44,7 @@ WhatsAppTemplateId = Literal[
 
 SUPPORTED_LOCALES = frozenset({"en", "bem", "nya"})
 
-# Meta Graph API language codes per Vergeo5 locale slot.
+# Meta Graph API language codes per Convergeo locale slot.
 META_LANGUAGE_CODES: dict[str, str] = {
     "en": "en",
     "bem": "bem_ZM",
@@ -149,9 +149,9 @@ def _map_payment_received(payload: Mapping[str, Any]) -> tuple[str, ...]:
         payload,
         "trust_narrative",
         fallback=(
-            f"Your {amount} is held safely by Vergeo5 until delivery."
+            f"Your {amount} is held safely by Convergeo until delivery."
             if locale == "en"
-            else f"Your {amount} is held safely by Vergeo5 until delivery."
+            else f"Your {amount} is held safely by Convergeo until delivery."
         ),
     )
     return (trust_line, order_ref)
@@ -225,7 +225,7 @@ def _map_rfq_quoted(payload: Mapping[str, Any]) -> tuple[str, ...]:
 
 def _map_service_quote_accepted(payload: Mapping[str, Any]) -> tuple[str, ...]:
     # Provider-facing: their quote was accepted. Body params are the deposit secured
-    # in Vergeo5 escrow and the total job value — both integer ngwee (no float), so a
+    # in Convergeo escrow and the total job value — both integer ngwee (no float), so a
     # malformed/absent amount raises TemplateRenderError and the send fails
     # deterministically rather than sending a wrong figure.
     deposit = format_k(_require_int(payload, "deposit_ngwee"))
@@ -296,7 +296,7 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
         _optional_str(
             payload,
             "refund_detail",
-            fallback="If you already paid, Vergeo5 will handle your refund and keep you updated.",
+            fallback="If you already paid, Convergeo will handle your refund and keep you updated.",
         ),
     )
 
@@ -304,21 +304,21 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
 def _map_payment_failed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         format_k(_require_int(payload, "amount_ngwee")),
-        _optional_str(payload, "retry_url", fallback="your orders in the Vergeo5 app"),
+        _optional_str(payload, "retry_url", fallback="your orders in the Convergeo app"),
     )
 
 
 def _map_order_completed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         _require_str(payload, "order_reference"),
-        _optional_str(payload, "order_url", fallback="the Vergeo5 app"),
+        _optional_str(payload, "order_url", fallback="the Convergeo app"),
     )
 
 
 def _map_ticket_issued(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         _require_str(payload, "event_title"),
-        _optional_str(payload, "ticket_url", fallback="My tickets in the Vergeo5 app"),
+        _optional_str(payload, "ticket_url", fallback="My tickets in the Convergeo app"),
     )
 
 
