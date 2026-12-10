@@ -130,7 +130,7 @@
     },
     "contact": {
       "title": "Vos coordonnées",
-      "subtitle": "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
+      "subtitle": "Nous envoyons les mises à jour de commande par e-mail et dans l'application.",
       "phoneLabel": "Numéro de téléphone",
       "phoneHelp": "MTN ou Airtel — nous l'utiliserons pour confirmer votre livraison.",
       "phonePlaceholder": "97X XXX XXX",

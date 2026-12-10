@@ -133,7 +133,7 @@
     },
     "contact": {
       "title": "Your contact details",
-      "subtitle": "We send order news to this number on WhatsApp or SMS.",
+      "subtitle": "We send order updates by email and in the app.",
       "phoneLabel": "Phone number",
       "phoneHelp": "MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",

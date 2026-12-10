@@ -475,7 +475,7 @@ describe("WP10H existing checkout group handoff", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Vos coordonnées");
     expect(
       screen.getByText(
-        "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
+        "Nous envoyons les mises à jour de commande par e-mail et dans l'application.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByTestId("checkout-loading-skeleton")).toBeInTheDocument();
