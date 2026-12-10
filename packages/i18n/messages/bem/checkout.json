@@ -152,7 +152,7 @@
     "pageTitle": "Ukushita",
     "contact": {
       "title": "Amashiwi yenu",
-      "subtitle": "Tutumina ama updates ya order pa email na mu app.",
+      "subtitle": "⚠ We send order updates by email and in the app.",
       "phoneLabel": "Nambala ya mobile",
       "phoneHelp": "⚠ MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",
@@ -174,7 +174,7 @@
       "throttled": "Mwashesha ukucita — lindilileni {seconds}s",
       "generic": "Ukusuminisha kwafilwa. Wesheni limbi.",
       "skippedLoggedIn": "Tulelanda nambala ya phone ya account yenu",
-      "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
+      "needPhone": "⚠ Add your phone number to continue. Order updates go by email and in the app.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
