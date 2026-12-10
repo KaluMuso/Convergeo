@@ -106,6 +106,7 @@ export default function VendorJobsPage({ params }: PageProps) {
   const tR = useTranslations("vendor.requests.jobs");
   const tEmpty = useTranslations("vendor.boards.states.jobs");
   const tCommon = useTranslations("common");
+  const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
   const [jobs, setJobs] = useState<MatchedJob[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,7 +136,7 @@ export default function VendorJobsPage({ params }: PageProps) {
     } finally {
       setLoading(false);
     }
-  }, [jobsClient, t]);
+  }, [jobsClient]);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -236,7 +237,15 @@ export default function VendorJobsPage({ params }: PageProps) {
       <VendorPage width="full">
         <VendorErrorState
           title={t("authRequired")}
-          retryLabel={tCommon("common.retry")}
+          action={
+            <Link
+              className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+              href={`/${locale}/login`}
+              data-testid="jobs-sign-in"
+            >
+              {tSignIn("signIn")}
+            </Link>
+          }
           data-testid="jobs-auth-error-state"
         />
       </VendorPage>

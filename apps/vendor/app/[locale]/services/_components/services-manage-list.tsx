@@ -30,6 +30,7 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
   const ts = useTranslations("services");
   const tEmpty = useTranslations("services.vendor.boards.states.list");
   const tCommon = useTranslations("common");
+  const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
   const [items, setItems] = useState<ServiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +84,15 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
     return (
       <VendorErrorState
         title={ts("vendor.errors.authRequired")}
-        retryLabel={tCommon("common.retry")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="services-sign-in"
+          >
+            {tSignIn("signIn")}
+          </Link>
+        }
         data-testid="services-auth-error-state"
       />
     );

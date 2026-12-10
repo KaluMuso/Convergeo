@@ -2,7 +2,6 @@
 
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { ErrorState } from "@vergeo/ui/src/error-state";
-import { glassClass } from "@vergeo/ui/src/glass";
 
 import type { SpotIllustrationId } from "@vergeo/ui/src/spot-illustrations";
 import type { ReactNode } from "react";
@@ -32,7 +31,7 @@ export function VendorErrorState({
       onRetry={onRetry}
       action={action}
       data-testid={dataTestId ?? "vendor-error-state"}
-      className={`min-h-[40vh] rounded-xl ${glassClass("card")}`}
+      className="min-h-[40vh] rounded-xl border border-border bg-surface"
     />
   );
 }
@@ -59,7 +58,7 @@ export function VendorEmptyState({
       action={action}
       illustration={illustration}
       data-testid={dataTestId ?? "vendor-empty-state"}
-      className={`w-full rounded-xl ${glassClass("card")}`}
+      className="w-full rounded-xl border border-border bg-surface"
     />
   );
 }

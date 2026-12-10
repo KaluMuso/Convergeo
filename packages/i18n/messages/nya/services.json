@@ -136,8 +136,7 @@
       "titleInvalid": "Ikani title ya service yokhala ndi zilembo ziwiri kapena kuposa.",
       "bookablePrice": "Ikani fixed booking price yoposa zero kuti mulole direct booking.",
       "authRequired": "Lowani kuti mumange services zanu.",
-      "freeHasPrice": "⚠ A free service cannot have a price.",
-      "retryHint": ":warning: Check your connection, then try again."
+      "freeHasPrice": "⚠ A free service cannot have a price."
     },
     "packages": {
       "title": "Maphukusi",
@@ -194,11 +193,11 @@
     "boards": {
       "states": {
         "list": {
-          "emptyTitle": ":warning: No services yet",
-          "emptyBody": ":warning: Add a service listing so customers can browse and request quotes.",
-          "emptyCta": ":warning: Add service",
-          "errorTitle": ":warning: Could not load your services",
-          "errorBody": ":warning: Check your connection, then try again."
+          "emptyTitle": "⚠ No services yet",
+          "emptyBody": "⚠ Add a service listing so customers can browse and request quotes.",
+          "emptyCta": "⚠ Add service",
+          "errorTitle": "⚠ Could not load your services",
+          "errorBody": "⚠ Check your connection, then try again."
         }
       }
     }

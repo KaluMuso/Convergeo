@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
+let mockSession: { access_token: string } | null = { access_token: "token" };
 
 vi.mock("@vergeo/auth/use-session", () => ({
-  useSession: () => ({ session: { access_token: "token" }, loading: false }),
+  useSession: () => ({ session: mockSession, loading: false }),
 }));
 vi.mock("@vergeo/config", () => ({
   ApiError: class ApiError extends Error {},
@@ -20,9 +22,28 @@ import VendorJobsPage from "./page";
 afterEach(() => {
   cleanup();
   request.mockReset();
+  mockSession = { access_token: "token" };
 });
 
 describe("VendorJobsPage", () => {
+  it("shows an error state with retry when loading fails", async () => {
+    const user = userEvent.setup();
+    request.mockRejectedValueOnce(new Error("network"));
+    request.mockResolvedValueOnce({ items: [] });
+    render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
+    expect(await screen.findByTestId("jobs-error-state")).toBeTruthy();
+    await user.click(screen.getByTestId("jobs-error-state-retry"));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("jobs-empty-state")).toBeTruthy();
+  });
+
+  it("prompts signed-out vendors to sign in", async () => {
+    mockSession = null;
+    render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
+    const signIn = await screen.findByTestId("jobs-sign-in");
+    expect(signIn.getAttribute("href")).toBe("/en/login");
+  });
+
   it("shows an empty state when there are no matched jobs", async () => {
     request.mockResolvedValue({ items: [] });
     render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);

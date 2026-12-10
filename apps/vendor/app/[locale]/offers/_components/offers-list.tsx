@@ -37,6 +37,7 @@ export function OffersList({ locale }: { locale: string }) {
   const t = useTranslations("vendor.offers");
   const tEmpty = useTranslations("vendor.boards.states.offers");
   const tCommon = useTranslations("common");
+  const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const api = useMemo(() => createOffersClient(getToken), [getToken]);
@@ -81,7 +82,15 @@ export function OffersList({ locale }: { locale: string }) {
     return (
       <VendorErrorState
         title={t("errors.authRequired")}
-        retryLabel={tCommon("common.retry")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="offers-sign-in"
+          >
+            {tSignIn("signIn")}
+          </Link>
+        }
         data-testid="offers-auth-error-state"
       />
     );

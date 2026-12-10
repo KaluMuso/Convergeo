@@ -167,7 +167,7 @@ export default function VendorRfqPage({ params }: PageProps) {
     } finally {
       setLoading(false);
     }
-  }, [loadSubjectTitles, rfqClient, t]);
+  }, [loadSubjectTitles, rfqClient]);
 
   useEffect(() => {
     if (!sessionLoading && session?.access_token) {

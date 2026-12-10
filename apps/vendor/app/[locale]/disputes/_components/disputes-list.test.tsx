@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
@@ -24,6 +25,17 @@ describe("VendorDisputesListView", () => {
     render(<VendorDisputesListView locale="en" />);
     expect(await screen.findByTestId("disputes-empty-state")).toBeTruthy();
     expect(screen.getByText("vendor.boards.states.disputes.emptyTitle")).toBeTruthy();
+  });
+
+  it("shows an error state with retry when loading fails", async () => {
+    const user = userEvent.setup();
+    request.mockRejectedValueOnce(new Error("network"));
+    request.mockResolvedValueOnce([]);
+    render(<VendorDisputesListView locale="en" />);
+    expect(await screen.findByTestId("disputes-error-state")).toBeTruthy();
+    await user.click(screen.getByTestId("disputes-error-state-retry"));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("disputes-empty-state")).toBeTruthy();
   });
 
   it("links each dispute with a locale-absolute href", async () => {

@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
@@ -29,6 +30,17 @@ afterEach(() => {
 });
 
 describe("VendorRfqPage", () => {
+  it("shows an error state with retry when loading fails", async () => {
+    const user = userEvent.setup();
+    request.mockRejectedValueOnce(new Error("network"));
+    request.mockResolvedValueOnce({ items: [] });
+    render(<VendorRfqPage params={Promise.resolve({ locale: "en" })} />);
+    expect(await screen.findByTestId("rfq-error-state")).toBeTruthy();
+    await user.click(screen.getByTestId("rfq-error-state-retry"));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("rfq-empty-state")).toBeTruthy();
+  });
+
   it("shows an empty state when there are no quote threads", async () => {
     request.mockResolvedValue({ items: [] });
     render(<VendorRfqPage params={Promise.resolve({ locale: "en" })} />);
