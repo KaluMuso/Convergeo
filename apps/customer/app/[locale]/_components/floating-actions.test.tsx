@@ -53,6 +53,15 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("hides the floating action stack on cart and checkout routes", () => {
+    for (const pathname of ["/en/cart", "/en/checkout"]) {
+      nav.pathname = pathname;
+      const { unmount } = render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      expect(screen.queryByTestId("floating-actions")).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("renders the footer inline and no toggle on other pages", () => {
     nav.pathname = "/en/p/solar-panel";
     render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
