@@ -221,6 +221,8 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
     "20261210000000",
+    # Vendor orders+payouts CSV export rate-limit scope (additive, documented down).
+    "20261210110000",
 ]
 
 
@@ -264,7 +266,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 225
+    assert len(sql_files) == len(migrations) == 226
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
