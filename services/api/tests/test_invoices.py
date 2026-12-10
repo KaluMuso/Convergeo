@@ -198,7 +198,8 @@ class TestRender:
         assert snapshot["vat_flag"] is False
         pdf = render_invoice_pdf(snapshot)  # defaults to snapshot vat_flag (off)
         assert b"VAT:" not in pdf
-        assert b"not charged" in pdf
+        assert b"shown on the seller's tax invoice" in pdf
+        assert b"seller not VAT registered" not in pdf
 
     def test_vat_block_present_when_flag_on(self) -> None:
         snapshot = _snapshot(series="INV-2026", invoice_no=1, kind="invoice")
