@@ -73,7 +73,9 @@ FROM public.orders o WHERE o.id = {order_sql};
 PLATFORM_LEGAL_NAME = "Convergeo Online Services"
 PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
 PLATFORM_PACRA = "320180016220"
-MARKETPLACE_LINE = "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
+MARKETPLACE_LINE = (
+    "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
+)
 
 
 def load_seller_tax_ids(order_id: str) -> tuple[str | None, str | None]:

@@ -19,9 +19,10 @@ from app.services.pickup import verify as v
 from tests.rls.conftest import PgConn
 
 VENDOR = "33333333-3333-3333-3333-333333333333"
-SCRUB = (
-    Path(__file__).resolve().parents[4]
-    / "supabase/migrations/20261129110000_scrub_pickup_pin_outbox.sql"
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+SCRUB = _REPO_ROOT / "supabase/migrations/20261129110000_scrub_pickup_pin_outbox.sql"
+SCRUB_CONVERGEO_PLACEHOLDER = (
+    _REPO_ROOT / "supabase/migrations/20261210120000_pickup_scrub_placeholder_convergeo.sql"
 )
 
 
@@ -86,6 +87,8 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     assert seed.ok, seed.error
     ran = app_db.run_file(SCRUB)
     assert ran.ok, ran.error
+    rebranded = app_db.run_file(SCRUB_CONVERGEO_PLACEHOLDER)
+    assert rebranded.ok, rebranded.error
     res = app_db.run(
         "select payload::text from public.notification_outbox "
         f"where dedupe_key = 'scrub-{sent}'"

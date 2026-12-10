@@ -238,7 +238,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "{stale_count} of your Convergeo listings need a refresh",
         "<p>{stale_count} of your listings have not been updated for {stale_days} days "
         "(for example: {stale_titles}).</p>"
-        "<p>Check the price and stock in the Convergeo vendor app, or pause what you no longer sell, "
-        "so customers see accurate listings.</p>",
+        "<p>Check the price and stock in the Convergeo vendor app, or pause listings "
+        "you no longer sell, so customers see accurate information.</p>",
     ),
 }
