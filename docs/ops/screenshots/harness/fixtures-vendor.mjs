@@ -463,6 +463,7 @@ export const vendorFixtures = [
       },
     ],
   ],
+  ["GET", "/vendor/listings/in-review-count", { count: 1 }],
 
   ["GET", "/vendor/analytics/summary", ANALYTICS_SUMMARY],
   ["GET", "/vendor/analytics", analytics],

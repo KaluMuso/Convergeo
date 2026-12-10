@@ -100,7 +100,7 @@ describe("QuickList fewer-steps layout", () => {
     expect(screen.getByText(vendorMessages.listings.fields.priceInvalid)).toBeInTheDocument();
   });
 
-  it("opens More details when the price field fails validation", async () => {
+  it("keeps More details closed when only the price field fails validation", async () => {
     const { client, onError } = mount();
     await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
 
@@ -120,7 +120,8 @@ describe("QuickList fewer-steps layout", () => {
 
     await waitFor(() => expect(onError).toHaveBeenCalled());
     expect(client.createListing).not.toHaveBeenCalled();
-    expect(screen.getByTestId("listing-more-details")).toHaveAttribute("open");
+    expect(screen.getByText(vendorMessages.listings.fields.priceInvalid)).toBeInTheDocument();
+    expect(screen.getByTestId("listing-more-details")).not.toHaveAttribute("open");
   });
 
   it("submits a minimal valid draft without opening More details", async () => {

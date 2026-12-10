@@ -27,6 +27,18 @@ const DEFAULT_FIELDS: ListingFieldValues = {
   stockQty: "",
 };
 
+/** Errors on fields always visible on the quick-list fast path (price is outside More details). */
+const QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS = new Set([
+  "title_override",
+  "category_id",
+  "description",
+  "price_ngwee",
+]);
+
+function hasMoreDetailsFieldError(errors: Record<string, string>): boolean {
+  return Object.keys(errors).some((key) => !QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS.has(key));
+}
+
 type QuickListFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
@@ -152,11 +164,7 @@ export function QuickListForm({
     }
     if (!parsed || Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
-      if (
-        Object.keys(nextErrors).some(
-          (key) => key !== "title_override" && key !== "category_id" && key !== "description",
-        )
-      ) {
+      if (hasMoreDetailsFieldError(nextErrors)) {
         setMoreDetailsOpen(true);
       }
       onError(labels.draftInvalid ?? labels.submitError);
