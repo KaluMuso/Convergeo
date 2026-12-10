@@ -20,6 +20,11 @@ test("vendor login · phone help email toggle opens the email form (pointer clic
   const origin = requireVendorBaseUrl();
   await page.goto(urlOn(origin, "/en/login"));
 
+  const usePhone = page.getByRole("button", { name: /use phone instead/i });
+  if (await usePhone.isVisible()) {
+    await usePhone.click();
+  }
+
   const toggle = page.getByRole("button", { name: /use email instead/i });
   await expect(toggle).toBeVisible({ timeout: 15_000 });
   const box = await toggle.boundingBox();
