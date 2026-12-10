@@ -101,7 +101,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt na invoice",
+    "title": "⚠ Payment receipt (not a tax invoice)",
     "download": "Downloadeni receipt",
     "stubHelp": "PDF download ikaboneka posacedwa.",
     "unavailable": "Receipt teyaisa nomba",
