@@ -19,6 +19,7 @@ import {
   type VendorDeliveryResponse,
 } from "./courier-status";
 import { OrderNextStepCard, OrderPaymentExplainer, OrderStatusTimeline } from "./order-guidance";
+import { SmartInvoiceField } from "./smart-invoice-field";
 
 export type VendorActionName =
   "confirm" | "reject" | "pack" | "ship" | "ready_for_pickup" | "ready_for_collection";
@@ -497,6 +498,8 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           </p>
         ) : null}
       </section>
+
+      <SmartInvoiceField order={order} />
 
       {courier ? <CourierStatusCard dispatch={courier} /> : null}
 
