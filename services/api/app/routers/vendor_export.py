@@ -183,8 +183,22 @@ def _fetch_order_items(
     grouped: dict[str, list[dict[str, Any]]] = {}
     from app.services.db_chunk import chunk_ids
 
+    total_items = 0
     for chunk in chunk_ids(order_ids):
         for row in _fetch_order_items_for_chunk(service_client, chunk):
+            total_items += 1
+            if total_items > MAX_EXPORT_ROWS:
+                raise AppError(
+                    code="export.too_many_rows",
+                    message=f"Export exceeds the maximum of {MAX_EXPORT_ROWS} order item rows",
+                    http_status=400,
+                    details={
+                        "message_key": "vendor.payouts.exportOrdersPayouts.errors.tooManyRows",
+                        "max_rows": MAX_EXPORT_ROWS,
+                        "row_count": total_items,
+                        "table": "order_items",
+                    },
+                )
             order_id = str(row["order_id"])
             grouped.setdefault(order_id, []).append(row)
     return grouped
