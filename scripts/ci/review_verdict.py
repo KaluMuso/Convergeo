@@ -9,8 +9,13 @@ Rules (see docs/ops/review-verdict-check.md):
     verdict. A label applied AFTER this run started is kept, so a reviewer who approves
     the new head right after pushing is not raced.
 
-Only the standard library and the ``gh`` CLI are used. The script always runs from the
-base branch (the workflow uses ``pull_request_target`` and never checks out PR code).
+  * A PR that changes the gate itself (``.github/workflows/review-verdict.yml`` or
+    ``scripts/ci/review_verdict*``) FAILS unless it carries ``gate-change-king``
+    (only King applies that label).
+
+Only the standard library and the ``gh`` CLI are used. The workflow uses ``pull_request``
+(GitHub restricts ``pull_request_target`` on public repositories) and checks out the BASE
+branch's ``scripts/ci`` so the rules run from base, never from the PR's copy.
 """
 
 from __future__ import annotations
@@ -22,12 +27,27 @@ import sys
 
 APPROVED = "review-approved"
 CHANGES = "changes-requested"
+GATE_CHANGE = "gate-change-king"
+GATE_PATHS = (".github/workflows/review-verdict.yml",)
+GATE_PREFIXES = ("scripts/ci/review_verdict",)
 
 
-def evaluate(labels: set[str], draft: bool = False) -> tuple[bool, str]:
+def touches_gate(files: list[str]) -> bool:
+    """True when any changed file is part of the Review verdict gate itself."""
+    return any(f in GATE_PATHS or f.startswith(GATE_PREFIXES) for f in files)
+
+
+def evaluate(
+    labels: set[str], draft: bool = False, gate_changed: bool = False
+) -> tuple[bool, str]:
     """Return (passes, message) for the labels currently on a PR."""
     if CHANGES in labels:
         return False, f"Changes requested: remove '{CHANGES}' after the fixes are re-reviewed."
+    if gate_changed and GATE_CHANGE not in labels:
+        return False, (
+            "This PR changes the Review verdict gate itself: it needs the "
+            f"'{GATE_CHANGE}' label (King only)."
+        )
     if draft:
         return False, "Draft PR: mark it ready for review before it can get a verdict."
     if APPROVED in labels:
@@ -55,6 +75,11 @@ def _gh(*args: str) -> str:
 def _labels(repo: str, number: str) -> set[str]:
     out = _gh("api", "--paginate", f"repos/{repo}/issues/{number}/labels", "--jq", ".[].name")
     return {line for line in out.splitlines() if line}
+
+
+def _changed_files(repo: str, number: str) -> list[str]:
+    out = _gh("api", "--paginate", f"repos/{repo}/pulls/{number}/files", "--jq", ".[].filename")
+    return [line for line in out.splitlines() if line]
 
 
 def _approval_labeled_at(repo: str, number: str) -> str | None:
@@ -91,7 +116,7 @@ def main() -> int:
                 print(f"::warning::could not remove '{APPROVED}' ({exc.stderr.strip()}); "
                       "treating the approval as stale for this run.")
 
-    ok, message = evaluate(labels, draft)
+    ok, message = evaluate(labels, draft, touches_gate(_changed_files(repo, number)))
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
