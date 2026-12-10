@@ -134,7 +134,7 @@ describe("PhoneForm", () => {
 
     const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
     const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
-    // min-h-11 widens the control so real taps (and e2e +16px offset clicks) land on the button, not the form gap.
+    // class guard only
     expect(toggle).toHaveClass("min-h-11");
 
     await user.click(toggle);
