@@ -62,6 +62,7 @@ type QuickListFormProps = {
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
     required: string;
+    moreDetails: string;
   };
 };
 
@@ -86,6 +87,7 @@ export function QuickListForm({
   );
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const submissionInFlight = useRef(false);
   const standalone = fields.productClass === "D" || fields.productClass === "E";
 
@@ -150,6 +152,13 @@ export function QuickListForm({
     }
     if (!parsed || Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      if (
+        Object.keys(nextErrors).some(
+          (key) => key !== "title_override" && key !== "category_id" && key !== "description",
+        )
+      ) {
+        setMoreDetailsOpen(true);
+      }
       onError(labels.draftInvalid ?? labels.submitError);
       return;
     }
@@ -274,9 +283,6 @@ export function QuickListForm({
               onChange={(event) => setDescription(event.target.value)}
             />
           </FormField>
-          <p role="note" className="text-sm text-text-2">
-            {labels.draftNotice}
-          </p>
         </>
       ) : null}
 
@@ -312,6 +318,17 @@ export function QuickListForm({
         errors={fieldErrors}
         allowStandaloneClasses
         showProductClassSelect={showProductClassSelect}
+        optionalBehindDisclosure
+        moreDetailsLabel={labels.moreDetails}
+        moreDetailsOpen={moreDetailsOpen}
+        onMoreDetailsOpenChange={setMoreDetailsOpen}
+        moreDetailsFooter={
+          standalone ? (
+            <p role="note" className="text-sm text-text-2">
+              {labels.draftNotice}
+            </p>
+          ) : null
+        }
       />
 
       <Button

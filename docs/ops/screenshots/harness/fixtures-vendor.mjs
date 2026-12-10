@@ -445,6 +445,24 @@ export const vendorFixtures = [
   ["GET", "/vendor/orders/queue", queue],
 
   ["GET", "/vendor/listings", LISTINGS],
+  [
+    "GET",
+    "/vendor/listings/categories",
+    [
+      {
+        id: "10000000-0000-4000-8000-000000000101",
+        name: "Furniture",
+        commission_key: "default",
+        commission: { category_key: "default", rate_bps: 500, rate_percent: 5 },
+      },
+      {
+        id: "10000000-0000-4000-8000-000000000102",
+        name: "Electronics",
+        commission_key: "default",
+        commission: { category_key: "default", rate_bps: 500, rate_percent: 5 },
+      },
+    ],
+  ],
 
   ["GET", "/vendor/analytics/summary", ANALYTICS_SUMMARY],
   ["GET", "/vendor/analytics", analytics],

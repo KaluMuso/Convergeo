@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -16,12 +10,8 @@ import { QuickListForm } from "./quick-list-form";
 const client = {
   suggestProducts: vi.fn(),
   getCanonicalPreview: vi.fn(),
-  listCategories: vi
-    .fn()
-    .mockResolvedValue([{ id: "category", name: "Furniture" }]),
-  createListing: vi
-    .fn()
-    .mockResolvedValue({ listing_id: "new-listing", status: "draft" }),
+  listCategories: vi.fn().mockResolvedValue([{ id: "category", name: "Furniture" }]),
+  createListing: vi.fn().mockResolvedValue({ listing_id: "new-listing", status: "draft" }),
 };
 const onSuccess = vi.fn();
 const onError = vi.fn();
@@ -35,9 +25,10 @@ const labels = {
   categoryLabel: en.listings.newCanonical.categoryLabel,
   categoryPlaceholder: en.listings.newCanonical.categoryPlaceholder,
   required: en.listings.errors.required,
+  moreDetails: en.listings.quickList.moreDetails,
 };
 
-function mount() {
+async function mount() {
   render(
     <NextIntlClientProvider locale="en" messages={{ common }}>
       <QuickListForm
@@ -51,10 +42,11 @@ function mount() {
       />
     </NextIntlClientProvider>,
   );
+  await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
   fireEvent.change(screen.getByRole("textbox", { name: labels.titleLabel }), {
     target: { value: "Furniture offer" },
   });
-  fireEvent.change(screen.getByLabelText(labels.fields.priceLabel), {
+  fireEvent.change(await screen.findByPlaceholderText(labels.fields.pricePlaceholder), {
     target: { value: "120.00" },
   });
 }
@@ -65,11 +57,10 @@ afterEach(() => {
 });
 
 it("does not silently change the default Class C or submit a noncanonical quick offer", async () => {
-  mount();
-  await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
-  const productClass = screen.getByLabelText(
-    labels.fields.productClassLabel,
-  ) as HTMLSelectElement;
+  await mount();
+  const details = screen.getByTestId("listing-more-details");
+  fireEvent.click(details.querySelector("summary")!);
+  const productClass = screen.getByLabelText(labels.fields.productClassLabel) as HTMLSelectElement;
   expect(productClass.value).toBe("C");
   // Class C must attach to a canonical product: the draft action stays
   // unavailable and the catalogue path is offered instead.
@@ -78,15 +69,15 @@ it("does not silently change the default Class C or submit a noncanonical quick 
   }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   fireEvent.click(save);
-  expect(
-    screen.getByRole("button", { name: labels.catalogLabel }),
-  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: labels.catalogLabel })).toBeTruthy();
   expect(client.createListing).not.toHaveBeenCalled();
 });
 
 for (const productClass of ["D", "E"]) {
   it(`submits explicitly selected Class ${productClass} with owned category/description as a draft`, async () => {
-    mount();
+    await mount();
+    const details = screen.getByTestId("listing-more-details");
+    fireEvent.click(details.querySelector("summary")!);
     fireEvent.change(screen.getByLabelText(labels.fields.productClassLabel), {
       target: { value: productClass },
     });
@@ -100,20 +91,14 @@ for (const productClass of ["D", "E"]) {
         ).disabled,
       ).toBe(false),
     );
-    fireEvent.change(
-      screen.getByRole("combobox", { name: labels.categoryLabel }),
-      {
-        target: { value: "category" },
+    fireEvent.change(screen.getByRole("combobox", { name: labels.categoryLabel }), {
+      target: { value: "category" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: labels.descriptionLabel }), {
+      target: {
+        value: "Detailed furniture offer with dimensions and materials.",
       },
-    );
-    fireEvent.change(
-      screen.getByRole("textbox", { name: labels.descriptionLabel }),
-      {
-        target: {
-          value: "Detailed furniture offer with dimensions and materials.",
-        },
-      },
-    );
+    });
     if (productClass === "D") {
       fireEvent.change(screen.getByLabelText(labels.fields.conditionLabel), {
         target: { value: "used" },
@@ -139,9 +124,7 @@ for (const productClass of ["D", "E"]) {
       publish: false,
     });
     // Standalone offers never attach a canonical product (absent or null).
-    expect(
-      client.createListing.mock.calls[0]?.[0]?.product_id ?? null,
-    ).toBeNull();
+    expect(client.createListing.mock.calls[0]?.[0]?.product_id ?? null).toBeNull();
     expect(onError).not.toHaveBeenCalled();
     expect(onSuccess).toHaveBeenCalledOnce();
   });
