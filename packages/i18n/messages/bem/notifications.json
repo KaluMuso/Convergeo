@@ -175,6 +175,10 @@
         "body": "<p>Tetwalisuminisha ukusuminishwa kwa vendor.</p><p><strong>Imfumu:</strong> {reason}</p><p>Mubombeni doculents ukufuma mu vendor app.</p>"
       }
     },
+    "whatsappInboundAlert": {
+      "subject": "⚠ New WhatsApp message from {masked_phone}",
+      "body": "⚠ <p>New WhatsApp message from {masked_phone}.</p><p><a href=\"{inbox_url}\">Open the admin support inbox</a></p>"
+    },
     "import_quote_ready": {
       "subject": "Your import quote is ready",
       "body": "We prepared a landed-cost estimate for your import request. Open Source in the vendor app to see it."

@@ -1498,6 +1498,36 @@
         "body": "Hi from Convergeo — your order is ready for pickup. Bring your order reference when you arrive."
       }
     },
+    "whatsapp": {
+      "title": "WhatsApp inbox",
+      "subtitle": "Inbound customer WhatsApp messages (24-hour reply window).",
+      "loading": "Loading conversations…",
+      "empty": {
+        "title": "No WhatsApp threads",
+        "body": "When customers message Convergeo on WhatsApp, threads appear here."
+      },
+      "unread": "{count, plural, one {# unread} other {# unread}}",
+      "selectConversation": "Select a conversation",
+      "reply": {
+        "label": "Reply",
+        "placeholder": "Type your message…",
+        "submit": "Send reply",
+        "submitting": "Sending…",
+        "success": "Message sent.",
+        "failure": "Could not send reply."
+      },
+      "errors": {
+        "disabled": "WhatsApp inbound inbox is not enabled on this environment.",
+        "loadFailed": "Could not load WhatsApp conversations.",
+        "windowClosed": "The 24-hour reply window has closed. The customer must message again first.",
+        "noInbound": "No inbound message found for this number.",
+        "rateLimited": "Too many replies — try again shortly."
+      },
+      "nav": {
+        "lookup": "Customer lookup",
+        "whatsapp": "WhatsApp inbox"
+      }
+    },
     "errors": {
       "rateLimited": "Too many support messages — try again shortly."
     }

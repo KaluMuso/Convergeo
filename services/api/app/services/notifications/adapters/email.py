@@ -126,6 +126,17 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             ),
         },
     },
+    "whatsapp_inbound_alert": {
+        "en": {
+            "subject_key": "notifications.email.whatsappInboundAlert.subject",
+            "subject": "New WhatsApp message from {masked_phone}",
+            "body_key": "notifications.email.whatsappInboundAlert.body",
+            "body": (
+                "<p>New WhatsApp message from {masked_phone}.</p>"
+                "<p><a href=\"{inbox_url}\">admin.vergeo5.com</a></p>"
+            ),
+        },
+    },
     # --- Lifecycle events (also the WhatsApp/SMS template ids, so a WhatsApp send
     # can fail over to an email row carrying the same template + payload). ---------
     "order_confirmed": {
@@ -431,6 +442,7 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
     "courier_dispatch_request": ORDERS_STREAM,
     "dispatch_stale_alert": ORDERS_STREAM,
     "ticket_issued": ORDERS_STREAM,
+    "whatsapp_inbound_alert": ORDERS_STREAM,
     "dispute_opened": ORDERS_STREAM,
     "dispute_resolved": ORDERS_STREAM,
     # Weekly seller digest (WhatsApp-first; email when WhatsApp is not configured).

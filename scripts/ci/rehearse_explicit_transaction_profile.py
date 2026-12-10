@@ -189,6 +189,10 @@ REVIEWED_SUFFIX = (
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
+    # Vendor orders+payouts CSV export rate-limit scope (additive, documented down).
+    "20261210110000_vendor_export_orders_payouts_rate_scope.sql",
+    # WhatsApp inbound support inbox tables + rate scope (additive, documented down).
+    "20261210130000_whatsapp_inbound_inbox.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -783,9 +787,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 225 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 227 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 225 source migrations",
+            "disposable copy does not match 227 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -871,7 +875,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 225 migrations",
+                        "error: disposable failure cleanup could not restore 227 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1241,7 +1245,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 225 migrations"
+                    "normal full replay did not restore 227 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

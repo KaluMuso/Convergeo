@@ -10896,6 +10896,53 @@ export type Database = {
           },
         ]
       }
+      whatsapp_inbound_messages: {
+        Row: {
+          admin_actor_id: string | null
+          body_text: string
+          created_at: string
+          direction: string
+          id: string
+          idempotency_key: string | null
+          peer_phone: string
+          read_at: string | null
+          send_status: string | null
+          wa_message_id: string
+        }
+        Insert: {
+          admin_actor_id?: string | null
+          body_text: string
+          created_at?: string
+          direction: string
+          id?: string
+          idempotency_key?: string | null
+          peer_phone: string
+          read_at?: string | null
+          send_status?: string | null
+          wa_message_id: string
+        }
+        Update: {
+          admin_actor_id?: string | null
+          body_text?: string
+          created_at?: string
+          direction?: string
+          id?: string
+          idempotency_key?: string | null
+          peer_phone?: string
+          read_at?: string | null
+          send_status?: string | null
+          wa_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_admin_actor_id_fkey"
+            columns: ["admin_actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       web_push_deliveries: {
         Row: {
           attempts: number

@@ -221,6 +221,10 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
     "20261210000000",
+    # Vendor orders+payouts CSV export rate-limit scope (additive, documented down).
+    "20261210110000",
+    # WhatsApp inbound support inbox (additive, documented down).
+    "20261210130000",
 ]
 
 
@@ -264,7 +268,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 225
+    assert len(sql_files) == len(migrations) == 227
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -343,10 +347,11 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     ai_assist_text_budget = ["20261206130000"]
     reviews_service_role_insert = ["20261206140000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
+    whatsapp_inbound_inbox = ["20261210130000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-86:] == (
+    assert actual_versions[-88:] == (
         repairs
         + post_repair
         + queued_features
@@ -405,6 +410,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + ai_assist_text_budget
         + reviews_service_role_insert
         + vendor_tpin_smart_invoice
+        + whatsapp_inbound_inbox
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

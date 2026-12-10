@@ -157,6 +157,10 @@
     }
   },
   "email": {
+    "whatsappInboundAlert": {
+      "subject": "⚠ New WhatsApp message from {masked_phone}",
+      "body": "⚠ <p>New WhatsApp message from {masked_phone}.</p><p><a href=\"{inbox_url}\">Open the admin support inbox</a></p>"
+    },
     "receipt": {
       "subject": "⚠ Receipt yanu ya Convergeo — order {order_id}",
       "body": "⚠ <p>Zikomo chifukwa cha malipiro anu.</p><p><strong>Order:</strong> {order_id}</p><p><strong>Ndalama:</strong> K{amount}</p><p>Ndalama zikusungidwa ndi Convergeo mpaka kutumiza.</p>"

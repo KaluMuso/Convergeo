@@ -198,6 +198,10 @@
     "import_quote_ready": {
       "subject": "Your import quote is ready",
       "body": "We prepared a landed-cost estimate for your import request. Open Source in the vendor app to see it."
+    },
+    "whatsappInboundAlert": {
+      "subject": "New WhatsApp message from {masked_phone}",
+      "body": "<p>New WhatsApp message from {masked_phone}.</p><p><a href=\"{inbox_url}\">Open the admin support inbox</a></p>"
     }
   },
   "marketing": {

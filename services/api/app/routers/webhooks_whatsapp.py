@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services import whatsapp_inbound_inbox as inbound_inbox
 from app.services.notifications.dedupe import enqueue_outbox_row, split_dedupe_key
 from app.services.notifications.fallback import (
     CHANNEL_WHATSAPP as FALLBACK_CHANNEL_WHATSAPP,
@@ -486,6 +487,25 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             keyword=body,
             inbound_message_id=message_id,
         ):
+            continue
+
+        if (
+            isinstance(body, str)
+            and inbound_inbox.flag_enabled(client)
+            and isinstance(message_id, str)
+        ):
+            stored = inbound_inbox.store_inbound_text(
+                client,
+                wa_message_id=message_id,
+                peer_phone=sender,
+                body_text=body,
+            )
+            if stored:
+                inbound_inbox.enqueue_inbound_alert_email(
+                    client,
+                    wa_message_id=message_id,
+                    peer_phone=sender,
+                )
             continue
 
         _log_unknown_inbound(phone=sender, message=item)

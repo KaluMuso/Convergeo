@@ -108,8 +108,9 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: S12 function hardening (revoke client EXECUTE, pin search_path).
         # + 1 reviewed: vendor bulk price edit.
         # + 1 reviewed: RLS helper functions moved to private schema.
-        self.assertEqual(len(runner.FORWARD), 98)
-        self.assertEqual(len(set(runner.FORWARD)), 98)
+        # + 1 reviewed: vendor orders+payouts CSV export rate-limit scope.
+        self.assertEqual(len(runner.FORWARD), 100)
+        self.assertEqual(len(set(runner.FORWARD)), 99)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)
