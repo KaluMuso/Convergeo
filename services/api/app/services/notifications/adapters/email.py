@@ -500,6 +500,8 @@ def render_email_html(
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
     template_name = template
+    if template_name == "order_status_changed" and payload.get("to_status") == "processing":
+        template_name = "order_packed"  # dedicated "packed" copy; the outbox row is unchanged
     locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]
 

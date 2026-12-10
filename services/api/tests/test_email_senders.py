@@ -146,3 +146,24 @@ async def test_unknown_email_template_fails_permanently_instead_of_sending_a_rec
     )
     assert result.success is False and result.failure_kind is FailureKind.PERMANENT
     assert calls == []
+
+
+def test_processing_status_renders_the_packed_email() -> None:
+    subject, html_body, _, body_key = render_email_html(
+        "order_status_changed",
+        payload={"order_reference": "ABCD1234", "to_status": "processing"},
+    )
+    assert subject.startswith("[Vergeo5 Order]")
+    assert "packed" in subject
+    assert "ABCD1234" in subject
+    assert "being packed" in html_body
+    assert body_key == "notifications.email.order_packed.body"
+
+
+def test_other_statuses_keep_the_generic_status_email() -> None:
+    _, html_body, _, body_key = render_email_html(
+        "order_status_changed",
+        payload={"order_reference": "ABCD1234", "to_status": "shipped"},
+    )
+    assert "on its way" in html_body
+    assert body_key == "notifications.email.order_status_changed.body"
