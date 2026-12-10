@@ -49,7 +49,7 @@
     "viewOrder": "Loleni order",
     "paymentPending": "Payment iletekele",
     "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa.",
-    "returnsGuide": "Open an order, then tap Request a return or Report a problem for that purchase. Your escrow payment stays protected while we help."
+    "returnsGuide": "Pingulani order, no kukanda Request a return nangu Report a problem pa fyo mwashita. Indalama yenu mu escrow ikalafwa ukulindwa ilyo tulemwafwa."
   },
   "status": {
     "cancelled": "Yafutwa",

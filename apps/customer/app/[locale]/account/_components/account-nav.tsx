@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SignOutButton } from "./sign-out-button";
@@ -60,14 +60,22 @@ const NAV_ITEMS: NavItem[] = [
 
 type ScrollFade = { left: boolean; right: boolean };
 
-function isActivePath(pathname: string, href: string, key: NavItem["key"]): boolean {
+function isActivePath(
+  pathname: string,
+  href: string,
+  key: NavItem["key"],
+  fromReturns: boolean,
+): boolean {
   if (key === "overview") {
     return pathname === href || pathname === `${href}/`;
   }
   if (key === "returns") {
-    return pathname.includes("/account/orders");
+    return pathname.includes("/account/orders") && fromReturns;
   }
   const baseHref = href.split("?")[0] ?? href;
+  if (key === "orders" && fromReturns) {
+    return false;
+  }
   return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
 }
 
@@ -78,6 +86,7 @@ export function AccountNav({
   showRewards = false,
 }: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
+  const fromReturns = useSearchParams()?.get("from") === "returns";
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollFade, setScrollFade] = useState<ScrollFade>({
     left: false,
@@ -127,7 +136,7 @@ export function AccountNav({
       window.removeEventListener("resize", onResize);
       observer?.disconnect();
     };
-  }, [pathname, updateScrollFade]);
+  }, [pathname, fromReturns, updateScrollFade]);
 
   return (
     <nav aria-label={labels.ariaLabel} className="mb-6" data-testid="account-nav">
@@ -159,7 +168,7 @@ export function AccountNav({
               return null;
             }
             const href = item.href(locale);
-            const isActive = isActivePath(pathname, href, item.key);
+            const isActive = isActivePath(pathname, href, item.key, fromReturns);
 
             return (
               <Link

@@ -18,6 +18,7 @@ import {
 import { useCartStore } from "../../_components/cart/cart-store";
 import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
+import { CheckoutEmptyCart } from "./checkout-empty-cart";
 import {
   ContactStepIntro,
   ContactStepSkeleton,
@@ -282,6 +283,7 @@ export type CheckoutShellLabels = {
   error: string;
   emptyCart: string;
   continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   /** `{cap}` — shown at checkout start when no payment method can take this total. */
@@ -312,6 +314,7 @@ type ResolvedCheckoutLabels = {
   error: string;
   emptyCart: string;
   continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   overCodCap: ((cap: string) => string) | null;
@@ -479,6 +482,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
     error: messages.error,
     emptyCart: messages.emptyCart,
     continueShopping: messages.continueShopping,
+    returnsCta: messages.returnsCta,
     retry: messages.retry,
     backToCart: messages.backToCart,
     overCodCap: messages.overCodCapTemplate
@@ -752,15 +756,12 @@ function IdentityCheckoutShell({
     // Render the empty state in place (no client redirect): navigating away mid-load
     // broke Lighthouse and axe on /checkout, and a stable page is clearer for shoppers.
     return (
-      <div role="status" className="space-y-3" data-testid="checkout-empty-cart">
-        <p className="font-body text-sm text-text">{labels.emptyCart}</p>
-        <Link
-          href={`/${locale}`}
-          className="inline-flex min-h-11 items-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
-        >
-          {labels.continueShopping}
-        </Link>
-      </div>
+      <CheckoutEmptyCart
+        locale={locale}
+        emptyCart={labels.emptyCart}
+        continueShopping={labels.continueShopping}
+        returnsCta={labels.returnsCta}
+      />
     );
   }
 

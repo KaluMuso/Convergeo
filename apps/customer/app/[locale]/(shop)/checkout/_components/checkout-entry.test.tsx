@@ -47,6 +47,7 @@ const labels = {
   error: messages.error,
   emptyCart: messages.emptyCart,
   continueShopping: checkoutMessages.cart.browseCta,
+  returnsCta: checkoutMessages.cart.emptyReturnsCta,
 } as unknown as CheckoutShellLabels;
 const groupLabels = {
   pageTitle: "Group",

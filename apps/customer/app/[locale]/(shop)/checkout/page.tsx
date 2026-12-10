@@ -308,6 +308,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
     error: t("checkout.error"),
     emptyCart: t("checkout.emptyCart"),
     continueShopping: t("cart.browseCta"),
+    returnsCta: t("cart.emptyReturnsCta"),
     retry: t("checkout.retry"),
     backToCart: t("checkout.backToCart"),
     overCodCapTemplate: t.raw("checkout.overCodCap") as string,

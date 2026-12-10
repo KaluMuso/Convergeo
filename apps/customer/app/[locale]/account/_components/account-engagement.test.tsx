@@ -16,6 +16,7 @@ import { AccountOverview } from "./account-overview";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/account",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 

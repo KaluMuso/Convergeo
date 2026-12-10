@@ -86,6 +86,7 @@ function labelsFor(catalogue: typeof enMessages): CheckoutShellLabels {
     error: m.error,
     emptyCart: m.emptyCart,
     continueShopping: enMessages.cart.browseCta,
+    returnsCta: enMessages.cart.emptyReturnsCta,
     backToCart: enMessages.checkout.backToCart,
     overCodCapTemplate: m.overCodCap,
   } as unknown as CheckoutShellLabels;
