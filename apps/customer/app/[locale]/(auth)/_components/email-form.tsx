@@ -51,6 +51,9 @@ function messageForAuthError(
   if (parsed.code === "email_not_confirmed") {
     return labels.emailNotConfirmed;
   }
+  if (parsed.code === "invalid_email") {
+    return labels.invalidEmail;
+  }
   if (mode === "signup" && parsed.code === "already_registered") {
     return labels.alreadyRegistered;
   }

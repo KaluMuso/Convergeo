@@ -268,6 +268,8 @@
       "railAirtel": "Airtel Money (MoMo)",
       "railMtn": "MTN MoMo",
       "railRejected": "Mobile money network iyi sivomerezedwa",
+      "railMismatch": "⚠ This number is on a different network. Pick the network that matches it.",
+      "railZamtel": "⚠ We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
       "railRequired": "Sankhani mobile money network",
       "required": "Lembani nambala ya payer",
       "subtitle": "Sankhani momwe mulipirire. Mudzaona zonse pa step yotsatira musanatumize order.",
@@ -394,7 +396,16 @@
       "mtnHelp": "Tsekulani MTN Mobile Money prompt pa phone yanu ndi lembani PIN kuti mutsimikize {amount}.",
       "subtitle": "Tsimikizani prompt ya {amount} pa phone yanu kuti mumalize payment.",
       "title": "Onani phone yanu",
-      "waiting": "Tikudikira approval…"
+      "waiting": "Tikudikira approval…",
+      "noPromptTitle": "⚠ No prompt? Check the network or try again",
+      "noPromptBody": "⚠ We sent the request to {phone} on {network}. If that number or network is wrong, cancel and try again with the right one. If you already approved it, wait here.",
+      "noPromptCheck": "⚠ Check again now",
+      "noPromptCancel": "⚠ Cancel and try again",
+      "noPromptCancelling": "⚠ Cancelling…",
+      "noPromptCancelError": "⚠ We couldn't cancel yet. Try again in a moment.",
+      "noPromptCollected": "⚠ Your payment is being confirmed. Please do not pay again.",
+      "networkMtn": "MTN",
+      "networkAirtel": "Airtel"
     },
     "tickets": {
       "unavailable": "⚠ A ticket in your cart is no longer available. Review your cart."

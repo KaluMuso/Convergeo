@@ -117,6 +117,27 @@ describe("PayoutMethodForm", () => {
     );
   });
 
+  it("auto-selects the network from the number prefix", async () => {
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+    const select = screen.getByRole("combobox");
+    expect(select).toHaveValue("mtn");
+
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0971715270");
+    expect(select).toHaveValue("airtel");
+  });
+
+  it("blocks Save when the chosen network does not match the number", async () => {
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" />);
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0971715270");
+    await user.selectOptions(screen.getByRole("combobox"), "mtn");
+
+    expect(screen.getByTestId("payout-network-mismatch")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "payouts.method.submit" })).toBeDisabled();
+    expect(changeMethod).not.toHaveBeenCalled();
+  });
+
   it("hides the 24h hold banner and saved number when no number is saved", async () => {
     render(<PayoutMethodForm locale="en" />);
     await waitFor(() => expect(getBalances).toHaveBeenCalled());

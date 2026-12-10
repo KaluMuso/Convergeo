@@ -660,3 +660,138 @@ def test_dashboard_isolates_reconciliation_query_failure(
     assert tile["report_id"] is None
     assert tile["provider_account_id"] == "configured-account"
     assert tile["currency"] == "ZMW"
+
+
+def test_standing_caveats_do_not_flag_red_and_unmatched_rows_carry_amount_and_date(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            summary={
+                "certifiable": False,
+                "provider_ledger_balance_ngwee": 3100,
+                "provider_available_balance_ngwee": 3100,
+            },
+            discrepancies={"issues": list(PROVIDER_FACT_GAP_NOTES)},
+        )
+    )
+    tile = _latest_reconciliation(MagicMock(client=fake_client))
+    assert tile.has_mismatch is False
+    assert tile.status == "unknown"
+    assert tile.evidence_state == "noncertifying"
+    assert tile.caveat_notes == list(PROVIDER_FACT_GAP_NOTES)
+    assert tile.provider_ledger_balance_ngwee == 3100
+    assert tile.unmatched_payments == []
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            2,
+            discrepancies={
+                "issues": list(PROVIDER_FACT_GAP_NOTES),
+                "provider_unmatched": [
+                    {
+                        "identity": "m1",
+                        "reason": "no ref",
+                        "amount_ngwee": 1300,
+                        "date": "2026-12-07T09:00:00+00:00",
+                    }
+                ],
+                "local_unmatched": [
+                    {
+                        "identity": "payment:p1",
+                        "reason": "none",
+                        "amount_ngwee": 800,
+                        "date": "2026-12-07",
+                    }
+                ],
+            },
+        )
+    )
+    tile = _latest_reconciliation(MagicMock(client=fake_client))
+    assert tile.status == "red"
+    assert tile.has_mismatch is True
+    assert [(r["side"], r["amount_ngwee"], r["date"]) for r in tile.unmatched_payments] == [
+        ("lenco", 1300, "2026-12-07T09:00:00+00:00"),
+        ("ledger", 800, "2026-12-07"),
+    ]
+
+
+def test_real_issue_beside_caveats_still_flags_red(fake_client: FakeSupabaseClient) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            discrepancies={
+                "issues": [
+                    "provider page walk incomplete: declared 2, observed 1",
+                    *PROVIDER_FACT_GAP_NOTES,
+                ]
+            },
+        )
+    )
+    tile = _latest_reconciliation(MagicMock(client=fake_client))
+    assert tile.status == "red"
+    assert tile.has_mismatch is True
+
+
+def test_balance_difference_still_flags_red(fake_client: FakeSupabaseClient) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(1, discrepancies={"balance_diff_ngwee": 1300, "issues": []})
+    )
+    assert _latest_reconciliation(MagicMock(client=fake_client)).status == "red"
+
+
+@pytest.mark.parametrize(
+    ("summary", "discrepancies"),
+    [
+        ({"movement_reconciliation_clean": False}, {}),
+        ({}, {"matches": [{"difference_ngwee": 500}]}),
+        ({}, {"late_provider_movement_ids": ["m-late"]}),
+        ({}, {"duplicate_provider_movement_ids": ["m-dup"]}),
+    ],
+)
+def test_matched_amount_difference_and_failed_movement_check_flag_red(
+    fake_client: FakeSupabaseClient,
+    summary: dict[str, Any],
+    discrepancies: dict[str, Any],
+) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            summary={"certifiable": False, **summary},
+            discrepancies={"issues": list(PROVIDER_FACT_GAP_NOTES), **discrepancies},
+        )
+    )
+    tile = _latest_reconciliation(MagicMock(client=fake_client))
+    assert tile.status == "red"
+    assert tile.has_mismatch is True
+
+
+def test_zero_difference_match_with_clean_movement_check_is_not_red(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.routers.admin_dashboards import _latest_reconciliation
+    from app.services.payments.reconcile import PROVIDER_FACT_GAP_NOTES
+
+    fake_client.table("reconciliation_report_versions").rows.append(
+        _versioned_report(
+            1,
+            summary={"certifiable": False, "movement_reconciliation_clean": True},
+            discrepancies={
+                "issues": list(PROVIDER_FACT_GAP_NOTES),
+                "matches": [{"difference_ngwee": 0}],
+            },
+        )
+    )
+    assert _latest_reconciliation(MagicMock(client=fake_client)).has_mismatch is False

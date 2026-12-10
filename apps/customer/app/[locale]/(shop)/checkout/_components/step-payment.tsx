@@ -1,6 +1,7 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
+import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
@@ -54,11 +55,17 @@ export type PaymentStepLabels = {
   required: string;
   invalidPayer: string;
   railRequired: string;
+  /** Number prefix belongs to another network than the one chosen. */
+  railMismatch?: string;
+  /** Zamtel numbers cannot pay at checkout yet. */
+  railZamtel?: string;
   codRejected: string;
   railRejected: string;
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */
   paymentsDisabled: string;
+  /** Plain-language sentences for API error codes (shared map); used before the generic `error`. */
+  apiErrors?: ApiErrorMessages;
   /** UX pass 4 — plain-language COD explainer. Templates use {amount} / {cap} / {total}. */
   codGuide?: PaymentCodGuideLabels;
 };
@@ -169,6 +176,15 @@ export function StepPayment({
     : (options?.available_methods ?? null);
   const offers = (candidate: PaymentMethod) => (offered ? offered.includes(candidate) : true);
   const nothingOffered = offered !== null && offered.length === 0;
+  const detectedNetwork = method === "momo" ? detectZambiaNetwork(nationalNumber) : null;
+  const zamtelBlocked = detectedNetwork === "zamtel";
+  const railMismatch =
+    detectedNetwork !== null && detectedNetwork !== "zamtel" && detectedNetwork !== rail;
+  const networkProblem = zamtelBlocked
+    ? (labels.railZamtel ?? labels.railRejected)
+    : railMismatch
+      ? (labels.railMismatch ?? labels.railRejected)
+      : null;
 
   useEffect(() => {
     if (preset) {
@@ -235,6 +251,10 @@ export function StepPayment({
         setErrorMessage(labels.invalidPayer);
         return;
       }
+      if (networkProblem) {
+        setErrorMessage(networkProblem);
+        return;
+      }
     }
 
     setLoading(true);
@@ -256,7 +276,7 @@ export function StepPayment({
             ? labels.paymentsDisabled
             : error instanceof ApiError && error.code === "checkout.invalid_payer_number"
               ? labels.invalidPayer
-              : labels.error,
+              : (apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error),
         );
         setLoading(false);
       }
@@ -310,6 +330,10 @@ export function StepPayment({
           setErrorMessage(labels.invalidPayer);
           return;
         }
+        if (error.code === "checkout.rail_number_mismatch") {
+          setErrorMessage(labels.railMismatch ?? labels.railRejected);
+          return;
+        }
         if (error.code === "checkout.rail_required") {
           setErrorMessage(labels.railRequired);
           return;
@@ -319,7 +343,7 @@ export function StepPayment({
           return;
         }
       }
-      setErrorMessage(labels.error);
+      setErrorMessage(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error);
     } finally {
       setLoading(false);
     }
@@ -518,7 +542,7 @@ export function StepPayment({
           <FormField
             label={labels.payerLabel}
             helpText={labels.payerHelp}
-            errorMessage={errorMessage ?? undefined}
+            errorMessage={networkProblem ?? errorMessage ?? undefined}
             required
             requiredMarker="*"
             asGroup
@@ -545,9 +569,17 @@ export function StepPayment({
                 aria-label={labels.nationalNumber}
                 aria-required
                 value={nationalNumber}
-                error={Boolean(errorMessage)}
+                error={Boolean(errorMessage ?? networkProblem)}
                 onChange={(event) => {
-                  setNationalNumber(normalizeNationalNumber(event.target.value));
+                  const next = normalizeNationalNumber(event.target.value);
+                  setNationalNumber(next);
+                  // The number decides the network: pick it for the buyer so a
+                  // prompt is never pushed to the wrong operator.
+                  const network = detectZambiaNetwork(next);
+                  if (network === "mtn" || network === "airtel") {
+                    setRail(network);
+                  }
+                  setErrorMessage(null);
                 }}
               />
             </div>
@@ -598,7 +630,7 @@ export function StepPayment({
           className="w-full"
           loading={loading}
           loadingLabel={labels.loading}
-          disabled={loading}
+          disabled={loading || (method === "momo" && networkProblem !== null)}
           onClick={() => {
             void handleSubmit();
           }}
