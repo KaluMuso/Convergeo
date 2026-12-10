@@ -13,6 +13,9 @@ export type AccountOverviewLabels = {
   ordersTitle: string;
   ordersBody: string;
   ordersCta: string;
+  returnsTitle: string;
+  returnsBody: string;
+  returnsCta: string;
   savedTitle: string;
   savedEmpty: string;
   savedCount: string;
@@ -112,6 +115,13 @@ export function AccountOverview({ locale, labels }: Props) {
           body={labels.ordersBody}
           href={`/${locale}/account/orders`}
           cta={labels.ordersCta}
+        />
+        <HubCard
+          testId="account-hub-returns"
+          title={labels.returnsTitle}
+          body={labels.returnsBody}
+          href={`/${locale}/account/orders?from=returns`}
+          cta={labels.returnsCta}
         />
         <HubCard
           testId="account-hub-saved"
