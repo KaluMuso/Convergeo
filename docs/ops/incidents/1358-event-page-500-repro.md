@@ -55,3 +55,13 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3010/en/e/fake-slug-te
 5. With **`export const dynamic = "force-dynamic"`** (fix), the same curl returns **404** (unknown slug) or **200** (known slug), not 500.
 
 Captured in Cloud Agent repro on 2026-12-10 (Next.js 15.5.29).
+
+## `next build` on fix branch (force-dynamic)
+
+Full log: `docs/ops/incidents/1358-next-build-fix-branch.txt` (customer app, dummy Supabase env, 2026-12-10 Cloud Agent).
+
+Build completes cleanly; the route table includes `/[locale]/e/[slug]` (see log). With `force-dynamic`, `next start` serves `/en/e/<slug>` without `DYNAMIC_SERVER_USAGE` (404 for unknown slug, 200 when API returns an event).
+
+### ISR trade-off (force-dynamic)
+
+Segment `revalidate` is removed, so **the HTML shell is not ISR-cached**. Public event JSON still uses `fetchEventDetail` → `fetch(..., { next: { revalidate: 300 } })` when no private access cookie is present, so upstream API responses remain cached at the data layer. Private-gated views that read `cookies()` always render dynamically (required for access proof).

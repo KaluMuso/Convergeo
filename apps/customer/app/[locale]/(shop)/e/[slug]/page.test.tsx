@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -26,10 +30,12 @@ vi.mock("next-intl/server", () => ({
   setRequestLocale: vi.fn(),
 }));
 
+const cookiesMock = vi.fn().mockResolvedValue({
+  get: () => undefined,
+});
+
 vi.mock("next/headers", () => ({
-  cookies: vi.fn().mockResolvedValue({
-    get: () => undefined,
-  }),
+  cookies: (...args: unknown[]) => cookiesMock(...args),
 }));
 
 vi.mock("next/dynamic", () => ({
@@ -45,7 +51,8 @@ vi.mock("../../_components/elsewhere/other-shops-rail", () => ({
   OtherShopsRail: async () => null,
 }));
 
-import EventDetailPage from "./page";
+import EventDetailPage, { generateMetadata } from "./page";
+import * as eventPageSegment from "./page";
 
 /** Obvious fake fixture — shape mirrors staging `stg-rv-*-launch-expo` API JSON. */
 const stagingShapedEvent = {
@@ -109,6 +116,44 @@ const pageProps = {
   params: Promise.resolve({ locale: "en", slug: unknownSlug }),
   searchParams: Promise.resolve({}),
 };
+
+describe("Event detail segment runtime (#1358)", () => {
+  it("exports force-dynamic and does not export segment revalidate (ISR + cookies() → 500)", () => {
+    expect(eventPageSegment.dynamic).toBe("force-dynamic");
+    expect((eventPageSegment as { revalidate?: number }).revalidate).toBeUndefined();
+
+    const pagePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "page.tsx");
+    const source = readFileSync(pagePath, "utf8");
+    expect(source).toContain('export const dynamic = "force-dynamic"');
+    expect(source).not.toMatch(/export\s+const\s+revalidate\s*=/);
+  });
+
+  it("generateMetadata and the page handler call cookies() without throwing", async () => {
+    fetchEventDetailMock.mockResolvedValue({ kind: "not_found" });
+    cookiesMock.mockClear();
+
+    await expect(
+      generateMetadata({
+        params: Promise.resolve({ locale: "en", slug: unknownSlug }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).resolves.toBeDefined();
+    expect(cookiesMock).toHaveBeenCalled();
+
+    fetchEventDetailMock.mockResolvedValue({
+      kind: "event",
+      data: stagingShapedEvent,
+    });
+    cookiesMock.mockClear();
+    await expect(
+      EventDetailPage({
+        params: Promise.resolve({ locale: "en", slug: stagingShapedEvent.slug }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).resolves.toBeTruthy();
+    expect(cookiesMock).toHaveBeenCalled();
+  });
+});
 
 describe("EventDetailPage unknown slug", () => {
   it("bails out with Next.js 404 for /en/e/<unknown>", async () => {
