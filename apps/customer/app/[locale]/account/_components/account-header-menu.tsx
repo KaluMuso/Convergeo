@@ -15,6 +15,7 @@ type AccountHeaderMenuProps = {
     | "accountMenuAria"
     | "accountOverview"
     | "accountOrders"
+    | "accountReturns"
     | "accountPreferences"
     | "signOut"
     | "signingOut"
@@ -56,6 +57,11 @@ export function AccountHeaderMenu({ locale, labels }: AccountHeaderMenuProps) {
   const menuItems = [
     { key: "overview", href: `/${locale}/account`, label: labels.accountOverview },
     { key: "orders", href: `/${locale}/account/orders`, label: labels.accountOrders },
+    {
+      key: "returns",
+      href: `/${locale}/account/orders?from=returns`,
+      label: labels.accountReturns,
+    },
     {
       key: "preferences",
       href: `/${locale}/account/preferences`,

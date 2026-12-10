@@ -13,6 +13,7 @@ describe("glassClass", () => {
     expect(glassClass("bar")).toBe("v-glass v-glass--bar");
     expect(glassClass("bar-bottom")).toContain("v-glass--bar-bottom");
     expect(glassClass("card")).toBe("v-glass v-glass--card");
+    expect(glassClass("strip")).toBe("v-glass v-glass--strip");
   });
 });
 
@@ -30,6 +31,11 @@ describe("glass css contract", () => {
   });
   it("has an opaque fallback background on .v-glass", () => {
     expect(css).toMatch(/\.v-glass \{\s*background: var\(--glass-bg-fallback\)/);
+  });
+  it("exposes shared glass-bg and blur bounds", () => {
+    expect(css).toMatch(/--glass-bg:/);
+    expect(css).toMatch(/--glass-blur-min: 8px/);
+    expect(css).toMatch(/--glass-blur-max: 16px/);
   });
 });
 

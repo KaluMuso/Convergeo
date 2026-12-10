@@ -11,6 +11,7 @@
     "emptyTrustDelivery": "You see the Lusaka delivery fee before you order.",
     "emptyTrustPickup": "Outside Lusaka? Use pickup from the seller.",
     "browseCta": "Continue shopping",
+    "emptyReturnsCta": "Returns or report a problem",
     "itemCount": "{count, plural, one {# item} other {# items}}",
     "subtotal": "Subtotal",
     "total": "Total",
