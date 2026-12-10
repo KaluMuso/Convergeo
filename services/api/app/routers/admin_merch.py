@@ -635,11 +635,13 @@ def delete_merch_slot(
 def get_preview_url() -> dict[str, str]:
     token = _preview_token()
     if token is None:
-        raise AppError(
-            code="merch_preview_not_configured",
-            message="Set MERCH_PREVIEW_TOKEN to enable draft previews",
-            http_status=503,
-        )
+        # Fail closed but keep the slot board usable: no token, no preview link.
+        return {
+            "token": "",
+            "customer_path": "",
+            "api_path": "",
+            "hint": "Draft preview is off: set MERCH_PREVIEW_TOKEN to enable it.",
+        }
     return {
         "token": token,
         "customer_path": f"/en?merch_preview={token}",

@@ -412,7 +412,9 @@ def test_preview_fails_closed_when_token_unset(
         "/admin/merch/preview-url",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
     )
-    assert link.status_code == 503
+    assert link.status_code == 200
+    assert link.json()["token"] == ""
+    assert link.json()["customer_path"] == ""
 
 
 def test_non_admin_returns_403(
