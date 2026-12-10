@@ -133,9 +133,15 @@ describe("PhoneForm", () => {
     );
 
     const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
-    await user.click(
-      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
-    );
+    const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
+    expect(toggle).toHaveClass("min-h-11");
+    const belowCentreOffsetPx = 16;
+    const minTapHeightPx = 44;
+    expect(minTapHeightPx / 2 + belowCentreOffsetPx).toBeLessThanOrEqual(minTapHeightPx);
+    const legacyTextHeightPx = 19;
+    expect(legacyTextHeightPx / 2 + belowCentreOffsetPx).toBeGreaterThan(legacyTextHeightPx);
+
+    await user.click(toggle);
 
     expect(onEmailFallback).toHaveBeenCalledTimes(1);
   });

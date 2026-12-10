@@ -98,7 +98,6 @@ describe("vendor login page", () => {
     const help = screen.getByText(/no code\?/i).closest("p");
     expect(help).not.toBeNull();
     const toggle = within(help as HTMLElement).getByRole("button", { name: /use email instead/i });
-    expect(toggle.className).toMatch(/min-h-11/);
     await user.click(toggle);
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();

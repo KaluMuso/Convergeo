@@ -9,7 +9,7 @@ The phone login help control is a `<button type="button">` inside `FormField` he
 - `elementFromPoint` **16px below centre** returns `FORM` on the parent UI, so `onEmailFallback` never ran on real taps.
 - Playwright `locator.click()` aims at the box centre and still passed on the old UI, which hid the bug.
 
-**Fix:** `min-h-11` on the email fallback control in `apps/vendor/app/[locale]/(auth)/_components/phone-form.tsx` (commit `170926fb8615`), plus `e2e/specs/vendor-login-email-toggle.spec.ts` pointer click at `box.y + height/2 + 16`.
+**Fix:** `min-h-11` on the email fallback control in shared `apps/customer/app/[locale]/(auth)/_components/phone-form.tsx` (vendor and customer login both use this `PhoneForm`; commit `170926fb8615`), plus `e2e/specs/vendor-login-email-toggle.spec.ts` pointer click at `box.y + height/2 + 16`.
 
 ## E2E spec — parent vs fix
 
