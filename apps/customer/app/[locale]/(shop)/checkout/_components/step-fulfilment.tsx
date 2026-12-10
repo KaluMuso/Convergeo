@@ -16,14 +16,13 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { useCartStore } from "../../_components/cart/cart-store";
-import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
 import {
   ContactStepIntro,
   ContactStepSkeleton,
-  StepContact,
   type ContactStepLabels,
-} from "./step-contact";
+} from "./step-contact-chrome";
+import { StepContactLazy } from "./step-contact-lazy";
 
 import type { AreaPickerLabels } from "./area-picker";
 import type { CheckoutExtrasLabels } from "./checkout-extras";
@@ -803,7 +802,7 @@ function IdentityCheckoutShell({
       ) : null}
 
       {step === 0 && !checkoutSession && !authError && !errorMessage && !session?.user.phone ? (
-        <StepContact
+        <StepContactLazy
           labels={labels.contact}
           onComplete={(unverifiedPhone) => void handleContactComplete(unverifiedPhone)}
           showIntro={false}
@@ -891,6 +890,7 @@ function IdentityCheckoutShell({
               throw new Error(labels.review.placeOrderUnavailable);
             }
             try {
+              const { placeOrder } = await import("../_lib/place-order");
               await placeOrder({
                 locale,
                 accessToken: session.access_token,
@@ -911,6 +911,7 @@ function IdentityCheckoutShell({
                 },
               });
             } catch (error) {
+              const { classifyPlaceOrderError } = await import("../_lib/place-order");
               const failure = classifyPlaceOrderError(error);
               if (failure.kind === "return_to_cart") {
                 // The hold lapsed or the cart moved on: only a fresh checkout can

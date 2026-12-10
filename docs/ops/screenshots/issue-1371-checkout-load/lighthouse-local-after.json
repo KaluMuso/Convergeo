@@ -1,0 +1,7 @@
+{
+  "route": "/en/checkout",
+  "profile": "Lighthouse mobile emulation 360×740, simulated throttling, local next start",
+  "performanceScore": 0.83,
+  "lcpMs": 4675,
+  "note": "Post-fix build on cursor/checkout-load-time-94ba; cold local prod server, no signed-in session/API."
+}

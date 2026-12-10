@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
@@ -25,8 +25,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(query.value),
 }));
-vi.mock("./group-checkout", () => ({
-  GroupCheckout: () => <div data-testid="group-checkout-stub" />,
+vi.mock("./group-checkout-lazy", () => ({
+  GroupCheckoutLazy: () => <div data-testid="group-checkout-stub" />,
+}));
+vi.mock("./step-fulfilment", () => ({
+  CheckoutShell: function CheckoutShellStub() {
+    useSessionSpy();
+    return <div data-testid="checkout-shell-stub" />;
+  },
 }));
 
 const { CheckoutEntry } = await import("./checkout-entry");
@@ -60,20 +66,15 @@ afterEach(() => {
 describe("CheckoutEntry", () => {
   it("never mounts the cart shell (session hook) for a ?group= handoff", async () => {
     query.value = "group=2f1c1a52-6a39-4e6c-9d57-0a7a9b1d5f11";
-    render(
-      <CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />,
-    );
-    expect(
-      await screen.findByTestId("group-checkout-stub"),
-    ).toBeInTheDocument();
+    render(<CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />);
+    expect(await screen.findByTestId("group-checkout-stub")).toBeInTheDocument();
     expect(useSessionSpy).not.toHaveBeenCalled();
   });
 
-  it("mounts the cart shell when there is no group", () => {
+  it("mounts the cart shell when there is no group", async () => {
     query.value = "";
-    render(
-      <CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />,
-    );
-    expect(useSessionSpy).toHaveBeenCalled();
+    render(<CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />);
+    await waitFor(() => expect(useSessionSpy).toHaveBeenCalled());
+    expect(await screen.findByTestId("checkout-shell-stub")).toBeInTheDocument();
   });
 });

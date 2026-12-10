@@ -1,0 +1,6 @@
+{
+  "route": "/[locale]/(shop)/checkout/page",
+  "label": "/{locale}/checkout",
+  "sizeKbGz": 137.6,
+  "note": "Master bdfe4919 before cursor/checkout-load-time-94ba — sum of app-build-manifest checkout page chunks after pnpm --filter customer build."
+}

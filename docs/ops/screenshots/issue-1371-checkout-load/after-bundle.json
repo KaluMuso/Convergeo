@@ -1,0 +1,7 @@
+{
+  "route": "/[locale]/(shop)/checkout/page",
+  "label": "/{locale}/checkout",
+  "sizeKbGz": 120,
+  "deltaKbGz": -17.6,
+  "note": "cursor/checkout-load-time-94ba — skeleton split + lazy contact/place-order; page chunk 12.4→3.1 KB gz."
+}

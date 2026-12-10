@@ -57,6 +57,10 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
 }));
+vi.mock("./step-contact-lazy", async () => {
+  const contact = await vi.importActual<typeof import("./step-contact")>("./step-contact");
+  return { StepContactLazy: contact.StepContact };
+});
 vi.mock("../../_components/cart/cart-store", () => ({
   useCartStore: () => ({
     cart: {
