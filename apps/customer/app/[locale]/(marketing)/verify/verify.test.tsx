@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { VendorVerifyBadge } from "./_components/vendor-verify-badge";
+import { VendorVerifyResultCard } from "./_components/vendor-verify-result-card";
 import { kycLevelKey, normalizeShopSlug, pickPublicVendorTrust } from "./_lib/public-vendor-trust";
 
 describe("normalizeShopSlug", () => {
@@ -55,6 +56,45 @@ describe("kycLevelKey", () => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("VendorVerifyResultCard", () => {
+  const labels = {
+    verified: "Verified",
+    unverified: "Unverified",
+    verifiedDescription: "Checks passed.",
+    unverifiedDescription: "Not verified yet.",
+    shopName: "Shop name",
+    joined: "Joined",
+    kycLevel: "Verification level",
+    kycLevels: {
+      none: "None",
+      tier1: "Tier 1",
+      tier2: "Tier 2",
+      tier3: "Tier 3",
+    },
+    viewShop: "View shop",
+  };
+
+  it("does not expose phone, TPIN, or ID fields in rendered HTML", () => {
+    const { container } = render(
+      <VendorVerifyResultCard
+        locale="en"
+        vendor={{
+          slug: "demo-shop",
+          displayName: "Demo Shop",
+          logoUrl: "shops/demo",
+          verified: true,
+          kycTier: 2,
+          joinedAt: "2026-01-15T10:00:00Z",
+        }}
+        labels={labels}
+      />,
+    );
+    const html = container.innerHTML;
+    expect(html).not.toMatch(/tpin|nrc|national.?id|business.?id|\+260|097\d{7}/i);
+    expect(html).not.toMatch(/whatsapp|msisdn|payout/i);
+  });
 });
 
 describe("VendorVerifyBadge", () => {

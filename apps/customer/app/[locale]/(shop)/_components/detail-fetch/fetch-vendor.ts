@@ -14,12 +14,25 @@ function parseVendorRedirectSlug(location: string, currentSlug: string): string 
   const slug = decodeURIComponent(pathOnly.replace(/^\/directory\//, "").replace(/\/$/, ""));
   return slug && slug !== currentSlug && !slug.includes("/") ? slug : null;
 }
-export async function fetchVendorProfile(slug: string): Promise<VendorFetchResult> {
+type VendorProfileFetchOptions = {
+  /** When set, overrides the default 3600s ISR revalidation (use `false` for no-store). */
+  revalidate?: number | false;
+};
+
+export async function fetchVendorProfile(
+  slug: string,
+  options?: VendorProfileFetchOptions,
+): Promise<VendorFetchResult> {
   const url = absoluteApiUrl(`/directory/${encodeURIComponent(slug)}`);
   if (!url) return { kind: "unavailable" };
+  const revalidate = options?.revalidate ?? 3600;
+  const cacheInit =
+    revalidate === false
+      ? ({ cache: "no-store" } as const)
+      : ({ next: { revalidate, tags: [`vendor:${slug}`, "directory"] } } as const);
   try {
     const response = await fetch(url, {
-      next: { revalidate: 3600, tags: [`vendor:${slug}`, "directory"] },
+      ...cacheInit,
       redirect: "manual",
     });
     if (response.status === 301 || response.status === 302 || response.status === 308) {

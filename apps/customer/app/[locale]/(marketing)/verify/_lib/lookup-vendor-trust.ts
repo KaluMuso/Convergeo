@@ -8,7 +8,7 @@ export type VendorTrustLookupResult =
   | { kind: "unavailable" };
 
 export async function lookupVendorTrust(slug: string): Promise<VendorTrustLookupResult> {
-  const fetched = await fetchVendorProfile(slug);
+  const fetched = await fetchVendorProfile(slug, { revalidate: false });
   if (fetched.kind === "redirect") {
     return lookupVendorTrust(fetched.slug);
   }
