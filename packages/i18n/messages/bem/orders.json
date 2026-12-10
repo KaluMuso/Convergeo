@@ -48,7 +48,8 @@
     "vendorOrder": "Ukufuma ku {vendor}",
     "viewOrder": "Loleni order",
     "paymentPending": "Payment iletekele",
-    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa."
+    "paymentPendingHint": "Payment tasuminishwa — tefi order iyapayilwa.",
+    "returnsGuide": "Pingulani order, no kukanda Request a return nangu Report a problem pa fyo mwashita. Indalama yenu mu escrow ikalafwa ukulindwa ilyo tulemwafwa."
   },
   "status": {
     "cancelled": "Yafutwa",
