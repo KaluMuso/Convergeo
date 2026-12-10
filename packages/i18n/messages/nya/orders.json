@@ -48,7 +48,8 @@
     "vendorOrder": "Kuchokera kwa {vendor}",
     "viewOrder": "Onani order",
     "paymentPending": "Payment ikudikira",
-    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa."
+    "paymentPendingHint": "Payment sinatsimikizidwe — si order yolipidwa.",
+    "returnsGuide": "Tsegulani order, kenako dinani Request a return kapena Report a problem pa zomwe mwagula. Ndalama zanu za escrow zimasungidwa bwino pamene tikukuthandizani."
   },
   "status": {
     "cancelled": "Yacotsedwa",
@@ -100,7 +101,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt ndi invoice",
+    "title": "⚠ Payment receipt (not a tax invoice)",
     "download": "Tsitsani receipt",
     "stubHelp": "PDF download idzakhala pano posachedwa.",
     "unavailable": "Receipt silipo pano",

@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { contactRequest, FakeApiError } = vi.hoisted(() => {
+const { contactRequest, patchPreferences, FakeApiError } = vi.hoisted(() => {
   class FakeApiError extends Error {
     readonly code: string;
     readonly details: Record<string, unknown>;
@@ -15,7 +15,7 @@ const { contactRequest, FakeApiError } = vi.hoisted(() => {
       this.details = details;
     }
   }
-  return { contactRequest: vi.fn(), FakeApiError };
+  return { contactRequest: vi.fn(), patchPreferences: vi.fn(), FakeApiError };
 });
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
@@ -30,6 +30,16 @@ vi.mock("../../../../../lib/customer-session", () => ({
 vi.mock("@vergeo/config", () => ({
   ApiError: FakeApiError,
   createApiClient: () => ({ request: contactRequest }),
+}));
+
+vi.mock("../../../account/_components/account-api", () => ({
+  createAccountApiClient: () => ({ patchPreferences }),
+  patchWhatsappOptInIfTicked: async (
+    patch: (body: { whatsapp: boolean }) => Promise<unknown>,
+    ticked: boolean,
+  ) => {
+    if (ticked) await patch({ whatsapp: true });
+  },
 }));
 
 import { StepContact, type ContactStepLabels } from "./step-contact";
@@ -65,11 +75,14 @@ const labels = {
   needContactPhone: "Add a number so we can call you",
   contactOnlyNote: "Only used to call you about this order",
   saveContactPhone: "Save contact number",
+  whatsappOptIn: "WhatsApp updates",
+  whatsappStopHint: "Reply STOP to opt out.",
 } satisfies ContactStepLabels;
 
 afterEach(() => {
   cleanup();
   contactRequest.mockReset();
+  patchPreferences.mockReset();
 });
 
 describe("StepContact pilot unverified contact number", () => {
@@ -105,6 +118,29 @@ describe("StepContact pilot unverified contact number", () => {
     expect(path).toBe("/checkout/steps/contact");
     expect(JSON.parse(init.body)).toEqual({ phone: "+260971234567" });
     expect(contactRequest).toHaveBeenCalledTimes(2);
+    expect(patchPreferences).not.toHaveBeenCalled();
+  });
+
+  it("PATCHes WhatsApp opt-in when the buyer ticks the box before saving", async () => {
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockResolvedValueOnce({ verified: false, phone: "+260971234567", skipped: false });
+    patchPreferences.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.click(screen.getByLabelText(labels.whatsappOptIn));
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+
+    await waitFor(() =>
+      expect(patchPreferences).toHaveBeenCalledWith({
+        whatsapp: true,
+      }),
+    );
   });
 
   it("keeps the code flow when the server does not allow an unverified number", async () => {

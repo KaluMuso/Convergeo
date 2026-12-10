@@ -191,6 +191,8 @@ FORWARD = [
     "20261206130000_ai_assist_text_budget.sql",
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000_reviews_service_role_insert.sql",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -572,7 +574,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 224 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 225 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

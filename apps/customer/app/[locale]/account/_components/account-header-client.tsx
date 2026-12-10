@@ -22,6 +22,7 @@ export type AccountHeaderClientLabels = {
   accountMenuAria: string;
   accountOverview: string;
   accountOrders: string;
+  accountReturns: string;
   accountPreferences: string;
   signOut: string;
   signingOut: string;
@@ -106,6 +107,7 @@ export function AccountAppHeaderClient({
               accountMenuAria: labels.accountMenuAria,
               accountOverview: labels.accountOverview,
               accountOrders: labels.accountOrders,
+              accountReturns: labels.accountReturns,
               accountPreferences: labels.accountPreferences,
               signOut: labels.signOut,
               signingOut: labels.signingOut,

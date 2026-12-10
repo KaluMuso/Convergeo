@@ -21,16 +21,14 @@ import {
   translateMadeToOrder,
   type SaleUnitLabels,
 } from "../../_components/sale-quantity";
+import { SoldByVendorLabel } from "../../_components/seller-name-link";
 import {
   fetchStandaloneListing,
   type StandaloneListing,
 } from "../../_components/standalone-listing/fetch-listing";
 import { StandaloneListingBody } from "../../_components/standalone-listing/standalone-listing-body";
 
-import type {
-  BuyBoxLabels,
-  BuyBoxListing,
-} from "../../_components/pdp/buy-box";
+import type { BuyBoxLabels, BuyBoxListing } from "../../_components/pdp/buy-box";
 import type { PickupLocationPickerLabels } from "../../_components/pdp/pickup-location-picker";
 import type { Metadata } from "next";
 
@@ -135,9 +133,7 @@ function pickupLabels(t: CatalogTranslator): PickupLocationPickerLabels {
   };
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, id } = await params;
   const [t, accessToken] = await Promise.all([
     getTranslator(locale, "catalog"),
@@ -148,9 +144,7 @@ export async function generateMetadata({
   if (result.kind !== "listing") {
     return {
       title:
-        result.kind === "unavailable"
-          ? t("pdp.unavailableTitle")
-          : t("pdp.meta.notFoundTitle"),
+        result.kind === "unavailable" ? t("pdp.unavailableTitle") : t("pdp.meta.notFoundTitle"),
       robots: { index: false, follow: false },
     };
   }
@@ -187,6 +181,7 @@ export default async function StandaloneListingPage({ params }: PageProps) {
     getTranslator(locale, "nav"),
     getOptionalAccessToken(),
   ]);
+  const soldByTemplate = t("pdp.standalone.soldBy", { vendor: "{vendor}" });
   const [result, storefrontConfig] = await Promise.all([
     fetchStandaloneListing(id, accessToken),
     fetchStorefrontConfig(),
@@ -261,16 +256,10 @@ export default async function StandaloneListingPage({ params }: PageProps) {
             >
               {tNav("shop.home")}
             </Link>
-            <span
-              className="shrink-0 text-text-3 before:content-['/']"
-              aria-hidden
-            />
+            <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
           </li>
           <li className="min-w-0">
-            <span
-              className="block truncate font-medium text-text"
-              aria-current="page"
-            >
+            <span className="block truncate font-medium text-text" aria-current="page">
               {listing.title}
             </span>
           </li>
@@ -282,15 +271,13 @@ export default async function StandaloneListingPage({ params }: PageProps) {
           {listing.title}
         </h1>
         <p className="text-sm text-text-2">
-          {t("pdp.standalone.soldBy", { vendor: listing.vendor.name })}{" "}
-          {listing.vendor.slug ? (
-            <Link
-              href={`/${locale}/v/${encodeURIComponent(listing.vendor.slug)}`}
-              className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
-            >
-              {t("pdp.vendor.viewStore")}
-            </Link>
-          ) : null}
+          <SoldByVendorLabel
+            template={soldByTemplate}
+            locale={locale}
+            vendorSlug={listing.vendor.slug}
+            vendorName={listing.vendor.name}
+            data-testid="standalone-listing-seller-link"
+          />
         </p>
       </header>
 
@@ -314,10 +301,7 @@ export default async function StandaloneListingPage({ params }: PageProps) {
         className="rounded border border-border bg-surface p-4"
         data-testid="standalone-listing-details"
       >
-        <h2
-          id="standalone-listing-details-heading"
-          className="font-display text-lg text-text"
-        >
+        <h2 id="standalone-listing-details-heading" className="font-display text-lg text-text">
           {t("pdp.standalone.detailsHeading")}
         </h2>
         <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -328,17 +312,11 @@ export default async function StandaloneListingPage({ params }: PageProps) {
             </dd>
           </div>
           <div>
-            <dt className="text-text-2">
-              {t("pdp.standalone.conditionLabel")}
-            </dt>
-            <dd className="font-medium text-text">
-              {t(`pdp.condition.${listing.condition}`)}
-            </dd>
+            <dt className="text-text-2">{t("pdp.standalone.conditionLabel")}</dt>
+            <dd className="font-medium text-text">{t(`pdp.condition.${listing.condition}`)}</dd>
           </div>
           <div>
-            <dt className="text-text-2">
-              {t("pdp.standalone.incrementLabel")}
-            </dt>
+            <dt className="text-text-2">{t("pdp.standalone.incrementLabel")}</dt>
             <dd className="font-medium text-text">{increment}</dd>
           </div>
           <div>
@@ -346,16 +324,12 @@ export default async function StandaloneListingPage({ params }: PageProps) {
             <dd className="font-medium text-text">{minimum}</dd>
           </div>
           <div>
-            <dt className="text-text-2">
-              {t("pdp.standalone.fulfilmentLabel")}
-            </dt>
+            <dt className="text-text-2">{t("pdp.standalone.fulfilmentLabel")}</dt>
             <dd className="font-medium text-text">{fulfilment}</dd>
           </div>
           {listing.lead_time_days != null ? (
             <div>
-              <dt className="text-text-2">
-                {t("pdp.standalone.leadTimeLabel")}
-              </dt>
+              <dt className="text-text-2">{t("pdp.standalone.leadTimeLabel")}</dt>
               <dd className="font-medium text-text">
                 {listing.fulfilment_mode === "made_to_order"
                   ? translateMadeToOrder(t, listing.lead_time_days)
@@ -367,9 +341,7 @@ export default async function StandaloneListingPage({ params }: PageProps) {
           ) : null}
           {listing.vendor_capacity_per_week != null ? (
             <div>
-              <dt className="text-text-2">
-                {t("pdp.standalone.capacityLabel")}
-              </dt>
+              <dt className="text-text-2">{t("pdp.standalone.capacityLabel")}</dt>
               <dd className="font-medium text-text">
                 {t("pdp.standalone.capacityPerWeek", {
                   quantity: formatListingQuantity(
@@ -385,24 +357,15 @@ export default async function StandaloneListingPage({ params }: PageProps) {
           ) : null}
           {listing.location?.landmark ? (
             <div>
-              <dt className="text-text-2">
-                {t("pdp.standalone.locationLabel")}
-              </dt>
-              <dd className="font-medium text-text">
-                {listing.location.landmark}
-              </dd>
+              <dt className="text-text-2">{t("pdp.standalone.locationLabel")}</dt>
+              <dd className="font-medium text-text">{listing.location.landmark}</dd>
             </div>
           ) : null}
         </dl>
 
         {listing.defect_notes?.trim() ? (
-          <div
-            className="mt-4 rounded border border-warning/40 bg-warning/10 p-3"
-            role="note"
-          >
-            <h3 className="font-medium text-text">
-              {t("pdp.standalone.defectsHeading")}
-            </h3>
+          <div className="mt-4 rounded border border-warning/40 bg-warning/10 p-3" role="note">
+            <h3 className="font-medium text-text">{t("pdp.standalone.defectsHeading")}</h3>
             <p className="mt-1 whitespace-pre-line text-sm leading-6 text-text-2">
               {listing.defect_notes.trim()}
             </p>

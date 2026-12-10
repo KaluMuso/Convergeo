@@ -14,10 +14,22 @@ export type SearchResultHrefHit = {
   slug?: string | null;
 };
 
-export function searchResultHref(
+/** Customer storefront URL for a vendor slug (`GET /v/{slug}`). */
+export function vendorShopHref(
   locale: string,
-  hit: SearchResultHrefHit,
+  vendorSlug: string,
+  vendorName: string,
+  vendorId = "vendor",
 ): string {
+  return searchResultHref(locale, {
+    entity_kind: "vendor",
+    entity_id: vendorId,
+    title: vendorName,
+    slug: vendorSlug,
+  });
+}
+
+export function searchResultHref(locale: string, hit: SearchResultHrefHit): string {
   const slug = hit.slug?.trim() || null;
   const searchFallback = `/${locale}/search?q=${encodeURIComponent(hit.title)}`;
 

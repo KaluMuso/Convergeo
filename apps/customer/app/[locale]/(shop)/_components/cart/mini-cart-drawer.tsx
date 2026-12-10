@@ -990,6 +990,7 @@ export type MiniCartLabels = {
   emptyBody: string;
   emptyTrust: CartEmptyTrustLabels;
   browseCta: string;
+  emptyReturnsCta: string;
   openCart: string;
   loadErrorTitle: string;
   loadErrorBody: string;

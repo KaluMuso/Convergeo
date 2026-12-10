@@ -1,8 +1,7 @@
 "use client";
 
-import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ngweeToZmwInput } from "../[id]/edit/_lib/money";
 import {
@@ -16,6 +15,7 @@ import {
   type VariantErrors,
   type VariantRowDraft,
 } from "../_lib/variant-matrix";
+import { parseVariantSaveError } from "../_lib/variant-save-errors";
 import { Button, FormField, Input, Spinner, Switch } from "../new/_lib/ui";
 
 import type { ListingVariantsResponse } from "../[id]/edit/_lib/manage-client";
@@ -39,6 +39,16 @@ export type VariantsEditorProps = {
   unsupportedReason?: "classE" | "wholesale" | "measured" | null;
 };
 
+const DEFAULT_SWATCH = "#888888";
+
+function emptyValue(display: GroupDraft["display"]) {
+  return {
+    key: newKey("value"),
+    label: "",
+    swatchHex: display === "swatch" ? DEFAULT_SWATCH : "",
+  };
+}
+
 function fromResponse(response: ListingVariantsResponse): {
   groups: GroupDraft[];
   rows: VariantRowDraft[];
@@ -50,7 +60,7 @@ function fromResponse(response: ListingVariantsResponse): {
     values: group.values.map((value) => ({
       key: newKey("value"),
       label: value.label,
-      swatchHex: value.swatch_hex ?? "",
+      swatchHex: value.swatch_hex ?? (group.display === "swatch" ? DEFAULT_SWATCH : ""),
     })),
   }));
   const rows: VariantRowDraft[] = response.variants
@@ -82,10 +92,12 @@ export function VariantsEditor({
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ kind: "saved" | "error"; message: string } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const clientRef = useRef(client);
+  clientRef.current = client;
 
   useEffect(() => {
     let cancelled = false;
-    client
+    clientRef.current
       .getVariants(listingId)
       .then((response) => {
         if (cancelled) {
@@ -109,7 +121,7 @@ export function VariantsEditor({
       cancelled = true;
     };
     // Load once per listing; never re-fetch (and wipe the vendor's draft) on re-render.
-  }, [client, listingId]);
+  }, [listingId]);
 
   const errorText = useCallback(
     (key: VariantErrorKey | undefined) =>
@@ -147,46 +159,19 @@ export function VariantsEditor({
       setRows(draft.rows);
       setStatus({ kind: "saved", message: t("listings.variants.saved") });
     } catch (error) {
-      const apiFields =
-        error instanceof ApiError && Array.isArray(error.details.fields)
-          ? (error.details.fields as Array<{ field?: string; message?: string }>)
-          : [];
-      if (apiFields.length > 0) {
-        const nextErrors: VariantErrors = { ...found };
-        for (const entry of apiFields) {
-          const field = entry.field ?? "";
-          const variantMatch = /^variants\.(\d+)\.(?:price_ngwee|stock_qty|sku)$/.exec(field);
-          if (variantMatch) {
-            const index = variantMatch[1];
-            const leaf = field.endsWith("price_ngwee")
-              ? "price"
-              : field.endsWith("stock_qty")
-                ? "stock"
-                : "sku";
-            nextErrors[`variants.${index}.${leaf}`] =
-              leaf === "price" ? "invalidPrice" : leaf === "stock" ? "invalidStock" : "invalidSku";
-          }
-        }
-        if (Object.keys(nextErrors).length > 0) {
-          setErrors(nextErrors);
-        }
-        const firstMessage = apiFields.find((entry) => entry.message)?.message;
-        setStatus({
-          kind: "error",
-          message: firstMessage ?? t("listings.variants.saveFailed"),
-        });
-      } else {
-        const reason =
-          error instanceof ApiError && typeof error.details.reason === "string"
-            ? (error.details.reason as VariantErrorKey)
-            : null;
-        setStatus({
-          kind: "error",
-          message: reason
-            ? t(`listings.variants.errors.${reason}`, { max: MAX_GROUPS })
-            : t("listings.variants.saveFailed"),
-        });
+      const parsed = parseVariantSaveError(error);
+      if (Object.keys(parsed.errors).length > 0) {
+        setErrors(parsed.errors);
       }
+      let message = t("listings.variants.saveFailed");
+      if (parsed.summary.kind === "validationMessage") {
+        message = parsed.summary.message;
+      } else if (parsed.summary.kind === "reason") {
+        message = t(`listings.variants.errors.${parsed.summary.reasonKey}`, { max: MAX_GROUPS });
+      } else if (parsed.summary.kind === "fixErrors") {
+        message = t("listings.variants.fixErrors");
+      }
+      setStatus({ kind: "error", message });
     } finally {
       setSaving(false);
     }
@@ -345,7 +330,7 @@ export function VariantsEditor({
                     i === gi
                       ? {
                           ...g,
-                          values: [...g.values, { key: newKey("value"), label: "", swatchHex: "" }],
+                          values: [...g.values, emptyValue(g.display)],
                         }
                       : g,
                   ),
@@ -380,7 +365,7 @@ export function VariantsEditor({
                 key: newKey("group"),
                 name: "",
                 display: groups.length === 0 ? "swatch" : "pill",
-                values: [{ key: newKey("value"), label: "", swatchHex: "" }],
+                values: [emptyValue(groups.length === 0 ? "swatch" : "pill")],
               },
             ])
           }
