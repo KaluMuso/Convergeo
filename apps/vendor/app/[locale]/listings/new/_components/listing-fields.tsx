@@ -14,7 +14,7 @@ import type {
   StockMode,
   UsedGrade,
 } from "../_lib/types";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 export type ListingFieldValues = {
   priceZmw: string;
@@ -138,6 +138,12 @@ type ListingFieldsProps = {
   showProductClassSelect?: boolean;
   /** Server (or client) field messages keyed by API field name. */
   errors?: Record<string, string>;
+  /** Quick-list: keep price visible; tuck other fields behind one disclosure. */
+  optionalBehindDisclosure?: boolean;
+  moreDetailsLabel?: string;
+  moreDetailsOpen?: boolean;
+  onMoreDetailsOpenChange?: (open: boolean) => void;
+  moreDetailsFooter?: ReactNode;
 };
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
@@ -323,6 +329,11 @@ export function ListingFields({
   inventoryReadOnly = false,
   showProductClassSelect = false,
   errors = {},
+  optionalBehindDisclosure = false,
+  moreDetailsLabel,
+  moreDetailsOpen,
+  onMoreDetailsOpenChange,
+  moreDetailsFooter,
 }: ListingFieldsProps) {
   const priceError =
     values.priceZmw && !isValidZmwDecimal(values.priceZmw)
@@ -333,37 +344,8 @@ export function ListingFields({
     onChange(applyListingFieldPatch(values, patch));
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {showProductClassSelect ? (
-        <>
-          <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
-            <Select
-              disabled={inventoryReadOnly}
-              value={values.productClass}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                handleChange({ productClass: event.target.value as ProductClass })
-              }
-            >
-              <option value="A">{labels.classA}</option>
-              <option value="B">{labels.classB}</option>
-              <option value="C">{labels.classC}</option>
-              <option value="D" disabled={!allowStandaloneClasses}>
-                {labels.classD}
-              </option>
-              <option value="E" disabled={!allowStandaloneClasses}>
-                {labels.classE}
-              </option>
-            </Select>
-          </FormField>
-
-          {!allowStandaloneClasses ? (
-            <p className="text-xs text-text-2" role="note">
-              {labels.standaloneClassHint}
-            </p>
-          ) : null}
-        </>
-      ) : null}
+  const classHintsBlock = (
+    <>
       {values.productClass === "D" ? (
         <p className="text-xs text-text-2" role="note">
           {labels.classHintD}
@@ -374,7 +356,41 @@ export function ListingFields({
           {labels.classHintE}
         </p>
       ) : null}
+    </>
+  );
 
+  const productClassBlock = showProductClassSelect ? (
+    <>
+      <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
+        <Select
+          disabled={inventoryReadOnly}
+          value={values.productClass}
+          onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+            handleChange({ productClass: event.target.value as ProductClass })
+          }
+        >
+          <option value="A">{labels.classA}</option>
+          <option value="B">{labels.classB}</option>
+          <option value="C">{labels.classC}</option>
+          <option value="D" disabled={!allowStandaloneClasses}>
+            {labels.classD}
+          </option>
+          <option value="E" disabled={!allowStandaloneClasses}>
+            {labels.classE}
+          </option>
+        </Select>
+      </FormField>
+
+      {!allowStandaloneClasses ? (
+        <p className="text-xs text-text-2" role="note">
+          {labels.standaloneClassHint}
+        </p>
+      ) : null}
+    </>
+  ) : null;
+
+  const saleUnitBlock = (
+    <>
       <FormField label={labels.saleUnitLabel}>
         <Select
           disabled={inventoryReadOnly}
@@ -422,23 +438,31 @@ export function ListingFields({
           </FormField>
         </div>
       ) : null}
+    </>
+  );
 
-      <FormField
-        label={labels.priceLabel}
-        helpText={values.saleUnit === "each" ? labels.priceHelp : labels.pricePerStepHelp}
-        errorMessage={priceError}
-      >
-        <Input
-          inputMode="decimal"
-          placeholder={labels.pricePlaceholder}
-          value={values.priceZmw}
-          onChange={(event: ChangeEvent<HTMLInputElement>) =>
-            handleChange({ priceZmw: event.target.value })
-          }
-          error={Boolean(priceError)}
-        />
-      </FormField>
+  const priceBlock = (
+    <FormField
+      label={labels.priceLabel}
+      required={optionalBehindDisclosure}
+      requiredMarker="*"
+      helpText={values.saleUnit === "each" ? labels.priceHelp : labels.pricePerStepHelp}
+      errorMessage={priceError}
+    >
+      <Input
+        inputMode="decimal"
+        placeholder={labels.pricePlaceholder}
+        value={values.priceZmw}
+        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+          handleChange({ priceZmw: event.target.value })
+        }
+        error={Boolean(priceError)}
+      />
+    </FormField>
+  );
 
+  const afterPriceBlock = (
+    <>
       <FormField label={labels.conditionLabel} errorMessage={errors.condition}>
         <Select
           value={values.condition}
@@ -679,6 +703,47 @@ export function ListingFields({
           {labels.wholesaleMeasureUnavailable}
         </p>
       ) : null}
+    </>
+  );
+
+  const optionalBlock = (
+    <>
+      {productClassBlock}
+      {classHintsBlock}
+      {saleUnitBlock}
+      {afterPriceBlock}
+    </>
+  );
+
+  if (optionalBehindDisclosure) {
+    return (
+      <div className="flex flex-col gap-4" data-testid="listing-fields-quick">
+        {priceBlock}
+        <details
+          data-testid="listing-more-details"
+          open={moreDetailsOpen}
+          onToggle={(event) => onMoreDetailsOpenChange?.(event.currentTarget.open)}
+          className="rounded-lg border border-border bg-surface p-3"
+        >
+          <summary className="min-h-11 cursor-pointer list-none text-sm font-medium text-text marker:content-none [&::-webkit-details-marker]:hidden">
+            {moreDetailsLabel}
+          </summary>
+          <div className="mt-3 flex flex-col gap-4 border-t border-border pt-3">
+            {optionalBlock}
+            {moreDetailsFooter}
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {productClassBlock}
+      {classHintsBlock}
+      {saleUnitBlock}
+      {priceBlock}
+      {afterPriceBlock}
     </div>
   );
 }

@@ -1356,7 +1356,9 @@
 :root {
   /* Shared names: glass-bg aliases the opaque fallback tint (legible without blur). */
   --glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
-  --glass-blur: 14px;
+  --glass-blur-min: 8px;
+  --glass-blur-max: 16px;
+  --glass-blur: clamp(var(--glass-blur-min), 1.2vw + 10px, var(--glass-blur-max));
   --glass-saturate: 1.5;
   --glass-border: color-mix(in srgb, #ffffff 60%, transparent);
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
@@ -1365,6 +1367,7 @@
   --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 72%, transparent);
   --glass-bg-card: color-mix(in srgb, var(--surface) 64%, transparent);
   --glass-bg-fallback: var(--glass-bg);
+  --glass-bg-strip: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 
 [data-theme="dark"] {
@@ -1374,6 +1377,7 @@
   --glass-bg-bar: color-mix(in srgb, var(--surface) 70%, transparent);
   --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 66%, transparent);
   --glass-bg-card: color-mix(in srgb, var(--surface) 58%, transparent);
+  --glass-bg-strip: color-mix(in srgb, var(--surface) 76%, transparent);
 }
 
 .v-glass {
@@ -1407,6 +1411,9 @@
   .v-glass--card {
     background: var(--glass-bg-card);
   }
+  .v-glass--strip {
+    background: var(--glass-bg-strip);
+  }
 }
 
 /* Dim + lightly frosted scrim behind glass modals and sheets. */
@@ -1432,6 +1439,7 @@
   .v-glass--bar,
   .v-glass--overlay,
   .v-glass--card,
+  .v-glass--strip,
   .v-hero__dots-pill.v-glass--card {
     background: var(--surface-elevated);
     -webkit-backdrop-filter: none;

@@ -153,9 +153,15 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
           data-order-id={order.id}
           data-order-status={order.status}
         >
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-semibold text-text">{order.preview_title}</p>
-            <StatusChip tone={orderStatusTone(order.status)} label={statusLabel} />
+          <div className="flex min-w-0 items-start gap-2">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text">
+              {order.preview_title}
+            </p>
+            <StatusChip
+              className="shrink-0"
+              tone={orderStatusTone(order.status)}
+              label={statusLabel}
+            />
           </div>
           <p className="mt-1 text-xs text-text-3">
             {t("queue.card.items", { count: order.item_count })}
