@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_moderator
+from app.core.auth import CurrentUser, require_moderator, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -381,7 +381,7 @@ class BusinessTpinAdminUpdate(BaseModel):
 def admin_set_business_tpin(
     business_id: UUID,
     body: BusinessTpinAdminUpdate,
-    current_user: Annotated[CurrentUser, Depends(require_moderator())],
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> dict[str, Any]:

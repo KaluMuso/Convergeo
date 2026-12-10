@@ -441,3 +441,20 @@ def test_admin_tpin_needs_reason_and_valid_digits(
         )
         assert response.status_code in (400, 422)
     assert fake_client.tables["vendor_businesses"].rows[0]["tpin"] is None
+
+
+def test_moderator_cannot_change_business_tpin(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    fake_client.tables["vendor_businesses"].rows.append({"id": BIZ_1, "tpin": None})
+    response = api_client.put(
+        f"/admin/vendors/businesses/{BIZ_1}/tpin",
+        headers=_auth_headers(),
+        json={"tpin": "1002003004", "reason": "should be refused"},
+    )
+    assert response.status_code == 403
+    assert fake_client.tables["vendor_businesses"].rows[0]["tpin"] is None
