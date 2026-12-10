@@ -111,7 +111,7 @@
     "themeSystem": "System",
     "notificationsTitle": "Notifications",
     "whatsapp": "WhatsApp",
-    "whatsappHelp": "Order updates and delivery alerts on WhatsApp.",
+    "whatsappHelp": "Order updates and delivery alerts on WhatsApp. Reply STOP to opt out.",
     "sms": "SMS",
     "smsHelp": "Fallback texts when WhatsApp is unavailable.",
     "email": "Email",
