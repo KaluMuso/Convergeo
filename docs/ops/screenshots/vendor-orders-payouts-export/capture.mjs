@@ -37,6 +37,8 @@ async function captureDir(browser, backend, outDir, theme) {
   console.log("wrote", file);
 }
 
+const STASH_LABEL = "vendor-orders-payouts-export-before";
+
 const backend = await startMockBackend({ port: 54332 });
 backend.setRoles(["vendor"]);
 
@@ -45,7 +47,7 @@ const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] 
 try {
   let stashed = false;
   try {
-    execSync(`git stash push -m screenshot-before -q -- ${PAYOUTS_VIEW}`, { cwd: REPO });
+    execSync(`git stash push -m "${STASH_LABEL}" -q -- ${PAYOUTS_VIEW}`, { cwd: REPO });
     stashed = true;
   } catch {
     stashed = false;
@@ -53,7 +55,9 @@ try {
   await captureDir(browser, backend, join(HERE, "before"), "light");
   await captureDir(browser, backend, join(HERE, "before"), "dark");
   if (stashed) {
-    execSync("git stash pop -q", { cwd: REPO });
+    const stashRef = `stash^{/${STASH_LABEL}}`;
+    execSync(`git stash apply -q ${stashRef}`, { cwd: REPO });
+    execSync(`git stash drop -q ${stashRef}`, { cwd: REPO });
     await new Promise((resolve) => setTimeout(resolve, 5_000));
   }
   await captureDir(browser, backend, join(HERE, "after"), "light");

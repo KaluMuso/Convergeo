@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import io
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from app.errors import AppError
@@ -13,6 +13,9 @@ from app.services.notifications.templates.whatsapp import format_k
 
 LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
 MAX_RANGE_DAYS = 366
+MAX_EXPORT_ROWS = 50_000
+
+_FORMULA_PREFIXES: Final = ("=", "+", "-", "@", "\t", "\r")
 
 CSV_HEADERS: tuple[str, ...] = (
     "row_type",
@@ -80,6 +83,35 @@ def export_filename(*, from_day: date, to_day: date) -> str:
     return f"orders-payouts-{from_day.isoformat()}_{to_day.isoformat()}.csv"
 
 
+def csv_cell(value: Any) -> str:
+    """Neutralise spreadsheet formula injection for string cells."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    text = str(value)
+    if text.startswith(_FORMULA_PREFIXES):
+        return "'" + text
+    return text
+
+
+def ensure_export_row_cap(*, order_count: int, payout_count: int) -> None:
+    total = order_count + payout_count
+    if total > MAX_EXPORT_ROWS:
+        raise AppError(
+            code="export.too_many_rows",
+            message=f"Export exceeds the maximum of {MAX_EXPORT_ROWS} rows",
+            http_status=400,
+            details={
+                "message_key": "vendor.payouts.exportOrdersPayouts.errors.tooManyRows",
+                "max_rows": MAX_EXPORT_ROWS,
+                "row_count": total,
+            },
+        )
+
+
 def to_iso_timestamp(value: str) -> str:
     normalized = value.replace("Z", "+00:00")
     parsed = datetime.fromisoformat(normalized)
@@ -113,10 +145,10 @@ def build_orders_payouts_csv(
         rows.append(
             [
                 "order",
-                order_id,
-                to_iso_timestamp(str(order["created_at"])),
-                str(order.get("status") or ""),
-                str(order.get("fulfilment") or ""),
+                csv_cell(order_id),
+                csv_cell(to_iso_timestamp(str(order["created_at"]))),
+                csv_cell(order.get("status") or ""),
+                csv_cell(order.get("fulfilment") or ""),
                 "",
                 str(amount_ngwee),
                 format_k(amount_ngwee),
@@ -129,14 +161,14 @@ def build_orders_payouts_csv(
         rows.append(
             [
                 "payout",
-                str(payout["id"]),
-                to_iso_timestamp(str(payout["created_at"])),
-                str(payout.get("status") or ""),
+                csv_cell(payout["id"]),
+                csv_cell(to_iso_timestamp(str(payout["created_at"]))),
+                csv_cell(payout.get("status") or ""),
                 "",
-                str(payout.get("rail") or ""),
+                csv_cell(payout.get("rail") or ""),
                 str(amount_ngwee),
                 format_k(amount_ngwee),
-                str(payout.get("lenco_reference") or ""),
+                csv_cell(payout.get("lenco_reference") or ""),
             ]
         )
 

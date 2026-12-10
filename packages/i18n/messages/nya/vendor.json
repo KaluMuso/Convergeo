@@ -1572,6 +1572,7 @@
         "rangeTooLong": "⚠ Choose a range of one year or less.",
         "futureEnd": "⚠ The end date cannot be in the future.",
         "rateLimited": "⚠ Too many downloads. Wait a minute and try again.",
+        "tooManyRows": "⚠ That range has too many orders and payouts. Choose a shorter date range.",
         "downloadFailed": "⚠ We could not prepare that file. Try again."
       }
     },

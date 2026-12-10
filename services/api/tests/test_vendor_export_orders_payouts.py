@@ -37,6 +37,7 @@ class FakeQuery:
         self._maybe_single = False
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
+        self._range: tuple[int, int] | None = None
         self._in_filters: list[tuple[str, list[Any]]] = []
         self._gte: list[tuple[str, Any]] = []
         self._lt: list[tuple[str, Any]] = []
@@ -69,6 +70,10 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -78,6 +83,9 @@ class FakeQuery:
         if self._order is not None:
             column, desc = self._order
             rows = sorted(rows, key=lambda row: str(row.get(column, "")), reverse=desc)
+        if self._range is not None:
+            start, end = self._range
+            rows = rows[start : end + 1]
         if self._limit is not None:
             rows = rows[: self._limit]
         if self._maybe_single:
@@ -200,7 +208,7 @@ def _seed_fake_rows(fake: FakeSupabaseClient) -> None:
             "amount_ngwee": 50_000,
             "rail": "mtn",
             "status": "paid",
-            "lenco_reference": "pay-fake-export-a",
+            "lenco_reference": "=cmd|'/c calc'!A0",
             "created_at": "2026-06-20T08:30:00+00:00",
         }
     )
@@ -325,7 +333,8 @@ def test_filename_and_headers(api_client: TestClient) -> None:
     payout_row = next(row for row in rows[1:] if row[0] == "payout")
     assert payout_row[6] == "50000"
     assert payout_row[7] == "K500.00"
-    assert payout_row[8] == "pay-fake-export-a"
+    assert payout_row[8] == "'=cmd|'/c calc'!A0"
+    assert response.headers.get("cache-control") == "private, no-store"
     assert order_row[2].startswith("2026-06-15T")
 
 
@@ -363,6 +372,29 @@ def test_date_validation_rejects_bad_query(api_client: TestClient) -> None:
         headers={"Authorization": f"Bearer {TOKEN_A}"},
     )
     assert response.status_code == 422
+
+
+def test_rate_limit_key_is_vendor_id(
+    api_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+
+    def _bump(**kwargs: object) -> tuple[bool, int]:
+        seen.append(str(kwargs.get("key")))
+        return (True, 0)
+
+    monkeypatch.setattr("app.routers.vendor_export.bump_rate_counter", _bump)
+    with patch(
+        "app.routers.vendor_export.validate_export_date_range",
+        wraps=lambda **kwargs: None,
+    ):
+        response = api_client.get(
+            _export_url(),
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+        )
+    assert response.status_code == 200
+    assert seen == [VENDOR_A_ID]
 
 
 def test_rate_limited(api_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -405,3 +437,27 @@ def test_validate_export_date_range_unit() -> None:
             today_lusaka=date(2026, 1, 15),
         )
     assert future.value.http_status == 400
+
+
+def test_csv_cell_neutralises_formula_prefixes() -> None:
+    from app.services.vendor_exports.orders_payouts_csv import csv_cell
+
+    assert csv_cell("=1+1") == "'=1+1"
+    assert csv_cell("@cmd") == "'@cmd"
+    assert csv_cell(-500) == "-500"
+
+
+def test_ensure_export_row_cap() -> None:
+    from app.errors import AppError
+    from app.services.vendor_exports.orders_payouts_csv import (
+        MAX_EXPORT_ROWS,
+        ensure_export_row_cap,
+    )
+
+    ensure_export_row_cap(order_count=1, payout_count=1)
+    with pytest.raises(AppError) as too_many:
+        ensure_export_row_cap(
+            order_count=MAX_EXPORT_ROWS,
+            payout_count=1,
+        )
+    assert too_many.value.code == "export.too_many_rows"
