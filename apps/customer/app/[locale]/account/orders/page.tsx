@@ -17,6 +17,8 @@ import { getAccountListSession } from "../_components/account-list-server";
 import { BuyAgain } from "./_components/buy-again";
 import { buildBuyAgainLabels } from "./_components/buy-again-labels";
 import { createOrdersApiClient } from "./_components/orders-api";
+import { OrdersSubnav } from "./_components/orders-subnav";
+import { totalAwaitingGroups } from "./_components/to-pay-utils";
 
 import type { Metadata } from "next";
 
@@ -92,6 +94,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
   }
 
   const totalGroups = groups.length;
+  const awaitingTabCount = totalAwaitingGroups(groups);
   const visibleGroups = sliceBrowsePage(groups, page);
 
   if (totalGroups === 0) {
@@ -117,6 +120,8 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
       <header className="space-y-1">
         <h2 className="font-display text-h2 text-display-ink">{t("title")}</h2>
       </header>
+
+      <OrdersSubnav locale={locale} awaitingCount={awaitingTabCount} />
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {visibleGroups.map((group) => (

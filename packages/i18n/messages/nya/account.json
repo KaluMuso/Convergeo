@@ -190,5 +190,64 @@
     "errors": {
       "rateLimited": "⚠ Too many requests. Please try again shortly."
     }
+  },
+  "orders": {
+    "tabs": {
+      "aria": "⚠ Order lists",
+      "all": "⚠ All orders",
+      "toPay": "⚠ To pay"
+    },
+    "toPay": {
+      "empty": {
+        "title": "⚠ Nothing waiting for payment",
+        "body": "⚠ When checkout does not finish, your unpaid orders will show here."
+      },
+      "countdown": {
+        "headline": "⚠ Pay before this time or the order is cancelled",
+        "days": "⚠ days",
+        "hours": "⚠ hrs",
+        "minutes": "⚠ min",
+        "seconds": "⚠ sec",
+        "expired": "⚠ Window ended",
+        "ariaLabel": "⚠ Time left: {time}"
+      },
+      "expired": "⚠ Payment window ended. This order can no longer be paid here.",
+      "priceTotal": "⚠ Total to pay now",
+      "vendorLine": "⚠ From {vendor}",
+      "itemCount": "⚠ {count} items",
+      "viewOrder": "⚠ View order",
+      "networkLegend": "⚠ Mobile network",
+      "phone": {
+        "label": "⚠ Mobile number for the payment prompt",
+        "help": "⚠ MTN numbers start with 096 or 076. Airtel numbers start with 097 or 077.",
+        "placeholder": "⚠ e.g. 97 123 4567"
+      },
+      "rail": {
+        "mtn": "⚠ MTN",
+        "airtel": "⚠ Airtel"
+      },
+      "payAll": "⚠ Pay all",
+      "payOne": "⚠ Pay now",
+      "paying": "⚠ Sending prompt…",
+      "stickySummary": "⚠ Pay {amount} · {count} orders",
+      "inProgress": "⚠ Check your phone and approve the payment prompt.",
+      "cancel": {
+        "prompt": "⚠ No prompt? Cancel and try again",
+        "confirmTitle": "⚠ Cancel this payment attempt?",
+        "confirmBody": "⚠ We will check with your network that nothing was taken. You can send a fresh prompt after.",
+        "confirmAction": "⚠ Yes, cancel attempt",
+        "confirmDismiss": "⚠ Keep waiting",
+        "cancelling": "⚠ Cancelling…",
+        "error": "⚠ Could not cancel right now. Wait a moment or check your phone.",
+        "collected": "⚠ Your payment is already going through. Do not pay again."
+      },
+      "errors": {
+        "invalidPhone": "⚠ Enter a valid Zambian mobile number.",
+        "railMismatch": "⚠ This number belongs to a different network than the one you chose.",
+        "railZamtel": "⚠ Zamtel numbers cannot pay here yet. Use MTN or Airtel.",
+        "inFlight": "⚠ A payment prompt is already in progress for this order.",
+        "generic": "⚠ Could not start payment. Try again in a moment."
+      }
+    }
   }
 }

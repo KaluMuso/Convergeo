@@ -56,6 +56,7 @@ vi.mock("@vergeo/auth/server-client", () => ({
 vi.mock("next/headers", () => ({ cookies: async () => ({}) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => "/en/account/orders",
   notFound: () => {
     throw new Error("notFound");
   },
@@ -68,14 +69,18 @@ vi.mock("next-intl/server", () => ({
   getRequestConfig: (config: unknown) => config,
   setRequestLocale: () => undefined,
 }));
-vi.mock("next-intl", () => ({
-  createTranslator: () =>
+vi.mock("next-intl", () => {
+  const translate = () =>
     Object.assign(
       (key: string, values?: Record<string, string | number>) =>
         `${key}${values ? ` ${Object.values(values).join(" ")}` : ""}`,
       { raw: (key: string) => key },
-    ),
-}));
+    );
+  return {
+    createTranslator: translate,
+    useTranslations: translate,
+  };
+});
 vi.mock("./_components/orders-api", () => ({
   createOrdersApiClient: (getToken: () => string) => ({
     listOrders: async () => {
