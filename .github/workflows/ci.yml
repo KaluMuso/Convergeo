@@ -513,6 +513,9 @@ jobs:
       - name: E2E bottom-nav locator contract tests
         run: node --experimental-strip-types --test scripts/qa/self-test/e2e-nav-contract.test.mjs
 
+      - name: Vendor KYC heading copy contract (QA-1 #1188)
+        run: node --test scripts/qa/self-test/vendor-kyc-heading-copy.test.mjs
+
       # RC-5: required-synthetic-surface checks (PDP buy box, cart terminal
       # state, vendor storefront) must genuinely wait in strict mode instead
       # of racing an instant isVisible() sample — proven from E2E run #52's
