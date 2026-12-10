@@ -73,7 +73,7 @@ FROM public.orders o WHERE o.id = {order_sql};
 PLATFORM_LEGAL_NAME = "Convergeo Online Services"
 PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
 PLATFORM_PACRA = "320180016220"
-MARKETPLACE_LINE = "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
+MARKETPLACE_LINE = "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
 
 
 def load_seller_tax_ids(order_id: str) -> tuple[str | None, str | None]:
@@ -138,7 +138,7 @@ WHERE o.id = {order_sql};
         "order_created_at": row.get("order_created_at"),
         "fulfilment": row.get("fulfilment"),
         "seller": {
-            "name": row.get("shop_name") or "Vergeo5 shop",
+            "name": row.get("shop_name") or "Convergeo shop",
             # vendor_businesses.tpin (migration 20261210000000); None => "not yet provided".
             "tpin": seller_tpin,
             # Optional ZRA Smart Invoice no. the seller issued for this order.
@@ -149,7 +149,7 @@ WHERE o.id = {order_sql};
         },
         "platform": {
             "legal_name": PLATFORM_LEGAL_NAME,
-            "brand": "Vergeo5",
+            "brand": "Convergeo",
             "address": PLATFORM_ADDRESS,
             "pacra": PLATFORM_PACRA,
             "tpin": (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None,

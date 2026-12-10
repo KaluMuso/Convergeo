@@ -94,7 +94,7 @@ def test_scrub_removes_plaintext_pin_and_qr_token(app_db: PgConn) -> None:
     scrubbed = json.loads(res.rows[-1])
     assert "pickup_pin" not in scrubbed and "pickup_qr_token" not in scrubbed
     assert "123456" not in res.rows[-1]
-    assert scrubbed["pickup_details"] == "Your pickup PIN is in your Vergeo5 order page."
+    assert scrubbed["pickup_details"] == "Your pickup PIN is in your Convergeo order page."
     untouched = app_db.run(
         "select payload ->> 'pickup_details' from public.notification_outbox "
         f"where dedupe_key = 'scrub-{odd}'"
