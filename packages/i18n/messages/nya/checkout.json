@@ -152,7 +152,7 @@
     "pageTitle": "Kugula",
     "contact": {
       "title": "Zambiri zanu",
-      "subtitle": "⚠ We send order updates by email and in the app.",
+      "subtitle": "⚠ You'll get order updates in the app, and by email if your account has one.",
       "phoneLabel": "Nambala ya mobile",
       "phoneHelp": "⚠ MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",
@@ -174,7 +174,7 @@
       "throttled": "Mwayesera kwambiri — dikirani {seconds}s",
       "generic": "Kutsimikiza kwalephera. Yesaninso.",
       "skippedLoggedIn": "Tikugwiritsa nambala ya phone ya akaunti yanu",
-      "needPhone": "⚠ Add your phone number to continue. Order updates go by email and in the app.",
+      "needPhone": "⚠ Add your phone number to continue. You'll get order updates in the app, and by email if your account has one.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",

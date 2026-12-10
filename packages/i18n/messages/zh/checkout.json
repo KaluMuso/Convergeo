@@ -131,7 +131,7 @@
     },
     "contact": {
       "title": "您的联系方式",
-      "subtitle": "订单动态会通过电子邮件和应用内通知发送给您。",
+      "subtitle": "您会在应用内收到订单动态；若账户绑定了邮箱，也会通过电子邮件发送。",
       "phoneLabel": "手机号码",
       "phoneHelp": "MTN 或 Airtel——我们将用它确认您的配送。",
       "phonePlaceholder": "97X XXX XXX",
@@ -153,7 +153,7 @@
       "throttled": "尝试次数太多。请等 {seconds} 秒后再试。",
       "generic": "没有成功。请核对验证码后重试。",
       "skippedLoggedIn": "使用您账户的电话号码",
-      "needPhone": "请添加手机号码以继续。订单动态会通过电子邮件和应用内通知发送给您。",
+      "needPhone": "请添加手机号码以继续。您会在应用内收到订单动态；若账户绑定了邮箱，也会通过电子邮件发送。",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",

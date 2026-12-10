@@ -131,7 +131,7 @@
     },
     "contact": {
       "title": "Vos coordonnées",
-      "subtitle": "Nous envoyons les mises à jour de commande par e-mail et dans l'application.",
+      "subtitle": "Vous recevrez les mises à jour de commande dans l'application, et par e-mail si votre compte en dispose.",
       "phoneLabel": "Numéro de téléphone",
       "phoneHelp": "MTN ou Airtel — nous l'utiliserons pour confirmer votre livraison.",
       "phonePlaceholder": "97X XXX XXX",
@@ -153,7 +153,7 @@
       "throttled": "Trop d'essais. Attendez {seconds} s, puis réessayez.",
       "generic": "Cela n'a pas marché. Vérifiez le code et réessayez.",
       "skippedLoggedIn": "Utilisation du numéro de téléphone de votre compte",
-      "needPhone": "Ajoutez votre numéro pour continuer. Les mises à jour de commande arrivent par e-mail et dans l'application.",
+      "needPhone": "Ajoutez votre numéro pour continuer. Vous recevrez les mises à jour de commande dans l'application, et par e-mail si votre compte en dispose.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
