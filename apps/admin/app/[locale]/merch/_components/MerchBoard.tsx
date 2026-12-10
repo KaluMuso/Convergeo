@@ -145,7 +145,7 @@ export function MerchBoard({ locale }: MerchBoardProps) {
     <div className="space-y-4">
       <p className="text-xs text-muted">{tBoard("lusakaTz")}</p>
 
-      {preview ? (
+      {preview?.customer_path ? (
         <div className="rounded-md border border-border bg-bg p-3 text-sm">
           <a
             href={`${CUSTOMER_ORIGIN}${preview.customer_path}`}
