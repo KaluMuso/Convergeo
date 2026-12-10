@@ -19,7 +19,7 @@ This is the same class of failure Next documents for mixing ISR segment config w
 
 | Check                          | Location                                       |
 | ------------------------------ | ---------------------------------------------- |
-| Segment must be dynamic        | `page.segment-config.test.ts`                  |
+| Segment must be dynamic        | `page.test.tsx` (exports + staging-shaped SSR) |
 | Staging-shaped payload renders | `page.test.tsx` (`stagingShapedEvent` fixture) |
 | Before/after screenshots       | `docs/ops/screenshots/issue-1358/`             |
 

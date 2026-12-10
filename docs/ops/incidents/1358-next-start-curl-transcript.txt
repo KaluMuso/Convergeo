@@ -1,0 +1,62 @@
+# #1380 — raw `next start` + `curl` (Cloud Agent 2026-12-10 UTC)
+
+Environment: `apps/customer`, Next.js 15.5.29, dummy `NEXT_PUBLIC_SUPABASE_*`.
+
+## Fix branch (`export const dynamic = "force-dynamic"`, no segment `revalidate`)
+
+### `next build` (tail)
+
+```
+ƒ Middleware                                                                  206 kB
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+Full log: `docs/ops/incidents/1358-next-build-fix-branch.txt`.
+
+### `next start --port 3010`
+
+```
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3010
+   - Network:      http://172.30.0.2:3010
+
+ ✓ Starting...
+ ✓ Ready in 761ms
+```
+
+### `curl` (unknown slug; no `DYNAMIC_SERVER_USAGE`)
+
+```bash
+$ curl -sI http://127.0.0.1:3010/en/e/fake-slug-test | head -1
+HTTP/1.1 200 OK
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3010/en/e/fake-slug-test
+200
+```
+
+(Server serves the event route shell without `digest: DYNAMIC_SERVER_USAGE` in stderr.)
+
+## Broken segment (ISR `revalidate = 300` + `cookies()` on same route)
+
+Repro steps: restore `export const revalidate = 300` and remove `dynamic = "force-dynamic"` on
+`apps/customer/app/[locale]/(shop)/e/[slug]/page.tsx`, then same `next build` && `next start`.
+
+### `curl`
+
+```bash
+$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3010/en/e/fake-slug-test
+500
+```
+
+### `next start` stderr (abridged)
+
+```
+⨯ [Error: An error occurred in the Server Components render. ...] {
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+```
+
+(Captured on this branch during initial #1380 repro; see `docs/ops/incidents/1358-event-page-500-repro.md`.)
