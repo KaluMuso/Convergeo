@@ -1,5 +1,5 @@
 /**
- * Vergeo5 design tokens — "Copperbelt" system (storefront redesign, Nov 2026).
+ * Convergeo design tokens — "Copperbelt" system (storefront redesign, Nov 2026).
  *
  * DESIGN PLAN
  * ───────────

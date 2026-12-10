@@ -84,7 +84,9 @@ it("switching to a courier confirms; switching to own delivery saves directly", 
   const client = setup({ ...OFF, free_delivery_method: "self_delivery" });
   fireEvent.click(await screen.findByTestId("delivery-method-platform_courier"));
   expect(client.update).not.toHaveBeenCalled();
-  expect(screen.getByTestId("delivery-confirm")).toHaveTextContent("Switch to a Vergeo5 courier?");
+  expect(screen.getByTestId("delivery-confirm")).toHaveTextContent(
+    "Switch to a Convergeo courier?",
+  );
   fireEvent.click(screen.getByTestId("delivery-confirm-yes"));
   await waitFor(() =>
     expect(client.update).toHaveBeenCalledWith({

@@ -1,3 +1,4 @@
+import { apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
@@ -36,6 +37,7 @@ export function generateStaticParams() {
 
 function buildPendingLabels(locale: string, messages: AbstractIntlMessages): PendingLabels {
   const t = createTranslator({ locale, messages, namespace: "checkout" });
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   return {
     pageTitle: t("checkout.pending.pageTitle"),
@@ -65,6 +67,7 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
       contactCta: t("checkout.pending.cod.contactCta"),
       continueShopping: t("checkout.pending.cod.continueShopping"),
     },
+    apiErrors: apiErrorMessages((key) => commonT(key as never)),
     viewOrder: t("checkout.pending.viewOrder"),
     ticketUnavailableBody: t("checkout.pending.ticketUnavailableBody"),
     ussd: {
