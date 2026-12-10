@@ -514,6 +514,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /vendor/free-bookings/{booking_id}/accept": STANDARD_WRITE,
     "POST /vendor/free-bookings/{booking_id}/decline": STANDARD_WRITE,
     "POST /support/send": ADMIN_WRITE,
+    "POST /support/whatsapp/read": ADMIN_WRITE,
+    "POST /support/whatsapp/reply": ADMIN_WRITE,
     "POST /tickets/checkout": PAYMENT_WRITE,
     "POST /tickets/rsvp": PAYMENT_WRITE,
     "POST /tickets/transfers/{transfer_id}/cancel": STANDARD_WRITE,

@@ -6,6 +6,7 @@ import { getAdminTranslator } from "../../../lib/admin-translator";
 import { AdminPage } from "../_components/admin-page";
 
 import { SupportInbox } from "./_components/SupportInbox";
+import { SupportNav } from "./_components/SupportNav";
 
 import type { Metadata } from "next";
 
@@ -29,6 +30,7 @@ export default async function SupportPage({ params }: PageProps) {
 
   return (
     <AdminPage title={t("title")} subtitle={t("subtitle")}>
+      <SupportNav active="lookup" />
       <SupportInbox locale={locale} />
     </AdminPage>
   );
