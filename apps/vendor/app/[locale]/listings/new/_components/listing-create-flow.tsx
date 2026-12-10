@@ -13,6 +13,7 @@ import { vendorErrorMessageKey } from "../../../_lib/vendor-errors";
 import { createKycClient } from "../../../onboarding/_lib/kyc-client";
 import { ListingTipsPanel } from "../../_components/listing-guide";
 import { PlanUsageCard } from "../../_components/plan-usage-card";
+import { useCanPickListingProductClass } from "../../_lib/listing-class-admin";
 import {
   buildListingFieldLabels,
   FIELD_ERRORS_KEY,
@@ -80,6 +81,8 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
   );
 
   const fieldErrorMessages = useMemo(() => readFieldErrorMessages(t.raw(FIELD_ERRORS_KEY)), [t]);
+
+  const showProductClassSelect = useCanPickListingProductClass(session);
 
   const commissionLabels = useMemo(
     () => ({
@@ -200,6 +203,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
                 client={listingClient}
                 productId={selectedProduct.entity_id}
                 wholesaleEnabled={wholesaleEnabled}
+                showProductClassSelect={showProductClassSelect}
                 onSuccess={(response, requiresEvidence) =>
                   handleSuccess(response, "attach", requiresEvidence)
                 }
@@ -230,6 +234,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
         <NewCanonicalForm
           client={listingClient}
           wholesaleEnabled={wholesaleEnabled}
+          showProductClassSelect={showProductClassSelect}
           onSuccess={(response, requiresEvidence) =>
             handleSuccess(response, "new_canonical", requiresEvidence)
           }
@@ -275,6 +280,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
         <QuickListForm
           client={listingClient}
           wholesaleEnabled={wholesaleEnabled}
+          showProductClassSelect={showProductClassSelect}
           onSuccess={(response, requiresEvidence) =>
             handleSuccess(response, "quick_list", requiresEvidence)
           }
