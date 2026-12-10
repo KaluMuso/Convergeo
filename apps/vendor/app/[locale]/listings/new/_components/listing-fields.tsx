@@ -134,6 +134,8 @@ type ListingFieldsProps = {
   labels: ListingFieldLabels;
   allowStandaloneClasses?: boolean;
   inventoryReadOnly?: boolean;
+  /** When false, class is carried in state only (vendors; catalog sets the value). */
+  showProductClassSelect?: boolean;
   /** Server (or client) field messages keyed by API field name. */
   errors?: Record<string, string>;
 };
@@ -319,6 +321,7 @@ export function ListingFields({
   labels,
   allowStandaloneClasses = true,
   inventoryReadOnly = false,
+  showProductClassSelect = false,
   errors = {},
 }: ListingFieldsProps) {
   const priceError =
@@ -332,30 +335,34 @@ export function ListingFields({
 
   return (
     <div className="flex flex-col gap-4">
-      <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
-        <Select
-          disabled={inventoryReadOnly}
-          value={values.productClass}
-          onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-            handleChange({ productClass: event.target.value as ProductClass })
-          }
-        >
-          <option value="A">{labels.classA}</option>
-          <option value="B">{labels.classB}</option>
-          <option value="C">{labels.classC}</option>
-          <option value="D" disabled={!allowStandaloneClasses}>
-            {labels.classD}
-          </option>
-          <option value="E" disabled={!allowStandaloneClasses}>
-            {labels.classE}
-          </option>
-        </Select>
-      </FormField>
+      {showProductClassSelect ? (
+        <>
+          <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
+            <Select
+              disabled={inventoryReadOnly}
+              value={values.productClass}
+              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                handleChange({ productClass: event.target.value as ProductClass })
+              }
+            >
+              <option value="A">{labels.classA}</option>
+              <option value="B">{labels.classB}</option>
+              <option value="C">{labels.classC}</option>
+              <option value="D" disabled={!allowStandaloneClasses}>
+                {labels.classD}
+              </option>
+              <option value="E" disabled={!allowStandaloneClasses}>
+                {labels.classE}
+              </option>
+            </Select>
+          </FormField>
 
-      {!allowStandaloneClasses ? (
-        <p className="text-xs text-text-2" role="note">
-          {labels.standaloneClassHint}
-        </p>
+          {!allowStandaloneClasses ? (
+            <p className="text-xs text-text-2" role="note">
+              {labels.standaloneClassHint}
+            </p>
+          ) : null}
+        </>
       ) : null}
       {values.productClass === "D" ? (
         <p className="text-xs text-text-2" role="note">

@@ -40,6 +40,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
   const messages = { ...baseMessages, auth: authMessages } as AbstractIntlMessages;
 
   const labels = createLoginLabels(locale, messages, { variant: "customer" });
+  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
 
   return (
     <AuthLoginShell
@@ -49,6 +50,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
       defaultNextPath={`/${locale}`}
       nextParam={next}
       showSignupLink
+      phoneOtpEnabled={phoneOtpEnabled}
     />
   );
 }

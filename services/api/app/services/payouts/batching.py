@@ -15,6 +15,7 @@ from app.services.payouts.execution import (
     PayoutOutcome,
     execute_vendor_payout,
 )
+from app.services.payouts.policy import load_payout_policy
 from app.services.payouts.resolve_check import ResolveAccountFn, ResolveBankAccountFn
 
 
@@ -33,6 +34,10 @@ class BatchStats:
     deferred: int
     failed: int
     skipped: int
+    # Vendors at/over the threshold that were NOT paid because auto-payouts are off
+    # (each needs an explicit approved /execute call). Defaults keep old callers valid.
+    awaiting_approval: int = 0
+    threshold_ngwee: int = 0
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -92,6 +97,11 @@ async def run_payout_batch(
     min_ngwee: int = 1,
     limit: int = 50,
 ) -> tuple[BatchStats, list[PayoutExecutionResult]]:
+    # King policy (7 Dec): batch/auto-queue only pays balances >= the platform_config
+    # threshold (K150), never below; explicit vendor_ids (manual) keep min_ngwee.
+    policy = load_payout_policy(service_client.client)
+    if vendor_ids is None:
+        min_ngwee = max(min_ngwee, policy.threshold_ngwee)
     targets = vendor_ids or list_vendors_with_released_balance(
         service_client,
         min_ngwee=min_ngwee,
@@ -107,8 +117,14 @@ async def run_payout_batch(
         deferred=0,
         failed=0,
         skipped=0,
+        threshold_ngwee=policy.threshold_ngwee,
     )
     results: list[PayoutExecutionResult] = []
+
+    if vendor_ids is None and not policy.auto_enabled:
+        # Auto-payouts are off: report who is due, send nothing.
+        stats.awaiting_approval = len(targets[:limit])
+        return stats, results
 
     for vendor_id in targets[:limit]:
         eligibility = compute_eligibility(service_client, vendor_id)

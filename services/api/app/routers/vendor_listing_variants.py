@@ -12,6 +12,7 @@ tracked listing's stock pool to the sum of its active variants.
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Any, Literal
 
 from app.core.auth import CurrentUser, require_role
@@ -38,6 +39,8 @@ from app.services.listings.variants import (
 )
 from fastapi import APIRouter, Depends
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/vendor/listings", tags=["vendor-listing-variants"])
 
@@ -212,6 +215,11 @@ def replace_listing_variants(
     ]
     validate_variant_payload(groups, variants, listing=listing, listing_image_ids=image_ids)
 
+    if not groups and not variants and not _variant_set(service_client, listing_id).groups:
+        # Saving "no options" on a listing that has none is a no-op: skip the RPC
+        # (prod returned variants.invalid/saveFailed for this exact request).
+        return _to_response(listing, EMPTY_SET)
+
     payload_groups = [
         {
             "name": group.name,
@@ -245,6 +253,7 @@ def replace_listing_variants(
         raise
     except Exception as exc:  # PostgREST surfaces DB check violations as APIError
         message = str(exc)
+        logger.warning("variant save failed for listing %s: %r", listing_id, exc)
         reason = "duplicateSku" if "listing_sku_unique" in message else "saveFailed"
         raise AppError(
             code="variants.invalid",
