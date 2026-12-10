@@ -3,6 +3,7 @@
   "nav": {
     "overview": "Aperçu",
     "orders": "Commandes",
+    "returns": "Retours",
     "tickets": "Billets",
     "jobs": "Demandes",
     "saved": "Enregistrés",
@@ -200,6 +201,9 @@
     "ordersTitle": "Commandes",
     "ordersBody": "Suivez livraison, retrait et paiement pour chaque vendeur.",
     "ordersCta": "Voir les commandes",
+    "returnsTitle": "Retours et problèmes",
+    "returnsBody": "Demandez un retour ou signalez un problème sur une commande payée. Nous conservons les paiements Mobile Money et carte en séquestre jusqu'à confirmation de livraison.",
+    "returnsCta": "Commencer depuis vos commandes",
     "savedTitle": "Articles enregistrés",
     "savedEmpty": "Aucun produit enregistré sur cet appareil.",
     "savedCount": "{count} enregistrés sur cet appareil",

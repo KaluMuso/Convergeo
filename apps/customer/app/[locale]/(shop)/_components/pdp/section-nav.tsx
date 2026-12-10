@@ -78,8 +78,8 @@ export function PdpSectionNav({
         data-testid="pdp-section-nav"
         aria-label={productTitle}
         className={[
-          "z-30 border-b border-border",
-          stuck ? `sticky top-0 shadow-sm ${glassClass("bar")}` : "relative bg-surface",
+          `z-30 border-b border-border ${glassClass("bar")}`,
+          stuck ? "sticky top-0 shadow-sm" : "relative",
         ].join(" ")}
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-1 py-2">

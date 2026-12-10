@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -93,6 +93,11 @@ const otpLabels = {
 };
 
 describe("PhoneForm", () => {
+  it("does not show required copy on a fresh form", () => {
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="signup" />);
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
+  });
+
   it.each(["login", "signup"] as const)(
     "keeps the +260 prefix bounded and the numeric input accessible in %s mode",
     async (mode) => {
@@ -113,6 +118,27 @@ describe("PhoneForm", () => {
       expect(signInWithOtp).not.toHaveBeenCalled();
     },
   );
+
+  it("invokes onEmailFallback when the help-line email control is clicked", async () => {
+    const user = userEvent.setup();
+    const onEmailFallback = vi.fn();
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, phoneHelp: "We will send a code to your phone. No code?" }}
+        otpPath="/otp"
+        emailFallbackLabel="Use email instead"
+        onEmailFallback={onEmailFallback}
+      />,
+    );
+
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    await user.click(
+      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
+    );
+
+    expect(onEmailFallback).toHaveBeenCalledTimes(1);
+  });
 
   it("routes to OTP after successful phone submit", async () => {
     const user = userEvent.setup();

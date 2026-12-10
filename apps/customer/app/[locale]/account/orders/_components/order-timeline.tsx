@@ -1,3 +1,5 @@
+import { glassClass } from "@vergeo/ui/src/glass";
+
 import type { TimelineStep } from "./orders-api";
 
 export type OrderTimelineLabels = {
@@ -95,7 +97,7 @@ export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelinePr
       {showEscrowStrip && stripLabels && stripPhase ? (
         <nav
           aria-label={`${stripLabels.paid} → ${stripLabels.held} → ${stripLabels.released}`}
-          className="rounded-card border border-primary/20 bg-primary/5 px-3 py-2.5"
+          className={`rounded-card px-3 py-2.5 ${glassClass("strip")}`}
           data-testid="order-escrow-strip"
         >
           <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
