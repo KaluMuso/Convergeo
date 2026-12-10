@@ -1523,7 +1523,7 @@
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
-      "noticeBody": "Vous avez changé de numéro mobile money. Nous attendons 24 heures pour protéger votre argent. Nous vous écrirons à la reprise."
+      "noticeBody": "Vous avez changé de numéro mobile money. Les versements restent suspendus jusqu'à {time} pour protéger votre argent. Nous vous écrirons à la reprise."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
