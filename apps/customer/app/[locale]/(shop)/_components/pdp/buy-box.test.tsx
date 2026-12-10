@@ -16,20 +16,24 @@ vi.mock("../cart/mini-cart-drawer", () => cartMocks);
 const { addCartItem, openMiniCart } = cartMocks;
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, values?: Record<string, number>) => {
-    if (key === "pdp.buyBox.lowStock") {
-      return `Only ${values?.count ?? 0} left`;
-    }
-    if (key === "pdp.buyBox.moq") {
-      return `MOQ ${values?.count ?? 0}`;
-    }
-    if (key === "pdp.leadTime") {
-      return `Requires ${values?.days ?? 0} days lead time`;
-    }
-    if (key === "pdp.buyBox.pickup.required") {
-      return "Select a pickup branch to add this item";
-    }
-    return key;
+  useTranslations: () => {
+    const t = (key: string, values?: Record<string, number>) => {
+      if (key === "pdp.buyBox.lowStock") {
+        return `Only ${values?.count ?? 0} left`;
+      }
+      if (key === "pdp.buyBox.moq") {
+        return `MOQ ${values?.count ?? 0}`;
+      }
+      if (key === "pdp.leadTime") {
+        return `Requires ${values?.days ?? 0} days lead time`;
+      }
+      if (key === "pdp.buyBox.pickup.required") {
+        return "Select a pickup branch to add this item";
+      }
+      return key;
+    };
+    t.raw = (key: string) => (key === "pdp.trust.seller" ? "Sold by {name}" : key);
+    return t;
   },
 }));
 
@@ -257,6 +261,29 @@ describe("BuyBox", () => {
 
     expect(screen.getByTestId("pdp-buy-box-seller")).toHaveTextContent("Sold by Lusaka Hub");
     expect(screen.getByTestId("corner-ribbon-trust")).toHaveTextContent("Preferred seller");
+  });
+
+  it("links the seller name to the shop when a vendor slug exists", () => {
+    render(
+      <BuyBox
+        listing={inStockListing}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor={false}
+        seller={{
+          displayName: "Lusaka Hub",
+          vendorSlug: "lusaka-hub",
+          ratingLabel: null,
+          preferred: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("pdp-buy-box-seller")).toHaveTextContent("Sold by Lusaka Hub");
+    expect(screen.getByTestId("pdp-buy-box-seller-link")).toHaveAttribute(
+      "href",
+      expect.stringContaining("lusaka-hub"),
+    );
   });
 });
 
