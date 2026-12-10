@@ -36,7 +36,7 @@ describe("pickPublicVendorTrust", () => {
         tpin: "1002999888",
         national_id: "NRC-FAKE-000001",
         kyc_document_url: "https://example.test/private/kyc-fake.pdf",
-        payout_momo_msisdn: "0977111222",
+        payout_momo_msisdn: "0970000000",
       },
       listings: [{ id: "listing-1" }],
     });
