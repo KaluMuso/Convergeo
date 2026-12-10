@@ -484,6 +484,98 @@
         -50,
         250
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $env.SOCIAL_WAHA_CHANNEL_ENABLED || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $env.WAHA_CHANNEL_ID || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "endsWith"
+              },
+              "rightValue": "@newsletter"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "waha-enabled-if",
+      "name": "WAHA Channel Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst day = new Date().toISOString().slice(0, 10);\nconst used = sd.channel && sd.channel.day === day ? sd.channel.count : 0;\nconst room = Math.max(0, 2 - used);\nconst posts = $('Assemble Captions With Real Prices').all().slice(0, room);\nsd.channel = { day, count: used + posts.length };\nreturn posts.map((p) => ({ json: { image_url: p.json.image_url, caption: p.json.channel_text } }));"
+      },
+      "id": "waha-pick",
+      "name": "Pick Max 2 Channel Posts Per Day",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WAHA_CHANNEL_URL + '/api/sendImage' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session: $env.WAHA_CHANNEL_SESSION, chatId: $env.WAHA_CHANNEL_ID, file: { url: $json.image_url, mimetype: 'image/jpeg', filename: 'post.jpg' }, caption: $json.caption }) }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 20000
+            }
+          }
+        }
+      },
+      "id": "waha-post",
+      "name": "Post To WhatsApp Channel (WAHA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5040,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WAHA Channel send-only"
+        }
+      }
     }
   ],
   "connections": {
@@ -690,6 +782,40 @@
         [
           {
             "node": "Email Summary And Channel Text To King",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Summary And Channel Text To King": {
+      "main": [
+        [
+          {
+            "node": "WAHA Channel Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WAHA Channel Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Pick Max 2 Channel Posts Per Day",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Pick Max 2 Channel Posts Per Day": {
+      "main": [
+        [
+          {
+            "node": "Post To WhatsApp Channel (WAHA)",
             "type": "main",
             "index": 0
           }

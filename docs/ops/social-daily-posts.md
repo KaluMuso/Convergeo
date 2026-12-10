@@ -18,7 +18,7 @@ API: `GET /internal/n8n/social/picks?count=3&exclude=<ids>` (X-Internal-Token, r
    No answer within 4 hours means nothing is posted.
 5. On approve: Facebook Page photo posts, then Instagram container, 15 s wait, publish. Each call is
    non-blocking so one failure does not stop the others. A summary email to King lists what posted
-   and includes the WhatsApp Channel text to paste by hand.
+   and includes the WhatsApp Channel text to paste by hand. If `SOCIAL_WAHA_CHANNEL_ENABLED=true`, the first 2 posts of the day are also sent to the Channel through the isolated WAHA session.
 
 ## n8n setup (King)
 Env vars on the n8n container: `META_PAGE_ID`, `META_IG_USER_ID`, `SOCIAL_PREVIEW_EMAIL`
@@ -32,4 +32,4 @@ Permissions: `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`,
 `instagram_basic`, `instagram_content_publish`, `business_management`. Token: a never-expiring
 System User token in the Convergeo Meta Business, with the Page and the Instagram professional
 account assigned as assets (full control). Instagram must be a Business/Creator account linked to
-the Page. The WhatsApp Channel has no API, so that text is pasted by hand.
+the Page. The WhatsApp Channel has no official API. By default the text is pasted by hand; the optional WAHA lane (D35 Amendment A, `docs/ops/waha-channel-posting.md`) is off by default.
