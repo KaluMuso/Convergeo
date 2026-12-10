@@ -39,9 +39,9 @@ export const ROUTE_SPEC = {
   },
   extras: { vendor: ["extras"] },
   intake: { vendor: ["intake", "listings"] },
-  jobs: { vendor: ["jobs", "requests", "boards"], services: true },
+  jobs: { vendor: ["jobs", "requests", "boards", "profile.actions"], services: true },
   listings: { vendor: ["listings", "plans"] },
-  offers: { vendor: ["offers", "boards"] },
+  offers: { vendor: ["offers", "boards", "profile.actions"] },
   onboarding: { vendor: ["onboarding"] },
   orders: { vendor: ["home", "orders", "queue", "requests"] },
   payouts: { vendor: ["payouts"] },
@@ -53,7 +53,7 @@ export const ROUTE_SPEC = {
   scan: { vendor: ["scan"] },
   // service-form reads vendor.listings.fields.priceInvalid for its price validation.
   services: {
-    vendor: ["events", "listings.fields.priceInvalid", ...IMAGES],
+    vendor: ["events", "listings.fields.priceInvalid", "profile.actions", ...IMAGES],
     services: true,
     events: true,
   },

@@ -42,13 +42,14 @@ export function OffersList({ locale }: { locale: string }) {
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const api = useMemo(() => createOffersClient(getToken), [getToken]);
   const [items, setItems] = useState<Offer[] | null>(null);
+  const [listLoading, setListLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(() => {
+    setListLoading(true);
     setLoadFailed(false);
-    setItems(null);
     api
       .list()
       .then((response) => {
@@ -57,6 +58,9 @@ export function OffersList({ locale }: { locale: string }) {
       .catch(() => {
         setItems([]);
         setLoadFailed(true);
+      })
+      .finally(() => {
+        setListLoading(false);
       });
   }, [api]);
 
@@ -76,7 +80,7 @@ export function OffersList({ locale }: { locale: string }) {
     }
   };
 
-  if (sessionLoading || (session && items === null)) {
+  if (sessionLoading || listLoading || (session && items === null)) {
     return <ListSkeleton label={t("loading")} rows={2} />;
   }
   if (!session) {
