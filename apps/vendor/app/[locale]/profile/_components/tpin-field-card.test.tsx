@@ -25,6 +25,13 @@ function unavailableError() {
   });
 }
 
+function taxIdsError(code: "notOwner" | "noBusiness", status = 403) {
+  return new ApiError("forbidden", "denied", {
+    status,
+    details: { message_key: `vendor.taxIds.errors.${code}` },
+  });
+}
+
 function setup(client: TaxIdsClient) {
   render(
     <NextIntlClientProvider locale="en" messages={{ vendor }}>
@@ -75,4 +82,52 @@ it("saves a normalised TPIN", async () => {
   });
   fireEvent.click(screen.getByTestId("vendor-tpin-save"));
   await waitFor(() => expect(client.putTpin).toHaveBeenCalledWith("1002003004"));
+});
+
+it("clears a saved TPIN when the field is emptied", async () => {
+  const client = {
+    getTpin: vi.fn().mockResolvedValue({ tpin: "1002003004", tpin_verified_at: null }),
+    putTpin: vi.fn().mockResolvedValue({ tpin: null, tpin_verified_at: null }),
+    getSmartInvoiceNo: vi.fn(),
+    putSmartInvoiceNo: vi.fn(),
+  } as unknown as TaxIdsClient;
+  setup(client);
+  const input = await screen.findByTestId("vendor-tpin-input");
+  fireEvent.change(input, { target: { value: "" } });
+  fireEvent.click(screen.getByTestId("vendor-tpin-save"));
+  await waitFor(() => expect(client.putTpin).toHaveBeenCalledWith(null));
+});
+
+it("shows noBusiness when the API rejects missing business linkage", async () => {
+  const client = {
+    getTpin: vi.fn().mockResolvedValue({ tpin: null, tpin_verified_at: null }),
+    putTpin: vi.fn().mockRejectedValue(taxIdsError("noBusiness")),
+    getSmartInvoiceNo: vi.fn(),
+    putSmartInvoiceNo: vi.fn(),
+  } as unknown as TaxIdsClient;
+  setup(client);
+  fireEvent.change(await screen.findByTestId("vendor-tpin-input"), {
+    target: { value: "1002003004" },
+  });
+  fireEvent.click(screen.getByTestId("vendor-tpin-save"));
+  expect(await screen.findByTestId("vendor-tpin-unavailable")).toHaveTextContent(
+    "Link your shop to a registered business before adding a TPIN.",
+  );
+});
+
+it("shows notOwner when a non-owner tries to save", async () => {
+  const client = {
+    getTpin: vi.fn().mockResolvedValue({ tpin: null, tpin_verified_at: null }),
+    putTpin: vi.fn().mockRejectedValue(taxIdsError("notOwner")),
+    getSmartInvoiceNo: vi.fn(),
+    putSmartInvoiceNo: vi.fn(),
+  } as unknown as TaxIdsClient;
+  setup(client);
+  fireEvent.change(await screen.findByTestId("vendor-tpin-input"), {
+    target: { value: "1002003004" },
+  });
+  fireEvent.click(screen.getByTestId("vendor-tpin-save"));
+  expect(await screen.findByTestId("vendor-tpin-unavailable")).toHaveTextContent(
+    "Only the business owner can change the TPIN.",
+  );
 });
