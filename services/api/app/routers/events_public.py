@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.listings.demo import has_non_genuine_media, is_staging_synthetic_slug
 from app.services.events.access import (
     issue_event_access_proof,
     verify_access_code,
@@ -540,7 +541,16 @@ def _fetch_published_events(client: Any) -> list[dict[str, Any]]:
         # API deployed before the archetype migration: derive from category only.
         response = run("")
     rows = response.data or []
-    return [row for row in rows if isinstance(row, dict)]
+    return [
+        row
+        for row in rows
+        if isinstance(row, dict) and not _is_non_genuine_event(row)
+    ]
+
+
+def _is_non_genuine_event(row: dict[str, Any]) -> bool:
+    """Staging synthetic (stg-rv-*) or demo events must never surface off the staging plane."""
+    return is_staging_synthetic_slug(row.get("slug")) or has_non_genuine_media(row.get("images"))
 
 
 def _fetch_event_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
@@ -571,7 +581,9 @@ def _fetch_event_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
     if response is None:
         return None
     row = response.data
-    return row if isinstance(row, dict) else None
+    if not isinstance(row, dict) or _is_non_genuine_event(row):
+        return None
+    return row
 
 
 def _fetch_instances(client: Any, event_ids: list[str]) -> list[dict[str, Any]]:
