@@ -80,13 +80,13 @@
     "completedCod": "订单已完成"
   },
   "escrow": {
-    "held": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
+    "held": "您的付款由 Convergeo 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
     "released": "卖家已收款。",
     "refunded": "钱正在退回您的移动钱包。",
     "cod": "收到订单时以现金付款。",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },
