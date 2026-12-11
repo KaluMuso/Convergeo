@@ -99,7 +99,7 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search our guides, or browse by topic. Still stuck? Message us on WhatsApp."
+      "subhead": "Search our guides, or browse by topic. Still stuck? Contact support below."
     },
     "search": {
       "label": "Search help articles",
@@ -107,7 +107,7 @@
       "clear": "Clear search",
       "resultsCount": "{count, plural, =0 {No articles found} one {# article} other {# articles}}",
       "noResults": "No articles matched your search.",
-      "noResultsHint": "Try a different word, or message us on WhatsApp."
+      "noResultsHint": "Try a different word, or contact support below."
     },
     "categories": {
       "buying": "Buying & payments",
@@ -128,7 +128,7 @@
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Our team is a message away.",
+      "body": "Support is open Mon–Sat, 08:00–18:00. Email support@vergeo5.com or call us.",
       "contact": "Send us a message",
       "phone": "Call +260761359005"
     }

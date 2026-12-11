@@ -7,7 +7,6 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-
 import { HelpSearch } from "./_components/help-search";
 import { buildSearchIndex } from "./_lib/content";
 
@@ -63,6 +62,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+// King, 11 Dec 2026: pilot support number is +260761359005 (call-only), hours Mon–Sat 08:00–18:00.
+const SUPPORT_PHONE = "+260761359005";
+
 export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -92,7 +94,7 @@ export default async function HelpPage({ params }: PageProps) {
           </LinkButton>
           <a
             className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-body font-medium text-text"
-            href="tel:+260761359005"
+            href={`tel:${SUPPORT_PHONE}`}
           >
             {t("cta.phone")}
           </a>
