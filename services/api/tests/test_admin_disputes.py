@@ -622,6 +622,10 @@ def test_decide_refund_refused_409_when_payouts_disabled(
     post_transaction = MagicMock()
     monkeypatch.setattr("app.services.refunds.execute.post_transaction", post_transaction)
     monkeypatch.setattr("app.services.disputes.service.load_restocking_fee_bps", lambda _c: 1000)
+    # Release lookup needs Postgres; this test is about the payouts-off refusal.
+    monkeypatch.setattr(
+        "app.services.disputes.service._refuse_refund_after_release", lambda *_a, **_k: None
+    )
     ledger_before = len(fake_client.tables["ledger_transactions"].rows)
 
     payload: dict[str, Any] = {
