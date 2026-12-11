@@ -188,6 +188,9 @@ importers:
       '@vergeo/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@vergeo/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@vergeo/ui':
         specifier: workspace:*
         version: link:../../packages/ui

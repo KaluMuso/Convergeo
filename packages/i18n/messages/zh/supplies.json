@@ -1,0 +1,29 @@
+{
+  "page": {
+    "title": "企业供应",
+    "subtitle": "仅向已验证的企业买家展示批发阶梯价",
+    "emptyTitle": "还没有供应商品",
+    "emptyBody": "请稍后再来 — 卖家会在商家应用里添加批量商品。",
+    "moqRule": "低于卖家起订量的订单无法下单。"
+  },
+  "tierTable": {
+    "heading": "阶梯价格",
+    "qtyHeader": "起订数量",
+    "unitHeader": "单价",
+    "each": "每件"
+  },
+  "calculator": {
+    "heading": "批量计算器",
+    "qtyLabel": "数量",
+    "qtyAria": "用于估价的订购数量",
+    "unitPrice": "单价",
+    "total": "行合计",
+    "moqError": "最低订购量为 {moq} 件",
+    "addDisabledAria": "低于最低订购量",
+    "addLabel": "询价"
+  },
+  "listing": {
+    "moq": "起订量 {moq}",
+    "openCalculator": "批量计算器"
+  }
+}

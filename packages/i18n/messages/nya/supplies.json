@@ -1,0 +1,29 @@
+{
+  "page": {
+    "title": "⚠ Business supplies",
+    "subtitle": "⚠ Wholesale tier pricing for verified business buyers",
+    "emptyTitle": "⚠ No supplies listed yet",
+    "emptyBody": "⚠ Check back soon — sellers add bulk SKUs in the vendor app.",
+    "moqRule": "⚠ Orders below a seller's MOQ cannot be placed."
+  },
+  "tierTable": {
+    "heading": "⚠ Volume pricing",
+    "qtyHeader": "⚠ From qty",
+    "unitHeader": "⚠ Unit price",
+    "each": "⚠ each"
+  },
+  "calculator": {
+    "heading": "⚠ Bulk calculator",
+    "qtyLabel": "⚠ Quantity",
+    "qtyAria": "⚠ Order quantity for price estimate",
+    "unitPrice": "⚠ Unit price",
+    "total": "⚠ Line total",
+    "moqError": "⚠ Minimum order is {moq} units",
+    "addDisabledAria": "⚠ Below minimum order quantity",
+    "addLabel": "⚠ Request quote"
+  },
+  "listing": {
+    "moq": "⚠ MOQ {moq}",
+    "openCalculator": "⚠ Bulk calculator"
+  }
+}
