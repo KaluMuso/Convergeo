@@ -282,7 +282,8 @@
       "uploadFailed": "照片没有发送成功。请检查网络后重试。",
       "uploaded": "已保存",
       "nrcDone": "NRC 照片已保存",
-      "selfieDone": "自拍已保存"
+      "selfieDone": "自拍已保存",
+      "retryPhoto": "⚠ Try again"
     },
     "quality": {
       "heading": "拍照提示",
@@ -314,7 +315,8 @@
       "pending": {
         "title": "正在核验",
         "body": "我们正在核对照片。完成后会通过电子邮件和应用内通知告知您。",
-        "cta": "返回首页"
+        "cta": "返回首页",
+        "footnote": "⚠ You can close this page. Your shop tools stay locked until we approve your ID."
       },
       "approved": {
         "title": "身份已核实",
@@ -352,7 +354,10 @@
       "permissionDenied": "此注册属于另一个账户。请用收到邀请的号码登录，或联系我们。",
       "draftLocked": "您已获批，店铺信息不能在这里修改。如需修改请联系我们。",
       "notFound": "找不到您的注册。请联系我们。",
-      "retryHint": "请检查网络后重试。"
+      "retryHint": "请检查网络后重试。",
+      "validationFailed": "⚠ Some details look wrong. Check them and try again.",
+      "uploadFailed": "⚠ We could not upload that photo. Try taking it again.",
+      "fileTooLarge": "⚠ That photo is too large. Choose a smaller image under 10 MB."
     },
     "loading": "加载中…",
     "checklist": {
@@ -404,6 +409,20 @@
       "saving": "正在保存…",
       "saved": "已保存。随时回来，即可从这里继续。",
       "savedLocal": "已保存在此设备上。请用这部手机回来，即可从中断处继续。"
+    },
+    "signup": {
+      "emailConfirmation": {
+        "title": "⚠ Open the link in your email",
+        "body": "⚠ If we can make a seller account for this email, we send you a link. Open it, then sign in to finish your ID check.",
+        "sentTo": "⚠ Sent to",
+        "resend": "⚠ Send the link again",
+        "resendIn": "⚠ Send again in {seconds}s",
+        "resendLoading": "⚠ Sending…",
+        "wrongEmail": "⚠ Wrong email? Go back",
+        "resendFailed": "⚠ We could not send that email. Check your connection and try again.",
+        "throttled": "⚠ Too many tries. Wait {seconds} seconds, then try again.",
+        "generic": "⚠ Something went wrong. Try again."
+      }
     }
   },
   "listings": {
@@ -595,7 +614,7 @@
       "fulfilmentOptionsHelp": "勾选您提供的所有方式。结账时只显示订单内所有商品都支持的方式。",
       "fulfilmentOptionsInvalid": "请至少选择一种买家获取方式。",
       "optionLusakaDelivery": "卢萨卡市内配送",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "到我的店铺或分店自提",
       "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"

@@ -105,4 +105,35 @@ describe("KycDocsStep upload retry", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Use this photo" }).length).toBeGreaterThan(0);
   });
+
+  it("keeps the typed name and Mobile Money number when an upload fails", async () => {
+    const onUpload = vi.fn().mockRejectedValue(new Error("network"));
+    const onMomoPhoneChange = vi.fn();
+    const onLegalNameChange = vi.fn();
+
+    render(
+      <KycDocsStep
+        momoPhone="0977123456"
+        legalName="Chanda Mwansa"
+        nrcPath={null}
+        selfiePath={null}
+        onMomoPhoneChange={onMomoPhoneChange}
+        onLegalNameChange={onLegalNameChange}
+        onNrcUploaded={() => {}}
+        onSelfieUploaded={() => {}}
+        onNrcCleared={() => {}}
+        onContinue={() => {}}
+        onUpload={onUpload}
+        labels={labels}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Use this photo" })[0]!);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+
+    expect(screen.getByDisplayValue("Chanda Mwansa")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("0977123456")).toBeInTheDocument();
+    expect(onLegalNameChange).not.toHaveBeenCalled();
+    expect(onMomoPhoneChange).not.toHaveBeenCalled();
+  });
 });

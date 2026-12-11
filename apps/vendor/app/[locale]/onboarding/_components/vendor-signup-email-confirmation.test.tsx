@@ -56,7 +56,10 @@ describe("VendorSignupEmailConfirmation", () => {
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: labels.resend }));
       });
-      expect(resend).toHaveBeenCalledWith({ type: "signup", email: "seller@example.com" });
+      expect(resend).toHaveBeenCalledWith({
+        type: "signup",
+        email: "seller@example.com",
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -282,7 +282,8 @@
       "uploadFailed": "La photo n'est pas partie. Vérifiez votre connexion et réessayez.",
       "uploaded": "Enregistré",
       "nrcDone": "Photo NRC enregistrée",
-      "selfieDone": "Photo du visage enregistrée"
+      "selfieDone": "Photo du visage enregistrée",
+      "retryPhoto": "⚠ Try again"
     },
     "quality": {
       "heading": "Conseils photo",
@@ -314,7 +315,8 @@
       "pending": {
         "title": "Nous vérifions",
         "body": "Nous vérifions vos photos. Nous vous préviendrons par e-mail et dans l'application lorsque ce sera terminé.",
-        "cta": "Retour à l'accueil"
+        "cta": "Retour à l'accueil",
+        "footnote": "⚠ You can close this page. Your shop tools stay locked until we approve your ID."
       },
       "approved": {
         "title": "Votre identité est vérifiée",
@@ -352,7 +354,10 @@
       "permissionDenied": "Cette inscription appartient à un autre compte. Connectez-vous avec le numéro invité ou contactez-nous.",
       "draftLocked": "Vous êtes approuvé : la boutique ne se modifie plus ici. Contactez-nous pour la changer.",
       "notFound": "Inscription introuvable. Contactez-nous.",
-      "retryHint": "Vérifiez votre connexion, puis réessayez."
+      "retryHint": "Vérifiez votre connexion, puis réessayez.",
+      "validationFailed": "⚠ Some details look wrong. Check them and try again.",
+      "uploadFailed": "⚠ We could not upload that photo. Try taking it again.",
+      "fileTooLarge": "⚠ That photo is too large. Choose a smaller image under 10 MB."
     },
     "loading": "Chargement…",
     "checklist": {
@@ -404,6 +409,20 @@
       "saving": "Enregistrement…",
       "saved": "Enregistré. Revenez quand vous voulez, vous reprendrez ici.",
       "savedLocal": "Enregistré sur cet appareil. Revenez sur ce téléphone pour reprendre là où vous vous êtes arrêté."
+    },
+    "signup": {
+      "emailConfirmation": {
+        "title": "⚠ Open the link in your email",
+        "body": "⚠ If we can make a seller account for this email, we send you a link. Open it, then sign in to finish your ID check.",
+        "sentTo": "⚠ Sent to",
+        "resend": "⚠ Send the link again",
+        "resendIn": "⚠ Send again in {seconds}s",
+        "resendLoading": "⚠ Sending…",
+        "wrongEmail": "⚠ Wrong email? Go back",
+        "resendFailed": "⚠ We could not send that email. Check your connection and try again.",
+        "throttled": "⚠ Too many tries. Wait {seconds} seconds, then try again.",
+        "generic": "⚠ Something went wrong. Try again."
+      }
     }
   },
   "listings": {
@@ -595,7 +614,7 @@
       "fulfilmentOptionsHelp": "Cochez toutes les options proposées. Au paiement, seules les options acceptées par tous les articles de la commande sont affichées.",
       "fulfilmentOptionsInvalid": "Choisissez au moins un mode de réception pour cet article.",
       "optionLusakaDelivery": "Livraison à Lusaka",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
       "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."

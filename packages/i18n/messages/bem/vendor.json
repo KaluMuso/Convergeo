@@ -280,6 +280,7 @@
         }
       },
       "uploadFailed": "Upload failed. Loleni connection yenu and try again.",
+      "retryPhoto": "⚠ Try again",
       "uploaded": "Saved",
       "nrcDone": "NRC photo saved",
       "selfieDone": "Face photo saved"
@@ -309,12 +310,26 @@
       "editDocs": "Change photos",
       "gateNotice": "⚠ Your listings stay hidden until KYC is approved."
     },
+    "signup": {
+      "emailConfirmation": {
+        "title": "⚠ Open the link in your email",
+        "body": "⚠ If we can make a seller account for this email, we send you a link. Open it, then sign in to finish your ID check.",
+        "sentTo": "⚠ Sent to",
+        "resend": "⚠ Send the link again",
+        "resendIn": "⚠ Send again in {seconds}s",
+        "resendLoading": "⚠ Sending…",
+        "wrongEmail": "⚠ Wrong email? Go back",
+        "resendFailed": "⚠ We could not send that email. Check your connection and try again.",
+        "throttled": "⚠ Too many tries. Wait {seconds} seconds, then try again.",
+        "generic": "⚠ Something went wrong. Try again."
+      }
+    },
     "status": {
       "heading": "Your ID check",
       "pending": {
         "title": "We are checking",
         "body": "We are checking your photos. We will tell you by email and in the app when it is done.",
-        "cta": "Bweleleni to dashboard"
+        "footnote": "⚠ You can close this page. Your shop tools stay locked until we approve your ID."
       },
       "approved": {
         "title": "Your ID is checked",
@@ -347,6 +362,9 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
+      "validationFailed": "⚠ Some details look wrong. Check them and try again.",
+      "uploadFailed": "⚠ We could not upload that photo. Try taking it again.",
+      "fileTooLarge": "⚠ That photo is too large. Choose a smaller image under 10 MB.",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
@@ -596,7 +614,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."

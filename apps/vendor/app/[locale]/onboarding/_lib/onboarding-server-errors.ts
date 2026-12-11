@@ -26,11 +26,16 @@ const FALLBACK_BY_SCOPE: Record<OnboardingErrorScope, string> = {
  * Resolve a user-facing onboarding message key from an API or upload failure.
  */
 export function onboardingErrorMessageKey(error: unknown, scope: OnboardingErrorScope): string {
+  // Any error carrying a string `code` maps (not only ApiError instances), so a code
+  // that reaches us wrapped or re-thrown still gets its plain sentence.
+  const rawCode =
+    typeof error === "object" && error !== null && "code" in error
+      ? (error as { code: unknown }).code
+      : undefined;
+  if (typeof rawCode === "string" && CODE_TO_ONBOARDING_KEY[rawCode]) {
+    return CODE_TO_ONBOARDING_KEY[rawCode];
+  }
   if (error instanceof ApiError) {
-    const mapped = CODE_TO_ONBOARDING_KEY[error.code];
-    if (mapped) {
-      return mapped;
-    }
     const classified = classifyVendorError(error);
     if (classified.kind !== "unknown") {
       return vendorErrorMessageKey(error, "onboarding");
