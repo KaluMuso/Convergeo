@@ -156,9 +156,9 @@
       }
     },
     "payout": {
-      "heading": "Online payouts: coming soon",
+      "heading": "Payouts to Mobile Money",
       "promise": "Customers pay with Mobile Money, card, or cash on delivery.",
-      "body": "Customer payments are held in escrow until delivery. Payouts to your Mobile Money number are coming soon; until then we will confirm settlement details with each seller."
+      "body": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "Customers pay with Mobile Money, card, or cash on delivery. Online payouts are coming soon — we will confirm timing with each seller."
+          "answer": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -1535,7 +1535,7 @@
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "We pay you after the buyer gets the order. These figures match your ledger accounts exactly."
+      "ledgerNote": "After the buyer gets the order, money moves from waiting to ready to pay out. These figures match your ledger accounts exactly."
     },
     "hold": {
       "noticeTitle": "Money sending paused for 24 hours",
@@ -1629,7 +1629,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
+    "feeNote": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -3327,8 +3327,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
+        "title": "Payouts to your Mobile Money",
+        "body": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {
