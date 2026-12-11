@@ -2,4 +2,4 @@
 # (create /root/vergeo5-ops-metrics.env as root:root mode 0600; cron refuses to run if it is not)
 # infra/scripts/ops_metrics_push.py to /usr/local/bin/vergeo5-ops-metrics-push (0755) and creating the n8n workflow.
 CRON_TZ=Africa/Lusaka
-*/5 * * * * root test "$(stat -c '%a %U' /root/vergeo5-ops-metrics.env)" = '600 root' && set -a; . /root/vergeo5-ops-metrics.env; set +a; /usr/bin/python3 /usr/local/bin/vergeo5-ops-metrics-push >> /var/log/vergeo5-ops-metrics.log 2>&1
+*/5 * * * * root test "$(stat -c '\%a \%U' /root/vergeo5-ops-metrics.env)" = '600 root' && { set -a; . /root/vergeo5-ops-metrics.env; set +a; /usr/bin/python3 /usr/local/bin/vergeo5-ops-metrics-push; } >> /var/log/vergeo5-ops-metrics.log 2>&1
