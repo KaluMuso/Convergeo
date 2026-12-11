@@ -1,4 +1,4 @@
-"""Pydantic schemas for the Vergeo5 API."""
+"""Pydantic schemas for the Convergeo API."""
 
 from app.schemas.base import (
     NgweeInt,

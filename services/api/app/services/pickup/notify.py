@@ -19,7 +19,7 @@ PIN_REF_KEY = "pickup_pin_ref"
 # Keys that must never be persisted in the outbox.
 FORBIDDEN_PERSISTED_KEYS: tuple[str, ...] = ("pickup_pin", "pickup_qr_token")
 # Stored in place of "PIN 123456" so the template slot is non-empty but not secret.
-PIN_PLACEHOLDER_DETAILS = "Your pickup PIN is in your Vergeo5 order page."
+PIN_PLACEHOLDER_DETAILS = "Your pickup PIN is in your Convergeo order page."
 
 
 class PinResolveTransientError(Exception):

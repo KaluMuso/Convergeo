@@ -80,13 +80,13 @@
     "completedCod": "Commande terminée"
   },
   "escrow": {
-    "held": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
+    "held": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
     "released": "Le vendeur a été payé.",
     "refunded": "Votre argent retourne sur votre mobile money.",
     "cod": "Payez en espèces à la réception de votre commande.",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },

@@ -27,7 +27,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
           type="button"
         />
         <a
-          aria-label="Vergeo5"
+          aria-label="Convergeo"
           class="inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing min-w-0 max-w-[46%]"
           href="/en"
         >
@@ -50,7 +50,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
             <span
               class="font-display font-bold leading-none tracking-tight text-current text-xl"
             >
-              Vergeo5
+              Convergeo
             </span>
           </span>
         </a>
@@ -137,7 +137,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
         />
       </span>
       <a
-        aria-label="Vergeo5"
+        aria-label="Convergeo"
         class="inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing"
         href="/en"
       >
@@ -160,7 +160,7 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
           <span
             class="font-display font-bold leading-none tracking-tight text-current text-2xl"
           >
-            Vergeo5
+            Convergeo
           </span>
         </span>
       </a>
