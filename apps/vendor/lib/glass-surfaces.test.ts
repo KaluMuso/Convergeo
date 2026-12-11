@@ -15,11 +15,12 @@ describe("vendor glass surfaces", () => {
     expect(glassClass("overlay")).toContain("v-glass--overlay");
   });
 
-  it("paints the sticky header, bottom nav, more menu and order sheet with the glass utility", () => {
+  it("paints the sticky header and bottom nav solid black; more menu and order sheet keep glass", () => {
     const shell = read("_components/vendor-shell.tsx");
-    expect(shell.match(/sticky top-0 z-40[^`]*\$\{glassClass\("bar"\)\}/g)).toHaveLength(2);
+    expect(shell.match(/sticky top-0 z-40[^`]*\$\{chromeClass\("top"\)\}/g)).toHaveLength(2);
+    expect(shell).not.toContain("glassClass");
     const nav = read("_components/vendor-nav.tsx");
-    expect(nav).toContain('glassClass("bar-bottom")');
+    expect(nav).toContain('chromeClass("bottom")');
     expect(nav).toContain('glassClass("overlay")');
     expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
   });

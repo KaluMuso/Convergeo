@@ -1,8 +1,8 @@
 "use client";
 
-import type { ComponentType, CSSProperties, ReactNode } from "react";
+import { chromeClass } from "./chrome";
 
-import { glassClass } from "./glass";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 export type BottomNavItem = {
   key: string;
@@ -49,7 +49,7 @@ export function BottomNav({
     <nav
       aria-label={ariaLabel}
       className={mergeClasses(
-        `v-bottom-nav fixed inset-x-0 bottom-0 z-50 ${glassClass("bar-bottom")}`,
+        `v-bottom-nav fixed inset-x-0 bottom-0 z-50 ${chromeClass("bottom")}`,
         desktopHiddenClassName,
         className,
       )}

@@ -1456,6 +1456,48 @@
   }
 }
 
+/* ── Solid chrome (header, bottom bar, sidebars) ─────────────────────────────
+   King 11 Dec 2026: site chrome is solid black in light AND dark themes, no blur,
+   no translucency. Glass stays only for buttons floating over photos (.v-glass--card).
+   Re-points the neutral tokens inside the scope so nested links, inputs and icons
+   read correctly on black; the brand/vendor colour is NOT touched here. */
+.v-chrome {
+  --surface: #000000;
+  --surface-elevated: #18181b;
+  --bg: #000000;
+  --bg-2: #09090b;
+  --border: rgba(255, 255, 255, 0.16);
+  --text: #fafafa;
+  --text-2: #d4d4d8;
+  --text-3: #a1a1aa;
+  --display-ink: #fafafa;
+  --primary: #fafafa;
+  --primary-deep: #e4e4e7;
+  --primary-tint: #27272a;
+  --primary-btn-fg: #000000;
+  --primary-btn-hover: #e4e4e7;
+  --focus-ring: 0 0 0 2px #000000, 0 0 0 4px rgba(250, 250, 250, 0.7);
+  background: #000000;
+  color: #fafafa;
+  border: 0 solid rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color-scheme: dark;
+}
+
+.v-chrome--top {
+  border-block-end-width: 1px;
+}
+
+.v-chrome--bottom {
+  border-block-start-width: 1px;
+}
+
+.v-chrome--side {
+  border-inline-end-width: 1px;
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
 /* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
 .v-bottom-nav {

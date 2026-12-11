@@ -14,10 +14,11 @@ afterEach(() => {
 });
 
 describe("glass surfaces applied to shared chrome", () => {
-  it("bottom nav uses the bottom glass bar", () => {
+  it("bottom nav is solid black chrome, not glass", () => {
     render(<BottomNav items={[]} ariaLabel="Main" />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(nav).toHaveClass("v-glass", "v-glass--bar", "v-glass--bar-bottom");
+    expect(nav).toHaveClass("v-chrome", "v-chrome--bottom");
+    expect(nav).not.toHaveClass("v-glass");
   });
 
   it("modal panel is glass and the scrim is frosted", () => {

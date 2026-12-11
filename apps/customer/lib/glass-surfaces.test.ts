@@ -16,8 +16,10 @@ describe("customer glass surfaces", () => {
     expect(glassClass("overlay")).toContain("v-glass--overlay");
   });
 
-  it("paints sticky header, drawers and lightbox with glass utilities", () => {
-    expect(read("(shop)/_components/shop-header.tsx")).toContain('glassClass("bar")');
+  it("paints the sticky header solid black; drawers and lightbox keep glass", () => {
+    const header = read("(shop)/_components/shop-header.tsx");
+    expect(header).toContain('chromeClass("top")');
+    expect(header).not.toContain("glassClass");
     expect(read("(shop)/_components/mega-menu/mobile-drawer.tsx")).toContain(
       'glassClass("overlay")',
     );

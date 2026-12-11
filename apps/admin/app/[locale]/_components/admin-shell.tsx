@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { ThemeToggle } from "@vergeo/ui/src/theme-toggle";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -166,7 +166,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
 
   const chrome = (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg text-text">
-      <header className="shrink-0 border-b border-border bg-panel text-panel-text">
+      <header className={`shrink-0 ${chromeClass("top")}`}>
         <div className="flex w-full items-center justify-between gap-3 px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <span className="hidden sm:block">
@@ -210,7 +210,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
               navScrollTopRef.current = event.currentTarget.scrollTop;
             }
           }}
-          className="hidden shrink-0 overflow-y-auto overscroll-contain border-r border-border bg-surface px-2 py-2 lg:block lg:w-56"
+          className={`hidden shrink-0 overflow-y-auto overscroll-contain px-2 py-2 lg:block lg:w-56 ${chromeClass("side")}`}
         >
           <div className="space-y-3">
             {navGroups.map((group) => (
@@ -325,7 +325,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={`${menuId}-title`}
-            className={`${glassClass("overlay")} max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl p-4`}
+            className={`${chromeClass("sheet")} max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl p-4`}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="mb-4 flex items-center justify-between gap-2">
