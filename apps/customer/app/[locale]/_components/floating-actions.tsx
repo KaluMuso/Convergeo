@@ -3,8 +3,6 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { shouldRenderShopBottomNav } from "../(shop)/_components/bottom-nav-client";
-
 export type FloatingActionsLabels = {
   ask: string;
   askTitle: string;
@@ -84,6 +82,18 @@ export function isFabLiftedPath(pathname: string, locale: string): boolean {
   if (/\/help(\/|$)/.test(pathname)) return true;
   if (/\/wishlist(\/|$)/.test(pathname)) return true;
   return false;
+}
+
+/** Checkout keeps payment CTAs clear; cart still shows Ask Vergeo (King 2026-12-10). */
+export function isCheckoutPath(pathname: string, locale: string): boolean {
+  const localeRoot = `/${locale}`;
+  const suffix =
+    pathname === localeRoot || pathname === `${localeRoot}/`
+      ? "/"
+      : pathname.startsWith(`${localeRoot}/`)
+        ? pathname.slice(localeRoot.length)
+        : pathname;
+  return suffix === "/checkout" || suffix.startsWith("/checkout/");
 }
 
 /**
@@ -196,8 +206,7 @@ export function FloatingActions({
   };
 
   const onAskPage = pathname.startsWith(`/${locale}/ask`);
-  // Same rule as the mobile tab bar: no FAB stack on cart/checkout so payment CTAs stay clear.
-  const showFabStack = shouldRenderShopBottomNav(pathname, locale);
+  const showFabStack = !isCheckoutPath(pathname, locale);
 
   return (
     <>
