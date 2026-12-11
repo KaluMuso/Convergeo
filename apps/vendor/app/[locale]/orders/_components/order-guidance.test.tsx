@@ -63,6 +63,19 @@ describe("order guidance", () => {
     );
   });
 
+  it("shows the customer's number on cash orders only when one is given", () => {
+    wrap(<OrderPaymentExplainer cod paid={false} customerPhone="+260971234567" />);
+    expect(screen.getByTestId("vendor-order-cod-customer-phone")).toHaveAttribute(
+      "href",
+      "tel:+260971234567",
+    );
+  });
+
+  it("never shows a phone on a prepaid order", () => {
+    wrap(<OrderPaymentExplainer cod={false} paid customerPhone="+260971234567" />);
+    expect(screen.queryByTestId("vendor-order-cod-customer-phone")).not.toBeInTheDocument();
+  });
+
   it("renders the full lifecycle with the current step marked", () => {
     wrap(
       <OrderStatusTimeline

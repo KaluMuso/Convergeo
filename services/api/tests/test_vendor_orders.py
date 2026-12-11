@@ -110,6 +110,8 @@ class FakeSupabaseClient:
             "order_items": FakeTable(),
             "order_events": FakeTable(),
             "payments": FakeTable(),
+            "profiles": FakeTable(),
+            "checkout_groups": FakeTable(),
             "notification_outbox": FakeTable(),
         }
 
@@ -301,6 +303,71 @@ def test_unpaid_prepaid_order_hides_fulfilment_actions(
         assert payload["paid"] is False
         assert payload["available_actions"] == ["reject"]
     app.dependency_overrides.clear()
+
+
+def _get_order_as(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient, user_id: str, token: str
+) -> Any:
+    _mock_auth(monkeypatch, user_id)
+    service_wrapper = _mock_supabase(monkeypatch, fake)
+    app = create_app()
+    _apply_supabase_overrides(app, service_wrapper)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers(token))
+    app.dependency_overrides.clear()
+    return response
+
+
+def test_cod_order_shows_checkout_phone_to_its_own_shop(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] == "+260971234567"
+
+
+def test_cod_order_prefers_the_profile_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["profiles"].rows.append({"id": CUSTOMER_ID, "phone": "+260961111111"})
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.json()["customer_phone"] == "+260961111111"
+
+
+def test_prepaid_order_never_exposes_a_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=False)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] is None
+
+
+def test_other_shop_cannot_read_a_cod_orders_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_B_ID, TOKEN_B)
+    assert response.status_code == 403
+    assert "260971234567" not in response.text
 
 
 def test_vendor_b_cannot_act_on_vendor_a_order(
