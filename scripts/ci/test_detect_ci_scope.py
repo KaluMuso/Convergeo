@@ -34,6 +34,38 @@ class DetectCiScopeTests(unittest.TestCase):
         for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
             self.assertFalse(result[key], key)
 
+    def test_frontend_files_read_by_api_tests_keep_python(self) -> None:
+        for path in ("packages/analytics/events.json", "packages/types/src/db.ts",
+                     "apps/customer/package.json", "pnpm-lock.yaml"):
+            self.assertTrue(pr([path], base="master")["run_python"], path)
+
+    def test_api_only_skips_js_and_perf(self) -> None:
+        result = pr(["services/api/app/routers/catalog.py"], base="master")
+        self.assertFalse(result["run_js"] or result["run_perf"])
+        self.assertTrue(result["run_python"] and result["run_security"])
+
+    def test_money_and_migrations_never_skip(self) -> None:
+        for path in ("services/api/app/services/payments/x.py",
+                     "supabase/migrations/20261211000000_x.sql", ".github/workflows/ci.yml"):
+            result = pr([path], base="master")
+            # run_perf is frontend-bundle only (unchanged behaviour), so exclude it here.
+            self.assertTrue(
+                all(result[k] for k in OUTPUTS if k not in ("docs_only", "run_perf")), path
+            )
+
+    def test_test_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
+        result = pr(["services/api/tests/test_orders_unit.py"], base="master")
+        self.assertTrue(result["run_python"] and result["run_security"])
+        for key in ("run_typegen", "run_heavy", "run_perf"):
+            self.assertFalse(result[key], key)
+
+    def test_test_only_exceptions_keep_normal_tiering(self) -> None:
+        for path in ("services/api/tests/rls/test_x.py",
+                     "services/api/tests/test_cart_add_idempotency_db.py",
+                     "services/api/tests/test_f1_payout_real_stack.py",
+                     "services/api/tests/conftest.py"):
+            self.assertTrue(pr([path], base="master")["run_heavy"], path)
+
     def test_docs_txt_is_not_docs_only(self) -> None:
         result = pr(["docs/ops/lenco/f2-required-nodes.txt"])
         self.assertFalse(result["docs_only"])
@@ -49,9 +81,10 @@ class DetectCiScopeTests(unittest.TestCase):
                 result["run_typegen"] and result["run_heavy"] and result["run_perf"], path
             )
 
-    def test_frontend_only_skips_db_and_real_stack(self) -> None:
+    def test_frontend_only_skips_python_db_and_real_stack(self) -> None:
         result = pr(["apps/customer/app/page.tsx"], base="master")
-        self.assertTrue(result["run_js"] and result["run_python"] and result["run_security"])
+        self.assertTrue(result["run_js"] and result["run_security"])
+        self.assertFalse(result["run_python"])
         for key in ("run_db_light", "run_typegen", "run_heavy"):
             self.assertFalse(result[key], key)
         self.assertTrue(result["run_perf"])  # into master
