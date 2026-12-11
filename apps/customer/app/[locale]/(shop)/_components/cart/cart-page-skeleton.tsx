@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-
 import { Skeleton } from "@vergeo/ui/src/skeleton";
+
+import type { ReactNode } from "react";
 
 /**
  * Cart page skeleton — shared by route `loading.tsx` and client-side cart fetch.
