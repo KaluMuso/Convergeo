@@ -60,8 +60,8 @@
       "eyebrow": "⚠ Sell on Convergeo",
       "headline": "Kulemba kwaulere.",
       "headlineEmphasis": "Lipirani pokha mukagulitsa.",
-      "subheadline": "Fikani ogula mu Zambia yonse with products, services, events, supplies, and your business profile — all from one vendor app.",
-      "primaryCta": "⚠ Start selling — create account",
+      "subheadline": "⚠ List products, services, events, supplies, and your business profile on one Convergeo vendor app.",
+      "primaryCta": "⚠ Create seller account",
       "secondaryCta": "⚠ Onani commissions",
       "existingSellerCta": "Mukugulitsa kale? Tsegulani vendor portal",
       "freeTierNote": "⚠ Sellers get the free tier (up to 30 listings) once their ID is verified and approved."
@@ -112,12 +112,12 @@
       "heading": "How it works",
       "steps": {
         "signup": {
-          "title": "⚠ Sign in with your invite",
-          "description": "⚠ Use the invite you received to sign in to the vendor app on mobile or desktop — no upfront fees."
+          "title": "⚠ Create your seller account",
+          "description": "⚠ Sign up with email on the vendor app on mobile or desktop — no upfront fees."
         },
         "kyc": {
           "title": "⚠ Verify your ID",
-          "description": "⚠ Upload your NRC and a selfie. Same-day approval for most sellers."
+          "description": "⚠ Upload your NRC and a selfie. We usually approve within 1 working day."
         },
         "list": {
           "title": "List your first products",
@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ Orders flow to your dashboard. During the pilot, customers pay cash on delivery. Online payouts are coming soon."
+          "description": "⚠ Orders flow to your dashboard. Customers pay with MTN or Airtel Mobile Money or card, or cash on delivery."
         }
       }
     },
@@ -135,7 +135,7 @@
       "tiers": {
         "t1": {
           "badge": "T1 · Seller",
-          "title": "Same-day selling",
+          "title": "⚠ Sell after approval",
           "description": "⚠ NRC photo + selfie. Up to 30 listings; first 5 orders capped at K500 each."
         },
         "t2": {
@@ -156,9 +156,9 @@
       }
     },
     "payout": {
-      "heading": "⚠ Online payouts: coming soon",
+      "heading": "⚠ Payouts to Mobile Money",
       "promise": "⚠ During the pilot, customers pay cash on delivery.",
-      "body": "⚠ Customer payments are held in escrow until delivery. Payouts to your Mobile Money number are coming soon; until then we will confirm settlement details with each seller."
+      "body": "⚠ We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Customers pay with Mobile Money, card, or cash on delivery. Online payouts are coming soon — we will confirm timing with each seller."
+          "answer": "⚠ We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -177,7 +177,7 @@
         },
         "kyc": {
           "question": "How long does verification take?",
-          "answer": "⚠ T1 sellers with a valid NRC and selfie are typically approved the same day. Nothing goes live until you pass KYC."
+          "answer": "⚠ T1 sellers with a valid NRC and selfie are usually approved within 1 working day. Nothing goes live until you pass KYC."
         }
       }
     },
@@ -185,7 +185,7 @@
       "heading": "⚠ Ready to sell on Convergeo?",
       "body": "⚠ Create your seller account, verify your ID, and start listing as soon as you are approved. Listing tools unlock only after admin approval.",
       "button": "⚠ Create seller account",
-      "loadingLabel": "Tsegulaniing invite onboarding",
+      "loadingLabel": "⚠ Opening seller sign-up",
       "haveAccountSignIn": "⚠ Already have a seller account? Sign in"
     }
   },
@@ -242,10 +242,10 @@
       "selfieHelp": "Hold the phone in front of your face and look at it.",
       "legalNameLabel": "Your full name (same as on your NRC)",
       "legalNamePlaceholder": "e.g. Chanda Mwansa",
-      "legalNameHelp": "It must be the same as the name on your mobile money.",
+      "legalNameHelp": "⚠ It must match the name on your MTN or Airtel Mobile Money account.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
-      "momoHelp": "⚠ MTN or Airtel number registered in your name for payouts.",
+      "momoHelp": "⚠ MTN or Airtel Mobile Money number in your name. We send your payouts here.",
       "continue": "Continue",
       "uploading": "Uploading…",
       "capture": "Take photo",
@@ -271,7 +271,7 @@
         "docs": {
           "nrc": {
             "title": "NRC photo",
-            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+            "body": "⚠ Your green National Registration Card (front). The name must match your Mobile Money account."
           },
           "selfie": {
             "title": "Face photo",
@@ -347,7 +347,7 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
-      "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoNotFound": "⚠ We couldn't find a Mobile Money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "⚠ Mulibe access to this seller application. Use the account that received the invite, or contact Convergeo.",
@@ -597,7 +597,7 @@
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
-      "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
@@ -1535,7 +1535,7 @@
       "escrowHeld": "⚠ Held in escrow",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "We pay you after the buyer gets the order. These figures match your ledger accounts exactly."
+      "ledgerNote": "⚠ After the buyer gets the order, money moves from waiting to ready to pay out. These figures match your ledger accounts exactly."
     },
     "hold": {
       "noticeTitle": "⚠ Payouts paused for 24 hours",
@@ -1629,7 +1629,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
+    "feeNote": "⚠ We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -3327,8 +3327,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
+        "title": "⚠ Payouts to your Mobile Money",
+        "body": "⚠ We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {

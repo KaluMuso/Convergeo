@@ -156,9 +156,7 @@
       }
     },
     "payout": {
-      "heading": "Versements en ligne : bientôt disponibles",
-      "promise": "Pendant le pilote, les clients paient en espèces à la livraison.",
-      "body": "Les paiements des clients sont conservés sous séquestre jusqu'à la livraison. Les versements vers votre numéro Mobile Money arrivent bientôt ; d'ici là, nous confirmerons les détails de règlement avec chaque vendeur."
+      "promise": "Pendant le pilote, les clients paient en espèces à la livraison."
     },
     "faq": {
       "heading": "Questions fréquentes",
@@ -168,8 +166,7 @@
           "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
         },
         "payout": {
-          "question": "Quand suis-je payé ?",
-          "answer": "Les clients paient par Mobile Money, carte ou paiement à la livraison. Les versements en ligne arrivent bientôt — nous confirmerons le calendrier avec chaque vendeur."
+          "question": "Quand suis-je payé ?"
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
@@ -596,7 +593,7 @@
       "fulfilmentOptionsInvalid": "Choisissez au moins un mode de réception pour cet article.",
       "optionLusakaDelivery": "Livraison à Lusaka",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
-      "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
+      "optionPickupNationwide": "Retrait dans ma boutique ou agence (le client se déplace)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."
     },
     "success": {
@@ -1521,8 +1518,7 @@
       "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
-      "paidOut": "Envoyé (versé)",
-      "ledgerNote": "Nous vous payons après la réception par l'acheteur. Ces chiffres correspondent exactement à votre registre."
+      "paidOut": "Envoyé (versé)"
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
@@ -1610,8 +1606,7 @@
         "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
         "cta": "Ajouter ou modifier le numéro de versement"
       }
-    },
-    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés dans votre historique de versements. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
+    }
   },
   "scan": {
     "meta": {
@@ -3245,12 +3240,7 @@
     }
   },
   "requests": {
-    "home": {
-      "payoutsPilot": {
-        "title": "Versements quotidiens par notre équipe",
-        "body": "Pendant la phase pilote, notre équipe approuve chaque versement. Dès que votre solde libéré atteint K150, nous l'envoyons, moins les frais de transfert Lenco (actuellement K8,50). Ouvrez Versements pour ajouter votre numéro."
-      }
-    },
+    "home": {},
     "jobs": {
       "budgetRange": "Buyer budget: {min} – {max}",
       "budgetFrom": "Buyer budget: from {min}",
