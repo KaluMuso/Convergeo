@@ -215,6 +215,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261212000000",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    "20261212020000",
+    "20261212030000",
     # Trial clock starts at shop approval (additive, documented down).
     "20261212140000",
 }
