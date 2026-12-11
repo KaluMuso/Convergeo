@@ -99,3 +99,25 @@ def test_service_role_keeps_vendor_access(db: PgConn) -> None:
             f"'{column}', 'SELECT')::int"
         )
         assert held.ok and held.rows == ["1"], f"service_role lost vendors.{column}"
+
+
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_browser_roles_hold_no_select_on_vendor_location_phone(db: PgConn, role: str) -> None:
+    # Migration 20261212040000: vendor_locations.phone_e164 was public via the active policy.
+    held = db.run(
+        f"SELECT has_column_privilege('{role}', 'public.vendor_locations', 'phone_e164', "
+        "'SELECT')::int"
+    )
+    assert held.ok, held.error
+    assert held.rows == ["0"], f"{role} can still SELECT vendor_locations.phone_e164"
+
+
+def test_anon_cannot_read_vendor_location_phone(as_anon: RoleSession) -> None:
+    result = as_anon.execute("SELECT phone_e164 FROM public.vendor_locations")
+    assert not result.ok
+    assert result.sqlstate == PERMISSION_DENIED, f"{result.sqlstate} {result.error}"
+
+
+def test_public_vendor_location_columns_stay_readable_by_anon(as_anon: RoleSession) -> None:
+    result = as_anon.execute("SELECT id, vendor_id, lat, lng FROM public.vendor_locations")
+    assert result.ok, result.error
