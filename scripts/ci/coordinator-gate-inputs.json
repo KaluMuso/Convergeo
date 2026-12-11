@@ -645,7 +645,7 @@
     "20261206140000_reviews_service_role_insert.sql": "ee4bf27101dda2f1bea1bc3f330a2650803acb8438d23f8432c05458482a7220",
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql": "2ad0beb2ac4ff51f3ff6c9e4c7015ef9e63d6045d215d4e013765633e45e5cdb",
     "20261211150000_vendor_commission_overrides.sql": "3b348c1e091589ebcf238df6c181cc134917f2f640cb9069ca01fcf155d0ae5f",
-    "20261212000000_whatsapp_opt_in_timestamp.sql": "1e6e112d76a08b2e9f29b3222d3883cad42dd1a4771b4ea9d4a69735a9ff892b"
+    "20261212000000_whatsapp_opt_in_timestamp.sql": "d290881acfc2a6b7265721c16b65fb09630c40e5c36defa5ee4a5d31642f7f59"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

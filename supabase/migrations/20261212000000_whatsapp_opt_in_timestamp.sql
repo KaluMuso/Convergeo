@@ -8,8 +8,10 @@
 -- on untick or STOP.
 --
 -- Consent evidence must not be forgeable: profiles_owner_update lets an owner PATCH
--- their own row via PostgREST, so guard_profile_owner_update() now rejects owner
--- writes to whatsapp_opt_in_at (same pattern as 20261201140000 for profiles.phone).
+-- their own row via PostgREST, so guard_profile_owner_update() now rejects writes to
+-- whatsapp_opt_in_at from the owner's own session (same pattern as 20261201140000 for
+-- profiles.phone). The service role (the API), admins and the postgres/supabase_admin
+-- sessions are exempt, as they already are for every other guarded column.
 --
 -- The dispatcher only enforces the opt-in once feature_flags.whatsapp_opt_in_required
 -- is turned on (inserted OFF), because every existing profile starts as NULL.

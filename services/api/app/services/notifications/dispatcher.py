@@ -579,7 +579,7 @@ class NotificationDispatcher:
                 self.client,
                 template=template_name,
                 dedupe_key=str(fresh.get("dedupe_key", "")),
-                payload={**payload_dict, "recipient_id": str(recipient_id)},
+                payload={**original_payload, "recipient_id": str(recipient_id)},
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))

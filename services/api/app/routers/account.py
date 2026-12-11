@@ -522,8 +522,9 @@ def patch_preferences(
 
     merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
 
-    # The opt-in timestamp is consent evidence, so only this API may write it (service
-    # role). The profiles trigger rejects owner writes to the column, so a client cannot
+    # The opt-in timestamp is consent evidence. This API writes it with the service-role
+    # client; the profiles trigger rejects writes from the owner's own session (admins and
+    # the service role are the only others the trigger lets through), so a client cannot
     # forge or backdate it through PostgREST.
     opt_in_at: str | None = row.get("whatsapp_opt_in_at")
     opt_in_changed = False
