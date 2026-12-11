@@ -120,7 +120,7 @@
   },
   "paymentTrust": {
     "footerSeal": "You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "Mobile money & cards with escrow · Cash on delivery on eligible orders"
+    "footerPaymentNote": "Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "You pay on delivery → We deliver → You confirm"
@@ -139,7 +139,7 @@
       "escrow": "Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "Pay with Mobile Money"
     },
     "recentlyViewed": {
       "title": "Recently viewed",
