@@ -463,19 +463,17 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         <p className="text-xs font-medium uppercase tracking-wide text-text-3">
           {t("orders.title")}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1
-            className="text-lg font-semibold text-text"
-            data-testid="vendor-order-status"
-            data-status={order.status}
-          >
-            {statusLabel(order.status)}
-          </h1>
+        <h1 className="text-lg font-semibold text-text" data-testid="vendor-order-heading">
+          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
+        </h1>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="vendor-order-status"
+          data-status={order.status}
+        >
+          <Badge variant="public" label={statusLabel(order.status)} />
           <Badge variant="public" label={fulfilmentLabel} />
         </div>
-        <p className="text-sm text-text-2">
-          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
-        </p>
       </header>
 
       {success ? (

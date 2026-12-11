@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import base64
 import io
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,9 @@ _MARK_PATH = Path(__file__).parent / "assets" / "vergeo5-mark.png"
 _MARGIN = 40.0
 _RIGHT = A4[0] - _MARGIN
 _LUSAKA = timedelta(hours=2)  # Africa/Lusaka is UTC+2, no DST
+# Fixed footer band — body must stay above this y so disclaimer / escrow never overlap it.
+_FOOTER_TOP = _MARGIN + 40.0
+_ROW = 13.0
 
 # King 9 Dec (zra-go): until we fiscalise through ZRA Smart Invoice, NO customer document is
 # titled "Invoice" or "Tax invoice". Every series renders as a receipt; the seller issues the
@@ -114,6 +118,53 @@ def _draw_logo_png(canvas: Canvas, b64: str | None, x: float, y: float, box: flo
     return True
 
 
+def _draw_table_header(canvas: Canvas, y: float) -> float:
+    canvas.setFont("Helvetica-Bold", 9)
+    canvas.drawString(_MARGIN, y, "Item")
+    canvas.drawRightString(_RIGHT - 190, y, "Qty")
+    canvas.drawRightString(_RIGHT - 90, y, "Unit")
+    canvas.drawRightString(_RIGHT, y, "Total")
+    y -= 4
+    canvas.line(_MARGIN, y, _RIGHT, y)
+    canvas.setFont("Helvetica", 9)
+    return y
+
+
+def _draw_footer(canvas: Canvas, platform: Mapping[str, Any]) -> None:
+    fy = _MARGIN + 28
+    canvas.setFont("Helvetica", 8)
+    legal = platform.get("legal_name") or "Convergeo Online Services"
+    parts = [f"{platform.get('brand') or 'Convergeo'} - {legal}"]
+    if platform.get("address"):
+        parts.append(str(platform["address"]))
+    canvas.drawString(_MARGIN, fy, _safe(" | ".join(parts)))
+    reg = [f"PACRA {platform['pacra']}"] if platform.get("pacra") else []
+    if platform.get("tpin"):
+        reg.append(f"TPIN {platform['tpin']}")
+    reg.append(str(platform.get("support_email") or "support@vergeo5.com"))
+    canvas.drawString(_MARGIN, fy - 11, _safe(" | ".join(reg)))
+
+
+@dataclass
+class _Layout:
+    canvas: Canvas
+    y: float
+    number: str
+
+    def ensure(self, need: float, on_continue: Callable[[_Layout], None]) -> None:
+        if self.y - need >= _FOOTER_TOP:
+            return
+        self.canvas.showPage()
+        self.y = A4[1] - _MARGIN
+        on_continue(self)
+
+    def continuation_header(self) -> None:
+        self.canvas.setFont("Helvetica-Bold", 11)
+        self.canvas.drawString(_MARGIN, self.y, _safe(f"Items (continued) — {self.number}"))
+        self.y -= 18
+        self.y = _draw_table_header(self.canvas, self.y)
+
+
 def render_invoice_pdf(
     snapshot: Mapping[str, Any],
     *,
@@ -137,125 +188,131 @@ def render_invoice_pdf(
     canvas.setTitle(f"{title} {number}")
     canvas.setAuthor("Convergeo")
     top = A4[1] - _MARGIN
+    layout = _Layout(canvas=canvas, y=top, number=number)
 
     # Header: Convergeo mark + name (left), shop logo (right), shop name leads the page.
-    y = top - 36
+    layout.y -= 36
     if _MARK_PATH.exists():
-        canvas.drawImage(str(_MARK_PATH), _MARGIN, y, width=36, height=36, mask="auto")
+        canvas.drawImage(str(_MARK_PATH), _MARGIN, layout.y, width=36, height=36, mask="auto")
     canvas.setFont("Helvetica-Bold", 14)
-    canvas.drawString(_MARGIN + 44, y + 12, "Convergeo")
-    _draw_logo_png(canvas, seller.get("logo_png_b64"), _RIGHT - 60, y - 4, 60)
+    canvas.drawString(_MARGIN + 44, layout.y + 12, "Convergeo")
+    _draw_logo_png(canvas, seller.get("logo_png_b64"), _RIGHT - 60, layout.y - 4, 60)
 
-    y -= 34
+    layout.y -= 34
     canvas.setFont("Helvetica-Bold", 20)
-    canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Convergeo shop")[:48])
-    y -= 16
+    canvas.drawString(_MARGIN, layout.y, _safe(seller.get("name") or "Convergeo shop")[:48])
+    layout.y -= 16
     canvas.setFont("Helvetica", 9)
-    canvas.drawString(_MARGIN, y, _safe(f"Seller TPIN: {seller.get('tpin') or _TPIN_MISSING}"))
+    tpin_label = _safe(f"Seller TPIN: {seller.get('tpin') or _TPIN_MISSING}")
+    canvas.drawString(_MARGIN, layout.y, tpin_label)
     if seller.get("smart_invoice_no"):
-        y -= 13
+        layout.y -= 13
         canvas.drawString(
-            _MARGIN, y, _safe(f"ZRA Smart Invoice no: {str(seller['smart_invoice_no'])[:64]}")
+            _MARGIN,
+            layout.y,
+            _safe(f"ZRA Smart Invoice no: {str(seller['smart_invoice_no'])[:64]}"),
         )
-    y -= 13
+    layout.y -= 13
     marketplace = platform.get("marketplace_line") or (
         "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
     )
-    canvas.drawString(_MARGIN, y, _safe(marketplace))
+    canvas.drawString(_MARGIN, layout.y, _safe(marketplace))
 
     # Title block.
-    y -= 30
+    layout.y -= 30
     canvas.setFont("Helvetica-Bold", 16)
-    canvas.drawString(_MARGIN, y, _safe(title))
+    canvas.drawString(_MARGIN, layout.y, _safe(title))
     canvas.setFont("Helvetica", 10)
-    canvas.drawRightString(_RIGHT, y, _safe(f"No: {number}"))
-    y -= 13
+    canvas.drawRightString(_RIGHT, layout.y, _safe(f"No: {number}"))
+    layout.y -= 13
     canvas.setFont("Helvetica-Oblique", 9)
-    canvas.drawString(_MARGIN, y, _safe(_NOT_TAX_INVOICE_NOTE))
+    canvas.drawString(_MARGIN, layout.y, _safe(_NOT_TAX_INVOICE_NOTE))
     canvas.setFont("Helvetica", 10)
-    y -= 14
-    canvas.drawString(_MARGIN, y, _safe(f"Issued: {_lusaka(snapshot.get('issued_at'))} (Lusaka)"))
+    layout.y -= 14
+    canvas.drawString(
+        _MARGIN, layout.y, _safe(f"Issued: {_lusaka(snapshot.get('issued_at'))} (Lusaka)")
+    )
     order_ref = str(meta.get("order_ref") or snapshot.get("order_id", ""))
-    canvas.drawRightString(_RIGHT, y, _safe(f"Order: {order_ref[:8]}"))
-    y -= 14
+    canvas.drawRightString(_RIGHT, layout.y, _safe(f"Order: {order_ref[:8]}"))
+    layout.y -= 14
     if meta.get("buyer_name"):
-        canvas.drawString(_MARGIN, y, _safe(f"Customer: {meta['buyer_name']}"))
-        y -= 14
+        canvas.drawString(_MARGIN, layout.y, _safe(f"Customer: {meta['buyer_name']}"))
+        layout.y -= 14
 
     # Lines table.
-    y -= 10
-    canvas.setFont("Helvetica-Bold", 9)
-    canvas.drawString(_MARGIN, y, "Item")
-    canvas.drawRightString(_RIGHT - 190, y, "Qty")
-    canvas.drawRightString(_RIGHT - 90, y, "Unit")
-    canvas.drawRightString(_RIGHT, y, "Total")
-    y -= 4
-    canvas.line(_MARGIN, y, _RIGHT, y)
-    canvas.setFont("Helvetica", 9)
+    layout.y -= 10
+    layout.y = _draw_table_header(canvas, layout.y)
     raw_lines: Sequence[Any] = snapshot.get("lines", []) or []
     for item in raw_lines:
-        for index, text in enumerate(
-            _wrap(canvas, str(item.get("description", "")), "Helvetica", 9, 280)
-        ):
-            y -= 13
-            canvas.drawString(_MARGIN, y, text)
+        wrapped = _wrap(canvas, str(item.get("description", "")), "Helvetica", 9, 280)
+        block_h = _ROW * len(wrapped)
+        layout.ensure(block_h + 2, lambda layout: layout.continuation_header())
+        for index, text in enumerate(wrapped):
+            layout.y -= _ROW
+            canvas.drawString(_MARGIN, layout.y, text)
             if index == 0:
-                canvas.drawRightString(_RIGHT - 190, y, str(int(item.get("qty", 0))))
+                canvas.drawRightString(_RIGHT - 190, layout.y, str(int(item.get("qty", 0))))
                 canvas.drawRightString(
-                    _RIGHT - 90, y, format_k(int(item.get("unit_price_ngwee", 0)))
+                    _RIGHT - 90, layout.y, format_k(int(item.get("unit_price_ngwee", 0)))
                 )
-                canvas.drawRightString(_RIGHT, y, format_k(int(item.get("line_total_ngwee", 0))))
-    y -= 6
-    canvas.line(_MARGIN, y, _RIGHT, y)
+                line_total = format_k(int(item.get("line_total_ngwee", 0)))
+                canvas.drawRightString(_RIGHT, layout.y, line_total)
+    layout.y -= 6
+    canvas.line(_MARGIN, layout.y, _RIGHT, layout.y)
 
     # Totals (VAT line stays; flag off => "not charged").
-    y -= 15
-    canvas.drawRightString(_RIGHT - 90, y, "Subtotal:")
-    canvas.drawRightString(_RIGHT, y, format_k(int(snapshot.get("subtotal_ngwee", 0))))
-    y -= 13
+    totals_need = 58.0 if vat_on else 45.0
+    layout.ensure(totals_need, lambda layout: layout.continuation_header())
+    layout.y -= 15
+    canvas.drawRightString(_RIGHT - 90, layout.y, "Subtotal:")
+    canvas.drawRightString(_RIGHT, layout.y, format_k(int(snapshot.get("subtotal_ngwee", 0))))
+    layout.y -= 13
     if vat_on:
-        canvas.drawRightString(_RIGHT - 90, y, "VAT:")
-        canvas.drawRightString(_RIGHT, y, format_k(int(snapshot.get("vat_ngwee", 0))))
+        canvas.drawRightString(_RIGHT - 90, layout.y, "VAT:")
+        canvas.drawRightString(_RIGHT, layout.y, format_k(int(snapshot.get("vat_ngwee", 0))))
     else:
-        canvas.drawRightString(_RIGHT, y, "VAT, if any, is shown on the seller's tax invoice")
-    y -= 17
+        vat_note = "VAT, if any, is shown on the seller's tax invoice"
+        canvas.drawRightString(_RIGHT, layout.y, vat_note)
+    layout.y -= 17
     canvas.setFont("Helvetica-Bold", 11)
-    canvas.drawRightString(_RIGHT - 90, y, "Total:")
-    canvas.drawRightString(_RIGHT, y, format_k(int(snapshot.get("total_ngwee", 0))))
+    canvas.drawRightString(_RIGHT - 90, layout.y, "Total:")
+    canvas.drawRightString(_RIGHT, layout.y, format_k(int(snapshot.get("total_ngwee", 0))))
 
     # Payment block.
-    y -= 30
+    payment_lines = 30.0
+    if payment.get("rail"):
+        payment_lines += _ROW
+    if payment.get("reference"):
+        payment_lines += _ROW
+    if payment.get("paid_at"):
+        payment_lines += _ROW
+    if series.startswith("RCT"):
+        payment_lines += _ROW * len(
+            _wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN)
+        )
+    layout.ensure(payment_lines, lambda layout: layout.continuation_header())
+
+    layout.y -= 30
     canvas.setFont("Helvetica-Bold", 9)
-    canvas.drawString(_MARGIN, y, "Payment")
+    canvas.drawString(_MARGIN, layout.y, "Payment")
     canvas.setFont("Helvetica", 9)
     rail = payment.get("rail")
     if rail:
-        y -= 13
-        canvas.drawString(_MARGIN, y, _safe(f"Method: {_RAIL_LABEL.get(str(rail), str(rail))}"))
+        layout.y -= _ROW
+        method = _safe(f"Method: {_RAIL_LABEL.get(str(rail), str(rail))}")
+        canvas.drawString(_MARGIN, layout.y, method)
     if payment.get("reference"):
-        y -= 13
-        canvas.drawString(_MARGIN, y, _safe(f"Reference: {payment['reference']}"))
+        layout.y -= _ROW
+        canvas.drawString(_MARGIN, layout.y, _safe(f"Reference: {payment['reference']}"))
     if payment.get("paid_at"):
-        y -= 13
-        canvas.drawString(_MARGIN, y, _safe(f"Paid: {_lusaka(payment['paid_at'])} (Lusaka)"))
+        layout.y -= _ROW
+        canvas.drawString(_MARGIN, layout.y, _safe(f"Paid: {_lusaka(payment['paid_at'])} (Lusaka)"))
     if series.startswith("RCT"):
         for text in _wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN):
-            y -= 13
-            canvas.drawString(_MARGIN, y, text)
+            layout.y -= _ROW
+            canvas.drawString(_MARGIN, layout.y, text)
 
-    # Footer: platform details.
-    fy = _MARGIN + 28
-    canvas.setFont("Helvetica", 8)
-    legal = platform.get("legal_name") or "Convergeo Online Services"
-    parts = [f"{platform.get('brand') or 'Convergeo'} - {legal}"]
-    if platform.get("address"):
-        parts.append(str(platform["address"]))
-    canvas.drawString(_MARGIN, fy, _safe(" | ".join(parts)))
-    reg = [f"PACRA {platform['pacra']}"] if platform.get("pacra") else []
-    if platform.get("tpin"):
-        reg.append(f"TPIN {platform['tpin']}")
-    reg.append(str(platform.get("support_email") or "support@vergeo5.com"))
-    canvas.drawString(_MARGIN, fy - 11, _safe(" | ".join(reg)))
+    _draw_footer(canvas, platform)
 
     canvas.showPage()
     canvas.save()
