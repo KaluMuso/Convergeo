@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { describeListingError } from "../_lib/listing-errors";
 import { Button, FormField, Input, Select, Textarea } from "../_lib/ui";
@@ -14,9 +14,11 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { ProductCommissionPreviewBanner } from "./product-commission-preview-banner";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
+import type { VendorCommissionOverrideSnapshot } from "../_lib/use-vendor-commission-override";
 
 type ListingClient = ReturnType<typeof createListingClient>;
 
@@ -43,6 +45,8 @@ type QuickListFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
   showProductClassSelect: boolean;
+  commissionOverride: VendorCommissionOverrideSnapshot;
+  locale: string;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   onRequestCatalog: () => void;
@@ -75,6 +79,7 @@ type QuickListFormProps = {
     fieldErrors?: Record<string, string>;
     required: string;
     moreDetails: string;
+    commission: Parameters<typeof ProductCommissionPreviewBanner>[0]["labels"];
   };
 };
 
@@ -82,6 +87,8 @@ export function QuickListForm({
   client,
   wholesaleEnabled,
   showProductClassSelect,
+  commissionOverride,
+  locale,
   onSuccess,
   onError,
   onRequestCatalog,
@@ -102,6 +109,10 @@ export function QuickListForm({
   const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const submissionInFlight = useRef(false);
   const standalone = fields.productClass === "D" || fields.productClass === "E";
+  const selectedCategory = useMemo(
+    () => categories.find((item) => item.id === categoryId) ?? null,
+    [categories, categoryId],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -278,6 +289,15 @@ export function QuickListForm({
             <p role="alert" className="text-sm text-danger">
               {labels.categoriesUnavailable}
             </p>
+          ) : null}
+          {selectedCategory ? (
+            <ProductCommissionPreviewBanner
+              locale={locale}
+              categoryCommission={selectedCategory.commission}
+              categoryName={selectedCategory.name}
+              overrideSnapshot={commissionOverride}
+              labels={labels.commission}
+            />
           ) : null}
           <FormField
             label={labels.descriptionLabel}

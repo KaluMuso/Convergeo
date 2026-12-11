@@ -475,9 +475,11 @@
       "quickList": "One-off item (quick list)"
     },
     "commission": {
-      "heading": "⚠ Commission on this listing",
-      "body": "You only pay when you sell. The fee is the same for everything in this category.",
-      "rate": "{rate}%"
+      "heading": "⚠ Commission: Convergeo fee on this product",
+      "body": "⚠ You only pay when you sell. Product listings use the rate below.",
+      "rate": "{rate}%",
+      "foundingLine": "⚠ Founding vendor: {rate}% commission until {date}",
+      "nonProductsNote": "⚠ Service and event ticket offers always use the category rate shown in your offer or event form, not founding-vendor product rates."
     },
     "attach": {
       "searchPlaceholder": "Sakani catalog products",

@@ -26,6 +26,7 @@ const labels = {
   categoryPlaceholder: en.listings.newCanonical.categoryPlaceholder,
   required: en.listings.errors.required,
   moreDetails: en.listings.quickList.moreDetails,
+  commission: en.listings.commission,
 };
 
 async function mount() {
@@ -36,6 +37,8 @@ async function mount() {
         labels={labels}
         wholesaleEnabled={false}
         showProductClassSelect
+        commissionOverride={{ loadState: "ready", active: null }}
+        locale="en"
         onSuccess={onSuccess}
         onError={onError}
         onRequestCatalog={vi.fn()}
