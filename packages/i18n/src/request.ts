@@ -9,6 +9,7 @@ export const NAMESPACES = [
   "auth",
   "catalog",
   "clips",
+  "customerClips",
   "search",
   "checkout",
   "orders",
@@ -82,6 +83,8 @@ const namespaceLoaders: Record<Namespace, (locale: Locale) => Promise<Messages>>
   auth: (locale) => import(`../messages/${locale}/auth.json`).then((m) => m.default),
   catalog: (locale) => import(`../messages/${locale}/catalog.json`).then((m) => m.default),
   clips: (locale) => import(`../messages/${locale}/clips.json`).then((m) => m.default),
+  customerClips: (locale) =>
+    import(`../messages/${locale}/customerClips.json`).then((m) => m.default),
   search: (locale) => import(`../messages/${locale}/search.json`).then((m) => m.default),
   checkout: (locale) => import(`../messages/${locale}/checkout.json`).then((m) => m.default),
   orders: (locale) => import(`../messages/${locale}/orders.json`).then((m) => m.default),

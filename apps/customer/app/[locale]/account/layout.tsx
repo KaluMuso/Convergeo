@@ -8,6 +8,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { BottomNavClient } from "../(shop)/_components/bottom-nav-client";
 import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot";
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
+import { customerClipsEnabled } from "../../../lib/customer-clips/flag-server";
 import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
@@ -39,20 +40,28 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   setRequestLocale(locale);
   await requireAuthenticatedAccount(locale);
-  const [showPeople, showRewards] = await Promise.all([
+  const [showPeople, showRewards, showCustomerClips] = await Promise.all([
     socialContactsEnabled(),
     loyaltyPointsEnabled(),
+    customerClipsEnabled(),
   ]);
 
   const baseMessages = await getMessages();
-  const [accountMessages, commonMessages, navMessages, ordersMessages, checkoutMessages] =
-    await Promise.all([
-      loadNamespace(locale as Locale, "account"),
-      loadNamespace(locale as Locale, "common"),
-      loadNamespace(locale as Locale, "nav"),
-      loadNamespace(locale as Locale, "orders"),
-      loadNamespace(locale as Locale, "checkout"),
-    ]);
+  const [
+    accountMessages,
+    commonMessages,
+    navMessages,
+    ordersMessages,
+    checkoutMessages,
+    customerClipsMessages,
+  ] = await Promise.all([
+    loadNamespace(locale as Locale, "account"),
+    loadNamespace(locale as Locale, "common"),
+    loadNamespace(locale as Locale, "nav"),
+    loadNamespace(locale as Locale, "orders"),
+    loadNamespace(locale as Locale, "checkout"),
+    showCustomerClips ? loadNamespace(locale as Locale, "customerClips") : Promise.resolve({}),
+  ]);
   const messages = {
     ...baseMessages,
     account: accountMessages,
@@ -119,6 +128,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
             locale={locale}
             showPeople={showPeople}
             showRewards={showRewards}
+            showCustomerClips={showCustomerClips}
             labels={{
               ariaLabel: t("title"),
               overview: t("nav.overview"),
@@ -136,6 +146,13 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
               profile: t("nav.profile"),
               business: t("nav.business"),
               privacy: t("nav.privacy"),
+              myClips: showCustomerClips
+                ? createTranslator({
+                    locale,
+                    messages: { customerClips: customerClipsMessages } as AbstractIntlMessages,
+                    namespace: "customerClips",
+                  })("mine.nav")
+                : undefined,
               signOut: t("nav.signOut"),
               signingOut: t("nav.signingOut"),
             }}
@@ -154,6 +171,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
               common: commonMessages,
               orders: ordersMessages,
               nav: navMessages,
+              ...(showCustomerClips ? { customerClips: customerClipsMessages } : {}),
             }}
           >
             {children}
