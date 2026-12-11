@@ -24,5 +24,24 @@
     "suppliesMoq": ":warning: Supplies (below MOQ)",
     "unknownArchetype": ":warning: Unknown archetype",
     "flagOff": ":warning: Flag off"
+  },
+  "eventsPoster": {
+    "demoEyebrow": ":warning: Dev only · V4",
+    "demoLead": ":warning: Tall poster with the date and venue on a glass strip, and a sticky bar to buy tickets. Shown only when the new shell and events are both live.",
+    "title": ":warning: Lusaka Jazz Night",
+    "date": ":warning: Saturday, 20 December 2026, 7:00 pm",
+    "venue": ":warning: Mulungushi International Conference Centre",
+    "dateAria": ":warning: Date",
+    "venueAria": ":warning: Venue",
+    "imageAlt": ":warning: Evening market scene used as the Lusaka Jazz Night poster",
+    "aboutTitle": ":warning: About this event",
+    "aboutBody": ":warning: Live jazz in Lusaka. Doors open at 6:00 pm. Your ticket payment is held by Convergeo until the show.",
+    "priceAria": ":warning: Ticket price",
+    "buyTickets": ":warning: Buy tickets",
+    "soldOut": ":warning: Sold out",
+    "scenarioLabel": ":warning: Flags",
+    "scenarioOn": ":warning: Shell and events live",
+    "scenarioOff": ":warning: Flags off",
+    "flagsOff": ":warning: The poster stays hidden until events and the new shell are both live."
   }
 }

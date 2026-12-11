@@ -24,5 +24,24 @@
     "suppliesMoq": "Fournitures (sous MOQ)",
     "unknownArchetype": "Archétype inconnu",
     "flagOff": "Drapeau désactivé"
+  },
+  "eventsPoster": {
+    "demoEyebrow": "Dev seulement · V4",
+    "demoLead": "Grande affiche avec la date et le lieu sur une bande translucide, et une barre fixe pour acheter des billets. Visible seulement si le nouveau shell et les événements sont tous les deux actifs.",
+    "title": "Soirée jazz de Lusaka",
+    "date": "Samedi 20 décembre 2026, 19 h",
+    "venue": "Mulungushi International Conference Centre",
+    "dateAria": "Date",
+    "venueAria": "Lieu",
+    "imageAlt": "Scène de marché du soir utilisée comme affiche de la soirée jazz de Lusaka",
+    "aboutTitle": "À propos de cet événement",
+    "aboutBody": "Jazz en direct à Lusaka. Les portes ouvrent à 18 h. Le paiement du billet est conservé par Convergeo jusqu'au spectacle.",
+    "priceAria": "Prix du billet",
+    "buyTickets": "Acheter des billets",
+    "soldOut": "Complet",
+    "scenarioLabel": "Drapeaux",
+    "scenarioOn": "Shell et événements actifs",
+    "scenarioOff": "Drapeaux désactivés",
+    "flagsOff": "L'affiche reste masquée tant que les événements et le nouveau shell ne sont pas tous les deux actifs."
   }
 }

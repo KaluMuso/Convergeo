@@ -24,5 +24,24 @@
     "suppliesMoq": "供应（未达起订量）",
     "unknownArchetype": "未知类型",
     "flagOff": "功能关闭"
+  },
+  "eventsPoster": {
+    "demoEyebrow": "仅开发 · V4",
+    "demoLead": "竖版海报，日期和场地显示在玻璃条上，底部固定购票栏。仅在新壳层与活动同时上线时显示。",
+    "title": "卢萨卡爵士之夜",
+    "date": "2026年12月20日星期六 19:00",
+    "venue": "Mulungushi 国际会议中心",
+    "dateAria": "日期",
+    "venueAria": "场地",
+    "imageAlt": "用作卢萨卡爵士之夜海报的傍晚市集画面",
+    "aboutTitle": "关于本活动",
+    "aboutBody": "卢萨卡现场爵士乐。18:00 开门。票款由 Convergeo 托管至演出结束。",
+    "priceAria": "票价",
+    "buyTickets": "购票",
+    "soldOut": "已售罄",
+    "scenarioLabel": "开关",
+    "scenarioOn": "壳层与活动已上线",
+    "scenarioOff": "开关关闭",
+    "flagsOff": "活动与新壳层都上线后才会显示海报。"
   }
 }
