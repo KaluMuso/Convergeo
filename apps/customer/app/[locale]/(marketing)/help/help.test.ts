@@ -54,7 +54,7 @@ describe("help content collection", () => {
     expect(escrow?.category).toBe("escrow");
     // Real content, not a stub.
     expect(escrow?.body.length ?? 0).toBeGreaterThan(1200);
-    expect(escrow?.body.toLowerCase()).toContain("held by vergeo5");
+    expect(escrow?.body.toLowerCase()).toContain("held by convergeo");
   });
 });
 
@@ -103,9 +103,10 @@ describe("payment help copy (live MoMo + escrow)", () => {
     }
   });
 
-  it("never uses the company name in place of the public brand", () => {
+  it("uses the public Convergeo brand, not legacy Vergeo5 or the legal entity name", () => {
     for (const article of getAllArticles()) {
-      expect(article.body, article.slug).not.toMatch(/convergeo/i);
+      expect(article.body, article.slug).not.toMatch(/vergeo5/i);
+      expect(article.body, article.slug).not.toMatch(/Convergeo Online Services/i);
     }
   });
 });

@@ -14,6 +14,7 @@
   "nav": {
     "overview": "Akalola",
     "orders": "Ama-order",
+    "returns": "Ama-return",
     "tickets": "Ama-ticket",
     "jobs": "Ama-job",
     "quotes": "Ama-quote ya product",
@@ -32,11 +33,14 @@
   "title": "Account yandi",
   "hub": {
     "title": "Akalola ka account",
-    "description": "Sungileni ama-order, ifyasungwa, delivery, na ifyo Vergeo5 ilanguka.",
+    "description": "⚠ Sungileni ama-order, ifyasungwa, delivery, na ifyo Convergeo ilanguka.",
     "backToShop": "Bwelela ku shopping",
     "ordersTitle": "Ama-order",
     "ordersBody": "Loleni delivery, pickup, na payment pa ushitisha cila umo.",
     "ordersCta": "Lola ama-order",
+    "returnsTitle": "Returns na bwafya",
+    "returnsBody": "Pempeni return nangu mulondolole ubwafya pa order yalipilwa. Tukwata indalama sha Mobile Money na card mu escrow mpaka order yafika no kusuminishiwa.",
+    "returnsCta": "Tampeni ku ma-order yenu",
     "savedTitle": "Ifyasungwa",
     "savedEmpty": "Tacili ifyasungwa pa device ili.",
     "savedCount": "Ifyasungwa {count} pa device ili",
@@ -106,17 +110,17 @@
   "privacy": {
     "deliveryConsent": {
       "title": "Ukwabana amashina ne ba delivery",
-      "description": "Vergeo5 ibomfya ama-courier ayakwata licence pa ma-delivery yamo. Pa kuleta order yenu, courier alefwaya ishina lyenu, nambala ya foni ne address ya delivery. Tulabapeela fye nga mwasuminisha. Pickup tailefwaya ifi.",
+      "description": "⚠ Convergeo ibomfya ama-courier ayakwata licence pa ma-delivery yamo. Pa kuleta order yenu, courier alefwaya ishina lyenu, nambala ya foni ne address ya delivery. Tulabapeela fye nga mwasuminisha. Pickup tailefwaya ifi.",
       "label": "Peeleni courier ishina lyandi, foni ne address pa kuleta ama-order yandi",
       "grantedAt": "Mwasuminishe pa {at}. Kuti mwaleka ilyo lyonse.",
-      "notGranted": "Tamusuminishe. Abantu ba Vergeo5 balaleta order beka, nangu balamwipusha ilyo bashilabomfya courier.",
+      "notGranted": "⚠ Tamusuminishe. Abantu ba Convergeo balaleta order beka, nangu balamwipusha ilyo bashilabomfya courier.",
       "loading": "Ilekete…",
       "loadFailed": "Twafilwa ukusanga ifyo mwasala. Esheni na kabili.",
       "saveFailed": "Twafilwa ukusunga ifyo mwasala. Esheni na kabili."
     },
     "analytics": {
       "title": "Analytics",
-      "description": "Tumwafwe ukusuma Vergeo5 pa kutwebelela ukumona ifyo mubomfya, nga amapeji mwingila.",
+      "description": "⚠ Tumwafwe ukusuma Convergeo pa kutwebelela ukumona ifyo mubomfya, nga amapeji mwingila.",
       "toggleLabel": "Ukwabana ifyo mubomfya",
       "on": "Kuli: tulemona amapeji mwingila, kabili panuma ya kwingila tulemulumanya ku akaunti yenu. Ifilumanya fisulwa panuma ya matazi 30.",
       "off": "Cilekwa: tusunga fye ubwingi bwa bantu (anonymous counts), nga bangaye bamona peji. Takuli ifyo mwacita ifisungwa, kabili takuli cilumenwe kuli imwe.",
@@ -167,7 +171,7 @@
   },
   "rewards": {
     "title": "⚠ Rewards",
-    "description": "⚠ Vergeo5 Points for your orders and reviews.",
+    "description": "⚠ Convergeo Points for your orders and reviews.",
     "balanceLabel": "⚠ Your points",
     "balance": "⚠ {points, plural, one {# point} other {# points}}",
     "progress": "⚠ {remaining, plural, =0 {You've reached a reward coupon.} one {# point to your next reward coupon} other {# points to your next reward coupon}}",

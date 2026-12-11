@@ -1,11 +1,11 @@
 {
   "app": {
-    "name": "Vergeo5",
+    "name": "Convergeo",
     "tagline": "赞比亚的市场 — 货到付款"
   },
   "meta": {
-    "defaultDescription": "在 Vergeo5 上选购商品、预订服务并发现赞比亚各地活动——多商家市场平台。",
-    "defaultTitle": "Vergeo5 — 赞比亚购物、服务与活动"
+    "defaultDescription": "在 Convergeo 上选购商品、预订服务并发现赞比亚各地活动——多商家市场平台。",
+    "defaultTitle": "Convergeo — 赞比亚购物、服务与活动"
   },
   "common": {
     "loading": "加载中…",
@@ -43,11 +43,11 @@
     "home": "返回首页"
   },
   "install": {
-    "title": "安装 Vergeo5",
-    "body": "将 Vergeo5 添加到主屏幕，以便更快访问并获得全屏应用体验。",
+    "title": "安装 Convergeo",
+    "body": "将 Convergeo 添加到主屏幕，以便更快访问并获得全屏应用体验。",
     "action": "安装应用",
     "dismiss": "暂不",
-    "updateBody": "Vergeo5 的新版本已就绪。",
+    "updateBody": "Convergeo 的新版本已就绪。",
     "updateAction": "重新加载以更新"
   },
   "contact": {
@@ -56,10 +56,10 @@
   "utilityBar": {
     "ariaLabel": "语言、联系方式与社交媒体",
     "socialAria": "社交媒体",
-    "facebookAria": "Vergeo5 的 Facebook",
-    "twitterAria": "Vergeo5 的 X",
-    "instagramAria": "Vergeo5 的 Instagram",
-    "emailAria": "发送邮件给 Vergeo5",
+    "facebookAria": "Convergeo 的 Facebook",
+    "twitterAria": "Convergeo 的 X",
+    "instagramAria": "Convergeo 的 Instagram",
+    "emailAria": "发送邮件给 Convergeo",
     "countryCode": "ZM"
   },
   "categorySelection": {
@@ -98,8 +98,8 @@
     "label": "分享"
   },
   "fab": {
-    "ask": "询问 Vergeo5",
-    "askTitle": "询问 Vergeo5",
+    "ask": "询问 Convergeo",
+    "askTitle": "询问 Convergeo",
     "askHint": "描述您的需求：商品、服务或活动。",
     "askPlaceholder": "例如：卢萨卡 3,000 克瓦查以内的太阳能板",
     "send": "提问",
@@ -134,8 +134,8 @@
       "savedAnnounce": "Saved to your list"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Vergeo5",
-      "escrow": "Held by Vergeo5 until you're happy",
+      "ariaLabel": "Why it's safe to buy on Convergeo",
+      "escrow": "Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
       "momoCod": "Pay with Mobile Money or cash on delivery"
@@ -150,7 +150,7 @@
     }
   },
   "apiErrors": {
-    "network": "无法连接 Vergeo5。请检查流量或 Wi-Fi 后重试。如果您正在付款，请先在“我的订单”中查看，再决定是否重新付款。",
+    "network": "无法连接 Convergeo。请检查流量或 Wi-Fi 后重试。如果您正在付款，请先在“我的订单”中查看，再决定是否重新付款。",
     "signedOut": "登录已过期，请重新登录后重试。",
     "forbidden": "您的账号无法执行此操作。如有疑问请联系客服。",
     "rateLimited": "尝试次数过多，请稍等一分钟后再试。",

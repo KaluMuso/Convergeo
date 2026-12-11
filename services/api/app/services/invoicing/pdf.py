@@ -7,7 +7,7 @@ arithmetic only (never float). Old schema-1 snapshots (no ``meta``) still render
 King's wording (6 Dec 2026): the shop's name leads the page; the payment document is
 titled "Payment receipt (not a tax invoice)" on every series (King, 9 Dec: no "Invoice" or
 "Tax invoice" title until we fiscalise via ZRA Smart Invoice); the marketplace line names
-Vergeo5 / Convergeo Online Services.
+Convergeo / Convergeo Online Services.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ _RAIL_LABEL = {
 }
 _TPIN_MISSING = "TPIN not yet provided"
 _ESCROW_NOTE = (
-    "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, "
+    "Your payment is held by Convergeo through our licensed payment provider, Lenco, "
     "and is not paid to the shop until your order is completed."
 )
 
@@ -135,20 +135,20 @@ def render_invoice_pdf(
     buffer = io.BytesIO()
     canvas = Canvas(buffer, pagesize=A4, pageCompression=0, invariant=1)
     canvas.setTitle(f"{title} {number}")
-    canvas.setAuthor("Vergeo5")
+    canvas.setAuthor("Convergeo")
     top = A4[1] - _MARGIN
 
-    # Header: Vergeo5 mark + name (left), shop logo (right), shop name leads the page.
+    # Header: Convergeo mark + name (left), shop logo (right), shop name leads the page.
     y = top - 36
     if _MARK_PATH.exists():
         canvas.drawImage(str(_MARK_PATH), _MARGIN, y, width=36, height=36, mask="auto")
     canvas.setFont("Helvetica-Bold", 14)
-    canvas.drawString(_MARGIN + 44, y + 12, "Vergeo5")
+    canvas.drawString(_MARGIN + 44, y + 12, "Convergeo")
     _draw_logo_png(canvas, seller.get("logo_png_b64"), _RIGHT - 60, y - 4, 60)
 
     y -= 34
     canvas.setFont("Helvetica-Bold", 20)
-    canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Vergeo5 shop")[:48])
+    canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Convergeo shop")[:48])
     y -= 16
     canvas.setFont("Helvetica", 9)
     seller_tpin_line = (
@@ -164,7 +164,7 @@ def render_invoice_pdf(
         )
     y -= 13
     marketplace = platform.get("marketplace_line") or (
-        "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
+        "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
     )
     canvas.drawString(_MARGIN, y, _safe(marketplace))
 
@@ -252,7 +252,7 @@ def render_invoice_pdf(
     fy = _MARGIN + 28
     canvas.setFont("Helvetica", 8)
     legal = platform.get("legal_name") or "Convergeo Online Services"
-    parts = [f"{platform.get('brand') or 'Vergeo5'} - {legal}"]
+    parts = [f"{platform.get('brand') or 'Convergeo'} - {legal}"]
     if platform.get("address"):
         parts.append(str(platform["address"]))
     canvas.drawString(_MARGIN, fy, _safe(" | ".join(parts)))

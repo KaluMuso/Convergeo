@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
@@ -60,9 +64,7 @@ const listing: BuyBoxListing = {
   inStock: true,
 };
 
-function makePurchase(
-  overrides: Partial<ListingPurchaseControls> = {},
-): ListingPurchaseControls {
+function makePurchase(overrides: Partial<ListingPurchaseControls> = {}): ListingPurchaseControls {
   return {
     quantity: 2,
     decrease: vi.fn(),
@@ -135,9 +137,7 @@ describe("StickyMobileAtc", () => {
       {} as IntersectionObserver,
     );
 
-    expect(
-      screen.queryByTestId("pdp-sticky-mobile-atc"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pdp-sticky-mobile-atc")).not.toBeInTheDocument();
   });
 
   it("shows qty + ATC when buy box leaves the viewport and syncs controls", async () => {
@@ -166,14 +166,10 @@ describe("StickyMobileAtc", () => {
       {} as IntersectionObserver,
     );
 
-    expect(
-      await screen.findByTestId("pdp-sticky-mobile-atc"),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("pdp-sticky-mobile-atc")).toBeInTheDocument();
     expect(screen.getByTestId("pdp-sticky-qty-value")).toHaveTextContent("2");
     expect(screen.getByTestId("pdp-sticky-price")).toHaveTextContent(/K/);
-    expect(screen.getByTestId("pdp-sticky-stock")).toHaveTextContent(
-      "In stock",
-    );
+    expect(screen.getByTestId("pdp-sticky-stock")).toHaveTextContent("In stock");
 
     await user.click(screen.getByTestId("pdp-sticky-qty-increase"));
     expect(purchase.increase).toHaveBeenCalled();
@@ -282,16 +278,11 @@ describe("StickyMobileAtc", () => {
     expect(row.className).toContain("sm:flex-row");
 
     // The price is clipped inside its own column, never painted over a control.
-    expect(screen.getByTestId("pdp-sticky-price").className).toContain(
-      "truncate",
-    );
+    expect(screen.getByTestId("pdp-sticky-price").className).toContain("truncate");
 
     // The stepper and the CTA still share one line.
-    const controls = screen.getByTestId("pdp-sticky-qty-decrease")
-      .parentElement!.parentElement!;
-    expect(controls).toContainElement(
-      screen.getByTestId("pdp-sticky-add-to-cart"),
-    );
+    const controls = screen.getByTestId("pdp-sticky-qty-decrease").parentElement!.parentElement!;
+    expect(controls).toContainElement(screen.getByTestId("pdp-sticky-add-to-cart"));
   });
 
   it("does not render when listing is out of stock", () => {
@@ -319,9 +310,7 @@ describe("StickyMobileAtc", () => {
       {} as IntersectionObserver,
     );
 
-    expect(
-      screen.queryByTestId("pdp-sticky-mobile-atc"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pdp-sticky-mobile-atc")).not.toBeInTheDocument();
   });
 
   it("routes the buyer back to the picker while colour/size is incomplete", async () => {
@@ -351,14 +340,59 @@ describe("StickyMobileAtc", () => {
       {} as IntersectionObserver,
     );
 
-    expect(
-      await screen.findByTestId("pdp-sticky-choose-options"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("pdp-sticky-add-to-cart"),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByTestId("pdp-sticky-choose-options")).toBeInTheDocument();
+    expect(screen.queryByTestId("pdp-sticky-add-to-cart")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("pdp-sticky-choose-options"));
     expect(purchase.handleAddToCart).toHaveBeenCalledTimes(1);
     expect(buyBox.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("uses a glass bar with a solid price summary panel and motion tokens", async () => {
+    const observeRef = createRef<HTMLElement | null>();
+    observeRef.current = document.createElement("section");
+
+    render(
+      <StickyMobileAtc
+        listing={listing}
+        labels={labels}
+        purchase={makePurchase()}
+        observeRef={observeRef}
+        ariaLabel="Quick add to cart"
+      />,
+    );
+
+    observerCallback?.(
+      [
+        {
+          isIntersecting: false,
+          target: observeRef.current!,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+
+    const bar = await screen.findByTestId("pdp-sticky-mobile-atc");
+    expect(bar.className).toContain("v-glass");
+    expect(bar.className).toContain("v-glass--bar-bottom");
+    expect(bar.className).not.toContain("bg-surface");
+
+    const panel = screen.getByTestId("pdp-sticky-price-panel");
+    expect(panel.className).toContain("bg-surface");
+    expect(panel).toContainElement(screen.getByTestId("pdp-sticky-price"));
+    expect(panel).toContainElement(screen.getByTestId("pdp-sticky-stock"));
+
+    const transition = (bar as HTMLElement).style.transition;
+    expect(transition).toContain("var(--dur-fast)");
+    expect(transition).not.toMatch(/\b200ms\b/);
+  });
+
+  it("relies on the global prefers-reduced-motion neutraliser for bar transitions", () => {
+    const cssPath = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../../../../../packages/ui/src/styles/base.css",
+    );
+    const css = readFileSync(cssPath, "utf8");
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reduced).toContain("transition-duration: 0.01ms !important");
   });
 });
