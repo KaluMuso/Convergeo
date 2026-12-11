@@ -233,7 +233,7 @@ def test_list_pending_vendors(
     fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _mock_auth(monkeypatch, frozenset({"admin"}))
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
     _seed_vendor_queue(fake_client)
 
     response = api_client.get("/admin/vendors?status=pending", headers=_auth_headers())
@@ -264,6 +264,7 @@ def test_patch_vendor_approve_dispatches_n8n(
         _ = background_tasks, settings
         scheduled.append((event, data))
 
+    decisions: list[dict[str, Any]] = []
     monkeypatch.setattr("app.routers.admin_vendors.schedule_n8n_webhook", capture_schedule)
     monkeypatch.setattr(
         "app.routers.admin_vendors.transition_approve",
@@ -274,17 +275,20 @@ def test_patch_vendor_approve_dispatches_n8n(
     )
     monkeypatch.setattr(
         "app.routers.admin_vendors._handle_kyc_decision",
-        lambda **kwargs: type(
-            "Resp",
-            (),
-            {
-                "kyc_record_id": KYC_ID,
-                "vendor_id": VENDOR_ID,
-                "vendor_status": "active",
-                "kyc_record_status": "approved",
-                "notification_enqueued": True,
-            },
-        )(),
+        lambda **kwargs: (
+            decisions.append(kwargs)
+            or type(
+                "Resp",
+                (),
+                {
+                    "kyc_record_id": KYC_ID,
+                    "vendor_id": VENDOR_ID,
+                    "vendor_status": "active",
+                    "kyc_record_status": "approved",
+                    "notification_enqueued": True,
+                },
+            )()
+        ),
     )
 
     response = api_client.patch(
@@ -296,6 +300,9 @@ def test_patch_vendor_approve_dispatches_n8n(
     assert scheduled
     assert scheduled[0][0] == "vendor.kyc_updated"
     assert scheduled[0][1]["status"] == "approved"
+    # The reviewer's four checks are recorded with the decision (audit evidence).
+    assert decisions[0]["review_checklist"] == ALL_CHECKS
+    assert decisions[0]["action"] == "admin.vendors.approve_kyc"
 
 
 def test_patch_vendor_approve_fails_if_document_disappeared(

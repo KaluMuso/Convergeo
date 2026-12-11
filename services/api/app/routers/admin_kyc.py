@@ -120,9 +120,9 @@ class KycDetailOut(BaseModel):
 
 
 class KycChecklistIn(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
     """The reviewer's 4-point check. Approve is refused unless all four are true."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     nrc_legible: bool = False
     name_matches: bool = False
