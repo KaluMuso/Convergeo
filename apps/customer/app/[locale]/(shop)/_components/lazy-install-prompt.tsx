@@ -1,10 +1,33 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 
-const InstallPrompt = dynamic(() => import("./install-prompt"), { ssr: false });
+const PwaShopPrompts = dynamic(() => import("./install-prompt").then((mod) => mod.PwaShopPrompts), {
+  ssr: false,
+});
 
-/** Defer PWA install/update listeners off the shop first-load critical path. */
-export function LazyInstallPrompt() {
-  return <InstallPrompt />;
+type LazyInstallPromptProps = {
+  installEnabled: boolean;
+};
+
+/** Defer PWA listeners until idle so first-load JS stays within perf budgets. */
+export function LazyInstallPrompt({ installEnabled }: LazyInstallPromptProps) {
+  const [idleReady, setIdleReady] = useState(false);
+
+  useEffect(() => {
+    const markReady = () => setIdleReady(true);
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(markReady, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(markReady, 1);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!idleReady) {
+    return null;
+  }
+
+  return <PwaShopPrompts installEnabled={installEnabled} />;
 }

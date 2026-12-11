@@ -25,6 +25,11 @@
     "body": "⚠ Longeni Convergeo pa home screen pakuti mwafikemo bwangu no app full-screen.",
     "dismiss": "Nomba te",
     "title": "⚠ Instaleni Convergeo",
+    "iosTitle": "⚠ Longeni Convergeo pa home screen",
+    "iosLead": "⚠ Mu Safari:",
+    "iosStepShare": "⚠ Toka Share panshi pa screen",
+    "iosStepAdd": "⚠ Sanka Add to Home Screen, epo tokani Add",
+    "iosGotIt": "⚠ Naumfwa",
     "updateAction": "Reload uku update",
     "updateBody": "⚠ Version yambi ya Convergeo yaisa."
   },
