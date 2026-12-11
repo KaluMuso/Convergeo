@@ -66,7 +66,9 @@ class _Table:
 
 class _Client:
     def __init__(self, tables: dict[str, list[dict[str, Any]]]) -> None:
-        self._tables, self.log, self.client = tables, [], self
+        self._tables = tables
+        self.log: list[tuple[str, str, Any]] = []
+        self.client = self
 
     def table(self, name: str) -> _Table:
         return _Table(name, self._tables.get(name, []), self.log)
@@ -182,7 +184,9 @@ def test_adapter_rejects_unknown_account_instead_of_guessing() -> None:
 def test_route_requires_the_internal_token() -> None:
     route = next(r for r in reports.router.routes if getattr(r, "path", "").endswith("/ops-money"))
     deps = [d.call for d in route.dependant.dependencies]  # type: ignore[attr-defined]
-    assert reports.require_internal_n8n_token in deps
+    from app.routers.internal_n8n import require_internal_n8n_token
+
+    assert require_internal_n8n_token in deps
 
 
 def test_payouts_sum_pages_past_1000_rows(monkeypatch: pytest.MonkeyPatch) -> None:
