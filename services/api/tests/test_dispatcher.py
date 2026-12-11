@@ -837,7 +837,7 @@ async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook
         async def send(self, message: Any) -> SendResult:
             return SendResult(success=True, provider_message_id="wamid.ABC123")
 
-    dispatcher._adapters["whatsapp"] = _WamidAdapter()  # type: ignore[assignment]
+    dispatcher._adapters["whatsapp"] = _WamidAdapter()
     row = _seed_row(store, event_type="order_confirmed", entity_id="ord-wamid")
 
     stats = await dispatcher.run_batch(now=datetime(2026, 7, 8, 12, 0, tzinfo=UTC))
@@ -976,7 +976,7 @@ async def test_sent_payload_stores_only_original_payload_and_message_id(
         async def send(self, message: Any) -> SendResult:
             return SendResult(success=True, provider_message_id="wamid.PII")
 
-    dispatcher._adapters["whatsapp"] = _WamidAdapter()  # type: ignore[assignment]
+    dispatcher._adapters["whatsapp"] = _WamidAdapter()
     store.profiles["user-1"] = {
         "id": "user-1",
         "phone": "+260970000000",
@@ -1007,7 +1007,7 @@ async def test_fallback_row_keeps_only_original_payload_without_injected_contact
         async def send(self, message: Any) -> SendResult:
             return SendResult(success=False, failure_kind=FailureKind.PERMANENT)
 
-    dispatcher._adapters["whatsapp"] = _FailingWhatsApp()  # type: ignore[assignment]
+    dispatcher._adapters["whatsapp"] = _FailingWhatsApp()
     store.profiles["user-1"] = {
         "id": "user-1",
         "phone": "+260970000000",
