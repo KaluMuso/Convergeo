@@ -846,18 +846,21 @@
       "confirmationMismatch": "La phrase de confirmation doit correspondre exactement.",
       "operation": "Opération",
       "operations": {
+        "choose": "Choisir une opération",
         "hold": "Bloquer en séquestre",
         "release": "Débloquer du séquestre"
       },
-      "amountNgwee": "Montant (ngwee)",
-      "amountPlaceholder": "Saisir le montant en ngwee (pas de valeur par défaut)",
+      "amountKwacha": "Montant (Kwacha)",
+      "amountPlaceholder": "Saisir le montant en Kwacha, ex. 150 ou 99.50 (pas de valeur par défaut)",
+      "amountPreview": "Vous allez enregistrer {amount}.",
+      "operationRequired": "Choisissez d'abord une opération.",
       "reason": "Motif",
       "confirmationPhrase": "Phrase de confirmation",
       "submit": "Enregistrer le séquestre manuel",
       "submitting": "Enregistrement…",
       "success": "Transaction de séquestre manuelle enregistrée.",
       "failure": "Impossible d'enregistrer le séquestre manuel — vérifiez les deux notes.",
-      "invalidAmount": "Saisissez un montant en ngwee positif.",
+      "invalidAmount": "Saisissez un montant en Kwacha tel que 150 ou 99.50.",
       "permissionDenied": "Permission refusée — rôle admin requis pour le séquestre manuel."
     },
     "timeline": {

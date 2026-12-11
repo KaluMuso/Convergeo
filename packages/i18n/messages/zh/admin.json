@@ -846,18 +846,21 @@
       "confirmationMismatch": "确认短语必须完全匹配。",
       "operation": "操作",
       "operations": {
+        "choose": "选择操作",
         "hold": "托管冻结",
         "release": "托管释放"
       },
-      "amountNgwee": "金额（ngwee）",
-      "amountPlaceholder": "输入 ngwee 金额（无默认值）",
+      "amountKwacha": "金额（Kwacha）",
+      "amountPlaceholder": "输入 Kwacha 金额，例如 150 或 99.50（无默认值）",
+      "amountPreview": "您将过账 {amount}。",
+      "operationRequired": "请先选择操作。",
       "reason": "原因",
       "confirmationPhrase": "确认短语",
       "submit": "提交手动托管交易",
       "submitting": "提交中…",
       "success": "手动托管交易已提交。",
       "failure": "无法提交手动托管交易——请检查两项备注。",
-      "invalidAmount": "请输入一个正的 ngwee 金额。",
+      "invalidAmount": "请输入 Kwacha 金额，例如 150 或 99.50。",
       "permissionDenied": "权限不足——手动托管需要 admin 角色。"
     },
     "timeline": {

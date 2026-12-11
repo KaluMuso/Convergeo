@@ -1121,18 +1121,21 @@
       "confirmationMismatch": "Confirmation phrase must match exactly.",
       "operation": "Operation",
       "operations": {
+        "choose": "Choose an operation",
         "hold": "Hold in escrow",
         "release": "Release from escrow"
       },
-      "amountNgwee": "Amount (ngwee)",
-      "amountPlaceholder": "Enter ngwee amount (no default)",
+      "amountKwacha": "Amount (Kwacha)",
+      "amountPlaceholder": "Enter Kwacha amount, e.g. 150 or 99.50 (no default)",
+      "amountPreview": "You are posting {amount}.",
+      "operationRequired": "Choose an operation first.",
       "reason": "Reason",
       "confirmationPhrase": "Confirmation phrase",
       "submit": "Post manual escrow",
       "submitting": "Posting…",
       "success": "Manual escrow transaction posted.",
       "failure": "Could not post manual escrow — check both notes.",
-      "invalidAmount": "Enter a positive ngwee amount.",
+      "invalidAmount": "Enter a Kwacha amount such as 150 or 99.50.",
       "permissionDenied": "Permission denied — admin role required for manual escrow."
     },
     "timeline": {
