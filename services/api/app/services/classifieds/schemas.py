@@ -12,7 +12,7 @@ ListingKind = Literal["property", "rental", "vehicle", "land_commercial"]
 PUBLIC_LISTING_FIELDS: frozenset[str] = frozenset(
     {
         "id",
-        "vendor_id",
+        "seller_handle",
         "listing_kind",
         "status",
         "title",

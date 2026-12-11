@@ -2953,6 +2953,7 @@ EXPECTATIONS: TableExpectations = {
     "admin_ai_spend_monthly": client_invisible(),
     "ai_assist_spend_monthly": client_invisible(),
     "ai_assist_suggestions": client_invisible(),
+    "vendor_commission_overrides": client_invisible(),
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),

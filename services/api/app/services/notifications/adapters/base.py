@@ -27,6 +27,7 @@ class SendResult:
     success: bool
     failure_kind: FailureKind | None = None
     message: str | None = None
+    provider_message_id: str | None = None
 
 
 @runtime_checkable

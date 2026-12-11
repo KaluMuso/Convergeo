@@ -112,8 +112,11 @@ create table if not exists public.classified_enquiries (
   customer_id uuid not null references auth.users (id) on delete cascade,
   message text not null,
   status text not null default 'open',
+  seller_reply text,
   seller_replied_at timestamptz,
   phone_revealed_at timestamptz,
+  constraint classified_enquiries_seller_reply_length
+    check (seller_reply is null or char_length(seller_reply) <= 2000),
   created_at timestamptz not null default timezone('utc', now()),
   constraint classified_enquiries_message_length
     check (char_length(btrim(message)) between 1 and 2000),
@@ -150,7 +153,9 @@ create table if not exists public.classified_reports (
   listing_id uuid not null references public.classified_listings (id) on delete cascade,
   reporter_id uuid not null references auth.users (id) on delete cascade,
   reason text not null,
+  weight smallint not null default 1,
   created_at timestamptz not null default timezone('utc', now()),
+  constraint classified_reports_weight_positive check (weight > 0),
   constraint classified_reports_reason_length
     check (char_length(btrim(reason)) between 3 and 500),
   constraint classified_reports_unique_reporter unique (listing_id, reporter_id)
@@ -197,10 +202,45 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.kyc_records k
-    where k.vendor_id = p_vendor_id and k.status = 'approved'
-  );
+    select 1 from public.vendors v
+    where v.id = p_vendor_id and v.status = 'active'
+  )
+  and coalesce(
+    (
+      select k.status
+      from public.kyc_records k
+      where k.vendor_id = p_vendor_id
+      order by k.created_at desc
+      limit 1
+    ),
+    ''
+  ) = 'approved';
 $$;
+
+create or replace function private.classified_reporter_weight(p_reporter_id uuid)
+returns smallint
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_created timestamptz;
+begin
+  select p.created_at into v_created from public.profiles p where p.id = p_reporter_id;
+  if not found or v_created > timezone('utc', now()) - interval '24 hours' then
+    return 0;
+  end if;
+  return 1;
+end;
+$$;
+
+revoke all on function private.classifieds_enabled() from public, anon, authenticated;
+revoke all on function private.classified_vendor_owner(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.classified_vendor_verified(uuid) from public, anon, authenticated;
+revoke all on function private.classified_reporter_weight(uuid) from public, anon, authenticated;
+revoke all on function private.classified_fingerprint(text, text, bigint) from public, anon, authenticated;
+revoke all on function private.classified_vehicle_logbook_ok(jsonb) from public, anon, authenticated;
 
 create or replace function private.classified_fingerprint(
   p_title text,
@@ -283,7 +323,24 @@ begin
   select private.classified_vendor_owner(row.vendor_id, p_actor) into is_owner;
   select public.has_role('admin') into is_admin;
 
-  if p_to = 'live' then
+  if p_to = 'live' and row.status = 'hidden_pending_review' then
+    if not is_admin then
+      raise exception 'classifieds:forbidden' using errcode = '42501';
+    end if;
+    if not private.classified_vendor_verified(row.vendor_id) then
+      raise exception 'classifieds:vendor_not_verified' using errcode = 'P0001';
+    end if;
+    perform set_config('vergeo.classified_transition', '1', true);
+    update public.classified_listings
+       set status = 'live',
+           expires_at = greatest(
+             coalesce(row.expires_at, timezone('utc', now())),
+             timezone('utc', now()) + interval '7 days'
+           ),
+           updated_at = timezone('utc', now())
+     where id = p_listing_id;
+    perform set_config('vergeo.classified_transition', '', true);
+  elsif p_to = 'live' then
     if not is_owner then
       raise exception 'classifieds:forbidden' using errcode = '42501';
     end if;
@@ -469,12 +526,18 @@ declare
   row public.classified_listings%rowtype;
   v_expires timestamptz;
 begin
+  if not private.classifieds_enabled() then
+    raise exception 'classifieds:disabled' using errcode = 'P0001';
+  end if;
   select * into row from public.classified_listings where id = p_listing_id for update;
   if not found then
     raise exception 'classifieds:not_found' using errcode = 'P0002';
   end if;
   if not private.classified_vendor_owner(row.vendor_id, p_actor) then
     raise exception 'classifieds:forbidden' using errcode = '42501';
+  end if;
+  if not private.classified_vendor_verified(row.vendor_id) then
+    raise exception 'classifieds:vendor_not_verified' using errcode = 'P0001';
   end if;
   if row.status = 'expired' then
     perform public.classified_transition_listing(p_listing_id, 'live', p_actor);
@@ -525,7 +588,7 @@ create or replace function public.classified_reply_enquiry(
   p_actor uuid,
   p_reply text
 )
-returns text
+returns void
 language plpgsql
 security definer
 set search_path = ''
@@ -533,8 +596,10 @@ as $$
 declare
   e public.classified_enquiries%rowtype;
   l public.classified_listings%rowtype;
-  phone text;
 begin
+  if not private.classifieds_enabled() then
+    raise exception 'classifieds:disabled' using errcode = 'P0001';
+  end if;
   select * into e from public.classified_enquiries where id = p_enquiry_id for update;
   if not found then
     raise exception 'classifieds:not_found' using errcode = 'P0002';
@@ -545,13 +610,83 @@ begin
   end if;
   update public.classified_enquiries
      set status = 'replied',
+         seller_reply = btrim(p_reply),
          seller_replied_at = timezone('utc', now()),
-         phone_revealed_at = timezone('utc', now()),
-         message = e.message || E'\n\n---\n' || btrim(p_reply)
+         phone_revealed_at = timezone('utc', now())
    where id = p_enquiry_id;
-  select seller_phone_e164 into phone
-  from public.classified_listing_contacts where listing_id = l.id;
+end;
+$$;
+
+create or replace function public.classified_reveal_seller_phone(
+  p_enquiry_id uuid,
+  p_customer_id uuid
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e public.classified_enquiries%rowtype;
+  phone text;
+begin
+  if not private.classifieds_enabled() then
+    raise exception 'classifieds:disabled' using errcode = 'P0001';
+  end if;
+  select * into e from public.classified_enquiries where id = p_enquiry_id;
+  if not found or e.customer_id <> p_customer_id then
+    raise exception 'classifieds:not_found' using errcode = 'P0002';
+  end if;
+  if e.phone_revealed_at is null then
+    raise exception 'classifieds:forbidden' using errcode = '42501';
+  end if;
+  select c.seller_phone_e164 into phone
+  from public.classified_listing_contacts c
+  where c.listing_id = e.listing_id;
+  if phone is null then
+    raise exception 'classifieds:not_found' using errcode = 'P0002';
+  end if;
   return phone;
+end;
+$$;
+
+create or replace function public.classified_respond_viewing(
+  p_viewing_id uuid,
+  p_actor uuid,
+  p_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.classified_viewings%rowtype;
+  l public.classified_listings%rowtype;
+begin
+  if not private.classifieds_enabled() then
+    raise exception 'classifieds:disabled' using errcode = 'P0001';
+  end if;
+  select * into v from public.classified_viewings where id = p_viewing_id for update;
+  if not found then
+    raise exception 'classifieds:not_found' using errcode = 'P0002';
+  end if;
+  select * into l from public.classified_listings where id = v.listing_id;
+  if not private.classified_vendor_owner(l.vendor_id, p_actor) then
+    raise exception 'classifieds:forbidden' using errcode = '42501';
+  end if;
+  if v.status <> 'requested' then
+    raise exception 'classifieds:invalid_transition' using errcode = '55000';
+  end if;
+  if p_decision = 'confirmed' then
+    update public.classified_viewings set status = 'confirmed' where id = p_viewing_id;
+    return 'confirmed';
+  elsif p_decision = 'declined' then
+    update public.classified_viewings set status = 'declined' where id = p_viewing_id;
+    return 'declined';
+  else
+    raise exception 'classifieds:unknown_status' using errcode = '22023';
+  end if;
 end;
 $$;
 
@@ -589,29 +724,49 @@ create or replace function public.classified_report_listing(
   p_reporter_id uuid,
   p_reason text
 )
-returns integer
+returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_count integer;
+  v_listing public.classified_listings%rowtype;
+  v_weight smallint;
+  v_score integer;
 begin
   if not private.classifieds_enabled() then
     raise exception 'classifieds:disabled' using errcode = 'P0001';
   end if;
-  insert into public.classified_reports (listing_id, reporter_id, reason)
-  values (p_listing_id, p_reporter_id, btrim(p_reason))
+  select * into v_listing from public.classified_listings where id = p_listing_id for update;
+  if not found then
+    raise exception 'classifieds:not_found' using errcode = 'P0002';
+  end if;
+  if v_listing.status <> 'live'
+    or v_listing.expires_at <= timezone('utc', now()) then
+    return;
+  end if;
+  if exists (
+    select 1 from public.vendors v
+    where v.id = v_listing.vendor_id and v.owner_user_id = p_reporter_id
+  ) then
+    raise exception 'classifieds:forbidden' using errcode = '42501';
+  end if;
+  v_weight := private.classified_reporter_weight(p_reporter_id);
+  if v_weight <= 0 then
+    raise exception 'classifieds:forbidden' using errcode = '42501';
+  end if;
+  insert into public.classified_reports (listing_id, reporter_id, reason, weight)
+  values (p_listing_id, p_reporter_id, btrim(p_reason), v_weight)
   on conflict (listing_id, reporter_id) do nothing;
 
-  select count(*)::integer into v_count
+  select coalesce(sum(weight), 0)::integer into v_score
   from public.classified_reports where listing_id = p_listing_id;
 
   update public.classified_listings
-     set report_count = v_count, updated_at = timezone('utc', now())
+     set report_count = v_score, updated_at = timezone('utc', now())
    where id = p_listing_id;
 
-  if v_count >= 3 then
+  if v_score >= 3 then
     perform set_config('vergeo.classified_auto_hide', '1', true);
     perform public.classified_transition_listing(
       p_listing_id,
@@ -620,7 +775,6 @@ begin
     );
     perform set_config('vergeo.classified_auto_hide', '', true);
   end if;
-  return v_count;
 end;
 $$;
 
@@ -634,6 +788,9 @@ declare
   v_row public.classified_listings%rowtype;
   v_n integer := 0;
 begin
+  if not private.classifieds_enabled() then
+    return 0;
+  end if;
   for v_row in
     select * from public.classified_listings
     where status = 'live' and expires_at <= timezone('utc', now())
@@ -668,7 +825,8 @@ alter table public.classified_reports force row level security;
 create policy classified_listings_public_select
   on public.classified_listings for select to anon, authenticated
   using (
-    status = 'live'
+    private.classifieds_enabled()
+    and status = 'live'
     and expires_at > timezone('utc', now())
   );
 
@@ -765,6 +923,10 @@ revoke all on function public.classified_create_enquiry(uuid, uuid, text)
   from public, anon, authenticated;
 revoke all on function public.classified_reply_enquiry(uuid, uuid, text)
   from public, anon, authenticated;
+revoke all on function public.classified_reveal_seller_phone(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.classified_respond_viewing(uuid, uuid, text)
+  from public, anon, authenticated;
 revoke all on function public.classified_create_viewing(uuid, uuid, timestamptz, text)
   from public, anon, authenticated;
 revoke all on function public.classified_report_listing(uuid, uuid, text)
@@ -781,6 +943,8 @@ grant execute on function public.classified_upsert_listing(
 grant execute on function public.classified_renew_listing(uuid, uuid) to service_role;
 grant execute on function public.classified_create_enquiry(uuid, uuid, text) to service_role;
 grant execute on function public.classified_reply_enquiry(uuid, uuid, text) to service_role;
+grant execute on function public.classified_reveal_seller_phone(uuid, uuid) to service_role;
+grant execute on function public.classified_respond_viewing(uuid, uuid, text) to service_role;
 grant execute on function public.classified_create_viewing(uuid, uuid, timestamptz, text)
   to service_role;
 grant execute on function public.classified_report_listing(uuid, uuid, text) to service_role;

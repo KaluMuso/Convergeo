@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
+from uuid import UUID
 
 from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
@@ -13,7 +14,12 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.classifieds.errors import map_classifieds_rpc_error
 from app.services.classifieds.flag import require_classifieds_live
-from app.services.classifieds.serialize import public_listing_row, scrub_phones_from_value
+from app.services.classifieds.phone_scrub import scrub_classified_text
+from app.services.classifieds.serialize import (
+    assert_public_json_has_no_phone_or_vendor_id,
+    public_listing_row,
+    scrub_phones_from_value,
+)
 from app.services.moderation.contact_strip import strip_contacts
 from fastapi import APIRouter, Depends, Query, Request
 from postgrest.exceptions import APIError
@@ -44,7 +50,8 @@ POLICIES.setdefault(route_id("POST", "/classifieds/{listing_id}/reports"), REPOR
 
 _LISTING_SELECT = (
     "id,vendor_id,listing_kind,status,title,description,price_ngwee,"
-    "province,district,landmark,lat,lng,details,published_at,expires_at,created_at,updated_at"
+    "province,district,landmark,lat,lng,details,published_at,expires_at,created_at,updated_at,"
+    "vendors!inner(slug)"
 )
 
 
@@ -86,9 +93,28 @@ def _live_filter(query: Any) -> Any:
     )
 
 
+def _parse_uuid(value: str, *, label: str = "classifieds.errors.notFound") -> str:
+    try:
+        return str(UUID(value))
+    except ValueError as exc:
+        raise AppError(
+            code="not_found",
+            message="Not found",
+            http_status=404,
+            details={"message_key": label},
+        ) from exc
+
+
+def _seller_handle(row: dict[str, Any]) -> str:
+    vendors = row.get("vendors")
+    if isinstance(vendors, dict) and isinstance(vendors.get("slug"), str):
+        return vendors["slug"]
+    return "seller"
+
+
 class ClassifiedListingPublic(StrictModel):
     id: str
-    vendor_id: str
+    seller_handle: str
     listing_kind: ListingKind
     status: str
     title: str
@@ -133,7 +159,11 @@ class ReportCreateRequest(StrictModel):
 
 
 class ReportCreateResponse(StrictModel):
-    report_count: int
+    ok: Literal[True] = True
+
+
+class SellerPhoneResponse(StrictModel):
+    seller_phone_e164: str
 
 
 @router.get("", response_model=ClassifiedListResponse)
@@ -153,17 +183,34 @@ async def browse_classifieds(
     if kind is not None:
         query = query.eq("listing_kind", kind)
     if q:
-        query = query.text_search("search_vector", q, config="simple")
+        term = scrub_classified_text(q).strip()
+        if term:
+            query = query.text_search(
+                "search_vector",
+                term,
+                options={"config": "simple", "type": "websearch"},
+            )
     if cursor:
-        query = query.lt("published_at", cursor)
-    query = query.order("published_at", desc=True).limit(limit + 1)
+        if "|" in cursor:
+            published_at, listing_id = cursor.split("|", 1)
+            query = query.or_(
+                f"and(published_at.eq.{published_at},id.lt.{listing_id}),"
+                f"published_at.lt.{published_at}"
+            )
+        else:
+            query = query.lt("published_at", cursor)
+    query = query.order("published_at", desc=True).order("id", desc=True).limit(limit + 1)
     rows = _rows(query.execute())
     next_cursor: str | None = None
     if len(rows) > limit:
         rows = rows[:limit]
-        next_cursor = str(rows[-1].get("published_at"))
+        last = rows[-1]
+        next_cursor = f"{last.get('published_at')}|{last.get('id')}"
     items = [
-        ClassifiedListingPublic.model_validate(public_listing_row(row)) for row in rows
+        ClassifiedListingPublic.model_validate(
+            public_listing_row(row, seller_handle=_seller_handle(row))
+        )
+        for row in rows
     ]
     return ClassifiedListResponse(items=items, next_cursor=next_cursor)
 
@@ -174,6 +221,7 @@ async def get_classified_listing(
     request: Request,
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ClassifiedListingPublic:
+    listing_id = _parse_uuid(listing_id)
     require_classifieds_live(service_client)
     _rate_limit_ip(request, service_client)
     row = (
@@ -193,7 +241,9 @@ async def get_classified_listing(
             http_status=404,
             details={"message_key": "classifieds.errors.notFound"},
         )
-    return ClassifiedListingPublic.model_validate(public_listing_row(data))
+    return ClassifiedListingPublic.model_validate(
+        public_listing_row(data, seller_handle=_seller_handle(data))
+    )
 
 
 def _reject_scam_message(message: str) -> None:
@@ -233,6 +283,7 @@ async def create_classified_enquiry(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> EnquiryCreateResponse:
+    listing_id = _parse_uuid(listing_id)
     require_classifieds_live(service_client)
     _rate_limit_user(current_user.id, ENQUIRY_POLICY, service_client)
     _reject_scam_message(body.message)
@@ -268,7 +319,10 @@ async def create_classified_viewing(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ViewingCreateResponse:
+    listing_id = _parse_uuid(listing_id)
     require_classifieds_live(service_client)
+    if body.note:
+        _reject_scam_message(body.note)
     _rate_limit_user(current_user.id, ENQUIRY_POLICY, service_client)
     if body.preferred_at.astimezone(UTC) < datetime.now(UTC):
         raise AppError(
@@ -303,30 +357,54 @@ async def report_classified_listing(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ReportCreateResponse:
+    listing_id = _parse_uuid(listing_id)
     require_classifieds_live(service_client)
     _rate_limit_user(current_user.id, REPORT_POLICY, service_client)
     try:
-        result = (
-            service_client.client.rpc(
-                "classified_report_listing",
-                {
-                    "p_listing_id": listing_id,
-                    "p_reporter_id": current_user.id,
-                    "p_reason": body.reason,
-                },
-            )
-            .execute()
-        )
+        service_client.client.rpc(
+            "classified_report_listing",
+            {
+                "p_listing_id": listing_id,
+                "p_reporter_id": current_user.id,
+                "p_reason": body.reason,
+            },
+        ).execute()
     except APIError as exc:
         raise map_classifieds_rpc_error(exc) from exc
-    return ReportCreateResponse(report_count=int(result.data or 0))
+    return ReportCreateResponse()
+
+
+@router.get("/enquiries/{enquiry_id}/seller-phone", response_model=SellerPhoneResponse)
+async def reveal_seller_phone(
+    enquiry_id: str,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> SellerPhoneResponse:
+    enquiry_id = _parse_uuid(enquiry_id)
+    require_classifieds_live(service_client)
+    try:
+        result = service_client.client.rpc(
+            "classified_reveal_seller_phone",
+            {"p_enquiry_id": enquiry_id, "p_customer_id": current_user.id},
+        ).execute()
+    except APIError as exc:
+        raise map_classifieds_rpc_error(exc) from exc
+    phone = result.data
+    if not isinstance(phone, str):
+        raise AppError(
+            code="not_found",
+            message="Phone not available",
+            http_status=404,
+            details={"message_key": "classifieds.errors.notFound"},
+        )
+    return SellerPhoneResponse(seller_phone_e164=phone)
 
 
 def public_payload_snapshot() -> dict[str, Any]:
     """Stable sample for tests — must not include phone-shaped fields."""
     sample = ClassifiedListingPublic(
         id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        vendor_id="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        seller_handle="acme-motors",
         listing_kind="vehicle",
         status="live",
         title="Toyota Corolla",
@@ -336,4 +414,6 @@ def public_payload_snapshot() -> dict[str, Any]:
         created_at=datetime.now(UTC).isoformat(),
         updated_at=datetime.now(UTC).isoformat(),
     ).model_dump(mode="json")
-    return scrub_phones_from_value(sample)
+    scrubbed = scrub_phones_from_value(sample)
+    assert_public_json_has_no_phone_or_vendor_id(scrubbed)
+    return scrubbed

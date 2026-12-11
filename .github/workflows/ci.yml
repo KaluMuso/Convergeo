@@ -474,6 +474,7 @@ jobs:
         run: |
           node --test infra/n8n/waha-otp-handoff.test.mjs
           node --test infra/n8n/ops-alert-router.test.mjs
+          node --test infra/n8n/ops-alerts.test.mjs
           node --experimental-strip-types --test supabase/functions/send-sms-otp/waha_transport.test.mjs
 
       - name: Email deployment provenance and passwordless replay bootstrap unit tests
@@ -1192,7 +1193,6 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "226"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1789,6 +1789,73 @@ jobs:
           name: staging-cleanup-regression
           path: services/api/staging-cleanup-regression.xml
           if-no-files-found: error
+
+      - name: Vendor commission override triggers (real Postgres)
+        # The founding-vendor override is enforced by DB triggers (activation on first live
+        # listing, overlap/pending guards, cap under advisory lock, immutability). The python
+        # shards have no database, so this is the one place these tests execute. The test builds
+        # its own scratch database from the migration, so it needs no schema reset here.
+        env:
+          VENDOR_OVERRIDE_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          VENDOR_OVERRIDE_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_vendor_commission_overrides_pg.py -q --junit-xml=vendor-commission-overrides.xml
+
+      - name: Prove the vendor commission override tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 29
+          try:
+              cases = list(ET.parse("vendor-commission-overrides.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} vendor commission override cases passed (0 skipped).")
+          PY
+
+      - name: WhatsApp opt-in guard (real Postgres)
+        # whatsapp_opt_in_at is consent evidence; guard_profile_owner_update() must reject an
+        # owner writing it while still allowing the service role and the older id/deleted_at/phone
+        # guards. The python shards have no database, so this is the one place it executes.
+        env:
+          WHATSAPP_OPT_IN_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          WHATSAPP_OPT_IN_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_whatsapp_opt_in_guard_pg.py -q --junit-xml=whatsapp-opt-in-guard.xml
+
+      - name: Prove the WhatsApp opt-in guard tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 8
+          try:
+              cases = list(ET.parse("whatsapp-opt-in-guard.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} WhatsApp opt-in guard cases passed (0 skipped).")
+          PY
 
       - name: Cart idempotency DB contract (16 PostgreSQL cases and 4 URI guards)
         timeout-minutes: 5

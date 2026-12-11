@@ -12,7 +12,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.routers.classifieds import public_payload_snapshot
-from app.services.classifieds.serialize import assert_public_json_has_no_phone
+from app.services.classifieds.serialize import assert_public_json_has_no_phone_or_vendor_id
 from fastapi.testclient import TestClient
 
 CUSTOMER = "11111111-1111-1111-1111-111111111111"
@@ -45,6 +45,8 @@ class _Rpc:
     def execute(self) -> MagicMock:
         if self._name == "classified_create_enquiry":
             return MagicMock(data="enq-1")
+        if self._name == "bump_rate_counter":
+            return MagicMock(data=[{"allowed": True, "retry_after_seconds": 0}])
         return MagicMock(data=None)
 
 
@@ -83,6 +85,8 @@ class _Table:
     def execute(self) -> MagicMock:
         if self._name == "feature_flags" and self._filters.get("flag") == "classifieds_live":
             return MagicMock(data={"enabled": self._owner.flag_on})
+        if self._name == "rate_counters":
+            return MagicMock(data=[{"allowed": True, "retry_after_seconds": 0}])
         return MagicMock(data=[])
 
 
@@ -103,7 +107,7 @@ def client() -> Generator[tuple[TestClient, _Fake], None, None]:
 
 def test_public_payload_snapshot_never_includes_phone() -> None:
     payload = public_payload_snapshot()
-    assert_public_json_has_no_phone(payload)
+    assert_public_json_has_no_phone_or_vendor_id(payload)
     assert "seller_phone" not in json.dumps(payload)
 
 

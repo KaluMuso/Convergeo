@@ -1,0 +1,70 @@
+{
+  "name": "Vergeo5 — reservation sweeper",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "0572ca80-819a-4bb9-89fa-59d834f7586f",
+      "name": "Every 2 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/stock-sweeper/tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "06c77193-69af-4f36-9fda-327fe3941096",
+      "name": "Stock sweeper tick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [224, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "REPLACE_WITH_HEADER_AUTH_CREDENTIAL_NAME"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 min": {
+      "main": [
+        [
+          {
+            "node": "Stock sweeper tick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "liveWorkflowId": "F25zEWiPoIveARys",
+    "liveVersionId": "d23060e7-e2a3-4d88-9794-e89a4d25f51b",
+    "liveUpdatedAt": "2026-12-11T13:53:32.101Z",
+    "note": "Portable export of the PROD workflow. Set settings.errorWorkflow per instance; bind credentials on import. Ships inactive here; live is active."
+  }
+}

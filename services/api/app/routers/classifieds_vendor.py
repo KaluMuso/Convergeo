@@ -81,7 +81,7 @@ class ReplyEnquiryRequest(StrictModel):
 
 
 class ReplyEnquiryResponse(StrictModel):
-    seller_phone_e164: str
+    ok: Literal[True] = True
 
 
 def _rate_limit_vendor(user_id: str, service_client: _ServiceRoleClient) -> None:
@@ -173,14 +173,14 @@ def _upsert(
 
 @router.post("", response_model=VendorClassifiedResponse)
 async def create_classified_listing(
-    body: dict[str, Any],
+    body: ClassifiedListingWrite,
     scope: Annotated[VendorScope, Depends(require_vendor_scope)],
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> VendorClassifiedResponse:
     require_classifieds_live(service_client)
     _rate_limit_vendor(current_user.id, service_client)
-    payload = _LISTING_ADAPTER.validate_python(body)
+    payload = body
     listing_id = _upsert(
         service_client,
         listing_id=None,
@@ -195,14 +195,14 @@ async def create_classified_listing(
 @router.put("/{listing_id}", response_model=VendorClassifiedResponse)
 async def update_classified_listing(
     listing_id: str,
-    body: dict[str, Any],
+    body: ClassifiedListingWrite,
     scope: Annotated[VendorScope, Depends(require_vendor_scope)],
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> VendorClassifiedResponse:
     require_classifieds_live(service_client)
     _rate_limit_vendor(current_user.id, service_client)
-    payload = _LISTING_ADAPTER.validate_python(body)
+    payload = body
     saved_id = _upsert(
         service_client,
         listing_id=listing_id,
@@ -299,12 +299,4 @@ async def reply_classified_enquiry(
         )
     except APIError as exc:
         raise map_classifieds_rpc_error(exc) from exc
-    phone = result.data
-    if not isinstance(phone, str):
-        raise AppError(
-            code="classifieds_error",
-            message="Reply failed",
-            http_status=400,
-            details={"message_key": "classifieds.errors.generic"},
-        )
-    return ReplyEnquiryResponse(seller_phone_e164=phone)
+    return ReplyEnquiryResponse()
