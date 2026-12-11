@@ -55,6 +55,8 @@
     "deliveryScopeNote": "La livraison gratuite ne vaut qu'à Lusaka. Ailleurs, utilisez le retrait chez le vendeur. Sous le montant de livraison gratuite, les frais de votre zone s'appliquent.",
     "freeDeliveryProgress": "{amount} sur {threshold} pour la livraison gratuite à Lusaka",
     "freeDeliveryUnlocked": "Votre commande chez ce vendeur donne droit à la livraison gratuite à Lusaka",
+    "recheckAwayTitle": "Some items changed while you were away",
+    "recheckDismiss": "Dismiss",
     "noticesTitle": "Certains articles ont changé",
     "noticePriceChanged": "Prix mis à jour de {oldPrice} à {newPrice}",
     "noticeOutOfStock": "Cet article est désormais en rupture de stock",

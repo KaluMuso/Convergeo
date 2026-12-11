@@ -56,6 +56,8 @@
     "deliveryScopeNote": "Free delivery is only inside Lusaka. Outside Lusaka, use pickup from the seller. Below the free-delivery amount, your area's delivery fee still applies.",
     "freeDeliveryProgress": "{amount} of {threshold} toward free Lusaka delivery",
     "freeDeliveryUnlocked": "Your order from this seller qualifies for free Lusaka delivery",
+    "recheckAwayTitle": "Some items changed while you were away",
+    "recheckDismiss": "Dismiss",
     "noticesTitle": "Some items changed",
     "noticePriceChanged": "Price updated from {oldPrice} to {newPrice}",
     "noticeOutOfStock": "This item is now out of stock",

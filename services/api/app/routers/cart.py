@@ -65,6 +65,7 @@ from app.services.listings.variants import (
     resolve_variant_for_purchase,
 )
 from app.services.offers.apply import OfferPricing, price_line_views, price_unified
+from app.services.coupons.store import flag_enabled
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
@@ -226,6 +227,21 @@ class CartResponse(BaseModel):
 class RevalidateResponse(BaseModel):
     notices: list[ChangeNoticeResponse]
     has_changes: bool
+
+
+CART_RECHECK_FLAG = "cart_recheck_on_return"
+
+
+class CartCheckLineResponse(BaseModel):
+    listing_id: str
+    current_price_ngwee: int
+    stock_available: int | None
+    listing_status: str
+    changed: bool
+
+
+class CartCheckResponse(BaseModel):
+    lines: list[CartCheckLineResponse]
 
 
 class SaveForLaterResponse(BaseModel):
@@ -1373,6 +1389,77 @@ def _notice_responses_for_items(items: list[dict[str, Any]]) -> list[ChangeNotic
         )
         for notice in result.notices
     ]
+
+
+def _cart_check_lines(
+    items: list[dict[str, Any]],
+) -> list[CartCheckLineResponse]:
+    from app.services.rfq.listing_cart_authority import is_rfq_pinned_line
+
+    notices = _notice_responses_for_items(items)
+    changed_ids = {notice.listing_id for notice in notices}
+    listings = fetch_listings_for_items(items)
+    lines: list[CartCheckLineResponse] = []
+    for item in items:
+        if is_rfq_pinned_line(item):
+            continue
+        listing_id = str(item["listing_id"])
+        unit_price = int(item["unit_price_ngwee"])
+        listing = listings.get(listing_id)
+        if listing is None:
+            lines.append(
+                CartCheckLineResponse(
+                    listing_id=listing_id,
+                    current_price_ngwee=unit_price,
+                    stock_available=0,
+                    listing_status="removed",
+                    changed=True,
+                )
+            )
+            continue
+        status = str(listing.get("status") or "unknown")
+        price = listing.get("price_ngwee")
+        current_price = int(price) if isinstance(price, int) else unit_price
+        stock_qty = listing.get("stock_qty")
+        stock_available: int | None
+        if listing.get("stock_mode") == "always_available":
+            stock_available = None
+        elif isinstance(stock_qty, int):
+            stock_available = max(stock_qty, 0)
+        else:
+            stock_available = 0
+        lines.append(
+            CartCheckLineResponse(
+                listing_id=listing_id,
+                current_price_ngwee=current_price,
+                stock_available=stock_available,
+                listing_status=status,
+                changed=listing_id in changed_ids or status != "active",
+            )
+        )
+    return lines
+
+
+@router.get("/check", response_model=CartCheckResponse)
+def check_cart(
+    owner: Annotated[CartOwner, Depends(_resolve_cart_owner_for_read)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+    request: Request,
+) -> CartCheckResponse:
+    """Read-only cart drift check for return-from-background (no stock reservation)."""
+    if not flag_enabled(service_client, CART_RECHECK_FLAG):
+        raise AppError(code="not_found", message="Not found", http_status=404)
+    if owner.cart_id is None:
+        return CartCheckResponse(lines=[])
+    client = _db_client_for_owner(
+        owner,
+        settings=settings,
+        user_token=_extract_bearer_token(request),
+    )
+    cart_id = owner.cart_id or ""
+    items = _fetch_cart_items(client, cart_id)
+    return CartCheckResponse(lines=_cart_check_lines(items))
 
 
 @router.post("/revalidate", response_model=RevalidateResponse)

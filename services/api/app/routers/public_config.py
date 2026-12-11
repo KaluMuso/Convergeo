@@ -135,6 +135,7 @@ class PublicStorefrontConfigResponse(StrictModel):
     # Pilot gate: services and events are "coming soon" until these flags are ON.
     services_live: bool = False
     events_live: bool = False
+    cart_recheck_on_return_enabled: bool = False
 
 
 def _read_config_int(client: Any, key: str, default: int) -> int:
@@ -176,6 +177,7 @@ def get_public_storefront_config(
         birthday_greetings_enabled=flag_enabled(service_client, BIRTHDAY_FLAG),
         services_live=services_live(service_client),
         events_live=events_live(service_client),
+        cart_recheck_on_return_enabled=flag_enabled(service_client, "cart_recheck_on_return"),
     )
 
 

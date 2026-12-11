@@ -506,6 +506,22 @@ async function cartRequest<T>(
   return payload as T;
 }
 
+export type CartCheckLine = {
+  listing_id: string;
+  current_price_ngwee: number;
+  stock_available: number | null;
+  listing_status: string;
+  changed: boolean;
+};
+
+export type CartCheckResponse = {
+  lines: CartCheckLine[];
+};
+
+export async function checkCartReturn(context?: CartRequestContext): Promise<CartCheckResponse> {
+  return cartRequest<CartCheckResponse>("/cart/check", { method: "GET" }, context);
+}
+
 async function fetchRevalidateNotices(context?: CartRequestContext): Promise<ChangeNotice[]> {
   try {
     const result = await cartRequest<RevalidateResponse>(

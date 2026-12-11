@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { useCartStore } from "../../_components/cart/cart-store";
+import { useCartRecheckOnReturn } from "../../_components/cart/use-cart-recheck-on-return";
 import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
 import { CheckoutEmptyCart } from "./checkout-empty-cart";
@@ -515,6 +516,7 @@ function IdentityCheckoutShell({
   labels: messageLabels,
   identity,
 }: CheckoutShellProps & { identity: ReturnType<typeof useSession> }) {
+  useCartRecheckOnReturn(true);
   const labels = resolveLabels(messageLabels);
   const router = useRouter();
   const { session, loading: sessionLoading, generation, error: authError } = identity;
