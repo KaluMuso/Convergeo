@@ -1,0 +1,224 @@
+{
+  "name": "Ops metrics ingest (capacity and API health)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Receives a push every 5 minutes from infra/scripts/ops_metrics_push.py on the Hetzner host (API p95, 5xx rate, CPU/mem/disk, optional Supabase CPU/connections). Evaluates sustained thresholds; P1 email. Heartbeat branch warns if pushes stop.",
+        "height": 160,
+        "width": 520
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ops-host-metrics",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {
+          "noResponseBody": true
+        }
+      },
+      "id": "metrics-webhook",
+      "name": "Metrics Push Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "ops-host-metrics",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Ops Metrics Push Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.rules = sd.rules || {};\nconst REMIND_MS = 6 * 60 * MIN;\nconst b = ($input.first().json.body) || {};\nconst api = b.api || {}, host = b.host || {}, supa = b.supabase || {};\nsd.lastPushMs = now;\nconst num = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };\nconst reqs = num(api.requests) || 0;\nconst rate = reqs > 0 ? (num(api.err5xx) || 0) / reqs : null;\n// need = consecutive 5-minute windows over the limit before alerting\nconst rules = [\n  { key: 'api_p95', cat: 'api_slow', sev: 'P1', need: 2, val: reqs >= 10 ? num(api.p95_ms) : null, over: function (v) { return v > 1500; }, text: function (v) { return 'API p95 latency is ' + Math.round(v) + ' ms (limit 1500 ms) for 10 minutes.'; } },\n  { key: 'api_5xx', cat: 'api_errors', sev: 'P1', need: 1, val: reqs >= 20 ? rate : null, over: function (v) { return v > 0.02; }, text: function (v) { return 'API 5xx rate is ' + (v * 100).toFixed(1) + '% (limit 2%) over the last 5 minutes.'; } },\n  { key: 'supabase_cpu', cat: 'supabase_capacity', sev: 'P1', need: 3, val: num(supa.cpu_pct), over: function (v) { return v > 70; }, text: function (v) { return 'Supabase CPU is ' + v + '% (limit 70%) for 15 minutes.'; } },\n  { key: 'supabase_conn', cat: 'supabase_capacity', sev: 'P1', need: 3, val: num(supa.conn_pct), over: function (v) { return v > 80; }, text: function (v) { return 'Supabase connections are ' + v + '% of the maximum (limit 80%) for 15 minutes.'; } },\n  { key: 'host_cpu', cat: 'host_capacity', sev: 'P1', need: 3, val: num(host.cpu_pct), over: function (v) { return v > 80; }, text: function (v) { return 'Hetzner host CPU is ' + v + '% (limit 80%) for 15 minutes.'; } },\n  { key: 'host_mem', cat: 'host_capacity', sev: 'P1', need: 3, val: num(host.mem_pct), over: function (v) { return v > 80; }, text: function (v) { return 'Hetzner host memory is ' + v + '% (limit 80%) for 15 minutes.'; } },\n  { key: 'host_disk', cat: 'host_capacity', sev: 'P1', need: 1, val: num(host.disk_pct), over: function (v) { return v > 80; }, text: function (v) { return 'Hetzner host disk is ' + v + '% full (limit 80%).'; } },\n];\nfor (const r of rules) {\n  if (r.val === null) continue; // no reading: keep state, never alert on missing data here\n  const st = sd.rules[r.key] || { n: 0, open: false, notified: 0 };\n  if (r.over(r.val)) {\n    st.n += 1;\n    if (st.n >= r.need && !st.open) { st.open = true; st.notified = now; emit(r.sev, r.cat, r.key, r.text(r.val), 'open'); }\n    else if (st.open && now - st.notified >= REMIND_MS) { st.notified = now; emit(r.sev, r.cat, r.key, r.text(r.val) + ' Still over the limit.', 'open'); }\n  } else {\n    if (st.open) emit(r.sev, r.cat, r.key, r.key + ' is back under its limit.', 'recover');\n    st.n = 0; st.open = false; st.notified = 0;\n  }\n  sd.rules[r.key] = st;\n}\nreturn alerts;\n"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Vergeo5 Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-operators",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/10 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "hb",
+      "name": "Heartbeat every 10 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\n// Dead-man check: the host script should push every 5 minutes.\nconst last = Number(sd.lastPushMs || 0);\nif (!last) return [];\nconst st = sd.hb || { open: false, notified: 0 };\nif (now - last > 20 * MIN) {\n  if (!st.open || now - st.notified >= 6 * 60 * MIN) {\n    st.open = true; st.notified = now;\n    emit('P1', 'metrics_push_missing', 'metrics_push', 'No ops metrics push from the Hetzner host for ' + Math.round((now - last) / MIN) + ' minutes. Capacity and API latency alerts are blind until it returns (check cron + n8n).', 'open');\n  }\n} else if (st.open) {\n  emit('P1', 'metrics_push_missing', 'metrics_push', 'Ops metrics are arriving again.', 'recover');\n  st.open = false; st.notified = 0;\n}\nsd.hb = st;\nreturn alerts;\n"
+      },
+      "id": "evaluate-heartbeat",
+      "name": "Evaluate heartbeat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Vergeo5 Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-hb",
+      "name": "Email Heartbeat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Metrics Push Webhook": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeat every 10 min": {
+      "main": [
+        [
+          {
+            "node": "Evaluate heartbeat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate heartbeat": {
+      "main": [
+        [
+          {
+            "node": "Email Heartbeat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "ops-metrics-ingest-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

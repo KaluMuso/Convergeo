@@ -1,0 +1,96 @@
+# Ops alerts: uptime, money, capacity (pilot)
+
+Five new n8n workflows plus one read-only API endpoint and one host script. **Everything ships
+inactive; King switches workflows on, one at a time.** None of them changes the live "Ops alert
+router (production)" (`ma444zE8RFJCtcvl`), so no router backup is needed for this change. They send
+email with the same format as the router: from `Vergeo5 Alerts <alerts@mail.vergeo5.com>`,
+subject `[Vergeo5 Alert P0] <category> - <key>`, to both operators. Workflow timezone is Africa/Lusaka.
+
+> **SMS: not live.** The only SMS code is the Africa's Talking adapter, which needs `AT_API_KEY`,
+> `AT_USERNAME`, `AT_SENDER_ID` (blocked on the PACRA renewal). P0 workflows therefore carry an SMS
+> node that is **disabled**. Until it is enabled, P0 means email only. To enable later: set `AT_*`
+> and `OPS_ALERT_SMS_TO` in n8n env, then enable the node "SMS P0 (disabled until provider live)".
+
+## What each alert does
+
+| Alert                                                                    | Sev | Workflow                | Rule                                                                  |
+| ------------------------------------------------------------------------ | --- | ----------------------- | --------------------------------------------------------------------- |
+| Shop down / API down / API not ready                                     | P0  | `ops-uptime-checks`     | 2 failed 1-minute checks in a row; hourly reminder; recovery note      |
+| API p95 over 1.5 s                                                       | P1  | `ops-metrics-ingest`    | 2 consecutive 5-minute windows (10 min), at least 10 requests         |
+| 5xx over 2%                                                              | P1  | `ops-metrics-ingest`    | one 5-minute window, at least 20 requests                             |
+| Supabase CPU over 70% / connections over 80%                             | P1  | `ops-metrics-ingest`    | 3 windows (15 min). Needs the Supabase scrape (see below)             |
+| Hetzner CPU or memory over 80%                                           | P1  | `ops-metrics-ingest`    | 3 windows (15 min)                                                    |
+| Hetzner disk over 80%                                                    | P1  | `ops-metrics-ingest`    | immediately                                                           |
+| Metrics pushes stopped                                                   | P1  | `ops-metrics-ingest`    | no push for 20 minutes (only after the first push is seen)            |
+| Lenco webhook failures                                                   | P0  | `ops-money-checks`      | any webhook unprocessed after 10 min, or 3+ bad signatures in 15 min |
+| Payment stuck                                                            | P0  | `ops-money-checks`      | initiated/pending for over 30 min (created in the last 24 h)         |
+| Lenco balance below payouts due                                          | P0  | `ops-money-checks`      | 2 checks (10 min). Read-only `GET /accounts`; moves no money          |
+| Lenco balance unreadable                                                 | P1  | `ops-money-checks`      | 30 minutes (otherwise the low-balance alert would be silently blind)  |
+| Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings -10%/day | P2  | `ops-p2-digest`         | daily 08:00, email only when something crossed or could not be read   |
+| Weekly production Lighthouse under 90                                    | P2  | `ops-lighthouse-weekly` | Mondays 08:30, 3 pages, mobile                                        |
+
+Payouts due = released balance that is ready to pay plus pending and processing payouts.
+Spend is an estimate: `OPS_FIXED_MONTHLY_USD` (hosting etc., set by King) plus OpenRouter month to date.
+The in-stock listings number (`in_stock_listings`) is also in the `ops-money` response for the 18:00 supply report.
+
+## Known limits (be honest about these)
+
+- n8n runs on the same Hetzner box as the API. If the whole box dies, no n8n alert can fire.
+  Keep the external UptimeRobot monitors (`infra/uptimerobot.md`) as the host-down backstop.
+- n8n static data (counters, open incidents) survives restarts but not a workflow re-import: re-importing
+  resets "open" state, so a still-failing check will alert again.
+- Supabase CPU/connections depend on the Supabase Metrics API (beta) and the metric names
+  `node_cpu_seconds_total`, `pg_stat_database_numbackends`, `pg_settings_max_connections`. The parser is
+  unit-tested against sample text only; confirm one real scrape before relying on it. Missing values never alert.
+- Cloudinary `usage` field names and the Supabase read-only SQL call are written from docs; the dry run
+  below confirms them against the live responses. Anything unreadable is reported in the digest, not hidden.
+
+## API change (read-only)
+
+`GET /internal/n8n/reports/ops-money` (internal token). Returns counts and totals only: webhook
+bad-signature and unprocessed counts, stuck payments, Lenco available balance, payouts due, in-stock
+listings. No references, phones or emails. The Lenco balance uses `GET /accounts` only. It needs a prod
+API release; until then `ops-money-checks` and `ops-p2-digest` get a 404 and stay quiet (no false alarms).
+
+## Import steps (King or the Merge and deploy thread; staging not required, nothing is active)
+
+1. Back up n8n: `/usr/local/bin/vergeo5-n8n-backup` (standard habit; the live router is not touched).
+2. n8n: Import from file each `infra/n8n/ops-*.json` listed above. Leave **inactive**.
+3. Credentials (replace each `REPLACE_WITH_CREDENTIAL_ID`):
+   - `Resend (ops alerts)`: the same Header Auth credential the router's email node uses (`Authorization: Bearer ...`).
+   - `Ops Metrics Push Auth`: new Header Auth, header name `X-Ops-Metrics-Secret`, value `openssl rand -hex 32`.
+   - `Vergeo5 Internal N8N`: existing credential used by the other report workflows.
+   - `Cloudinary usage (read-only)`: Basic Auth, API key and secret (usage reads only).
+   - `Supabase Management (read-only)`: Header Auth `Authorization: Bearer <account access token>`.
+   - `OpenRouter (usage read)`: Header Auth `Authorization: Bearer <key>`.
+4. n8n env: `API_URL`, `INTERNAL_N8N_TOKEN` (already set for the other reports), `CLOUDINARY_CLOUD_NAME`,
+   `OPS_SUPABASE_PROJECT_REF` (`dpadrlxukcjbewpqympu`), `OPS_SUPABASE_DB_LIMIT_BYTES`,
+   `OPS_SUPABASE_STORAGE_LIMIT_BYTES`, `OPS_FIXED_MONTHLY_USD`.
+5. Host push (only for `ops-metrics-ingest`): copy `infra/scripts/ops_metrics_push.py` to
+   `/usr/local/bin/vergeo5-ops-metrics-push` (0755); create `/root/vergeo5-ops-metrics.env` (0600) with
+   `OPS_METRICS_SECRET` (same value as the credential) and optionally `OPS_SUPABASE_URL` +
+   `OPS_SUPABASE_SECRET_KEY`; install `infra/cron/vergeo5-ops-metrics.cron` as `/etc/cron.d/vergeo5-ops-metrics`.
+
+## Dry run per workflow (before activating)
+
+Code logic is covered by `node --test infra/n8n/ops-alerts.test.mjs` (thresholds, sustained windows,
+dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py`. On the server:
+
+- **uptime**: Execute once manually; expect no email. Temporarily point "Check Shop" at a dead URL, run twice,
+  expect one P0 email; restore the URL and run once, expect a RECOVERED email. (Manual runs do not keep
+  static data between executions, so do this step with the workflow active for two minutes, then deactivate.)
+- **metrics**: `curl -X POST https://n8n.vergeo5.com/webhook-test/ops-host-metrics -H 'X-Ops-Metrics-Secret: ...' -d '{"host":{"disk_pct":95}}'`
+  with the workflow open in the editor; expect one P1 disk email. Wrong secret gives 403 and no email.
+- **money**: after the prod API release, "Execute workflow": `Fetch Ops Money` must return the 7 fields with a real
+  `lenco_available_balance_ngwee`. Expect no email. A null balance for 30 minutes is the P1 "unreadable" alert.
+- **P2 digest / Lighthouse**: Execute once; check every HTTP node returns data. The digest emails only if something
+  crossed or could not be read, so "Could not read: ..." in the first run points at a credential or env var to fix.
+
+## Activation order for King
+
+1. `ops-uptime-checks` (no API release needed). 2. `ops-lighthouse-weekly`. 3. `ops-metrics-ingest`, then install the host cron.
+4. After the next prod API release: `ops-money-checks`, then `ops-p2-digest`.
+
+## Rollback
+
+Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the host push. The API endpoint is read-only and can stay.
