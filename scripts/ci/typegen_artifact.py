@@ -173,7 +173,7 @@ POST_REPAIR_ORDER = [
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
     # Shop sticker QR flag row (additive, documented down).
-    "20261211160000",
+    "20261212010000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

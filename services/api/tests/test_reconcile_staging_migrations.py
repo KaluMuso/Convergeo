@@ -212,7 +212,7 @@ PENDING_REPAIR_VERSIONS = {
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
     # Shop sticker QR flag row (additive, documented down).
-    "20261211160000",
+    "20261212010000",
 }
 
 

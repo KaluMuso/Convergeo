@@ -196,7 +196,7 @@ FORWARD = [
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000_vendor_commission_overrides.sql",
     # Shop sticker QR flag row (additive, documented down).
-    "20261211160000_shop_sticker_flag.sql",
+    "20261212010000_shop_sticker_flag.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

@@ -192,7 +192,7 @@ REVIEWED_SUFFIX = (
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000_vendor_commission_overrides.sql",
     # Shop sticker QR flag row (additive, documented down).
-    "20261211160000_shop_sticker_flag.sql",
+    "20261212010000_shop_sticker_flag.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
