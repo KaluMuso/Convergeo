@@ -59,15 +59,23 @@ describe("POST /api/revalidate", () => {
 
   it("rejects a bad signature with 401", async () => {
     const now = Math.floor(Date.now() / 1000);
-    const req = signedRequest({
+    const payload = {
       tags: ["listing:00000000-0000-4000-8000-000000000001"],
       ts: now,
       nonce: "nonce-bad-sig-01",
+    };
+    const body = JSON.stringify(payload);
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      "x-revalidate-signature": "deadbeef".repeat(8),
+      "x-forwarded-for": "203.0.113.11",
     });
-    const headers = new Headers(req.headers);
-    headers.set("x-revalidate-signature", "deadbeef".repeat(8));
     const response = await POST(
-      new Request(req.url, { method: "POST", headers, body: req.body }) as never,
+      new Request("http://localhost/api/revalidate", {
+        method: "POST",
+        headers,
+        body,
+      }) as never,
     );
     expect(response.status).toBe(401);
   });
