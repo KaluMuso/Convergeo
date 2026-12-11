@@ -1,0 +1,62 @@
+{
+  "name": "Vergeo5 — service booking request expiry",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "a1f5c6e3-4c2d-4c69-8f14-0c2b3c8d9e21",
+      "name": "Every 15 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/service-bookings/expire-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"limit\": 50}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b2e6d7f4-5d3e-4d7a-9f25-1d3c4d9e0f32",
+      "name": "Expire slot requests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [240, 0]
+    }
+  ],
+  "connections": {
+    "Every 15 min": {
+      "main": [
+        [
+          {
+            "node": "Expire slot requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "note": "Portable export. Bind INTERNAL_SERVICE_BOOKINGS_TOKEN header credential on import. Ships inactive; enable only after booking_slots_live pilot."
+  }
+}

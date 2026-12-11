@@ -646,7 +646,10 @@
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql": "2ad0beb2ac4ff51f3ff6c9e4c7015ef9e63d6045d215d4e013765633e45e5cdb",
     "20261211150000_vendor_commission_overrides.sql": "3b348c1e091589ebcf238df6c181cc134917f2f640cb9069ca01fcf155d0ae5f",
     "20261212000000_whatsapp_opt_in_timestamp.sql": "d290881acfc2a6b7265721c16b65fb09630c40e5c36defa5ee4a5d31642f7f59",
-    "20261212010000_shop_sticker_flag.sql": "acb4eaafb39af30cd0accd97a71e83470522b5edd8072ca19ae266187e5549d8"
+    "20261212010000_shop_sticker_flag.sql": "acb4eaafb39af30cd0accd97a71e83470522b5edd8072ca19ae266187e5549d8",
+    "20261212100000_vertical_flags.sql": "603d5d242fadaccd1441c354f69390c2b293e52a58809662f95c591daff6618b",
+    "20261212110000_classifieds.sql": "3a1a15de817eabea9a5221956df8c23bc9c5a5b30f721266c4a9477f62b97511",
+    "20261212120000_service_bookings.sql": "08763ad12f4743fd7638ab421724597976db0c072847b40e11a5aa4eff4c61e8"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

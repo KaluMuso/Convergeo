@@ -195,6 +195,9 @@ REVIEWED_SUFFIX = (
     "20261212000000_whatsapp_opt_in_timestamp.sql",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000_shop_sticker_flag.sql",
+    "20261212100000_vertical_flags.sql",
+    "20261212110000_classifieds.sql",
+    "20261212120000_service_bookings.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -789,9 +792,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 228 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 231 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 228 source migrations",
+            "disposable copy does not match 231 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -1247,7 +1250,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 228 migrations"
+                    "normal full replay did not restore 231 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

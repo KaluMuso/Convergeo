@@ -352,6 +352,9 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     vendor_commission_overrides = ["20261211150000"]
     whatsapp_opt_in_timestamp = ["20261212000000"]
     shop_sticker_flag = ["20261212010000"]
+    vertical_experience_flags = ["20261212100000"]
+    classifieds_vertical = ["20261212110000"]
+    service_slot_bookings = ["20261212120000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
@@ -417,6 +420,9 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + vendor_commission_overrides
         + whatsapp_opt_in_timestamp
         + shop_sticker_flag
+        + vertical_experience_flags
+        + classifieds_vertical
+        + service_slot_bookings
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 
