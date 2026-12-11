@@ -26,8 +26,16 @@ export {
   type SeoIndexableLocale,
 } from "./seo-publication";
 export {
+  ENGLISH_PLACEHOLDER_PREFIX,
+  isEnglishPlaceholder,
+  stripEnglishPlaceholderPrefix,
+  stripEnglishPlaceholdersInTree,
+  type EnglishPlaceholderSidecar,
+} from "./english-placeholder";
+export {
   default as requestConfig,
   clearMessageCache,
+  getEnglishPlaceholderSidecar,
   getLoadedNamespaceKeys,
   loadMessages,
   loadNamespace,
