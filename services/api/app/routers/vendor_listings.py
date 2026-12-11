@@ -27,6 +27,10 @@ from app.services.kyc.caps import (
     require_listing_cap,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.listings.branch_stock import (
+    assert_branch_stock_publishable,
+    seed_listing_branch_stock_after_create,
+)
 from app.services.listings.field_errors import (
     COMPARE_AT_MAX_MULTIPLE,
     ListingIntent,
@@ -841,6 +845,16 @@ def create_listing_for_vendor(
     elif body.mode == "quick_list":
         listing_payload["description"] = ""
 
+    assert_branch_stock_publishable(
+        service_client,
+        vendor_id=vendor_id,
+        stock_mode=str(listing_payload.get("stock_mode") or "tracked"),
+        stock_qty=body.stock_qty,
+        fulfilment_mode=str(listing_payload.get("fulfilment_mode") or "stocked"),
+        product_class=str(listing_payload.get("product_class") or "A"),
+        intent=intent,
+    )
+
     try:
         if insert_listing is None:
             # The database guard makes quota admission atomic across API/import writers.
@@ -873,6 +887,16 @@ def create_listing_for_vendor(
             message="Failed to create listing",
             http_status=500,
         )
+
+    seed_listing_branch_stock_after_create(
+        service_client,
+        vendor_id=vendor_id,
+        listing_id=str(created_listing["id"]),
+        stock_mode=str(listing_payload.get("stock_mode") or "tracked"),
+        stock_qty=body.stock_qty,
+        fulfilment_mode=str(listing_payload.get("fulfilment_mode") or "stocked"),
+        product_class=str(listing_payload.get("product_class") or "A"),
+    )
 
     return ListingCreateResponse(
         listing_id=str(created_listing["id"]),
