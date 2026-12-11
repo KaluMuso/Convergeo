@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Annotated, Any, Literal, Protocol
+from uuid import UUID
 
 from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
@@ -15,7 +16,6 @@ from app.schemas.base import StrictModel
 from app.services.classifieds.errors import map_classifieds_rpc_error
 from app.services.classifieds.flag import require_classifieds_live
 from app.services.classifieds.schemas import ClassifiedListingWrite, ClassifiedVehicleWrite
-from app.services.classifieds.serialize import public_listing_row
 from fastapi import APIRouter, Depends
 from postgrest.exceptions import APIError
 from pydantic import Field, TypeAdapter
@@ -31,7 +31,13 @@ for _method, _path in (
     ("PUT", "/vendor/classifieds/{listing_id}"),
     ("POST", "/vendor/classifieds/{listing_id}/publish"),
     ("POST", "/vendor/classifieds/{listing_id}/renew"),
+    ("POST", "/vendor/classifieds/{listing_id}/sold"),
+    ("POST", "/vendor/classifieds/{listing_id}/removed"),
+    ("GET", "/vendor/classifieds/inbox/enquiries"),
+    ("GET", "/vendor/classifieds/inbox/viewings"),
     ("POST", "/vendor/classifieds/enquiries/{enquiry_id}/reply"),
+    ("POST", "/vendor/classifieds/viewings/{viewing_id}/confirm"),
+    ("POST", "/vendor/classifieds/viewings/{viewing_id}/decline"),
 ):
     POLICIES.setdefault(route_id(_method, _path), WRITE_POLICY)
 
@@ -40,6 +46,12 @@ _LISTING_ADAPTER: TypeAdapter[ClassifiedListingWrite] = TypeAdapter(ClassifiedLi
 _LISTING_SELECT = (
     "id,vendor_id,listing_kind,status,title,description,price_ngwee,"
     "province,district,landmark,lat,lng,details,published_at,expires_at,created_at,updated_at"
+)
+_ENQUIRY_INBOX_SELECT = (
+    "id,listing_id,message,status,seller_reply,seller_replied_at,created_at"
+)
+_VIEWING_INBOX_SELECT = (
+    "id,listing_id,preferred_at,note,status,created_at"
 )
 
 
@@ -82,6 +94,71 @@ class ReplyEnquiryRequest(StrictModel):
 
 class ReplyEnquiryResponse(StrictModel):
     ok: Literal[True] = True
+
+
+class InboxEnquiryItem(StrictModel):
+    id: str
+    listing_id: str
+    message: str
+    status: str
+    seller_reply: str | None = None
+    seller_replied_at: str | None = None
+    created_at: str
+
+
+class InboxEnquiryListResponse(StrictModel):
+    items: list[InboxEnquiryItem]
+
+
+class InboxViewingItem(StrictModel):
+    id: str
+    listing_id: str
+    preferred_at: str
+    note: str | None = None
+    status: str
+    created_at: str
+
+
+class InboxViewingListResponse(StrictModel):
+    items: list[InboxViewingItem]
+
+
+class StatusTransitionResponse(StrictModel):
+    status: Literal["sold", "removed", "confirmed", "declined"]
+
+
+def _parse_uuid(value: str) -> str:
+    try:
+        return str(UUID(value))
+    except ValueError as exc:
+        raise AppError(
+            code="not_found",
+            message="Not found",
+            http_status=404,
+            details={"message_key": "classifieds.errors.notFound"},
+        ) from exc
+
+
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        return [data]
+    return []
+
+
+def _listing_ids(service_client: _ServiceRoleClient, vendor_id: str) -> list[str]:
+    return [
+        str(row["id"])
+        for row in _rows(
+            service_client.client.table("classified_listings")
+            .select("id")
+            .eq("vendor_id", vendor_id)
+            .execute()
+        )
+        if row.get("id")
+    ]
 
 
 def _rate_limit_vendor(user_id: str, service_client: _ServiceRoleClient) -> None:
@@ -189,7 +266,7 @@ async def create_classified_listing(
         payload=payload,
     )
     row = _load_listing(service_client, listing_id, scope.vendor_id)
-    return VendorClassifiedResponse.model_validate(public_listing_row(row))
+    return VendorClassifiedResponse.model_validate(row)
 
 
 @router.put("/{listing_id}", response_model=VendorClassifiedResponse)
@@ -211,7 +288,7 @@ async def update_classified_listing(
         payload=payload,
     )
     row = _load_listing(service_client, saved_id, scope.vendor_id)
-    return VendorClassifiedResponse.model_validate(public_listing_row(row))
+    return VendorClassifiedResponse.model_validate(row)
 
 
 @router.post("/{listing_id}/publish", response_model=PublishResponse)
@@ -276,6 +353,172 @@ async def renew_classified_listing(
     return RenewResponse(expires_at=str(expires_at))
 
 
+@router.get("/inbox/enquiries", response_model=InboxEnquiryListResponse)
+async def list_vendor_classified_enquiries(
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+    limit: int = 50,
+) -> InboxEnquiryListResponse:
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    listing_ids = _listing_ids(service_client, scope.vendor_id)
+    if not listing_ids:
+        return InboxEnquiryListResponse(items=[])
+    rows = _rows(
+        service_client.client.table("classified_enquiries")
+        .select(_ENQUIRY_INBOX_SELECT)
+        .in_("listing_id", listing_ids)
+        .order("created_at", desc=True)
+        .limit(min(limit, 100))
+        .execute()
+    )
+    return InboxEnquiryListResponse(
+        items=[InboxEnquiryItem.model_validate(row) for row in rows]
+    )
+
+
+@router.get("/inbox/viewings", response_model=InboxViewingListResponse)
+async def list_vendor_classified_viewings(
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+    limit: int = 50,
+) -> InboxViewingListResponse:
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    listing_ids = _listing_ids(service_client, scope.vendor_id)
+    if not listing_ids:
+        return InboxViewingListResponse(items=[])
+    rows = _rows(
+        service_client.client.table("classified_viewings")
+        .select(_VIEWING_INBOX_SELECT)
+        .in_("listing_id", listing_ids)
+        .order("created_at", desc=True)
+        .limit(min(limit, 100))
+        .execute()
+    )
+    return InboxViewingListResponse(
+        items=[InboxViewingItem.model_validate(row) for row in rows]
+    )
+
+
+@router.post("/viewings/{viewing_id}/confirm", response_model=StatusTransitionResponse)
+async def confirm_classified_viewing(
+    viewing_id: str,
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> StatusTransitionResponse:
+    viewing_id = _parse_uuid(viewing_id)
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    try:
+        result = (
+            service_client.client.rpc(
+                "classified_respond_viewing",
+                {
+                    "p_viewing_id": viewing_id,
+                    "p_actor": current_user.id,
+                    "p_decision": "confirmed",
+                },
+            ).execute()
+        )
+    except APIError as exc:
+        raise map_classifieds_rpc_error(exc) from exc
+    if result.data != "confirmed":
+        raise AppError(
+            code="classifieds_error",
+            message="Viewing confirm failed",
+            http_status=400,
+            details={"message_key": "classifieds.errors.generic"},
+        )
+    return StatusTransitionResponse(status="confirmed")
+
+
+@router.post("/viewings/{viewing_id}/decline", response_model=StatusTransitionResponse)
+async def decline_classified_viewing(
+    viewing_id: str,
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> StatusTransitionResponse:
+    viewing_id = _parse_uuid(viewing_id)
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    try:
+        result = (
+            service_client.client.rpc(
+                "classified_respond_viewing",
+                {
+                    "p_viewing_id": viewing_id,
+                    "p_actor": current_user.id,
+                    "p_decision": "declined",
+                },
+            ).execute()
+        )
+    except APIError as exc:
+        raise map_classifieds_rpc_error(exc) from exc
+    if result.data != "declined":
+        raise AppError(
+            code="classifieds_error",
+            message="Viewing decline failed",
+            http_status=400,
+            details={"message_key": "classifieds.errors.generic"},
+        )
+    return StatusTransitionResponse(status="declined")
+
+
+@router.post("/{listing_id}/sold", response_model=StatusTransitionResponse)
+async def mark_classified_sold(
+    listing_id: str,
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> StatusTransitionResponse:
+    listing_id = _parse_uuid(listing_id)
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    _load_listing(service_client, listing_id, scope.vendor_id)
+    try:
+        service_client.client.rpc(
+            "classified_transition_listing",
+            {
+                "p_listing_id": listing_id,
+                "p_to": "sold",
+                "p_actor": current_user.id,
+            },
+        ).execute()
+    except APIError as exc:
+        raise map_classifieds_rpc_error(exc) from exc
+    return StatusTransitionResponse(status="sold")
+
+
+@router.post("/{listing_id}/removed", response_model=StatusTransitionResponse)
+async def mark_classified_removed(
+    listing_id: str,
+    scope: Annotated[VendorScope, Depends(require_vendor_scope)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> StatusTransitionResponse:
+    listing_id = _parse_uuid(listing_id)
+    require_classifieds_live(service_client)
+    _rate_limit_vendor(current_user.id, service_client)
+    _load_listing(service_client, listing_id, scope.vendor_id)
+    try:
+        service_client.client.rpc(
+            "classified_transition_listing",
+            {
+                "p_listing_id": listing_id,
+                "p_to": "removed",
+                "p_actor": current_user.id,
+            },
+        ).execute()
+    except APIError as exc:
+        raise map_classifieds_rpc_error(exc) from exc
+    return StatusTransitionResponse(status="removed")
+
+
 @router.post("/enquiries/{enquiry_id}/reply", response_model=ReplyEnquiryResponse)
 async def reply_classified_enquiry(
     enquiry_id: str,
@@ -284,19 +527,18 @@ async def reply_classified_enquiry(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ReplyEnquiryResponse:
+    enquiry_id = _parse_uuid(enquiry_id)
     require_classifieds_live(service_client)
     _rate_limit_vendor(current_user.id, service_client)
     try:
-        result = (
-            service_client.client.rpc(
-                "classified_reply_enquiry",
-                {
-                    "p_enquiry_id": enquiry_id,
-                    "p_actor": current_user.id,
-                    "p_reply": body.message,
-                },
-            ).execute()
-        )
+        service_client.client.rpc(
+            "classified_reply_enquiry",
+            {
+                "p_enquiry_id": enquiry_id,
+                "p_actor": current_user.id,
+                "p_reply": body.message,
+            },
+        ).execute()
     except APIError as exc:
         raise map_classifieds_rpc_error(exc) from exc
     return ReplyEnquiryResponse()
