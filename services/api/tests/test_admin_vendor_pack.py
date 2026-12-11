@@ -6,8 +6,7 @@ from typing import Any
 import pytest
 from app.main import create_app
 from fastapi.testclient import TestClient
-
-from test_csv_import import (
+from tests.test_csv_import import (
     VENDOR_ID,
     FakeSupabaseClient,
     FakeTable,
