@@ -81,11 +81,11 @@ class FakeQuery:
     def execute(self) -> MagicMock:
         rows = self._filtered_rows()
         for column, desc in self._orders:
-            rows = sorted(
-                rows,
-                key=lambda row, col=column: str(row.get(col, "")),
-                reverse=desc,
-            )
+
+            def sort_key(row: dict[str, Any], *, col: str = column) -> str:
+                return str(row.get(col, ""))
+
+            rows = sorted(rows, key=sort_key, reverse=desc)
         if self._range is not None:
             start, end = self._range
             rows = rows[start : end + 1]

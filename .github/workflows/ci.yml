@@ -1929,6 +1929,8 @@ jobs:
     name: COD production-container smoke
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (needs.changes.result != 'success' || needs.changes.outputs.run_db_light == 'true') }}
+    # ubuntu-latest (26.04) can fail apt-get: packages.microsoft.com returns 403 during postgresql-client install.
+    runs-on: ubuntu-24.04
     # Blocking (WP-1B): builds the real infra/api.Dockerfile image and drives ONE
     # Cash-on-Delivery order through the running container against an isolated Postgres,
     # asserting order created + audit entry (transaction-local actor/note context) +
@@ -1938,7 +1940,6 @@ jobs:
     # localhost JWKS/user_roles stub with a self-minted token). The job is always
     # present so it stays a stable required check; the heavy steps run only when the API,
     # its Dockerfile, the migration shim, or this workflow change — and always on master.
-    runs-on: ubuntu-latest
     services:
       postgres:
         # Same explicitly qualified image input as migration replay.
