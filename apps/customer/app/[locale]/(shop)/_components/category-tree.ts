@@ -97,6 +97,17 @@ export function isMalformedCategoryPayload(rows: unknown): boolean {
  * Display name for a category slug from category rows (the data's own `name`, e.g.
  * "Men's Clothing"), falling back to a title-cased slug only when the row is unknown.
  */
+export function categoryIdForLeafSlug(
+  rows: ReadonlyArray<Pick<CategoryRecord, "id" | "slug">>,
+  leafSlug: string | undefined,
+): string | null {
+  if (!leafSlug) {
+    return null;
+  }
+  const match = rows.find((row) => row.slug === leafSlug && row.id.length > 0);
+  return match?.id ?? null;
+}
+
 export function categoryDisplayName(
   rows: ReadonlyArray<Pick<CategoryRecord, "name" | "slug">>,
   slug: string | undefined,

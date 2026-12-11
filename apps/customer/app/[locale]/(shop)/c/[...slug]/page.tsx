@@ -21,7 +21,12 @@ import {
   fetchCategoryPresentations,
   resolveCategoryBanner,
 } from "../../_components/category-presentation";
-import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
+import {
+  buildCategoryTree,
+  categoryDisplayName,
+  categoryIdForLeafSlug,
+} from "../../_components/category-tree";
+import { categoryTag } from "../../../../../lib/cache/isr-tags";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
@@ -124,15 +129,22 @@ function slugToCategoryPath(slug: string[]): string | undefined {
   return slug.join("/");
 }
 
-async function fetchCatalog(queryString: string): Promise<CatalogApiResponse | null> {
+async function fetchCatalog(
+  queryString: string,
+  categoryId: string | null,
+): Promise<CatalogApiResponse | null> {
   const baseUrl = resolveApiBaseUrl();
   if (!baseUrl) {
     return null;
   }
   const suffix = queryString ? `?${queryString}` : "";
+  const tags = ["catalog-listings"];
+  if (categoryId) {
+    tags.push(categoryTag(categoryId));
+  }
   try {
     return await fetchJson<CatalogApiResponse>(`${baseUrl}/catalog/listings${suffix}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags },
     });
   } catch {
     return null;
@@ -186,7 +198,11 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const canonicalPath = buildLocaleCanonical(locale, "c", ...slug);
   const hasFilters = Object.keys(resolvedSearch).some((key) => !["lat", "lng"].includes(key));
   const catalogQuery = buildCatalogQuery(categoryPath, resolvedSearch);
-  const catalogForMeta = await fetchCatalog(catalogQuery);
+  const metaCategoryId = categoryIdForLeafSlug(
+    metaCategories.ok ? metaCategories.categories : [],
+    categoryPath?.split("/").at(-1),
+  );
+  const catalogForMeta = await fetchCatalog(catalogQuery, metaCategoryId);
   const listingTotal = catalogForMeta?.total ?? 0;
   const title = t("plp.title", { category: categoryName });
   const description = t("plp.meta.description", { category: categoryName });
@@ -223,7 +239,11 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
       categoryPath?.split("/").at(-1),
     ) || t("plp.defaultCategory");
   const queryString = buildCatalogQuery(categoryPath, resolvedSearch);
-  const catalog = await fetchCatalog(queryString);
+  const categoryId = categoryIdForLeafSlug(
+    categoriesResult.ok ? categoriesResult.categories : [],
+    categoryPath?.split("/").at(-1),
+  );
+  const catalog = await fetchCatalog(queryString, categoryId);
   const catalogUnavailable = catalog === null;
 
   const displaySearchParams = buildDisplaySearchParams(resolvedSearch);
