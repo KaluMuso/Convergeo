@@ -42,7 +42,9 @@ const labels = {
 };
 
 function renderTimeline(timeline: TimelineStep[], paymentMode: "cod" | "prepaid" = "prepaid") {
-  return render(<OrderTimeline labels={labels} paymentMode={paymentMode} timeline={timeline} />);
+  return render(
+    <OrderTimeline labels={labels} locale="en" paymentMode={paymentMode} timeline={timeline} />,
+  );
 }
 
 describe("OrderTimeline plain-language guidance", () => {
@@ -67,6 +69,7 @@ describe("OrderTimeline plain-language guidance", () => {
     render(
       <OrderTimeline
         labels={{ title: labels.title, steps: labels.steps, escrow: labels.escrow }}
+        locale="en"
         paymentMode="prepaid"
         timeline={[step("placed", "current", "none")]}
       />,
