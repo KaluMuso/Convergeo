@@ -93,6 +93,7 @@ def test_failed_refund_refusal_keeps_dispute_open() -> None:
         patch(S + "ensure_refund_allowed"),
         patch(S + "resolve_operator_refund_destination", return_value=("260971234567", "mtn")),
         patch(S + "execute_refund", execute),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute", transition),
         pytest.raises(AppError) as exc_info,
     ):
