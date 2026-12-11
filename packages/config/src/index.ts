@@ -1,6 +1,8 @@
 export {
   ApiError,
   createApiClient,
+  DEFAULT_API_CLIENT_GET_RETRIES,
+  DEFAULT_API_CLIENT_TIMEOUT_MS,
   setApiDefaultHeaders,
   type ApiClientOptions,
   type ApiDefaultHeadersProvider,

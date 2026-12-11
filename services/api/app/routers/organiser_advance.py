@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.organiser_events import _load_vendor_for_owner, _require_active_kyc_vendor
@@ -24,7 +25,11 @@ from app.services.events.advance_policy import (
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/organiser/advance", tags=["organiser-advance"])
+router = APIRouter(
+    prefix="/organiser/advance",
+    tags=["organiser-advance"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 
 class AdvancePolicyResponse(StrictModel):

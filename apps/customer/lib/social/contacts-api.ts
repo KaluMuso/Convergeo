@@ -1,3 +1,5 @@
+import { ApiError, createApiClient } from "@vergeo/config";
+
 import { getApiBaseUrl } from "../api-base-url";
 import { getAccessToken } from "../engagement-api";
 
@@ -6,22 +8,18 @@ async function socialRequest<T>(path: string, init: RequestInit & { method?: str
   if (!token) {
     throw new Error("unauthenticated");
   }
-  const response = await fetch(`${getApiBaseUrl().replace(/\/$/, "")}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      ...(init.headers ?? {}),
-    },
+  const client = createApiClient({
+    baseUrl: getApiBaseUrl(),
+    getToken: () => token,
   });
-  if (!response.ok) {
-    throw new Error(String(response.status));
+  try {
+    return await client.request<T>(path, init);
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw new Error(String(error.status));
+    }
+    throw error;
   }
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return (await response.json()) as T;
 }
 
 export type PeopleCard = {
