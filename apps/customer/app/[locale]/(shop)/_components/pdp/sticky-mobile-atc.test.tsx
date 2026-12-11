@@ -372,8 +372,8 @@ describe("StickyMobileAtc", () => {
     );
 
     const bar = await screen.findByTestId("pdp-sticky-mobile-atc");
-    expect(bar.className).toContain("v-glass");
-    expect(bar.className).toContain("v-glass--bar-bottom");
+    expect(bar.className).toContain("v-chrome");
+    expect(bar.className).toContain("v-chrome--bar-bottom");
     expect(bar.className).not.toContain("bg-surface");
 
     const panel = screen.getByTestId("pdp-sticky-price-panel");

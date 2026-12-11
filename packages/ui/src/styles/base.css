@@ -1470,8 +1470,67 @@
   }
 }
 
+/* ── Solid chrome (header / bottom bar / sidebars) — no backdrop-filter ────
+   Token aliases (canonical values belong in tokens.ts — C-U12 owner):
+   --chrome-bg, --chrome-fg, --chrome-fg-muted, --chrome-border, --chrome-cta,
+   --chrome-cta-fg. Fallbacks keep chrome usable until those land in tokens. */
+:root {
+  --chrome-bg: var(--chrome-bg-token, #000000);
+  --chrome-fg: var(--chrome-fg-token, var(--panel-text));
+  --chrome-fg-muted: var(--chrome-fg-muted-token, var(--panel-muted));
+  --chrome-border: var(--chrome-border-token, var(--panel-border));
+  --chrome-cta: var(--chrome-cta-token, var(--primary));
+  --chrome-cta-fg: var(--chrome-cta-fg-token, var(--primary-btn-fg));
+}
+
+.v-chrome {
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  border-color: var(--chrome-border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.v-chrome--bar {
+  border-width: 0;
+  border-block-end-width: 1px;
+  border-style: solid;
+}
+
+.v-chrome--bar-bottom {
+  border-block-end-width: 0;
+  border-block-start-width: 1px;
+}
+
+.v-chrome--sidebar {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.v-chrome .text-text,
+.v-chrome .text-primary {
+  color: var(--chrome-fg);
+}
+
+.v-chrome .text-text-2 {
+  color: var(--chrome-fg-muted);
+}
+
+.v-chrome .hover\:bg-bg-2:hover {
+  background-color: color-mix(in srgb, var(--chrome-fg) 12%, transparent);
+}
+
+.v-chrome .v-chrome-cta {
+  background-color: var(--chrome-cta);
+  color: var(--chrome-cta-fg);
+}
+
+.v-chrome .v-chrome-cta:hover {
+  filter: brightness(1.06);
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
-/* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
+/* Surface comes from .v-chrome .v-chrome--bar (chromeClass("bar-bottom")). */
 .v-bottom-nav {
   isolation: isolate;
 }
@@ -1485,6 +1544,19 @@
 
 .v-bottom-nav [aria-current="page"] > .v-bottom-nav__icon {
   background: var(--primary-tint);
+}
+
+.v-bottom-nav.v-chrome a:not([aria-current="page"]) {
+  color: var(--chrome-fg-muted);
+}
+
+.v-bottom-nav.v-chrome [aria-current="page"] {
+  color: var(--chrome-cta);
+  font-weight: 700;
+}
+
+.v-bottom-nav.v-chrome [aria-current="page"] > .v-bottom-nav__icon {
+  background: color-mix(in srgb, var(--chrome-cta) 22%, transparent);
 }
 
 .v-bottom-nav [aria-current="page"] {

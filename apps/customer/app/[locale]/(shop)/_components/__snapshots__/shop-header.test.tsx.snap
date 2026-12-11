@@ -2,7 +2,7 @@
 
 exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`] = `
 <header
-  class="v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip v-glass v-glass--bar"
+  class="v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip v-chrome v-chrome--bar"
   data-scrolled="false"
   data-testid="shop-header"
 >

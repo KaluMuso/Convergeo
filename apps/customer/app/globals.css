@@ -125,39 +125,20 @@ body {
   }
 }
 
-/* ── Storefront header: glass surface from packages/ui (.v-glass--bar) ─── */
+/* ── Storefront header: solid chrome (.v-chrome--bar) ─── */
 .v-shop-header {
-  /* No `position` here: the element is `sticky` (layered utility); an unlayered
-     declaration would override it. Sticky is already a positioning context for ::after. */
-  border-bottom-color: transparent;
-  transition:
-    background-color var(--dur) var(--ease-std),
-    border-color var(--dur) var(--ease-std);
-}
-
-/* Soft fade under the bar instead of a hard rule. */
-.v-shop-header::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  height: 14px;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--text) 6%, transparent),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity var(--dur) var(--ease-std);
+  /* Sticky is the positioning context; chrome tokens paint the bar (no blur). */
+  transition: box-shadow var(--dur) var(--ease-std);
 }
 
 .v-shop-header[data-scrolled="true"] {
-  border-bottom-color: var(--glass-border);
+  box-shadow: var(--shadow-1);
 }
 
-.v-shop-header[data-scrolled="true"]::after {
-  opacity: 1;
+/* Storefront malachite CTA on black chrome when accent is mono (Duet #18). */
+:root[data-accent="mono"] {
+  --chrome-cta-token: var(--success);
+  --chrome-cta-fg-token: var(--on-danger);
 }
 
 /* ── Floating actions (floating-actions.tsx) ─────────────────────────────────

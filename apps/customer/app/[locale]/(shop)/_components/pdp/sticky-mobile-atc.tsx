@@ -2,7 +2,7 @@
 
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 
@@ -110,7 +110,7 @@ export function StickyMobileAtc({
       data-testid="pdp-sticky-mobile-atc"
       role="region"
       aria-label={ariaLabel}
-      className={`fixed inset-x-0 z-40 lg:hidden ${glassClass("bar-bottom")}`}
+      className={`fixed inset-x-0 z-40 lg:hidden ${chromeClass("bar-bottom")}`}
       style={{
         bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px))",
         transition:

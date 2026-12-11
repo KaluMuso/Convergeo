@@ -121,6 +121,7 @@ describe("AppHeader", () => {
 
     const header = container.querySelector("header");
     expect(header).toHaveAttribute("data-compact", "false");
+    expect(header).toHaveClass("v-chrome", "v-chrome--bar");
     expect(header).not.toHaveClass("v-glass");
 
     act(() => {
@@ -129,7 +130,8 @@ describe("AppHeader", () => {
     });
 
     expect(header).toHaveAttribute("data-compact", "true");
-    expect(header).toHaveClass("v-glass", "v-glass--bar");
+    expect(header).toHaveClass("v-chrome", "v-chrome--bar");
+    expect(header).not.toHaveClass("v-glass");
     expect(header).toHaveStyle({ boxShadow: "var(--shadow-1)" });
   });
 });

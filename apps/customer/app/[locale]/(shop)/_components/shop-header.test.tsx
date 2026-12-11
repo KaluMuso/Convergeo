@@ -168,7 +168,7 @@ describe("ShopHeader", () => {
 
   it("uses the shared glass bar surface", () => {
     render(<ShopHeader locale="en" labels={labels} />);
-    expect(screen.getByTestId("shop-header")).toHaveClass("v-glass", "v-glass--bar");
+    expect(screen.getByTestId("shop-header")).toHaveClass("v-chrome", "v-chrome--bar");
   });
 
   it("matches the approved desktop chrome structure snapshot", () => {

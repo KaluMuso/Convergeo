@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { CloudinaryImage } from "@vergeo/ui/src/media/cloudinary-image";
 import { useCallback, useEffect, useState } from "react";
 
@@ -78,7 +78,7 @@ export function PdpSectionNav({
         data-testid="pdp-section-nav"
         aria-label={productTitle}
         className={[
-          `z-30 border-b border-border ${glassClass("bar")}`,
+          `z-30 ${chromeClass("bar")}`,
           stuck ? "sticky top-0 shadow-sm" : "relative",
         ].join(" ")}
       >

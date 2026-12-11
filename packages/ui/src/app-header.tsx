@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
-import { glassClass } from "./glass";
+import { chromeClass } from "./chrome";
 import { IconAccount, IconCart } from "./icons";
 
 export type AppHeaderVariant = "shop" | "auth" | "account" | "marketing";
@@ -128,7 +128,7 @@ function resolveFeatures(
 }
 
 const navLinkClassName =
-  "inline-flex min-h-11 items-center rounded-sm px-3 text-sm font-medium text-text-2 transition-colors hover:bg-bg-2 hover:text-text focus-visible:outline-none focus-visible:shadow-focusRing";
+  "inline-flex min-h-11 items-center rounded-sm px-3 text-sm font-medium text-text-2 transition-colors hover:bg-bg-2 hover:text-text focus-visible:outline-none focus-visible:shadow-focusRing motion-reduce:transition-none";
 
 export function AppHeader({
   variant,
@@ -207,7 +207,7 @@ export function AppHeader({
   ) : null;
 
   const wordmark = logo ?? (
-    <LinkComponent href={logoHref} className="font-display text-primary">
+    <LinkComponent href={logoHref} className="font-display text-[var(--chrome-fg)]">
       {appName}
     </LinkComponent>
   );
@@ -309,12 +309,7 @@ export function AppHeader({
       data-testid={dataTestId ?? "app-header"}
       data-variant={variant}
       data-compact={compact ? "true" : "false"}
-      className={mergeClasses(
-        "sticky top-0 z-50",
-        // Solid at rest; frosted glass once the page scrolls (compact).
-        compact ? glassClass("bar") : "border-b border-border bg-surface",
-        className,
-      )}
+      className={mergeClasses("sticky top-0 z-50", chromeClass("bar"), className)}
       style={{
         boxShadow: compact ? "var(--shadow-1)" : "none",
         transition:

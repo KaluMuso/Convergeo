@@ -16,10 +16,10 @@ describe("customer glass surfaces", () => {
     expect(glassClass("overlay")).toContain("v-glass--overlay");
   });
 
-  it("paints sticky header, drawers and lightbox with glass utilities", () => {
-    expect(read("(shop)/_components/shop-header.tsx")).toContain('glassClass("bar")');
+  it("paints lightbox with glass scrim and keeps chrome on structural shells elsewhere", () => {
+    expect(read("(shop)/_components/shop-header.tsx")).toContain('chromeClass("bar")');
     expect(read("(shop)/_components/mega-menu/mobile-drawer.tsx")).toContain(
-      'glassClass("overlay")',
+      'chromeClass("sidebar")',
     );
     expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain("v-glass-scrim");
   });
@@ -34,7 +34,7 @@ describe("customer glass surfaces", () => {
 
   it("keeps PDP sticky prices on a solid panel inside the glass bar", () => {
     const stickyAtc = read("(shop)/_components/pdp/sticky-mobile-atc.tsx");
-    expect(stickyAtc).toContain('glassClass("bar-bottom")');
+    expect(stickyAtc).toContain('chromeClass("bar-bottom")');
     expect(stickyAtc).toContain('data-testid="pdp-sticky-price-panel"');
     expect(stickyAtc).toMatch(/bg-surface/);
   });

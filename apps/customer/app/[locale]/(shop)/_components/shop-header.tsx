@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -74,7 +74,7 @@ const actionClassName =
   "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded px-3 text-sm font-semibold text-text transition-colors hover:bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing";
 
 /**
- * Storefront header (owner pass 2): full-bleed glass bar that blends into the
+ * Storefront header (owner pass 2): full-bleed solid chrome bar (no blur).
  * page below. Phones: logo + actions, search row (bottom nav carries the rest).
  * Tablet: one bar + category/vertical scroller. Desktop: logo · All categories
  * · search (with Ask Vergeo sparkle) · Directory · Services · Events · Account
@@ -223,7 +223,7 @@ export function ShopHeader({
     <header
       data-testid="shop-header"
       data-scrolled={scrolled ? "true" : "false"}
-      className={`v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip ${glassClass("bar")}`}
+      className={`v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip ${chromeClass("bar")}`}
     >
       <a
         href={`#${mainId}`}
