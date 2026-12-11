@@ -109,6 +109,7 @@ def test_public_payload_snapshot_never_includes_phone() -> None:
     payload = public_payload_snapshot()
     assert_public_json_has_no_phone_or_vendor_id(payload)
     assert "seller_phone" not in json.dumps(payload)
+    assert payload["seller_handle"].startswith("cls_")
 
 
 def test_browse_fails_closed_when_flag_off(client: tuple[TestClient, _Fake]) -> None:

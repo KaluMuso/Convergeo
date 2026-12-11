@@ -231,7 +231,6 @@ def _upsert(
         "p_lat": payload.lat,
         "p_lng": payload.lng,
         "p_details": details,
-        "p_seller_phone_e164": payload.seller_phone_e164,
     }
     try:
         result = service_client.client.rpc("classified_upsert_listing", params).execute()

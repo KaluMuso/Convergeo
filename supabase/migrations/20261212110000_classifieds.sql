@@ -1,7 +1,10 @@
 -- Classifieds (C1): property / rental / vehicle / land+commercial listings.
 -- Feature flag ``classifieds_live``, default OFF. Verified vendors only; free
--- listings; no payments. Seller contact phone stored server-side only
--- (``classified_listing_contacts``); never granted to anon/authenticated.
+-- listings; no payments. King option B (2026-12-11): no separate classified
+-- seller profile or per-listing phone — contact is the vendor shop WhatsApp
+-- (``vendors.whatsapp_msisdn``), snapshotted in ``classified_listing_contacts``
+-- at save time; public payloads expose opaque ``seller_handle`` only (no
+-- vendor_id, no phone).
 --
 -- Tables
 --   classified_listings          core listing row + kind-specific details jsonb
@@ -31,6 +34,7 @@ on conflict (flag) do nothing;
 create table if not exists public.classified_listings (
   id uuid primary key default gen_random_uuid(),
   vendor_id uuid not null references public.vendors (id) on delete cascade,
+  seller_handle text not null,
   listing_kind text not null,
   status text not null default 'draft',
   title text not null,
@@ -69,6 +73,8 @@ create table if not exists public.classified_listings (
         'removed'
       )
     ),
+  constraint classified_listings_seller_handle_format
+    check (seller_handle ~ '^cls_[a-z0-9]{8,16}$'),
   constraint classified_listings_title_length
     check (char_length(btrim(title)) between 3 and 120),
   constraint classified_listings_description_length
@@ -91,6 +97,8 @@ create index if not exists classified_listings_search_idx
 create unique index if not exists classified_listings_dup_guard_uidx
   on public.classified_listings (vendor_id, duplicate_fingerprint)
   where status in ('draft', 'live');
+create unique index if not exists classified_listings_seller_handle_uidx
+  on public.classified_listings (seller_handle);
 
 comment on table public.classified_listings is
   'Classified listings. Live rows are public-read; contact phone lives in classified_listing_contacts.';
@@ -444,8 +452,7 @@ create or replace function public.classified_upsert_listing(
   p_landmark text,
   p_lat double precision,
   p_lng double precision,
-  p_details jsonb,
-  p_seller_phone_e164 text
+  p_details jsonb
 )
 returns uuid
 language plpgsql
@@ -455,6 +462,8 @@ as $$
 declare
   v_id uuid;
   v_fp text;
+  v_handle text;
+  v_whatsapp text;
 begin
   if not private.classifieds_enabled() then
     raise exception 'classifieds:disabled' using errcode = 'P0001';
@@ -466,14 +475,22 @@ begin
     raise exception 'classifieds:vendor_not_verified' using errcode = 'P0001';
   end if;
 
+  select v.whatsapp_msisdn into v_whatsapp
+  from public.vendors v
+  where v.id = p_vendor_id;
+  if v_whatsapp is null or v_whatsapp !~ '^\+[1-9]\d{7,14}$' then
+    raise exception 'classifieds:whatsapp_required' using errcode = 'P0001';
+  end if;
+
   v_fp := private.classified_fingerprint(p_title, p_kind, p_price_ngwee);
 
   if p_listing_id is null then
+    v_handle := 'cls_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
     insert into public.classified_listings (
-      vendor_id, listing_kind, title, description, price_ngwee,
+      vendor_id, seller_handle, listing_kind, title, description, price_ngwee,
       province, district, landmark, lat, lng, details, duplicate_fingerprint
     ) values (
-      p_vendor_id, p_kind, btrim(p_title), coalesce(p_description, ''), p_price_ngwee,
+      p_vendor_id, v_handle, p_kind, btrim(p_title), coalesce(p_description, ''), p_price_ngwee,
       p_province, p_district, p_landmark, p_lat, p_lng,
       coalesce(p_details, '{}'::jsonb), v_fp
     )
@@ -502,7 +519,7 @@ begin
   end if;
 
   insert into public.classified_listing_contacts (listing_id, seller_phone_e164)
-  values (v_id, p_seller_phone_e164)
+  values (v_id, v_whatsapp)
   on conflict (listing_id) do update
     set seller_phone_e164 = excluded.seller_phone_e164;
 
@@ -915,7 +932,7 @@ revoke all on function public.classified_transition_listing(uuid, text, uuid)
   from public, anon, authenticated;
 revoke all on function public.classified_upsert_listing(
   uuid, uuid, uuid, text, text, text, bigint, text, text, text,
-  double precision, double precision, jsonb, text
+  double precision, double precision, jsonb
 ) from public, anon, authenticated;
 revoke all on function public.classified_renew_listing(uuid, uuid)
   from public, anon, authenticated;
@@ -938,7 +955,7 @@ grant execute on function public.classified_transition_listing(uuid, text, uuid)
   to service_role;
 grant execute on function public.classified_upsert_listing(
   uuid, uuid, uuid, text, text, text, bigint, text, text, text,
-  double precision, double precision, jsonb, text
+  double precision, double precision, jsonb
 ) to service_role;
 grant execute on function public.classified_renew_listing(uuid, uuid) to service_role;
 grant execute on function public.classified_create_enquiry(uuid, uuid, text) to service_role;

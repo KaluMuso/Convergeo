@@ -648,7 +648,7 @@
     "20261212000000_whatsapp_opt_in_timestamp.sql": "d290881acfc2a6b7265721c16b65fb09630c40e5c36defa5ee4a5d31642f7f59",
     "20261212010000_shop_sticker_flag.sql": "acb4eaafb39af30cd0accd97a71e83470522b5edd8072ca19ae266187e5549d8",
     "20261212100000_vertical_flags.sql": "603d5d242fadaccd1441c354f69390c2b293e52a58809662f95c591daff6618b",
-    "20261212110000_classifieds.sql": "c66da22870c7c66c66827cb497ffe3ad9e66b2df4106416d16fe1929960c0704"
+    "20261212110000_classifieds.sql": "1bf97e90e714ebb7f920f2e66efda9c48b4ad53e4f4f99a7c993e7d5b1a363ea"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

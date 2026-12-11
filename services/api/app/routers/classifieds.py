@@ -49,9 +49,8 @@ POLICIES.setdefault(route_id("POST", "/classifieds/{listing_id}/viewings"), ENQU
 POLICIES.setdefault(route_id("POST", "/classifieds/{listing_id}/reports"), REPORT_POLICY)
 
 _LISTING_SELECT = (
-    "id,vendor_id,listing_kind,status,title,description,price_ngwee,"
-    "province,district,landmark,lat,lng,details,published_at,expires_at,created_at,updated_at,"
-    "vendors!inner(slug)"
+    "id,seller_handle,listing_kind,status,title,description,price_ngwee,"
+    "province,district,landmark,lat,lng,details,published_at,expires_at,created_at,updated_at"
 )
 
 
@@ -103,13 +102,6 @@ def _parse_uuid(value: str, *, label: str = "classifieds.errors.notFound") -> st
             http_status=404,
             details={"message_key": label},
         ) from exc
-
-
-def _seller_handle(row: dict[str, Any]) -> str:
-    vendors = row.get("vendors")
-    if isinstance(vendors, dict) and isinstance(vendors.get("slug"), str):
-        return vendors["slug"]
-    return "seller"
 
 
 class ClassifiedListingPublic(StrictModel):
@@ -207,9 +199,7 @@ async def browse_classifieds(
         last = rows[-1]
         next_cursor = f"{last.get('published_at')}|{last.get('id')}"
     items = [
-        ClassifiedListingPublic.model_validate(
-            public_listing_row(row, seller_handle=_seller_handle(row))
-        )
+        ClassifiedListingPublic.model_validate(public_listing_row(row))
         for row in rows
     ]
     return ClassifiedListResponse(items=items, next_cursor=next_cursor)
@@ -242,7 +232,7 @@ async def get_classified_listing(
             details={"message_key": "classifieds.errors.notFound"},
         )
     return ClassifiedListingPublic.model_validate(
-        public_listing_row(data, seller_handle=_seller_handle(data))
+        public_listing_row(data)
     )
 
 
@@ -404,7 +394,7 @@ def public_payload_snapshot() -> dict[str, Any]:
     """Stable sample for tests — must not include phone-shaped fields."""
     sample = ClassifiedListingPublic(
         id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        seller_handle="acme-motors",
+        seller_handle="cls_a1b2c3d4e5f6",
         listing_kind="vehicle",
         status="live",
         title="Toyota Corolla",

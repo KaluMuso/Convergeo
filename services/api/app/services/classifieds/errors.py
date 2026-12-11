@@ -25,6 +25,11 @@ _RPC_CODES: dict[str, tuple[str, int, str]] = {
         "classifieds.errors.logbookRequired",
     ),
     "classifieds:duplicate": ("duplicate_listing", 409, "classifieds.errors.duplicate"),
+    "classifieds:whatsapp_required": (
+        "whatsapp_required",
+        422,
+        "classifieds.errors.whatsappRequired",
+    ),
     "classifieds:unknown_status": ("invalid_request", 400, "classifieds.errors.invalidRequest"),
 }
 

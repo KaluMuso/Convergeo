@@ -74,7 +74,6 @@ class ClassifiedListingWriteBase(StrictModel):
     landmark: str | None = Field(default=None, max_length=200)
     lat: float | None = None
     lng: float | None = None
-    seller_phone_e164: str = Field(pattern=r"^\+[1-9]\d{7,14}$")
 
 
 class ClassifiedPropertyWrite(ClassifiedListingWriteBase):

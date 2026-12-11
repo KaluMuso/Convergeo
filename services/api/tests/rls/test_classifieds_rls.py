@@ -19,6 +19,10 @@ REPORTER_2 = "aaaaaaaa-aaaa-aaaa-aaaa-000000000002"
 REPORTER_3 = "aaaaaaaa-aaaa-aaaa-aaaa-000000000003"
 
 
+def _seller_handle(listing_id: str) -> str:
+    return "cls_" + listing_id.replace("-", "")[:12]
+
+
 def _enable_classifieds(db: PgConn) -> None:
     result = db.run(
         "UPDATE public.feature_flags SET enabled = true WHERE flag = 'classifieds_live';"
@@ -69,10 +73,11 @@ def test_contact_table_invisible_to_clients(db: PgConn, as_customer: RoleSession
         f"""
         BEGIN;
         INSERT INTO public.classified_listings (
-          id, vendor_id, listing_kind, status, title, description, price_ngwee,
+          id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
           duplicate_fingerprint, published_at, expires_at
         ) VALUES (
-          '{listing_id}', '{VENDOR_A}', 'property', 'live', 'House', 'Desc', 100,
+          '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property', 'live',
+          'House', 'Desc', 100,
           md5('x'), timezone('utc', now()), timezone('utc', now()) + interval '1 day'
         );
         INSERT INTO public.classified_listing_contacts (listing_id, seller_phone_e164)
@@ -101,10 +106,11 @@ def test_customer_cannot_read_other_customers_enquiry(
         f"""
         BEGIN;
         INSERT INTO public.classified_listings (
-          id, vendor_id, listing_kind, status, title, description, price_ngwee,
+          id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
           duplicate_fingerprint, published_at, expires_at
         ) VALUES (
-          '{listing_id}', '{VENDOR_A}', 'rental', 'live', 'Flat', 'Desc', 50000,
+          '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'rental', 'live',
+          'Flat', 'Desc', 50000,
           md5('y'), timezone('utc', now()), timezone('utc', now()) + interval '1 day'
         );
         INSERT INTO public.classified_enquiries (id, listing_id, customer_id, message)
@@ -127,10 +133,11 @@ def test_anon_does_not_see_draft_listing(db: PgConn, as_anon: RoleSession) -> No
     seed = db.run(
         f"""
         INSERT INTO public.classified_listings (
-          id, vendor_id, listing_kind, status, title, description, price_ngwee,
+          id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
           duplicate_fingerprint
         ) VALUES (
-          '{listing_id}', '{VENDOR_A}', 'vehicle', 'draft', 'Car', 'Desc', 1,
+          '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'vehicle', 'draft',
+          'Car', 'Desc', 1,
           md5('z')
         );
         """
@@ -153,10 +160,11 @@ def test_verified_vendor_gate_rejects_suspended_vendor_publish(db: PgConn) -> No
         insert = db.run(
             f"""
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'property', 'draft', 'House', 'Desc', 100,
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property', 'draft',
+              'House', 'Desc', 100,
               md5('verify-gate-suspend')
             );
             """
@@ -204,7 +212,7 @@ def test_verified_vendor_gate_rejects_stale_kyc_on_upsert(db: PgConn) -> None:
             SELECT public.classified_upsert_listing(
               null, '{VENDOR_B}'::uuid, '{VENDOR_OWNER_B}'::uuid,
               'rental', 'Flat', 'Desc', 1,
-              null, null, null, null, null, '{{}}'::jsonb, '+260971111111'
+              null, null, null, null, null, '{{}}'::jsonb
             );
             """
         )
@@ -242,10 +250,11 @@ def test_reports_hide_live_listing_after_weight_threshold(db: PgConn) -> None:
         seed_listing = db.run(
             f"""
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint, published_at, expires_at
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'vehicle', 'live', 'Car', 'Desc', 1,
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'vehicle', 'live',
+              'Car', 'Desc', 1,
               md5('reports-weight'), timezone('utc', now()),
               timezone('utc', now()) + interval '1 day'
             );
@@ -289,10 +298,11 @@ def test_report_on_hidden_listing_is_no_op(db: PgConn) -> None:
         seed = db.run(
             f"""
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint, report_count
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'property', 'hidden_pending_review',
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property',
+              'hidden_pending_review',
               'Hidden', 'Desc', 1, md5('hidden-report'), 3
             );
             """
@@ -325,10 +335,11 @@ def test_vendor_owner_cannot_report_own_listing(db: PgConn) -> None:
         seed = db.run(
             f"""
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint, published_at, expires_at
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'property', 'live', 'House', 'Desc', 100,
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property', 'live',
+              'House', 'Desc', 100,
               md5('self-report'), timezone('utc', now()),
               timezone('utc', now()) + interval '1 day'
             );
@@ -359,10 +370,11 @@ def test_anon_live_listing_visible_without_contact_phone(
             f"""
             BEGIN;
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint, published_at, expires_at
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'property', 'live', 'House', 'Desc', 100,
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property', 'live',
+              'House', 'Desc', 100,
               md5('public-phone'), timezone('utc', now()),
               timezone('utc', now()) + interval '1 day'
             );
@@ -394,10 +406,11 @@ def test_flag_off_hides_live_listing_from_anon(db: PgConn, as_anon: RoleSession)
         seed = db.run(
             f"""
             INSERT INTO public.classified_listings (
-              id, vendor_id, listing_kind, status, title, description, price_ngwee,
+              id, vendor_id, seller_handle, listing_kind, status, title, description, price_ngwee,
               duplicate_fingerprint, published_at, expires_at
             ) VALUES (
-              '{listing_id}', '{VENDOR_A}', 'property', 'live', 'House', 'Desc', 100,
+              '{listing_id}', '{VENDOR_A}', '{_seller_handle(listing_id)}', 'property', 'live',
+              'House', 'Desc', 100,
               md5('flag-off'), timezone('utc', now()),
               timezone('utc', now()) + interval '1 day'
             );

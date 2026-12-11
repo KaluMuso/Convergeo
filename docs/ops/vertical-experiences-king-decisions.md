@@ -11,6 +11,7 @@ Locked product defaults for the vertical / booking / classifieds wave. **Mockups
 ## Classifieds (`cursor/classifieds-backend`)
 
 - Sellers: **verified vendors only** (no individual NRC sellers).
+- **Option B (2026-12-11):** no separate classified seller profile or per-listing phone field — contact uses the vendor shop **WhatsApp** (`vendors.whatsapp_msisdn`), already public on the shop page; public classified payloads use an opaque **`seller_handle`** only (no `vendor_id`, no phone).
 - Phone: **hidden until the seller replies**; never in public browse/detail payloads.
 - Listings: **free** (integer ngwee; no payments).
 - Buyer CTAs: **Request viewing** + **Message seller** (enquiries).
