@@ -52,7 +52,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3010/en/e/fake-slug-te
 }
 ```
 
-5. With **`export const dynamic = "force-dynamic"`** (fix), the same curl is **not 500** — no `DYNAMIC_SERVER_USAGE` in server logs. Unknown slugs return **404** when the API answers **404** (`page.test.tsx`); this local run may return **200** with `event-unavailable` if the upstream fetch is treated as `unavailable` (see transcript).
+5. With **`export const dynamic = "force-dynamic"`** (fix), the same curl is **not 500** — no `DYNAMIC_SERVER_USAGE` in server logs. When the API answers **404**, `fetchEventDetail` returns `{ kind: "not_found" }` and the route renders Next’s not-found page (see `fetch-event.ts`); when the API answers **200**, the event detail renders. Loopback mock proof + staging API proof: `docs/ops/incidents/1358-next-start-curl-transcript.txt` (NEW section). A loopback mock only works with `next dev` (`NODE_ENV=development`); `next start` with `NEXT_PUBLIC_DEPLOYMENT_PLANE=development` fails closed on the API base URL and shows `event-unavailable` without hitting the mock.
 
 Captured in Cloud Agent repro on 2026-12-10 (Next.js 15.5.29). Full unabridged `next start` + `curl` output: `docs/ops/incidents/1358-next-start-curl-transcript.txt`.
 

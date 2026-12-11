@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -112,8 +113,12 @@ const stagingShapedEvent = {
 };
 
 const unknownSlug = "calendar-invite-ghost-event";
-const pageProps = {
+const unknownSlugPageProps = {
   params: Promise.resolve({ locale: "en", slug: unknownSlug }),
+  searchParams: Promise.resolve({}),
+};
+const stagingSlugPageProps = {
+  params: Promise.resolve({ locale: "en", slug: stagingShapedEvent.slug }),
   searchParams: Promise.resolve({}),
 };
 
@@ -145,12 +150,9 @@ describe("Event detail segment runtime (#1358)", () => {
       data: stagingShapedEvent,
     });
     cookiesMock.mockClear();
-    await expect(
-      EventDetailPage({
-        params: Promise.resolve({ locale: "en", slug: stagingShapedEvent.slug }),
-        searchParams: Promise.resolve({}),
-      }),
-    ).resolves.toBeTruthy();
+    await expect(EventDetailPage(stagingSlugPageProps)).resolves.toEqual(
+      expect.objectContaining({ type: expect.anything() }),
+    );
     expect(cookiesMock).toHaveBeenCalled();
   });
 });
@@ -159,7 +161,7 @@ describe("EventDetailPage unknown slug", () => {
   it("bails out with Next.js 404 for /en/e/<unknown>", async () => {
     fetchEventDetailMock.mockResolvedValue({ kind: "not_found" });
 
-    await expect(EventDetailPage(pageProps)).rejects.toThrow(
+    await expect(EventDetailPage(unknownSlugPageProps)).rejects.toThrow(
       /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/,
     );
     expect(fetchEventDetailMock).toHaveBeenCalledWith(
@@ -173,13 +175,8 @@ describe("EventDetailPage unknown slug", () => {
       kind: "event",
       data: stagingShapedEvent,
     });
-    const pageProps = {
-      params: Promise.resolve({ locale: "en", slug: stagingShapedEvent.slug }),
-      searchParams: Promise.resolve({}),
-    };
-
-    const element = await EventDetailPage(pageProps);
-    expect(() => render(element)).not.toThrow();
-    expect(element).toBeTruthy();
+    const element = await EventDetailPage(stagingSlugPageProps);
+    const { getByRole } = render(element);
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(stagingShapedEvent.title);
   });
 });
