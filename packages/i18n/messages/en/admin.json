@@ -513,7 +513,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "dialog": {
         "title": "Review KYC submission",
@@ -1318,7 +1319,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "emptyHint": "New disputes will appear here, oldest first.",
       "payoutsOffBanner": "Automated payouts and customer refunds are switched off. You can review disputes and release funds to the vendor; refund decisions that pay the customer are unavailable until payouts are enabled."
