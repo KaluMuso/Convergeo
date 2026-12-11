@@ -49,18 +49,18 @@
   "contact": {
     "meta": {
       "title": "Contact Convergeo",
-      "description": "Reach the Convergeo team on WhatsApp for the fastest reply, or send us a message and we'll get back to you by email."
+      "description": "Reach the Convergeo team by phone or email, or send us a message and we'll get back to you by email."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Talk to a human",
-      "subhead": "WhatsApp is the fastest way to reach us. Prefer to write? Send a message below and we'll reply by email."
+      "subhead": "Call or email us, or send a message below and we'll reply by email."
     },
-    "whatsapp": {
-      "heading": "Chat on WhatsApp",
-      "body": "Message our support team directly — we usually reply within a few hours during business days.",
-      "cta": "Open WhatsApp chat",
-      "hint": "Opens WhatsApp with a message ready to send."
+    "call": {
+      "heading": "Call or email us",
+      "body": "Call our support team on +260761359005 or email support@vergeo5.com — Monday to Saturday, 08:00–18:00.",
+      "cta": "Call +260761359005",
+      "hint": "Prefer email? Write to support@vergeo5.com."
     },
     "hours": {
       "heading": "When we're around",
@@ -78,9 +78,9 @@
       "submit": "Send message",
       "submitting": "Sending…",
       "success": "Thanks — your message is on its way. We'll be in touch soon.",
-      "errorGeneric": "Something went wrong. Please try again, or reach us on WhatsApp.",
+      "errorGeneric": "Something went wrong. Please try again, or call or email us.",
       "errorRateLimited": "You've sent a few messages already. Please wait a moment before sending another.",
-      "errorUnavailable": "We can't take messages right now. Please reach us on WhatsApp or try again later.",
+      "errorUnavailable": "We can't take messages right now. Please call or email us, or try again later.",
       "validation": {
         "nameRequired": "Please tell us your name.",
         "nameTooLong": "That name is too long.",

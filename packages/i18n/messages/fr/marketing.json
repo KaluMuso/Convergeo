@@ -48,18 +48,18 @@
   "contact": {
     "meta": {
       "title": "Contacter Convergeo",
-      "description": "Contactez l'équipe Convergeo sur WhatsApp pour une réponse rapide, ou envoyez-nous un message et nous vous répondrons par e-mail."
+      "description": "Contactez l'équipe Convergeo par téléphone ou par e-mail, ou envoyez-nous un message et nous vous répondrons par e-mail."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "WhatsApp est le moyen le plus rapide de nous joindre. Vous préférez écrire ? Envoyez un message ci-dessous et nous répondrons par e-mail."
+      "subhead": "Appelez-nous ou écrivez-nous, ou envoyez un message ci-dessous et nous répondrons par e-mail."
     },
-    "whatsapp": {
-      "heading": "Discuter sur WhatsApp",
-      "body": "Écrivez directement à notre équipe d'assistance — nous répondons généralement en quelques heures les jours ouvrés.",
-      "cta": "Ouvrir la discussion WhatsApp",
-      "hint": "Ouvre WhatsApp avec un message prêt à envoyer."
+    "call": {
+      "heading": "Appelez-nous ou écrivez-nous",
+      "body": "Appelez notre équipe d'assistance au +260761359005 ou écrivez à support@vergeo5.com — du lundi au samedi, de 08h00 à 18h00.",
+      "cta": "Appeler le +260761359005",
+      "hint": "Vous préférez l'e-mail ? Écrivez à support@vergeo5.com."
     },
     "hours": {
       "heading": "Nos horaires",
@@ -77,9 +77,9 @@
       "submit": "Envoyer le message",
       "submitting": "Envoi en cours…",
       "success": "Merci — votre message est en route. Nous vous recontacterons bientôt.",
-      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou contactez-nous sur WhatsApp.",
+      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou appelez-nous ou écrivez-nous.",
       "errorRateLimited": "Vous avez déjà envoyé plusieurs messages. Veuillez patienter un instant avant d'en envoyer un autre.",
-      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Écrivez-nous sur WhatsApp ou réessayez plus tard.",
+      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Appelez-nous ou écrivez-nous, ou réessayez plus tard.",
       "validation": {
         "nameRequired": "Veuillez indiquer votre nom.",
         "nameTooLong": "Ce nom est trop long.",

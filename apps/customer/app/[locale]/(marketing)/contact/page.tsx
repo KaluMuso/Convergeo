@@ -2,7 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { buildWhatsappLink } from "./_components/config";
+import { BOOK_A_VISIT_PHONE_TEL } from "../../../../lib/book-a-visit";
+import { getSupportEmail } from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
 
 import type { Metadata } from "next";
@@ -71,7 +72,6 @@ export default async function ContactPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const whatsappHref = buildWhatsappLink();
 
   return (
     <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -84,21 +84,19 @@ export default async function ContactPage({ params }: PageProps) {
       </header>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {whatsappHref ? (
-          <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
-            <h2 className="font-display text-h2 text-display-ink">{t("whatsapp.heading")}</h2>
-            <p className="text-body text-text">{t("whatsapp.body")}</p>
-            <a
-              className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface"
-              href={whatsappHref}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {t("whatsapp.cta")}
-            </a>
-            <p className="text-sm text-text-2">{t("whatsapp.hint")}</p>
-          </section>
-        ) : null}
+        <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
+          <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
+          <p className="text-body text-text">{t("call.body")}</p>
+          <a
+            className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface"
+            href={BOOK_A_VISIT_PHONE_TEL}
+          >
+            {t("call.cta")}
+          </a>
+          <p className="text-sm text-text-2">
+            <a href={`mailto:${getSupportEmail()}`}>{t("call.hint")}</a>
+          </p>
+        </section>
 
         <section className="space-y-2 rounded-lg border border-border bg-surface p-4 lg:p-5">
           <h2 className="font-display text-h3 text-display-ink">{t("hours.heading")}</h2>

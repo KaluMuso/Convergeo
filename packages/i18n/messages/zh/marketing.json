@@ -48,18 +48,18 @@
   "contact": {
     "meta": {
       "title": "联系 Convergeo",
-      "description": "通过 WhatsApp 联系 Convergeo 团队可最快获得回复，或给我们留言，我们将通过电子邮件回复您。"
+      "description": "通过电话或电子邮件联系 Convergeo 团队，或给我们留言，我们将通过电子邮件回复您。"
     },
     "hero": {
       "eyebrow": "联系我们",
       "headline": "与真人对话",
-      "subhead": "WhatsApp 是联系我们最快的方式。更想写下来？在下方留言，我们将通过电子邮件回复。"
+      "subhead": "请致电或发邮件给我们，或在下方留言，我们将通过电子邮件回复。"
     },
-    "whatsapp": {
-      "heading": "在 WhatsApp 上聊天",
-      "body": "直接联系我们的支持团队——工作日内我们通常会在几小时内回复。",
-      "cta": "打开 WhatsApp 对话",
-      "hint": "打开 WhatsApp，消息已备好，随时发送。"
+    "call": {
+      "heading": "致电或发邮件",
+      "body": "请致电支持团队 +260761359005，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
+      "cta": "致电 +260761359005",
+      "hint": "更想发邮件？请写信至 support@vergeo5.com。"
     },
     "hours": {
       "heading": "我们的服务时间",
@@ -77,9 +77,9 @@
       "submit": "发送消息",
       "submitting": "发送中…",
       "success": "谢谢——您的消息已发出。我们很快会与您联系。",
-      "errorGeneric": "出了点问题。请重试，或在下方联系客服。",
+      "errorGeneric": "出了点问题。请重试，或致电或发邮件联系我们。",
       "errorRateLimited": "您已经发送了几条消息。请稍候片刻再发送下一条。",
-      "errorUnavailable": "我们暂时无法接收留言。请通过 WhatsApp 联系我们，或稍后再试。",
+      "errorUnavailable": "我们暂时无法接收留言。请致电或发邮件联系我们，或稍后再试。",
       "validation": {
         "nameRequired": "请告诉我们您的姓名。",
         "nameTooLong": "该姓名过长。",
