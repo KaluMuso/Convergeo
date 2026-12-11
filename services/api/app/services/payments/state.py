@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -32,6 +33,8 @@ from app.services.payments.webhook_verify import (
 SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000001"
 
 DEFAULT_PAYMENT_TTL_MINUTES = 15
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceRoleClient(Protocol):
@@ -955,6 +958,7 @@ async def sweep_stale_payments(
             except PaymentTransitionError:
                 # Lost a race with the webhook drain/poller/an overlapping sweep:
                 # the payment already moved. Skip it, never abort the batch.
+                logger.warning("sweeper skipped payment %s: lost transition race", payment.id)
                 continue
             if outcome is not None:
                 reconciled_success += 1
@@ -974,6 +978,7 @@ async def sweep_stale_payments(
                     note="Sweeper re-query confirmed pay-offline",
                 )
             except PaymentTransitionError:
+                logger.warning("sweeper skipped payment %s: lost transition race", payment.id)
                 continue
             # Still unpaid past TTL — fall through to expire.
         elif lenco_status == PaymentStatus.FAILED:
@@ -987,6 +992,7 @@ async def sweep_stale_payments(
                     observation=collection_observation_from_query(query_result, source="sweeper"),
                 )
             except PaymentTransitionError:
+                logger.warning("sweeper skipped payment %s: lost transition race", payment.id)
                 continue
             if outcome is not None:
                 release_checkout_for_retry(
