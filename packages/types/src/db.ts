@@ -7715,6 +7715,7 @@ export type Database = {
           notif_prefs: Json
           phone: string | null
           updated_at: string
+          whatsapp_opt_in_at: string | null
         }
         Insert: {
           contact_requests_from?: string
@@ -7727,6 +7728,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Update: {
           contact_requests_from?: string
@@ -7739,6 +7741,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Relationships: []
       }
@@ -9599,6 +9602,66 @@ export type Database = {
             columns: ["pacra_verified_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_commission_overrides: {
+        Row: {
+          anchor: string
+          created_at: string
+          created_by: string
+          duration_days: number | null
+          ends_at: string | null
+          id: string
+          rate_bps: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          starts_at: string | null
+          vendor_id: string
+        }
+        Insert: {
+          anchor?: string
+          created_at?: string
+          created_by: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id: string
+        }
+        Update: {
+          anchor?: string
+          created_at?: string
+          created_by?: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]

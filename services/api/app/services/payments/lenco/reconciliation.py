@@ -279,6 +279,23 @@ class LencoReconciliationAdapter:
             raise ValueError("meta.currentPage exceeds meta.pageCount")
         return current, page_count, per_page, total
 
+    async def fetch_available_balance_ngwee(self) -> int:
+        """Read-only: available balance of the configured account (GET /accounts only)."""
+        envelope = await self._get("/accounts")
+        data = envelope.get("data")
+        if not isinstance(data, list):
+            raise LencoReconciliationError("Lenco accounts response data is not an array")
+        try:
+            accounts = tuple(self._parse_account(item) for item in data)
+            account = select_configured_account(
+                accounts,
+                configured_account_id=self._configured_account_id,
+                currency=self._currency,
+            )
+        except ValueError as exc:
+            raise LencoReconciliationError(str(exc)) from exc
+        return account.available_balance_ngwee
+
     async def collect(self, *, report_date: date) -> LencoReconciliationEvidence:
         observed_at = datetime.now(UTC)
         accounts_envelope = await self._get("/accounts")

@@ -209,7 +209,15 @@ PENDING_REPAIR_VERSIONS = {
     "20261206140000",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000",
-    "20261211130000",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000",
+    "20261212100000",
+    "20261212110000",
+    "20261212120000",
 }
 
 

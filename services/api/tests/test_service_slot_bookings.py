@@ -4,13 +4,18 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
+import psycopg
 import pytest
+from app.deps import get_supabase_client
 from app.errors import AppError
+from app.main import create_app
 from app.services.booking.flags import booking_slots_live, require_booking_slots_live
 from app.services.booking.slots import DayHours, SlotBookingConfig, SlotOccupancy, available_slots
 from app.services.booking.store import (
@@ -20,8 +25,6 @@ from app.services.booking.store import (
     transition_booking_request,
 )
 from fastapi.testclient import TestClient
-from app.deps import get_supabase_client
-from app.main import create_app
 from tests.rls.conftest import PgConn
 from tests.test_ticket_purchase import (  # noqa: F401
     CUSTOMER_A,
@@ -31,7 +34,6 @@ from tests.test_ticket_purchase import (  # noqa: F401
 )
 
 TZ = ZoneInfo("Africa/Lusaka")
-MONDAY = date(2026, 6, 1)
 HOURS = [DayHours(day=0, open="09:00", close="17:00")]
 BASE_CFG = SlotBookingConfig(
     slot_step_min=60,
@@ -42,27 +44,37 @@ BASE_CFG = SlotBookingConfig(
 )
 
 
-def _freeze(monday: date, hour: int) -> datetime:
-    return datetime.combine(monday, datetime.min.time(), tzinfo=TZ).replace(hour=hour)
+def _next_monday(*, weeks_ahead: int = 2) -> date:
+    base = datetime.now(TZ).date() + timedelta(weeks=weeks_ahead)
+    while base.weekday() != 0:
+        base += timedelta(days=1)
+    return base
+
+
+def _freeze(day: date, hour: int) -> datetime:
+    return datetime.combine(day, datetime.min.time(), tzinfo=TZ).replace(hour=hour)
 
 
 def test_available_slots_closed_date_excluded() -> None:
-    now = _freeze(MONDAY, 8)
-    closed = {MONDAY}
+    day = _next_monday()
+    now = _freeze(day, 8)
     slots = available_slots(
         now=now,
         tz=TZ,
         hours=HOURS,
-        closed_dates=closed,
+        closed_dates={day},
         duration_min=60,
         config=BASE_CFG,
         occupancies=[],
+        range_start=day,
+        range_end=day,
     )
     assert slots == []
 
 
 def test_available_slots_lead_time_and_horizon() -> None:
-    now = _freeze(MONDAY, 10)
+    day = _next_monday()
+    now = _freeze(day, 10)
     cfg = SlotBookingConfig(
         slot_step_min=60,
         buffer_min=0,
@@ -87,7 +99,8 @@ def test_available_slots_lead_time_and_horizon() -> None:
 
 
 def test_available_slots_buffer_between_appointments() -> None:
-    now = _freeze(MONDAY, 8)
+    day = _next_monday()
+    now = _freeze(day, 8)
     cfg = SlotBookingConfig(
         slot_step_min=60,
         buffer_min=30,
@@ -97,8 +110,8 @@ def test_available_slots_buffer_between_appointments() -> None:
     )
     occ = [
         SlotOccupancy(
-            slot_start=_freeze(MONDAY, 10),
-            slot_end=_freeze(MONDAY, 11),
+            slot_start=_freeze(day, 10),
+            slot_end=_freeze(day, 11),
             status="confirmed",
         )
     ]
@@ -112,31 +125,70 @@ def test_available_slots_buffer_between_appointments() -> None:
         occupancies=occ,
     )
     starts = {s.astimezone(TZ) for s, _ in slots}
-    assert _freeze(MONDAY, 11) not in starts
-    assert any(s.astimezone(TZ).hour >= 11 and s.astimezone(TZ).minute >= 30 for s in starts)
+    assert _freeze(day, 11) not in starts
+    assert _freeze(day, 12) in starts
 
 
-def test_duration_longer_than_open_window() -> None:
-    now = _freeze(MONDAY, 8)
-    short = [DayHours(day=0, open="09:00", close="09:45")]
+def test_overlapping_windows_reduce_capacity() -> None:
+    day = _next_monday()
+    now = _freeze(day, 8)
+    occ = [
+        SlotOccupancy(
+            slot_start=_freeze(day, 10),
+            slot_end=_freeze(day, 11),
+            status="confirmed",
+        )
+    ]
+    cfg = SlotBookingConfig(
+        slot_step_min=30,
+        buffer_min=0,
+        lead_time_min=0,
+        horizon_days=1,
+        capacity_per_slot=1,
+    )
     slots = available_slots(
         now=now,
         tz=TZ,
-        hours=short,
+        hours=HOURS,
+        closed_dates=set(),
+        duration_min=60,
+        config=cfg,
+        occupancies=occ,
+    )
+    assert not any(s.hour == 10 and s.minute == 30 for s, _ in slots)
+
+
+def test_expired_unswept_request_does_not_block_slots() -> None:
+    day = _next_monday()
+    now = _freeze(day, 8)
+    past = now - timedelta(hours=1)
+    occ = [
+        SlotOccupancy(
+            slot_start=_freeze(day, 10),
+            slot_end=_freeze(day, 11),
+            status="requested",
+            expires_at=past,
+        )
+    ]
+    slots = available_slots(
+        now=now,
+        tz=TZ,
+        hours=HOURS,
         closed_dates=set(),
         duration_min=60,
         config=BASE_CFG,
-        occupancies=[],
+        occupancies=occ,
     )
-    assert slots == []
+    assert any(s == _freeze(day, 10) for s, _ in slots)
 
 
 def test_declined_occupancy_does_not_block_slot() -> None:
-    now = _freeze(MONDAY, 8)
+    day = _next_monday()
+    now = _freeze(day, 8)
     occ = [
         SlotOccupancy(
-            slot_start=_freeze(MONDAY, 10),
-            slot_end=_freeze(MONDAY, 11),
+            slot_start=_freeze(day, 10),
+            slot_end=_freeze(day, 11),
             status="declined",
         )
     ]
@@ -149,7 +201,7 @@ def test_declined_occupancy_does_not_block_slot() -> None:
         config=BASE_CFG,
         occupancies=occ,
     )
-    assert any(s == _freeze(MONDAY, 10) for s, _ in slots)
+    assert any(s == _freeze(day, 10) for s, _ in slots)
 
 
 def test_booking_slots_live_flag_fails_closed() -> None:
@@ -174,8 +226,10 @@ def _slot_service(
     capacity: int = 1,
     buffer_min: int = 0,
     lead_time_min: int = 0,
-) -> str:
+    slot_step_min: int = 60,
+) -> tuple[str, date]:
     sid = str(uuid.uuid4())
+    day = _next_monday()
     attrs = json.dumps({"hours": [{"day": 0, "open": "09:00", "close": "17:00"}]})
     db.run(
         "INSERT INTO public.services (id, vendor_id, category, title, status, attributes) "
@@ -185,26 +239,26 @@ def _slot_service(
         "INSERT INTO public.service_booking_configs "
         "(service_id, vendor_id, enabled, slot_step_min, buffer_min, lead_time_min, "
         "horizon_days, capacity_per_slot, request_ttl_min) "
-        f"VALUES ('{sid}', '{SHOP_B}', true, 60, {buffer_min}, {lead_time_min}, 7, {capacity}, 60)"
+        f"VALUES ('{sid}', '{SHOP_B}', true, {slot_step_min}, {buffer_min}, {lead_time_min}, 7, {capacity}, 240)"
     )
-    return sid
+    return sid, day
 
 
-def _slot_window(sid: str) -> tuple[datetime, datetime]:
+def _slot_window(sid: str, day: date) -> tuple[datetime, datetime]:
     slots = list_available_slots(
         service_id=sid,
         package_id=None,
-        from_date=MONDAY,
-        to_date=MONDAY,
-        now=_freeze(MONDAY, 8),
+        from_date=day,
+        to_date=day,
+        now=_freeze(day, 8),
     )
     assert slots, "expected at least one slot"
     return slots[0]
 
 
 def test_capacity_one_second_confirm_rejected(db: PgConn) -> None:
-    sid = _slot_service(db, capacity=1)
-    start, end = _slot_window(sid)
+    sid, day = _slot_service(db, capacity=1)
+    start, end = _slot_window(sid, day)
     key_a, key_b = uuid.uuid4().hex, uuid.uuid4().hex
     a = create_booking_request(
         service_id=sid,
@@ -212,7 +266,7 @@ def test_capacity_one_second_confirm_rejected(db: PgConn) -> None:
         idempotency_key=key_a,
         slot_start=start,
         slot_end=end,
-        now=_freeze(MONDAY, 8),
+        now=_freeze(day, 8),
     )
     b = create_booking_request(
         service_id=sid,
@@ -220,7 +274,7 @@ def test_capacity_one_second_confirm_rejected(db: PgConn) -> None:
         idempotency_key=key_b,
         slot_start=start,
         slot_end=end,
-        now=_freeze(MONDAY, 8),
+        now=_freeze(day, 8),
     )
     owner = _vendor_owner(db)
     transition_booking_request(booking_id=a.id, to="confirmed", actor_id=owner)
@@ -229,76 +283,233 @@ def test_capacity_one_second_confirm_rejected(db: PgConn) -> None:
     assert exc.value.details.get("message_key") == "services.slotBooking.errors.capacityExceeded"
 
 
-def test_capacity_three_allows_three_confirms(db: PgConn) -> None:
-    sid = _slot_service(db, capacity=3)
-    start, end = _slot_window(sid)
+def test_overlapping_slots_second_confirm_rejected(db: PgConn) -> None:
+    sid, day = _slot_service(db, capacity=1, slot_step_min=30)
+    start_a, end_a = _freeze(day, 10), _freeze(day, 11)
+    start_b, end_b = _freeze(day, 10).replace(minute=30), _freeze(day, 11).replace(minute=30)
     owner = _vendor_owner(db)
-    ids = []
-    for cust in (CUSTOMER_A, CUSTOMER_B, CUSTOMER_A):
-        req = create_booking_request(
-            service_id=sid,
-            customer_id=cust,
-            idempotency_key=uuid.uuid4().hex,
-            slot_start=start,
-            slot_end=end,
-            now=_freeze(MONDAY, 8),
-        )
-        ids.append(req.id)
-    for bid in ids:
-        transition_booking_request(booking_id=bid, to="confirmed", actor_id=owner)
+    a = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start_a,
+        slot_end=end_a,
+        now=_freeze(day, 8),
+    )
+    b = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_B,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start_b,
+        slot_end=end_b,
+        now=_freeze(day, 8),
+    )
+    transition_booking_request(booking_id=a.id, to="confirmed", actor_id=owner)
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(booking_id=b.id, to="confirmed", actor_id=owner)
+    assert exc.value.details.get("message_key") == "services.slotBooking.errors.capacityExceeded"
 
 
-def test_repeat_confirm_is_idempotent(db: PgConn) -> None:
-    sid = _slot_service(db)
-    start, end = _slot_window(sid)
+def test_confirm_with_buffer_ignores_own_row(db: PgConn) -> None:
+    sid, day = _slot_service(db, capacity=1, buffer_min=30)
+    start, end = _slot_window(sid, day)
     req = create_booking_request(
         service_id=sid,
         customer_id=CUSTOMER_A,
         idempotency_key=uuid.uuid4().hex,
         slot_start=start,
         slot_end=end,
-        now=_freeze(MONDAY, 8),
+        now=_freeze(day, 8),
     )
-    owner = _vendor_owner(db)
-    first = transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
-    again = transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
-    assert first.status == "confirmed" and again.status == "confirmed"
+    transition_booking_request(booking_id=req.id, to="confirmed", actor_id=_vendor_owner(db))
 
 
-def test_declined_slot_becomes_available_again(db: PgConn) -> None:
-    sid = _slot_service(db, capacity=1)
-    start, end = _slot_window(sid)
+def test_repeat_confirm_forbidden_for_non_vendor(db: PgConn) -> None:
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
     req = create_booking_request(
         service_id=sid,
         customer_id=CUSTOMER_A,
         idempotency_key=uuid.uuid4().hex,
         slot_start=start,
         slot_end=end,
-        now=_freeze(MONDAY, 8),
+        now=_freeze(day, 8),
     )
-    transition_booking_request(
-        booking_id=req.id, to="declined", actor_id=_vendor_owner(db)
+    owner = _vendor_owner(db)
+    transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(booking_id=req.id, to="confirmed", actor_id=CUSTOMER_A)
+    assert exc.value.http_status == 403
+
+
+def test_open_request_cap_per_customer_service(db: PgConn) -> None:
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
     )
     slots = list_available_slots(
         service_id=sid,
         package_id=None,
-        from_date=start.date(),
-        to_date=start.date(),
-        now=_freeze(MONDAY, 8),
+        from_date=day,
+        to_date=day,
+        now=_freeze(day, 8),
     )
-    assert any(s == start and e == end for s, e in slots)
+    assert len(slots) >= 2
+    other_start, other_end = slots[1]
+    with pytest.raises(AppError) as exc:
+        create_booking_request(
+            service_id=sid,
+            customer_id=CUSTOMER_A,
+            idempotency_key=uuid.uuid4().hex,
+            slot_start=other_start,
+            slot_end=other_end,
+            now=_freeze(day, 8),
+        )
+    assert exc.value.details.get("message_key") == "services.slotBooking.errors.alreadyRequested"
 
 
-def test_expired_request(db: PgConn) -> None:
-    sid = _slot_service(db)
-    start, end = _slot_window(sid)
+def test_expiry_capped_by_slot_start(db: PgConn) -> None:
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    now = _freeze(day, 8)
     req = create_booking_request(
         service_id=sid,
         customer_id=CUSTOMER_A,
         idempotency_key=uuid.uuid4().hex,
         slot_start=start,
         slot_end=end,
-        now=_freeze(MONDAY, 8),
+        now=now,
+    )
+    assert req.expires_at <= start
+
+
+def test_expired_unswept_does_not_block_confirm_peer(db: PgConn) -> None:
+    sid, day = _slot_service(db, capacity=1)
+    start, end = _slot_window(sid, day)
+    stale = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    db.run(
+        f"UPDATE public.service_booking_requests SET expires_at = timezone('utc', now()) - interval '1 minute' "
+        f"WHERE id = '{stale.id}'"
+    )
+    fresh = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_B,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    transition_booking_request(booking_id=fresh.id, to="confirmed", actor_id=_vendor_owner(db))
+
+
+def test_concurrent_confirm_only_one_succeeds(db: PgConn) -> None:
+    sid, day = _slot_service(db, capacity=1)
+    start, end = _slot_window(sid, day)
+    owner = _vendor_owner(db)
+    a = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    b = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_B,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    outcomes: list[object] = []
+
+    def confirm(bid: str) -> None:
+        try:
+            outcomes.append(
+                transition_booking_request(booking_id=bid, to="confirmed", actor_id=owner)
+            )
+        except AppError as exc:
+            outcomes.append(exc)
+
+    with psycopg.connect(db.dsn, autocommit=False) as holder:
+        holder.execute(
+            "SELECT 1 FROM public.service_booking_configs WHERE service_id = %s FOR UPDATE",
+            (sid,),
+        )
+        threads = [threading.Thread(target=confirm, args=(bid,)) for bid in (a.id, b.id)]
+        for thread in threads:
+            thread.start()
+        time.sleep(0.2)
+        holder.rollback()
+    for thread in threads:
+        thread.join(timeout=30)
+    errors = [o for o in outcomes if isinstance(o, AppError)]
+    successes = [o for o in outcomes if not isinstance(o, AppError)]
+    assert len(successes) == 1 and len(errors) == 1
+
+
+def test_expire_stale_sweep_continues_on_row_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.services.booking.store as booking_store
+
+    class _Result:
+        ok = True
+        rows = ["id-a", "id-b"]
+
+    monkeypatch.setattr(booking_store, "run_sql_script", lambda _script: _Result())
+    calls: list[str] = []
+
+    def _expire(*, booking_id: str) -> object:
+        calls.append(booking_id)
+        if booking_id == "id-a":
+            raise RuntimeError("boom")
+        return object()
+
+    monkeypatch.setattr(booking_store, "expire_booking_request", _expire)
+    assert booking_store.expire_stale_booking_requests() == 1
+    assert calls == ["id-a", "id-b"]
+
+
+def test_repeat_confirm_is_idempotent_for_vendor(db: PgConn) -> None:
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    owner = _vendor_owner(db)
+    first = transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
+    again = transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
+    assert first.status == again.status == "confirmed"
+
+
+def test_expired_request(db: PgConn) -> None:
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
     )
     db.run(
         f"UPDATE public.service_booking_requests SET expires_at = timezone('utc', now()) - interval '1 minute' "
@@ -309,8 +520,8 @@ def test_expired_request(db: PgConn) -> None:
 
 
 def test_past_slot_rejected_on_create(db: PgConn) -> None:
-    sid = _slot_service(db)
-    start, end = _slot_window(sid)
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
     with pytest.raises(AppError) as exc:
         create_booking_request(
             service_id=sid,
@@ -318,7 +529,7 @@ def test_past_slot_rejected_on_create(db: PgConn) -> None:
             idempotency_key=uuid.uuid4().hex,
             slot_start=start,
             slot_end=end,
-            now=_freeze(MONDAY, 15),
+            now=_freeze(day, 15),
         )
     assert exc.value.details.get("message_key") == "services.slotBooking.errors.pastSlot"
 

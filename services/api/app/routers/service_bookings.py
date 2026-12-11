@@ -18,7 +18,7 @@ from app.services.booking.store import (
     transition_booking_request,
 )
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 router = APIRouter(tags=["service-slot-booking"])
 
@@ -41,8 +41,8 @@ class SlotsResponse(StrictModel):
 
 class CreateBookingRequestBody(StrictModel):
     idempotency_key: str = Field(min_length=8, max_length=128)
-    slot_start: datetime
-    slot_end: datetime
+    slot_start: AwareDatetime
+    slot_end: AwareDatetime
     package_id: str | None = Field(default=None, pattern=_UUID_PATTERN)
     staff_preference: str | None = Field(default=None, max_length=60)
     note: str | None = Field(default=None, max_length=2000)

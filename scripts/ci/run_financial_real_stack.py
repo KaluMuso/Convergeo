@@ -193,7 +193,15 @@ FORWARD = [
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
-    "20261211130000_service_bookings.sql",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000_vendor_commission_overrides.sql",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000_whatsapp_opt_in_timestamp.sql",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000_shop_sticker_flag.sql",
+    "20261212100000_vertical_flags.sql",
+    "20261212110000_classifieds.sql",
+    "20261212120000_service_bookings.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -575,7 +583,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 226 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 231 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

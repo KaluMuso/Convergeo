@@ -255,13 +255,22 @@ begin
     raise exception 'booking request not found' using errcode = 'P0002';
   end if;
 
-  if r.status = p_to then
-    return p_to;
-  end if;
-
   select exists (
     select 1 from public.vendors v where v.id = r.vendor_id and v.owner_user_id = p_actor
   ) into is_vendor;
+
+  if r.status = p_to then
+    if p_to = 'confirmed' and not is_vendor then
+      raise exception 'only the vendor may confirm' using errcode = '42501';
+    end if;
+    if p_to = 'declined' and not is_vendor then
+      raise exception 'only the vendor may decline' using errcode = '42501';
+    end if;
+    if p_to = 'cancelled' and r.customer_id is distinct from p_actor then
+      raise exception 'only the customer may cancel' using errcode = '42501';
+    end if;
+    return p_to;
+  end if;
 
   if p_to = 'confirmed' then
     if not is_vendor then
@@ -280,17 +289,32 @@ begin
     perform 1
     from public.service_booking_requests o
     where o.service_id = r.service_id
-      and o.slot_start = r.slot_start
-      and o.slot_end = r.slot_end
+      and o.id <> r.id
       and o.status in ('requested', 'confirmed')
+      and (
+        o.status <> 'requested'
+        or o.expires_at > timezone('utc', now())
+      )
+      and tstzrange(
+        o.slot_start - make_interval(mins => cfg.buffer_min),
+        o.slot_end + make_interval(mins => cfg.buffer_min),
+        '[)'
+      ) && tstzrange(r.slot_start, r.slot_end, '[)')
     for update;
     select count(*)::int into occupying
     from public.service_booking_requests o
     where o.service_id = r.service_id
-      and o.slot_start = r.slot_start
-      and o.slot_end = r.slot_end
-      and o.status = 'confirmed'
-      and o.id <> r.id;
+      and o.id <> r.id
+      and o.status in ('requested', 'confirmed')
+      and (
+        o.status <> 'requested'
+        or o.expires_at > timezone('utc', now())
+      )
+      and tstzrange(
+        o.slot_start - make_interval(mins => cfg.buffer_min),
+        o.slot_end + make_interval(mins => cfg.buffer_min),
+        '[)'
+      ) && tstzrange(r.slot_start, r.slot_end, '[)');
     if occupying >= cfg.capacity_per_slot then
       raise exception 'slot capacity exceeded' using errcode = '55000';
     end if;

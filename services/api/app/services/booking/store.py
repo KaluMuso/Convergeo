@@ -166,27 +166,37 @@ def _closed_dates(service_id: str) -> set[date]:
     return result
 
 
-def _occupancies(service_id: str) -> list[SlotOccupancy]:
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _occupancies(service_id: str, *, now: datetime | None = None) -> list[SlotOccupancy]:
     sid = sql_uuid(service_id, "service_id")
     statuses = ", ".join(sql_literal(s) for s in sorted(ACTIVE_STATUSES))
+    moment = now or datetime.now(UTC)
+    moment_sql = sql_literal(moment.isoformat())
     rows = run_sql_script(
         f"""
-select concat_ws('|', slot_start::text, slot_end::text, status)
+select concat_ws('|', slot_start::text, slot_end::text, status, expires_at::text)
 from public.service_booking_requests
 where service_id = {sid}
-  and status in ({statuses});
+  and status in ({statuses})
+  and (status <> 'requested' or expires_at > {moment_sql}::timestamptz);
 """
     )
     if not rows.ok:
         return []
     out: list[SlotOccupancy] = []
     for line in rows.rows:
-        start_s, end_s, status = line.split("|", 2)
+        start_s, end_s, status, exp_s = line.split("|", 3)
         out.append(
             SlotOccupancy(
                 slot_start=datetime.fromisoformat(start_s.replace("Z", "+00:00")),
                 slot_end=datetime.fromisoformat(end_s.replace("Z", "+00:00")),
                 status=status,
+                expires_at=datetime.fromisoformat(exp_s.replace("Z", "+00:00")),
             )
         )
     return out
@@ -255,9 +265,9 @@ def list_available_slots(
     tz = ZoneInfo(str(cfg_row.get("timezone") or "Africa/Lusaka"))
     hours = _slot_hours(ctx)
     duration = _duration_for_package(service_id, package_id)
-    occupancies = _occupancies(service_id)
-    closed = _closed_dates(service_id)
     moment = now or datetime.now(UTC)
+    occupancies = _occupancies(service_id, now=moment)
+    closed = _closed_dates(service_id)
     return available_slots(
         now=moment,
         tz=tz,
@@ -322,8 +332,31 @@ def create_booking_request(
             http_status=422,
             details={"message_key": "services.slotBooking.errors.slotDurationMismatch"},
         )
-    occupancies = _occupancies(service_id)
+    slot_start = _as_utc(slot_start)
+    slot_end = _as_utc(slot_end)
     moment = now or datetime.now(UTC)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    else:
+        moment = moment.astimezone(UTC)
+    open_req = run_sql_script(
+        f"""
+select count(*)::text
+from public.service_booking_requests
+where service_id = {sid}
+  and customer_id = {cust}
+  and status in ('requested', 'confirmed')
+  and (status <> 'requested' or expires_at > {sql_literal(moment.isoformat())}::timestamptz);
+"""
+    )
+    if open_req.ok and open_req.rows and int(open_req.rows[0]) > 0:
+        raise AppError(
+            code="conflict",
+            message="You already have an open booking request for this service",
+            http_status=409,
+            details={"message_key": "services.slotBooking.errors.alreadyRequested"},
+        )
+    occupancies = _occupancies(service_id, now=moment)
     if slot_start < moment:
         raise AppError(
             code="invalid_slot",
@@ -350,7 +383,7 @@ def create_booking_request(
         )
 
     ttl_min = int(cfg_row.get("request_ttl_min") or 240)
-    expires_at = moment + timedelta(minutes=ttl_min)
+    expires_at = min(moment + timedelta(minutes=ttl_min), slot_start)
     pkg_sql = sql_uuid(package_id, "package_id") if package_id else "null"
     staff_sql = sql_literal(staff_preference) if staff_preference else "null"
     note_sql = sql_literal(note) if note else "null"
@@ -447,8 +480,11 @@ limit {lim};
         raise RuntimeError(rows.error or "expire list failed")
     expired = 0
     for rid in rows.rows:
-        expire_booking_request(booking_id=rid)
-        expired += 1
+        try:
+            expire_booking_request(booking_id=rid)
+            expired += 1
+        except Exception:
+            continue
     return expired
 
 

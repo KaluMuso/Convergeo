@@ -1,0 +1,263 @@
+{
+  "name": "Ops money checks (Lenco webhooks, stuck payments, balance)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Every 5 minutes reads GET /internal/n8n/reports/ops-money (read-only counts and totals). P0: Lenco webhook failures, payment stuck over 30 minutes, Lenco balance below payouts due. Moves no money.",
+        "height": 160,
+        "width": 520
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -200]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "every-5",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.API_URL}}/internal/n8n/reports/ops-money",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_N8N_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "fetch-ops-money",
+      "name": "Fetch Ops Money",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal N8N"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.rules = sd.rules || {};\nconst REMIND_MS = 60 * MIN;\nconst first = $input.first().json || {};\nif (first.error || typeof first.lenco_webhook_bad_signature_15m !== 'number') {\n  // API unreachable or unexpected body: the uptime workflow owns API-down alerts. Do nothing here.\n  return [];\n}\nconst k = function (n) { return 'K' + (n / 100).toFixed(2); };\nconst badSig = first.lenco_webhook_bad_signature_15m, unproc = first.lenco_webhook_unprocessed_10m;\nconst stuck = first.payments_stuck_30m;\nconst bal = first.lenco_available_balance_ngwee, due = first.payouts_due_ngwee;\nconst rules = [\n  { key: 'lenco_webhooks', cat: 'lenco_webhook_failures', sev: 'P0', need: 1, over: unproc >= 1 || badSig >= 3,\n    text: 'Lenco webhooks: ' + unproc + ' unprocessed for over 10 minutes, ' + badSig + ' with a bad signature in 15 minutes.' },\n  { key: 'payment_stuck', cat: 'payment_stuck', sev: 'P0', need: 1, over: stuck >= 1,\n    text: stuck + ' payment(s) still initiated or pending after 30 minutes (expiry should have closed them).' },\n  { key: 'lenco_balance', cat: 'lenco_balance_low', sev: 'P0', need: 2, over: typeof bal === 'number' && typeof due === 'number' && bal < due,\n    text: 'Lenco available balance ' + (typeof bal === 'number' ? k(bal) : '?') + ' is below payouts due ' + (typeof due === 'number' ? k(due) : '?') + '. Top up before paying out.' },\n  { key: 'lenco_balance_unreadable', cat: 'lenco_balance_unreadable', sev: 'P1', need: 6, over: bal === null,\n    text: 'The Lenco balance could not be read for 30 minutes (key, account id or Lenco API). The low-balance alert is blind.' },\n];\nfor (const r of rules) {\n  const st = sd.rules[r.key] || { n: 0, open: false, notified: 0 };\n  if (r.over) {\n    st.n += 1;\n    if (st.n >= r.need && !st.open) { st.open = true; st.notified = now; emit(r.sev, r.cat, r.key, r.text, 'open'); }\n    else if (st.open && now - st.notified >= REMIND_MS) { st.notified = now; emit(r.sev, r.cat, r.key, r.text + ' Still open.', 'open'); }\n  } else {\n    if (st.open) emit(r.sev, r.cat, r.key, r.key + ' has cleared.', 'recover');\n    st.n = 0; st.open = false; st.notified = 0;\n  }\n  sd.rules[r.key] = st;\n}\nreturn alerts;\n"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-operators",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [720, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "p0",
+              "leftValue": "={{ $json.severity }}",
+              "rightValue": "P0",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "open",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "recover",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "p0-open",
+      "name": "P0 and not recovery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.africastalking.com/version1/messaging",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": "={{$env.AT_API_KEY}}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "username",
+              "value": "={{$env.AT_USERNAME}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$env.OPS_ALERT_SMS_TO}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$env.AT_SENDER_ID}}"
+            },
+            {
+              "name": "message",
+              "value": "={{ ('[Convergeo ' + $json.severity + '] ' + $json.category + ': ' + $json.summary).slice(0, 150) }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "sms-p0",
+      "name": "SMS P0 (disabled until provider live)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [940, 460],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ops Money",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ops Money": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "P0 and not recovery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P0 and not recovery?": {
+      "main": [
+        [
+          {
+            "node": "SMS P0 (disabled until provider live)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "ops-money-checks-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}
