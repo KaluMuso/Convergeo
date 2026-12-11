@@ -129,8 +129,8 @@
     "cta": {
       "heading": "Didn't find your answer?",
       "body": "Our team is a message away.",
-      "whatsapp": "Chat on WhatsApp",
-      "contact": "Send us a message"
+      "contact": "Send us a message",
+      "phone": "Call +260761359005"
     }
   },
   "notFound": {
