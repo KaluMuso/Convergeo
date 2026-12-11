@@ -30,6 +30,8 @@
     "noticeOutOfStock": "Ici cintu tacili mu stock",
     "noticePriceChanged": "Price yaluka ukufuma {oldPrice} ku {newPrice}",
     "noticeQtyReduced": "Hashala {available} fye — ubunji bwaluka ukufuma {requested}",
+    "recheckAwayTitle": "⚠ Some items changed while you were away",
+    "recheckDismiss": "⚠ Dismiss",
     "noticesTitle": "Fimbi fyalyaluka",
     "openCart": "Isuleni cart",
     "outOfStockLine": "Takwaba mu stock",

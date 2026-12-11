@@ -118,5 +118,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       outOfStock: t("cart.noticeOutOfStock"),
       qtyReduced: raw("cart.noticeQtyReduced"),
     },
+    recheckAwayTitle: t("cart.recheckAwayTitle"),
+    recheckDismiss: t("cart.recheckDismiss"),
   };
 }

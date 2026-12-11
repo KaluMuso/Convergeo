@@ -15,7 +15,9 @@ import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
+import { CartReturnRecheckBanner } from "./cart-return-recheck-banner";
 import { ChangeNotices, type ChangeNoticeLabels } from "./change-notices";
+import { useCartRecheckOnReturn } from "./use-cart-recheck-on-return";
 import { CartLineItem, type CartLineItemLabels } from "./line-items";
 import {
   type ChangeNotice,
@@ -367,6 +369,8 @@ export type CartPageLabels = {
   tickets?: TicketGroupLabels;
   vendor: VendorGroupLabels;
   line: CartLineItemLabels;
+  recheckAwayTitle: string;
+  recheckDismiss: string;
   notices: ChangeNoticeLabels;
   /** Mini-cart drawer only; omit on the full cart page to shrink the RSC payload. */
   miniCart?: MiniCartLabels;
@@ -452,6 +456,7 @@ function CartLoadError({
 
 function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
+  useCartRecheckOnReturn(true);
   const { refresh, updateQty, removeItem, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const searchParams = useSearchParams();
@@ -635,6 +640,13 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
             {labels.multiSellerNote}
           </p>
         ) : null}
+
+        <CartReturnRecheckBanner
+          title={labels.recheckAwayTitle}
+          dismissLabel={labels.recheckDismiss}
+          labels={labels.notices}
+          titleByListingId={titleByListingId}
+        />
 
         <ChangeNotices
           notices={notices}

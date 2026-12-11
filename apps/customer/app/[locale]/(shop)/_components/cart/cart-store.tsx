@@ -7,6 +7,8 @@ import type { CartResponse, ChangeNotice, MiniCartLabels } from "./mini-cart-dra
 type CartStoreState = {
   cart: CartResponse | null;
   notices: ChangeNotice[];
+  returnRecheckNotices: ChangeNotice[];
+  returnRecheckDismissed: boolean;
   loading: boolean;
   /** True when the last cart refresh failed (distinct from an empty cart). */
   loadError: boolean;
@@ -19,6 +21,8 @@ type CartStoreListener = () => void;
 let storeState: CartStoreState = {
   cart: null,
   notices: [],
+  returnRecheckNotices: [],
+  returnRecheckDismissed: false,
   // Start loading so the cart page does not flash an empty state before the
   // first refresh completes (empty vs load-error must stay distinct).
   loading: true,

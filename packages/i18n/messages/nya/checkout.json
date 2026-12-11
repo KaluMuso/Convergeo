@@ -30,6 +30,8 @@
     "noticeOutOfStock": "Chinthu ichi sichilipo mu stock",
     "noticePriceChanged": "Mtengo wasintha kuchokera {oldPrice} ku {newPrice}",
     "noticeQtyReduced": "Zatsala {available} zokha — chiwerengero chasintha kuchokera {requested}",
+    "recheckAwayTitle": "⚠ Some items changed while you were away",
+    "recheckDismiss": "⚠ Dismiss",
     "noticesTitle": "Zina zasintha",
     "openCart": "Tsekulani cart",
     "outOfStockLine": "Palibe mu stock",

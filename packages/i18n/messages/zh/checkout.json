@@ -55,6 +55,8 @@
     "deliveryScopeNote": "免运费只限卢萨卡市内。卢萨卡以外请到卖家处自取。未达到免运费金额时，仍收取您所在区域的运费。",
     "freeDeliveryProgress": "已满 {amount}／{threshold}，朝卢萨卡免费配送靠近",
     "freeDeliveryUnlocked": "您在此卖家的订单可享卢萨卡免运费",
+    "recheckAwayTitle": "Some items changed while you were away",
+    "recheckDismiss": "Dismiss",
     "noticesTitle": "部分商品已变更",
     "noticePriceChanged": "价格已从 {oldPrice} 更新为 {newPrice}",
     "noticeOutOfStock": "此商品现已缺货",
