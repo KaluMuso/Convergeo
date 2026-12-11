@@ -34,7 +34,8 @@ export const buttonBaseClasses =
   "transition-[background-color,box-shadow,opacity,transform] duration-fast ease-std " +
   "active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 " +
   "focus-visible:outline-none focus-visible:shadow-focusRing " +
-  "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100";
+  "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 " +
+  "aria-disabled:cursor-progress aria-disabled:active:scale-100";
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -57,21 +58,24 @@ export function Button({
   "aria-label": ariaLabel,
   ...rest
 }: ButtonProps) {
-  const isDisabled = disabled || loading;
+  // While loading we keep the button focusable (aria-disabled, not `disabled`) so keyboard
+  // and screen-reader users do not lose focus; clicks are swallowed below.
+  const isDisabled = disabled;
 
   return (
     <button
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      aria-label={loading ? loadingLabel : ariaLabel}
+      aria-disabled={loading || undefined}
+      aria-label={ariaLabel}
       className={cx(
         buttonBaseClasses,
         buttonVariantClasses[variant],
         buttonSizeClasses[size],
         className,
       )}
-      onClick={loading ? undefined : onClick}
+      onClick={loading ? (e) => e.preventDefault() : onClick}
       {...rest}
     >
       {loading ? (
@@ -81,6 +85,11 @@ export function Button({
         />
       ) : null}
       <span className={loading ? "opacity-70" : undefined}>{children}</span>
+      {loading ? (
+        <span role="status" className="sr-only">
+          {loadingLabel}
+        </span>
+      ) : null}
     </button>
   );
 }

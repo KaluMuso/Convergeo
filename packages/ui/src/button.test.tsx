@@ -50,12 +50,26 @@ describe("Button", () => {
       </Button>,
     );
 
-    const button = screen.getByRole("button", { name: "loading.action" });
+    const button = screen.getByRole("button");
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("loading.action");
 
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("keeps keyboard focus when it becomes loading", () => {
+    const { rerender } = render(<Button loadingLabel="loading.action">action.submit</Button>);
+    const button = screen.getByRole("button");
+    button.focus();
+    rerender(
+      <Button loading loadingLabel="loading.action">
+        action.submit
+      </Button>,
+    );
+    expect(button).toHaveFocus();
   });
 
   it("is keyboard operable with Enter and Space", async () => {
