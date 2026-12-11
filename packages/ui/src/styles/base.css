@@ -1551,3 +1551,22 @@ img[data-broken="true"] {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Button variant for dark panels: inverted fill, panel-coloured text, panel-aware focus ring. */
+.v-btn-on-panel {
+  background: var(--panel-text);
+  color: var(--panel);
+}
+.v-btn-on-panel:hover:not([aria-disabled="true"]):not(:disabled) {
+  background: var(--panel-muted);
+}
+.v-btn-on-panel:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--panel-text);
+}
+.v-btn-on-panel:disabled,
+.v-btn-on-panel[aria-disabled="true"] {
+  background: var(--panel-muted);
+  color: var(--panel);
+}

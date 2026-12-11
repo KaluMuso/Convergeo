@@ -60,6 +60,15 @@ describe("Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it("renders the onPanel variant with the panel class", () => {
+    render(
+      <Button variant="onPanel" loadingLabel="loading.action">
+        action.sell
+      </Button>,
+    );
+    expect(screen.getByRole("button")).toHaveClass("v-btn-on-panel");
+  });
+
   it("keeps keyboard focus when it becomes loading", () => {
     const { rerender } = render(<Button loadingLabel="loading.action">action.submit</Button>);
     const button = screen.getByRole("button");

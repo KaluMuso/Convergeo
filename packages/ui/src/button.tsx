@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "onPanel";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -20,6 +20,9 @@ export const buttonVariantClasses: Record<ButtonVariant, string> = {
   ghost: "bg-transparent text-primary hover:bg-primary-tint disabled:text-text-3",
   destructive:
     "bg-danger text-on-danger hover:opacity-90 disabled:bg-text-3 disabled:text-surface disabled:opacity-60",
+  /** Inverted button for dark panels (bg-panel). Styles live in base.css (`.v-btn-on-panel`)
+   *  because packages/ui utilities are not scanned by the apps' Tailwind builds. */
+  onPanel: "v-btn-on-panel",
 };
 
 export const buttonSizeClasses: Record<ButtonSize, string> = {
