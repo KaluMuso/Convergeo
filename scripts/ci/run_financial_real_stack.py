@@ -196,7 +196,7 @@ FORWARD = [
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000_vendor_commission_overrides.sql",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261211160000_claim_payment_after_cancelled_attempt.sql",
+    "20261211170000_claim_payment_after_cancelled_attempt.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

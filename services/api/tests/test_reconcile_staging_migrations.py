@@ -212,7 +212,7 @@ PENDING_REPAIR_VERSIONS = {
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261211160000",
+    "20261211170000",
 }
 
 

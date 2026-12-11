@@ -224,7 +224,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261211160000",
+    "20261211170000",
 ]
 
 
@@ -348,7 +348,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     reviews_service_role_insert = ["20261206140000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
     vendor_commission_overrides = ["20261211150000"]
-    claim_after_cancelled_attempt = ["20261211160000"]
+    claim_after_cancelled_attempt = ["20261211170000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

@@ -278,7 +278,7 @@ class TestClaimMigration:
 
     SQL = (
         __import__("pathlib").Path(__file__).resolve().parents[3]
-        / "supabase/migrations/20261211160000_claim_payment_after_cancelled_attempt.sql"
+        / "supabase/migrations/20261211170000_claim_payment_after_cancelled_attempt.sql"
     ).read_text()
 
     def test_cancelled_attempt_no_longer_blocks_a_new_claim(self) -> None:
