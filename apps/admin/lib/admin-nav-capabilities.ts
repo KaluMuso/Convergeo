@@ -53,6 +53,7 @@ export function resolveAdminNavCapabilities(
     extras: has("vendors.manage"),
     importRequests: has("vendors.manage"),
     madeInZambia: has("vendors.manage"),
+    vendorCoach: has("vendors.manage"),
     trials: unrestricted,
     // Ask Vergeo answer log + auditor: admin / superadmin only (API: unrestricted route).
     askAudit: unrestricted,

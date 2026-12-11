@@ -241,4 +241,9 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Check the price and stock in the Convergeo vendor app, or pause listings "
         "you no longer sell, so customers see accurate information.</p>",
     ),
+    "vendor_coach_weekly": (
+        VENDORS,
+        "Your weekly Convergeo shop tips",
+        "<p>{coach_body_html}</p>",
+    ),
 }

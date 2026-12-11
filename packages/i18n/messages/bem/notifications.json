@@ -265,6 +265,7 @@
       "job_matched": "Incito iipya ilinganya na ma-service yenu.",
       "dispute_opened": "Kasita aleta ubwafya pa order {ref}. Mwaiseni mwasuke.",
       "vendor_weekly_digest": "⚠ Your week: {orders} orders, {sales} in sales, {followers} new followers.",
+      "vendor_coach_weekly": "⚠ Weekly shop tips for {shop_name} are ready in your inbox.",
       "payout_sent": "⚠ Your payout is on its way to your mobile money number.",
       "payout_failed": "⚠ Your payout could not be sent. Check your payout number.",
       "quote_accepted": "⚠ A customer accepted your quote. Open it to start the job.",

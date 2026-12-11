@@ -251,6 +251,7 @@
       "job_matched": "有新的工作与您的服务匹配。",
       "dispute_opened": "顾客对订单 {ref} 发起了争议，请及时回复。",
       "vendor_weekly_digest": "本周：{orders} 笔订单，销售额 {sales}，新增 {followers} 位关注者。",
+      "vendor_coach_weekly": "Weekly shop tips for {shop_name} are ready in your inbox.",
       "payout_sent": "您的提现款项正在汇往您的移动支付号码。",
       "payout_failed": "您的提现款项发送失败。请检查收款号码。",
       "quote_accepted": "有顾客接受了您的报价。打开即可开始工作。",
