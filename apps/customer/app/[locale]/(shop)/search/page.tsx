@@ -346,6 +346,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     price: t("filters.price"),
     minPrice: t("filters.minPrice"),
     maxPrice: t("filters.maxPrice"),
+    priceRangeInvalid: t("filters.priceRangeInvalid"),
     category: t("filters.category"),
     categoryAll: t("filters.categoryAll"),
     apply: t("filters.apply"),

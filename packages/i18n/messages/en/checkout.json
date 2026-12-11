@@ -236,7 +236,7 @@
     "payment": {
       "title": "How you will pay",
       "subtitle": "Choose how to pay. You check everything on the next screen before you order.",
-      "momo": "Mobile money",
+      "momo": "Mobile Money",
       "card": "Debit or credit card",
       "cod": "Pay when it arrives (cash on delivery)",
       "railMtn": "MTN Mobile Money",
@@ -291,7 +291,7 @@
       "deliveryFees": "Delivery fees",
       "total": "Total",
       "paymentMethod": "How you will pay",
-      "methodMomo": "Mobile money ({rail})",
+      "methodMomo": "Mobile Money ({rail})",
       "methodCard": "Card (safe Lenco page)",
       "methodCod": "Pay when it arrives (cash on delivery)",
       "railMtn": "MTN Mobile Money",

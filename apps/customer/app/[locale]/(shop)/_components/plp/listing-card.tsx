@@ -373,13 +373,15 @@ export function ListingCard({
 
   return (
     <div ref={cardRef} className="relative min-w-0" data-testid="listing-card">
-      {card}
       <Link
         href={href}
-        className="absolute inset-0 z-[1] rounded-lg focus-visible:outline-none focus-visible:shadow-focusRing"
+        className="absolute inset-0 z-0 rounded-lg focus-visible:outline-none focus-visible:shadow-focusRing"
         aria-label={listing.title}
         data-testid="listing-card-link"
       />
+      <div className="relative z-[1] pointer-events-none [&_.v-card__action]:pointer-events-auto [&_a]:pointer-events-auto">
+        {card}
+      </div>
     </div>
   );
 }

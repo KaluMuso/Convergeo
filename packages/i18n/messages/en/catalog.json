@@ -32,6 +32,7 @@
       "price": "Price (K)",
       "minPrice": "Min",
       "maxPrice": "Max",
+      "priceRangeInvalid": "Minimum price must be less than or equal to maximum.",
       "condition": "Condition",
       "conditionNew": "New",
       "conditionRefurbished": "Refurbished",

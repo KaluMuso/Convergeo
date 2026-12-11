@@ -25,6 +25,7 @@ const labels = {
   apply: "Apply filters",
   clear: "Clear filters",
   facetCount: "{label} ({count})",
+  priceRangeInvalid: "Min must be less than or equal to max",
 };
 
 afterEach(() => {
@@ -57,6 +58,23 @@ describe("SearchFilterPanel", () => {
     );
   });
 
+  it("links price errors to both inputs when min exceeds max", async () => {
+    const user = userEvent.setup();
+    render(<SearchFilterPanel labels={labels} categories={[]} initialState={{}} />);
+
+    await user.type(screen.getByLabelText("Min"), "500");
+    await user.type(screen.getByLabelText("Max"), "100");
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(labels.priceRangeInvalid);
+    expect(screen.getByLabelText("Min")).toHaveAttribute(
+      "aria-describedby",
+      expect.stringContaining(alert.id),
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("shows facet counts beside category options", () => {
     render(
       <SearchFilterPanel
@@ -67,8 +85,6 @@ describe("SearchFilterPanel", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("option", { name: "Electronics (4)" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Electronics (4)" })).toBeInTheDocument();
   });
 });

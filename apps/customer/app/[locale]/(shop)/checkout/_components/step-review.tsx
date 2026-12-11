@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { isConsentCurrent, saveDeliveryConsent } from "../../../../../lib/delivery-consent";
 import { estimateReadyDate, formatEstimateDate } from "../../../../../lib/delivery-estimate";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
 import { VariantLineLabel } from "../../_components/cart/variant-line-label";
 import {
@@ -139,6 +140,10 @@ export function StepReview({
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const submittingRef = useRef(false);
   const nextId = useId();
+  const consentHintId = useId();
+  const consentErrorId = useId();
+  const deliveryConsentHintId = useId();
+  const deliveryConsentErrorId = useId();
   const [consent, setConsent] = useState(false);
   const [shareConsent, setShareConsent] = useState(false);
   const [shareSaving, setShareSaving] = useState(false);
@@ -261,7 +266,7 @@ export function StepReview({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </div>
 
@@ -481,6 +486,11 @@ export function StepReview({
             label={labels.deliveryConsent.label}
             checked={shareConsent}
             disabled={shareSaving}
+            aria-describedby={
+              [deliveryConsentHintId, shareError ? deliveryConsentErrorId : null]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             onChange={(event) => {
               const next = event.target.checked;
               setShareSaving(true);
@@ -493,9 +503,11 @@ export function StepReview({
                 .finally(() => setShareSaving(false));
             }}
           />
-          <p className="font-body text-xs text-muted">{labels.deliveryConsent.hint}</p>
+          <p id={deliveryConsentHintId} className="font-body text-xs text-muted">
+            {labels.deliveryConsent.hint}
+          </p>
           {shareError ? (
-            <p role="alert" className="font-body text-xs text-danger">
+            <p id={deliveryConsentErrorId} role="alert" className="font-body text-xs text-danger">
               {shareError}
             </p>
           ) : null}
@@ -506,6 +518,12 @@ export function StepReview({
         id="checkout-consent"
         label={labels.consentLabel}
         checked={consent}
+        aria-describedby={
+          [consentHintId, errorMessage && !consent ? consentErrorId : null]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        aria-invalid={errorMessage && !consent ? true : undefined}
         onChange={(event) => {
           setConsent(event.target.checked);
           if (event.target.checked) {
@@ -514,14 +532,21 @@ export function StepReview({
         }}
       />
 
-      {!consent && !errorMessage ? (
-        <p className="font-body text-xs text-text-3" data-testid="checkout-consent-hint">
-          {labels.consentRequired}
-        </p>
-      ) : null}
+      <p
+        id={consentHintId}
+        className="font-body text-xs text-text-3"
+        data-testid="checkout-consent-hint"
+      >
+        {labels.consentRequired}
+      </p>
 
       {errorMessage ? (
-        <p ref={errorRef} role="alert" className="font-body text-sm text-danger">
+        <p
+          id={consentErrorId}
+          ref={errorRef}
+          role="alert"
+          className="font-body text-sm text-danger"
+        >
           {errorMessage}
         </p>
       ) : null}

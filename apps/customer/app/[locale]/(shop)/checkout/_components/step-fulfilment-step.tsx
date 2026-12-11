@@ -31,6 +31,7 @@ import type {
   GroupChoice,
 } from "./step-fulfilment";
 
+import { checkoutStepHeadingProps } from "@/lib/focus-checkout-step";
 import { formatPickupHours } from "@/lib/pickup-hours";
 
 type ApiPromise = {
@@ -111,6 +112,7 @@ export function StepFulfilment({
     })),
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [landmarkError, setLandmarkError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [totals, setTotals] = useState<{
     subtotal_ngwee: number;
@@ -153,9 +155,12 @@ export function StepFulfilment({
     setErrorMessage(null);
     const deliveryNeeded = choices.some((choice) => choice.fulfilment === "delivery");
     if (deliveryNeeded && !landmark.trim()) {
-      setErrorMessage(labels.guide?.landmarkRequired ?? labels.landmarkLabel);
+      const message = labels.guide?.landmarkRequired ?? labels.landmarkLabel;
+      setLandmarkError(message);
+      setErrorMessage(null);
       return;
     }
+    setLandmarkError(null);
 
     setLoading(true);
     try {
@@ -277,7 +282,7 @@ export function StepFulfilment({
       />
 
       <div className="space-y-1">
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
         <p className="font-body text-xs text-text-3">{guide?.groupHint ?? labels.mixedHint}</p>
       </div>
@@ -325,6 +330,7 @@ export function StepFulfilment({
           <FormField
             label={labels.landmarkLabel}
             helpText={labels.landmarkHelp}
+            errorMessage={landmarkError ?? undefined}
             required
             requiredMarker="*"
           >
@@ -333,8 +339,10 @@ export function StepFulfilment({
               value={landmark}
               placeholder={labels.landmarkPlaceholder}
               autoComplete="street-address"
+              error={Boolean(landmarkError)}
               onChange={(event) => {
                 setLandmark(event.target.value);
+                setLandmarkError(null);
                 setTotals(null);
               }}
             />
