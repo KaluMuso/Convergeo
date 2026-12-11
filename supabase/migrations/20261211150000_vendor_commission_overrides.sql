@@ -24,7 +24,7 @@
 --     pending founding row exists, and a founding row can never be added while another window
 --     is still running or upcoming. That is what makes activation (pending -> started) safe:
 --     it cannot collide with anything, so publishing a listing can never fail on this table;
---   * at most platform_config.founding_vendor_cap (default 20) non-revoked founding rows exist,
+--   * at most platform_config.founding_vendor_cap (default 20, never read below 1) non-revoked founding rows exist,
 --     counted under a global advisory lock so concurrent creates cannot exceed it;
 --   * rows are immutable except: pending -> started (by activation) and revoke (once).
 --
@@ -95,9 +95,11 @@ begin
   if new.anchor = 'first_live_listing' and tg_op = 'INSERT' then
     -- Global lock first (fixed order: global, then vendor) so the cap cannot be raced.
     perform pg_advisory_xact_lock(hashtextextended('vendor_commission_founding_cap', 11));
-    select coalesce((select (p.value #>> '{}')::integer
-                     from public.platform_config p
-                     where p.key = 'founding_vendor_cap'), 20)
+    -- Clamped: a missing, non-numeric or <= 0 setting can never block every founding grant.
+    select greatest(1, coalesce((
+      select case when p.value #>> '{}' ~ '^-?[0-9]{1,6}$' then (p.value #>> '{}')::integer end
+      from public.platform_config p
+      where p.key = 'founding_vendor_cap'), 20))
       into v_cap;
     select count(*) into v_count
     from public.vendor_commission_overrides o

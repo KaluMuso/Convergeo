@@ -65,6 +65,10 @@ def _admin_dsn() -> str | None:
 def db() -> Generator[str, None, None]:
     admin = _admin_dsn()
     if admin is None:
+        # CI sets VENDOR_OVERRIDE_PG_REQUIRED=1 on the one job that has a database, so a missing
+        # database there fails loudly instead of skipping. Shards without Postgres just skip.
+        if os.environ.get("VENDOR_OVERRIDE_PG_REQUIRED") == "1":
+            pytest.fail("VENDOR_OVERRIDE_PG_REQUIRED=1 but no Postgres is reachable")
         pytest.skip("no reachable Postgres")
     name = f"vco_{uuid.uuid4().hex[:10]}"
     assert _psql(admin, f"create database {name}").ok
@@ -94,9 +98,21 @@ def db() -> Generator[str, None, None]:
         assert proc.returncode == 0, proc.stderr
         vals = ",".join(f"('{v}')" for v in V)
         assert _psql(dsn, f"insert into public.vendors(id) values {vals}").ok
+        role = f"vco_pub_{name[4:]}"
+        # A plain (non-superuser, non-owner) role that can publish listings but has no grant on
+        # the overrides table: proves the SECURITY DEFINER activation on a FORCE-RLS table.
+        assert _psql(
+            dsn,
+            f"create role {role} nosuperuser nobypassrls; "
+            f"grant usage on schema public to {role}; "
+            f"grant select, insert, update on public.vendor_listings to {role}; "
+            f"grant select on public.vendors to {role}",
+        ).ok
+        os.environ["_VCO_PUBLISHER"] = role
         yield dsn
     finally:
         _psql(admin, f"drop database if exists {name} with (force)")
+        _psql(admin, f"drop role if exists vco_pub_{name[4:]}")
 
 
 @pytest.fixture(autouse=True)
@@ -334,3 +350,55 @@ def test_client_roles_have_no_access(db: str) -> None:
         ).out
         == "t"
     )
+
+
+def test_functions_have_pinned_search_path_and_definer_flags(db: str) -> None:
+    rows = _psql(
+        db,
+        "select proname || '|' || prosecdef || '|' || coalesce(proconfig::text, '') "
+        "from pg_proc where pronamespace = 'public'::regnamespace "
+        "and proname like 'vendor_commission_override%' order by proname",
+    ).out.splitlines()
+    by_name = {r.split("|")[0]: r.split("|")[1:] for r in rows}
+    assert set(by_name) == {
+        "vendor_commission_override_activate_on_live",
+        "vendor_commission_overrides_guard_immutable",
+        "vendor_commission_overrides_reject_overlap",
+    }
+    for name, (secdef, config) in by_name.items():
+        assert 'search_path=""' in config.replace("\\", ""), (name, config)
+        expected = "true" if name == "vendor_commission_override_activate_on_live" else "false"
+        assert secdef == expected, (name, secdef)
+
+
+def test_security_definer_activation_works_for_a_role_without_table_access(db: str) -> None:
+    role = os.environ["_VCO_PUBLISHER"]
+    assert _psql(db, _founding(V[0])).ok
+    # The publishing role cannot read or write the overrides table directly ...
+    assert not _psql(db, f"set role {role}; select * from public.vendor_commission_overrides").ok
+    # ... yet publishing a listing as that role starts the window (definer update, FORCE RLS).
+    res = _psql(
+        db,
+        f"set role {role}; insert into public.vendor_listings(vendor_id,status) "
+        f"values ('{V[0]}','active')",
+    )
+    assert res.ok, res.err
+    assert _row(db, V[0], "ends_at - starts_at = interval '60 days'") == "t"
+
+
+@pytest.mark.parametrize(
+    ("json_value", "second_allowed"),
+    [("0", False), ("-5", False), ('"abc"', True), ("null", True)],
+    ids=["zero", "negative", "garbage", "json-null"],
+)
+def test_cap_setting_below_one_or_garbage_never_blocks_every_grant(
+    db: str, json_value: str, second_allowed: bool
+) -> None:
+    assert _psql(
+        db,
+        f"update public.platform_config set value='{json_value}'::jsonb "
+        "where key='founding_vendor_cap'",
+    ).ok
+    # <= 0 clamps to 1 (first grant works, second is refused); garbage falls back to 20.
+    assert _psql(db, _founding(V[0])).ok
+    assert _psql(db, _founding(V[1])).ok is second_allowed
