@@ -17,6 +17,7 @@ function listingFieldLabelProps() {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
 });
 
@@ -25,7 +26,7 @@ describe("ListingFields fulfilment options", () => {
     expect(DEFAULT_LISTING_FIELDS.fulfilmentOptions).toEqual(["lusaka_delivery"]);
   });
 
-  it("does not offer nationwide pickup on the form", () => {
+  function renderFields() {
     render(
       createElement(ListingFields, {
         values: DEFAULT_LISTING_FIELDS,
@@ -34,11 +35,27 @@ describe("ListingFields fulfilment options", () => {
         labels: listingFieldLabelProps(),
       }),
     );
+  }
+
+  it("pilot: shows a plain Lusaka-delivery line, no pickup choices", () => {
+    renderFields();
+    expect(screen.getByTestId("listing-fulfilment-lusaka-only").textContent).toBe(
+      "We deliver in Lusaka for you.",
+    );
+    expect(screen.queryByLabelText(vendorMessages.listings.fields.optionPickupShop)).toBeNull();
     expect(
       screen.queryByLabelText(vendorMessages.listings.fields.optionPickupNationwide),
     ).toBeNull();
+  });
+
+  it("flag on: offers shop pickup (unticked) but never nationwide pickup", () => {
+    vi.stubEnv("NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED", "true");
+    renderFields();
     const shop = screen.getByLabelText(vendorMessages.listings.fields.optionPickupShop);
     expect((shop as HTMLInputElement).checked).toBe(false);
+    expect(
+      screen.queryByLabelText(vendorMessages.listings.fields.optionPickupNationwide),
+    ).toBeNull();
     const delivery = screen.getByLabelText(vendorMessages.listings.fields.optionLusakaDelivery);
     expect((delivery as HTMLInputElement).checked).toBe(true);
   });

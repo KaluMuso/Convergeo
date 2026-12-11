@@ -595,6 +595,7 @@
       "fulfilmentOptionsHelp": "勾选您提供的所有方式。结账时只显示订单内所有商品都支持的方式。",
       "fulfilmentOptionsInvalid": "请至少选择一种买家获取方式。",
       "optionLusakaDelivery": "卢萨卡市内配送",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "到我的店铺或分店自提",
       "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"
@@ -772,7 +773,11 @@
       },
       "delete": {
         "paused_instead": "此商品存在未完成的订单，因此已暂停而非删除。",
-        "removed": "商品已删除。"
+        "removed": "商品已删除。",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "无法加载商品，请重试。",

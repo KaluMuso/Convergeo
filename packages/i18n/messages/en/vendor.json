@@ -596,6 +596,7 @@
       "fulfilmentOptionsHelp": "Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "Delivery in Lusaka",
+      "fulfilmentLusakaOnly": "We deliver in Lusaka for you.",
       "optionPickupShop": "Pickup at my shop or branch",
       "optionPickupNationwide": "Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "Made-to-order items are not stock-counted, so they are always available."

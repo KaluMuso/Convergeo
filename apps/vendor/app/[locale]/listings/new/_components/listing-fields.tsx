@@ -16,11 +16,16 @@ import type {
 } from "../_lib/types";
 import type { ChangeEvent, ReactNode } from "react";
 
-/** Fulfilment choices offered on listing create/edit forms (no nationwide pickup). */
-export const LISTING_FORM_FULFILMENT_OPTIONS: readonly FulfilmentOption[] = [
-  "lusaka_delivery",
-  "pickup_shop",
-];
+/**
+ * Fulfilment choices offered on listing create/edit forms. Nationwide pickup is never offered.
+ * Shop pickup is hidden for the pilot (Lusaka delivery only) unless
+ * NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED is exactly "true".
+ */
+export function listingFormFulfilmentOptions(): readonly FulfilmentOption[] {
+  return process.env.NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED === "true"
+    ? ["lusaka_delivery", "pickup_shop"]
+    : ["lusaka_delivery"];
+}
 
 export type ListingFieldValues = {
   priceZmw: string;
@@ -108,6 +113,7 @@ export type ListingFieldLabels = {
   fulfilmentOptionsHelp: string;
   fulfilmentOptionsInvalid: string;
   optionLusakaDelivery: string;
+  fulfilmentLusakaOnly: string;
   optionPickupShop: string;
   leadTimeLabel: string;
   leadTimeHelp: string;
@@ -340,6 +346,7 @@ export function ListingFields({
   onMoreDetailsOpenChange,
   moreDetailsFooter,
 }: ListingFieldsProps) {
+  const fulfilmentChoices = listingFormFulfilmentOptions();
   const priceError =
     values.priceZmw && !isValidZmwDecimal(values.priceZmw)
       ? labels.priceInvalid
@@ -633,34 +640,42 @@ export function ListingFields({
         </>
       ) : null}
 
-      <FormField
-        asGroup
-        label={labels.fulfilmentOptionsLabel}
-        helpText={labels.fulfilmentOptionsHelp}
-        errorMessage={errors.fulfilment_options}
-      >
-        <div className="flex flex-col">
-          {LISTING_FORM_FULFILMENT_OPTIONS.map((option) => (
-            <Checkbox
-              key={option}
-              label={
-                option === "lusaka_delivery" ? labels.optionLusakaDelivery : labels.optionPickupShop
-              }
-              checked={values.fulfilmentOptions.includes(option)}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                const next = event.target.checked
-                  ? [...values.fulfilmentOptions, option]
-                  : values.fulfilmentOptions.filter((current) => current !== option);
-                handleChange({
-                  fulfilmentOptions: LISTING_FORM_FULFILMENT_OPTIONS.filter((candidate) =>
-                    next.includes(candidate),
-                  ),
-                });
-              }}
-            />
-          ))}
-        </div>
-      </FormField>
+      {fulfilmentChoices.length === 1 ? (
+        <p className="text-sm text-text-2" data-testid="listing-fulfilment-lusaka-only">
+          {labels.fulfilmentLusakaOnly}
+        </p>
+      ) : (
+        <FormField
+          asGroup
+          label={labels.fulfilmentOptionsLabel}
+          helpText={labels.fulfilmentOptionsHelp}
+          errorMessage={errors.fulfilment_options}
+        >
+          <div className="flex flex-col">
+            {fulfilmentChoices.map((option) => (
+              <Checkbox
+                key={option}
+                label={
+                  option === "lusaka_delivery"
+                    ? labels.optionLusakaDelivery
+                    : labels.optionPickupShop
+                }
+                checked={values.fulfilmentOptions.includes(option)}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  const next = event.target.checked
+                    ? [...values.fulfilmentOptions, option]
+                    : values.fulfilmentOptions.filter((current) => current !== option);
+                  handleChange({
+                    fulfilmentOptions: fulfilmentChoices.filter((candidate) =>
+                      next.includes(candidate),
+                    ),
+                  });
+                }}
+              />
+            ))}
+          </div>
+        </FormField>
+      )}
 
       {wholesaleEnabled && values.saleUnit === "each" ? (
         <section

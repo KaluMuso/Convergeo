@@ -595,6 +595,7 @@
       "fulfilmentOptionsHelp": "Cochez toutes les options proposées. Au paiement, seules les options acceptées par tous les articles de la commande sont affichées.",
       "fulfilmentOptionsInvalid": "Choisissez au moins un mode de réception pour cet article.",
       "optionLusakaDelivery": "Livraison à Lusaka",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
       "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."
@@ -772,7 +773,11 @@
       },
       "delete": {
         "paused_instead": "Cette annonce a des commandes en cours et a été mise en pause au lieu d'être supprimée.",
-        "removed": "Annonce supprimée."
+        "removed": "Annonce supprimée.",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "Impossible de charger les annonces. Réessayez.",

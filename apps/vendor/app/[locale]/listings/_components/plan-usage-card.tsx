@@ -92,7 +92,10 @@ export function PlanUsageCard({ locale, refreshKey = 0 }: PlanUsageCardProps) {
             count: status.listing_count,
             max: status.effective_max_listings,
           })
-        : t("plans.usage", { count: status.listing_count, max: status.effective_max_listings });
+        : t("plans.usage", {
+            count: status.listing_count,
+            max: status.effective_max_listings,
+          });
   const showPrompt = status.at_limit && status.limited_by === "plan";
 
   return (

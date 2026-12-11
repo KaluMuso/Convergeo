@@ -71,7 +71,10 @@ beforeEach(() => {
     branches: [],
   });
   mocks.client.updateListing.mockResolvedValue({ listing });
-  mocks.client.deleteListing.mockResolvedValue({ status: "removed", paused_instead: false });
+  mocks.client.deleteListing.mockResolvedValue({
+    status: "removed",
+    paused_instead: false,
+  });
 });
 
 afterEach(() => {

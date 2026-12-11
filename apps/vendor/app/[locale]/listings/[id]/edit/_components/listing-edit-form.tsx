@@ -20,7 +20,7 @@ import { VariantsEditor } from "../../../_components/variants-editor";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
   ListingFields,
-  LISTING_FORM_FULFILMENT_OPTIONS,
+  listingFormFulfilmentOptions,
   listingFieldErrors,
   parseListingFieldValues,
   requiresListingEvidence,
@@ -127,12 +127,12 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             ? (row.condition_detail as (typeof USED_GRADES)[number])
             : "used_good",
           defectNotes: row.defect_notes ?? "",
-          fulfilmentOptions:
-            row.fulfilment_options && row.fulfilment_options.length > 0
-              ? LISTING_FORM_FULFILMENT_OPTIONS.filter((option) =>
-                  row.fulfilment_options?.includes(option),
-                )
-              : ["lusaka_delivery"],
+          fulfilmentOptions: (() => {
+            const kept = listingFormFulfilmentOptions().filter((option) =>
+              row.fulfilment_options?.includes(option),
+            );
+            return kept.length > 0 ? kept : ["lusaka_delivery"];
+          })(),
           fulfilmentMode: row.fulfilment_mode ?? "stocked",
           leadTimeDays: row.lead_time_days === null ? "" : String(row.lead_time_days ?? ""),
           vendorCapacityPerWeek:

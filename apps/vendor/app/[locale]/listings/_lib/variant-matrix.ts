@@ -116,7 +116,14 @@ export function generateMatrix(
     const previous = byKey.get(comboKey(options));
     return previous
       ? { ...previous, options }
-      : { options, sku: "", stock: "", price: "", imagePublicId: "", active: true };
+      : {
+          options,
+          sku: "",
+          stock: "",
+          price: "",
+          imagePublicId: "",
+          active: true,
+        };
   });
 }
 

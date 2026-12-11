@@ -101,7 +101,9 @@ describe("ListingFields product-class visibility", () => {
       }),
     );
     expect(
-      screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, { exact: false }),
+      screen.getByLabelText(vendorMessages.listings.fields.productClassLabel, {
+        exact: false,
+      }),
     ).toBeTruthy();
   });
 });
@@ -816,7 +818,9 @@ describe("QuickList parent-flow success", () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }),
+        screen.getByRole("button", {
+          name: vendorMessages.listings.tabs.attach,
+        }),
       ).toBeTruthy(),
     );
     fireEvent.click(screen.getByRole("button", { name: vendorMessages.listings.tabs.attach }));
