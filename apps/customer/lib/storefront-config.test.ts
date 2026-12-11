@@ -20,6 +20,26 @@ describe("parseStorefrontConfig", () => {
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
+      verticalShellV2: false,
+      bookingSlotsLive: false,
+      classifiedsLive: false,
+      suppliesCalculator: false,
+    });
+  });
+
+  it("reads vertical flags only when explicitly true", () => {
+    expect(
+      parseStorefrontConfig({
+        vertical_shell_v2: true,
+        booking_slots_live: "true",
+        classifieds_live: 1,
+        supplies_calculator: true,
+      }),
+    ).toMatchObject({
+      verticalShellV2: true,
+      bookingSlotsLive: false,
+      classifiedsLive: false,
+      suppliesCalculator: true,
     });
   });
 
