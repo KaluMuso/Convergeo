@@ -650,6 +650,53 @@ class TestSweeper:
         assert fake_service.client.tables["payments"].rows[0]["status"] == "success"
 
     @pytest.mark.asyncio
+    async def test_lost_race_on_one_payment_does_not_abort_batch(
+        self,
+        fake_service: FakeServiceClient,
+    ) -> None:
+        """An overlapping drain/sweep moved payment A first: A is skipped, B still reconciles."""
+        from unittest.mock import patch
+
+        from app.services.payments import state as state_module
+
+        stale_at = datetime.now(UTC) - timedelta(minutes=30)
+        loser_id = str(uuid.uuid4())
+        winner_id = str(uuid.uuid4())
+        for pid in (loser_id, winner_id):
+            _seed_payment(
+                fake_service.client,
+                payment_id=pid,
+                status="pay_offline",
+                updated_at=stale_at,
+            )
+        real_apply = state_module.apply_payment_status
+
+        def racing_apply(service: Any, **kwargs: Any) -> Any:
+            if kwargs["payment_id"] == loser_id:
+                raise state_module.PaymentTransitionError(
+                    "Illegal payment transition",
+                    from_status="success",
+                    event="success",
+                )
+            return real_apply(service, **kwargs)
+
+        async def query(request: Any) -> QueryStatusResult:
+            return QueryStatusResult(
+                reference=request.reference,
+                status="successful",
+                amount_major="100.00",
+            )
+
+        with patch.object(state_module, "apply_payment_status", racing_apply):
+            stats = await sweep_stale_payments(fake_service, query_status=query)
+
+        assert stats.scanned == 2
+        assert stats.reconciled_success == 1
+        by_id = {r["id"]: r["status"] for r in fake_service.client.tables["payments"].rows}
+        assert by_id[winner_id] == "success"
+        assert by_id[loser_id] == "pay_offline"
+
+    @pytest.mark.asyncio
     async def test_late_success_after_expired_via_sweeper_requery(
         self,
         fake_service: FakeServiceClient,

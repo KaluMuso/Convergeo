@@ -941,16 +941,21 @@ async def sweep_stale_payments(
             continue
         lenco_status = lenco_collection_status_to_payment_status(query_result.status)
         if lenco_status == PaymentStatus.SUCCESS:
-            outcome = apply_payment_status(
-                service_client,
-                payment_id=payment.id,
-                incoming_status=PaymentStatus.SUCCESS,
-                actor_id=SYSTEM_ACTOR_ID,
-                note="Late-success reconciliation after sweeper re-query",
-                observation=collection_observation_from_query(query_result, source="sweeper"),
-                provider_fee=fee_fields_from_provider_raw(query_result.raw)[0],
-                provider_bearer=fee_fields_from_provider_raw(query_result.raw)[1],
-            )
+            try:
+                outcome = apply_payment_status(
+                    service_client,
+                    payment_id=payment.id,
+                    incoming_status=PaymentStatus.SUCCESS,
+                    actor_id=SYSTEM_ACTOR_ID,
+                    note="Late-success reconciliation after sweeper re-query",
+                    observation=collection_observation_from_query(query_result, source="sweeper"),
+                    provider_fee=fee_fields_from_provider_raw(query_result.raw)[0],
+                    provider_bearer=fee_fields_from_provider_raw(query_result.raw)[1],
+                )
+            except PaymentTransitionError:
+                # Lost a race with the webhook drain/poller/an overlapping sweep:
+                # the payment already moved. Skip it, never abort the batch.
+                continue
             if outcome is not None:
                 reconciled_success += 1
             continue
@@ -960,23 +965,29 @@ async def sweep_stale_payments(
                 # No INITIATED -> PAY_OFFLINE edge; applying it would raise and
                 # abort the batch. Leave in flight for the poller/webhook.
                 continue
-            apply_payment_status(
-                service_client,
-                payment_id=payment.id,
-                incoming_status=PaymentStatus.PAY_OFFLINE,
-                actor_id=SYSTEM_ACTOR_ID,
-                note="Sweeper re-query confirmed pay-offline",
-            )
+            try:
+                apply_payment_status(
+                    service_client,
+                    payment_id=payment.id,
+                    incoming_status=PaymentStatus.PAY_OFFLINE,
+                    actor_id=SYSTEM_ACTOR_ID,
+                    note="Sweeper re-query confirmed pay-offline",
+                )
+            except PaymentTransitionError:
+                continue
             # Still unpaid past TTL — fall through to expire.
         elif lenco_status == PaymentStatus.FAILED:
-            outcome = apply_payment_status(
-                service_client,
-                payment_id=payment.id,
-                incoming_status=PaymentStatus.FAILED,
-                actor_id=SYSTEM_ACTOR_ID,
-                note="Sweeper re-query reported failed",
-                observation=collection_observation_from_query(query_result, source="sweeper"),
-            )
+            try:
+                outcome = apply_payment_status(
+                    service_client,
+                    payment_id=payment.id,
+                    incoming_status=PaymentStatus.FAILED,
+                    actor_id=SYSTEM_ACTOR_ID,
+                    note="Sweeper re-query reported failed",
+                    observation=collection_observation_from_query(query_result, source="sweeper"),
+                )
+            except PaymentTransitionError:
+                continue
             if outcome is not None:
                 release_checkout_for_retry(
                     service_client,
