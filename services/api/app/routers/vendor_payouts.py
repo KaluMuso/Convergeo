@@ -20,7 +20,12 @@ from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
-from app.services.payments.network import network_for_msisdn, rail_matches_number
+from app.services.payments.network import (
+    is_known_payout_network,
+    is_zamtel_number,
+    network_for_msisdn,
+    rail_matches_number,
+)
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from app.services.payouts.policy import load_payout_policy, sent_amount_ngwee, snapshot_fee_ngwee
@@ -576,15 +581,12 @@ async def change_payout_method(
             http_status=400,
         )
 
-    if body.payout_rail == "zamtel" and not flag_enabled(service_client.client, ZAMTEL_PAYOUT_FLAG):
+    if not is_known_payout_network(normalized_msisdn):
         raise AppError(
-            code="payout.zamtel_unavailable",
-            message="Zamtel payouts are not available yet",
+            code="payout.unknown_network",
+            message="This number is not an MTN, Airtel or Zamtel mobile money number",
             http_status=422,
-            details={
-                "field": "payout_rail",
-                "message_key": "vendor.payouts.errors.zamtelUnavailable",
-            },
+            details={"field": "payout_msisdn"},
         )
 
     if not rail_matches_number(normalized_msisdn, body.payout_rail):
@@ -596,6 +598,19 @@ async def change_payout_method(
                 "field": "payout_rail",
                 "rail": body.payout_rail,
                 "detected_rail": network_for_msisdn(normalized_msisdn),
+            },
+        )
+
+    if (body.payout_rail == "zamtel" or is_zamtel_number(normalized_msisdn)) and not flag_enabled(
+        service_client.client, ZAMTEL_PAYOUT_FLAG
+    ):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "message_key": "vendor.payouts.errors.zamtelUnavailable",
             },
         )
 

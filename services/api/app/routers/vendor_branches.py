@@ -41,6 +41,11 @@ from app.services.branches.rules import (
     slugify_branch,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.payments.network import (
+    is_known_payout_network,
+    is_zamtel_number,
+    rail_matches_number,
+)
 from app.services.vendor_plans.resolver import (
     PLAN_COLUMNS,
     TRIAL_PLAN_KEY,
@@ -557,7 +562,25 @@ def create_branch(
     client: Any = service_client.client
     _limit(client, current_user.id, SENSITIVE_WRITE)
     _require_flag(client)
-    if body.payout_rail == "zamtel" and not flag_enabled(client, "payout_zamtel_enabled"):
+    if not is_known_payout_network(body.payout_msisdn):
+        raise AppError(
+            code="payout.unknown_network",
+            message="This number is not an MTN, Airtel or Zamtel mobile money number",
+            http_status=422,
+            details={"field": "payout_msisdn"},
+        )
+    if not rail_matches_number(body.payout_msisdn, body.payout_rail) and not is_zamtel_number(
+        body.payout_msisdn
+    ):
+        raise AppError(
+            code="payout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={"field": "payout_rail", "rail": body.payout_rail},
+        )
+    if (body.payout_rail == "zamtel" or is_zamtel_number(body.payout_msisdn)) and not flag_enabled(
+        client, "payout_zamtel_enabled"
+    ):
         raise AppError(
             code="payout.zamtel_unavailable",
             message="Zamtel payouts are not available yet",

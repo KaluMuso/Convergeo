@@ -724,3 +724,24 @@ def test_method_change_refuses_zamtel_while_flag_off(
     assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
     otp_mock.assert_not_called()
     assert vendor_row == before
+
+
+def test_method_change_refuses_zamtel_number_under_another_rail(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    """A Zamtel number must not slip through labelled MTN/Airtel (it would be paid as Zamtel)."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp"):
+        for number, rail in (("+260555123456", "mtn"), ("+260755123456", "airtel")):
+            response = api_client.post(
+                "/vendor/payouts/method",
+                headers={"Authorization": f"Bearer {TOKEN_A}"},
+                json={"payout_msisdn": number, "payout_rail": rail, "otp": "000000"},
+            )
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+
+    assert vendor_row == before

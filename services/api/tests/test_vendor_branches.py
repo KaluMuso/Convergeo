@@ -419,6 +419,32 @@ def test_create_branch_refuses_zamtel_while_payout_flag_off(h: Harness) -> None:
     assert h.db.rpc_calls == []
 
 
+@pytest.mark.parametrize("prefix", ["0955123456", "0755123456"])
+@pytest.mark.parametrize("rail", ["mtn", "airtel", "zamtel"])
+def test_create_branch_refuses_zamtel_number_whatever_rail_is_declared(
+    h: Harness, prefix: str, rail: str
+) -> None:
+    response = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn=prefix, payout_rail=rail),
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+    assert h.db.rpc_calls == []
+
+
+def test_create_branch_refuses_rail_number_mismatch(h: Harness) -> None:
+    mismatch = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn="0971234567", payout_rail="mtn"),
+        headers=AUTH,
+    )
+    assert mismatch.status_code == 422
+    assert mismatch.json()["error"]["code"] == "payout.rail_number_mismatch"
+    assert h.db.rpc_calls == []
+
+
 def test_create_branch_too_close_to_sibling_precheck(h: Harness) -> None:
     near = {"lat": -15.41672, "lng": 28.28332, "landmark": "East Park, next door"}
     response = h.client.post(
