@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { bookAVisitPath } from "../../../../../lib/book-a-visit";
+
 import { getVendorJoinUrl, getVendorLoginUrl } from "./vendor-app";
 
 type PitchTranslator = {
@@ -36,6 +38,16 @@ export function Cta({ locale, t }: CtaProps) {
           >
             {t("cta.haveAccountSignIn")}
           </a>
+        </p>
+        <p className="text-sm text-text-2">
+          <Link
+            className="font-medium text-primary underline-offset-2 hover:underline"
+            data-testid="book-a-visit-cta"
+            href={bookAVisitPath(locale)}
+          >
+            {t("bookVisit.label")}
+          </Link>
+          <span className="mt-1 block text-text-3">{t("bookVisit.hint")}</span>
         </p>
       </div>
     </section>

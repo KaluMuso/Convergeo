@@ -3,6 +3,8 @@ import { Pill } from "@vergeo/ui/src/pill";
 import { tokens } from "@vergeo/ui/tokens";
 import Link from "next/link";
 
+import { bookAVisitPath } from "../../../../../lib/book-a-visit";
+
 import { getVendorJoinUrl, getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
 
 type PitchTranslator = {
@@ -81,6 +83,15 @@ export function Hero({ locale, t }: HeroProps) {
             </a>
           </p>
         ) : null}
+        <p className="text-sm text-text-2">
+          <Link
+            className="font-medium text-primary underline-offset-2 hover:underline"
+            data-testid="book-a-visit-hero-link"
+            href={bookAVisitPath(locale)}
+          >
+            {t("bookVisit.label")}
+          </Link>
+        </p>
 
         <div className="space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-text-2">

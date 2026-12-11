@@ -181,6 +181,10 @@
         }
       }
     },
+    "bookVisit": {
+      "label": "Book a visit",
+      "hint": "Prefer a team visit to your shop? We cover Lusaka Mon–Sat."
+    },
     "cta": {
       "heading": "Ready to sell on Convergeo?",
       "body": "Create your seller account, verify your ID, and start listing as soon as you are approved. Listing tools unlock only after admin approval.",
