@@ -120,7 +120,7 @@
         "method": "POST",
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
@@ -138,7 +138,7 @@
         300
       ],
       "credentials": {
-        "httpBearerAuth": {
+        "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
           "name": "OpenRouter API Key"
         }
@@ -297,7 +297,7 @@
         "method": "GET",
         "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_PAGE_ID }}",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
+        "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
         "specifyQuery": "keypair",
         "queryParameters": {
@@ -321,7 +321,7 @@
         200
       ],
       "credentials": {
-        "httpBearerAuth": {
+        "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
           "name": "Meta System User Token"
         }
@@ -355,7 +355,7 @@
         "method": "POST",
         "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_IG_USER_ID + \"/media\" }}",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
@@ -373,7 +373,7 @@
         200
       ],
       "credentials": {
-        "httpBearerAuth": {
+        "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
           "name": "Meta System User Token"
         }
@@ -400,7 +400,7 @@
         "method": "POST",
         "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_IG_USER_ID + \"/media_publish\" }}",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
@@ -418,7 +418,7 @@
         200
       ],
       "credentials": {
-        "httpBearerAuth": {
+        "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
           "name": "Meta System User Token"
         }

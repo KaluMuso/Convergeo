@@ -22,8 +22,8 @@ API: `GET /internal/n8n/social/picks?count=3&exclude=<ids>` (X-Internal-Token, r
 
 ## n8n setup (King)
 Env vars on the n8n container: `META_PAGE_ID`, `META_IG_USER_ID`, `SOCIAL_PREVIEW_EMAIL`
-(optional `META_GRAPH_VERSION`, default v23.0). Credentials: "Meta System User Token" (Bearer),
-"OpenRouter API Key" (Bearer); reuse "Vergeo5 Internal - N8N Token" and "Resend Ops Alerts".
+(optional `META_GRAPH_VERSION`, default v23.0). Credentials: "Meta System User Token" (Header Auth: Authorization = Bearer <token>),
+"OpenRouter API Key" (Header Auth, same form); reuse "Vergeo5 Internal - N8N Token" and "Resend Ops Alerts".
 Bind `settings.errorWorkflow` instance-locally. The caption model is set in the node
 "Build Caption Requests" (`moonshotai/kimi-k2`).
 
