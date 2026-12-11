@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   flagQueries: 0,
   user: { id: "user-1" } as { id: string } | null,
   vendorId: "vendor-1" as string | null,
+  vendorOwnerColumn: "" as string,
   allowlist: JSON.stringify(["vendor-1"]) as unknown,
 }));
 
@@ -29,9 +30,12 @@ vi.mock("@vergeo/auth/server-client", () => ({
       if (table === "vendors") {
         return {
           select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: mocks.vendorId ? { id: mocks.vendorId } : null }),
-            }),
+            eq: (column: string) => {
+              mocks.vendorOwnerColumn = column;
+              return {
+                maybeSingle: async () => ({ data: mocks.vendorId ? { id: mocks.vendorId } : null }),
+              };
+            },
           }),
         };
       }
@@ -67,6 +71,7 @@ beforeEach(() => {
   ];
   mocks.user = { id: "user-1" };
   mocks.vendorId = "vendor-1";
+  mocks.vendorOwnerColumn = "";
   mocks.allowlist = JSON.stringify(["vendor-1"]);
 });
 
@@ -108,6 +113,11 @@ describe("route capability flags", () => {
 });
 
 describe("intake access", () => {
+  it("looks up the signed-in vendor by owner_user_id", async () => {
+    await isIntakeRouteAccessible();
+    expect(mocks.vendorOwnerColumn).toBe("owner_user_id");
+  });
+
   it("stays per-vendor even though the flag is cached", async () => {
     expect(await isIntakeRouteAccessible()).toBe(true);
     mocks.vendorId = "vendor-2";
