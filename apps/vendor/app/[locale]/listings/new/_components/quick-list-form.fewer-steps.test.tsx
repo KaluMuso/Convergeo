@@ -45,6 +45,8 @@ function mount() {
       client,
       wholesaleEnabled: false,
       showProductClassSelect: false,
+      commissionOverride: { loadState: "ready", active: null },
+      locale: "en",
       onSuccess: vi.fn(),
       onError,
       onRequestCatalog: vi.fn(),
@@ -58,6 +60,7 @@ function mount() {
         standaloneRequired: vendorMessages.listings.errors.standalone_required,
         required: vendorMessages.listings.errors.required,
         moreDetails: vendorMessages.listings.quickList.moreDetails,
+        commission: vendorMessages.listings.commission,
       },
     }),
   );
@@ -144,6 +147,8 @@ describe("QuickList fewer-steps layout", () => {
         client,
         wholesaleEnabled: false,
         showProductClassSelect: false,
+        commissionOverride: { loadState: "ready", active: null },
+        locale: "en",
         onSuccess,
         onError: vi.fn(),
         onRequestCatalog: vi.fn(),
@@ -157,6 +162,7 @@ describe("QuickList fewer-steps layout", () => {
           standaloneRequired: vendorMessages.listings.errors.standalone_required,
           required: vendorMessages.listings.errors.required,
           moreDetails: vendorMessages.listings.quickList.moreDetails,
+          commission: vendorMessages.listings.commission,
         },
       }),
     );

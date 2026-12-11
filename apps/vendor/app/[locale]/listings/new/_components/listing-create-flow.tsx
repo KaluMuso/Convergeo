@@ -21,6 +21,7 @@ import {
 } from "../_lib/field-labels";
 import { createListingClient } from "../_lib/listing-client";
 import { Spinner, Switch, Tabs } from "../_lib/ui";
+import { useVendorCommissionOverride } from "../_lib/use-vendor-commission-override";
 
 import { AttachForm } from "./attach-form";
 import { CanonicalSearch } from "./canonical-search";
@@ -56,6 +57,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const listingClient = useMemo(() => createListingClient(getToken), [getToken]);
   const kycClient = useMemo(() => createKycClient(getToken), [getToken]);
+  const commissionOverride = useVendorCommissionOverride(getToken);
 
   const wholesaleEnabled = kycApp
     ? canUseWholesaleCapabilities({
@@ -89,6 +91,8 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
       heading: t("listings.commission.heading"),
       body: t("listings.commission.body"),
       rate: String(t.raw("listings.commission.rate")),
+      foundingLine: t("listings.commission.foundingLine"),
+      nonProductsNote: t("listings.commission.nonProductsNote"),
     }),
     [t],
   );
@@ -204,6 +208,8 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
                 productId={selectedProduct.entity_id}
                 wholesaleEnabled={wholesaleEnabled}
                 showProductClassSelect={showProductClassSelect}
+                commissionOverride={commissionOverride}
+                locale={locale}
                 onSuccess={(response, requiresEvidence) =>
                   handleSuccess(response, "attach", requiresEvidence)
                 }
@@ -235,6 +241,8 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
           client={listingClient}
           wholesaleEnabled={wholesaleEnabled}
           showProductClassSelect={showProductClassSelect}
+          commissionOverride={commissionOverride}
+          locale={locale}
           onSuccess={(response, requiresEvidence) =>
             handleSuccess(response, "new_canonical", requiresEvidence)
           }
@@ -281,6 +289,8 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
           client={listingClient}
           wholesaleEnabled={wholesaleEnabled}
           showProductClassSelect={showProductClassSelect}
+          commissionOverride={commissionOverride}
+          locale={locale}
           onSuccess={(response, requiresEvidence) =>
             handleSuccess(response, "quick_list", requiresEvidence)
           }
@@ -315,6 +325,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             listingLimit: t("plans.limitReachedShort"),
             required: t("listings.errors.required"),
             moreDetails: t("listings.quickList.moreDetails"),
+            commission: commissionLabels,
           }}
         />
       ),

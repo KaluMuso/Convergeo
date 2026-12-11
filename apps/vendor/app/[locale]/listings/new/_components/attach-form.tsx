@@ -6,7 +6,6 @@ import { formatSpecValue } from "../../../../../lib/spec-value";
 import { describeListingError } from "../_lib/listing-errors";
 import { Button, Spinner } from "../_lib/ui";
 
-import { CommissionBanner } from "./commission-banner";
 import {
   applyListingFieldPatch,
   DEFAULT_LISTING_FIELDS,
@@ -16,9 +15,11 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { ProductCommissionPreviewBanner } from "./product-commission-preview-banner";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CanonicalPreview, ListingCreateResponse } from "../_lib/types";
+import type { VendorCommissionOverrideSnapshot } from "../_lib/use-vendor-commission-override";
 
 type ListingClient = ReturnType<typeof createListingClient>;
 
@@ -27,6 +28,8 @@ type AttachFormProps = {
   productId: string;
   wholesaleEnabled: boolean;
   showProductClassSelect: boolean;
+  commissionOverride: VendorCommissionOverrideSnapshot;
+  locale: string;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   labels: {
@@ -34,7 +37,7 @@ type AttachFormProps = {
     publish: string;
     publishing: string;
     fields: Parameters<typeof ListingFields>[0]["labels"];
-    commission: Parameters<typeof CommissionBanner>[0]["labels"];
+    commission: Parameters<typeof ProductCommissionPreviewBanner>[0]["labels"];
     submitError: string;
     standaloneRequired: string;
     draftInvalid?: string;
@@ -53,6 +56,8 @@ export function AttachForm({
   onSuccess,
   onError,
   labels,
+  commissionOverride,
+  locale,
 }: AttachFormProps) {
   const [preview, setPreview] = useState<CanonicalPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
@@ -168,9 +173,11 @@ export function AttachForm({
         {preview.brand ? <p className="text-sm text-text-2">{preview.brand}</p> : null}
       </header>
 
-      <CommissionBanner
-        commission={preview.commission}
+      <ProductCommissionPreviewBanner
+        locale={locale}
+        categoryCommission={preview.commission}
         categoryName={preview.category_name}
+        overrideSnapshot={commissionOverride}
         labels={labels.commission}
       />
 
