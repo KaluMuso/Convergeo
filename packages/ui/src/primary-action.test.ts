@@ -40,15 +40,15 @@ const CASES: Case[] = [
     },
   },
   {
-    name: "supplies + unverified buyer → request bulk price",
+    name: "supplies + unverified buyer → fail closed (D36 route 404; no bulk CTA)",
     vertical: "supplies",
     archetype: "wholesale_tier",
     flags: enabled,
     buyer: retailBuyer,
     expected: {
-      kind: "request_bulk_price",
-      labelKey: "primaryAction.requestBulkPrice",
-      disabled: false,
+      kind: "coming_soon",
+      labelKey: "primaryAction.comingSoon",
+      disabled: true,
     },
   },
   {

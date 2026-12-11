@@ -105,11 +105,13 @@ export function primaryAction(
   }
 
   if (vertical === "supplies") {
+    // D36: non-verified buyers never reach supplies detail (404 at route). No public
+    // "Request bulk price" CTA — fail closed if this resolver is called anyway.
     if (!buyer.verifiedBuyer) {
       return {
-        kind: "request_bulk_price",
-        labelKey: ACTION_LABEL_KEYS.request_bulk_price,
-        disabled: false,
+        kind: "coming_soon",
+        labelKey: ACTION_LABEL_KEYS.coming_soon,
+        disabled: true,
       };
     }
 
