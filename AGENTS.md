@@ -15,6 +15,7 @@ Several agents build this repo: Claude (architect, reviewer and merge captain), 
 - Use only the available, authorized repository publication control. A returned PR title/body without a URL or remotely verified ref is not publication proof. Do not bypass network controls or request production credentials to repair a task checkout.
 - Do not merge into `staging` or `master`, dispatch deployments, mutate shared databases, or activate money without the corresponding explicit authorization. Preserve the candidate's branch-specific deployment guards.
 - For unrelated work without a specified base, the default is `master`; use `cursor/<descriptive-name>-<suffix>` only for Cursor tasks. Never use the deleted `claude/nice-knuth-ijvthu` branch.
+- **Pull requests:** create every new PR as **draft** (`draft: true`); push freely while draft. Mark ready only when finished, local tests for your change pass, and review findings are addressed — then reply in Slack with the head SHA. Do not push to a ready PR just to retry CI. Merge `origin/master` only when asked or when the PR is behind. See `docs/ops/agent-board.md` rule 8.
 
 ## Cursor Cloud specific instructions
 

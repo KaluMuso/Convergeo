@@ -13,6 +13,7 @@ GitHub is the source of truth. This file says who is doing what; PRs carry the w
 5. **No secrets** in code, prompts, PRs or chat. Agents never get production keys (Supabase service role, Lenco, Vercel, server).
 6. **No force-push, no branch deletion, no `git stash` without a unique tag.**
 7. **When done:** set your row to `ready for review`, add one line of notes, and post the PR link in Slack.
+8. **PR lifecycle (King, 2026-12-11):** open every **new** PR as **draft** (heavy CI jobs skip drafts). Push as often as needed while it stays draft. Mark **ready for review** only when the work is finished, related tests pass locally, and earlier review findings are addressed; then post the PR link and the branch **head SHA** in Slack. Do **not** push to a ready PR only to retry CI. Merge `origin/master` into the branch only when King/Claude asks or the PR is behind `master`. Agents never merge. Existing PRs already marked ready stay ready.
 
 ## Status values
 
