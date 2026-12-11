@@ -39,6 +39,10 @@ export function LazyCartPageView({ locale, labels }: Props) {
     };
   }, []);
 
-  if (!View) return <CartPageSkeleton omitTitle trust={<CartEmptyTrustList labels={labels.emptyTrust} />} />;
+  if (!View) {
+    return (
+      <CartPageSkeleton omitTitle trust={<CartEmptyTrustList labels={labels.emptyTrust} />} />
+    );
+  }
   return <View locale={locale} labels={labels} omitPageHeader />;
 }

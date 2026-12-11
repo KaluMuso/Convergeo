@@ -39,10 +39,15 @@ export default async function CartPage({ params }: CartPageProps) {
       <p className="mb-4 font-body text-sm text-text" data-testid="cart-escrow-trust">
         {trust}
       </p>
-      <Suspense fallback={<CartPageSkeleton omitTitle
-          loadingLabel={loading}
-          trust={<CartEmptyTrustList labels={emptyTrust} />}
-        />}>
+      <Suspense
+        fallback={
+          <CartPageSkeleton
+            omitTitle
+            loadingLabel={loading}
+            trust={<CartEmptyTrustList labels={emptyTrust} />}
+          />
+        }
+      >
         <CartPageLabelsSection locale={locale} />
       </Suspense>
     </div>
