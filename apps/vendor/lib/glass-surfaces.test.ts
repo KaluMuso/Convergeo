@@ -21,6 +21,7 @@ describe("vendor glass surfaces", () => {
     expect(shell).not.toContain("glassClass");
     const nav = read("_components/vendor-nav.tsx");
     expect(nav).toContain('chromeClass("bottom")');
+    expect(nav).toContain('chromeClass("side")');
     expect(nav).toContain('glassClass("overlay")');
     expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
   });

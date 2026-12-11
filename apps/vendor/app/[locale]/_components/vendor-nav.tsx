@@ -109,7 +109,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
     <>
       <nav
         aria-label={t("shell.nav.desktopAriaLabel")}
-        className="hidden w-56 shrink-0 border-r border-border bg-surface lg:block"
+        className={`hidden w-56 shrink-0 lg:block ${chromeClass("side")}`}
       >
         <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-4">
           {navGroups.map((group) => (

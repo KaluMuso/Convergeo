@@ -47,7 +47,8 @@ describe("MobileDrawer", () => {
     await renderDrawer();
     const dialog = screen.getByRole("dialog", { name: "Main menu" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveClass("v-glass", "v-glass--overlay");
+    expect(dialog).toHaveClass("v-chrome", "v-chrome--side");
+    expect(dialog).not.toHaveClass("v-glass");
     for (const heading of ["Shop by department", "Help & settings"]) {
       expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
     }

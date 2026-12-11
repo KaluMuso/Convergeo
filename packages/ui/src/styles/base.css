@@ -1462,24 +1462,31 @@
    Re-points the neutral tokens inside the scope so nested links, inputs and icons
    read correctly on black; the brand/vendor colour is NOT touched here. */
 .v-chrome {
-  --surface: #000000;
+  /* Chrome palette: defined once here; swap to the #1508 tokens after it merges. */
+  --chrome-bg: #000000;
+  --chrome-line: rgba(255, 255, 255, 0.16);
+  --chrome-ink: #fafafa;
+  --surface: var(--chrome-bg);
   --surface-elevated: #18181b;
-  --bg: #000000;
+  --bg: var(--chrome-bg);
   --bg-2: #09090b;
-  --border: rgba(255, 255, 255, 0.16);
-  --text: #fafafa;
+  --border: var(--chrome-line);
+  --text: var(--chrome-ink);
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
-  --display-ink: #fafafa;
-  --primary: #fafafa;
+  --display-ink: var(--chrome-ink);
+  --primary: var(--chrome-ink);
   --primary-deep: #e4e4e7;
-  --primary-tint: #27272a;
+  --primary-tint: #3f3f46;
+  --accent: #d4d4d8;
+  --accent-deep: #f4f4f5;
+  --accent-tint: #27272a;
   --primary-btn-fg: #000000;
   --primary-btn-hover: #e4e4e7;
-  --focus-ring: 0 0 0 2px #000000, 0 0 0 4px rgba(250, 250, 250, 0.7);
-  background: #000000;
-  color: #fafafa;
-  border: 0 solid rgba(255, 255, 255, 0.16);
+  --focus-ring: 0 0 0 2px var(--chrome-bg), 0 0 0 4px var(--chrome-ink);
+  background: var(--chrome-bg);
+  color: var(--chrome-ink);
+  border: 0 solid var(--chrome-line);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
