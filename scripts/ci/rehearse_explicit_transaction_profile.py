@@ -200,7 +200,7 @@ REVIEWED_SUFFIX = (
     # P0 revoke browser-role access to vendor private columns (reversal documented).
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261212040000_claim_payment_after_cancelled_attempt.sql",
+    "20261212160000_claim_payment_after_cancelled_attempt.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"

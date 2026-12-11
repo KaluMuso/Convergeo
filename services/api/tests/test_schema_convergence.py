@@ -230,7 +230,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261212020000",
     "20261212030000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261212040000",
+    "20261212160000",
 ]
 
 
@@ -358,7 +358,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     shop_sticker_flag = ["20261212010000"]
     drop_rb_a4_merge = ["20261212020000"]
     lock_vendor_private_columns = ["20261212030000"]
-    claim_after_cancelled_attempt = ["20261212040000"]
+    claim_after_cancelled_attempt = ["20261212160000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

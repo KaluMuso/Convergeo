@@ -179,7 +179,7 @@ POST_REPAIR_ORDER = [
     "20261212020000",
     "20261212030000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261212040000",
+    "20261212160000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]
