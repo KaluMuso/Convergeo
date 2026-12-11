@@ -42,7 +42,6 @@ from app.services.branches.rules import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.payments.network import (
-    is_known_payout_network,
     is_zamtel_number,
     rail_matches_number,
 )
@@ -562,15 +561,8 @@ def create_branch(
     client: Any = service_client.client
     _limit(client, current_user.id, SENSITIVE_WRITE)
     _require_flag(client)
-    if not is_known_payout_network(body.payout_msisdn):
-        raise AppError(
-            code="payout.unknown_network",
-            message="This number is not an MTN, Airtel or Zamtel mobile money number",
-            http_status=422,
-            details={"field": "payout_msisdn"},
-        )
-    if not rail_matches_number(body.payout_msisdn, body.payout_rail) and not is_zamtel_number(
-        body.payout_msisdn
+    if not rail_matches_number(body.payout_msisdn, body.payout_rail) or (
+        is_zamtel_number(body.payout_msisdn) and body.payout_rail != "zamtel"
     ):
         raise AppError(
             code="payout.rail_number_mismatch",

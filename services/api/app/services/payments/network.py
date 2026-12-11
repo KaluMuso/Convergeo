@@ -37,8 +37,9 @@ def rail_matches_number(value: str, rail: str) -> bool:
     return detected is None or detected == rail
 
 
-# Zamtel number prefixes seen in the wild (095, 055; 075 per KYC name matching). Used to refuse
-# Zamtel payout numbers whatever rail the caller declares, and to fail closed on payouts.
+# Zamtel prefixes: 95 and 75 per the ITU Zambia numbering table (ZICTA contact); 55 per secondary
+# sources only (unconfirmed). Used to keep Zamtel payout numbers off non-Zamtel rails and behind
+# the payout_zamtel_enabled flag. Other 05x prefixes (056/057) are deliberately NOT blocked.
 _ZAMTEL_PREFIXES = frozenset({"95", "55", "75"})
 
 
@@ -54,8 +55,3 @@ def _national_prefix(value: str) -> str:
 def is_zamtel_number(value: str) -> bool:
     """True for any Zamtel prefix, including ones the collection table does not know."""
     return _national_prefix(value) in _ZAMTEL_PREFIXES
-
-
-def is_known_payout_network(value: str) -> bool:
-    """True when the prefix is MTN, Airtel or Zamtel (payouts fail closed on anything else)."""
-    return network_for_msisdn(value) is not None or is_zamtel_number(value)

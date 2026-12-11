@@ -726,7 +726,7 @@ def test_method_change_refuses_zamtel_while_flag_off(
     assert vendor_row == before
 
 
-def test_method_change_refuses_zamtel_number_under_another_rail(
+def test_method_change_refuses_zamtel_number_on_another_rail(
     fake_client: FakeSupabaseClient,
     api_client: TestClient,
 ) -> None:
@@ -742,6 +742,6 @@ def test_method_change_refuses_zamtel_number_under_another_rail(
                 json={"payout_msisdn": number, "payout_rail": rail, "otp": "000000"},
             )
             assert response.status_code == 422
-            assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+            assert response.json()["error"]["code"] == "payout.rail_number_mismatch"
 
     assert vendor_row == before

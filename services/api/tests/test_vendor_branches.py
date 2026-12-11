@@ -419,19 +419,52 @@ def test_create_branch_refuses_zamtel_while_payout_flag_off(h: Harness) -> None:
     assert h.db.rpc_calls == []
 
 
-@pytest.mark.parametrize("prefix", ["0955123456", "0755123456"])
-@pytest.mark.parametrize("rail", ["mtn", "airtel", "zamtel"])
-def test_create_branch_refuses_zamtel_number_whatever_rail_is_declared(
-    h: Harness, prefix: str, rail: str
+@pytest.mark.parametrize("number", ["0955123456", "0755123456"])
+@pytest.mark.parametrize("rail", ["mtn", "airtel"])
+def test_create_branch_refuses_zamtel_number_on_other_rail(
+    h: Harness, number: str, rail: str
 ) -> None:
     response = h.client.post(
         f"/vendor/businesses/{BIZ_A}/branches",
-        json=_branch_body(payout_msisdn=prefix, payout_rail=rail),
+        json=_branch_body(payout_msisdn=number, payout_rail=rail),
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "payout.rail_number_mismatch"
+    assert h.db.rpc_calls == []
+
+
+@pytest.mark.parametrize("number", ["0955123456", "095 5123456", "+260 95 5123456"])
+def test_create_branch_zamtel_rail_refused_when_flag_off(h: Harness, number: str) -> None:
+    response = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn=number, payout_rail="zamtel"),
         headers=AUTH,
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
     assert h.db.rpc_calls == []
+
+
+def test_create_branch_zamtel_allowed_only_on_zamtel_rail_when_flag_on(h: Harness) -> None:
+    h.db.tables["feature_flags"].append({"flag": "payout_zamtel_enabled", "enabled": True})
+    h.db.rpc_result = {
+        "id": BRANCH_A2, "plan_key": "business", "branch_billing_role": "addon",
+        "addon_price_ngwee": 8900, "flags_opened": 1,
+    }  # fmt: skip
+    ok = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn="0955123456", payout_rail="zamtel"),
+        headers=AUTH,
+    )
+    assert ok.status_code == 201, ok.text
+    wrong_rail = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn="0955123456", payout_rail="mtn"),
+        headers=AUTH,
+    )
+    assert wrong_rail.status_code == 422
+    assert wrong_rail.json()["error"]["code"] == "payout.rail_number_mismatch"
 
 
 def test_create_branch_refuses_rail_number_mismatch(h: Harness) -> None:

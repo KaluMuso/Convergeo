@@ -21,7 +21,6 @@ from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
 from app.services.payments.network import (
-    is_known_payout_network,
     is_zamtel_number,
     network_for_msisdn,
     rail_matches_number,
@@ -581,15 +580,9 @@ async def change_payout_method(
             http_status=400,
         )
 
-    if not is_known_payout_network(normalized_msisdn):
-        raise AppError(
-            code="payout.unknown_network",
-            message="This number is not an MTN, Airtel or Zamtel mobile money number",
-            http_status=422,
-            details={"field": "payout_msisdn"},
-        )
-
-    if not rail_matches_number(normalized_msisdn, body.payout_rail):
+    if not rail_matches_number(normalized_msisdn, body.payout_rail) or (
+        is_zamtel_number(normalized_msisdn) and body.payout_rail != "zamtel"
+    ):
         raise AppError(
             code="payout.rail_number_mismatch",
             message="This number belongs to a different mobile money network",
