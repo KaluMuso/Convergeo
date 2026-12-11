@@ -644,7 +644,7 @@
     "20261206130000_ai_assist_text_budget.sql": "031ef02b5aa74726a70577ad0d688c792ebda2219c0b9d26a4fd288d6edceae7",
     "20261206140000_reviews_service_role_insert.sql": "ee4bf27101dda2f1bea1bc3f330a2650803acb8438d23f8432c05458482a7220",
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql": "2ad0beb2ac4ff51f3ff6c9e4c7015ef9e63d6045d215d4e013765633e45e5cdb",
-    "20261211120000_vendor_commission_overrides.sql": "c3f977a79be4a86006121a8e0ec1754fc0f8c049a19f7c1a10e79442904ca64b"
+    "20261211120000_vendor_commission_overrides.sql": "46f20527b71b2b0d0c83a994efcae895967510f5a514b56a2f93ff47e2132227"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

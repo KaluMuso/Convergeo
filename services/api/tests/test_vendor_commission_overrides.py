@@ -398,6 +398,64 @@ def test_invalid_input_is_rejected(
     assert store.audit == []
 
 
+def test_founding_override_is_pending_until_first_live_listing(
+    api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    body = {"vendor_id": VENDOR, "rate_bps": 0, "duration_days": 60, "reason": "Founding vendor"}
+    res = api.post(URL, headers=H, json=body)
+    assert res.status_code == 201, res.text
+    out = res.json()
+    # No dates are chosen by the admin: the DB trigger starts the 60 days at the first live listing.
+    assert out["anchor"] == "first_live_listing"
+    assert out["duration_days"] == 60
+    assert out["starts_at"] is None and out["ends_at"] is None
+    assert store.audit[-1]["action"] == "config.vendor_commission_override.create"
+    # A pending row must not discount anything yet.
+    pending = [{**store.overrides[0], "id": "p", "vendor_id": VENDOR}]
+    assert resolve_active_overrides(pending, now=NOW) == {}
+    # A second founding row for the same vendor is refused.
+    assert api.post(URL, headers=H, json=body).status_code == 409
+    assert len(store.overrides) == 1
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {},  # neither duration_days nor ends_at
+        {"duration_days": 60, "ends_at": (datetime.now(UTC) + timedelta(days=5)).isoformat()},
+        {"duration_days": 60, "starts_at": datetime.now(UTC).isoformat()},
+        {"duration_days": 0},
+        {"duration_days": 400},
+    ],
+    ids=["neither", "both", "founding-with-start", "zero-days", "too-long"],
+)
+def test_founding_or_fixed_input_must_be_unambiguous(
+    api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch, extra: dict[str, Any]
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    body = {"vendor_id": VENDOR, "rate_bps": 0, "reason": "Founding vendor", **extra}
+    assert api.post(URL, headers=H, json=body).status_code == 422
+    assert store.overrides == []
+    assert store.audit == []
+
+
+def test_window_after_activation_runs_sixty_days_from_first_listing() -> None:
+    first_live = NOW
+    row = {
+        "id": "f",
+        "vendor_id": VENDOR,
+        "rate_bps": 0,
+        "starts_at": first_live.isoformat(),
+        "ends_at": (first_live + timedelta(days=60)).isoformat(),
+        "revoked_at": None,
+    }
+    assert resolve_active_overrides([row], now=first_live + timedelta(days=59))[VENDOR][0] == 0
+    assert resolve_active_overrides([row], now=first_live + timedelta(days=60)) == {}
+
+
 def test_unknown_vendor_is_404(
     api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:

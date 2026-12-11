@@ -9606,38 +9606,44 @@ export type Database = {
       vendor_commission_overrides: {
         Row: {
           created_at: string
+          anchor: string
           created_by: string
-          ends_at: string
+          duration_days: number | null
+          ends_at: string | null
           id: string
           rate_bps: number
           reason: string
           revoked_at: string | null
           revoked_by: string | null
-          starts_at: string
+          starts_at: string | null
           vendor_id: string
         }
         Insert: {
           created_at?: string
+          anchor?: string
           created_by: string
-          ends_at: string
+          duration_days?: number | null
+          ends_at?: string | null
           id?: string
           rate_bps?: number
           reason: string
           revoked_at?: string | null
           revoked_by?: string | null
-          starts_at?: string
+          starts_at?: string | null
           vendor_id: string
         }
         Update: {
           created_at?: string
+          anchor?: string
           created_by?: string
-          ends_at?: string
+          duration_days?: number | null
+          ends_at?: string | null
           id?: string
           rate_bps?: number
           reason?: string
           revoked_at?: string | null
           revoked_by?: string | null
-          starts_at?: string
+          starts_at?: string | null
           vendor_id?: string
         }
         Relationships: [

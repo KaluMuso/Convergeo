@@ -400,8 +400,12 @@ OVERRIDE_REASON_MAX = 500
 class VendorCommissionOverrideCreate(BaseModel):
     vendor_id: UUID
     rate_bps: int = 0
+    # Fixed window: give ends_at (starts_at defaults to now).
     starts_at: datetime | None = None
-    ends_at: datetime
+    ends_at: datetime | None = None
+    # Founding offer: give duration_days only; the window starts when the vendor's FIRST
+    # listing goes live (set by a DB trigger) and runs this many days.
+    duration_days: int | None = None
     reason: str = Field(min_length=1, max_length=OVERRIDE_REASON_MAX)
 
 
@@ -409,8 +413,10 @@ class VendorCommissionOverrideOut(BaseModel):
     id: UUID
     vendor_id: UUID
     rate_bps: int
-    starts_at: datetime
-    ends_at: datetime
+    anchor: str = "fixed"
+    duration_days: int | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
     reason: str
     created_by: UUID
     created_at: datetime
@@ -449,23 +455,42 @@ def create_vendor_commission_override(
 ) -> VendorCommissionOverrideOut:
     validate_rate_bps(body.rate_bps)
     now = datetime.now(UTC)
-    starts_at = _aware(body.starts_at) if body.starts_at is not None else now
-    ends_at = _aware(body.ends_at)
     reason = body.reason.strip()
     if not reason:
         raise AppError(code="validation_error", message="reason is required", http_status=422)
-    if ends_at <= starts_at:
+    founding = body.duration_days is not None
+    if founding == (body.ends_at is not None) or (founding and body.starts_at is not None):
         raise AppError(
             code="validation_error",
-            message="ends_at must be after starts_at",
+            message="give either duration_days (starts at first live listing) or ends_at",
             http_status=422,
         )
-    if ends_at <= now:
-        raise AppError(
-            code="validation_error",
-            message="ends_at must be in the future",
-            http_status=422,
-        )
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    if founding:
+        assert body.duration_days is not None
+        if not 1 <= body.duration_days <= 365:
+            raise AppError(
+                code="validation_error",
+                message="duration_days must be between 1 and 365",
+                http_status=422,
+            )
+    else:
+        assert body.ends_at is not None
+        starts_at = _aware(body.starts_at) if body.starts_at is not None else now
+        ends_at = _aware(body.ends_at)
+        if ends_at <= starts_at:
+            raise AppError(
+                code="validation_error",
+                message="ends_at must be after starts_at",
+                http_status=422,
+            )
+        if ends_at <= now:
+            raise AppError(
+                code="validation_error",
+                message="ends_at must be in the future",
+                http_status=422,
+            )
 
     vendor_id = str(body.vendor_id)
     vendor_rows = _table(service_client, "vendors").select("id").eq("id", vendor_id).execute().data
@@ -481,9 +506,21 @@ def create_vendor_commission_override(
     for row in existing if isinstance(existing, list) else []:
         if row.get("revoked_at") is not None:
             continue
-        other_start = _aware(datetime.fromisoformat(str(row["starts_at"]).replace("Z", "+00:00")))
-        other_end = _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00")))
-        if other_start < ends_at and starts_at < other_end:
+        conflict = False
+        if founding:
+            # One pending/active founding row per vendor; a running fixed window conflicts too.
+            conflict = row.get("anchor") == "first_live_listing" or (
+                row.get("ends_at") is not None
+                and _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00"))) > now
+            )
+        elif row.get("starts_at") is not None and row.get("ends_at") is not None:
+            assert starts_at is not None and ends_at is not None
+            other_start = _aware(
+                datetime.fromisoformat(str(row["starts_at"]).replace("Z", "+00:00"))
+            )
+            other_end = _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00")))
+            conflict = other_start < ends_at and starts_at < other_end
+        if conflict:
             raise AppError(
                 code="conflict",
                 message="An active commission override already covers this period",
@@ -498,8 +535,10 @@ def create_vendor_commission_override(
                 {
                     "vendor_id": vendor_id,
                     "rate_bps": body.rate_bps,
-                    "starts_at": starts_at.isoformat(),
-                    "ends_at": ends_at.isoformat(),
+                    "anchor": "first_live_listing" if founding else "fixed",
+                    "duration_days": body.duration_days,
+                    "starts_at": starts_at.isoformat() if starts_at else None,
+                    "ends_at": ends_at.isoformat() if ends_at else None,
                     "reason": reason,
                     "created_by": recorder.actor_id,
                 }
@@ -507,7 +546,7 @@ def create_vendor_commission_override(
             .execute()
         )
     except Exception as exc:  # DB overlap guard (23P01) when two admins race
-        if "overlaps" in str(exc) or "23P01" in str(exc):
+        if any(m in str(exc) for m in ("overlaps", "23P01", "23505", "duplicate key")):
             raise AppError(
                 code="conflict",
                 message="An active commission override already covers this period",
