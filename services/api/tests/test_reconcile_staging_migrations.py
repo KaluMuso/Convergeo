@@ -215,6 +215,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261212000000",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    # Vertical experiences slice V7 flags (additive, documented down).
+    "20261212100000",
 }
 
 
