@@ -438,34 +438,7 @@ export function HomeProductRail({
   );
 }
 
-type HomeSellCtaProps = {
-  locale: string;
-  t: CatalogTranslator;
-};
-
-export function HomeSellCta({ locale, t }: HomeSellCtaProps) {
-  return (
-    <section
-      aria-labelledby="home-sell-cta-heading"
-      className="flex flex-col gap-4 rounded-lg bg-panel p-6 text-panel-text shadow-2 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:p-10"
-    >
-      <div className="flex flex-col gap-2 lg:max-w-2xl">
-        <h2 id="home-sell-cta-heading" className="font-display text-h2 text-panel-text">
-          {t("home.sellCta.title")}
-        </h2>
-        <p className="text-body text-panel-muted">{t("home.sellCta.body")}</p>
-      </div>
-      <LinkButton
-        href={`/${locale}/sell`}
-        variant="primary"
-        className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
-        LinkComponent={Link}
-      >
-        {t("home.sellCta.cta")}
-      </LinkButton>
-    </section>
-  );
-}
+export { HomeSellCta } from "./home-sell-panel";
 
 type ServicesRailLabels = {
   provider: string;

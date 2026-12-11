@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import authMessages from "../../../../../../packages/i18n/messages/en/auth.json";
+import adminMessages from "../../../../../../packages/i18n/messages/en/admin.json";
 import commonMessages from "../../../../../../packages/i18n/messages/en/common.json";
 
 // No component-rendering test infrastructure (@testing-library/react,
@@ -13,7 +14,13 @@ import commonMessages from "../../../../../../packages/i18n/messages/en/common.j
 // equivalent this needs no @vergeo/auth/browser-client-lazy mock either.
 vi.mock("@vergeo/i18n", () => ({
   loadNamespace: vi.fn(async (_locale: string, namespace: string) =>
-    namespace === "auth" ? authMessages : namespace === "common" ? commonMessages : {},
+    namespace === "auth"
+      ? authMessages
+      : namespace === "admin"
+        ? adminMessages
+        : namespace === "common"
+          ? commonMessages
+          : {},
   ),
   LOCALES: ["en", "bem", "nya", "fr", "zh"],
 }));
@@ -78,5 +85,15 @@ describe("admin login page", () => {
     expect(html).not.toContain(authMessages.login.phoneLabel);
     expect(html).not.toContain(authMessages.login.emailToggle);
     expect(html).not.toContain(authMessages.login.phoneToggle);
+  });
+
+  it("renders the Convergeo Admin sign-in header", async () => {
+    const html = renderToStaticMarkup(
+      await AdminLoginPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(html).toContain(adminMessages.app.name);
   });
 });
