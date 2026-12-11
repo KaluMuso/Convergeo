@@ -119,7 +119,34 @@ class KycDetailOut(BaseModel):
     docs_available: bool
 
 
+class KycChecklistIn(BaseModel):
+    """The reviewer's 4-point check. Approve is refused unless all four are true."""
+
+    nrc_legible: bool = False
+    name_matches: bool = False
+    selfie_matches: bool = False
+    not_expired: bool = False
+
+
+def require_complete_checklist(checklist: KycChecklistIn | None) -> None:
+    """Server-side gate: the UI disables Approve, but the API must not trust that."""
+    values = checklist.model_dump() if checklist is not None else {}
+    missing = [
+        key
+        for key in ("nrc_legible", "name_matches", "selfie_matches", "not_expired")
+        if not values.get(key)
+    ]
+    if missing:
+        raise AppError(
+            code="kyc_checklist_incomplete",
+            message="All four review checks must be ticked before a vendor is approved",
+            http_status=422,
+            details={"missing": missing},
+        )
+
+
 class ApproveKycRequest(BaseModel):
+    checklist: KycChecklistIn | None = None
     reviewer_notes: str | None = Field(default=None, max_length=2000)
     expiry_date: date | None = None
     license_body: LicenseBody | None = None
@@ -803,6 +830,7 @@ def approve_kyc(
     row = _load_kyc_record_row(service_client, record_id)
     vendor_id = str(row["vendor_id"])
     tier = int(row["tier"])
+    require_complete_checklist(body.checklist)
     _require_tier2_license_fields(tier=tier, body=body)
     paths_raw = row.get("doc_storage_paths")
     paths = [str(path) for path in paths_raw] if isinstance(paths_raw, list) else []

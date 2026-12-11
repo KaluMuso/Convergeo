@@ -61,9 +61,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     updated.append(dict(row))
@@ -146,6 +144,14 @@ def fake_client(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
         lambda: wrapper,
     )
     return client
+
+
+ALL_CHECKS = {
+    "nrc_legible": True,
+    "name_matches": True,
+    "selfie_matches": True,
+    "not_expired": True,
+}
 
 
 def _auth_headers() -> dict[str, str]:
@@ -284,7 +290,7 @@ def test_patch_vendor_approve_dispatches_n8n(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve"},
+        json={"action": "approve", "checklist": ALL_CHECKS},
     )
     assert response.status_code == 200
     assert scheduled
@@ -306,7 +312,7 @@ def test_patch_vendor_approve_fails_if_document_disappeared(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve"},
+        json={"action": "approve", "checklist": ALL_CHECKS},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "kyc_document_missing"
@@ -327,9 +333,7 @@ def test_vendor_kyc_detail_rejects_foreign_document_path(
         "kyc/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/nrc-1700000000"
     )
 
-    response = api_client.get(
-        f"/admin/vendors/{VENDOR_ID}/kyc", headers=_auth_headers()
-    )
+    response = api_client.get(f"/admin/vendors/{VENDOR_ID}/kyc", headers=_auth_headers())
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "kyc_documents_invalid"
 
@@ -386,3 +390,52 @@ def test_vendor_endpoints_forbid_customer(
         ).status_code
         == 403
     )
+
+
+@pytest.mark.parametrize(
+    "checklist",
+    [None, {}, {**ALL_CHECKS, "selfie_matches": False}, {**ALL_CHECKS, "not_expired": False}],
+    ids=["absent", "empty", "no-selfie", "expired"],
+)
+def test_patch_vendor_approve_refused_without_full_checklist(
+    checklist: dict[str, bool] | None,
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _seed_vendor_queue(fake_client)
+    approve = MagicMock()
+    monkeypatch.setattr("app.routers.admin_vendors.transition_approve", approve)
+    body: dict[str, object] = {"action": "approve"}
+    if checklist is not None:
+        body["checklist"] = checklist
+
+    response = api_client.patch(
+        f"/admin/vendors/{VENDOR_ID}/status", headers=_auth_headers(), json=body
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "kyc_checklist_incomplete"
+    approve.assert_not_called()
+    assert fake_client.tables["vendors"].rows[0]["status"] == "pending_kyc"
+
+
+def test_patch_vendor_approve_refuses_licence_tier_without_licence_details(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _seed_vendor_queue(fake_client)
+    fake_client.tables["kyc_records"].rows[0]["tier"] = 2
+    approve = MagicMock()
+    monkeypatch.setattr("app.routers.admin_vendors.transition_approve", approve)
+
+    response = api_client.patch(
+        f"/admin/vendors/{VENDOR_ID}/status",
+        headers=_auth_headers(),
+        json={"action": "approve", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "kyc_licence_required"
+    approve.assert_not_called()

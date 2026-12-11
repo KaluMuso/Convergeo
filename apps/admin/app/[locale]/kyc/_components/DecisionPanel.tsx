@@ -49,7 +49,7 @@ const REGULATED_CLASSES = [
 
 export function DecisionPanel({
   detail,
-  checklistComplete = true,
+  checklistComplete = false,
   requestedMode = null,
   onRequestedModeHandled,
   onDecided,
@@ -103,8 +103,16 @@ export function DecisionPanel({
           body: JSON.stringify({ lifecycle_reason: lifecycleReason || null }),
         });
       } else if (mode === "approve") {
-        const payload: Record<string, string | null> = {
+        const payload: Record<string, unknown> = {
           reviewer_notes: reviewerNotes || null,
+          // Approve is only reachable once all four review checks are ticked; the API
+          // re-checks this and refuses an approval without it.
+          checklist: {
+            nrc_legible: checklistComplete,
+            name_matches: checklistComplete,
+            selfie_matches: checklistComplete,
+            not_expired: checklistComplete,
+          },
         };
         if (detail.tier >= 2) {
           payload.expiry_date = expiryDate;

@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { KycReviewDialog } from "./KycReviewDialog";
+
+import type { VendorQueueItem } from "./api";
+import type { Root } from "react-dom/client";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const request = vi.fn();
+
+vi.mock("next-intl", () => {
+  const t = (key: string) => key; // stable identity: the dialog's load() depends on it
+  return { useTranslations: () => t, useLocale: () => "en" };
+});
+vi.mock("next/link", () => ({
+  default: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+vi.mock("@vergeo/ui/src/modal", () => ({
+  Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("./DocViewer", () => ({ DocViewer: () => null }));
+vi.mock("./api", () => ({
+  kycApi: { request: (...args: unknown[]) => request(...args) },
+  prefetchVendorKycDetail: vi.fn(async () => ({ documents: [], momo_name_match: null })),
+}));
+
+let root: Root | undefined;
+let host: HTMLDivElement | undefined;
+
+function item(tier: number): VendorQueueItem {
+  return {
+    vendor_id: "v-1",
+    kyc_record_id: "k-1",
+    display_name: "Shop",
+    slug: "shop",
+    vendor_status: "pending_kyc",
+    kyc_tier: null,
+    kyc_record_status: "submitted",
+    tier,
+    updated_at: "2026-12-01T08:00:00Z",
+    sla_badge: null,
+    age_hours: 1,
+  };
+}
+
+async function mount(tier: number) {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(<KycReviewDialog item={item(tier)} onClose={vi.fn()} onComplete={vi.fn()} />);
+  });
+}
+
+const approveButton = () =>
+  Array.from(host!.querySelectorAll("button")).find(
+    (b) => b.textContent === "approve",
+  ) as HTMLButtonElement;
+
+async function tickAll() {
+  for (const box of Array.from(host!.querySelectorAll('input[type="checkbox"]'))) {
+    await act(async () => (box as HTMLInputElement).click());
+  }
+}
+
+beforeEach(() => request.mockReset());
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  host?.remove();
+});
+
+describe("KycReviewDialog approve gate", () => {
+  it("keeps Approve disabled until all four checks are ticked", async () => {
+    await mount(1);
+    expect(approveButton().disabled).toBe(true);
+    expect(host!.querySelector('[data-testid="approve-blocked-hint"]')?.textContent).toBe(
+      "checklistHint",
+    );
+    await tickAll();
+    expect(approveButton().disabled).toBe(false);
+  });
+
+  it("never enables Approve for a licence-requiring (tier 2) shop", async () => {
+    await mount(2);
+    await tickAll();
+    expect(approveButton().disabled).toBe(true);
+    expect(host!.querySelector('[data-testid="approve-blocked-hint"]')?.textContent).toBe(
+      "licenceNeedsFullReview",
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+});

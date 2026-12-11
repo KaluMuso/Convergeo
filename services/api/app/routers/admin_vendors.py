@@ -10,6 +10,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.routers.admin_kyc import (
+    KycChecklistIn,
     KycDecisionResponse,
     RejectReasonTemplate,
     _build_reviewer_notes,
@@ -18,6 +19,7 @@ from app.routers.admin_kyc import (
     _load_vendor_row,
     _snapshot_before_decision,
     compute_sla_badge,
+    require_complete_checklist,
     sign_kyc_documents,
 )
 from app.services.kyc.document_evidence import (
@@ -73,6 +75,7 @@ class VendorStatusPatch(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     reason_template: RejectReasonTemplate | None = None
     reviewer_notes: str | None = Field(default=None, max_length=2000)
+    checklist: KycChecklistIn | None = None
 
     @model_validator(mode="after")
     def validate_reject_reason(self) -> VendorStatusPatch:
@@ -278,6 +281,16 @@ def patch_vendor_kyc_status(
     before = _snapshot_before_decision(service_client, vendor_id=vendor_id_str, kyc_row=row)
 
     if body.action == "approve":
+        require_complete_checklist(body.checklist)
+        if tier >= 2:
+            # This quick path carries no regulator licence details, so it must not
+            # approve a licence-requiring (tier 2/3) shop; use the full KYC review.
+            raise AppError(
+                code="kyc_licence_required",
+                message="Tier 2/3 shops need regulator licence details; use the full KYC review",
+                http_status=422,
+                details={"tier": tier},
+            )
         paths_raw = row.get("doc_storage_paths")
         paths = [str(path) for path in paths_raw] if isinstance(paths_raw, list) else []
         validate_kyc_document_evidence(
