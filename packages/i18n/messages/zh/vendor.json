@@ -596,7 +596,7 @@
       "fulfilmentOptionsInvalid": "请至少选择一种买家获取方式。",
       "optionLusakaDelivery": "卢萨卡市内配送",
       "optionPickupShop": "到我的店铺或分店自提",
-      "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
+      "optionPickupNationwide": "到店自取（买家上门提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"
     },
     "success": {
