@@ -114,7 +114,9 @@
         "previous": "上一张",
         "next": "下一张",
         "slideOf": "第 {current} 张，共 {total} 张",
-        "ariaLabel": "首页主视觉轮播"
+        "ariaLabel": "首页主视觉轮播",
+        "pause": "暂停",
+        "resume": "继续"
       },
       "slides": {
         "fashion": {

@@ -35,7 +35,9 @@
         "previous": "Slide iilyapita",
         "next": "Slide iilyakonkapo",
         "slideOf": "Slide {current} pa {total}",
-        "ariaLabel": "Hero carousel ya homepage"
+        "ariaLabel": "Hero carousel ya homepage",
+        "pause": "Pause",
+        "resume": "Resume"
       },
       "slides": {
         "fashion": {

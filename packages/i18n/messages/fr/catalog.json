@@ -114,7 +114,9 @@
         "previous": "Diapositive précédente",
         "next": "Diapositive suivante",
         "slideOf": "Diapositive {current} sur {total}",
-        "ariaLabel": "Carrousel hero de la page d'accueil"
+        "ariaLabel": "Carrousel hero de la page d'accueil",
+        "pause": "Pause",
+        "resume": "Reprendre"
       },
       "slides": {
         "fashion": {
