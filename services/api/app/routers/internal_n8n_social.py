@@ -13,6 +13,7 @@ from typing import Annotated, Any
 
 from app.deps import get_supabase_client
 from app.routers.internal_n8n import _rows, _table, require_internal_n8n_token
+from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.notifications.templates.whatsapp import format_k
 from fastapi import APIRouter, Depends, Query
 
@@ -78,6 +79,7 @@ def build_social_picks(
             )
             .eq("status", "active")
             .eq("wholesale", False)
+            .order("id")
             .limit(_CANDIDATE_LIMIT)
             .execute()
         )
@@ -88,6 +90,9 @@ def build_social_picks(
         and str(row.get("id")) not in exclude
         and _in_stock(row)
     ]
+    # Same rule as the public catalog: any listing carrying demo/synthetic media is out.
+    demo_ids = fetch_demo_listing_ids(client, [str(r["id"]) for r in listings])
+    listings = [r for r in listings if str(r["id"]) not in demo_ids]
     product_ids = sorted({str(r["product_id"]) for r in listings})
     listing_ids = [str(r["id"]) for r in listings]
     products: dict[str, dict[str, Any]] = {}

@@ -8,8 +8,8 @@ API: `GET /internal/n8n/social/picks?count=3&exclude=<ids>` (X-Internal-Token, r
 2. API returns up to 3 listings: active vendor, status active, not wholesale, in stock (tracked qty > 0
    or always available), active catalog product, a real non-demo photo, one per vendor first.
    The three demo vendors are suspended, so they can never appear. Recently posted IDs are excluded.
-3. Kimi (via OpenRouter) writes only a short hook plus an optional Bemba/Nyanja line. Any hook or
-   local line that mentions a price, percent, ZMW, kwacha, free delivery or a guarantee is discarded
+3. Kimi (via OpenRouter) writes only a short English hook (no Bemba/Nyanja until a native speaker
+   reviews it, issue #1382). Any hook that mentions a price, percent, ZMW, kwacha, free delivery or a guarantee is discarded
    and a plain caption is used. Prices and the real "was" price and % off (only when `compare_at`
    exists) are inserted by code from the API, never by the model. No AI images: the photo is the
    vendor's own listing photo, cropped square (1080) by a Cloudinary URL transform.

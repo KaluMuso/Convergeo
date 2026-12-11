@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+from app.deps import get_supabase_client
+from app.main import create_app
 from app.routers.internal_n8n_social import build_social_picks, discount_pct
+from fastapi.testclient import TestClient
 
 
 class _Table:
@@ -22,6 +28,9 @@ class _Table:
         return self
 
     def limit(self, *_a: Any, **_k: Any) -> _Table:
+        return self
+
+    def order(self, *_a: Any, **_k: Any) -> _Table:
         return self
 
     def execute(self) -> Any:
@@ -125,3 +134,77 @@ def test_no_discount_without_real_compare_at() -> None:
     assert discount_pct(100, 100) is None
     assert discount_pct(100, 50) is None
     assert discount_pct(75_000, 100_000) == 25
+
+
+def test_paused_and_wholesale_listings_excluded() -> None:
+    rows = [
+        _listing("1", "v2", status="paused"),
+        _listing("2", "v2", wholesale=True),
+        _listing("3", "v2"),
+    ]
+    out = _run(_client(rows))
+    assert [i["listing_id"] for i in out["items"]] == ["3"]
+
+
+def test_inactive_product_excluded() -> None:
+    client = _client([_listing("1", "v2"), _listing("2", "v2")])
+    client._tables["products"][0]["status"] = "draft"
+    out = _run(client)
+    assert [i["listing_id"] for i in out["items"]] == ["2"]
+
+
+def test_demo_and_synthetic_media_listing_excluded_like_public_catalog() -> None:
+    client = _client([_listing("1", "v2"), _listing("2", "v2"), _listing("3", "v2")])
+    client._tables["listing_images"] = [
+        {"listing_id": "1", "cloudinary_public_id": "demo/a", "position": 1},
+        {"listing_id": "2", "cloudinary_public_id": "shop/2", "position": 1},
+        {"listing_id": "2", "cloudinary_public_id": "demo/b", "position": 2},
+        {"listing_id": "3", "cloudinary_public_id": "shop/3", "position": 1},
+    ]
+    out = _run(client)
+    assert [i["listing_id"] for i in out["items"]] == ["3"]
+
+
+_TOKEN = "dev-internal-n8n"
+
+
+@pytest.fixture
+def social_client() -> Iterator[TestClient]:
+    os.environ["INTERNAL_N8N_TOKEN"] = _TOKEN
+    app = create_app()
+    app.dependency_overrides[get_supabase_client] = lambda: _client([_listing("1", "v2")])
+    yield TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides.clear()
+
+
+class TestPicksEndpoint:
+    def test_missing_token_returns_401(self, social_client: TestClient) -> None:
+        response = social_client.get("/internal/n8n/social/picks")
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "unauthorized"
+
+    def test_wrong_token_returns_401(self, social_client: TestClient) -> None:
+        response = social_client.get(
+            "/internal/n8n/social/picks", headers={"X-Internal-Token": "wrong-token"}
+        )
+        assert response.status_code == 401
+
+    @pytest.mark.parametrize("count", ["0", "7"])
+    def test_count_out_of_range_returns_422(self, social_client: TestClient, count: str) -> None:
+        response = social_client.get(
+            f"/internal/n8n/social/picks?count={count}", headers={"X-Internal-Token": _TOKEN}
+        )
+        assert response.status_code == 422
+
+    def test_valid_token_returns_items(
+        self, social_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "app.settings.get_settings",
+            lambda: SimpleNamespace(cloudinary_cloud_name="demo-cloud"),
+        )
+        response = social_client.get(
+            "/internal/n8n/social/picks?count=1", headers={"X-Internal-Token": _TOKEN}
+        )
+        assert response.status_code == 200
+        assert [i["listing_id"] for i in response.json()["items"]] == ["1"]
