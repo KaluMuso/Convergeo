@@ -86,7 +86,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
         string,
         Record<string, unknown>
       >;
-      expect(faqPayout.payout.answer).toBeUndefined();
+      expect(faqPayout.payout?.answer).toBeUndefined();
 
       const requests = raw.requests as Record<string, unknown>;
       const home = requests.home as Record<string, unknown>;
@@ -94,7 +94,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
 
       const mergedVendor = deepMergeMessages(
         enVendor as Record<string, unknown>,
-        raw,
+        raw as Parameters<typeof deepMergeMessages>[1],
       ) as typeof enVendor;
       expect(mergedVendor.payouts.feeNote).toBe(VENDOR_PAYOUT_PROMISE);
     },
@@ -110,7 +110,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
 
     const merged = deepMergeMessages(
       enMarketing as Record<string, unknown>,
-      raw,
+      raw as Parameters<typeof deepMergeMessages>[1],
     ) as typeof enMarketing;
     expect(merged.about.values.fair.body).toContain(VENDOR_PAYOUT_PROMISE);
   });
