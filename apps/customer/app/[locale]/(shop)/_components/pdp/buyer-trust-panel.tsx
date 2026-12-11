@@ -63,7 +63,7 @@ export function BuyerTrustPanel({
       </div>
       {deliveryEstimate ? (
         <p
-          className="m-0 flex items-center gap-2 font-semibold text-success"
+          className="m-0 flex items-center gap-2 font-semibold text-text"
           data-testid="pdp-delivery-estimate"
           suppressHydrationWarning
         >
