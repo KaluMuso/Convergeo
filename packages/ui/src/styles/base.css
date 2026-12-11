@@ -1570,3 +1570,12 @@ img[data-broken="true"] {
   background: var(--panel-muted);
   color: var(--panel);
 }
+
+/* Shared Button while loading: stays focusable (aria-disabled) but must look inert.
+   Mirrors the `disabled:` look; plain CSS because packages/ui utilities are not
+   scanned by the apps' Tailwind builds. */
+button[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
+}
