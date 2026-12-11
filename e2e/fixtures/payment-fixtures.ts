@@ -97,7 +97,15 @@ const MOCK_SESSION = {
  * without contacting a real Auth project. Paired with `page.route` mocks for
  * GoTrue so refresh cannot clear the fixture.
  */
-export async function installMockBuyerSession(page: Page): Promise<void> {
+export type MockBuyerSessionOptions = {
+  /** Omit account phone so checkout opens the Contact step. */
+  withoutAccountPhone?: boolean;
+};
+
+export async function installMockBuyerSession(
+  page: Page,
+  sessionOptions: MockBuyerSessionOptions = {},
+): Promise<void> {
   if (flag("E2E_PRIVATE_CREDENTIAL_RUN")) {
     // The private HTTPS acceptance fixture has real local GoTrue. Use its
     // supported UI and OTP session; only payment status remains mocked below.
@@ -120,11 +128,15 @@ export async function installMockBuyerSession(page: Page): Promise<void> {
     return;
   }
 
-  await page.addInitScript((session) => {
+  const session = sessionOptions.withoutAccountPhone
+    ? { ...MOCK_SESSION, user: { ...MOCK_SESSION.user, phone: undefined } }
+    : MOCK_SESSION;
+
+  await page.addInitScript((sessionPayload) => {
     // Consumed by useSession when NEXT_PUBLIC_E2E_MOCK_SESSION=1.
-    (window as unknown as { __VERGEO_E2E_SESSION__?: typeof session }).__VERGEO_E2E_SESSION__ =
-      session;
-    const raw = JSON.stringify(session);
+    (window as unknown as { __VERGEO_E2E_SESSION__?: typeof sessionPayload }).__VERGEO_E2E_SESSION__ =
+      sessionPayload;
+    const raw = JSON.stringify(sessionPayload);
     const proto = Storage.prototype;
     const originalGet = proto.getItem;
     proto.getItem = function patchedGetItem(key: string) {
@@ -138,7 +150,7 @@ export async function installMockBuyerSession(page: Page): Promise<void> {
     } catch {
       /* private mode */
     }
-  }, MOCK_SESSION);
+  }, session);
 
   await page.route("**/auth/v1/**", async (route: Route) => {
     const url = route.request().url();
@@ -150,12 +162,12 @@ export async function installMockBuyerSession(page: Page): Promise<void> {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        access_token: MOCK_SESSION.access_token,
-        refresh_token: MOCK_SESSION.refresh_token,
-        expires_in: MOCK_SESSION.expires_in,
-        expires_at: MOCK_SESSION.expires_at,
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        expires_in: session.expires_in,
+        expires_at: session.expires_at,
         token_type: "bearer",
-        user: MOCK_SESSION.user,
+        user: session.user,
       }),
     });
   });
