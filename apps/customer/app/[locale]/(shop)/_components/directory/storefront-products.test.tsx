@@ -22,18 +22,11 @@ vi.mock("../plp/listing-grid", () => ({
   ),
 }));
 
-import {
-  StorefrontProducts,
-  type StorefrontListing,
-} from "./storefront-products";
+import { StorefrontProducts, type StorefrontListing } from "./storefront-products";
 
 afterEach(cleanup);
 
-const listing = (
-  title: string,
-  slug: string | null,
-  name: string | null,
-): StorefrontListing => ({
+const listing = (title: string, slug: string | null, name: string | null): StorefrontListing => ({
   id: title,
   title,
   productSlug: title,
@@ -84,6 +77,18 @@ describe("StorefrontProducts", () => {
     expect(screen.queryByText("Phone charger")).not.toBeInTheDocument();
   });
 
+  it("category chips use min-h-11 for a 44px touch target", () => {
+    render(
+      <StorefrontProducts
+        locale="en"
+        listings={listings}
+        gridLabels={{} as never}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "All" })).toHaveClass("min-h-11");
+  });
+
   it("shows an empty-match message", () => {
     render(
       <StorefrontProducts
@@ -123,8 +128,6 @@ describe("StorefrontProducts compare action", () => {
     const links = screen.getAllByTestId("storefront-compare");
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "/en/p/solar-lamp#compare");
-    expect(links[0]).toHaveTextContent(
-      "Compare with 2 other shops · from K90.00",
-    );
+    expect(links[0]).toHaveTextContent("Compare with 2 other shops · from K90.00");
   });
 });

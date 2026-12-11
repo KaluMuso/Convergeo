@@ -9,14 +9,7 @@ import { useTransition } from "react";
  * (feat/home-feed-and-ads). "Best match" is the default and omits the param.
  */
 export type CatalogSort =
-  | "relevance"
-  | "best"
-  | "cheapest"
-  | "price_asc"
-  | "nearest"
-  | "newest"
-  | "verified"
-  | "bundle";
+  "relevance" | "best" | "cheapest" | "price_asc" | "nearest" | "newest" | "verified" | "bundle";
 
 type SortBarLabels = {
   label: string;
@@ -52,21 +45,13 @@ export function SortBar({ labels, value, hasLocation }: SortBarProps) {
     { value: null, label: labels.best ?? labels.relevance },
     { value: "nearest", label: labels.nearest, disabled: !hasLocation },
     { value: "cheapest", label: labels.cheapestChip ?? labels.cheapest },
-    ...(labels.verified
-      ? [{ value: "verified" as const, label: labels.verified }]
-      : []),
-    ...(labels.bundles
-      ? [{ value: "bundle" as const, label: labels.bundles }]
-      : []),
+    ...(labels.verified ? [{ value: "verified" as const, label: labels.verified }] : []),
+    ...(labels.bundles ? [{ value: "bundle" as const, label: labels.bundles }] : []),
     { value: "newest", label: labels.newest },
   ];
 
   const active: CatalogSort | null =
-    value === "relevance" || value === "best"
-      ? null
-      : value === "price_asc"
-        ? "cheapest"
-        : value;
+    value === "relevance" || value === "best" ? null : value === "price_asc" ? "cheapest" : value;
 
   const select = (next: CatalogSort | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -99,7 +84,7 @@ export function SortBar({ labels, value, hasLocation }: SortBarProps) {
             aria-pressed={pressed}
             disabled={chip.disabled || isPending}
             onClick={() => select(chip.value)}
-            className={`inline-flex min-h-10 shrink-0 items-center rounded-pill border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-45 ${
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-pill border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-45 ${
               pressed
                 ? "border-primary bg-primary text-[var(--primary-btn-fg)]"
                 : "border-border bg-surface text-text-2 hover:border-primary hover:text-primary"
