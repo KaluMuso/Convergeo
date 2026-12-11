@@ -23,28 +23,28 @@
   },
   "about": {
     "meta": {
-      "description": "⚠ Convergeo is Zambia's mobile-first marketplace for products, services and events — pay when your order arrives during our pilot."
+      "description": "⚠ Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card with escrow."
     },
     "hero": {
-      "subhead": "⚠ Convergeo brings products, services and events into one place — and during our pilot you pay when your order arrives."
+      "subhead": "⚠ Convergeo brings products, services and events into one place — with escrow on online payments."
     },
     "mission": {
       "body": "⚠ Make buying and selling online in Zambia safe, simple and fast — even on a slow connection. Every conversation can happen on WhatsApp, and online payment with buyer protection is coming soon."
     },
     "values": {
       "trust": {
-        "body": "⚠ You order, we deliver, you pay on arrival. No paying upfront and hoping a stranger delivers."
+        "body": "⚠ Online payments are held by Convergeo until you confirm delivery."
       },
       "local": {
-        "body": "⚠ Cash on delivery, landmark addressing, Lusaka delivery and nationwide pickup, priced in Kwacha."
+        "body": "⚠ Landmark addressing, Lusaka delivery or collect from the shop, priced in Kwacha."
       },
       "fair": {
         "body": "⚠ Transparent commissions shown before you publish. Online payouts are coming soon."
       }
     },
     "howItWorks": {
-      "step2": "⚠ Place your order and pay cash when it arrives. Online payment is coming soon.",
-      "step3": "⚠ Your order is delivered or ready for pickup.",
+      "step2": "⚠ Pay with MTN or Airtel Mobile Money or card with escrow protection.",
+      "step3": "⚠ Your order is delivered in Lusaka or ready to collect from the shop.",
       "step4": "⚠ We step in if anything goes wrong."
     }
   },

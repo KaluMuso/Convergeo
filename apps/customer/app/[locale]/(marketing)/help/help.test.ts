@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import marketingEn from "../../../../../../packages/i18n/messages/en/marketing.json";
+
 import {
   buildSearchIndex,
   getAllArticles,
@@ -105,8 +107,14 @@ describe("payment help copy (live MoMo + escrow)", () => {
 
   it("uses the public Convergeo brand, not legacy Vergeo5 or the legal entity name", () => {
     for (const article of getAllArticles()) {
-      expect(article.body, article.slug).not.toMatch(/vergeo5/i);
+      const bodyWithoutDomain = article.body.replace(/vergeo5\.com/gi, "");
+      expect(bodyWithoutDomain, article.slug).not.toMatch(/\bvergeo5\b/i);
       expect(article.body, article.slug).not.toMatch(/Convergeo Online Services/i);
     }
+  });
+
+  it("states support hours as Mon–Sat 08:00–18:00 in marketing contact copy", () => {
+    expect(marketingEn.contact.hours.body).toContain("Mon–Sat 08:00–18:00");
+    expect(marketingEn.contact.whatsapp.body).toContain("Mon–Sat 08:00–18:00");
   });
 });

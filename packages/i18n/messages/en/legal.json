@@ -40,7 +40,7 @@
       },
       "orders": {
         "heading": "Orders & delivery",
-        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka dispatch, nationwide pickup, or courier freight) depend on the listing. Track your order status in your account. Cash on delivery may be offered for eligible orders up to K500."
+        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account."
       },
       "tax": {
         "heading": "Tax posture",
@@ -60,7 +60,7 @@
       },
       "contact": {
         "heading": "Contact",
-        "body": "Questions about these terms? Contact us through the Help centre or email support@vergeo5.com. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005."
+        "body": "Questions about these terms? Contact us through the Help centre or email support@vergeo5.com. Support hours: Mon–Sat 08:00–18:00. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005."
       }
     }
   },
@@ -206,7 +206,7 @@
       },
       "contact": {
         "heading": "Vendor support",
-        "body": "Questions? Contact vendor support through the vendor app or Help centre."
+        "body": "Questions? Contact vendor support through the vendor app or Help centre. Support hours: Mon–Sat 08:00–18:00."
       }
     },
     "commissions": {
