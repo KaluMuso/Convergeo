@@ -24,14 +24,18 @@ duplicate customer emails are not possible from retries alone.
    1 min schedule, so two drains may run together. `process_webhook_event` reads `processed_at` then acts, with
    no row claim. Two concurrent drains could both apply the same event. The SUCCESS path is protected by the
    atomic RPC (`duplicate`), and FAILED goes through guarded transitions, but a duplicate `release_checkout_for_retry`
-   / audit row is possible. Fix proposal: claim rows with an atomic `UPDATE ... WHERE processed_at IS NULL`
-   (or `FOR UPDATE SKIP LOCKED`) before processing, and/or set drain maxTries to 2.
-2. **Daily report retry after a slow first attempt (low-medium).** If attempt 1 times out at 120 s but the server
-   finishes and inserts the report, attempt 2 recomputes evidence. Provider response hashes feed
-   `input_fingerprint`; if they changed, `_persist_report` raises `ImmutableReportConflict` (500) even though a
-   good report exists, and the run fails and alerts as P0. If attempt 1 is still running, attempt 2 can also hit the
-   unique constraint. Result is a false alarm, not wrong money. Fix proposal: treat the conflict as a success
-   `created:false` when a report for the date exists, or set daily-report maxTries to 1 (it runs daily, a human looks at failures).
+   / audit row is possible. A proper row claim needs a new column or lock
+   (a migration), and `processed_at` cannot double as the claim because some paths deliberately leave a row unprocessed
+   (for example a card receipt not yet verified). **Proposed fix (no migration): turn retry OFF on the drain node.**
+   The tick runs every minute, so the next tick is the retry. Two tries is not enough: 2 x 30 s + 5 s still exceeds
+   60 s. Apply with `update_workflow` op `setNodeSettings` on node "Webhook drain tick":
+   `{retryOnFail: false}` (King's word needed; not applied).
+2. **Daily report retry: no fix needed (corrected 11 Dec, second pass).** An earlier draft of this review said a slow
+   retry could raise `ImmutableReportConflict` and cause a false P0. That is only the legacy `_persist_report`
+   path. The prod path calls the `append_reconciliation_report_version` RPC (migration 20260930170000), which takes a
+   per-date stream lock (`FOR UPDATE`), returns `created:false` for identical inputs, and otherwise appends a new
+   version number. A retry (or an overlapping first attempt) therefore waits, then either dedupes or adds one more
+   immutable version; no error, no overwrite. Cost: at most an extra report version for the day.
 3. **Retries on non-transient errors (cosmetic).** A 401 Lenco IP allow-list rejection (the 5 Dec P0) is retried 3
    times: 3 harmless Lenco reads and a ~15 s delay on the P0 alert. Consider retrying only on timeouts/5xx.
 4. **Alert router keys:** `F25zEWiPoIveARys|Stock sweeper tick` still matches the live node name, so the
