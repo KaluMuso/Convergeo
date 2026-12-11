@@ -645,7 +645,7 @@
     "20261206140000_reviews_service_role_insert.sql": "ee4bf27101dda2f1bea1bc3f330a2650803acb8438d23f8432c05458482a7220",
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql": "2ad0beb2ac4ff51f3ff6c9e4c7015ef9e63d6045d215d4e013765633e45e5cdb",
     "20261211150000_vendor_commission_overrides.sql": "3b348c1e091589ebcf238df6c181cc134917f2f640cb9069ca01fcf155d0ae5f",
-    "20261212000000_whatsapp_opt_in_timestamp.sql": "9b495a91296cc81acee03c067212836c5941ebfa855ae15e9e1c6f3479fafa4c"
+    "20261212000000_whatsapp_opt_in_timestamp.sql": "1e6e112d76a08b2e9f29b3222d3883cad42dd1a4771b4ea9d4a69735a9ff892b"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -661,7 +661,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "8c887c52914a1e83d4c36659c35d5c82b9fb991a8188c7cd9929c99f76590647",
+    "scripts/ci/run_financial_real_stack.py": "5e1274b0672edb7d7737008988ea86e7d295a0e35e5b5e65bbd8087b742da3b3",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",

@@ -603,7 +603,7 @@ class NotificationDispatcher:
                             if is_marketing_template(template_name)
                             else "whatsapp_no_opt_in_email_opt_out"
                         ),
-                        payload=payload_dict,
+                        payload=original_payload,
                     )
                     return "skipped"
                 channel = "email"
@@ -623,7 +623,7 @@ class NotificationDispatcher:
             self.mark_suppressed(
                 row_id,
                 reason="marketing_opt_out",
-                payload=payload_dict,
+                payload=original_payload,
             )
             return "skipped"
 
@@ -645,7 +645,7 @@ class NotificationDispatcher:
                 self.mark_suppressed(
                     row_id,
                     reason="whatsapp_unavailable_email_opt_out",
-                    payload=payload_dict,
+                    payload=original_payload,
                 )
                 return "skipped"
             channel = "email"
@@ -694,7 +694,7 @@ class NotificationDispatcher:
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=payload_dict)
+            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=original_payload)
             return "skipped"
 
         if channel == "email" and "pickup_pin" in send_payload:
@@ -733,7 +733,7 @@ class NotificationDispatcher:
                 failure_kind=failure_kind,
                 notif_prefs=notif_prefs,
                 template=fresh.get("template") if isinstance(fresh.get("template"), str) else None,
-                payload=payload_dict,
+                payload=original_payload,
                 attempts=attempts,
             )
             self.mark_failed(row_id, attempts=attempts)

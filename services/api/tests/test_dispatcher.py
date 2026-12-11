@@ -996,3 +996,37 @@ async def test_sent_payload_stores_only_original_payload_and_message_id(
     stored = store.outbox[row["id"]]["payload"]
     assert stored == {"recipient_id": "user-1", "whatsapp_message_id": "wamid.PII"}
     assert "+260970000000" not in str(stored)
+
+
+@pytest.mark.asyncio
+async def test_fallback_row_keeps_only_original_payload_without_injected_contacts(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    class _FailingWhatsApp:
+        async def send(self, message: Any) -> SendResult:
+            return SendResult(success=False, failure_kind=FailureKind.PERMANENT)
+
+    dispatcher._adapters["whatsapp"] = _FailingWhatsApp()  # type: ignore[assignment]
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "bem",
+        "notif_prefs": {},
+    }
+    row = _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-fb",
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert store.outbox[row["id"]]["status"] == "failed"
+    fallbacks = [r for r in store.outbox.values() if r["id"] != row["id"]]
+    assert fallbacks, "expected a fallback row"
+    for fallback in fallbacks:
+        assert "+260970000000" not in str(fallback["payload"])
+        assert "phone" not in fallback["payload"]
+        assert "to" not in fallback["payload"]
