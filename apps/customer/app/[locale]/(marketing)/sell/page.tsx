@@ -1,6 +1,5 @@
-import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
-import { createTranslator, type AbstractIntlMessages } from "next-intl";
-import { getMessages, setRequestLocale } from "next-intl/server";
+import { LOCALES } from "@vergeo/i18n";
+import { setRequestLocale } from "next-intl/server";
 
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 
@@ -12,24 +11,9 @@ import { Hero } from "./_components/hero";
 import { HowItWorks } from "./_components/how-it-works";
 import { KycExplainer } from "./_components/kyc-explainer";
 import { PayoutPromise } from "./_components/payout-promise";
+import { getPitchTranslator, type PitchTranslator } from "./_components/pitch-translator";
 
 import type { Metadata } from "next";
-
-type PitchTranslator = {
-  (key: string, values?: Record<string, string | number>): string;
-};
-
-async function getPitchTranslator(locale: string): Promise<PitchTranslator> {
-  const baseMessages = await getMessages();
-  const vendorMessages = await loadNamespace(locale as Locale, "vendor");
-  const messages = { ...baseMessages, vendor: vendorMessages } as AbstractIntlMessages;
-
-  return createTranslator({
-    locale,
-    messages,
-    namespace: "vendor.pitch",
-  }) as unknown as PitchTranslator;
-}
 
 type PageProps = {
   params: Promise<{ locale: string }>;
