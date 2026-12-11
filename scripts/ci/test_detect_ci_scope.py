@@ -36,8 +36,16 @@ class DetectCiScopeTests(unittest.TestCase):
 
     def test_frontend_files_read_by_api_tests_keep_python(self) -> None:
         for path in ("packages/analytics/events.json", "packages/types/src/db.ts",
-                     "apps/customer/package.json", "pnpm-lock.yaml"):
+                     "packages/i18n/messages/en.json", "e2e/fixtures/seed.generated.ts",
+                     "apps/customer/package.json", "apps/admin/lib/roles-api.ts",
+                     "pnpm-lock.yaml"):
             self.assertTrue(pr([path], base="master")["run_python"], path)
+
+    def test_mixed_with_unknown_paths_never_skips(self) -> None:
+        for files in (["apps/customer/a.tsx", "docs/ops/lenco/f2-required-nodes.txt"],
+                      ["apps/customer/a.tsx", "scripts/ops/x.py"]):
+            self.assertTrue(pr(files, base="master")["run_python"], files)
+        self.assertTrue(pr(["services/api/app/x.py", "scripts/a.mjs"], base="master")["run_js"])
 
     def test_api_only_skips_js_and_perf(self) -> None:
         result = pr(["services/api/app/routers/catalog.py"], base="master")

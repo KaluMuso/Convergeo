@@ -113,9 +113,14 @@ TEST_ONLY = re.compile(
 # types, install manifests). A frontend-only PR skips the Python API shards unless
 # it touches one of these.
 API_READS_FRONTEND = re.compile(
-    r"^(?:packages/(?:analytics|types|config)/|apps/customer/(?:package\.json|next\.config)|"
-    r"package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$)"
+    r"^(?:apps/customer/(?:package\.json|next\.config)|apps/admin/lib/roles-api)"
 )
+
+# Safe-to-skip sets. Python shards are skipped only when EVERY changed file is an
+# app source file (packages/, e2e/, root manifests and unknown paths are read by
+# API tests); JS is skipped only when EVERY changed file is under services/api/.
+APPS_ONLY = re.compile(r"^apps/")
+API_ONLY = re.compile(r"^services/api/")
 
 COORDINATOR_REVIEW_PREFIX = "codex/coordinator-ci-review-"
 
@@ -192,11 +197,9 @@ def classify(
     if bool(files) and all(TEST_ONLY.match(path) for path in files) and not money:
         run_typegen = run_heavy = run_perf = False
     if not money:
-        # Frontend-only: the Python API shards only matter if the change touches a
-        # file the API tests read. API-only: no JS/TS source changed.
-        if not backend and not _any(API_READS_FRONTEND, files):
+        if all(APPS_ONLY.match(f) and not API_READS_FRONTEND.match(f) for f in files):
             run_python = False
-        if backend and not frontend:
+        if all(API_ONLY.match(f) for f in files):
             run_js = False
 
     return {
