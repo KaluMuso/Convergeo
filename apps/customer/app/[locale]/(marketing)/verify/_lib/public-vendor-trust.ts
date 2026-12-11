@@ -10,6 +10,36 @@ export type PublicVendorTrust = {
 };
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const HTTPS_CLOUDINARY_LOGO = /^https:\/\/res\.cloudinary\.com\//i;
+
+function isCloudinaryPublicId(value: string): boolean {
+  return !value.startsWith("http://") && !value.startsWith("https://");
+}
+
+/** Trust-safe logo reference for rendering (Cloudinary id or https res.cloudinary.com URL). */
+export function normalizePublicLogoUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (isCloudinaryPublicId(trimmed)) return trimmed;
+  if (!HTTPS_CLOUDINARY_LOGO.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+/** CSS-safe `url("…")` value for HTTPS Cloudinary logos (not public ids). */
+export function logoBackgroundImageStyle(logoUrl: string): { backgroundImage: string } | null {
+  const safe = normalizePublicLogoUrl(logoUrl);
+  if (!safe || isCloudinaryPublicId(safe)) return null;
+  return { backgroundImage: `url(${JSON.stringify(safe)})` };
+}
 
 export function normalizeShopSlug(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
@@ -50,7 +80,7 @@ export function pickPublicVendorTrust(payload: unknown): PublicVendorTrust | nul
   return {
     slug,
     displayName,
-    logoUrl: readOptionalString(row.logo_url),
+    logoUrl: normalizePublicLogoUrl(readOptionalString(row.logo_url)),
     verified: row.verified === true,
     kycTier: readKycTier(row.kyc_tier),
     joinedAt: readOptionalString(row.created_at),

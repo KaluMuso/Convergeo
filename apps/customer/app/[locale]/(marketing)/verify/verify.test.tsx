@@ -17,6 +17,22 @@ describe("normalizeShopSlug", () => {
   });
 });
 
+const poisonedVendorApiPayload = {
+  vendor: {
+    slug: "demo-shop",
+    display_name: "Demo Shop",
+    logo_url: "shops/demo",
+    verified: true,
+    kyc_tier: 2,
+    created_at: "2026-01-15T10:00:00Z",
+    whatsapp_msisdn: "+260970000000",
+    business_id: "secret-business-uuid-9f3a",
+    tpin: "999888777",
+    vendor_locations: [{ phone: "0971234567", landmark: "Leak Street" }],
+  },
+  listings: [{ id: "listing-1", payout_momo: "0977654321" }],
+};
+
 describe("pickPublicVendorTrust", () => {
   it("keeps only public trust fields", () => {
     const picked = pickPublicVendorTrust({
@@ -43,6 +59,20 @@ describe("pickPublicVendorTrust", () => {
       joinedAt: "2026-01-15T10:00:00Z",
     });
     expect(JSON.stringify(picked)).not.toMatch(/whatsapp|phone|business/i);
+  });
+
+  it("drops non-Cloudinary logo URLs", () => {
+    const picked = pickPublicVendorTrust({
+      vendor: {
+        slug: "demo-shop",
+        display_name: "Demo Shop",
+        logo_url: 'https://evil.test/x");background:url(javascript:alert(1)',
+        verified: false,
+        kyc_tier: 0,
+        created_at: null,
+      },
+    });
+    expect(picked?.logoUrl).toBeNull();
   });
 });
 
@@ -75,6 +105,41 @@ describe("VendorVerifyResultCard", () => {
     },
     viewShop: "View shop",
   };
+
+  it("end-to-end: poisoned directory payload yields HTML with no PII or payout fields", () => {
+    const vendor = pickPublicVendorTrust(poisonedVendorApiPayload);
+    expect(vendor).not.toBeNull();
+    const { container } = render(
+      <VendorVerifyResultCard
+        locale="en"
+        vendor={vendor!}
+        labels={{
+          verified: "Verified",
+          unverified: "Unverified",
+          verifiedDescription: "Checks passed.",
+          unverifiedDescription: "Not verified yet.",
+          shopName: "Shop name",
+          joined: "Joined",
+          kycLevel: "Verification level",
+          kycLevels: {
+            none: "None",
+            tier1: "Tier 1",
+            tier2: "Tier 2",
+            tier3: "Tier 3",
+          },
+          viewShop: "View shop",
+        }}
+      />,
+    );
+    const html = container.innerHTML;
+    expect(html).not.toContain("secret-business-uuid-9f3a");
+    expect(html).not.toContain("+260970000000");
+    expect(html).not.toContain("0971234567");
+    expect(html).not.toContain("0977654321");
+    expect(html).not.toContain("999888777");
+    expect(html).not.toContain("Leak Street");
+    expect(html).not.toMatch(/whatsapp|business_id|payout|tpin/i);
+  });
 
   it("does not expose phone, TPIN, ID, KYC documents, or payout details in rendered HTML", () => {
     const { container } = render(

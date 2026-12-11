@@ -1,15 +1,29 @@
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import Link from "next/link";
 
+import {
+  formatJoinedDate,
+  kycLevelKey,
+  logoBackgroundImageStyle,
+  normalizePublicLogoUrl,
+  type PublicVendorTrust,
+} from "../_lib/public-vendor-trust";
+
+import { VendorVerifyBadge, type VendorVerifyBadgeLabels } from "./vendor-verify-badge";
+
 function isCloudinaryPublicId(value: string): boolean {
   return !value.startsWith("http://") && !value.startsWith("https://");
 }
 
 function VendorLogoMark({ logoUrl, fallbackLetter }: { logoUrl: string; fallbackLetter: string }) {
-  if (isCloudinaryPublicId(logoUrl)) {
+  const safe = normalizePublicLogoUrl(logoUrl);
+  if (!safe) {
+    return null;
+  }
+  if (isCloudinaryPublicId(safe)) {
     return (
       <CloudinaryImageStatic
-        publicId={logoUrl}
+        publicId={safe}
         alt=""
         width={56}
         ratio="1/1"
@@ -17,19 +31,19 @@ function VendorLogoMark({ logoUrl, fallbackLetter }: { logoUrl: string; fallback
       />
     );
   }
+  const bgStyle = logoBackgroundImageStyle(safe);
+  if (!bgStyle) {
+    return null;
+  }
   return (
     <div
       className="h-14 w-14 shrink-0 rounded-lg border border-border bg-cover bg-center"
-      style={{ backgroundImage: `url(${logoUrl})` }}
+      style={bgStyle}
       role="img"
       aria-label={fallbackLetter}
     />
   );
 }
-
-import { formatJoinedDate, kycLevelKey, type PublicVendorTrust } from "../_lib/public-vendor-trust";
-
-import { VendorVerifyBadge, type VendorVerifyBadgeLabels } from "./vendor-verify-badge";
 
 export type VendorVerifyResultLabels = VendorVerifyBadgeLabels & {
   shopName: string;
@@ -49,6 +63,9 @@ export function VendorVerifyResultCard({ locale, vendor, labels }: VendorVerifyR
   const joined = formatJoinedDate(vendor.joinedAt, locale);
   const kycKey = kycLevelKey(vendor.kycTier);
   const kycLabel = labels.kycLevels[kycKey];
+  const logoMark = vendor.logoUrl ? (
+    <VendorLogoMark logoUrl={vendor.logoUrl} fallbackLetter={vendor.displayName} />
+  ) : null;
 
   return (
     <article
@@ -56,9 +73,7 @@ export function VendorVerifyResultCard({ locale, vendor, labels }: VendorVerifyR
       className="space-y-4 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6"
     >
       <div className="flex items-start gap-3">
-        {vendor.logoUrl ? (
-          <VendorLogoMark logoUrl={vendor.logoUrl} fallbackLetter={vendor.displayName} />
-        ) : (
+        {logoMark ?? (
           <div
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-lg font-semibold text-text-2"
             aria-hidden

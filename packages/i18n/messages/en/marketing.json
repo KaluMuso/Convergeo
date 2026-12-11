@@ -48,13 +48,13 @@
   },
   "verify": {
     "meta": {
-      "title": "Verify a seller on Vergeo5",
+      "title": "Verify a seller on Convergeo",
       "description": "Check a shop's verification badge, join date and KYC level before you pay — without exposing private documents or contact details."
     },
     "hero": {
       "eyebrow": "Trust and safety",
       "headline": "Verify a seller",
-      "subhead": "Enter the shop's Vergeo5 handle to see whether it is verified. Use this before you send money outside the app."
+      "subhead": "Enter the shop's Convergeo handle to see whether it is verified. Use this before you send money outside the app."
     },
     "form": {
       "slugLabel": "Shop handle",
@@ -66,11 +66,11 @@
     "status": {
       "verified": "Verified",
       "unverified": "Unverified",
-      "verifiedDescription": "This shop passed Vergeo5 identity or business checks.",
+      "verifiedDescription": "This shop passed Convergeo identity or business checks.",
       "unverifiedDescription": "We have not completed verification for this shop yet, or it is self-listed only."
     },
     "fields": {
-      "joined": "Joined Vergeo5",
+      "joined": "Joined Convergeo",
       "kycLevel": "Verification level",
       "shopName": "Shop name"
     },
@@ -90,7 +90,7 @@
       "invalidSlug": "Enter a valid shop handle (letters, numbers and hyphens only)."
     },
     "privacy": "We never show ID documents, phone numbers, TPIN or payout details on this page.",
-    "viewShop": "View shop on Vergeo5"
+    "viewShop": "View shop on Convergeo"
   },
   "contact": {
     "meta": {
