@@ -7,13 +7,13 @@
           "interval": [
             {
               "field": "hours",
-              "hoursInterval": 2
+              "hoursInterval": 1
             }
           ]
         }
       },
       "id": "schedule-trigger",
-      "name": "Every Two Hours",
+      "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 300]
@@ -63,7 +63,7 @@
     }
   ],
   "connections": {
-    "Every Two Hours": {
+    "Every Hour": {
       "main": [
         [
           {

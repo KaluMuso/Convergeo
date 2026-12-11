@@ -53,7 +53,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const k = (n) => 'K' + Math.trunc(n / 100) + '.' + String(Math.abs(n % 100)).padStart(2, '0');\nconst d = $input.first().json;\nif (!d || !d.orders || !d.last_24h || !d.totals) {\n  throw new Error('Ops digest returned an unexpected body');\n}\nconst s = d.orders.by_status || {};\nconst rec = d.reconciliation || {};\nconst lines = [\n  '*Vergeo5 daily ops digest*',\n  'Last 24h: ' + d.last_24h.orders_created + ' orders, ' + d.last_24h.orders_completed + ' completed, ' + d.last_24h.orders_cancelled + ' cancelled; ' + d.last_24h.new_profiles + ' new accounts, ' + d.last_24h.new_vendors + ' new vendors',\n  'All time: GMV ' + k(d.gmv_ngwee) + ', ' + d.orders.total + ' orders',\n  'Payouts due: ' + d.payouts_due.count + ' (' + k(d.payouts_due.amount_ngwee) + '), KYC queue ' + d.kyc_queue_depth + ', open flags ' + d.flags_pending,\n  'Reconciliation: ' + (rec.status || 'unknown'),\n  'Catalog: ' + d.totals.active_vendors + ' active vendors, ' + d.totals.active_listings + ' active listings',\n  'Notifications: ' + d.totals.pending_notifications + ' pending, ' + d.last_24h.failed_notifications + ' failed in 24h',\n];\nreturn [{ json: { text: lines.join('\\n') } }];"
+        "jsCode": "const k = (n) => 'K' + Math.trunc(n / 100) + '.' + String(Math.abs(n % 100)).padStart(2, '0');\nconst d = $input.first().json;\nif (!d || !d.orders || !d.payouts_due || !d.last_24h) {\n  throw new Error('Ops digest returned an unexpected body');\n}\nconst rec = d.reconciliation || {};\nconst day = d.last_24h;\nconst lines = [\n  '*Vergeo5 ops digest* (read-only, n8n report)',\n  'Orders: ' + d.orders.total + ' total, GMV ' + k(d.gmv_ngwee) + '; 24h created ' + day.orders_created + ', completed ' + day.orders_completed,\n  'Money: payouts due ' + d.payouts_due.count + ' (' + k(d.payouts_due.amount_ngwee) + '), reconciliation ' + (rec.status || 'unknown'),\n  'Failures: reconciliation ' + (rec.has_mismatch ? 'mismatch' : 'ok') + (rec.evidence_state ? ' (' + rec.evidence_state + ')' : '') + '; failed notifications 24h ' + day.failed_notifications,\n  'Approvals waiting: KYC queue ' + d.kyc_queue_depth + ', open flags ' + d.flags_pending,\n];\nreturn [{ json: { text: lines.join('\\n') } }];"
       },
       "id": "format-digest",
       "name": "Format Digest",
@@ -98,7 +98,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ channel: $env.OPS_REPORTS_SLACK_CHANNEL || 'C0CKP9EC3BQ', text: $json.text }) }}",
+        "jsonBody": "={{ JSON.stringify({ channel: $env.OPS_DIGEST_SLACK_CHANNEL || '#ops', text: $json.text }) }}",
         "options": {
           "timeout": 30000
         }
@@ -193,7 +193,8 @@
   },
   "versionId": "pilot-ops-digest-slack",
   "meta": {
-    "templateCredsSetupCompleted": false
+    "templateCredsSetupCompleted": false,
+    "note": "Uses GET /internal/n8n/reports/ops-digest (not /internal/digest — admin-digest.json owns that). Slack channel: set OPS_DIGEST_SLACK_CHANNEL to #ops (no hardcoded channel id)."
   },
   "tags": [
     {

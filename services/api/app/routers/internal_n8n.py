@@ -16,6 +16,8 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.dispatcher import has_any_channel_enabled
+from app.services.notifications.fallback import channel_enabled
+from app.services.notifications.marketing_urls import customer_marketing_urls, order_review_url
 from fastapi import APIRouter, Depends, Request
 from postgrest.exceptions import APIError
 
@@ -41,7 +43,8 @@ _MARKETING_EVENT_TYPES = frozenset(
 _ISOLATABLE_OUTBOX_ERRORS = frozenset({"23502", "23503", "23514"})
 
 KYC_STALLED_HOURS = 48
-REVIEW_REQUEST_HOURS = 24
+REVIEW_REQUEST_DELAY_KEY = "review_request_delay_hours"
+DEFAULT_REVIEW_REQUEST_DELAY_HOURS = 24
 # Never ask about orders completed longer ago than this: switching the job on must not
 # email the whole order history.
 REVIEW_REQUEST_MAX_AGE_DAYS = 7
@@ -348,10 +351,18 @@ def fetch_low_stock(client: Any) -> list[dict[str, Any]]:
     return items
 
 
+def _review_request_delay_hours(client: Any) -> int:
+    hours = _read_platform_config_int(
+        client, REVIEW_REQUEST_DELAY_KEY, DEFAULT_REVIEW_REQUEST_DELAY_HOURS
+    )
+    return max(1, min(hours, 168))
+
+
 def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
-    """Orders completed 24h-7d ago with no review and no prior review-request row."""
+    """Orders completed delay-7d ago with no review and no prior review-request row."""
     now = _iso_now()
-    completed_cutoff = (now - timedelta(hours=REVIEW_REQUEST_HOURS)).isoformat()
+    delay_hours = _review_request_delay_hours(client)
+    completed_cutoff = (now - timedelta(hours=delay_hours)).isoformat()
     oldest = (now - timedelta(days=REVIEW_REQUEST_MAX_AGE_DAYS)).isoformat()
     orders_response = (
         _table(client, "orders")
@@ -417,6 +428,7 @@ def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
         phone = phone.strip() if isinstance(phone, str) else ""
         vendor = vendors_by_id.get(str(order.get("vendor_id", "")))
         vendor_name = str(vendor.get("display_name", "")) if vendor else ""
+        locale = str(profile.get("locale", "en"))
         items.append(
             {
                 "order_id": order_id,
@@ -426,7 +438,9 @@ def fetch_review_requests(client: Any) -> list[dict[str, Any]]:
                 "completed_at": completed_at,
                 "recipient_id": customer_id,
                 "phone_e164": phone,
-                "locale": str(profile.get("locale", "en")),
+                "locale": locale,
+                "review_url": order_review_url(locale=locale, order_id=order_id),
+                **customer_marketing_urls(locale=locale),
             }
         )
     return items
@@ -456,48 +470,11 @@ def _orders_with_reviews(client: Any, order_ids: list[str]) -> set[str]:
 
 
 def fetch_abandoned_carts(client: Any) -> list[dict[str, Any]]:
-    """Abandoned-cart recovery candidates — empty while feature flag is OFF."""
-    if not _is_feature_flag_enabled(client, _ABANDONED_CART_FLAG):
-        return []
+    """Abandoned-checkout recovery candidates (funnel sweeper); empty while flag is OFF."""
+    _ = client
+    from app.services.analytics import funnel
 
-    cutoff = (_iso_now() - timedelta(hours=24)).isoformat()
-    # Never mail old history when the flag is switched on: 24h to 48h only.
-    oldest = (_iso_now() - timedelta(hours=48)).isoformat()
-    response = (
-        _table(client, "carts")
-        .select("id, user_id, status, updated_at")
-        .eq("status", "abandoned")
-        .gte("updated_at", oldest)
-        .lt("updated_at", cutoff)
-        .limit(_BATCH_LIMIT)
-        .execute()
-    )
-    cart_rows = _rows(response)
-    if not cart_rows:
-        return []
-
-    user_ids = {str(row["user_id"]) for row in cart_rows if row.get("user_id")}
-    profiles = _load_profiles(client, user_ids)
-
-    items: list[dict[str, Any]] = []
-    for cart in cart_rows:
-        user_id = cart.get("user_id")
-        if not user_id:
-            continue
-        customer_id = str(user_id)
-        profile = profiles.get(customer_id, {})
-        phone = profile.get("phone")
-        phone = phone.strip() if isinstance(phone, str) else ""
-        items.append(
-            {
-                "cart_id": str(cart["id"]),
-                "recipient_id": customer_id,
-                "phone_e164": phone,
-                "locale": str(profile.get("locale", "en")),
-                "abandoned_at": str(cart.get("updated_at", "")),
-            }
-        )
-    return items
+    return funnel.list_abandoned_recovery_candidates()
 
 
 def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
@@ -665,20 +642,28 @@ def _enqueue_items(
         profiles_by_id = _load_profiles(client, recipient_ids)
 
     for item in items:
+        outbox_channel = "whatsapp"
         if marketing:
             recipient_id = str(item.get("recipient_id", ""))
             profile = profiles_by_id.get(recipient_id, {})
             notif_prefs = profile.get("notif_prefs")
             prefs = notif_prefs if isinstance(notif_prefs, dict) else {}
-            if not has_any_channel_enabled(prefs):
+            if event_type == "abandoned_cart":
+                if not channel_enabled("email", prefs):
+                    skipped += 1
+                    continue
+                outbox_channel = "email"
+            elif not has_any_channel_enabled(prefs):
                 skipped += 1
                 continue
         entity_id = str(item.get("dedupe_entity") or item[entity_key])
+        if event_type == "abandoned_cart":
+            entity_id = str(item.get("dedupe_entity") or item.get("recipient_id") or entity_id)
         row = enqueue_outbox_row(
             client.client,
             event_type=event_type,
             entity_id=entity_id,
-            channel="whatsapp",
+            channel=outbox_channel,
             template=template,
             payload=item,
         )

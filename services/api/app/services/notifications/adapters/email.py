@@ -15,6 +15,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
+from app.services.notifications.dispatcher import is_marketing_template
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
 
@@ -526,6 +527,8 @@ def render_email_html(
         "description_preview": html.escape(str(payload.get("description_preview") or "")),
         "track_url": html.escape(str(payload.get("track_url") or "")),
         "review_url": html.escape(str(payload.get("review_url") or "")),
+        "checkout_url": html.escape(str(payload.get("checkout_url") or "")),
+        "unsubscribe_url": html.escape(str(payload.get("unsubscribe_url") or "")),
         "quote_price": html.escape(_ngwee_field(payload, "quote_price_ngwee")),
         "import_title": html.escape(str(payload.get("title") or "your import request")),
         "import_total": html.escape(_ngwee_field(payload, "total_ngwee")),
@@ -600,10 +603,19 @@ def render_email_html(
     body = strings["body"].format(**vars_map)
     subject_key = strings["subject_key"]
     body_key = strings["body_key"]
+    footer = '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
+    if is_marketing_template(template_name):
+        unsub = vars_map.get("unsubscribe_url", "")
+        if unsub:
+            footer = (
+                f'<p style="color:#666;font-size:12px">'
+                f'<a href="{unsub}">Manage notification preferences</a> to opt out of marketing email.'
+                f"</p>{footer}"
+            )
     wrapped = (
         '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
         f"{body}"
-        '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
+        f"{footer}"
         "</div>"
     )
     return subject, wrapped, subject_key, body_key
