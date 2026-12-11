@@ -2012,7 +2012,13 @@ def accept_rfq_into_cart(
             }
         ).execute()
 
-    service.table("rfq_threads").update({"status": "accepted"}).eq("id", rfq_id).execute()
+    from app.services.rfq.listing_thread_state import accept_quoted_for_customer
+
+    accept_quoted_for_customer(
+        service,
+        thread=rfq_row,
+        customer_id=owner.user_id,
+    )
 
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)
