@@ -18,10 +18,7 @@ from app.routers.internal_n8n import (
     _table,
     require_internal_n8n_token,
 )
-from app.services.payments.lenco.reconciliation import (
-    LencoReconciliationAdapter,
-    LencoReconciliationError,
-)
+from app.services.payments.lenco.reconciliation import LencoReconciliationAdapter
 from app.services.payouts.batching import list_vendors_with_released_balance
 from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
 from app.services.payouts.gate import payouts_enabled
@@ -174,18 +171,32 @@ async def _lenco_available_balance_ngwee() -> int | None:
     adapter = LencoReconciliationAdapter(configured_account_id=account_id)
     try:
         return await adapter.fetch_available_balance_ngwee()
-    except (LencoReconciliationError, ValueError):
+    except Exception:  # noqa: BLE001 - unset token, bad body, network: always "unreadable"
+        # Fixed string only: never log the exception text (it can carry URLs or key names).
         logger.warning("ops_money_lenco_balance_unreadable")
         return None
     finally:
         await adapter.aclose()
 
 
+_SUM_PAGE = 1000
+_SUM_MAX_PAGES = 100
+
+
 def _sum_amount(client: Any, table: str, **filters: Any) -> int:
-    query = _table(client, table).select("amount_ngwee")
-    for column, value in filters.items():
-        query = query.eq(column, value)
-    return sum(int(r.get("amount_ngwee") or 0) for r in _rows(query.limit(1000).execute()))
+    """Sum amount_ngwee over every matching row, page by page (never silently truncated)."""
+    total = 0
+    for page in range(_SUM_MAX_PAGES):
+        query = _table(client, table).select("amount_ngwee")
+        for column, value in filters.items():
+            query = query.eq(column, value)
+        rows = _rows(
+            query.order("id").range(page * _SUM_PAGE, (page + 1) * _SUM_PAGE - 1).execute()
+        )
+        total += sum(int(r.get("amount_ngwee") or 0) for r in rows)
+        if len(rows) < _SUM_PAGE:
+            return total
+    raise RuntimeError("payouts sum exceeds the page cap")
 
 
 def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str, Any]:

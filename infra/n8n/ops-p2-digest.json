@@ -11,10 +11,7 @@
       "name": "Read me",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        0,
-        -200
-      ]
+      "position": [0, -200]
     },
     {
       "parameters": {
@@ -31,10 +28,7 @@
       "name": "Daily 08:00 Lusaka",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        0,
-        300
-      ]
+      "position": [0, 300]
     },
     {
       "parameters": {
@@ -59,10 +53,7 @@
       "name": "Fetch Ops Money",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        220,
-        300
-      ],
+      "position": [220, 300],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
@@ -85,10 +76,7 @@
       "name": "Cloudinary Usage",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        440,
-        300
-      ],
+      "position": [440, 300],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpBasicAuth": {
@@ -114,10 +102,7 @@
       "name": "Supabase Usage",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        660,
-        300
-      ],
+      "position": [660, 300],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
@@ -140,10 +125,7 @@
       "name": "OpenRouter Usage",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        880,
-        300
-      ],
+      "position": [880, 300],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
@@ -162,10 +144,7 @@
       "name": "Evaluate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1100,
-        300
-      ]
+      "position": [1100, 300]
     },
     {
       "parameters": {
@@ -175,7 +154,7 @@
         "url": "https://api.resend.com/emails",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ from: 'Vergeo5 Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
         "options": {
           "timeout": 20000
         }
@@ -184,10 +163,7 @@
       "name": "Email Both Operators",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        1320,
-        300
-      ],
+      "position": [1320, 300],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",

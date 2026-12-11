@@ -13,6 +13,8 @@ from app.services.payments.lenco.reconciliation import (
     LencoReconciliationAdapter,
     LencoReconciliationError,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 class _Table:
@@ -45,6 +47,18 @@ class _Table:
 
     def limit(self, *_a: Any) -> _Table:
         return self
+
+    def order(self, *_a: Any) -> _Table:
+        return self
+
+    def range(self, start: int, end: int) -> _Table:
+        self._log.append((self._name, "range", (start, end)))
+        return _Table(self._name, self._rows[start : end + 1], self._log)
+
+    def __getattr__(self, name: str) -> Any:
+        if name in {"insert", "update", "upsert", "delete", "rpc"}:
+            raise AssertionError(f"read-only report attempted a write: {name}")
+        raise AttributeError(name)
 
     def execute(self) -> Any:
         return SimpleNamespace(data=self._rows, count=len(self._rows))
@@ -169,3 +183,41 @@ def test_route_requires_the_internal_token() -> None:
     route = next(r for r in reports.router.routes if getattr(r, "path", "").endswith("/ops-money"))
     deps = [d.call for d in route.dependant.dependencies]  # type: ignore[attr-defined]
     assert reports.require_internal_n8n_token in deps
+
+
+def test_payouts_sum_pages_past_1000_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    _prep(monkeypatch, total=0)
+    rows = [{"amount_ngwee": 1}] * 2500
+    out = reports.build_ops_money(_Client({"payouts": rows}), lenco_balance_ngwee=None)
+    # pending + processing each see all 2500 rows (same fake rows for both statuses)
+    assert out["payouts_due_ngwee"] == 5000
+
+
+def test_balance_is_none_when_token_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unset LENCO_API_TOKEN raises KeyError inside the adapter; the report must not 500."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "acc-1")
+    monkeypatch.delenv("LENCO_API_TOKEN", raising=False)
+    assert asyncio.run(reports._lenco_available_balance_ngwee()) is None
+
+
+def test_report_performs_zero_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    _prep(monkeypatch)
+    # _Table raises AssertionError on any write verb; reaching the end proves none was used.
+    reports.build_ops_money(_Client({"payouts": [{"amount_ngwee": 1}]}), lenco_balance_ngwee=1)
+
+
+def _http_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    from app.main import create_app
+
+    monkeypatch.setenv("INTERNAL_N8N_TOKEN", "t" * 40)
+    app: FastAPI = create_app()
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_endpoint_rejects_missing_and_wrong_token_with_401(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _http_client(monkeypatch)
+    path = "/internal/n8n/reports/ops-money"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers={"X-Internal-Token": "wrong"}).status_code == 401

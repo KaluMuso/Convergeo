@@ -11,10 +11,7 @@
       "name": "Read me",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        0,
-        -200
-      ]
+      "position": [0, -200]
     },
     {
       "parameters": {
@@ -31,10 +28,7 @@
       "name": "Every 5 minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        0,
-        300
-      ]
+      "position": [0, 300]
     },
     {
       "parameters": {
@@ -59,10 +53,7 @@
       "name": "Fetch Ops Money",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        240,
-        300
-      ],
+      "position": [240, 300],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
@@ -81,10 +72,7 @@
       "name": "Evaluate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        480,
-        300
-      ]
+      "position": [480, 300]
     },
     {
       "parameters": {
@@ -94,7 +82,7 @@
         "url": "https://api.resend.com/emails",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ from: 'Vergeo5 Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
         "options": {
           "timeout": 20000
         }
@@ -103,10 +91,7 @@
       "name": "Email Both Operators",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        720,
-        300
-      ],
+      "position": [720, 300],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -152,10 +137,7 @@
       "name": "P0 and not recovery?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        720,
-        460
-      ]
+      "position": [720, 460]
     },
     {
       "parameters": {
@@ -204,10 +186,7 @@
       "name": "SMS P0 (disabled until provider live)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        940,
-        460
-      ],
+      "position": [940, 460],
       "disabled": true,
       "onError": "continueRegularOutput"
     }

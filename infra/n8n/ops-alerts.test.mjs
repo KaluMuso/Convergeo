@@ -34,6 +34,17 @@ test('every ops workflow ships inactive, Lusaka time, with no inline secrets', (
   }
 });
 
+test('operator addresses come from env, not the file; brand is Convergeo', () => {
+  for (const f of FILES) {
+    const raw = JSON.stringify(load(f));
+    assert.ok(!/@gmail\.com/.test(raw), `${f} hardcodes an address`);
+    assert.ok(!/Vergeo5 Alert/.test(raw), `${f} uses the old brand in the alert`);
+  }
+  const email = load('ops-uptime-checks.json').nodes.find((n) => n.name === 'Email Both Operators');
+  assert.match(email.parameters.jsonBody, /OPS_ALERT_EMAIL_TO/);
+  assert.match(email.parameters.jsonBody, /Convergeo Alert/);
+});
+
 test('SMS nodes ship disabled while no SMS provider is live', () => {
   for (const f of ['ops-uptime-checks.json', 'ops-money-checks.json']) {
     const sms = load(f).nodes.filter((n) => /^SMS/.test(n.name));
