@@ -64,7 +64,7 @@
       "primaryCta": "Start selling — create account",
       "secondaryCta": "See commissions",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "Sellers get the free tier (up to 30 listings) once their ID is verified and approved."
+      "freeTierNote": "Once your ID is verified and approved, you get 30 products in your first month, then 20."
     },
     "valueProps": {
       "heading": "Five ways to grow",
@@ -136,7 +136,7 @@
         "t1": {
           "badge": "T1 · Seller",
           "title": "Same-day selling",
-          "description": "NRC photo + selfie. Up to 30 listings; first 5 orders capped at K500 each."
+          "description": "NRC photo + selfie. 30 products in your first month, then 20; first 5 orders capped at K500 each."
         },
         "t2": {
           "badge": "T2 · Verified business",
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "Are there monthly fees?",
-          "answer": "No. Convergeo is free to list at launch. You pay a commission only when you sell. The free tier includes up to 30 listings."
+          "answer": "No. Convergeo is free to list at launch. You pay a commission only when you sell. You can list 30 products in your first month, then 20."
         },
         "payout": {
           "question": "When do I get paid?",
@@ -3279,7 +3279,7 @@
   },
   "trial": {
     "banner": "Free Business plan until {date}",
-    "detail": "No plan fee is charged during your trial."
+    "detail": "No plan fee is charged during your trial. Your first month starts when your shop is approved: 30 products in your first month, then 20."
   },
   "extras": {
     "title": "Extras",

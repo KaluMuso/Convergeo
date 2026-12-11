@@ -195,6 +195,8 @@ REVIEWED_SUFFIX = (
     "20261212000000_whatsapp_opt_in_timestamp.sql",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000_shop_sticker_flag.sql",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212020000_trial_starts_at_shop_approval.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -789,9 +791,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 228 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 229 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 228 source migrations",
+            "disposable copy does not match 229 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -877,7 +879,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 228 migrations",
+                        "error: disposable failure cleanup could not restore 229 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1247,7 +1249,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 228 migrations"
+                    "normal full replay did not restore 229 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

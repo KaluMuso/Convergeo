@@ -417,3 +417,77 @@ def test_limit_applies_again_after_trial_ends(db: PgConn) -> None:
     )
     assert ended.ok, ended.error
     assert ended.rows[-1] == "rls_cap"
+
+
+# ---------------------------------------------------------------------------
+# Trial clock starts at shop approval (20261212020000)
+# ---------------------------------------------------------------------------
+_BIZ_OF_A = f"(SELECT business_id FROM public.vendors WHERE id = '{VENDOR_A}')"
+_UNSTARTED = f"""
+    UPDATE public.vendors SET status = 'pending_kyc' WHERE id = '{VENDOR_A}';
+    UPDATE public.vendor_businesses SET trial_started_at = NULL,
+      trial_ends_at = '2026-01-01 00:00+00' WHERE id = {_BIZ_OF_A};
+"""
+
+
+def test_existing_businesses_have_trial_started_backfilled(db: PgConn) -> None:
+    result = db.run("SELECT count(*) FROM public.vendor_businesses WHERE trial_started_at IS NULL")
+    assert result.ok, result.error
+    assert result.rows[0] == "0"
+
+
+def test_approval_starts_trial_at_approval_plus_one_month(db: PgConn) -> None:
+    result = _rolled_back(
+        db,
+        f"""
+        {_UNSTARTED}
+        UPDATE public.vendors SET status = 'active' WHERE id = '{VENDOR_A}';
+        SELECT trial_started_at IS NOT NULL
+           AND trial_ends_at > now() + interval '27 days'
+           AND trial_ends_at < now() + interval '32 days'
+          FROM public.vendor_businesses WHERE id = {_BIZ_OF_A};
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
+
+
+def test_unapproved_shop_does_not_start_trial(db: PgConn) -> None:
+    result = _rolled_back(
+        db,
+        f"""
+        {_UNSTARTED}
+        UPDATE public.vendors SET status = 'suspended' WHERE id = '{VENDOR_A}';
+        SELECT trial_started_at IS NULL AND trial_ends_at = '2026-01-01 00:00+00'
+          FROM public.vendor_businesses WHERE id = {_BIZ_OF_A};
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
+
+
+def test_reactivation_never_restarts_trial(db: PgConn) -> None:
+    result = _rolled_back(
+        db,
+        f"""
+        {_UNSTARTED}
+        UPDATE public.vendors SET status = 'active' WHERE id = '{VENDOR_A}';
+        UPDATE public.vendor_businesses SET trial_ends_at = '2026-02-01 00:00+00'
+          WHERE id = {_BIZ_OF_A};
+        UPDATE public.vendors SET status = 'suspended' WHERE id = '{VENDOR_A}';
+        UPDATE public.vendors SET status = 'active' WHERE id = '{VENDOR_A}';
+        SELECT trial_ends_at = '2026-02-01 00:00+00'
+          FROM public.vendor_businesses WHERE id = {_BIZ_OF_A};
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
+
+
+def test_vendor_cannot_call_trial_start_trigger_function(db: PgConn) -> None:
+    result = db.run(
+        "SELECT has_function_privilege('authenticated', "
+        "'public.vendor_trial_start_on_approval()', 'EXECUTE')"
+    )
+    assert result.ok, result.error
+    assert result.rows[0] == "f"
