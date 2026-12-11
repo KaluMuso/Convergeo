@@ -1,0 +1,278 @@
+{
+  "name": "Vergeo5 — payment reconciliation crons",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "d28c56ba-4a3a-42d3-988a-64a61de220f3",
+      "name": "Every 1 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/reconciliation/webhook-drain-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0af5c44d-7cb4-48a6-b5cc-5c0c50b9b596",
+      "name": "Webhook drain tick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        464,
+        80
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "REPLACE_WITH_HEADER_AUTH_CREDENTIAL_NAME"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "92c12623-95dd-4140-8eb0-fb398b71039d",
+      "name": "Every 30 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/reconciliation/poll-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "b691faf6-38bd-43be-8a8a-8557d4383e12",
+      "name": "Reconciliation poll tick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        464,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "REPLACE_WITH_HEADER_AUTH_CREDENTIAL_NAME"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "88b174a9-c0f5-4041-80cb-37f131a973b7",
+      "name": "Every 10 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/payment-sweeper/tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "52af01f4-d7ca-4070-a0ac-3b56ee2d4214",
+      "name": "Payment sweeper tick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        464,
+        528
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "REPLACE_WITH_HEADER_AUTH_CREDENTIAL_NAME"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "id": "b8174aee-39e2-4b53-b573-90c2497f3982",
+      "name": "Daily 02:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vergeo5.com/internal/reconciliation/daily-report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "7ba70784-704b-4cc1-8a43-f368e12cfac2",
+      "name": "Daily reconciliation report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        464,
+        752
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "REPLACE_WITH_HEADER_AUTH_CREDENTIAL_NAME"
+        }
+      }
+    },
+    {
+      "id": "f3ccf767-0bb0-4398-b705-616b3963a9a2",
+      "name": "Fail If Needs Attention",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        752
+      ],
+      "parameters": {
+        "jsCode": "const src = (items[0] && items[0].json) || {};\nif (src.needs_attention === true) {\n  const reasons = Array.isArray(src.attention_reasons) ? src.attention_reasons : [];\n  const keys = reasons.map((r) => String(r).replace(/[^a-z0-9_]/gi, '').slice(0, 60)).slice(0, 10).join(', ') || 'unspecified';\n  throw new Error('Reconciliation needs attention: ' + keys);\n}\nreturn items;"
+      }
+    }
+  ],
+  "connections": {
+    "Every 1 min": {
+      "main": [
+        [
+          {
+            "node": "Webhook drain tick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 min": {
+      "main": [
+        [
+          {
+            "node": "Reconciliation poll tick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 10 min": {
+      "main": [
+        [
+          {
+            "node": "Payment sweeper tick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 02:00": {
+      "main": [
+        [
+          {
+            "node": "Daily reconciliation report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily reconciliation report": {
+      "main": [
+        [
+          {
+            "node": "Fail If Needs Attention",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "liveWorkflowId": "C1MpTNjrfLACMG3f",
+    "liveVersionId": "71b5aef3-7e53-4017-9aaf-d601825be479",
+    "liveUpdatedAt": "2026-12-11T16:47:45.426Z",
+    "note": "Portable export of the PROD workflow. Set settings.errorWorkflow to the live alert router per instance; bind credentials on import. Ships inactive here; live is active."
+  }
+}

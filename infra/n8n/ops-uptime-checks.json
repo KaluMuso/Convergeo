@@ -1,0 +1,319 @@
+{
+  "name": "Ops uptime checks (shop and API)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Uptime checks every minute: shop, API /healthz, API /readyz. P0 after 2 failures in a row; reminder hourly while down; RECOVERED email. SMS node ships DISABLED (no SMS provider live). Runs on the same host as the API, so an external UptimeRobot monitor stays the host-down backstop (docs/ops/ops-alerts.md).",
+        "height": 160,
+        "width": 520
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -200]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* * * * *"
+            }
+          ]
+        }
+      },
+      "id": "every-minute",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.vergeo5.com/en/health",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "check-shop",
+      "name": "Check Shop",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [220, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.vergeo5.com/healthz",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "check-api-health",
+      "name": "Check API health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [440, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.vergeo5.com/readyz",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "check-api-ready",
+      "name": "Check API ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [660, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.up = sd.up || {};\nconst REMIND_MS = 60 * MIN;\nfunction bodyText(r) { const b = r.body; return typeof b === 'string' ? b : JSON.stringify(b || ''); }\nconst targets = [\n  { key: 'shop', name: 'Shop (www.vergeo5.com/en/health)', node: 'Check Shop', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_health', name: 'API /healthz', node: 'Check API health', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_ready', name: 'API /readyz', node: 'Check API ready', ok: function (r) { return r.statusCode === 200 && /\"status\"\\s*:\\s*\"ok\"/.test(bodyText(r)); } },\n];\nfor (const t of targets) {\n  const r = ($(t.node).first() || { json: {} }).json || {};\n  const up = !r.error && t.ok(r);\n  const st = sd.up[t.key] || { fails: 0, open: false, notified: 0 };\n  if (up) {\n    if (st.open) emit('P0', 'uptime', t.key, t.name + ' is back up.', 'recover');\n    sd.up[t.key] = { fails: 0, open: false, notified: 0 };\n    continue;\n  }\n  st.fails += 1;\n  const why = r.error ? 'no response (' + String((r.error && r.error.code) || 'error').slice(0, 20) + ')' : 'HTTP ' + (r.statusCode || '?');\n  if (st.fails >= 2 && !st.open) {\n    st.open = true; st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' failed 2 checks in a row: ' + why + '.', 'open');\n  } else if (st.open && now - st.notified >= REMIND_MS) {\n    st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' is STILL down: ' + why + '.', 'open');\n  }\n  sd.up[t.key] = st;\n}\nreturn alerts;\n"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-operators",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1100, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "p0",
+              "leftValue": "={{ $json.severity }}",
+              "rightValue": "P0",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "open",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "recover",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "p0-open",
+      "name": "P0 and not recovery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1100, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.africastalking.com/version1/messaging",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": "={{$env.AT_API_KEY}}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "username",
+              "value": "={{$env.AT_USERNAME}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$env.OPS_ALERT_SMS_TO}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$env.AT_SENDER_ID}}"
+            },
+            {
+              "name": "message",
+              "value": "={{ ('[Convergeo ' + $json.severity + '] ' + $json.category + ': ' + $json.summary).slice(0, 150) }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "sms-p0",
+      "name": "SMS P0 (disabled until provider live)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1320, 460],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Check Shop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Shop": {
+      "main": [
+        [
+          {
+            "node": "Check API health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check API health": {
+      "main": [
+        [
+          {
+            "node": "Check API ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check API ready": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "P0 and not recovery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P0 and not recovery?": {
+      "main": [
+        [
+          {
+            "node": "SMS P0 (disabled until provider live)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "ops-uptime-checks-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

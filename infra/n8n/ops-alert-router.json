@@ -8,10 +8,7 @@
       "name": "On Workflow Error",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        200
-      ],
+      "position": [0, 200],
       "parameters": {}
     },
     {
@@ -19,10 +16,7 @@
       "name": "Normalise and Redact",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        260,
-        300
-      ],
+      "position": [260, 300],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -34,10 +28,7 @@
       "name": "Find Recent Alert (30 min)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        520,
-        300
-      ],
+      "position": [520, 300],
       "parameters": {
         "resource": "row",
         "operation": "get",
@@ -75,10 +66,7 @@
       "name": "Apply Dedupe Window",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        780,
-        300
-      ],
+      "position": [780, 300],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -90,10 +78,7 @@
       "name": "Is New Incident?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        1040,
-        300
-      ],
+      "position": [1040, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -121,10 +106,7 @@
       "name": "Record Incident",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        1300,
-        200
-      ],
+      "position": [1300, 200],
       "parameters": {
         "resource": "row",
         "operation": "insert",
@@ -321,10 +303,7 @@
       "name": "Count Suppressed Duplicate",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        1300,
-        560
-      ],
+      "position": [1300, 560],
       "parameters": {
         "resource": "row",
         "operation": "update",
@@ -378,10 +357,7 @@
       "name": "P0?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        1560,
-        420
-      ],
+      "position": [1560, 420],
       "parameters": {
         "conditions": {
           "options": {
@@ -408,10 +384,7 @@
       "name": "Wait 10 min for Ack",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        1820,
-        420
-      ],
+      "position": [1820, 420],
       "parameters": {
         "resume": "timeInterval",
         "amount": 10,
@@ -424,10 +397,7 @@
       "name": "Read Ack State",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        2080,
-        420
-      ],
+      "position": [2080, 420],
       "parameters": {
         "resource": "row",
         "operation": "get",
@@ -457,10 +427,7 @@
       "name": "Still Unacknowledged?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        2340,
-        420
-      ],
+      "position": [2340, 420],
       "parameters": {
         "conditions": {
           "options": {
@@ -487,10 +454,7 @@
       "name": "Mark Escalated",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        2600,
-        420
-      ],
+      "position": [2600, 420],
       "parameters": {
         "resource": "row",
         "operation": "update",
@@ -534,10 +498,7 @@
       "name": "Validate Ack Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        260,
-        800
-      ],
+      "position": [260, 800],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -549,10 +510,7 @@
       "name": "Mark Incident Acknowledged",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        520,
-        800
-      ],
+      "position": [520, 800],
       "parameters": {
         "resource": "row",
         "operation": "update",
@@ -606,10 +564,7 @@
       "name": "Sticky Note 3aca396a",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -50,
-        150
-      ],
+      "position": [-50, 150],
       "parameters": {
         "content": "## Ops alert router (production)\nAlerts go by email only, via the Resend web API (credential **Resend Ops Alerts**, api.resend.com). Recipients: convergeozambia@gmail.com and prosper2kaluba@gmail.com.\nWhatsApp DMs (WAHA) were removed 28 Nov 2026; WhatsApp returns later through the official Cloud API.\nDedupe: data table ops_alert_incidents, keyed workflow|node|error_class, 30-minute window. P0 with no ack after 10 min sends an ESCALATED email.\nSMTP was dropped: the Hetzner box cannot reach Resend SMTP ports (timeouts).\nMessages carry only: incident id, env, severity, category, timestamp, short impact summary, Admin link.",
         "color": 4,
@@ -622,10 +577,7 @@
       "name": "API Health Event Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [
-        0,
-        420
-      ],
+      "position": [0, 420],
       "parameters": {
         "authentication": "basicAuth",
         "httpMethod": "POST",
@@ -644,10 +596,7 @@
       "name": "Acknowledge Incident Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [
-        0,
-        800
-      ],
+      "position": [0, 800],
       "parameters": {
         "authentication": "basicAuth",
         "httpMethod": "POST",
@@ -666,10 +615,7 @@
       "name": "Email Both Operators",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        1560,
-        0
-      ],
+      "position": [1560, 0],
       "parameters": {
         "authentication": "genericCredentialType",
         "contentType": "json",
@@ -693,10 +639,7 @@
       "name": "Escalate Email to Backup",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        2860,
-        320
-      ],
+      "position": [2860, 320],
       "parameters": {
         "authentication": "genericCredentialType",
         "contentType": "json",
@@ -721,10 +664,7 @@
       "name": "Find Active Mute",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        390,
-        460
-      ],
+      "position": [390, 460],
       "parameters": {
         "dataTableId": {
           "__rl": true,
@@ -754,10 +694,7 @@
       "name": "Held or Muted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        1430,
-        200
-      ],
+      "position": [1430, 200],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -785,10 +722,7 @@
       "name": "Generate Ack Token",
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 2,
-      "position": [
-        1170,
-        120
-      ],
+      "position": [1170, 120],
       "parameters": {
         "action": "generate",
         "dataPropertyName": "ack_token",
@@ -801,10 +735,7 @@
       "name": "Ack Link (open)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [
-        0,
-        1100
-      ],
+      "position": [0, 1100],
       "parameters": {
         "authentication": "none",
         "httpMethod": "GET",
@@ -821,10 +752,7 @@
       "name": "Find Ack Token (open)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        260,
-        1100
-      ],
+      "position": [260, 1100],
       "parameters": {
         "dataTableId": {
           "__rl": true,
@@ -854,10 +782,7 @@
       "name": "Build Confirm Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        520,
-        1100
-      ],
+      "position": [520, 1100],
       "parameters": {
         "jsCode": "// GET never changes anything: Gmail and other link scanners pre-open links.\nconst esc = function (s) { return String(s == null ? '' : s).replace(/[&<>\"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]; }); };\nconst page = function (body) { return '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Vergeo5 alert</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:24px 16px;background:#f4f5f7;color:#111}main{max-width:440px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:8px 0}.k{color:#555;font-size:14px}button{width:100%;min-height:48px;font-size:17px;font-weight:600;border:0;border-radius:10px;background:#0b6b3a;color:#fff;margin-top:16px}code{word-break:break-all}</style></head><body><main>' + body + '</main></body></html>'; };\nconst q = $('Ack Link (open)').first().json.query || {};\nconst t = String(q.t || '');\nconst r = $input.first().json || {};\nconst found = /^[0-9a-f]{64}$/.test(t) && r.id !== undefined && r.ack_token === t;\nlet body;\nif (!found) {\n  body = '<h1>Link not recognised</h1><p>This acknowledge link is not valid. Use the link in the latest alert email.</p>';\n} else if (String(r.ack_used) === 'true' || String(r.acked) === 'true') {\n  body = '<h1>Already acknowledged</h1><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p><p class=\"k\">Acknowledged at ' + esc(r.acked_at) + '</p>';\n} else if (Number(r.ack_expires_ms || 0) < Date.now()) {\n  body = '<h1>Link expired</h1><p>Acknowledge links last 60 minutes. The incident is still open in n8n.</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>';\n} else {\n  body = '<h1>Acknowledge this alert?</h1><p><strong>' + esc(r.severity) + '</strong> &middot; ' + esc(r.category) + '</p><p class=\"k\">' + esc(r.summary) + '</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code><br>First seen ' + esc(r.first_seen) + ' (UTC)</p><form method=\"post\" action=\"/webhook/ops-ack-link\"><input type=\"hidden\" name=\"t\" value=\"' + esc(t) + '\"><button type=\"submit\">Acknowledge</button></form><p class=\"k\">This stops the 10-minute escalation email. It does not fix anything.</p>';\n}\nreturn [{ json: { html: page(body) } }];",
         "language": "javaScript",
@@ -869,10 +794,7 @@
       "name": "Ack Link (confirm)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [
-        0,
-        1340
-      ],
+      "position": [0, 1340],
       "parameters": {
         "authentication": "none",
         "httpMethod": "POST",
@@ -889,10 +811,7 @@
       "name": "Find Ack Token (confirm)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        260,
-        1340
-      ],
+      "position": [260, 1340],
       "parameters": {
         "dataTableId": {
           "__rl": true,
@@ -922,10 +841,7 @@
       "name": "Check Ack Token",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        520,
-        1340
-      ],
+      "position": [520, 1340],
       "parameters": {
         "jsCode": "const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>\"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]; }); };\nconst page = function (body) { return '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>Vergeo5 alert</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:24px 16px;background:#f4f5f7;color:#111}main{max-width:440px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.1)}h1{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:8px 0}.k{color:#555;font-size:14px}code{word-break:break-all}</style></head><body><main>' + body + '</main></body></html>'; };\nconst b = $('Ack Link (confirm)').first().json.body || {};\nconst t = String(b.t || '');\nconst r = $input.first().json || {};\nconst found = /^[0-9a-f]{64}$/.test(t) && r.id !== undefined && r.ack_token === t;\nconst used = found && (String(r.ack_used) === 'true' || String(r.acked) === 'true');\nconst expired = found && Number(r.ack_expires_ms || 0) < Date.now();\nconst ok = found && !used && !expired;\nlet html = '';\nif (!found) html = page('<h1>Link not recognised</h1><p>Nothing was changed.</p>');\nelse if (used) html = page('<h1>Already acknowledged</h1><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>');\nelse if (expired) html = page('<h1>Link expired</h1><p>Nothing was changed. Acknowledge links last 60 minutes.</p>');\nelse html = page('<h1>Acknowledged</h1><p>No escalation email will be sent for this incident.</p><p class=\"k\">Incident <code>' + esc(r.incident_id) + '</code></p>');\nreturn [{ json: { ok: ok, row_id: ok ? r.id : 0, incident_id: r.incident_id || '', html: html } }];",
         "language": "javaScript",
@@ -937,10 +853,7 @@
       "name": "Token OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        780,
-        1340
-      ],
+      "position": [780, 1340],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -968,10 +881,7 @@
       "name": "Mark Acked via Link",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
-      "position": [
-        1040,
-        1260
-      ],
+      "position": [1040, 1260],
       "parameters": {
         "columns": {
           "mappingMode": "defineBelow",
@@ -1035,10 +945,7 @@
       "name": "Ack Done Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1300,
-        1260
-      ],
+      "position": [1300, 1260],
       "parameters": {
         "jsCode": "return [{ json: { html: $('Check Ack Token').first().json.html } }];",
         "language": "javaScript",
@@ -1050,10 +957,7 @@
       "name": "Respond Ack Page",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
-      "position": [
-        1560,
-        1200
-      ],
+      "position": [1560, 1200],
       "parameters": {
         "options": {
           "responseCode": 200,
@@ -1121,10 +1025,7 @@
           "combinator": "and"
         }
       },
-      "position": [
-        1820,
-        420
-      ]
+      "position": [1820, 420]
     },
     {
       "id": "bb41defb-18b2-5666-9c87-184c380d4829",
@@ -1136,10 +1037,7 @@
         "language": "javaScript",
         "jsCode": "// Auto-recovery is only attempted for jobs we can tell apart. Executions are listed per WORKFLOW, so a workflow with several\n// triggers (C1MpTNjrfLACMG3f payment crons, zkIe2zW72qp5fcli nudges) could look recovered because a sibling trigger succeeded.\n// Only single-trigger money workflows listed here are eligible: id -> run interval in minutes. Everything else escalates as before.\nconst RECOVERABLE = {\n  Dxv8wGBvzkkru5uq: 1, // [PROD] Ticket Issue Tick\n  vSBWJ110nBIQMasy: 2, // [PROD] Ticket Release Tick\n  F25zEWiPoIveARys: 2, // Vergeo5 - reservation sweeper\n};\nconst ev = $('Apply Dedupe Window').first().json;\nconst interval = Object.prototype.hasOwnProperty.call(RECOVERABLE, ev.workflow_id) ? RECOVERABLE[ev.workflow_id] : 0;\n// Window = one run interval + about 1 minute, capped at 8 so escalation stays at 10 minutes in total.\nconst minutes = interval > 0 ? Math.min(8, interval + 1) : 0;\nreturn [{ json: { eligible: interval > 0, recovery_wait_min: minutes, ack_wait_min: 10 - minutes } }];"
       },
-      "position": [
-        1950,
-        300
-      ]
+      "position": [1950, 300]
     },
     {
       "id": "eb6224e3-831e-5e10-bc6b-f597bdfee1b8",
@@ -1167,10 +1065,7 @@
           "combinator": "and"
         }
       },
-      "position": [
-        2080,
-        300
-      ]
+      "position": [2080, 300]
     },
     {
       "id": "544a4495-932f-5586-aebf-ff00288d9e81",
@@ -1182,10 +1077,7 @@
         "amount": "={{ $json.recovery_wait_min }}",
         "unit": "minutes"
       },
-      "position": [
-        2210,
-        200
-      ],
+      "position": [2210, 200],
       "webhookId": "557fe119-08c1-5334-ad63-965cf2a0f4aa"
     },
     {
@@ -1215,10 +1107,7 @@
           "timeout": 15000
         }
       },
-      "position": [
-        2470,
-        200
-      ],
+      "position": [2470, 200],
       "credentials": {
         "n8nApi": {
           "id": "REPLACE_WITH_N8N_API_CREDENTIAL",
@@ -1238,10 +1127,7 @@
         "language": "javaScript",
         "jsCode": "// King 30 Nov 2026: a money job that fails once and whose next run succeeds shortly after is auto-resolved.\n// Fails toward escalating: ANY doubt (lookup error, ineligible job, a later run that is not success, no later run) returns recovered 'false'.\n// Lists every status (success, error, crashed, canceled, running, waiting, new), so an unfinished or crashed run blocks recovery.\ntry {\n  const ev = $('Apply Dedupe Window').first().json;\n  const RECOVERABLE = ['Dxv8wGBvzkkru5uq', 'vSBWJ110nBIQMasy', 'F25zEWiPoIveARys'];\n  const out = function (recovered, reason, extra) {\n    return [{ json: Object.assign({ recovered: recovered ? 'true' : 'false', reason: reason, incident_id: ev.incident_id, recovered_at: new Date().toISOString() }, extra || {}) }];\n  };\n  const eligible = ev.source === 'n8n_error_trigger' && ev.category === 'money_job_failure' && RECOVERABLE.indexOf(ev.workflow_id) !== -1;\n  if (!eligible) return out(false, 'not_eligible');\n  const items = $('Find Later Runs').all().map(function (i) { return i.json || {}; });\n  if (items.some(function (j) { return j.error !== undefined || j.message !== undefined && j.data === undefined && j.id === undefined; })) return out(false, 'lookup_failed');\n  const runs = [];\n  items.forEach(function (j) {\n    if (Array.isArray(j.data)) j.data.forEach(function (r) { runs.push(r); });\n    else if (j.id !== undefined && j.id !== null && j.id !== '') runs.push(j);\n  });\n  const failedId = String(ev.execution_id || '');\n  const later = runs.filter(function (r) {\n    const t = Date.parse(r.startedAt || '');\n    return String(r.id) !== failedId && Number.isFinite(t) && t > Number(ev.occurred_ms);\n  });\n  if (later.length === 0) return out(false, 'no_later_run_yet', { later_runs: 0 });\n  const bad = later.filter(function (r) { return r.status !== 'success'; });\n  if (bad.length > 0) return out(false, 'later_run_not_success', { later_runs: later.length, not_success: bad.length });\n  return out(true, 'next_run_succeeded', { later_runs: later.length });\n} catch (e) {\n  return [{ json: { recovered: 'false', reason: 'evaluation_error' } }];\n}"
       },
-      "position": [
-        2730,
-        200
-      ],
+      "position": [2730, 200],
       "onError": "continueRegularOutput"
     },
     {
@@ -1270,10 +1156,7 @@
           "combinator": "and"
         }
       },
-      "position": [
-        2990,
-        200
-      ]
+      "position": [2990, 200]
     },
     {
       "id": "e7a99469-24cc-5f72-a6b4-6764a1dd1afb",
@@ -1337,10 +1220,7 @@
           ]
         }
       },
-      "position": [
-        3250,
-        100
-      ],
+      "position": [3250, 100],
       "onError": "continueErrorOutput"
     },
     {
@@ -1361,10 +1241,7 @@
         "specifyBody": "json",
         "url": "https://api.resend.com/emails"
       },
-      "position": [
-        3510,
-        100
-      ],
+      "position": [3510, 100],
       "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
@@ -1381,10 +1258,7 @@
         "amount": "={{ 10 - Number($('Recovery Window').first().json.recovery_wait_min || 0) }}",
         "unit": "minutes"
       },
-      "position": [
-        3250,
-        420
-      ],
+      "position": [3250, 420],
       "webhookId": "d29cfa62-16a9-584f-b845-a92021981e75"
     }
   ],

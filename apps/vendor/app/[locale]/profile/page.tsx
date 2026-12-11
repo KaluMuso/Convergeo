@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { isShopStickerRouteAccessible } from "../../../lib/route-capabilities";
 import { VendorPage } from "../_components/vendor-page";
 
 import { ProfileEditor } from "./_components/profile-editor";
@@ -29,10 +30,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ProfilePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const showSticker = await isShopStickerRouteAccessible();
 
   return (
     <VendorPage width="form">
-      <ProfileEditor />
+      <ProfileEditor showSticker={showSticker} />
     </VendorPage>
   );
 }
