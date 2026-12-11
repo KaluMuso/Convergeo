@@ -40,4 +40,15 @@ describe("PdpSectionNav", () => {
     expect(scrollIntoView).toHaveBeenCalled();
     target.remove();
   });
+
+  it("section nav chips use min-h-11 for a 44px touch target", () => {
+    render(
+      <PdpSectionNav
+        items={[{ id: "pdp-top", label: "Top" }]}
+        productTitle="Test product"
+        thumbnailAlt=""
+      />,
+    );
+    expect(screen.getByTestId("pdp-section-nav-pdp-top")).toHaveClass("min-h-11");
+  });
 });
