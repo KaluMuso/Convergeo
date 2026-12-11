@@ -55,6 +55,12 @@ CALLER_SCOPED_RPCS = frozenset({"bump_rate_counter", "my_contact_requests"})
 
 # (METHOD, path) -> why any authenticated caller may legitimately succeed.
 SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
+    ("POST", "/jobs/{job_id}/quotes"): (
+        "Any provider may quote an open job; the quote row carries the caller's own vendor id."
+    ),
+    ("POST", "/qa/{kind}/{item_id}/flag"): (
+        "Community flagging: any signed-in user may flag any Q&A item (bumps flag_count)."
+    ),
     (
         "DELETE",
         "/contacts/{user_id}",
@@ -120,30 +126,19 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("GET", "/disputes/orders/{order_id}"): _NO_DB + "; covered by test_disputes_authz.py",
     ("GET", "/jobs/{job_id}/quotes"): _NO_DB,
     ("POST", "/me/free-bookings/{booking_id}/cancel"): _NO_DB,
-    ("POST", "/organiser/events/{event_id}/team"): _BODY,
-    ("GET", "/payments/card/{payment_id}/session"): _STATE,
-    ("POST", "/payments/card/{payment_id}/verify"): _STATE,
     ("POST", "/products/{slug}/questions"): _NO_DB,
-    ("POST", "/qa/{kind}/{item_id}/flag"): _BODY,
     ("POST", "/questions/{question_id}/answers"): _NO_DB,
     ("POST", "/returns/{return_id}/respond"): _NO_DB,
     ("POST", "/services/{service_id}/book"): _STATE,
     ("POST", "/services/{service_id}/request-free"): _NO_DB,
-    ("POST", "/tickets/{ticket_id}/transfer"): _BODY,
-    ("PATCH", "/vendor/businesses/{business_id}"): _BODY,
     ("POST", "/vendor/businesses/{business_id}/branches"): _BODY,
-    ("POST", "/vendor/businesses/{business_id}/staff"): _BODY,
-    ("PUT", "/vendor/collections/{collection_id}/items"): _BODY,
     ("POST", "/vendor/free-bookings/{booking_id}/accept"): _NO_DB,
     ("POST", "/vendor/free-bookings/{booking_id}/decline"): _NO_DB,
-    ("POST", "/vendor/intake/sessions/{session_id}/submit"): _BODY,
     ("GET", "/vendor/listings/canonical/{product_id}"): _BODY,
     ("PATCH", "/vendor/offers/{offer_id}"): _BODY,
     ("POST", "/disputes/{dispute_id}/respond"): _NO_DB + "; covered by test_disputes_authz.py",
-    ("POST", "/jobs/{job_id}/quotes"): _STATE,
     ("GET", "/vendor/orders/{order_id}/delivery"): _NO_DB
     + "; covered by test_vendor_order_actions_authz.py",
-    ("POST", "/vendor/services/{service_id}/packages/reorder"): _BODY,
 }
 
 # Idempotent deletes pinned to the caller (``.eq(id, X).eq(user_id, me)``): they answer
@@ -155,6 +150,18 @@ IDEMPOTENT_SCOPED_DELETES: frozenset[tuple[str, str]] = frozenset(
         ("DELETE", "/me/listing-alerts/{alert_id}"),
     }
 )
+
+# Column values a poisoned row needs so the handler gets past a state check to its ownership
+# check (e.g. the payment must be a card payment before the card routes look at its owner).
+ROW_OVERRIDES: dict[tuple[str, str], dict[str, Any]] = {
+    ("GET", "/payments/card/{payment_id}/session"): {"rail": "card"},
+    ("POST", "/payments/card/{payment_id}/verify"): {"rail": "card"},
+}
+
+# Valid bodies the schema generator cannot guess (cross-field rules).
+BODY_OVERRIDES: dict[tuple[str, str], dict[str, Any]] = {
+    ("POST", "/organiser/events/{event_id}/team"): {"role": "manager", "phone": "0971234567"},
+}
 
 # (METHOD, path) -> issue / note. Strict xfail: fixing the route turns the xfail into a
 # failure that tells you to delete the entry.
@@ -189,25 +196,36 @@ CASES: list[Case] = [c for c in map(_eligible, ROUTES) if c is not None]
 
 
 def _concrete(path: str) -> str:
+    path = path.replace("{kind}", "questions")  # a Literal["questions", "answers"] path param
     return re.sub(r"\{[^}]+\}", OBJECT_ID, path)
 
 
-def _dummy(schema: dict[str, Any], spec: dict[str, Any], depth: int = 0) -> Any:
+def _dummy(
+    schema: dict[str, Any],
+    spec: dict[str, Any],
+    depth: int = 0,
+    name: str = "",
+    allow_first_prop: bool = False,
+) -> Any:
     """Smallest value that satisfies a JSON schema (enough to get past validation)."""
     if "$ref" in schema:
         node: Any = spec
         for part in schema["$ref"].lstrip("#/").split("/"):
             node = node[part]
-        return _dummy(node, spec, depth + 1)
+        return _dummy(node, spec, depth + 1, name, allow_first_prop)
     for key in ("anyOf", "oneOf"):
         if key in schema:
             options = [o for o in schema[key] if o.get("type") != "null"]
-            return _dummy(options[0] if options else {}, spec, depth + 1)
+            return _dummy(options[0] if options else {}, spec, depth + 1, name, allow_first_prop)
     if "enum" in schema:
         return schema["enum"][0]
     kind = schema.get("type")
     if kind == "string":
         if schema.get("format") == "uuid":
+            return OBJECT_ID
+        if re.search(r"phone|msisdn", name):
+            return "0971234567"  # a valid Zambian mobile number
+        if name == "id" or name.endswith(("_id", "ids")):
             return OBJECT_ID
         return "x" * max(int(schema.get("minLength", 1)), 1)
     if kind == "integer":
@@ -217,27 +235,32 @@ def _dummy(schema: dict[str, Any], spec: dict[str, Any], depth: int = 0) -> Any:
     if kind == "boolean":
         return False
     if kind == "array":
+        if int(schema.get("minItems", 0)) >= 1 and depth < 5:
+            return [_dummy(schema.get("items", {}), spec, depth + 1, name)]
         return []
     if kind == "object" or "properties" in schema:
         if depth > 4:
             return {}
         props = schema.get("properties", {})
-        return {
-            k: _dummy(props[k], spec, depth + 1) for k in schema.get("required", []) if k in props
-        }
+        wanted = [k for k in schema.get("required", []) if k in props]
+        if not wanted and props and depth == 1 and allow_first_prop:
+            wanted = [next(iter(props))]  # PATCH "at least one field": send the first one
+        return {k: _dummy(props[k], spec, depth + 1, k) for k in wanted}
     return "x"
 
 
 def _body_for(spec: dict[str, Any], method: str, path: str) -> dict[str, Any] | None:
     op = spec["paths"].get(path, {}).get(method.lower(), {})
     media = op.get("requestBody", {}).get("content", {}).get("application/json")
-    return _dummy(media["schema"], spec) if media else None
+    if (method, path) in BODY_OVERRIDES:
+        return BODY_OVERRIDES[(method, path)]
+    return _dummy(media["schema"], spec, 0, "", method == "PATCH") if media else None
 
 
 def _query_for(spec: dict[str, Any], method: str, path: str) -> dict[str, Any]:
     op = spec["paths"].get(path, {}).get(method.lower(), {})
     return {
-        p["name"]: _dummy(p.get("schema", {}), spec)
+        p["name"]: _dummy(p.get("schema", {}), spec, 0, p["name"])
         for p in op.get("parameters", [])
         if p.get("in") == "query" and p.get("required")
     }
@@ -262,6 +285,7 @@ class _Harness:
         self.db = PoisonClient(
             owner=OWNER_A,
             caller_ids=frozenset({case.persona_id, CALLER_VENDOR_ROW}),
+            overrides=ROW_OVERRIDES.get(case.entry.key),
             caller_rows={
                 "vendors": {
                     "id": CALLER_VENDOR_ROW,
