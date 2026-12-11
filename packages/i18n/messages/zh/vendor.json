@@ -1194,7 +1194,8 @@
         "reject": "订单将被取消并告知顾客原因。如需退款由 Convergeo 处理。",
         "pack": "顾客会看到您正在准备订单。",
         "ship": "骑手取件后点击此处，并填写骑手姓名或电话。",
-        "ready_for_pickup": "系统会通知顾客到您店里取货。"
+        "ready_for_pickup": "系统会通知顾客到您店里取货。",
+        "ready_for_collection": "⚠ We alert the rider to collect the parcel from your shop. Nothing else to do until they pick it up."
       }
     },
     "success": {
@@ -1254,6 +1255,10 @@
         "readyForPickup": {
           "title": "标记为待自提",
           "body": "包裹打包好并在店里等候时，点击“待自提”。我们会通知顾客前来。"
+        },
+        "awaitRiderPickup": {
+          "title": "⚠ Waiting for the rider to collect",
+          "body": "⚠ The parcel is ready at your shop. A rider will collect it — you do not need to scan a customer QR code for delivery."
         },
         "awaitCollection": {
           "title": "等待顾客取货",
@@ -1499,6 +1504,7 @@
       "pack": "下一步：打包商品",
       "handToRider": "下一步：交给骑手",
       "readyForPickup": "下一步：标记为待自提",
+      "awaitRiderPickup": "⚠ Waiting for the rider to collect",
       "awaitCollection": "等待顾客取货",
       "awaitDelivery": "骑手配送中",
       "awaitConfirmation": "已送达——等待顾客确认",

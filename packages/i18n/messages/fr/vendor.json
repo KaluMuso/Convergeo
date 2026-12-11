@@ -1194,7 +1194,8 @@
         "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
-        "ready_for_pickup": "Le client est invité à venir la retirer chez vous."
+        "ready_for_pickup": "Le client est invité à venir la retirer chez vous.",
+        "ready_for_collection": "⚠ We alert the rider to collect the parcel from your shop. Nothing else to do until they pick it up."
       }
     },
     "success": {
@@ -1254,6 +1255,10 @@
         "readyForPickup": {
           "title": "Indiquez qu'elle est prête à être retirée",
           "body": "Quand le colis est prêt dans votre boutique, appuyez sur Prête pour le retrait. Nous prévenons le client."
+        },
+        "awaitRiderPickup": {
+          "title": "⚠ Waiting for the rider to collect",
+          "body": "⚠ The parcel is ready at your shop. A rider will collect it — you do not need to scan a customer QR code for delivery."
         },
         "awaitCollection": {
           "title": "En attente du retrait par le client",
@@ -1499,6 +1504,7 @@
       "pack": "Ensuite : emballer les articles",
       "handToRider": "Ensuite : remettre au coursier",
       "readyForPickup": "Ensuite : indiquer prête pour le retrait",
+      "awaitRiderPickup": "⚠ Waiting for the rider to collect",
       "awaitCollection": "En attente du retrait par le client",
       "awaitDelivery": "Avec le coursier",
       "awaitConfirmation": "Livrée — en attente du client",

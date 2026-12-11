@@ -1205,7 +1205,8 @@
         "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
-        "ready_for_pickup": "The customer is told to come and collect it from you."
+        "ready_for_pickup": "The customer is told to come and collect it from you.",
+        "ready_for_collection": "⚠ We alert the rider to collect the parcel from your shop. Nothing else to do until they pick it up."
       }
     },
     "success": {
@@ -1265,6 +1266,10 @@
         "readyForPickup": {
           "title": "Mark it ready for pickup",
           "body": "When the parcel is packed and waiting at your shop, tap Ready for pickup. We tell the customer to come."
+        },
+        "awaitRiderPickup": {
+          "title": "⚠ Waiting for the rider to collect",
+          "body": "⚠ The parcel is ready at your shop. A rider will collect it — you do not need to scan a customer QR code for delivery."
         },
         "awaitCollection": {
           "title": "Waiting for the customer to collect",
@@ -1512,6 +1517,7 @@
       "pack": "Kenako: pakani katundu",
       "handToRider": "Kenako: perekani kwa woyendetsa",
       "readyForPickup": "Kenako: lembani kuti yakonzeka",
+      "awaitRiderPickup": "⚠ Waiting for the rider to collect",
       "awaitCollection": "Kudikira kasitomala kuti atenge",
       "awaitDelivery": "Ili ndi woyendetsa",
       "awaitConfirmation": "Yafika — kudikira kasitomala",
