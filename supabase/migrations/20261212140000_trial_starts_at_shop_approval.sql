@@ -6,7 +6,8 @@
 -- approve_kyc_vendor sets vendors.status = 'active'), trial_ends_at is reset to
 -- approval time + 1 month, exactly once (trial_started_at records that it happened).
 -- Later suspend / re-activate cycles never restart the trial.
--- Existing businesses are backfilled as already started: their trial_ends_at is untouched.
+-- Businesses with an active shop are backfilled as already started (trial_ends_at untouched).
+-- greatest() keeps any longer window an admin already granted (e.g. an extension).
 --
 -- Down (documented, not auto-run):
 --   drop trigger vendors_trial_start_on_approval on public.vendors;
@@ -19,10 +20,14 @@ alter table public.vendor_businesses
 comment on column public.vendor_businesses.trial_started_at is
   'Set once, when the first shop of the business is approved (vendors.status becomes active); trial_ends_at is then approval + 1 month. NULL = not approved yet. Admin extend/end does not change it.';
 
--- Backfill: every existing business keeps the trial window it already has.
-update public.vendor_businesses
-   set trial_started_at = created_at
- where trial_started_at is null;
+-- Backfill: businesses that already have an approved (active) shop keep the trial
+-- window they have and count as started. Businesses with no active shop yet stay
+-- NULL, so their clock starts at their first approval.
+update public.vendor_businesses b
+   set trial_started_at = b.created_at
+ where b.trial_started_at is null
+   and exists (select 1 from public.vendors v
+                where v.business_id = b.id and v.status = 'active');
 
 create function public.vendor_trial_start_on_approval() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public
@@ -37,7 +42,7 @@ begin
   -- Only the first approval starts the clock; the null check makes it idempotent.
   update public.vendor_businesses b
      set trial_started_at = now(),
-         trial_ends_at = now() + interval '1 month'
+         trial_ends_at = greatest(b.trial_ends_at, now() + interval '1 month')
    where b.id = new.business_id
      and b.trial_started_at is null;
   return new;

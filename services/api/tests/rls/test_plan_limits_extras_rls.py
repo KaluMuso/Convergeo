@@ -430,10 +430,28 @@ _UNSTARTED = f"""
 """
 
 
-def test_existing_businesses_have_trial_started_backfilled(db: PgConn) -> None:
-    result = db.run("SELECT count(*) FROM public.vendor_businesses WHERE trial_started_at IS NULL")
+def test_backfill_marks_only_businesses_with_an_active_shop_as_started(db: PgConn) -> None:
+    result = db.run(
+        "SELECT count(*) FROM public.vendor_businesses b WHERE b.trial_started_at IS NULL "
+        "AND EXISTS (SELECT 1 FROM public.vendors v WHERE v.business_id = b.id AND v.status = 'active')"
+    )
     assert result.ok, result.error
     assert result.rows[0] == "0"
+
+
+def test_approval_keeps_a_longer_admin_extension(db: PgConn) -> None:
+    result = _rolled_back(
+        db,
+        f"""
+        {_UNSTARTED}
+        UPDATE public.vendor_businesses SET trial_ends_at = '2027-06-01 00:00+00' WHERE id = {_BIZ_OF_A};
+        UPDATE public.vendors SET status = 'active' WHERE id = '{VENDOR_A}';
+        SELECT trial_started_at IS NOT NULL AND trial_ends_at = '2027-06-01 00:00+00'
+          FROM public.vendor_businesses WHERE id = {_BIZ_OF_A};
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
 
 
 def test_approval_starts_trial_at_approval_plus_one_month(db: PgConn) -> None:

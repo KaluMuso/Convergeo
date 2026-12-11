@@ -649,7 +649,7 @@
     "20261212010000_shop_sticker_flag.sql": "acb4eaafb39af30cd0accd97a71e83470522b5edd8072ca19ae266187e5549d8",
     "20261212020000_drop_rb_a4_merge_snapshot.sql": "3674baf3e63e13f182d8ca537ef04053a0b4fbe7d94bd374ad3fd4551843f36b",
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql": "3641dddd9586ba23de0b2e45a83d7b638f08e7a92e7d7e2f465ee306b5529c07",
-    "20261212140000_trial_starts_at_shop_approval.sql": "f4747fc67df01375efa20c5b2c8ac3b39ca59543329730a08b54e6eda884c8ad"
+    "20261212140000_trial_starts_at_shop_approval.sql": "687687b2f59ee831582a7c6e7dcb931e9e31f6fea633f2e0160889b41ca77a79"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

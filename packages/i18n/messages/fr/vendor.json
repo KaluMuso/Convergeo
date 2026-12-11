@@ -64,7 +64,7 @@
       "primaryCta": "Commencer à vendre — créer un compte",
       "secondaryCta": "Voir les commissions",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "Les vendeurs bénéficient de l'offre gratuite (jusqu'à 30 annonces) une fois leur identité vérifiée et approuvée."
+      "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20."
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -136,7 +136,7 @@
         "t1": {
           "badge": "T1 · Vendeur",
           "title": "Vendez le jour même",
-          "description": "Photo du NRC + selfie. Jusqu'à 30 annonces ; les 5 premières commandes plafonnées à K500 chacune."
+          "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune."
         },
         "t2": {
           "badge": "T2 · Entreprise vérifiée",
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "Y a-t-il des frais mensuels ?",
-          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
+          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez publier 30 produits le premier mois, puis 20."
         },
         "payout": {
           "question": "Quand suis-je payé ?",
@@ -3199,7 +3199,7 @@
   },
   "trial": {
     "banner": "Forfait Business gratuit jusqu'au {date}",
-    "detail": "Aucun frais de forfait pendant votre essai."
+    "detail": "Aucun frais de forfait pendant votre essai. Votre premier mois commence à l'approbation de votre boutique : 30 produits le premier mois, puis 20."
   },
   "extras": {
     "title": "Options payantes",
