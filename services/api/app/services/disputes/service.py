@@ -382,6 +382,34 @@ def escalate_to_review(
     return _load_dispute_row(service_client, dispute_id)
 
 
+def _release_for_resolution(
+    service_client: ServiceRoleClient, *, order_id: str, dispute_id: str
+) -> None:
+    """Release escrow to the vendor as part of resolving ``dispute_id``.
+
+    The dispute is still ``under_review`` here (the terminal status is committed only
+    after the money moves), and an open dispute holds every escrow release. Tell the
+    release engine this dispute is the one being resolved, otherwise "Release to
+    vendor" (and the partial-refund remainder) silently releases nothing. If the
+    release is still not posted, raise so the dispute stays ``under_review`` and the
+    admin can re-drive it, instead of recording a resolution that moved no money.
+    """
+    result = evaluate_and_release(service_client, order_id, resolving_dispute_id=dispute_id)
+    # COD has no escrow to release and a fully refunded order has nothing left: both
+    # are legitimate "nothing to release" outcomes, not a failed release.
+    nothing_to_release = result.outcome == "not_eligible" and result.reason in (
+        "cod_order",
+        "order_refunded",
+    )
+    if result.outcome not in ("released", "already_released") and not nothing_to_release:
+        raise AppError(
+            code="dispute_release_not_posted",
+            message="Escrow was not released to the vendor; the dispute stays under review",
+            http_status=409,
+            details={"outcome": result.outcome, "reason": result.reason},
+        )
+
+
 def resolve(
     service_client: ServiceRoleClient,
     *,
@@ -480,7 +508,7 @@ def resolve(
             idempotency_key=refund_key.format(dispute_id=dispute_id),
         )
     elif decision == "resolved_release":
-        evaluate_and_release(service_client, order_id)
+        _release_for_resolution(service_client, order_id=order_id, dispute_id=dispute_id)
     else:
         assert refund_key is not None
         return_transport = _lane2_return_transport_for_partial(
@@ -513,7 +541,7 @@ def resolve(
                     "executed_ngwee": refund_result.amount_ngwee,
                 },
             )
-        evaluate_and_release(service_client, order_id)
+        _release_for_resolution(service_client, order_id=order_id, dispute_id=dispute_id)
 
     transition_dispute(
         service_client,

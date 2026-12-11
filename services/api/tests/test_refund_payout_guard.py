@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app.errors import AppError
+from app.services.escrow.release import ReleaseResult
 from app.services.escrow.release_accounting import OrderReleaseLedgerSummary
 from app.services.payouts.gate import (
     DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED,
@@ -49,6 +50,9 @@ _EMPTY_SUMMARY = OrderReleaseLedgerSummary(
     vendor_released_ngwee=0,
     refund_drained_ngwee=0,
 )
+
+
+_RELEASED = ReleaseResult(order_id="o", outcome="released", reason="buyer_confirm_received")
 
 
 @pytest.fixture(autouse=True)
@@ -207,7 +211,7 @@ class TestDisputeResolveGuard:
         [("resolved_refund", None), ("resolved_partial", 50_000)],
     )
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.refunds.execute.post_transaction")
     def test_refund_outcomes_refused_before_any_write(
         self,
@@ -247,7 +251,7 @@ class TestDisputeResolveGuard:
         assert fake.tables["disputes"].rows[0]["admin_decision"] is None
         assert len(fake.table("audit_log").rows) == audit_before
 
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_release_outcome_still_works_when_off(
         self, mock_refund: MagicMock, mock_release: MagicMock, payouts_off: None
@@ -269,10 +273,10 @@ class TestDisputeResolveGuard:
             customer_momo=CUSTOMER_MOMO,
         )
         assert record.status == "resolved_release"
-        mock_release.assert_called_once_with(service, order_id)
+        mock_release.assert_called_once_with(service, order_id, resolving_dispute_id=dispute_id)
         mock_refund.assert_not_called()
 
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_redrive_of_existing_refund_allowed_when_off(
         self, mock_refund: MagicMock, mock_release: MagicMock, payouts_off: None
@@ -307,7 +311,7 @@ class TestDisputeResolveGuard:
         assert record.status == "resolved_refund"
         assert mock_refund.call_args.kwargs["idempotency_key"] == f"dispute-{dispute_id}-refund"
 
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_refund_outcome_unchanged_when_on(
         self, mock_refund: MagicMock, mock_release: MagicMock, payouts_on: None
