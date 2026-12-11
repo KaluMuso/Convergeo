@@ -3,11 +3,11 @@
 A required GitHub status check named **Review verdict** that makes the independent
 review a real merge gate instead of a PR comment.
 
-| PR state | Check |
-| --- | --- |
-| has label `changes-requested` | **fails** (wins over everything, even with `review-approved`) |
-| has label `review-approved`, not a draft | **passes** |
-| anything else (no verdict yet, draft) | **fails** |
+| PR state                                 | Check                                                         |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| has label `changes-requested`            | **fails** (wins over everything, even with `review-approved`) |
+| has label `review-approved`, not a draft | **passes**                                                    |
+| anything else (no verdict yet, draft)    | **fails**                                                     |
 
 A push to the PR branch (`synchronize`) **removes `review-approved`**, so every new head
 needs a fresh verdict. `changes-requested` is not removed by a push: the reviewer clears
@@ -40,25 +40,31 @@ label, and always say which head SHA was reviewed.
 
 ## Security notes
 
-* **Label-based, not identity-based (known limit).** Anyone with triage or write access can
+- **Label-based, not identity-based (known limit).** Anyone with triage or write access can
   add `review-approved` and pass the check; the rule is only as strong as who can label.
   GitHub has no per-label permission, so keep write/triage access to the people and Apps
   that are allowed to review. If that is not enough later, the next step is to make the
   script check the actor of the latest `labeled` event against an allow-list (a repo
   variable) or to also require a non-author Review. Not done in this PR.
-* `actions/checkout@v7` (tag, as in ci.yml) is used; the job holds `issues: write` and `pull-requests: write`. Residual: a PR workflow could post its own check named "Review verdict"; pin the required check to the GitHub Actions app in the ruleset.
-
-* Trigger is `pull_request` (GitHub restricts `pull_request_target` on public repos; every run was a `startup_failure`). The gate SCRIPT is checked out from the PR's base commit, and the script fails any PR that changes `.github/workflows/review-verdict.yml` or `scripts/ci/review_verdict*` unless it carries `gate-change-king` (King only). The workflow YAML itself is read from the PR merge commit, so this rule is the control for edits to it; also keep write access limited.
-* Dependabot PRs get a read-only token there, so the label cannot be removed on a push;
+- `actions/checkout@v7` (tag, as in ci.yml) is used; the job holds `issues: write` and
+  `pull-requests: write`. Residual: a PR workflow could post its own check named
+  "Review verdict"; pin the required check to the GitHub Actions app in the ruleset.
+- Trigger is `pull_request` (GitHub restricts `pull_request_target` on public repos; every
+  run was a `startup_failure`). The gate SCRIPT is checked out from the PR's base commit,
+  and the script fails any PR that changes `.github/workflows/review-verdict.yml` or
+  `scripts/ci/review_verdict*` (renames included) unless it carries `gate-change-king`
+  (King only). The workflow YAML itself is read from the PR merge commit, so this rule is
+  the control for edits to it; also keep write access limited.
+- Dependabot PRs get a read-only token there, so the label cannot be removed on a push;
   the run then treats the approval as stale for that run and logs a warning. Re-apply the
   label after reviewing the new head.
-* A new head that races a reviewer: the label is kept only if its `labeled` event is
+- A new head that races a reviewer: the label is kept only if its `labeled` event is
   newer than the push run's start time.
 
 ## One-time ruleset changes (King, after this PR merges)
 
 1. GitHub > Settings > Rules > Rulesets > the `master` ruleset: add **Review verdict**
-   (source: GitHub Actions) to *Require status checks to pass*.
+   (source: GitHub Actions) to _Require status checks to pass_.
 2. Remove the admin/Repository-admin **bypass** from that ruleset so the check cannot be
    skipped.
 3. Open PRs created before the merge have no Review verdict run yet. Trigger one by
