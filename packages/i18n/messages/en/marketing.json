@@ -229,11 +229,11 @@
       },
       "phone": {
         "label": "Call us",
-        "hint": "Weekdays and Saturday during business hours."
+        "hint": "Mon–Sat, 08:00–18:00."
       },
       "email": {
         "label": "Email us",
-        "hint": "We usually reply within one working day."
+        "hint": "support@vergeo5.com"
       }
     },
     "scheduleLine": "We visit Lusaka shops Mon–Sat"
