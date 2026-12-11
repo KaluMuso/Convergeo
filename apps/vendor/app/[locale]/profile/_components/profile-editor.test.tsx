@@ -176,4 +176,28 @@ describe("ProfileEditor", () => {
     render(<ProfileEditor />);
     expect(await screen.findByTestId("profile-load-error")).toBeInTheDocument();
   });
+
+  it("hides the sticker link by default and when the shop is not active", async () => {
+    mocks.session = { access_token: "token" };
+    mocks.profileResponse = PARTIAL_PROFILE;
+    const view = render(<ProfileEditor />);
+    await screen.findByText("profile.title");
+    expect(screen.queryByTestId("profile-print-sticker")).not.toBeInTheDocument();
+    view.unmount();
+
+    mocks.profileResponse = { ...PARTIAL_PROFILE, status: "suspended" };
+    render(<ProfileEditor showSticker />);
+    await screen.findByText("profile.title");
+    expect(screen.queryByTestId("profile-print-sticker")).not.toBeInTheDocument();
+  });
+
+  it("shows the sticker link only when the flag is on and the shop is active", async () => {
+    mocks.session = { access_token: "token" };
+    mocks.profileResponse = PARTIAL_PROFILE;
+    render(<ProfileEditor showSticker />);
+    expect(await screen.findByTestId("profile-print-sticker")).toHaveAttribute(
+      "href",
+      "/en/sticker",
+    );
+  });
 });
