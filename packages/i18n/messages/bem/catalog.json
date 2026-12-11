@@ -291,7 +291,7 @@
     },
     "trust": {
       "delivery": "Delivery yaisa ku seller uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and cards are held by Convergeo until you confirm delivery.",
       "pickup": "Pickup yaisa ku seller uyu",
       "preferredSeller": "Seller preferred — {name}",
       "returns": "Returns no refunds",
@@ -416,7 +416,7 @@
         "total": "Umuyanda wanu wonse",
         "totalUnknown": "Takwaisa",
         "momo": "Lipileni na Mobile Money (MTN nangu Airtel)",
-        "codSuffix": "nangu cash pa delivery"
+        "codSuffix": ""
       },
       "priceDrop": {
         "heading": "⚠ Tell me if the price drops",

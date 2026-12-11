@@ -399,7 +399,7 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt."
+      "escrow": "Mobile Money et cartes sont détenus par Convergeo jusqu’à confirmation de livraison."
     },
     "condition": {
       "new": "Neuf",
@@ -461,6 +461,11 @@
     "about": {
       "seeMore": "See more",
       "seeLess": "See less"
+    },
+    "value": {
+      "totalPay": {
+        "codSuffix": ""
+      }
     }
   },
   "returnableBadge": {

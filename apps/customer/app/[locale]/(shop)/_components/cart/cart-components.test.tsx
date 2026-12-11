@@ -104,18 +104,18 @@ describe("checkout.cart i18n", () => {
     expect(checkoutMessages.cart.title).toBeTruthy();
     expect(checkoutMessages.cart.noticePriceChanged).toContain("{oldPrice}");
     expect(checkoutMessages.cart.freeDeliveryProgress).toContain("{threshold}");
-    // Pilot is COD-first: never claim online payment/escrow is active here.
-    expect(checkoutMessages.cart.emptyTrustEscrow).toMatch(/cash/i);
-    expect(checkoutMessages.cart.emptyTrustEscrow).not.toMatch(/held by/i);
+    expect(checkoutMessages.cart.emptyTrustEscrow).toMatch(/Mobile Money/i);
+    expect(checkoutMessages.cart.emptyTrustEscrow).toMatch(/hold/i);
+    expect(checkoutMessages.cart.emptyTrustEscrow).not.toMatch(/\bCOD\b/i);
     expect(checkoutMessages.cart.emptyTrustDelivery.toLowerCase()).toContain("lusaka");
-    expect(checkoutMessages.cart.emptyTrustPickup.toLowerCase()).toContain("pickup");
+    expect(checkoutMessages.cart.emptyTrustPickup.toLowerCase()).toMatch(/collect|shop/);
   });
 
   it("keeps free-delivery copy Lusaka/zone honest (LB-P2-04)", () => {
     expect(checkoutMessages.cart.deliveryThreshold).toContain("{threshold}");
     expect(checkoutMessages.cart.deliveryThreshold.toLowerCase()).toContain("lusaka");
     expect(checkoutMessages.cart.deliveryScopeNote.toLowerCase()).toContain("lusaka");
-    expect(checkoutMessages.cart.deliveryScopeNote.toLowerCase()).toMatch(/zone|pickup/);
+    expect(checkoutMessages.cart.deliveryScopeNote.toLowerCase()).toMatch(/collect|shop|area/);
     expect(checkoutMessages.cart.freeDeliveryUnlocked.toLowerCase()).toContain("qualifies");
     expect(checkoutMessages.cart.deliveryEligible.toLowerCase()).toContain("checkout");
   });
@@ -353,8 +353,9 @@ describe("cart presentation i18n", () => {
     expect(checkoutMessages.cart.loadErrorTitle).toBeTruthy();
     expect(checkoutMessages.cart.loadErrorRetry).toBeTruthy();
     expect(checkoutMessages.cart.multiSellerNote.toLowerCase()).toContain("different");
-    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).toContain("cash on delivery");
-    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).not.toContain("holds");
+    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).toContain("mobile money");
+    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).toMatch(/hold/);
+    expect(checkoutMessages.cart.escrowTeaser).not.toMatch(/\bCOD\b/i);
     expect(checkoutMessages.cart.summaryHeading).toBeTruthy();
   });
 });

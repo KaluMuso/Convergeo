@@ -291,7 +291,7 @@
     },
     "trust": {
       "delivery": "Delivery ilipo kwa wogulitsa uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and cards are held by Convergeo until you confirm delivery.",
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",
@@ -416,7 +416,7 @@
         "total": "Ndalama zonse zomwe mulipira",
         "totalUnknown": "Sikudziwika",
         "momo": "Lipirani ndi Mobile Money (MTN kapena Airtel)",
-        "codSuffix": "kapena ndalama pa delivery"
+        "codSuffix": ""
       },
       "priceDrop": {
         "heading": "⚠ Tell me if the price drops",
