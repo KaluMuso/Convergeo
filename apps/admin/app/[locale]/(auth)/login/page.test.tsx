@@ -2,8 +2,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import authMessages from "../../../../../../packages/i18n/messages/en/auth.json";
 import adminMessages from "../../../../../../packages/i18n/messages/en/admin.json";
+import authMessages from "../../../../../../packages/i18n/messages/en/auth.json";
 import commonMessages from "../../../../../../packages/i18n/messages/en/common.json";
 
 // No component-rendering test infrastructure (@testing-library/react,
