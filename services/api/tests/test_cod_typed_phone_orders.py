@@ -125,7 +125,9 @@ def test_flag_off_refuses_cod_with_typed_phone(post: Any) -> None:
 def test_flag_on_with_typed_phone_passes_the_phone_gate(post: Any) -> None:
     response = post()
     assert not _refused_for_phone(response)
-    assert response.status_code != 422  # past the phone and cap gates
+    # Positive signal: the request got past the phone and cap gates and failed later, in
+    # the cart lookup stub, with a non-422 response.
+    assert response.status_code == 409, response.text
 
 
 def test_flag_on_without_typed_phone_refused(post: Any) -> None:
@@ -138,7 +140,7 @@ def test_contact_flag_off_refuses_even_with_stored_number(post: Any) -> None:
 
 def test_cap_boundary_with_flag_on(post: Any) -> None:
     assert not _refused_for_phone(post(total=50_000))
-    assert post(total=50_000).status_code != 422
+    assert post(total=50_000).status_code == 409
     over = post(total=50_001)
     assert over.status_code == 422
     assert over.json()["error"]["code"] == "checkout.cod_ineligible"
