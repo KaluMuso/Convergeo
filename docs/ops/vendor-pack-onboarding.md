@@ -8,6 +8,7 @@ Two admin endpoints (permission `vendors.manage`: admin/superadmin, and rbac rol
 Body (every value is sent as a string, e.g. `"price_ngwee":"2500"`; JSON numbers are also accepted, booleans/null are rejected): `{"rows": [ {<listing CSV columns as strings>, "photo_public_ids": "folder/a;folder/b"} ]}`, max 500 rows, cells max 2000 chars. Columns are those of `GET /listings/import/template`.
 
 ## Rules (all tested)
+
 - **Always drafts.** `status` in the file is overridden to `draft`; the vendor reviews and publishes from their own app.
 - **Vendor allowlist:** only `active` and `pending_kyc` vendors (concierge onboarding happens before KYC finishes). Suspended demo shops, draft and compliance-suspended vendors get 409; unknown vendor 404.
 - **Never touches a live listing.** An SKU that already exists as `active`/`paused` is rejected (preview and apply). Existing `draft` SKUs are updated in place and stay draft.

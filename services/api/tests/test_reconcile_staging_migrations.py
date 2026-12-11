@@ -213,6 +213,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261211150000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261212000000",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000",
 }
 
 
