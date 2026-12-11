@@ -50,6 +50,8 @@ export const tokens = {
     surface: "#FFFFFF",
     surfaceElevated: "#FFFFFF",
     border: MONO_LIGHT.border,
+    /** ≥3:1 vs surface — input chrome (WCAG 1.4.11 non-text). */
+    borderInput: "#90909A",
     panel: MONO_LIGHT.panel,
     panel2: MONO_LIGHT.panel2,
     panelText: MONO_LIGHT.panelText,
@@ -69,6 +71,9 @@ export const tokens = {
     success: "#1E7A4C",
     danger: "#B3261E",
     warning: "#B7791F",
+    /** Warning label text on tinted chips (AA on warning/10). */
+    warningInk: "#8E5E18",
+    warningDeep: "#6B4410",
     info: "#1D5E8C",
     /** On-color for solid danger buttons (AA in light and dark). */
     onDanger: "#FFFFFF",
@@ -80,6 +85,7 @@ export const tokens = {
     catFitness: "#7A9AB5",
     catHome: "#B5A07A",
     catAuto: "#8A8AB5",
+    focusRingColor: "#52525B",
   },
   /** Concrete dark palette (mono). Mirrored in base.css [data-theme="dark"]. */
   darkColors: {
@@ -88,6 +94,7 @@ export const tokens = {
     surface: MONO_DARK.surface,
     surfaceElevated: "#27272A",
     border: MONO_DARK.border,
+    borderInput: "#71717A",
     text: MONO_DARK.text,
     text2: MONO_DARK.text2,
     text3: MONO_DARK.text3,
@@ -101,6 +108,10 @@ export const tokens = {
     onDanger: "#FFFFFF",
     primaryBtnFg: MONO_DARK.primaryBtnFg,
     primaryBtnHover: MONO_DARK.primaryBtnHover,
+    warningInk: "#F5C76B",
+    warningDeep: "#FBBF24",
+    /** Opaque focus indicator ≥3:1 vs surface/bg (WCAG 2.4.11 / 1.4.11). */
+    focusRingColor: "#A1A1AA",
   },
   fonts: {
     display: "'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif",
@@ -155,7 +166,7 @@ export const tokens = {
     1: "0 1px 2px rgba(15,42,33,0.06), 0 2px 8px rgba(15,42,33,0.05)",
     2: "0 2px 4px rgba(15,42,33,0.06), 0 8px 24px rgba(15,42,33,0.10)",
     3: "0 4px 8px rgba(15,42,33,0.06), 0 20px 48px rgba(15,42,33,0.16)",
-    focusRing: "0 0 0 2px #FFFFFF, 0 0 0 4px rgba(11,93,69,0.55)",
+    focusRing: "0 0 0 2px #FFFFFF, 0 0 0 4px #52525B",
   },
   transitionDuration: {
     fast: "120ms",
@@ -304,5 +315,76 @@ export const contrastPairs = [
     name: "dark-primary-btn-fg-on-primary",
     foreground: tokens.darkColors.primaryBtnFg,
     background: tokens.darkColors.primary,
+  },
+] as const;
+
+/** 10% warning tint over a surface (matches `bg-warning/10` chips). */
+export function warningChipBackground(surface: string, warning = tokens.colors.warning): string {
+  const blend = (fg: string, bg: string, alpha: number) => {
+    const parse = (hex: string) => {
+      const n = hex.replace("#", "");
+      return [
+        Number.parseInt(n.slice(0, 2), 16),
+        Number.parseInt(n.slice(2, 4), 16),
+        Number.parseInt(n.slice(4, 6), 16),
+      ] as const;
+    };
+    const [fr, fgG, fb] = parse(fg);
+    const [br, bgG, bb] = parse(bg);
+    const toHex = (v: number) => Math.round(v).toString(16).padStart(2, "0");
+    return `#${toHex(alpha * fr + (1 - alpha) * br)}${toHex(alpha * fgG + (1 - alpha) * bgG)}${toHex(alpha * fb + (1 - alpha) * bb)}`;
+  };
+  return blend(warning, surface, 0.1).toUpperCase();
+}
+
+/** UI pairs that must meet WCAG 3:1 (non-text / focus indicator). */
+export const a11yUiContrastPairs = [
+  {
+    name: "border-input-on-surface-light",
+    foreground: tokens.colors.borderInput,
+    background: tokens.colors.surface,
+    min: 3,
+  },
+  {
+    name: "focus-ring-on-surface-light",
+    foreground: tokens.colors.focusRingColor,
+    background: tokens.colors.surface,
+    min: 3,
+  },
+  {
+    name: "border-input-on-surface-dark",
+    foreground: tokens.darkColors.borderInput,
+    background: tokens.darkColors.surface,
+    min: 3,
+  },
+  {
+    name: "focus-ring-on-surface-dark",
+    foreground: tokens.darkColors.focusRingColor,
+    background: tokens.darkColors.surface,
+    min: 3,
+  },
+] as const;
+
+/** Warning chip text on tinted backgrounds (normal text AA). */
+export const warningChipContrastPairs = [
+  {
+    name: "warning-ink-on-tint-light",
+    foreground: tokens.colors.warningInk,
+    background: warningChipBackground(tokens.colors.surface),
+  },
+  {
+    name: "warning-deep-on-tint-light",
+    foreground: tokens.colors.warningDeep,
+    background: warningChipBackground(tokens.colors.surface),
+  },
+  {
+    name: "warning-ink-on-tint-dark",
+    foreground: tokens.darkColors.warningInk,
+    background: warningChipBackground(tokens.darkColors.surface, tokens.colors.warning),
+  },
+  {
+    name: "warning-deep-on-tint-dark",
+    foreground: tokens.darkColors.warningDeep,
+    background: warningChipBackground(tokens.darkColors.surface, tokens.colors.warning),
   },
 ] as const;

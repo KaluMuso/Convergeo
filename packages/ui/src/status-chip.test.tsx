@@ -16,6 +16,11 @@ describe("StatusChip", () => {
     expect(chip).toHaveClass("text-success", "border-success");
   });
 
+  it("uses warning-ink text on the warning tone", () => {
+    render(<StatusChip tone="warning" label="Placed" />);
+    expect(screen.getByText("Placed")).toHaveClass("text-warning-ink", "border-warning");
+  });
+
   it("uses the neutral recipe for the neutral tone", () => {
     render(<StatusChip tone="neutral" label="Unknown" />);
     expect(screen.getByText("Unknown")).toHaveClass("text-text-2");

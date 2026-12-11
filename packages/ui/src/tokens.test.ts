@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { buildTailwindTheme } from "../tailwind-preset";
-import { contrastPairs, tagTint, tokens } from "./tokens";
+import {
+  a11yUiContrastPairs,
+  contrastPairs,
+  tagTint,
+  tokens,
+  warningChipContrastPairs,
+} from "./tokens";
 
 function parseHex(hex: string): [number, number, number] {
   const normalized = hex.replace("#", "");
@@ -69,6 +75,20 @@ describe("tokens", () => {
       expect(ratio, `${pair.name}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it("a11y UI pairs meet WCAG 3:1 on surfaces (light and dark)", () => {
+    for (const pair of a11yUiContrastPairs) {
+      const ratio = contrastRatio(pair.foreground, pair.background);
+      expect(ratio, `${pair.name}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(pair.min);
+    }
+  });
+
+  it("warning chip ink meets WCAG AA on warning/10 tint (light and dark)", () => {
+    for (const pair of warningChipContrastPairs) {
+      const ratio = contrastRatio(pair.foreground, pair.background);
+      expect(ratio, `${pair.name}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 describe("tailwind preset theme", () => {
@@ -93,6 +113,10 @@ describe("tailwind preset theme", () => {
     const colors = theme.colors as Record<string, unknown>;
     expect(colors.bg).toBe(tokens.colors.bg);
     expect(colors.primary).toMatchObject({ DEFAULT: tokens.colors.primary });
+    expect(colors.warning).toMatchObject({
+      DEFAULT: tokens.colors.warning,
+      ink: tokens.colors.warningInk,
+    });
     expect(colors.cat).toMatchObject({ beauty: tokens.colors.catBeauty });
     expect(colors.red).toBeUndefined();
     expect(colors.blue).toBeUndefined();
