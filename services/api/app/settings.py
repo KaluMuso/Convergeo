@@ -23,6 +23,7 @@ SECRET_FIELDS = frozenset(
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_ANON_KEY",
         "CLOUDINARY_URL",
+        "REVALIDATE_SECRET",
     }
 )
 
@@ -85,6 +86,9 @@ class Settings(BaseSettings):
     upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="")
     # T8 — pepper for phone discovery hashes (HMAC of client SHA-256). No default in prod.
     social_phone_pepper: str = Field(alias="SOCIAL_PHONE_PEPPER", default="")
+    # Customer ISR on-demand revalidate (F3). Empty = disabled (no outbound calls).
+    revalidate_secret: str = Field(alias="REVALIDATE_SECRET", default="")
+    revalidate_base_url: str = Field(alias="REVALIDATE_BASE_URL", default="")
 
     @model_validator(mode="after")
     def validate_cors_origins(self) -> Self:

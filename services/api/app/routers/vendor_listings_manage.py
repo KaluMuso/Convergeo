@@ -37,6 +37,7 @@ from app.services.listings.price_guards import (
 )
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
+from app.services.cache.isr_revalidate import enqueue_listing_isr_refresh_best_effort
 from app.services.stock.revalidate import CartLineSnapshot, RevalidateResult, revalidate_lines
 from fastapi import APIRouter, Depends
 from pydantic import Field, ValidationError, field_validator, model_validator
@@ -757,6 +758,15 @@ def _apply_listing_update(
     revalidation: CartRevalidationSummary | None = None
     if price_changed:
         revalidation = _trigger_cart_revalidation(service_client, listing_id)
+
+    catalogue_refresh_fields = (
+        price_changed
+        or "compare_at_ngwee" in update_payload
+        or "status" in update_payload
+    )
+    if catalogue_refresh_fields:
+        enqueue_listing_isr_refresh_best_effort(service_client, listing_id)
+
     return updated, revalidation
 
 
@@ -909,7 +919,7 @@ async def adjust_listing_stock(
 ) -> dict[str, Any]:
     # RPC rechecks owner, location, units and current mode under locks. Never
     # precompute an absolute replacement or mutate reservations in this router.
-    return adjust_stock(
+    result = adjust_stock(
         service_client,
         p_actor_id=owner[1],
         p_vendor_id=owner[0],
@@ -921,6 +931,8 @@ async def adjust_listing_stock(
         p_sale_unit=body.sale_unit,
         p_unit_step_milli=body.unit_step_milli,
     )
+    enqueue_listing_isr_refresh_best_effort(service_client, listing_id)
+    return result
 
 
 @router.post("/{listing_id}/pause", response_model=ListingUpdateResponse)
