@@ -65,6 +65,7 @@
     "loadErrorRetry": "Réessayer",
     "multiSellerNote": "Vos articles viennent de vendeurs différents. Vous choisissez livraison ou retrait pour chacun.",
     "escrowTeaser": "Payer à l'arrivée (paiement à la livraison) : en espèces au livreur. Le paiement vous dit si votre commande y a droit.",
+    "escrowExplainer": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
     "stockUnavailableNotice": "Un article est épuisé. Vérifiez votre panier avant de continuer.",
     "summaryHeading": "Récapitulatif",
     "sellerIndex": "Vendeur {index} sur {total}",

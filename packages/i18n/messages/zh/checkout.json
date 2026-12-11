@@ -65,6 +65,7 @@
     "loadErrorRetry": "重试",
     "multiSellerNote": "商品来自不同卖家。每个卖家可分别选择送货或自取。",
     "escrowTeaser": "货到付款：把现金交给骑手。结账时会告诉您是否可以这样付。",
+    "escrowExplainer": "您的付款由 Convergeo 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
     "stockUnavailableNotice": "有一件商品已售完。请先检查购物车。",
     "summaryHeading": "订单摘要",
     "sellerIndex": "卖家 {index}/{total}",
