@@ -1311,6 +1311,12 @@ def _validate_coupon_plan(
         or sum(coupon.line_discounts.values()) != coupon.discount_ngwee
         or any(amount < 0 for amount in coupon.line_discounts.values())
         or not set(coupon.line_discounts) <= listing_ids
+        # Orders take their discount per cart line by listing id. Two lines of one
+        # listing (two variants, a split offer line) would each take the listing's
+        # whole share, so the orders would sum to less than the payment and the
+        # collection could never settle. Refuse before any order is written.
+        or sum(coupon.line_discounts.get(line.listing_id, 0) for line in cart_lines)
+        != coupon.discount_ngwee
     ):
         raise AppError(
             code="coupon.changed",
