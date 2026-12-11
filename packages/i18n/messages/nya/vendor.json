@@ -1562,6 +1562,22 @@
       "downloading": "Getting it ready…",
       "pdfStub": "PDF reports are coming soon. CSV is ready now."
     },
+    "exportOrdersPayouts": {
+      "heading": "⚠ Orders and payouts export",
+      "fromLabel": "⚠ From",
+      "toLabel": "⚠ To",
+      "downloadCsv": "⚠ Download orders and payouts (CSV)",
+      "downloading": "⚠ Preparing your file…",
+      "hint": "⚠ Choose a date range. You get your orders and payouts only — read-only, no money moves.",
+      "errors": {
+        "invalidRange": "⚠ The start date must be on or before the end date.",
+        "rangeTooLong": "⚠ Choose a range of one year or less.",
+        "futureEnd": "⚠ The end date cannot be in the future.",
+        "rateLimited": "⚠ Too many downloads. Wait a minute and try again.",
+        "tooManyRows": "⚠ That range has too many orders and payouts. Choose a shorter date range.",
+        "downloadFailed": "⚠ We could not prepare that file. Try again."
+      }
+    },
     "method": {
       "meta": {
         "title": "⚠ Payout method — Convergeo Vendor",
