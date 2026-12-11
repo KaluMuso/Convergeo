@@ -174,7 +174,7 @@ COMMIT;
                     )
                     raise RuntimeError("fault")
             self.assertEqual(
-                len(list((workdir / "supabase/migrations").glob("*.sql"))), 225
+                len(list((workdir / "supabase/migrations").glob("*.sql"))), 226
             )
             copied = workdir / "supabase/migrations" / next(iter(BOUND_FILES))
             copied.write_bytes(copied.read_bytes() + b"\n")

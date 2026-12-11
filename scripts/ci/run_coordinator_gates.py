@@ -35,7 +35,7 @@ def inputs() -> dict[str, Any]:
             raise RuntimeError("Retained identity inventory changed: " + key)
     actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
               for p in sorted((ROOT / "supabase/migrations").glob("*.sql"))}
-    if len(actual) != 225 or actual != data["migrations"]:
+    if len(actual) != 226 or actual != data["migrations"]:
         raise RuntimeError("Qualified 225-input source inventory differs")
     if any(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != digest
            for path, digest in data["source_sha256"].items()):

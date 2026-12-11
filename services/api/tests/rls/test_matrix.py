@@ -3447,6 +3447,26 @@ EXPECTATIONS: TableExpectations = {
         Persona.ANON: deny_all(),
         **{p: select_only() for p in Persona if p is not Persona.ANON},
     },
+    "service_booking_configs": {
+        Persona.ANON: {"select": "permit", "insert": "deny", "update": "deny", "delete": "deny"},
+        **{
+            p: select_only()
+            for p in Persona
+            if p is not Persona.ANON
+        },
+    },
+    "service_booking_closed_dates": {
+        Persona.ANON: {"select": "permit", "insert": "deny", "update": "deny", "delete": "deny"},
+        **{
+            p: select_only()
+            for p in Persona
+            if p is not Persona.ANON
+        },
+    },
+    "service_booking_requests": {
+        Persona.ANON: deny_all(),
+        **{p: select_only() for p in Persona if p is not Persona.ANON},
+    },
     # Coupons, gift orders, birthdays (#792): SELECT-only grants with owner/admin
     # read policies; every write goes through the API (service role).
     "coupons": {

@@ -1,0 +1,1 @@
+"""Appointment slot booking (flag-gated, no payment)."""
