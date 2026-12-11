@@ -43,9 +43,6 @@ export type ServiceExperienceLabels = {
   includeMarker: string;
   howItWorks: string;
   howStep1: string;
-  howStep2: string;
-  howStep3: string;
-  escrow: string;
   priceAria: string;
   comingSoonBody: string;
   empty: string;
@@ -258,17 +255,7 @@ export function ServiceVerticalExperience({
               heading="h2"
               data-testid="service-how"
             >
-              <p className="m-0 font-medium text-text">{labels.escrow}</p>
-              <ol className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
-                {[labels.howStep1, labels.howStep2, labels.howStep3].map((step, index) => (
-                  <li key={step} className="flex items-start gap-2">
-                    <span className="font-semibold text-text" aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
+              <p className="m-0 text-text">{labels.howStep1}</p>
             </VerticalServiceCard>
           </div>
         ) : (

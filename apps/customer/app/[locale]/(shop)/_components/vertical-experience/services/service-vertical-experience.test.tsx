@@ -27,10 +27,7 @@ const labels: ServiceExperienceLabels = {
   included: "What's included",
   includeMarker: "✓",
   howItWorks: "How booking works",
-  howStep1: "You book and pay with Mobile Money.",
-  howStep2: "Convergeo holds the payment.",
-  howStep3: "It is released when the job is done.",
-  escrow: "You pay → Held by Convergeo → Released",
+  howStep1: "No payment now. The salon confirms within 4 hours, or the slot opens again.",
   priceAria: "Price",
   comingSoonBody: "Booking on Convergeo is coming soon.",
   empty: "No services to show yet.",
@@ -103,8 +100,11 @@ describe("ServiceVerticalExperience", () => {
       screen.getByRole("heading", { level: 1, name: "Home hair braiding" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("service-about")).toHaveClass("v-glass", "v-glass--card");
-    expect(screen.getByText("You pay → Held by Convergeo → Released")).toBeInTheDocument();
-    expect(screen.getByText("You book and pay with Mobile Money.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No payment now. The salon confirms within 4 hours, or the slot opens again.",
+      ),
+    ).toBeInTheDocument();
 
     const button = screen.getByTestId("vertical-primary-action");
     expect(button).toHaveTextContent("Book now");
