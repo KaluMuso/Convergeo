@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cart unavailable recovery (#1456)</title>
+    <style>
+      :root {
+        --bg: #f4f7f5;
+        --surface: #ffffff;
+        --text: #0f2a21;
+        --text-2: #3f564c;
+        --border: #d5e0da;
+        --danger: #b42318;
+        --warning: #b54708;
+        --primary: #0f6b4c;
+        --primary-btn-fg: #ffffff;
+        --r: 12px;
+        --glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
+        --glass-blur: 12px;
+        --glass-saturate: 1.5;
+        --glass-border: color-mix(in srgb, #ffffff 60%, transparent);
+        --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
+        --glass-shadow: 0 1px 2px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
+      }
+      [data-theme="dark"] {
+        --bg: #0b1511;
+        --surface: #142820;
+        --text: #e7f2ec;
+        --text-2: #a8bdb2;
+        --border: #2a3f36;
+        --glass-bg: color-mix(in srgb, var(--surface) 78%, transparent);
+        --glass-border: color-mix(in srgb, #ffffff 12%, transparent);
+        --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
+        --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      body {
+        margin: 0;
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 360px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      .v-glass {
+        background: var(--glass-bg);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-highlight), var(--glass-shadow);
+        backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+      }
+      .recovery {
+        padding: 16px;
+        border-radius: 12px;
+        border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+      }
+      .line {
+        border-radius: var(--r);
+        border: 1px solid var(--border);
+        padding: 12px;
+        margin-top: 12px;
+        background: var(--surface);
+      }
+      .line.bad {
+        border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+      }
+      .line.highlight {
+        border-color: var(--warning);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 40%, transparent);
+      }
+      .cta {
+        min-height: 44px;
+        width: 100%;
+        margin-top: 12px;
+        border-radius: var(--r);
+        border: 0;
+        background: var(--primary);
+        color: var(--primary-btn-fg);
+        font-weight: 600;
+        font-size: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-state="before" class="wrap">
+      <h1 style="font-size: 1.25rem; margin: 0 0 8px">Your cart</h1>
+      <section class="v-glass recovery">
+        <p style="margin: 0 0 8px; font-weight: 600">Items need attention before checkout</p>
+        <p style="margin: 0 0 8px; font-size: 14px; color: var(--text-2)">
+          Remove sold-out or unavailable items. Your other items stay in the cart.
+        </p>
+        <button type="button" class="cta">Remove unavailable items</button>
+      </section>
+      <article class="line bad highlight">
+        <strong>Phone case</strong>
+        <p style="color: var(--danger); margin: 4px 0 0">Out of stock</p>
+      </article>
+      <article class="line">
+        <strong>USB cable</strong>
+        <p style="margin: 4px 0 0">K50.00 each</p>
+      </article>
+    </div>
+    <div data-state="after" class="wrap" hidden>
+      <h1 style="font-size: 1.25rem; margin: 0 0 8px">Your cart</h1>
+      <article class="line">
+        <strong>USB cable</strong>
+        <p style="margin: 4px 0 0">K50.00 each</p>
+      </article>
+      <button type="button" class="cta" style="margin-top: 16px">Go to checkout</button>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const state = params.get("state") || "before";
+      document.querySelectorAll("[data-state]").forEach((node) => {
+        node.hidden = node.getAttribute("data-state") !== state;
+      });
+      if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+    </script>
+  </body>
+</html>
