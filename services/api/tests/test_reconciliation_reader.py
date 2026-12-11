@@ -98,9 +98,7 @@ class _Client:
 def _service(*, card: bool = False, repeat_table: str | None = None) -> SimpleNamespace:
     created_at = "2026-09-29T12:00:00+00:00"
     tables: dict[str, list[dict[str, Any]]] = {
-        "ledger_accounts": [
-            {"id": "cash", "kind": "platform_cash", "vendor_id": None}
-        ],
+        "ledger_accounts": [{"id": "cash", "kind": "platform_cash", "vendor_id": None}],
         "ledger_transactions": [
             {
                 "id": "ledger-1",
@@ -306,3 +304,15 @@ def test_non_fee_transaction_on_same_payout_still_groups_with_the_payout() -> No
     evidence = reader.collect(report_date=date(2026, 9, 29))
 
     assert [m.movement_group for m in evidence.movements] == ["payout:payout-1"] * 2
+
+
+def test_fee_transaction_without_payment_or_payout_is_unresolved_not_a_crash() -> None:
+    service = _payout_service(fee_kind="lenco_fee")
+    for txn in service.client.tables["ledger_transactions"]:
+        if txn["id"] == "ledger-fee":
+            txn["payout_id"] = None
+    reader = PostgrestReconciliationReader(service, runtime_role="service_role")
+
+    evidence = reader.collect(report_date=date(2026, 9, 29))
+
+    assert any("ledger-fee" in issue for issue in evidence.unresolved)

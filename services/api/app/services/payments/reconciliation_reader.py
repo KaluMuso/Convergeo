@@ -294,7 +294,7 @@ class PostgrestReconciliationReader:
             checkout_id = _text(transaction.get("checkout_group_id"))
             amount = int(posting["amount_ngwee"])
 
-            if _text(transaction.get("kind")) == _LENCO_FEE_KIND:
+            if _text(transaction.get("kind")) == _LENCO_FEE_KIND and (payout_id or payment_id):
                 # The Lenco fee is its own ledger transaction.  It must never be
                 # summed into the payment/payout group it is linked to, or that
                 # group's local amount no longer equals the provider movement.

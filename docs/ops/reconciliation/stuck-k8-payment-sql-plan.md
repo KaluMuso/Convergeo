@@ -19,7 +19,14 @@ update public.payments
  where id = '5730852a-9f85-482f-8d82-d8a3833d84ea'
    and status = 'initiated'
    and amount_ngwee = 800
-returning id, status;   -- must return exactly 1 row, else rollback
+returning id, status;
+
+do $$ begin
+  if not exists (select 1 from public.payments
+                  where id = '5730852a-9f85-482f-8d82-d8a3833d84ea' and status = 'expired') then
+    raise exception 'payment not expired; aborting';
+  end if;
+end $$;   -- an exception here aborts the transaction, so the audit row below is never written
 
 insert into public.audit_log (actor, action, entity_type, entity_id, before, after)
 values ('00000000-0000-0000-0000-000000000001', 'payment.transition', 'payment',
