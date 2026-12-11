@@ -2,6 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LocaleSwitcher } from "../_components/locale-switcher";
 
 import { AuthHeader } from "./_components/auth-header";
@@ -47,6 +49,7 @@ export default async function AuthLayout({ children, params }: AuthLayoutProps) 
   const tAuth = createTranslator({ locale, messages, namespace: "auth" });
   const tNav = createTranslator({ locale, messages, namespace: "nav" });
   const tLegal = createTranslator({ locale, messages, namespace: "legal" });
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
   const localeSwitcher = (
     <LocaleSwitcher
       locale={locale}
@@ -65,6 +68,7 @@ export default async function AuthLayout({ children, params }: AuthLayoutProps) 
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <div className="flex min-h-dvh flex-col bg-bg">
         <AuthHeader
           locale={locale}
