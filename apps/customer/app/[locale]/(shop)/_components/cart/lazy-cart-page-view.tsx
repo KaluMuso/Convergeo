@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ComponentType } from "react";
 
+import { CartEmptyTrustList } from "./cart-empty-trust-list";
 import { CartPageSkeleton } from "./cart-page-skeleton";
 
 import type { CartPageLabels } from "./vendor-groups";
@@ -38,6 +39,6 @@ export function LazyCartPageView({ locale, labels }: Props) {
     };
   }, []);
 
-  if (!View) return <CartPageSkeleton omitTitle />;
+  if (!View) return <CartPageSkeleton omitTitle trust={<CartEmptyTrustList labels={labels.emptyTrust} />} />;
   return <View locale={locale} labels={labels} omitPageHeader />;
 }

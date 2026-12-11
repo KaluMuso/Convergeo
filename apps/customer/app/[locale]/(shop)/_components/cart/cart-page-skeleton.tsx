@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 
 /**
@@ -7,9 +9,12 @@ import { Skeleton } from "@vergeo/ui/src/skeleton";
 export function CartPageSkeleton({
   loadingLabel,
   omitTitle = false,
+  trust,
 }: {
   loadingLabel?: string;
   omitTitle?: boolean;
+  /** Server-rendered trust list: real text painted at first byte, so LCP never waits on the cart chunk. */
+  trust?: ReactNode;
 }) {
   return (
     <div data-testid="cart-loading" aria-busy="true">
@@ -18,7 +23,8 @@ export function CartPageSkeleton({
           {loadingLabel}
         </p>
       ) : null}
-      <div className="flex flex-col gap-3 motion-stagger" aria-hidden="true">
+      {trust}
+      <div className="mt-3 flex flex-col gap-3 motion-stagger" aria-hidden="true">
         {omitTitle ? null : <Skeleton shape="line" width="12rem" height="1.75rem" />}
         {[0, 1].map((groupIndex) => (
           <section key={groupIndex} className="flex flex-col gap-3">

@@ -1,6 +1,7 @@
 import { PageHeader } from "@vergeo/ui/src/page-header";
 import { getLocale } from "next-intl/server";
 
+import { CartEmptyTrustList } from "../_components/cart/cart-empty-trust-list";
 import { CartPageSkeleton } from "../_components/cart/cart-page-skeleton";
 
 import { resolveCartShellCopy } from "./_lib/build-cart-page-labels";
@@ -12,7 +13,7 @@ import { resolveCartShellCopy } from "./_lib/build-cart-page-labels";
  */
 export default async function CartLoading() {
   const locale = await getLocale();
-  const { title, loading, trust } = await resolveCartShellCopy(locale);
+  const { title, loading, trust, emptyTrust } = await resolveCartShellCopy(locale);
 
   return (
     <div className="mx-auto min-h-svh w-full max-w-lg px-4 py-6 lg:max-w-5xl">
@@ -20,7 +21,10 @@ export default async function CartLoading() {
       <p className="mb-4 font-body text-sm text-text" data-testid="cart-escrow-trust">
         {trust}
       </p>
-      <CartPageSkeleton omitTitle loadingLabel={loading} />
+      <CartPageSkeleton omitTitle
+          loadingLabel={loading}
+          trust={<CartEmptyTrustList labels={emptyTrust} />}
+        />
     </div>
   );
 }
