@@ -222,7 +222,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261206140000",
     "20261210000000",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
-    "20261211120000",
+    "20261211150000",
 ]
 
 
@@ -345,7 +345,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     ai_assist_text_budget = ["20261206130000"]
     reviews_service_role_insert = ["20261206140000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
-    vendor_commission_overrides = ["20261211120000"]
+    vendor_commission_overrides = ["20261211150000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

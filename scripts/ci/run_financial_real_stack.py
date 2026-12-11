@@ -194,7 +194,7 @@ FORWARD = [
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
-    "20261211120000_vendor_commission_overrides.sql",
+    "20261211150000_vendor_commission_overrides.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

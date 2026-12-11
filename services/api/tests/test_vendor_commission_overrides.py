@@ -442,6 +442,45 @@ def test_founding_or_fixed_input_must_be_unambiguous(
     assert store.audit == []
 
 
+def test_fixed_window_over_pending_founding_row_is_409(
+    api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    founding = {"vendor_id": VENDOR, "rate_bps": 0, "duration_days": 60, "reason": "Founding"}
+    assert api.post(URL, headers=H, json=founding).status_code == 201
+    store.audit.clear()
+    assert api.post(URL, headers=H, json=_body()).status_code == 409
+    assert len(store.overrides) == 1 and store.audit == []
+
+
+def test_fixed_window_longer_than_a_year_is_rejected(
+    api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    ends = (datetime.now(UTC) + timedelta(days=400)).isoformat()
+    assert api.post(URL, headers=H, json=_body(ends_at=ends)).status_code == 422
+    assert store.overrides == []
+
+
+def test_db_cap_error_maps_to_409_without_audit(
+    api: TestClient, store: _Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+
+    def boom(self: Any, payload: dict[str, Any]) -> Any:
+        raise RuntimeError("founding vendor cap reached (20)")
+
+    monkeypatch.setattr(_Query, "insert", boom)
+    body = {"vendor_id": VENDOR, "rate_bps": 0, "duration_days": 60, "reason": "Founding"}
+    res = api.post(URL, headers=H, json=body)
+    assert res.status_code == 409
+    assert "cap" in res.text.lower()
+    assert store.audit == []
+
+
 def test_window_after_activation_runs_sixty_days_from_first_listing() -> None:
     first_live = NOW
     row = {

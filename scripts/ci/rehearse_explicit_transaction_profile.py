@@ -190,7 +190,7 @@ REVIEWED_SUFFIX = (
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
-    "20261211120000_vendor_commission_overrides.sql",
+    "20261211150000_vendor_commission_overrides.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"

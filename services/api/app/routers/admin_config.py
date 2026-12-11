@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -37,6 +37,8 @@ AI_DAILY_QUOTA_BOUNDS: dict[str, tuple[int, int]] = {
     "branch_min_sibling_distance_m": (10, 5000),
     # Annual prepay discount on vendor plans, percent.
     "plan_annual_discount_pct": (0, 90),
+    # Founding-vendor commission offer: max vendors holding the override.
+    "founding_vendor_cap": (1, 1000),
 }
 
 NGWEE_PLATFORM_KEYS = frozenset({"cod_cap_ngwee", "free_delivery_threshold_ngwee"})
@@ -395,6 +397,7 @@ def update_commission_rate(
 # Vendor commission overrides (founding-vendor offer)
 # ---------------------------------------------------------------------------
 OVERRIDE_REASON_MAX = 500
+OVERRIDE_MAX_FIXED_DAYS = 366
 
 
 class VendorCommissionOverrideCreate(BaseModel):
@@ -491,6 +494,12 @@ def create_vendor_commission_override(
                 message="ends_at must be in the future",
                 http_status=422,
             )
+        if ends_at - starts_at > timedelta(days=OVERRIDE_MAX_FIXED_DAYS):
+            raise AppError(
+                code="validation_error",
+                message=f"a fixed window can be at most {OVERRIDE_MAX_FIXED_DAYS} days",
+                http_status=422,
+            )
 
     vendor_id = str(body.vendor_id)
     vendor_rows = _table(service_client, "vendors").select("id").eq("id", vendor_id).execute().data
@@ -513,7 +522,10 @@ def create_vendor_commission_override(
                 row.get("ends_at") is not None
                 and _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00"))) > now
             )
-        elif row.get("starts_at") is not None and row.get("ends_at") is not None:
+        elif row.get("starts_at") is None:
+            # A pending founding row: a fixed window may not sit beside it.
+            conflict = True
+        elif row.get("ends_at") is not None:
             assert starts_at is not None and ends_at is not None
             other_start = _aware(
                 datetime.fromisoformat(str(row["starts_at"]).replace("Z", "+00:00"))
@@ -550,6 +562,12 @@ def create_vendor_commission_override(
             raise AppError(
                 code="conflict",
                 message="An active commission override already covers this period",
+                http_status=409,
+            ) from exc
+        if "founding vendor cap" in str(exc):
+            raise AppError(
+                code="conflict",
+                message="Founding vendor cap reached",
                 http_status=409,
             ) from exc
         raise
