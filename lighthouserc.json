@@ -7,6 +7,7 @@
         "http://localhost:3000/en/c/electronics",
         "http://localhost:3000/en/p/smartphone-x1",
         "http://localhost:3000/en/search",
+        "http://localhost:3000/en/cart",
         "http://localhost:3000/en/checkout"
       ],
       "settings": {
@@ -31,6 +32,19 @@
     },
     "assert": {
       "assertMatrix": [
+        {
+          "matchingUrlPattern": "http://localhost:3000/en/cart/?$",
+          "assertions": {
+            "categories:accessibility": ["error", { "minScore": 0.9 }],
+            "categories:best-practices": ["error", { "minScore": 0.85 }],
+            "categories:seo": ["warn", { "minScore": 0.4 }],
+            "categories:performance": ["error", { "minScore": 0.5, "aggregationMethod": "median" }],
+            "largest-contentful-paint": [
+              "error",
+              { "maxNumericValue": 6500, "aggregationMethod": "median" }
+            ]
+          }
+        },
         {
           "matchingUrlPattern": "http://localhost:3000/en/checkout/?$",
           "assertions": {
@@ -114,6 +128,7 @@
         "/[locale]/(shop)/c/[...slug]/page",
         "/[locale]/(shop)/p/[slug]/page",
         "/[locale]/(shop)/search/page",
+        "/[locale]/(shop)/cart/page",
         "/[locale]/(shop)/checkout/page"
       ]
     },
@@ -146,6 +161,10 @@
         {
           "url": "/en/search",
           "seo": "CI floor 0.40 — search SERP often lacks full SEO surface in local fixture; production target remains 0.95."
+        },
+        {
+          "url": "/en/cart",
+          "seo": "CI floor 0.40 — cart is noindex (like checkout); a11y/perf/best-practices still error."
         }
       ]
     }

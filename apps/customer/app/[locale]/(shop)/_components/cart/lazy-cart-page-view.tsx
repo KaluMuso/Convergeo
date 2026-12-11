@@ -22,8 +22,9 @@ type Props = {
 
 /**
  * Full cart surface (store, line items, summaries) off the `/cart` entry JS;
- * the route keeps a server-painted title and escrow line (page shell) for LCP. Client-only
- * view: the server and first client render both show the skeleton.
+ * the route keeps a server-painted title and escrow line (page shell) for LCP. Until the
+ * vendor-groups chunk loads, the server and first client render paint the empty-cart shell +
+ * trust list via {@link CartPageSkeleton} `emptyFirstPaint` instead of placeholder skeletons.
  */
 export function LazyCartPageView({ locale, labels }: Props) {
   const [View, setView] = useState<ComponentType<CartViewProps> | null>(null);
@@ -38,6 +39,21 @@ export function LazyCartPageView({ locale, labels }: Props) {
     };
   }, []);
 
-  if (!View) return <CartPageSkeleton omitTitle />;
+  if (!View) {
+    return (
+      <CartPageSkeleton
+        omitTitle
+        loadingLabel={labels.loading}
+        emptyFirstPaint={{
+          locale,
+          emptyTitle: labels.emptyTitle,
+          emptyBody: labels.emptyBody,
+          emptyTrust: labels.emptyTrust,
+          browseCta: labels.browseCta,
+          emptyReturnsCta: labels.emptyReturnsCta,
+        }}
+      />
+    );
+  }
   return <View locale={locale} labels={labels} omitPageHeader />;
 }
