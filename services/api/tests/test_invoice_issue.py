@@ -209,7 +209,7 @@ def test_series_is_prefix_plus_lusaka_year_and_titles_never_say_tax_invoice() ->
         assert b"seller issues the tax invoice" in pdf
         assert b"seller not VAT registered" not in pdf
     assert b"TPIN not yet provided" in pdf
-    assert b"Sold via Vergeo5" in pdf
+    assert b"Sold via Convergeo" in pdf
 
 
 def test_already_issued_check_matches_prefix_not_year(monkeypatch: pytest.MonkeyPatch) -> None:

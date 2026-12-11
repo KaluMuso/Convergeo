@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -36,6 +37,8 @@ AI_DAILY_QUOTA_BOUNDS: dict[str, tuple[int, int]] = {
     "branch_min_sibling_distance_m": (10, 5000),
     # Annual prepay discount on vendor plans, percent.
     "plan_annual_discount_pct": (0, 90),
+    # Founding-vendor commission offer: max vendors holding the override.
+    "founding_vendor_cap": (1, 1000),
 }
 
 NGWEE_PLATFORM_KEYS = frozenset({"cod_cap_ngwee", "free_delivery_threshold_ngwee"})
@@ -388,6 +391,241 @@ def update_commission_rate(
         after=after_row,
     )
     return CommissionRateOut.model_validate(after_row)
+
+
+# ---------------------------------------------------------------------------
+# Vendor commission overrides (founding-vendor offer)
+# ---------------------------------------------------------------------------
+OVERRIDE_REASON_MAX = 500
+OVERRIDE_MAX_FIXED_DAYS = 366
+
+
+class VendorCommissionOverrideCreate(BaseModel):
+    vendor_id: UUID
+    rate_bps: int = 0
+    # Fixed window: give ends_at (starts_at defaults to now).
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    # Founding offer: give duration_days only; the window starts when the vendor's FIRST
+    # listing goes live (set by a DB trigger) and runs this many days.
+    duration_days: int | None = None
+    reason: str = Field(min_length=1, max_length=OVERRIDE_REASON_MAX)
+
+
+class VendorCommissionOverrideOut(BaseModel):
+    id: UUID
+    vendor_id: UUID
+    rate_bps: int
+    anchor: str = "fixed"
+    duration_days: int | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    reason: str
+    created_by: UUID
+    created_at: datetime
+    revoked_at: datetime | None = None
+    revoked_by: UUID | None = None
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+@config_router.get("/vendor-commission-overrides", response_model=list[VendorCommissionOverrideOut])
+def list_vendor_commission_overrides(
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+    vendor_id: UUID | None = None,
+) -> list[VendorCommissionOverrideOut]:
+    query = _table(service_client, "vendor_commission_overrides").select("*")
+    if vendor_id is not None:
+        query = query.eq("vendor_id", str(vendor_id))
+    rows = query.order("created_at").execute().data
+    return [
+        VendorCommissionOverrideOut.model_validate(row)
+        for row in (rows if isinstance(rows, list) else [])
+    ]
+
+
+@config_router.post(
+    "/vendor-commission-overrides",
+    response_model=VendorCommissionOverrideOut,
+    status_code=201,
+)
+def create_vendor_commission_override(
+    body: VendorCommissionOverrideCreate,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> VendorCommissionOverrideOut:
+    validate_rate_bps(body.rate_bps)
+    now = datetime.now(UTC)
+    reason = body.reason.strip()
+    if not reason:
+        raise AppError(code="validation_error", message="reason is required", http_status=422)
+    founding = body.duration_days is not None
+    if founding == (body.ends_at is not None) or (founding and body.starts_at is not None):
+        raise AppError(
+            code="validation_error",
+            message="give either duration_days (starts at first live listing) or ends_at",
+            http_status=422,
+        )
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    if founding:
+        assert body.duration_days is not None
+        if not 1 <= body.duration_days <= 365:
+            raise AppError(
+                code="validation_error",
+                message="duration_days must be between 1 and 365",
+                http_status=422,
+            )
+    else:
+        assert body.ends_at is not None
+        starts_at = _aware(body.starts_at) if body.starts_at is not None else now
+        ends_at = _aware(body.ends_at)
+        if ends_at <= starts_at:
+            raise AppError(
+                code="validation_error",
+                message="ends_at must be after starts_at",
+                http_status=422,
+            )
+        if ends_at <= now:
+            raise AppError(
+                code="validation_error",
+                message="ends_at must be in the future",
+                http_status=422,
+            )
+        if ends_at - starts_at > timedelta(days=OVERRIDE_MAX_FIXED_DAYS):
+            raise AppError(
+                code="validation_error",
+                message=f"a fixed window can be at most {OVERRIDE_MAX_FIXED_DAYS} days",
+                http_status=422,
+            )
+
+    vendor_id = str(body.vendor_id)
+    vendor_rows = _table(service_client, "vendors").select("id").eq("id", vendor_id).execute().data
+    _single_row(vendor_rows, entity="vendor", key=vendor_id)
+
+    existing = (
+        _table(service_client, "vendor_commission_overrides")
+        .select("*")
+        .eq("vendor_id", vendor_id)
+        .execute()
+        .data
+    )
+    for row in existing if isinstance(existing, list) else []:
+        if row.get("revoked_at") is not None:
+            continue
+        conflict = False
+        if founding:
+            # One pending/active founding row per vendor; a running fixed window conflicts too.
+            conflict = row.get("anchor") == "first_live_listing" or (
+                row.get("ends_at") is not None
+                and _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00"))) > now
+            )
+        elif row.get("starts_at") is None:
+            # A pending founding row: a fixed window may not sit beside it.
+            conflict = True
+        elif row.get("ends_at") is not None:
+            assert starts_at is not None and ends_at is not None
+            other_start = _aware(
+                datetime.fromisoformat(str(row["starts_at"]).replace("Z", "+00:00"))
+            )
+            other_end = _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00")))
+            conflict = other_start < ends_at and starts_at < other_end
+        if conflict:
+            raise AppError(
+                code="conflict",
+                message="An active commission override already covers this period",
+                http_status=409,
+                details={"override_id": str(row.get("id"))},
+            )
+
+    try:
+        response = (
+            _table(service_client, "vendor_commission_overrides")
+            .insert(
+                {
+                    "vendor_id": vendor_id,
+                    "rate_bps": body.rate_bps,
+                    "anchor": "first_live_listing" if founding else "fixed",
+                    "duration_days": body.duration_days,
+                    "starts_at": starts_at.isoformat() if starts_at else None,
+                    "ends_at": ends_at.isoformat() if ends_at else None,
+                    "reason": reason,
+                    "created_by": recorder.actor_id,
+                }
+            )
+            .execute()
+        )
+    except Exception as exc:  # DB overlap guard (23P01) when two admins race
+        if any(m in str(exc) for m in ("overlaps", "23P01", "23505", "duplicate key")):
+            raise AppError(
+                code="conflict",
+                message="An active commission override already covers this period",
+                http_status=409,
+            ) from exc
+        if "founding vendor cap" in str(exc):
+            raise AppError(
+                code="conflict",
+                message="Founding vendor cap reached",
+                http_status=409,
+            ) from exc
+        raise
+    created = _single_row(response.data, entity="vendor_commission_override", key=vendor_id)
+
+    _audit_mutation(
+        recorder,
+        action="config.vendor_commission_override.create",
+        entity_type="vendor_commission_override",
+        entity_id=str(created["id"]),
+        before=None,
+        after=created,
+    )
+    return VendorCommissionOverrideOut.model_validate(created)
+
+
+@config_router.post(
+    "/vendor-commission-overrides/{override_id}/revoke",
+    response_model=VendorCommissionOverrideOut,
+)
+def revoke_vendor_commission_override(
+    override_id: UUID,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> VendorCommissionOverrideOut:
+    key = str(override_id)
+    before_row = _single_row(
+        _table(service_client, "vendor_commission_overrides")
+        .select("*")
+        .eq("id", key)
+        .execute()
+        .data,
+        entity="vendor_commission_override",
+        key=key,
+    )
+    if before_row.get("revoked_at") is not None:
+        raise AppError(
+            code="conflict",
+            message="Override already revoked",
+            http_status=409,
+            details={"override_id": key},
+        )
+    response = (
+        _table(service_client, "vendor_commission_overrides")
+        .update({"revoked_at": datetime.now(UTC).isoformat(), "revoked_by": recorder.actor_id})
+        .eq("id", key)
+        .execute()
+    )
+    after_row = _single_row(response.data, entity="vendor_commission_override", key=key)
+    _audit_mutation(
+        recorder,
+        action="config.vendor_commission_override.revoke",
+        entity_type="vendor_commission_override",
+        entity_id=key,
+        before=before_row,
+        after=after_row,
+    )
+    return VendorCommissionOverrideOut.model_validate(after_row)
 
 
 # ---------------------------------------------------------------------------

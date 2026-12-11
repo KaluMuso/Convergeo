@@ -1,0 +1,842 @@
+{
+  "name": "[DRAFT] Convergeo daily social posts (approval, inactive)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily 18:00 Lusaka",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual dry run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst posted = Array.isArray(sd.posted) ? sd.posted : [];\nreturn [{ json: { exclude: posted.slice(-60).join(',') } }];"
+      },
+      "id": "load-recently-posted-ids",
+      "name": "Load Recently Posted IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.vergeo5.com/internal/n8n/social/picks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "exclude",
+              "value": "={{ $json.exclude }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "fetch-3-real-in-stock-listings",
+      "name": "Fetch 3 Real In-Stock Listings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal - N8N Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "split-picks",
+      "name": "One Item Per Listing",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const system = 'You write short, warm social media captions for Convergeo, an online marketplace in Zambia. Hard rules: never mention any price, discount, percentage, delivery time, stock level, guarantee, or any product detail that is not in the input. Do not use hashtags. At most one emoji. Write in English only. Reply ONLY with JSON: {\"hook\": string (English, max 140 chars)}.';\nreturn $input.all().map((item) => ({\n  json: {\n    ...item.json,\n    ai_request: {\n      model: 'moonshotai/kimi-k2',\n      temperature: 0.7,\n      max_tokens: 300,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: system },\n        { role: 'user', content: JSON.stringify({ product: item.json.title, brand: item.json.brand, sold_by: item.json.vendor_name }) }\n      ]\n    }\n  }\n}));"
+      },
+      "id": "build-caption-requests",
+      "name": "Build Caption Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.ai_request) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "kimi-writes-caption-hook",
+      "name": "Kimi Writes Caption Hook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "OpenRouter API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const picks = $('Build Caption Requests').all();\nconst ai = $input.all();\nconst bad = /(\\bK\\s?\\d)|(\\d\\s?%)|ZMW|kwacha|free delivery|guarantee/i;\nconst out = picks.map((p, i) => {\n  const d = p.json;\n  let hook = '';\n  let aiOk = false;\n  try {\n    const raw = ai[i] && ai[i].json && ai[i].json.choices && ai[i].json.choices[0].message.content;\n    const parsed = JSON.parse(String(raw || '{}').replace(/^```json|```$/g, ''));\n    hook = String(parsed.hook || '').trim().slice(0, 140);\n    aiOk = hook.length > 0;\n  } catch (e) { aiOk = false; }\n  if (!aiOk || bad.test(hook)) { hook = d.title + ' is available now on Convergeo.'; aiOk = false; }\n  const price = d.compare_at_display && d.discount_pct\n    ? 'Now ' + d.price_display + ' (was ' + d.compare_at_display + ', ' + d.discount_pct + '% off)'\n    : d.price_display;\n  const body = [hook, '', d.title, price, 'Sold by ' + d.vendor_name, 'Pay with Mobile Money.'].filter((x, idx) => x !== '' || idx === 1).join('\\n');\n  const tags = '#Convergeo #Zambia #ShopZambia';\n  const fb = body + '\\nShop at vergeo5.com: ' + d.link + '\\n\\n' + tags;\n  const ig = body + '\\nShop at vergeo5.com\\n\\n' + tags;\n  return { json: { listing_id: d.listing_id, title: d.title, vendor_name: d.vendor_name, price_display: d.price_display, image_url: d.image_url, link: d.link, fb_caption: fb, ig_caption: ig, channel_text: fb, ai_ok: aiOk } };\n});\nreturn out;"
+      },
+      "id": "assemble-captions-with-real-prices",
+      "name": "Assemble Captions With Real Prices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst posts = $input.all().map((i) => i.json);\nconst cards = posts.map((p, n) => '<div style=\"margin:0 0 24px\"><b>' + (n + 1) + '. ' + esc(p.title) + '</b> (' + esc(p.vendor_name) + ')<br><img src=\"' + p.image_url + '\" width=\"320\" style=\"border-radius:8px;margin:8px 0\"><pre style=\"white-space:pre-wrap;font-family:inherit;margin:0\">' + esc(p.fb_caption) + '</pre>' + (p.ai_ok ? '' : '<small>Kimi was unavailable or off-rule; plain caption used.</small>') + '</div>').join('');\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:560px\"><h2>Convergeo daily posts: approve?</h2><p>Nothing is posted until you approve. This request expires in 4 hours.</p>' + cards + '<p><a href=\"__FORM_URL__\" style=\"background:#0a7d3b;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none\">Review and approve or reject</a></p></div>';\nreturn [{ json: { subject: '[Convergeo Social] Approve today\\'s ' + posts.length + ' posts', html } }];"
+      },
+      "id": "build-preview-email",
+      "name": "Build Preview Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Social <alerts@mail.vergeo5.com>', to: [$env.SOCIAL_PREVIEW_EMAIL], subject: $json.subject, html: $json.html.replace('__FORM_URL__', $execution.resumeFormUrl) }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "email-preview-to-king-only",
+      "name": "Email Preview To King Only",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1920,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend Ops Alerts"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Convergeo daily social posts",
+        "formDescription": "Approve posts the exact captions you saw in the email to the Facebook Page and Instagram. Reject posts nothing.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve all"
+                  },
+                  {
+                    "option": "Reject all"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 4,
+        "resumeUnit": "hours",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "wait-approval",
+      "name": "Wait For King Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.Decision }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve all"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "approved-if",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $('Assemble Captions With Real Prices').all().map((i) => ({ json: i.json }));"
+      },
+      "id": "expand-approved-posts",
+      "name": "Expand Approved Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_PAGE_ID }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "access_token"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "get-page-access-token",
+      "name": "Get Page Access Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2880,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Meta System User Token"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_PAGE_ID + \"/photos\" }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $('Expand Approved Posts').item.json.image_url, message: $('Expand Approved Posts').item.json.fb_caption, access_token: $('Get Page Access Token').first().json.access_token }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "post-photo-to-facebook-page",
+      "name": "Post Photo To Facebook Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3120,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_IG_USER_ID + \"/media\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $('Expand Approved Posts').item.json.image_url, caption: $('Expand Approved Posts').item.json.ig_caption }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "create-instagram-media-container",
+      "name": "Create Instagram Media Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3360,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Meta System User Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "wait-ig",
+      "name": "Wait 15s For Instagram",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ \"https://graph.facebook.com/\" + ($env.META_GRAPH_VERSION || \"v23.0\") + \"/\" + $env.META_IG_USER_ID + \"/media_publish\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creation_id: $json.id }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "publish-instagram-post",
+      "name": "Publish Instagram Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3840,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Meta System User Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const posts = $('Expand Approved Posts').all().map((i) => i.json);\nconst fb = $('Post Photo To Facebook Page').all().map((i) => i.json);\nconst ig = $input.all().map((i) => i.json);\nconst sd = $getWorkflowStaticData('global');\nconst posted = Array.isArray(sd.posted) ? sd.posted : [];\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = posts.map((p, i) => {\n  const fbOk = !!(fb[i] && (fb[i].post_id || fb[i].id) && !fb[i].error);\n  const igOk = !!(ig[i] && ig[i].id && !ig[i].error);\n  if (fbOk || igOk) posted.push(p.listing_id);\n  return { p, fbOk, igOk };\n});\nsd.posted = posted.slice(-120);\nconst status = rows.map((r, n) => '<li>' + (n + 1) + '. ' + esc(r.p.title) + ': Facebook ' + (r.fbOk ? 'posted' : 'FAILED') + ', Instagram ' + (r.igOk ? 'posted' : 'FAILED') + '</li>').join('');\nconst channel = rows.map((r) => '<pre style=\"white-space:pre-wrap;font-family:inherit;border:1px solid #ddd;padding:10px;border-radius:8px\">' + esc(r.p.channel_text) + '</pre><p><a href=\"' + r.p.image_url + '\">Image to attach</a></p>').join('');\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:560px\"><h2>Posted. Now your WhatsApp Channel</h2><ul>' + status + '</ul><p>Paste these into the Convergeo WhatsApp Channel by hand:</p>' + channel + '</div>';\nreturn [{ json: { subject: '[Convergeo Social] Posted, WhatsApp Channel text inside', html } }];"
+      },
+      "id": "record-posted-and-build-summary",
+      "name": "Record Posted And Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Social <alerts@mail.vergeo5.com>', to: [$env.SOCIAL_PREVIEW_EMAIL], subject: $json.subject, html: $json.html }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "email-summary-and-channel-text-to-king",
+      "name": "Email Summary And Channel Text To King",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4320,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend Ops Alerts"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Convergeo daily social posts (INACTIVE)\nPicks 3 real in-stock listings from active vendors, Kimi writes the hook only, real prices come from the API. Preview goes to King only; nothing posts without approval (expires in 4h). Env: META_PAGE_ID, META_IG_USER_ID, SOCIAL_PREVIEW_EMAIL, optional META_GRAPH_VERSION. Credentials: Meta System User Token (Bearer), OpenRouter API Key (Bearer).",
+        "color": 4,
+        "width": 780,
+        "height": 200
+      },
+      "id": "sticky",
+      "name": "Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $env.SOCIAL_WAHA_CHANNEL_ENABLED || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "true"
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $env.WAHA_CHANNEL_ID || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "endsWith"
+              },
+              "rightValue": "@newsletter"
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "waha-enabled-if",
+      "name": "WAHA Channel Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Day key uses Lusaka time (UTC+2) so the 2-posts-per-day cap resets at Lusaka midnight.\nconst sd = $getWorkflowStaticData('global');\nconst day = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);\nconst used = sd.channel && sd.channel.day === day ? sd.channel.count : 0;\nconst room = Math.max(0, 2 - used);\nconst posts = $('Assemble Captions With Real Prices').all().slice(0, room);\nsd.channel = { day, count: used + posts.length };\nreturn posts.map((p) => ({ json: { image_url: p.json.image_url, caption: p.json.channel_text } }));"
+      },
+      "id": "waha-pick",
+      "name": "Pick Max 2 Channel Posts Per Day",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WAHA_CHANNEL_URL + '/api/sendImage' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session: $env.WAHA_CHANNEL_SESSION, chatId: $env.WAHA_CHANNEL_ID, file: { url: $json.image_url, mimetype: 'image/jpeg', filename: 'post.jpg' }, caption: $json.caption }) }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 20000
+            }
+          }
+        }
+      },
+      "id": "waha-post",
+      "name": "Post To WhatsApp Channel (WAHA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5040,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WAHA Channel send-only"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 18:00 Lusaka": {
+      "main": [
+        [
+          {
+            "node": "Load Recently Posted IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual dry run": {
+      "main": [
+        [
+          {
+            "node": "Load Recently Posted IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Recently Posted IDs": {
+      "main": [
+        [
+          {
+            "node": "Fetch 3 Real In-Stock Listings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch 3 Real In-Stock Listings": {
+      "main": [
+        [
+          {
+            "node": "One Item Per Listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Item Per Listing": {
+      "main": [
+        [
+          {
+            "node": "Build Caption Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Caption Requests": {
+      "main": [
+        [
+          {
+            "node": "Kimi Writes Caption Hook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kimi Writes Caption Hook": {
+      "main": [
+        [
+          {
+            "node": "Assemble Captions With Real Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Captions With Real Prices": {
+      "main": [
+        [
+          {
+            "node": "Build Preview Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Preview Email": {
+      "main": [
+        [
+          {
+            "node": "Email Preview To King Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Preview To King Only": {
+      "main": [
+        [
+          {
+            "node": "Wait For King Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For King Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Expand Approved Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Approved Posts": {
+      "main": [
+        [
+          {
+            "node": "Get Page Access Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Page Access Token": {
+      "main": [
+        [
+          {
+            "node": "Post Photo To Facebook Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Photo To Facebook Page": {
+      "main": [
+        [
+          {
+            "node": "Create Instagram Media Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Instagram Media Container": {
+      "main": [
+        [
+          {
+            "node": "Wait 15s For Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 15s For Instagram": {
+      "main": [
+        [
+          {
+            "node": "Publish Instagram Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Instagram Post": {
+      "main": [
+        [
+          {
+            "node": "Record Posted And Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Posted And Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Email Summary And Channel Text To King",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Summary And Channel Text To King": {
+      "main": [
+        [
+          {
+            "node": "WAHA Channel Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WAHA Channel Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Pick Max 2 Channel Posts Per Day",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Pick Max 2 Channel Posts Per Day": {
+      "main": [
+        [
+          {
+            "node": "Post To WhatsApp Channel (WAHA)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka"
+  },
+  "versionId": "social-daily-posts",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "pilot-automations",
+      "createdAt": "2026-12-07T00:00:00.000Z",
+      "updatedAt": "2026-12-07T00:00:00.000Z"
+    }
+  ]
+}

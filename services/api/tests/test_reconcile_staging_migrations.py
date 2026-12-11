@@ -211,6 +211,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261207170000",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000",
 }
 
 

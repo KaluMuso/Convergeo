@@ -11,6 +11,7 @@
     "emptyTrustDelivery": "You see the Lusaka delivery fee before you order.",
     "emptyTrustPickup": "Outside Lusaka? Use pickup from the seller.",
     "browseCta": "Continue shopping",
+    "emptyReturnsCta": "Returns or report a problem",
     "itemCount": "{count, plural, one {# item} other {# items}}",
     "subtotal": "Subtotal",
     "total": "Total",
@@ -110,7 +111,7 @@
     "codStep2": "We deliver",
     "codStep3": "You pay on arrival",
     "escrowStep1": "You pay",
-    "escrowStep2": "Held by Vergeo5",
+    "escrowStep2": "Held by Convergeo",
     "escrowStep3": "Released after you confirm delivery",
     "leadTimeWhen": {
       "oneDay": "within a day",
@@ -133,7 +134,7 @@
     },
     "contact": {
       "title": "Your contact details",
-      "subtitle": "We send order news to this number on WhatsApp or SMS.",
+      "subtitle": "You'll get order updates in the app, and by email if your account has one.",
       "phoneLabel": "Phone number",
       "phoneHelp": "MTN or Airtel — we'll use it to confirm your delivery.",
       "phonePlaceholder": "97X XXX XXX",
@@ -155,13 +156,15 @@
       "throttled": "Too many tries. Wait {seconds}s, then try again.",
       "generic": "That didn't work. Check the code and try again.",
       "skippedLoggedIn": "Using your account phone number",
-      "needPhone": "Add your phone number so we can send you order updates on WhatsApp or SMS.",
+      "needPhone": "Add your phone number to continue. You'll get order updates in the app, and by email if your account has one.",
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
       "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
-      "saveContactPhone": "Save number and continue"
+      "saveContactPhone": "Save number and continue",
+      "whatsappOptIn": "Send me order updates on WhatsApp",
+      "whatsappStopHint": "Reply STOP to opt out."
     },
     "fulfilment": {
       "title": "Delivery or pickup?",
@@ -257,7 +260,7 @@
       "railZamtel": "We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
       "error": "We couldn't save how you will pay. Try again.",
       "paymentsDisabled": "Online payment is not working right now. Choose Pay when it arrives, or try again later.",
-      "escrowExplainer": "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
+      "escrowExplainer": "Your payment is held by Convergeo through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
       "momoHelp": "A message pops up on your phone. Enter your PIN to pay.",
       "cardHelp": "Pay on Lenco's safe card page. We never see your card number.",
       "codHelp": "Pay cash to the rider when your order arrives.",
@@ -296,7 +299,7 @@
       "payerNumber": "Paying phone: {number}",
       "escrowTitle": "How it works",
       "escrowStep1": "You pay with Mobile Money or card",
-      "escrowStep2": "Held by Vergeo5",
+      "escrowStep2": "Held by Convergeo",
       "escrowStep3": "Released after you confirm delivery",
       "consentLabel": "I agree to the Terms & Conditions and Privacy Policy",
       "consentRequired": "Tick the box to agree to the Terms, then place your order.",
@@ -320,7 +323,7 @@
       },
       "deliveryConsent": {
         "label": "Share my name, phone and address with the delivery partner to deliver this order",
-        "hint": "Optional. A licensed courier may deliver your order. Without this, Vergeo5 staff deliver it or call you first. Change it any time in Account → Privacy.",
+        "hint": "Optional. A licensed courier may deliver your order. Without this, Convergeo staff deliver it or call you first. Change it any time in Account → Privacy.",
         "saveFailed": "We couldn't save this choice. You can still place your order."
       },
       "typeProducts": "Products",
@@ -406,7 +409,7 @@
       "pendingBody": "We are waiting for Lenco to confirm. This page updates by itself.",
       "error": "Something went wrong. Check your internet and try again.",
       "widgetUnavailable": "Card payment is not working right now. Try mobile money, or try again later.",
-      "widgetLabel": "Vergeo5 order",
+      "widgetLabel": "Convergeo order",
       "secureNote": "Safe card page by Lenco, our payment partner (PCI compliant)"
     },
     "group": {
@@ -441,7 +444,7 @@
       "applying": "Checking code…",
       "remove": "Remove",
       "applied": "{code} applied: {amount} off",
-      "paidByPlatform": "Vergeo5 pays this discount. The shop still gets its full price.",
+      "paidByPlatform": "Convergeo pays this discount. The shop still gets its full price.",
       "paidByShop": "This discount is a gift from the shop.",
       "prepaidOnly": "Coupons work with mobile money or card, not cash on delivery.",
       "errors": {
@@ -469,7 +472,7 @@
       "recipientPhoneHelp": "A Zambian mobile number. We send them one message about the gift.",
       "message": "Gift message (optional)",
       "messageHelp": "Up to 200 characters. No links.",
-      "consent": "They agreed to share their phone (and address, for delivery) with Vergeo5 for this gift.",
+      "consent": "They agreed to share their phone (and address, for delivery) with Convergeo for this gift.",
       "pickupNote": "Pickup: we send the pickup PIN to them, not to you.",
       "deliveryNote": "Delivery: use their landmark in the delivery step.",
       "privacyNote": "We use their details only for this gift and delete them after it's done. Their receipt shows no prices.",

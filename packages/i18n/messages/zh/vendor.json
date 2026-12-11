@@ -1,7 +1,7 @@
 {
   "analytics": {
     "meta": {
-      "title": "数据分析 —— Vergeo5 商家",
+      "title": "数据分析 —— Convergeo 商家",
       "description": "查看过去 7 天或 30 天的销售额、订单与购物车/结账事件数，并比较独立的订单和事件总数。"
     },
     "eyebrow": "您的店铺",
@@ -53,11 +53,11 @@
   "vendor.payout.pending": "待处理结算：{amount}",
   "pitch": {
     "meta": {
-      "title": "在 Vergeo5 开店 — 开设您的店铺",
-      "description": "创建免费卖家账号，验证身份，即可在 Vergeo5 上架商品。注册前先了解佣金与验证流程。"
+      "title": "在 Convergeo 开店 — 开设您的店铺",
+      "description": "创建免费卖家账号，验证身份，即可在 Convergeo 上架商品。注册前先了解佣金与验证流程。"
     },
     "hero": {
-      "eyebrow": "在 Vergeo5 开店",
+      "eyebrow": "在 Convergeo 开店",
       "headline": "免费上架。",
       "headlineEmphasis": "售出才付费。",
       "subheadline": "通过商品、服务、活动、供货和您的商户主页触达赞比亚各地的买家——尽在一个商家应用。",
@@ -149,7 +149,7 @@
           "description": "为高销量商家提供 API 接入和横幅广告位资格。"
         },
         "preferred": {
-          "badge": "Vergeo5 优选",
+          "badge": "Convergeo 优选",
           "title": "赢得的信任徽章",
           "description": "≥20 笔订单、≥4.5★ 评分、<2% 纠纷、<5% 取消率——每月审核。"
         }
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "有月费吗？",
-          "answer": "没有。Vergeo5 上线期间免费上架。只有售出时才支付佣金。免费套餐最多包含 30 个商品。"
+          "answer": "没有。Convergeo 上线期间免费上架。只有售出时才支付佣金。免费套餐最多包含 30 个商品。"
         },
         "payout": {
           "question": "我什么时候收款？",
@@ -182,7 +182,7 @@
       }
     },
     "cta": {
-      "heading": "准备好在 Vergeo5 开店了吗？",
+      "heading": "准备好在 Convergeo 开店了吗？",
       "body": "创建卖家账号，验证身份，获批后即可开始上架。上架工具仅在管理员批准后解锁。",
       "button": "创建卖家账号",
       "loadingLabel": "正在打开邀请入驻",
@@ -191,12 +191,12 @@
   },
   "onboarding": {
     "meta": {
-      "title": "卖家入驻 — Vergeo5",
+      "title": "卖家入驻 — Convergeo",
       "description": "完成卖家申请并验证身份。在管理员批准前，商品上架保持锁定。"
     },
     "invite": {
       "eyebrow": "完成您的卖家申请",
-      "body": "在 Vergeo5 验证您的身份并授予卖家权限前，目录、结算与商家控制台保持锁定。"
+      "body": "在 Convergeo 验证您的身份并授予卖家权限前，目录、结算与商家控制台保持锁定。"
     },
     "steps": {
       "business": "商户",
@@ -264,7 +264,7 @@
       },
       "help": {
         "heading": "我们需要什么样的照片",
-        "privacy": "证件照片存放在私密空间，只有 Vergeo5 审核卖家的人员可以查看，买家和其他卖家看不到。",
+        "privacy": "证件照片存放在私密空间，只有 Convergeo 审核卖家的人员可以查看，买家和其他卖家看不到。",
         "formats": "支持 JPEG、PNG 或 WebP，每张不超过 {maxMb} MB。",
         "goodScan": "清晰、光线充足，证件四角完整，卡面无反光。",
         "rejected": "若未通过，我们会在应用中说明原因。按提示修改后重新提交即可，无需从头开始。",
@@ -376,7 +376,7 @@
           "why": "与您的 NRC 照片比对，防止他人冒用您的名义销售。"
         },
         "review": {
-          "title": "Vergeo5 审核",
+          "title": "Convergeo 审核",
           "why": "我们的团队会核查您的证件，并在应用中告知结果。"
         }
       },
@@ -428,6 +428,7 @@
       "limit_reached": "您已达到照片数量上限。",
       "upload": "添加照片",
       "uploading": "上传中…",
+      "upload_progress": "{percent}%",
       "upload_failed": "照片上传失败。请重试。",
       "upload_error_with_name": "Could not upload \"{name}\": {detail}",
       "retry_one": "Retry this photo",
@@ -460,7 +461,7 @@
       }
     },
     "meta": {
-      "title": "添加商品 — Vergeo5 卖家",
+      "title": "添加商品 — Convergeo 卖家",
       "description": "添加商品：在列表中查找、新建，或添加单件商品。"
     },
     "title": "创建商品",
@@ -524,7 +525,8 @@
       "saveDraft": "先保存",
       "savingDraft": "正在保存…",
       "canonicalRequired": "此商品须在列表中查找。请点“查找商品”。",
-      "categoriesUnavailable": "分类没有加载。请检查网络后重试。"
+      "categoriesUnavailable": "分类没有加载。请检查网络后重试。",
+      "moreDetails": "更多详情"
     },
     "fields": {
       "priceLabel": "您的价格（K）",
@@ -624,7 +626,7 @@
     },
     "import": {
       "meta": {
-        "title": "导入商品 —— Vergeo5 商家",
+        "title": "导入商品 —— Convergeo 商家",
         "description": "从 CSV 文件批量上传商家商品，并提供逐行验证反馈。"
       },
       "title": "导入商品",
@@ -713,7 +715,7 @@
     },
     "manage": {
       "meta": {
-        "title": "您的商品 —— Vergeo5 商家",
+        "title": "您的商品 —— Convergeo 商家",
         "description": "查看库存、暂停商品并编辑价格。"
       },
       "title": "您的商品",
@@ -736,7 +738,7 @@
       },
       "edit": {
         "meta": {
-          "title": "编辑商品 —— Vergeo5 商家",
+          "title": "编辑商品 —— Convergeo 商家",
           "description": "更新价格、库存、成色和退货政策。"
         },
         "title": "编辑商品",
@@ -784,7 +786,7 @@
       "addPhotoLink": "Add photo",
       "statusLabel": "状态",
       "productStatus": {
-        "inReview": "Live, in review: buyers see it once Vergeo5 approves it",
+        "inReview": "Live, in review: buyers see it once Convergeo approves it",
         "rejected": "Product rejected"
       },
       "stock": {
@@ -945,7 +947,7 @@
       "compare_at_too_low": "对比价必须高于售价。",
       "compare_at_too_high": "原价最多为现价的两倍。",
       "evidence_required": "上架前请至少添加一张商品照片。",
-      "prohibited_listing": "此商品或类别不可在 Vergeo5 销售。",
+      "prohibited_listing": "此商品或类别不可在 Convergeo 销售。",
       "listing_rejected": "商品被拒绝。请检查详情后重试。",
       "stock_qty_required": "请填写库存数量。",
       "unit_step_each": "按件销售的商品步长为 1。",
@@ -959,7 +961,7 @@
   },
   "profile": {
     "meta": {
-      "title": "店铺资料 — Vergeo5 商家",
+      "title": "店铺资料 — Convergeo 商家",
       "description": "编辑您的公开店铺：Logo、简介、营业时间、位置和店铺网址。"
     },
     "title": "店铺资料",
@@ -1059,7 +1061,7 @@
       "help": "宽幅横幅（约 3:1）显示在您店铺顶部。上传前会调整尺寸以节省流量。"
     },
     "badge": {
-      "preferred": "已获得 Vergeo5 优选徽章",
+      "preferred": "已获得 Convergeo 优选徽章",
       "hint": "凭优质服务赢得优选徽章：订单 ≥20、评分 ≥4.5★、纠纷率低。"
     },
     "completeness": {
@@ -1120,7 +1122,7 @@
   },
   "orders": {
     "meta": {
-      "title": "订单详情 — Vergeo5 商家",
+      "title": "订单详情 — Convergeo 商家",
       "description": "查看订单商品、付款信息、时间线和履约操作。"
     },
     "title": "订单",
@@ -1188,7 +1190,7 @@
       "ready_for_collection": "可交给骑手",
       "after": {
         "confirm": "系统会通知顾客您已接单。下一步是打包。",
-        "reject": "订单将被取消并告知顾客原因。如需退款由 Vergeo5 处理。",
+        "reject": "订单将被取消并告知顾客原因。如需退款由 Convergeo 处理。",
         "pack": "顾客会看到您正在准备订单。",
         "ship": "骑手取件后点击此处，并填写骑手姓名或电话。",
         "ready_for_pickup": "系统会通知顾客到您店里取货。"
@@ -1229,11 +1231,11 @@
       "headingNow": "现在要做的",
       "headingNext": "接下来会怎样",
       "scanCta": "打开扫码页面交付",
-      "paidExplainer": "顾客已付款。Vergeo5 会妥善保管这笔钱，直到订单送达。",
+      "paidExplainer": "顾客已付款。Convergeo 会妥善保管这笔钱，直到订单送达。",
       "unpaidExplainer": "顾客尚未付款。在显示已收款之前，请不要打包或发货。",
       "cod": {
         "body": "订单送达时，顾客用现金付给骑手。您本人无需收取任何款项。",
-        "settlement": "订单款项由 Vergeo5 与您结算——您无需向骑手或顾客催款。"
+        "settlement": "订单款项由 Convergeo 与您结算——您无需向骑手或顾客催款。"
       },
       "steps": {
         "confirm": {
@@ -1394,7 +1396,7 @@
         },
         "productsInReview": {
           "title": "{count, plural, one {# product waiting for review} other {# products waiting for review}}",
-          "body": "These listings are Live on your side, but buyers can't see them until Vergeo5 approves the product."
+          "body": "These listings are Live on your side, but buyers can't see them until Convergeo approves the product."
         },
         "catalogueProducts": {
           "title": "检查您的商品",
@@ -1443,7 +1445,7 @@
   "queue": {
     "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
-      "title": "订单队列 —— Vergeo5 商家",
+      "title": "订单队列 —— Convergeo 商家",
       "description": "查看订单，一键处理。"
     },
     "title": "订单",
@@ -1506,7 +1508,7 @@
   },
   "payouts": {
     "meta": {
-      "title": "您的收入 — Vergeo5 卖家",
+      "title": "您的收入 — Convergeo 卖家",
       "description": "查看待结算、可提取和已打款的金额。"
     },
     "eyebrow": "资金",
@@ -1523,7 +1525,7 @@
     },
     "hold": {
       "noticeTitle": "打款暂停 24 小时",
-      "noticeBody": "您更换了移动钱包号码。为安全起见我们等待 24 小时，恢复后会通知您。"
+      "noticeBody": "您更换了移动钱包号码。为安全起见，打款将暂停至 {time}，恢复后我们会通知您。"
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -1549,7 +1551,7 @@
     },
     "method": {
       "meta": {
-        "title": "收款号码 — Vergeo5 卖家",
+        "title": "收款号码 — Convergeo 卖家",
         "description": "更改收款的移动钱包号码。"
       },
       "link": "更改收款号码",
@@ -1590,9 +1592,9 @@
       "body": "您暂时无法通过本应用收到付款，因此这里没有余额可显示。这是正常的——您的账户没有任何问题。",
       "meanwhileHeading": "试点期间的资金流程",
       "meanwhile": {
-        "cod": "货到付款：顾客用现金付给骑手，再由 Vergeo5 与您结算。",
-        "prepaid": "已付款订单：Vergeo5 会妥善保管顾客的钱，直到订单送达。",
-        "questions": "对应付给您的款项有疑问？请联系 Vergeo5 试点团队。"
+        "cod": "货到付款：顾客用现金付给骑手，再由 Convergeo 与您结算。",
+        "prepaid": "已付款订单：Convergeo 会妥善保管顾客的钱，直到订单送达。",
+        "questions": "对应付给您的款项有疑问？请联系 Convergeo 试点团队。"
       },
       "laterHeading": "以后这里会显示",
       "later": {
@@ -1612,7 +1614,7 @@
   },
   "scan": {
     "meta": {
-      "title": "取货扫描器 —— Vergeo5 商家",
+      "title": "取货扫描器 —— Convergeo 商家",
       "description": "扫描客户的取货二维码或输入 PIN，将订单标记为已取货。"
     },
     "eyebrow": "取货",
@@ -1652,7 +1654,7 @@
       "retry": "重试",
       "wrongQr": {
         "title": "非取货码",
-        "body": "这看起来像是活动门票或其他二维码——而非订单取货码。请让客户从 WhatsApp 或 Vergeo5 应用中打开其订单取货二维码。"
+        "body": "这看起来像是活动门票或其他二维码——而非订单取货码。请让客户从 WhatsApp 或 Convergeo 应用中打开其订单取货二维码。"
       },
       "offline": {
         "title": "离线时无法验证",
@@ -1690,7 +1692,7 @@
     },
     "eventCheckIn": {
       "meta": {
-        "title": "活动扫描器 —— Vergeo5 商家",
+        "title": "活动扫描器 —— Convergeo 商家",
         "description": "扫描参与者的门票二维码为其检票，支持在线或离线。"
       },
       "eyebrow": "活动检票",
@@ -1811,7 +1813,7 @@
     "eyebrow": "活动",
     "list": {
       "meta": {
-        "title": "您的活动 — Vergeo5 商家",
+        "title": "您的活动 — Convergeo 商家",
         "description": "创建并管理售票活动和免费报名。"
       },
       "title": "您的活动",
@@ -1829,11 +1831,11 @@
     },
     "form": {
       "createMeta": {
-        "title": "创建活动 — Vergeo5 商家",
+        "title": "创建活动 — Convergeo 商家",
         "description": "设置日期、场地和照片，创建新活动。"
       },
       "editMeta": {
-        "title": "编辑活动 — Vergeo5 商家",
+        "title": "编辑活动 — Convergeo 商家",
         "description": "更新活动详情、场次和发布状态。"
       },
       "createTitle": "创建活动",
@@ -1964,7 +1966,7 @@
     },
     "collab": {
       "meta": {
-        "title": "与主办方合作办活动 — Vergeo5",
+        "title": "与主办方合作办活动 — Convergeo",
         "description": "向已认证的主办方提议活动，并共同举办。"
       },
       "loading": "加载中…",
@@ -2136,7 +2138,7 @@
         "organiserUnavailable": "该主办方目前不接受申请。",
         "pastStart": "开始时间已过，请让商家更新。",
         "disputeSuspended": "因活动纠纷成立，售票发布已暂停。",
-        "highValue": "该活动需要先进行核实通话才能发布，请联系 Vergeo5 支持。",
+        "highValue": "该活动需要先进行核实通话才能发布，请联系 Convergeo 支持。",
         "generic": "出了点问题，请重试。",
         "pickOrganiser": "请先选择主办方。"
       }
@@ -2309,7 +2311,7 @@
   },
   "returns": {
     "meta": {
-      "title": "退货请求 — Vergeo5 商家",
+      "title": "退货请求 — Convergeo 商家",
       "description": "接受或申诉客户对故障或错发商品的退货请求。"
     },
     "title": "退货请求",
@@ -2415,7 +2417,7 @@
   },
   "reviews": {
     "meta": {
-      "title": "客户评价 — Vergeo5 商家",
+      "title": "客户评价 — Convergeo 商家",
       "description": "回复您商品的已验证购买评价。"
     },
     "title": "客户评价",
@@ -2571,7 +2573,7 @@
   },
   "intake": {
     "meta": {
-      "title": "WhatsApp drafts — Vergeo5 Vendor",
+      "title": "WhatsApp drafts — Convergeo Vendor",
       "description": "Review product drafts created from your WhatsApp messages before they go live."
     },
     "title": "WhatsApp drafts",
@@ -2579,7 +2581,7 @@
     "loading": "Loading…",
     "empty": {
       "title": "No drafts yet",
-      "body": "Send a photo and a price to the Vergeo5 vendor number and it will appear here."
+      "body": "Send a photo and a price to the Convergeo vendor number and it will appear here."
     },
     "error": {
       "title": "Could not load your drafts",
@@ -2590,14 +2592,14 @@
       "needs_details": "Needs details",
       "ready_for_vendor_review": "Ready to review",
       "submitted": "Submitted",
-      "pending_admin_review": "With Vergeo5",
+      "pending_admin_review": "With Convergeo",
       "approved": "Approved",
       "rejected": "Rejected",
       "expired": "Expired"
     },
     "detail": {
       "title": "Check this draft",
-      "intro": "Correct anything that is wrong. It only goes live after Vergeo5 approves it.",
+      "intro": "Correct anything that is wrong. It only goes live after Convergeo approves it.",
       "photos": "Photos",
       "photoAlt": "Draft photo {position}",
       "noPhotos": "No photos yet.",
@@ -2608,7 +2610,7 @@
       "saved": "Saved",
       "submit": "Submit for review",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review. Vergeo5 will check it shortly.",
+      "submitted": "Submitted for review. Convergeo will check it shortly.",
       "back": "Back to drafts",
       "canonicalProduct": "目录商品",
       "canonicalTitle": "Select the catalog product",
@@ -2639,7 +2641,7 @@
       "price_missing": "What is the price in kwacha?",
       "condition_missing": "Is it new or refurbished?",
       "possible_duplicate": "This looks like an earlier draft. Check before submitting.",
-      "prohibited_class": "This product class cannot be listed on Vergeo5.",
+      "prohibited_class": "This product class cannot be listed on Convergeo.",
       "media_failed": "A photo could not be saved. Please send it again."
     },
     "errors": {
@@ -2667,7 +2669,7 @@
   },
   "clips": {
     "meta": {
-      "title": "Clips — Vergeo5 Vendor",
+      "title": "Clips — Convergeo Vendor",
       "description": "Record short product videos and track how they perform."
     },
     "title": "My clips",
@@ -2759,7 +2761,7 @@
   },
   "settings": {
     "meta": {
-      "title": "设置 — Vergeo5 商家",
+      "title": "设置 — Convergeo 商家",
       "description": "账户、通知、结算方式和语言。"
     },
     "title": "设置",
@@ -2908,7 +2910,7 @@
       "paused": "已暂停",
       "archived": "已归档",
       "live": "进行中",
-      "adminPaused": "已被 Vergeo5 暂停"
+      "adminPaused": "已被 Convergeo 暂停"
     },
     "summary": {
       "bxgy": "买{buy}送{get}",
@@ -2949,7 +2951,7 @@
   },
   "coupons": {
     "meta": {
-      "title": "优惠券 — Vergeo5 商家",
+      "title": "优惠券 — Convergeo 商家",
       "description": "为您的店铺创建优惠码。"
     },
     "manager": {
@@ -3301,7 +3303,7 @@
       "generic": "出错了，请重试。",
       "rateLimited": "请求过多，请稍候。",
       "importRateLimited": "每天最多提交 5 个进口请求。",
-      "prohibited": "该商品不能通过 Vergeo5 进口。"
+      "prohibited": "该商品不能通过 Convergeo 进口。"
     },
     "card": {
       "moq": "起订量 {qty}",
@@ -3313,7 +3315,7 @@
       "shop": "供应商店铺",
       "service": "服务",
       "whatsapp": "WhatsApp 咨询",
-      "whatsappText": "你好，我在 Vergeo5 看到 {title}，想咨询库存和价格。",
+      "whatsappText": "你好，我在 Convergeo 看到 {title}，想咨询库存和价格。",
       "requestQuote": "索取报价",
       "pricesLocked": "已认证的商家才能查看批发价。",
       "verifyCta": "完成认证以查看批发价"

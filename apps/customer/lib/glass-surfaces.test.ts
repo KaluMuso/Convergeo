@@ -25,10 +25,17 @@ describe("customer glass surfaces", () => {
   });
 
   it("uses glass on trust status strips, not solid product price blocks", () => {
-    expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("card")');
+    expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("strip")');
     expect(readComponent("components/customer-trust-strip.tsx")).not.toContain("bg-surface");
     const stickyCta = read("(shop)/s/[slug]/_components/service-sticky-cta.tsx");
     expect(stickyCta).toMatch(/bg-surface\/95/);
     expect(stickyCta).not.toContain("glassClass");
+  });
+
+  it("keeps PDP sticky prices on a solid panel inside the glass bar", () => {
+    const stickyAtc = read("(shop)/_components/pdp/sticky-mobile-atc.tsx");
+    expect(stickyAtc).toContain('glassClass("bar-bottom")');
+    expect(stickyAtc).toContain('data-testid="pdp-sticky-price-panel"');
+    expect(stickyAtc).toMatch(/bg-surface/);
   });
 });

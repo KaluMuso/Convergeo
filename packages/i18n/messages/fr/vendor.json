@@ -1,7 +1,7 @@
 {
   "analytics": {
     "meta": {
-      "title": "Statistiques — Vendeur Vergeo5",
+      "title": "Statistiques — Vendeur Convergeo",
       "description": "Suivez les ventes, commandes et événements panier/passage en caisse sur 7 ou 30 jours, et comparez des totaux indépendants."
     },
     "eyebrow": "Votre boutique",
@@ -53,11 +53,11 @@
   "vendor.payout.pending": "Versement en attente : {amount}",
   "pitch": {
     "meta": {
-      "title": "Vendre sur Vergeo5 — ouvrez votre boutique",
-      "description": "Créez un compte vendeur gratuit, vérifiez votre identité et commencez à publier sur Vergeo5. Découvrez les commissions et la vérification avant de vous inscrire."
+      "title": "Vendre sur Convergeo — ouvrez votre boutique",
+      "description": "Créez un compte vendeur gratuit, vérifiez votre identité et commencez à publier sur Convergeo. Découvrez les commissions et la vérification avant de vous inscrire."
     },
     "hero": {
-      "eyebrow": "Vendre sur Vergeo5",
+      "eyebrow": "Vendre sur Convergeo",
       "headline": "Publication gratuite.",
       "headlineEmphasis": "Payez seulement quand vous vendez.",
       "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
@@ -149,7 +149,7 @@
           "description": "Accès API et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
         },
         "preferred": {
-          "badge": "Vergeo5 Preferred",
+          "badge": "Convergeo Preferred",
           "title": "Badge de confiance mérité",
           "description": "≥20 commandes, note ≥4,5★, <2 % de litiges, <5 % d'annulations — révisé chaque mois."
         }
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "Y a-t-il des frais mensuels ?",
-          "answer": "Non. La publication sur Vergeo5 est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
+          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
         },
         "payout": {
           "question": "Quand suis-je payé ?",
@@ -182,7 +182,7 @@
       }
     },
     "cta": {
-      "heading": "Prêt à vendre sur Vergeo5 ?",
+      "heading": "Prêt à vendre sur Convergeo ?",
       "body": "Créez votre compte vendeur, vérifiez votre identité et commencez à publier dès votre approbation. Les outils d'annonces ne se débloquent qu'après l'approbation par un administrateur.",
       "button": "Créer un compte vendeur",
       "loadingLabel": "Ouverture de l'onboarding invitation",
@@ -191,12 +191,12 @@
   },
   "onboarding": {
     "meta": {
-      "title": "Inscription vendeur — Vergeo5",
+      "title": "Inscription vendeur — Convergeo",
       "description": "Terminez votre candidature vendeur et vérifiez votre identité. Les annonces restent verrouillées jusqu'à l'approbation par un administrateur."
     },
     "invite": {
       "eyebrow": "Terminez votre candidature vendeur",
-      "body": "Catalogue, versements et tableau de bord restent verrouillés tant que Vergeo5 n'a pas vérifié votre identité et accordé l'accès vendeur."
+      "body": "Catalogue, versements et tableau de bord restent verrouillés tant que Convergeo n'a pas vérifié votre identité et accordé l'accès vendeur."
     },
     "steps": {
       "business": "Entreprise",
@@ -264,7 +264,7 @@
       },
       "help": {
         "heading": "Ce que nous attendons de vos photos",
-        "privacy": "Vos pièces sont stockées dans un coffre privé. Seuls les agents Vergeo5 qui valident les vendeurs y ont accès — pas les acheteurs ni les autres vendeurs.",
+        "privacy": "Vos pièces sont stockées dans un coffre privé. Seuls les agents Convergeo qui valident les vendeurs y ont accès — pas les acheteurs ni les autres vendeurs.",
         "formats": "Formats acceptés : JPEG, PNG ou WebP, jusqu'à {maxMb} Mo chacun.",
         "goodScan": "Une bonne photo est nette, bien éclairée, avec les quatre coins visibles et sans reflet.",
         "rejected": "En cas de refus, nous expliquons pourquoi dans l'appli. Corrigez seulement ce qui est signalé et renvoyez — sans tout recommencer.",
@@ -376,7 +376,7 @@
           "why": "Comparé à la photo de votre NRC pour que personne ne vende en votre nom."
         },
         "review": {
-          "title": "Contrôle par Vergeo5",
+          "title": "Contrôle par Convergeo",
           "why": "Notre équipe vérifie vos documents et vous informe du résultat dans l'appli."
         }
       },
@@ -428,6 +428,7 @@
       "limit_reached": "Vous avez atteint la limite de photos.",
       "upload": "Ajouter des photos",
       "uploading": "Envoi en cours…",
+      "upload_progress": "{percent} %",
       "upload_failed": "La photo n'est pas partie. Réessayez.",
       "upload_error_with_name": "Could not upload \"{name}\": {detail}",
       "retry_one": "Retry this photo",
@@ -460,7 +461,7 @@
       }
     },
     "meta": {
-      "title": "Ajouter un produit — Vergeo5 Vendeur",
+      "title": "Ajouter un produit — Convergeo Vendeur",
       "description": "Ajoutez un produit : trouvez-le dans notre liste, créez-en un ou ajoutez un article unique."
     },
     "title": "Créer une annonce",
@@ -524,7 +525,8 @@
       "saveDraft": "Enregistrer pour plus tard",
       "savingDraft": "Enregistrement…",
       "canonicalRequired": "Ce produit doit être trouvé dans notre liste. Touchez Le trouver.",
-      "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez."
+      "categoriesUnavailable": "Les catégories ne se chargent pas. Vérifiez votre connexion et réessayez.",
+      "moreDetails": "Plus de détails"
     },
     "fields": {
       "priceLabel": "Votre prix (K)",
@@ -624,7 +626,7 @@
     },
     "import": {
       "meta": {
-        "title": "Importer des annonces — Vendeur Vergeo5",
+        "title": "Importer des annonces — Vendeur Convergeo",
         "description": "Importez en masse des annonces vendeur depuis un fichier CSV avec validation ligne par ligne."
       },
       "title": "Importer des annonces",
@@ -713,7 +715,7 @@
     },
     "manage": {
       "meta": {
-        "title": "Vos annonces — Vendeur Vergeo5",
+        "title": "Vos annonces — Vendeur Convergeo",
         "description": "Consultez le stock, mettez en pause des annonces et modifiez les prix."
       },
       "title": "Vos annonces",
@@ -736,7 +738,7 @@
       },
       "edit": {
         "meta": {
-          "title": "Modifier l'annonce — Vendeur Vergeo5",
+          "title": "Modifier l'annonce — Vendeur Convergeo",
           "description": "Mettez à jour le prix, le stock, l'état et la politique de retour."
         },
         "title": "Modifier l'annonce",
@@ -784,7 +786,7 @@
       "addPhotoLink": "Add photo",
       "statusLabel": "Statut",
       "productStatus": {
-        "inReview": "Live, in review: buyers see it once Vergeo5 approves it",
+        "inReview": "Live, in review: buyers see it once Convergeo approves it",
         "rejected": "Product rejected"
       },
       "stock": {
@@ -945,7 +947,7 @@
       "compare_at_too_low": "Le prix barré doit être supérieur au prix.",
       "compare_at_too_high": "L'ancien prix ne peut pas dépasser le double du prix.",
       "evidence_required": "Ajoutez au moins une photo de l'article avant la mise en ligne.",
-      "prohibited_listing": "Cet article ou cette catégorie ne peut pas être vendu sur Vergeo5.",
+      "prohibited_listing": "Cet article ou cette catégorie ne peut pas être vendu sur Convergeo.",
       "listing_rejected": "L'annonce a été refusée. Vérifiez les détails et réessayez.",
       "stock_qty_required": "Indiquez le nombre d'unités disponibles.",
       "unit_step_each": "Les articles vendus à la pièce utilisent un pas de 1.",
@@ -959,7 +961,7 @@
   },
   "profile": {
     "meta": {
-      "title": "Profil de la vitrine — Vergeo5 Vendeur",
+      "title": "Profil de la vitrine — Convergeo Vendeur",
       "description": "Modifiez votre vitrine publique : logo, description, horaires, emplacement et URL de la boutique."
     },
     "title": "Profil de la vitrine",
@@ -1059,7 +1061,7 @@
       "help": "Une large bannière (environ 3:1) en tête de votre vitrine. Redimensionnée avant l'importation pour économiser les données."
     },
     "badge": {
-      "preferred": "Badge Vergeo5 Preferred obtenu",
+      "preferred": "Badge Convergeo Preferred obtenu",
       "hint": "Obtenez le badge Preferred grâce à un excellent service — ≥20 commandes, ≥4,5★, peu de litiges."
     },
     "completeness": {
@@ -1120,7 +1122,7 @@
   },
   "orders": {
     "meta": {
-      "title": "Détail de la commande — Vergeo5 Vendeur",
+      "title": "Détail de la commande — Convergeo Vendeur",
       "description": "Consultez les articles de la commande, le contexte de paiement, la chronologie et les actions de traitement."
     },
     "title": "Commande",
@@ -1188,7 +1190,7 @@
       "ready_for_collection": "Prêt pour le livreur",
       "after": {
         "confirm": "Le client est informé que vous avez accepté. Ensuite, vous emballerez.",
-        "reject": "La commande est annulée et le client en est informé. Vergeo5 gère l'éventuel remboursement.",
+        "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
         "ready_for_pickup": "Le client est invité à venir la retirer chez vous."
@@ -1229,11 +1231,11 @@
       "headingNow": "À faire maintenant",
       "headingNext": "Et ensuite",
       "scanCta": "Ouvrir Scan pour remettre",
-      "paidExplainer": "Le client a payé. Vergeo5 conserve l'argent en sécurité jusqu'à la livraison.",
+      "paidExplainer": "Le client a payé. Convergeo conserve l'argent en sécurité jusqu'à la livraison.",
       "unpaidExplainer": "Le client n'a pas encore payé. N'emballez et n'envoyez rien avant que le paiement soit reçu.",
       "cod": {
         "body": "Le client paie le coursier en espèces à la livraison. Vous n'encaissez rien vous-même.",
-        "settlement": "Vergeo5 vous règle le montant de la commande — inutile de relancer le coursier ou le client."
+        "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client."
       },
       "steps": {
         "confirm": {
@@ -1394,7 +1396,7 @@
         },
         "productsInReview": {
           "title": "{count, plural, one {# product waiting for review} other {# products waiting for review}}",
-          "body": "These listings are Live on your side, but buyers can't see them until Vergeo5 approves the product."
+          "body": "These listings are Live on your side, but buyers can't see them until Convergeo approves the product."
         },
         "catalogueProducts": {
           "title": "Vérifiez vos produits",
@@ -1443,7 +1445,7 @@
   "queue": {
     "newOrderAlert": "{count, plural, one {# new order} other {# new orders}} just came in",
     "meta": {
-      "title": "File d'attente des commandes — Vendeur Vergeo5",
+      "title": "File d'attente des commandes — Vendeur Convergeo",
       "description": "Voyez vos commandes et avancez-les d'un geste."
     },
     "title": "Commandes",
@@ -1506,7 +1508,7 @@
   },
   "payouts": {
     "meta": {
-      "title": "Votre argent — Vergeo5 Vendeur",
+      "title": "Votre argent — Convergeo Vendeur",
       "description": "Voyez l'argent en attente, prêt et envoyé."
     },
     "eyebrow": "Argent",
@@ -1523,7 +1525,7 @@
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
-      "noticeBody": "Vous avez changé de numéro mobile money. Nous attendons 24 heures pour protéger votre argent. Nous vous écrirons à la reprise."
+      "noticeBody": "Vous avez changé de numéro mobile money. Les versements restent suspendus jusqu'à {time} pour protéger votre argent. Nous vous écrirons à la reprise."
     },
     "savedNumber": "Payout number on file: ending {last4}",
     "paused": {
@@ -1549,7 +1551,7 @@
     },
     "method": {
       "meta": {
-        "title": "Où nous envoyons votre argent — Vergeo5 Vendeur",
+        "title": "Où nous envoyons votre argent — Convergeo Vendeur",
         "description": "Changez le numéro mobile money qui reçoit votre argent."
       },
       "link": "Changer le numéro de réception",
@@ -1590,9 +1592,9 @@
       "body": "Vous ne recevrez pas encore de versements via cette application, il n'y a donc aucun solde à afficher. C'est normal — votre compte n'a aucun problème.",
       "meanwhileHeading": "Comment fonctionne l'argent pendant le pilote",
       "meanwhile": {
-        "cod": "Paiement à la livraison : le client paie le coursier en espèces et Vergeo5 vous règle.",
-        "prepaid": "Commandes payées : Vergeo5 conserve l'argent du client en sécurité jusqu'à la livraison.",
-        "questions": "Des questions sur l'argent qui vous est dû ? Contactez l'équipe pilote Vergeo5."
+        "cod": "Paiement à la livraison : le client paie le coursier en espèces et Convergeo vous règle.",
+        "prepaid": "Commandes payées : Convergeo conserve l'argent du client en sécurité jusqu'à la livraison.",
+        "questions": "Des questions sur l'argent qui vous est dû ? Contactez l'équipe pilote Convergeo."
       },
       "laterHeading": "Ce que vous verrez ici plus tard",
       "later": {
@@ -1612,7 +1614,7 @@
   },
   "scan": {
     "meta": {
-      "title": "Scanner de retrait — Vendeur Vergeo5",
+      "title": "Scanner de retrait — Vendeur Convergeo",
       "description": "Scannez les QR de retrait des clients ou saisissez les PIN pour marquer les commandes comme récupérées."
     },
     "eyebrow": "Retrait",
@@ -1652,7 +1654,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Vergeo5."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1690,7 +1692,7 @@
     },
     "eventCheckIn": {
       "meta": {
-        "title": "Scanner d'événement — Vendeur Vergeo5",
+        "title": "Scanner d'événement — Vendeur Convergeo",
         "description": "Scannez les QR des billets des participants pour les enregistrer, en ligne ou hors ligne."
       },
       "eyebrow": "Enregistrement à l'événement",
@@ -1811,7 +1813,7 @@
     "eyebrow": "Événements",
     "list": {
       "meta": {
-        "title": "Vos événements — Vergeo5 Vendeur",
+        "title": "Vos événements — Convergeo Vendeur",
         "description": "Créez et gérez des événements avec billetterie et des inscriptions gratuites."
       },
       "title": "Vos événements",
@@ -1829,11 +1831,11 @@
     },
     "form": {
       "createMeta": {
-        "title": "Créer un événement — Vergeo5 Vendeur",
+        "title": "Créer un événement — Convergeo Vendeur",
         "description": "Configurez un nouvel événement avec dates, lieu et photos."
       },
       "editMeta": {
-        "title": "Modifier l'événement — Vergeo5 Vendeur",
+        "title": "Modifier l'événement — Convergeo Vendeur",
         "description": "Mettez à jour les détails, les séances et le statut de publication de l'événement."
       },
       "createTitle": "Créer un événement",
@@ -1964,7 +1966,7 @@
     },
     "collab": {
       "meta": {
-        "title": "Organiser un événement avec un organisateur — Vergeo5",
+        "title": "Organiser un événement avec un organisateur — Convergeo",
         "description": "Proposez un événement à un organisateur vérifié et menez-le ensemble."
       },
       "loading": "Chargement…",
@@ -2136,7 +2138,7 @@
         "organiserUnavailable": "Cet organisateur n'accepte pas de demandes pour le moment.",
         "pastStart": "L'heure de début est déjà passée. Demandez au vendeur de la mettre à jour.",
         "disputeSuspended": "La publication d'événements payants est suspendue après des litiges confirmés.",
-        "highValue": "Cet événement nécessite un appel de vérification avant publication. Contactez le support Vergeo5.",
+        "highValue": "Cet événement nécessite un appel de vérification avant publication. Contactez le support Convergeo.",
         "generic": "Un problème est survenu. Réessayez.",
         "pickOrganiser": "Choisissez d'abord un organisateur."
       }
@@ -2309,7 +2311,7 @@
   },
   "returns": {
     "meta": {
-      "title": "Demandes de retour — Vergeo5 Vendeur",
+      "title": "Demandes de retour — Convergeo Vendeur",
       "description": "Acceptez ou contestez les demandes de retour des clients pour des articles défectueux ou incorrects."
     },
     "title": "Demandes de retour",
@@ -2415,7 +2417,7 @@
   },
   "reviews": {
     "meta": {
-      "title": "Avis clients — Vergeo5 Vendeur",
+      "title": "Avis clients — Convergeo Vendeur",
       "description": "Répondez aux avis d'achats vérifiés sur vos annonces."
     },
     "title": "Avis clients",
@@ -2571,7 +2573,7 @@
   },
   "intake": {
     "meta": {
-      "title": "WhatsApp drafts — Vergeo5 Vendor",
+      "title": "WhatsApp drafts — Convergeo Vendor",
       "description": "Review product drafts created from your WhatsApp messages before they go live."
     },
     "title": "WhatsApp drafts",
@@ -2579,7 +2581,7 @@
     "loading": "Loading…",
     "empty": {
       "title": "No drafts yet",
-      "body": "Send a photo and a price to the Vergeo5 vendor number and it will appear here."
+      "body": "Send a photo and a price to the Convergeo vendor number and it will appear here."
     },
     "error": {
       "title": "Could not load your drafts",
@@ -2590,14 +2592,14 @@
       "needs_details": "Needs details",
       "ready_for_vendor_review": "Ready to review",
       "submitted": "Submitted",
-      "pending_admin_review": "With Vergeo5",
+      "pending_admin_review": "With Convergeo",
       "approved": "Approved",
       "rejected": "Rejected",
       "expired": "Expired"
     },
     "detail": {
       "title": "Check this draft",
-      "intro": "Correct anything that is wrong. It only goes live after Vergeo5 approves it.",
+      "intro": "Correct anything that is wrong. It only goes live after Convergeo approves it.",
       "photos": "Photos",
       "photoAlt": "Draft photo {position}",
       "noPhotos": "No photos yet.",
@@ -2608,7 +2610,7 @@
       "saved": "Saved",
       "submit": "Submit for review",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review. Vergeo5 will check it shortly.",
+      "submitted": "Submitted for review. Convergeo will check it shortly.",
       "back": "Back to drafts",
       "canonicalProduct": "Produit du catalogue",
       "canonicalTitle": "Select the catalog product",
@@ -2639,7 +2641,7 @@
       "price_missing": "What is the price in kwacha?",
       "condition_missing": "Is it new or refurbished?",
       "possible_duplicate": "This looks like an earlier draft. Check before submitting.",
-      "prohibited_class": "This product class cannot be listed on Vergeo5.",
+      "prohibited_class": "This product class cannot be listed on Convergeo.",
       "media_failed": "A photo could not be saved. Please send it again."
     },
     "errors": {
@@ -2667,7 +2669,7 @@
   },
   "clips": {
     "meta": {
-      "title": "Clips — Vergeo5 Vendor",
+      "title": "Clips — Convergeo Vendor",
       "description": "Record short product videos and track how they perform."
     },
     "title": "My clips",
@@ -2759,7 +2761,7 @@
   },
   "settings": {
     "meta": {
-      "title": "Paramètres — Vergeo5 Vendeur",
+      "title": "Paramètres — Convergeo Vendeur",
       "description": "Compte, notifications, mode de versement et langue."
     },
     "title": "Paramètres",
@@ -2778,7 +2780,11 @@
       "heading": "Notifications",
       "body": "Consultez vos alertes et choisissez où recevoir les mises à jour de commande.",
       "open": "Ouvrir les notifications",
-      "whatsapp": "Numéro WhatsApp"
+      "whatsapp": "Numéro WhatsApp sur votre boutique",
+      "whatsappOptIn": "Alertes nouvelles commandes sur WhatsApp",
+      "whatsappStopHint": "Répondez STOP pour vous désabonner.",
+      "whatsappSaving": "Enregistrement…",
+      "whatsappSaveFailed": "Impossible de mettre à jour les alertes WhatsApp."
     },
     "payout": {
       "heading": "Mode de versement",
@@ -2908,7 +2914,7 @@
       "paused": "En pause",
       "archived": "Archivée",
       "live": "En cours",
-      "adminPaused": "Mise en pause par Vergeo5"
+      "adminPaused": "Mise en pause par Convergeo"
     },
     "summary": {
       "bxgy": "{buy} achetés, {get} offerts",
@@ -2949,7 +2955,7 @@
   },
   "coupons": {
     "meta": {
-      "title": "Coupons — Vergeo5 Vendeur",
+      "title": "Coupons — Convergeo Vendeur",
       "description": "Créez des codes de réduction pour votre boutique."
     },
     "manager": {
@@ -3301,7 +3307,7 @@
       "generic": "Une erreur est survenue. Réessayez.",
       "rateLimited": "Trop de requêtes. Patientez.",
       "importRateLimited": "Vous pouvez envoyer 5 demandes d'importation par jour.",
-      "prohibited": "Cet article ne peut pas être importé via Vergeo5."
+      "prohibited": "Cet article ne peut pas être importé via Convergeo."
     },
     "card": {
       "moq": "MOQ {qty}",
@@ -3313,7 +3319,7 @@
       "shop": "Boutique fournisseur",
       "service": "Service",
       "whatsapp": "Discuter sur WhatsApp",
-      "whatsappText": "Bonjour, j'ai vu {title} sur Vergeo5 et je voudrais des infos sur le stock et le prix.",
+      "whatsappText": "Bonjour, j'ai vu {title} sur Convergeo et je voudrais des infos sur le stock et le prix.",
       "requestQuote": "Demander un devis",
       "pricesLocked": "Les prix de gros sont visibles pour les vendeurs vérifiés.",
       "verifyCta": "Faites vérifier votre boutique pour voir les prix de gros"

@@ -39,7 +39,7 @@ vi.mock("next-intl/server", () => ({
     if (namespace === "nav") {
       throw new Error("MISSING_MESSAGE: nav (en) — nav is not in the ambient request messages");
     }
-    return (key: string) => (key === "app.name" ? "Vergeo5 Vendor" : key);
+    return (key: string) => (key === "app.name" ? "Convergeo Vendor" : key);
   }),
 }));
 
@@ -52,7 +52,7 @@ describe("vendor not-found page", () => {
   it('renders without calling getTranslations("nav")', async () => {
     render(await NotFound());
 
-    expect(screen.getByText("Vergeo5 Vendor")).toBeInTheDocument();
+    expect(screen.getByText("Convergeo Vendor")).toBeInTheDocument();
     expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
   });
 
