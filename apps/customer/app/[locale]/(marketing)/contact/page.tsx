@@ -3,6 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { BOOK_A_VISIT_PHONE_TEL } from "../../../../lib/book-a-visit";
+
 import { getSupportEmail } from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
 

@@ -24,9 +24,9 @@ import { SentryInit } from "../sentry-init";
 
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
-import { MotionReady } from "./_components/motion-ready";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
 import { LocaleSwitcher } from "./_components/locale-switcher";
+import { MotionReady } from "./_components/motion-ready";
 import { PageViewTracker } from "./_components/page-view-tracker";
 import { ServiceWorkerRegister } from "./_components/service-worker-register";
 
