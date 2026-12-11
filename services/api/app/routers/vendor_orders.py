@@ -493,6 +493,9 @@ def _load_cod_customer_phone(
     """
     if not bool(order_row.get("cod")):
         return None
+    # Data minimisation: once the order is over, the shop no longer needs the number.
+    if str(order_row.get("status")) in {"completed", "cancelled"}:
+        return None
     customer_id = order_row.get("customer_id")
     if isinstance(customer_id, str):
         profile = _single_row(

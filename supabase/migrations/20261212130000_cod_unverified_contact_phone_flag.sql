@@ -16,7 +16,7 @@
 
 insert into public.feature_flags (flag, enabled, description) values
   ('cod_unverified_contact_phone', false,
-   'Pilot only: cash on delivery also for signed-in accounts with a typed (unverified) contact phone; the order's own shop sees that number on cash orders and calls before dispatch. OFF = COD needs an SMS-verified phone.')
+   'Pilot only: cash on delivery also for signed-in accounts with a typed (unverified) contact phone; the shop that owns the order sees that number on cash orders and calls before dispatch. OFF = COD needs an SMS-verified phone.')
 on conflict (flag) do nothing;
 
 update public.feature_flags

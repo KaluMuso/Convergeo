@@ -357,6 +357,20 @@ def test_prepaid_order_never_exposes_a_phone(
     assert response.json()["customer_phone"] is None
 
 
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+def test_finished_cod_order_no_longer_shows_the_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient, status: str
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, status=status, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] is None
+
+
 def test_other_shop_cannot_read_a_cod_orders_phone(
     monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
 ) -> None:

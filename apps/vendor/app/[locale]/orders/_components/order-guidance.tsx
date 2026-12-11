@@ -154,7 +154,7 @@ export function OrderPaymentExplainer({
         </p>
         {customerPhone ? (
           <a
-            href={`tel:${customerPhone}`}
+            href={`tel:${customerPhone.replace(/[^\d+]/g, "")}`}
             className="inline-flex min-h-11 items-center font-mono font-medium text-primary underline-offset-2 hover:underline"
             data-testid="vendor-order-cod-customer-phone"
           >
