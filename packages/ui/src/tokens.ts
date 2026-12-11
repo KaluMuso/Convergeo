@@ -43,6 +43,9 @@
 
 import { GREEN_DARK, GREEN_LIGHT, MONO_DARK, MONO_LIGHT } from "./accent-palette";
 
+/** Light-theme focus ring colour: opaque, >=3:1 on every light ground. */
+export const FOCUS_RING_LIGHT = "#18181B";
+
 export const tokens = {
   colors: {
     bg: MONO_LIGHT.bg,
@@ -161,8 +164,7 @@ export const tokens = {
     1: "0 1px 2px rgba(15,42,33,0.06), 0 2px 8px rgba(15,42,33,0.05)",
     2: "0 2px 4px rgba(15,42,33,0.06), 0 8px 24px rgba(15,42,33,0.10)",
     3: "0 4px 8px rgba(15,42,33,0.06), 0 20px 48px rgba(15,42,33,0.16)",
-    focusRing:
-      "0 0 0 2px #FFFFFF, 0 0 0 4px #18181B" /* light value; theme.css maps to var(--focus-ring) */,
+    focusRing: `0 0 0 2px #FFFFFF, 0 0 0 4px ${FOCUS_RING_LIGHT}`,
   },
   transitionDuration: {
     fast: "120ms",

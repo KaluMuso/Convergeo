@@ -254,7 +254,7 @@
   --panel-2: #78350f;
   --panel-text: #fffbeb;
   --panel-muted: #fcd34d;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #d97706;
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #b45309;
 }
 
 [data-theme="dark"][data-accent="gold"] {
