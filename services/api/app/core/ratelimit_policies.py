@@ -146,6 +146,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /cart/items/{listing_id}": CART_WRITE,
     "DELETE /merch/slots/{slot_id}": ADMIN_WRITE,
     # Admin-governed home feed + advertising (admin sub-router, un-prefixed keys).
+    "POST /admin/vendors/{vendor_id}/listing-pack": ADMIN_WRITE,
     "POST /home-feed/sections": ADMIN_WRITE,
     "PATCH /home-feed/sections/{section_id}": ADMIN_WRITE,
     "DELETE /home-feed/sections/{section_id}": ADMIN_WRITE,
