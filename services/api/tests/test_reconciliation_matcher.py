@@ -685,3 +685,28 @@ def test_unmatched_rows_carry_amount_and_date_for_operators() -> None:
     assert report.provider_unmatched[0].amount_ngwee == 1300
     assert report.provider_unmatched[0].occurred_at == "2026-12-07T09:30:00+00:00"
     assert report.local_unmatched[0].amount_ngwee == 800
+
+
+def test_ledger_only_provider_fee_group_is_not_a_local_unmatched_finding() -> None:
+    fee = LocalMovement(
+        local_id="posting-fee",
+        movement_group="provider-fee:ledger-fee",
+        kind=MovementKind.PROVIDER_FEE,
+        amount_ngwee=-850,
+        payout_id="payout-1",
+        ledger_transaction_id="ledger-fee",
+        ledger_linkage_id="payout-1",
+    )
+    other = LocalMovement(
+        local_id="posting-x",
+        movement_group="payout:payout-2",
+        kind=MovementKind.VENDOR_PAYOUT,
+        amount_ngwee=-1000,
+        payout_id="payout-2",
+        ledger_transaction_id="ledger-x",
+        ledger_linkage_id="payout-2",
+    )
+
+    report = match_movements([], [fee, other])
+
+    assert [issue.identity for issue in report.local_unmatched] == ["payout:payout-2"]
