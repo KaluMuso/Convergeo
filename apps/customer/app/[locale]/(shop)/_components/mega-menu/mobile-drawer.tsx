@@ -270,6 +270,21 @@ export default function MobileDrawer({
                       {labels.help}
                     </Link>
                   </li>
+                  <li>
+                    <Link href={`/${locale}/legal/terms`} onClick={onClose} className={rowClass}>
+                      {labels.legalTerms}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/privacy`} onClick={onClose} className={rowClass}>
+                      {labels.legalPrivacy}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/returns`} onClick={onClose} className={rowClass}>
+                      {labels.legalReturns}
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>

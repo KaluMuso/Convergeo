@@ -30,8 +30,8 @@ describe("customer glass surfaces", () => {
     expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("strip")');
     expect(readComponent("components/customer-trust-strip.tsx")).not.toContain("bg-surface");
     const stickyCta = read("(shop)/s/[slug]/_components/service-sticky-cta.tsx");
-    expect(stickyCta).toMatch(/bg-surface\/95/);
-    expect(stickyCta).not.toContain("glassClass");
+    expect(stickyCta).toContain('chromeClass("bottom")');
+    expect(stickyCta).not.toMatch(/backdrop-blur|bg-surface\/95|glassClass/);
   });
 
   it("keeps PDP sticky prices on a solid panel inside the black bar", () => {

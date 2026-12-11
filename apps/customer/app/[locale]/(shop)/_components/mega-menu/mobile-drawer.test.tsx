@@ -43,7 +43,24 @@ async function renderDrawer(onClose = vi.fn()) {
 }
 
 describe("MobileDrawer", () => {
-  it("is a modal glass dialog with the Amazon-style sections", async () => {
+  it("keeps legal links reachable on phones (terms, privacy, returns)", async () => {
+    await renderDrawer();
+    const main = screen.getByTestId("mobile-drawer-main");
+    expect(within(main).getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+      "href",
+      "/en/legal/terms",
+    );
+    expect(within(main).getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+      "href",
+      "/en/legal/privacy",
+    );
+    expect(within(main).getByRole("link", { name: "Returns & refunds" })).toHaveAttribute(
+      "href",
+      "/en/legal/returns",
+    );
+  });
+
+  it("is a modal solid-chrome dialog with the Amazon-style sections", async () => {
     await renderDrawer();
     const dialog = screen.getByRole("dialog", { name: "Main menu" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
@@ -168,7 +185,7 @@ describe("MobileDrawer", () => {
   it("traps Tab inside the dialog (wraps first <-> last, skipping the off-screen pane)", async () => {
     await renderDrawer();
     const first = screen.getByRole("link", { name: /Hello, sign in/ });
-    const last = screen.getByRole("link", { name: "Help centre" });
+    const last = screen.getByRole("link", { name: "Returns & refunds" });
     first.focus();
     fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
     expect(last).toHaveFocus();

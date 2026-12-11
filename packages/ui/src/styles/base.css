@@ -1477,7 +1477,7 @@
   --display-ink: var(--chrome-ink);
   --primary: var(--chrome-ink);
   --primary-deep: #e4e4e7;
-  --primary-tint: #3f3f46;
+  --primary-tint: #52525b;
   --accent: #d4d4d8;
   --accent-deep: #f4f4f5;
   --accent-tint: #27272a;
@@ -1506,7 +1506,7 @@
 }
 
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
-/* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
+/* Surface comes from solid chrome (.v-chrome, chromeClass("bottom")). */
 .v-bottom-nav {
   isolation: isolate;
 }
@@ -1520,6 +1520,18 @@
 
 .v-bottom-nav [aria-current="page"] > .v-bottom-nav__icon {
   background: var(--primary-tint);
+}
+
+/* Active tab on solid chrome: 2px top indicator in the chrome ink (>= 3:1 on black),
+   so state never rests on the pill tint alone. */
+.v-bottom-nav.v-chrome [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 25%;
+  top: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--chrome-ink);
 }
 
 .v-bottom-nav [aria-current="page"] {

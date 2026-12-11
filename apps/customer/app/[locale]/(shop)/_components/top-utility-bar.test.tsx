@@ -16,7 +16,6 @@ const labels = {
   email: "support@example.com",
   socialAria: "Social",
   facebookAria: "Facebook",
-  twitterAria: "X",
   instagramAria: "Instagram",
   emailAria: "Email",
 };
@@ -32,6 +31,7 @@ describe("TopUtilityBar X link", () => {
       />,
     );
     expect(screen.queryByLabelText("X")).toBeNull();
+    expect(document.querySelector('a[href*="x.com"], a[href*="twitter.com"]')).toBeNull();
     vi.unstubAllEnvs();
   });
 });
