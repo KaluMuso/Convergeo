@@ -14,6 +14,7 @@ import {
   isValidZmMobile,
   normalizeZmPhone,
 } from "../_lib/kyc-client";
+import { onboardingErrorMessageKey } from "../_lib/onboarding-server-errors";
 import {
   clearLocalDraft,
   mergeDraftWithServer,
@@ -218,7 +219,7 @@ function AccountOnboardingFlow({
             selfiePath: null,
           });
         }
-        setError(t("onboarding.errors.loadFailed"));
+        setError(t(onboardingErrorMessageKey(caught, "load") as "onboarding.errors.loadFailed"));
       } finally {
         if (isCurrentSession(generation)) {
           setLoading(false);
@@ -297,7 +298,7 @@ function AccountOnboardingFlow({
         setFatalErrorKey(vendorErrorMessageKey(caught, "onboarding"));
         return;
       }
-      setError(t("onboarding.errors.saveFailed"));
+      setError(t(onboardingErrorMessageKey(caught, "save") as "onboarding.errors.saveFailed"));
     } finally {
       if (isCurrentSession(sessionGeneration)) {
         pending.current.basics = false;
@@ -442,16 +443,7 @@ function AccountOnboardingFlow({
       if (isCurrentOperation(sessionGeneration, navigation)) {
         pending.current.submit = false;
         setSubmitting(false);
-        const code = (err as { code?: unknown } | null)?.code;
-        setError(
-          t(
-            code === "momo_account_not_found"
-              ? "onboarding.errors.momoNotFound"
-              : code === "lenco_resolve_failed"
-                ? "onboarding.errors.momoCheckUnavailable"
-                : "onboarding.errors.submitFailed",
-          ),
-        );
+        setError(t(onboardingErrorMessageKey(err, "submit") as "onboarding.errors.submitFailed"));
       }
     } finally {
       if (activeSession.current.active && !isCurrentOperation(sessionGeneration, navigation)) {
@@ -586,6 +578,8 @@ function AccountOnboardingFlow({
           onLegalNameChange={(value) => updateDraft({ legalName: value })}
           onNrcUploaded={(path) => updateDraft({ nrcPath: path })}
           onSelfieUploaded={(path) => updateDraft({ selfiePath: path })}
+          onNrcCleared={() => updateDraft({ nrcPath: null })}
+          onSelfieCleared={() => updateDraft({ selfiePath: null })}
           onContinue={() => {
             if (resubmitMode) {
               void handleSubmit();
@@ -624,6 +618,7 @@ function AccountOnboardingFlow({
             imageEncodeFailed: t("onboarding.kyc.errors.encode_failed"),
             imageBlurry: t("onboarding.kyc.errors.blurry_document"),
             uploadFailed: t("onboarding.kyc.uploadFailed"),
+            retryPhoto: t("onboarding.kyc.retryPhoto"),
             uploaded: t("onboarding.kyc.uploaded"),
             nrcDone: t("onboarding.kyc.nrcDone"),
             selfieDone: t("onboarding.kyc.selfieDone"),

@@ -120,7 +120,7 @@ export function StatusPageClient({ locale }: StatusPageClientProps) {
         pending: {
           title: t("onboarding.status.pending.title"),
           body: t("onboarding.status.pending.body"),
-          cta: t("onboarding.status.pending.cta"),
+          footnote: t("onboarding.status.pending.footnote"),
         },
         approved: {
           title: t("onboarding.status.approved.title"),
