@@ -211,8 +211,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261210000000",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261211170000",
+    "20261212010000",
 }
 
 
