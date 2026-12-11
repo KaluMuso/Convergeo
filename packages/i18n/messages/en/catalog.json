@@ -90,11 +90,11 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money, card and escrow, COD up to K500, Lusaka delivery, nationwide pickup."
+      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money and card escrow, Lusaka delivery or collect from the shop."
     },
     "serviceBar": {
-      "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money & card escrow · COD up to K500 · Lusaka delivery · Nationwide pickup"
+      "ariaLabel": "Delivery and collection information",
+      "message": "Mobile Money & card escrow · Lusaka delivery or collect from the shop"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -102,14 +102,14 @@
     "hero": {
       "eyebrow": "Zambia's marketplace",
       "fallbackTitle": "Shop products, services, and events across Zambia",
-      "fallbackSubtitle": "Find sellers near you. Get it delivered in Lusaka, or collect it anywhere in Zambia.",
+      "fallbackSubtitle": "Find sellers near you. Lusaka delivery or collect from the shop.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
       "placeholder": {
         "title": "Welcome to Convergeo",
         "subtitle": "Your config-driven storefront will appear here as merchandising slots go live."
       },
-      "escrowLine": "Pay with mobile money or card — held by Convergeo until you are happy.",
+      "escrowLine": "Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "You order",
       "escrowStep2": "We deliver",
       "escrowStep3": "You pay on arrival",
@@ -141,7 +141,7 @@
     "trust": {
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
-      "fulfillment": "Delivery in Lusaka. Pickup across Zambia.",
+      "fulfillment": "Lusaka delivery or collect from the shop.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
@@ -226,13 +226,11 @@
       "sections": {
         "forYou": "For you",
         "servicesNearYou": "Services near you",
-        "bestElectronics": "Best in electronics",
         "bestFashion": "Best in fashion",
         "mens": "Men's",
         "womens": "Women's",
         "kids": "Kids",
         "underK100": "Cheap finds under K100",
-        "techGadgets": "Tech gadgets",
         "seasonalSummer": "Summer picks",
         "eventsThisWeek": "Events this week",
         "newArrivals": "New arrivals",
@@ -250,9 +248,9 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · COD under K500",
+      "escrow": "Mobile Money & card escrow",
       "verified": "Verified sellers",
-      "lusaka": "Lusaka delivery",
+      "lusaka": "Lusaka delivery or collect from the shop",
       "returns": "Easy returns"
     },
     "dealsRail": {

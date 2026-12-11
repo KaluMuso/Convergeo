@@ -90,23 +90,23 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait dans tout le pays."
+      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — Mobile Money et séquestre carte, livraison à Lusaka ou retrait en boutique."
     },
     "serviceBar": {
-      "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison · Livraison à Lusaka · Retrait national"
+      "ariaLabel": "Informations livraison et retrait",
+      "message": "Mobile Money et séquestre carte · Livraison à Lusaka ou retrait en boutique"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
       "fallbackTitle": "Achetez produits, services et événements partout en Zambie",
-      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ou retrait partout en Zambie.",
+      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ou retrait en boutique.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
       "placeholder": {
         "title": "Bienvenue sur Convergeo",
         "subtitle": "Votre vitrine configurable apparaîtra ici au fur et à mesure de l'activation des espaces de vente."
       },
-      "escrowLine": "Payez en espèces à la livraison. Le paiement en ligne arrive bientôt.",
+      "escrowLine": "Payez par Mobile Money ou carte — détenu par Convergeo jusqu’à votre satisfaction.",
       "escrowStep1": "Vous commandez",
       "escrowStep2": "Nous livrons",
       "escrowStep3": "Vous payez à l'arrivée",
@@ -138,7 +138,7 @@
     "trust": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
-      "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
+      "fulfillment": "Livraison à Lusaka ou retrait en boutique.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
@@ -223,13 +223,11 @@
       "sections": {
         "forYou": "Pour vous",
         "servicesNearYou": "Services près de chez vous",
-        "bestElectronics": "Le meilleur de l'électronique",
         "bestFashion": "Le meilleur de la mode",
         "mens": "Homme",
         "womens": "Femme",
         "kids": "Enfants",
         "underK100": "Bonnes affaires à moins de K100",
-        "techGadgets": "Gadgets high-tech",
         "seasonalSummer": "Sélection été",
         "eventsThisWeek": "Événements cette semaine",
         "newArrivals": "Nouveautés",
@@ -247,10 +245,10 @@
     },
     "trustStrip": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
-      "cod": "Paiement à la livraison",
       "verified": "Vendeurs vérifiés",
-      "lusaka": "Livraison à Lusaka",
-      "returns": "Retours faciles"
+      "lusaka": "Livraison à Lusaka ou retrait en boutique",
+      "returns": "Retours faciles",
+      "escrow": "Mobile Money et séquestre carte"
     },
     "dealsRail": {
       "title": "Offres du jour"

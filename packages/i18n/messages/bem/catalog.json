@@ -18,12 +18,12 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay cash when your order arrives. Online payment is coming soon.",
+      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "Compare basellers, arrange delivery ya Lusaka nangu pickup nationwide, no sanga ifyo fli pepi.",
+      "fallbackSubtitle": "⚠ Find sellers near you. Lusaka delivery or collect from the shop.",
       "fallbackTitle": "Shiteni ifintu, services, no events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
@@ -57,12 +57,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money and card escrow, Lusaka delivery or collect from the shop.",
       "title": "Sanga Zambia"
     },
     "serviceBar": {
-      "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "Cash on delivery · Delivery ya Lusaka · Pickup nationwide"
+      "ariaLabel": "⚠ Delivery and collection information",
+      "message": "⚠ Mobile Money & card escrow · Lusaka delivery or collect from the shop"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -98,7 +98,7 @@
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "Delivery ya Lusaka nangu pickup nationwide ilyo listing yaisa",
+      "fulfillment": "⚠ Lusaka delivery or collect from the shop.",
       "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
     },
@@ -117,13 +117,11 @@
       "sections": {
         "forYou": "For you",
         "servicesNearYou": "Services near you",
-        "bestElectronics": "Best in electronics",
         "bestFashion": "Best in fashion",
         "mens": "Men's",
         "womens": "Women's",
         "kids": "Kids",
         "underK100": "Cheap finds under K100",
-        "techGadgets": "Tech gadgets",
         "seasonalSummer": "Summer picks",
         "eventsThisWeek": "Events this week",
         "newArrivals": "New arrivals",
@@ -141,10 +139,10 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
       "verified": "⚠ Verified sellers",
-      "lusaka": "⚠ Lusaka delivery",
-      "returns": "⚠ Easy returns"
+      "lusaka": "⚠ Lusaka delivery or collect from the shop",
+      "returns": "⚠ Easy returns",
+      "escrow": "⚠ Mobile Money & card escrow"
     },
     "dealsRail": {
       "title": "⚠ Today's deals"

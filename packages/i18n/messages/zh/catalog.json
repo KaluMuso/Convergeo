@@ -90,23 +90,23 @@
   "home": {
     "meta": {
       "title": "发现赞比亚",
-      "description": "在 Convergeo 比较卖家、预订服务、发现赞比亚各地的活动——货到付款、卢萨卡配送、全国自提。"
+      "description": "在 Convergeo 上比较卖家、预订服务并发现赞比亚各地的活动 — Mobile Money 与银行卡托管，卢萨卡配送或到店自取。"
     },
     "serviceBar": {
-      "ariaLabel": "配送与自提说明",
-      "message": "货到付款 · 卢萨卡配送 · 全国自提"
+      "ariaLabel": "配送与自取信息",
+      "message": "Mobile Money 与银行卡托管 · 卢萨卡配送或到店自取"
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
       "fallbackTitle": "在赞比亚选购商品、服务与活动",
-      "fallbackSubtitle": "找到附近的卖家。卢萨卡可送货，全国可自取。",
+      "fallbackSubtitle": "找到您附近的卖家。卢萨卡配送或到店自取。",
       "primaryCta": "开始浏览",
       "secondaryCta": "在 Convergeo 开店",
       "placeholder": {
         "title": "欢迎来到 Convergeo",
         "subtitle": "随着营销板块上线，您的可配置店面将显示在此处。"
       },
-      "escrowLine": "订单送达时现金支付。线上支付即将推出。",
+      "escrowLine": "使用 Mobile Money 或银行卡支付 — 由 Convergeo 托管直至您满意。",
       "escrowStep1": "您下单",
       "escrowStep2": "我们配送",
       "escrowStep3": "送达时付款",
@@ -138,7 +138,7 @@
     "trust": {
       "ariaLabel": "为何选择 Convergeo",
       "sellers": "每家店都有自己的页面，看清您向谁买。",
-      "fulfillment": "卢萨卡送货，全国自取。",
+      "fulfillment": "卢萨卡配送或到店自取。",
       "returns": "商品坏了或发错？48 小时内可退。",
       "escrow": "送达时付款——试点期间货到付款"
     },
@@ -223,13 +223,11 @@
       "sections": {
         "forYou": "为你推荐",
         "servicesNearYou": "附近的服务",
-        "bestElectronics": "精选电子产品",
         "bestFashion": "精选时尚",
         "mens": "男士",
         "womens": "女士",
         "kids": "儿童",
         "underK100": "K100 以下好物",
-        "techGadgets": "科技小物",
         "seasonalSummer": "夏季精选",
         "eventsThisWeek": "本周活动",
         "newArrivals": "新品上架",
@@ -247,10 +245,10 @@
     },
     "trustStrip": {
       "ariaLabel": "为何选择 Convergeo",
-      "cod": "货到付款",
       "verified": "认证卖家",
-      "lusaka": "卢萨卡配送",
-      "returns": "轻松退货"
+      "lusaka": "卢萨卡配送或到店自取",
+      "returns": "轻松退货",
+      "escrow": "Mobile Money 与银行卡托管"
     },
     "dealsRail": {
       "title": "今日特惠"
