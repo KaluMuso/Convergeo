@@ -200,7 +200,7 @@ FORWARD = [
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000_shop_sticker_flag.sql",
     # Trial clock starts at shop approval (additive, documented down).
-    "20261212020000_trial_starts_at_shop_approval.sql",
+    "20261212140000_trial_starts_at_shop_approval.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

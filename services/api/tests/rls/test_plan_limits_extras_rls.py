@@ -420,7 +420,7 @@ def test_limit_applies_again_after_trial_ends(db: PgConn) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Trial clock starts at shop approval (20261212020000)
+# Trial clock starts at shop approval (20261212140000)
 # ---------------------------------------------------------------------------
 _BIZ_OF_A = f"(SELECT business_id FROM public.vendors WHERE id = '{VENDOR_A}')"
 _UNSTARTED = f"""

@@ -228,7 +228,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
     # Trial clock starts at shop approval (additive, documented down).
-    "20261212020000",
+    "20261212140000",
 ]
 
 
@@ -354,7 +354,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     vendor_commission_overrides = ["20261211150000"]
     whatsapp_opt_in_timestamp = ["20261212000000"]
     shop_sticker_flag = ["20261212010000"]
-    trial_starts_at_approval = ["20261212020000"]
+    trial_starts_at_approval = ["20261212140000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
