@@ -58,6 +58,9 @@ describe("order guidance", () => {
     wrap(<OrderPaymentExplainer cod paid={false} />);
     expect(screen.getByText(/pays the rider in cash/)).toBeInTheDocument();
     expect(screen.getByText(/Convergeo settles the order money with you/)).toBeInTheDocument();
+    expect(screen.getByTestId("vendor-order-cod-call-first")).toHaveTextContent(
+      /call the customer's number/,
+    );
   });
 
   it("renders the full lifecycle with the current step marked", () => {

@@ -141,6 +141,9 @@ export function OrderPaymentExplainer({ cod, paid }: { cod: boolean; paid: boole
       <div className="flex flex-col gap-1 text-sm" data-testid="vendor-order-cod-explainer">
         <p className="text-text">{t("orders.guide.cod.body")}</p>
         <p className="text-text-2">{t("orders.guide.cod.settlement")}</p>
+        <p className="font-medium text-text" data-testid="vendor-order-cod-call-first">
+          {t("orders.guide.cod.callFirst")}
+        </p>
       </div>
     );
   }
