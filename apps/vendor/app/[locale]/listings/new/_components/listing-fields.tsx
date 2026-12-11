@@ -2,7 +2,7 @@
 
 import { isValidUnitDecimal, unitDecimalToMilli } from "../_lib/measure";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
-import { FULFILMENT_OPTIONS, USED_GRADES } from "../_lib/types";
+import { USED_GRADES } from "../_lib/types";
 import { Checkbox, FormField, Input, Select, Switch, Textarea } from "../_lib/ui";
 
 import type {
@@ -15,6 +15,12 @@ import type {
   UsedGrade,
 } from "../_lib/types";
 import type { ChangeEvent, ReactNode } from "react";
+
+/** Fulfilment choices offered on listing create/edit forms (no nationwide pickup). */
+export const LISTING_FORM_FULFILMENT_OPTIONS: readonly FulfilmentOption[] = [
+  "lusaka_delivery",
+  "pickup_shop",
+];
 
 export type ListingFieldValues = {
   priceZmw: string;
@@ -44,7 +50,7 @@ export const DEFAULT_LISTING_FIELDS: ListingFieldValues = {
   condition: "new",
   conditionDetail: "used_good",
   defectNotes: "",
-  fulfilmentOptions: ["lusaka_delivery", "pickup_shop"],
+  fulfilmentOptions: ["lusaka_delivery"],
   fulfilmentMode: "stocked",
   leadTimeDays: "",
   vendorCapacityPerWeek: "",
@@ -103,7 +109,6 @@ export type ListingFieldLabels = {
   fulfilmentOptionsInvalid: string;
   optionLusakaDelivery: string;
   optionPickupShop: string;
-  optionPickupNationwide: string;
   leadTimeLabel: string;
   leadTimeHelp: string;
   leadTimeInvalid: string;
@@ -635,15 +640,11 @@ export function ListingFields({
         errorMessage={errors.fulfilment_options}
       >
         <div className="flex flex-col">
-          {FULFILMENT_OPTIONS.map((option) => (
+          {LISTING_FORM_FULFILMENT_OPTIONS.map((option) => (
             <Checkbox
               key={option}
               label={
-                option === "lusaka_delivery"
-                  ? labels.optionLusakaDelivery
-                  : option === "pickup_shop"
-                    ? labels.optionPickupShop
-                    : labels.optionPickupNationwide
+                option === "lusaka_delivery" ? labels.optionLusakaDelivery : labels.optionPickupShop
               }
               checked={values.fulfilmentOptions.includes(option)}
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
@@ -651,7 +652,7 @@ export function ListingFields({
                   ? [...values.fulfilmentOptions, option]
                   : values.fulfilmentOptions.filter((current) => current !== option);
                 handleChange({
-                  fulfilmentOptions: FULFILMENT_OPTIONS.filter((candidate) =>
+                  fulfilmentOptions: LISTING_FORM_FULFILMENT_OPTIONS.filter((candidate) =>
                     next.includes(candidate),
                   ),
                 });

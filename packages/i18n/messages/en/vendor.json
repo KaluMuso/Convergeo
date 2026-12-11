@@ -779,7 +779,11 @@
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
-        "removed": "Listing removed."
+        "removed": "Listing removed.",
+        "confirmTitle": "Delete this listing?",
+        "confirmBody": "Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "Delete listing",
+        "confirmCancel": "Cancel"
       },
       "errors": {
         "loadFailed": "Could not load listings. Try again.",
