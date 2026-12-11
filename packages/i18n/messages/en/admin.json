@@ -1,4 +1,7 @@
 {
+  "app": {
+    "name": "Convergeo Admin"
+  },
   "title": "Admin console",
   "shell": {
     "eyebrow": "Convergeo operations",
