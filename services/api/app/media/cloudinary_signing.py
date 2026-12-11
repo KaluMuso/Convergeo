@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any
+from typing import Any, Final
 from urllib.parse import unquote
 
 CLOUDINARY_URL_PATTERN = re.compile(
@@ -149,6 +149,15 @@ CLIP_EAGER_TRANSFORMATIONS = (
     "so_0,w_480,c_limit,f_webp,q_auto"
 )
 
+#: M17 customer clips — 30 MB / 30 s, metadata stripped on stored + eager outputs.
+MAX_CUSTOMER_CLIP_BYTES: Final = 31_457_280
+MAX_CUSTOMER_CLIP_DURATION_S: Final = 30
+CUSTOMER_CLIP_FOLDER: Final = "customer-clips"
+CUSTOMER_CLIP_EAGER_TRANSFORMATIONS = (
+    "fl_strip_profile,c_limit,h_854,w_480,vc_h264,f_mp4/"
+    "so_0,w_480,c_limit,fl_strip_profile,f_webp,q_auto"
+)
+
 
 def build_signed_clip_params(
     *,
@@ -199,3 +208,38 @@ def build_signed_clip_params(
     signed["max_file_size"] = max_bytes
     signed["signature"] = signature
     return signed
+
+
+def build_signed_customer_clip_params(
+    *,
+    folder: str,
+    public_id: str | None,
+    timestamp: int,
+    api_secret: str,
+    notification_url: str | None = None,
+    eager: str = CUSTOMER_CLIP_EAGER_TRANSFORMATIONS,
+    allowed_formats: str = CLIP_ALLOWED_FORMATS,
+    max_bytes: int = MAX_CUSTOMER_CLIP_BYTES,
+    max_duration_s: int = MAX_CUSTOMER_CLIP_DURATION_S,
+    folder_prefix: str | None = None,
+) -> dict[str, str | int]:
+    """Signed direct upload params for shopper clips (non-shoppable surface)."""
+    return build_signed_clip_params(
+        folder=folder,
+        public_id=public_id,
+        timestamp=timestamp,
+        api_secret=api_secret,
+        notification_url=notification_url,
+        eager=eager,
+        allowed_formats=allowed_formats,
+        max_bytes=max_bytes,
+        max_duration_s=max_duration_s,
+        folder_prefix=folder_prefix,
+    )
+
+
+def is_customer_clip_public_id(public_id: str, *, folder_prefix: str | None = None) -> bool:
+    """True when Cloudinary ``public_id`` lives under the customer-clips folder."""
+    folder = prefixed_folder(CUSTOMER_CLIP_FOLDER, folder_prefix)
+    normalized = public_id.strip().lstrip("/")
+    return normalized == folder or normalized.startswith(f"{folder}/")

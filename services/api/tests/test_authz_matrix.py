@@ -155,6 +155,8 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/clips/{clip_id}"),
         ("GET", "/clips/{clip_id}/comments"),
         ("GET", "/clips/{clip_id}/ranking"),
+        # M17 customer clips public feed (published-only; flag checked in-handler).
+        ("GET", "/customer-clips"),
         ("GET", "/directory"),
         ("GET", "/directory/{slug}"),
         # "From other shops" rail under product/service/event pages: public

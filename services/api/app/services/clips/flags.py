@@ -31,6 +31,10 @@ CLIPS_FLAG: Final = "clips"
 #: week 1 per the spec's own recommendation.
 CLIPS_COMMENTS_FLAG: Final = "clips_comments"
 
+#: M17 shopper clips (F-customer). OFF until King flips after pilot; requires
+#: the master ``clips`` gate as well — customer uploads never run in a clips kill.
+CLIPS_CUSTOMER_FLAG: Final = "clips_customer"
+
 
 class ServiceRoleClient(Protocol):
     @property
@@ -76,6 +80,25 @@ def require_clips_enabled(service_client: ServiceRoleClient) -> None:
     404 (not 403) so a disabled feature does not confirm its existence to probes.
     """
     if not clips_enabled(service_client):
+        raise AppError(
+            code="not_found",
+            message="Not found",
+            http_status=404,
+        )
+
+
+def clips_customer_flag_enabled(service_client: ServiceRoleClient) -> bool:
+    return _flag_enabled(service_client, CLIPS_CUSTOMER_FLAG)
+
+
+def customer_clips_enabled(service_client: ServiceRoleClient) -> bool:
+    """Whether shopper clips are live (both master clips and clips_customer)."""
+    return clips_enabled(service_client) and clips_customer_flag_enabled(service_client)
+
+
+def require_customer_clips_enabled(service_client: ServiceRoleClient) -> None:
+    """Fail closed when customer clips are off. 404 keeps the surface invisible."""
+    if not customer_clips_enabled(service_client):
         raise AppError(
             code="not_found",
             message="Not found",

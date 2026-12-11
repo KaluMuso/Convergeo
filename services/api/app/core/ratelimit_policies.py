@@ -544,6 +544,16 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # M17-P02 clip upload. SENSITIVE: each call mints a signed slot for an 80 MB
     # direct upload, so the cost of farming it is Cloudinary credits, not CPU.
     "POST /clips": SENSITIVE_WRITE,
+    # M17 customer clips (shopper upload surface).
+    "POST /customer-clips": SENSITIVE_WRITE,
+    "POST /customer-clips/consent": SENSITIVE_WRITE,
+    "DELETE /customer-clips/{clip_id}": STANDARD_WRITE,
+    "POST /customer-clips/{clip_id}/report": SENSITIVE_WRITE,
+    "POST /customer-clips/{clip_id}/approve": ADMIN_WRITE,
+    "POST /customer-clips/{clip_id}/reject": ADMIN_WRITE,
+    "POST /customer-clips/{clip_id}/takedown": ADMIN_WRITE,
+    "POST /customer-clips/reports/{report_id}/dismiss": ADMIN_WRITE,
+    "POST /customer-clips/reports/{report_id}/uphold": ADMIN_WRITE,
     # M17-P03 engagement. Likes/views/reports are idempotent by unique key, so a
     # flood costs one row at most — these ceilings bound request volume, not
     # correctness. Comments are the exception: free text is the only thing here a

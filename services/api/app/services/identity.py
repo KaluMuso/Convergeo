@@ -13,6 +13,7 @@ notification channel.
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
@@ -85,6 +86,28 @@ def lookup_confirmed_phone_strict(service_client: ServiceRoleClient, *, user_id:
     phone = getattr(user, "phone", None)
     if isinstance(phone, str) and phone.strip():
         return phone.strip()
+    return None
+
+
+def lookup_user_created_at(service_client: ServiceRoleClient, *, user_id: str) -> datetime | None:
+    """Return ``auth.users.created_at`` when available."""
+    if not user_id:
+        return None
+    try:
+        response = service_client.client.auth.admin.get_user_by_id(user_id)
+    except Exception:
+        logger.exception("auth.users created_at lookup failed for user %s", user_id)
+        return None
+    user = getattr(response, "user", None)
+    created = getattr(user, "created_at", None)
+    if isinstance(created, datetime):
+        return created if created.tzinfo else created.replace(tzinfo=UTC)
+    if isinstance(created, str):
+        try:
+            parsed = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
     return None
 
 
