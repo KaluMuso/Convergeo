@@ -372,6 +372,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): service mutations have no rbac permission.
         "PATCH /admin/catalog/services/{entity_id}",
+        # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
+        "PUT /admin/vendors/businesses/{business_id}/tpin",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",

@@ -151,7 +151,12 @@ def render_invoice_pdf(
     canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Convergeo shop")[:48])
     y -= 16
     canvas.setFont("Helvetica", 9)
-    canvas.drawString(_MARGIN, y, _safe(f"Seller TPIN: {seller.get('tpin') or _TPIN_MISSING}"))
+    seller_tpin_line = (
+        f"Seller TPIN (as provided by seller): {seller['tpin']}"
+        if seller.get("tpin")
+        else f"Seller TPIN: {_TPIN_MISSING}"
+    )
+    canvas.drawString(_MARGIN, y, _safe(seller_tpin_line))
     if seller.get("smart_invoice_no"):
         y -= 13
         canvas.drawString(

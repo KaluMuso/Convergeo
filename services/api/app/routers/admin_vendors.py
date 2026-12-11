@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_moderator
+from app.core.auth import CurrentUser, require_moderator, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -20,6 +20,12 @@ from app.routers.admin_kyc import (
     compute_sla_badge,
     sign_kyc_documents,
 )
+from app.routers.vendor_tax_ids import (
+    find_tpin_holder,
+    is_unique_violation,
+    normalize_tpin,
+    tpin_taken_error,
+)
 from app.services.kyc.document_evidence import (
     validate_kyc_document_evidence,
     validate_kyc_document_paths,
@@ -32,7 +38,7 @@ from app.services.kyc.state_machine import (
 from app.services.webhooks.n8n_dispatch import schedule_n8n_webhook
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 REVIEW_QUEUE_STATUSES = ("submitted", "under_review", "pending")
 VENDOR_PENDING_STATUSES = frozenset({"pending_kyc", "pending"})
@@ -358,6 +364,68 @@ def patch_vendor_kyc_status(
     )
 
     return response
+
+
+class BusinessTpinAdminUpdate(BaseModel):
+    #: 10 digits; ``null`` or ``""`` clears it.
+    tpin: str | None = None
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("tpin")
+    @classmethod
+    def clean_tpin(cls, value: str | None) -> str | None:
+        return normalize_tpin(value)
+
+
+@vendors_router.put("/businesses/{business_id}/tpin")
+def admin_set_business_tpin(
+    business_id: UUID,
+    body: BusinessTpinAdminUpdate,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> dict[str, Any]:
+    """Clear or reassign a business TPIN (one TPIN per business).
+
+    Setting a TPIN another business holds is refused with that business id so the admin
+    can clear it there first. Every change is audit-logged with the operator's reason.
+    """
+    _ = current_user
+    client: Any = service_client.client
+    bid = str(business_id)
+    response = client.table("vendor_businesses").select("id, tpin").eq("id", bid).limit(1).execute()
+    rows = getattr(response, "data", None)
+    row = rows[0] if isinstance(rows, list) and rows else None
+    if not isinstance(row, dict):
+        raise AppError(code="not_found", message="Business not found", http_status=404)
+    before = {"tpin": row.get("tpin")}
+    if body.tpin is not None:
+        holder = find_tpin_holder(client, body.tpin, exclude_business_id=bid)
+        if holder:
+            raise AppError(
+                code="conflict",
+                message="This TPIN is held by another business; clear it there first",
+                http_status=409,
+                details={"holder_business_id": holder},
+            )
+    try:
+        client.table("vendor_businesses").update({"tpin": body.tpin, "tpin_verified_at": None}).eq(
+            "id", bid
+        ).execute()
+    except Exception as exc:
+        if is_unique_violation(exc):
+            raise tpin_taken_error() from exc
+        raise
+    after = {"tpin": body.tpin}
+    recorder.record(
+        action="admin.vendor_business.set_tpin",
+        entity_type="vendor_business",
+        entity_id=bid,
+        before=before,
+        after=after,
+        reason=body.reason,
+    )
+    return {"business_id": bid, **after}
 
 
 admin_router.include_router(vendors_router)

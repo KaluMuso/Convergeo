@@ -585,6 +585,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /vendor/services/{service_id}/packages/reorder": STANDARD_WRITE,
     "POST /vendor/services/{service_id}/packages/{package_id}/archive": STANDARD_WRITE,
     "PATCH /vendors/{vendor_id}/status": ADMIN_WRITE,
+    "PUT /vendors/businesses/{business_id}/tpin": ADMIN_WRITE,
     "POST /vendor/listings/{listing_id}/images": STANDARD_WRITE,
     "POST /vendor/listings/{listing_id}/pause": STANDARD_WRITE,
     "POST /vendor/listings/{listing_id}/unpause": STANDARD_WRITE,

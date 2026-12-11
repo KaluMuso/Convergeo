@@ -213,6 +213,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261211150000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261212000000",
+    # One TPIN per vendor business (partial unique index; additive, documented down).
+    "20261212010000",
 }
 
 
