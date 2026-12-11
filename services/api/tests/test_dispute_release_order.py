@@ -6,6 +6,7 @@ Postgres-free: the escrow engine and the dispute store are patched.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -20,7 +21,7 @@ DISPUTE_ID = "11111111-1111-1111-1111-111111111111"
 ORDER_ID = "22222222-2222-2222-2222-222222222222"
 
 
-def _run(release_result: ReleaseResult, decision: str = "resolved_release"):
+def _run(release_result: ReleaseResult, decision: str = "resolved_release") -> Any:
     snapshot = SimpleNamespace(status=DisputeStatus.UNDER_REVIEW, order_id=ORDER_ID)
     release = MagicMock(return_value=release_result)
     transition = MagicMock()

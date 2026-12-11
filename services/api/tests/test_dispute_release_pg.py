@@ -119,7 +119,7 @@ def test_refund_refused_once_release_posted_but_allowed_before(db: PgConn) -> No
     order_id = _delivered_order(db)
     resolving = _insert_dispute(db, order_id=order_id, status="under_review")
     for decision in ("resolved_refund", "resolved_partial"):
-        _refuse_refund_after_release(_SERVICE, order_id=order_id, decision=decision)  # type: ignore[arg-type]
+        _refuse_refund_after_release(_SERVICE, order_id=order_id, decision=decision)
 
     evaluate_and_release(_SERVICE, order_id, now=NOW, resolving_dispute_id=resolving)
 
