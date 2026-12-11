@@ -455,7 +455,7 @@ describe("QuickList draft request contract", () => {
         condition: productClass === "D" ? "used" : "new",
         defect_notes: productClass === "D" ? "Synthetic wear marks" : null,
         condition_detail: productClass === "D" ? "used_good" : null,
-        fulfilment_options: ["lusaka_delivery", "pickup_shop"],
+        fulfilment_options: ["lusaka_delivery"],
         fulfilment_mode: productClass === "E" ? "made_to_order" : "stocked",
         lead_time_days: productClass === "E" ? 7 : null,
         vendor_capacity_per_week: productClass === "E" ? 10 : null,
