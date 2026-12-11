@@ -9605,8 +9605,8 @@ export type Database = {
       }
       vendor_commission_overrides: {
         Row: {
-          created_at: string
           anchor: string
+          created_at: string
           created_by: string
           duration_days: number | null
           ends_at: string | null
@@ -9619,8 +9619,8 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
-          created_at?: string
           anchor?: string
+          created_at?: string
           created_by: string
           duration_days?: number | null
           ends_at?: string | null
@@ -9633,8 +9633,8 @@ export type Database = {
           vendor_id: string
         }
         Update: {
-          created_at?: string
           anchor?: string
+          created_at?: string
           created_by?: string
           duration_days?: number | null
           ends_at?: string | null
@@ -9647,6 +9647,13 @@ export type Database = {
           vendor_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
           {
             foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
             columns: ["vendor_id"]
