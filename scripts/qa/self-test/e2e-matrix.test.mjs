@@ -77,6 +77,7 @@ const LOGICAL_TEST_COUNTS = {
   "staging-access-smoke.spec.ts": 1,
   "ux-surfaces.spec.ts": 8,
   "vendor-sell.spec.ts": 1,
+  "vendor-login-email-toggle.spec.ts": 1,
   "locale-smoke.spec.ts": 10,
   "pilot-cod-checkout.spec.ts": 4,
   "pilot-cod-journey.spec.ts": 1,
@@ -85,11 +86,11 @@ const LOGICAL_TEST_COUNTS = {
 };
 
 describe("spec-classification — every spec is covered exactly once per intended project", () => {
-  it("SPEC_CLASSIFICATION and LOGICAL_TEST_COUNTS cover the same 22 files", () => {
+  it("SPEC_CLASSIFICATION and LOGICAL_TEST_COUNTS cover the same 23 files", () => {
     const classified = SPEC_CLASSIFICATION.map((e) => e.file).sort();
     const counted = Object.keys(LOGICAL_TEST_COUNTS).sort();
     assert.deepEqual(classified, counted);
-    assert.equal(classified.length, 22);
+    assert.equal(classified.length, 23);
   });
 
   it("no spec is assigned to zero projects", () => {
@@ -183,7 +184,7 @@ describe("Fast-3G coverage", () => {
 });
 
 describe("expected project-test count is deterministic", () => {
-  it("computes to exactly 93 total project-test instances (down from OLD_PROJECT_TESTS=325)", () => {
+  it("computes to exactly 94 total project-test instances (down from OLD_PROJECT_TESTS=325)", () => {
     let total = 0;
     const perProject = {};
     for (const project of allProjectNames()) {
@@ -196,18 +197,18 @@ describe("expected project-test count is deterministic", () => {
     }
     assert.deepEqual(perProject, {
       "mobile-360": 4,
-      "mobile-390": 70,
+      "mobile-390": 71,
       "mobile-430": 4,
       "tablet-768": 4,
       "desktop-1440": 4,
       "fast-3g": 7,
     });
-    assert.equal(total, 93);
+    assert.equal(total, 94);
   });
 
-  it("computes to exactly 77 distinct logical tests (source-level identities)", () => {
+  it("computes to exactly 78 distinct logical tests (source-level identities)", () => {
     const total = Object.values(LOGICAL_TEST_COUNTS).reduce((a, b) => a + b, 0);
-    assert.equal(total, 77);
+    assert.equal(total, 78);
   });
 });
 

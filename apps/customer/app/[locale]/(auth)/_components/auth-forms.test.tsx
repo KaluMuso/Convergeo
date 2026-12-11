@@ -133,9 +133,11 @@ describe("PhoneForm", () => {
     );
 
     const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
-    await user.click(
-      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
-    );
+    const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
+    // class guard only
+    expect(toggle).toHaveClass("min-h-11");
+
+    await user.click(toggle);
 
     expect(onEmailFallback).toHaveBeenCalledTimes(1);
   });

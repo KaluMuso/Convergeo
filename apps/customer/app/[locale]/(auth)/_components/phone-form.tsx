@@ -152,7 +152,7 @@ export function PhoneForm({
               {labels.phoneHelp}{" "}
               <button
                 type="button"
-                className="font-medium text-primary underline-offset-2 hover:underline"
+                className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
                 onClick={onEmailFallback}
               >
                 {emailFallbackLabel}
