@@ -53,6 +53,11 @@
     "body": "Ajoutez Convergeo à votre écran d'accueil pour un accès plus rapide et une application en plein écran.",
     "action": "Installer l'application",
     "dismiss": "Plus tard",
+    "iosTitle": "Ajouter Convergeo à l'écran d'accueil",
+    "iosLead": "Dans Safari :",
+    "iosStepShare": "Touchez Partager en bas de l'écran",
+    "iosStepAdd": "Choisissez Sur l'écran d'accueil, puis Ajouter",
+    "iosGotIt": "Compris",
     "updateBody": "Une nouvelle version de Convergeo est prête.",
     "updateAction": "Recharger pour mettre à jour"
   },

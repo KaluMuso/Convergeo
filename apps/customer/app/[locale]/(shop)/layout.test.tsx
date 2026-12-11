@@ -35,8 +35,14 @@ vi.mock("./_components/bottom-nav-client", () => ({
   BottomNavClient: () => <div data-testid="bottom-nav" />,
 }));
 
+vi.mock("../../../lib/pwa/flag-server", () => ({
+  pwaInstallPromptEnabled: vi.fn().mockResolvedValue(false),
+}));
+
 vi.mock("./_components/lazy-install-prompt", () => ({
-  LazyInstallPrompt: () => <div data-testid="pwa-update-prompt" />,
+  LazyInstallPrompt: ({ installEnabled }: { installEnabled: boolean }) => (
+    <div data-testid="pwa-update-prompt" data-install-enabled={String(installEnabled)} />
+  ),
 }));
 
 vi.mock("./_components/mobile-header-search", () => ({
