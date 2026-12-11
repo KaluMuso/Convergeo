@@ -474,6 +474,7 @@ jobs:
         run: |
           node --test infra/n8n/waha-otp-handoff.test.mjs
           node --test infra/n8n/ops-alert-router.test.mjs
+          node --test infra/n8n/ops-alerts.test.mjs
           node --experimental-strip-types --test supabase/functions/send-sms-otp/waha_transport.test.mjs
 
       - name: Email deployment provenance and passwordless replay bootstrap unit tests
