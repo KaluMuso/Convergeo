@@ -33,6 +33,11 @@ from tests.test_ticket_purchase import (  # noqa: F401
     db,
 )
 
+# Lane C-T6 (O6): double-book gap tests B1–B10 (B2-test-gaps.md).
+VENDOR_A_OWNER = "33333333-3333-3333-3333-333333333333"
+CUSTOMER_C = "55555555-5555-5555-5555-555555555555"
+CUSTOMER_D = "77777777-7777-7777-7777-777777777777"
+
 TZ = ZoneInfo("Africa/Lusaka")
 HOURS = [DayHours(day=0, open="09:00", close="17:00")]
 BASE_CFG = SlotBookingConfig(
@@ -158,6 +163,25 @@ def test_overlapping_windows_reduce_capacity() -> None:
     assert not any(s.hour == 10 and s.minute == 30 for s, _ in slots)
 
 
+def test_o6_b1_duration_longer_than_open_window() -> None:
+    """O6-B1: service duration longer than the open window yields no slots."""
+    day = _next_monday()
+    now = _freeze(day, 8)
+    short_hours = [DayHours(day=0, open="09:00", close="09:45")]
+    slots = available_slots(
+        now=now,
+        tz=TZ,
+        hours=short_hours,
+        closed_dates=set(),
+        duration_min=60,
+        config=BASE_CFG,
+        occupancies=[],
+        range_start=day,
+        range_end=day,
+    )
+    assert slots == []
+
+
 def test_expired_unswept_request_does_not_block_slots() -> None:
     day = _next_monday()
     now = _freeze(day, 8)
@@ -218,6 +242,21 @@ def test_booking_slots_live_flag_fails_closed() -> None:
 
 def _vendor_owner(db: PgConn) -> str:
     return db.run(f"SELECT owner_user_id FROM public.vendors WHERE id = '{SHOP_B}'").rows[0]
+
+
+def _ensure_extra_customers(db: PgConn) -> None:
+    for cid, phone, name in (
+        (CUSTOMER_C, "+260971000099", "Customer C"),
+        (CUSTOMER_D, "+260971000088", "Customer D"),
+    ):
+        db.run(
+            "INSERT INTO public.profiles (id, phone, display_name) "
+            f"VALUES ('{cid}', '{phone}', '{name}') ON CONFLICT (id) DO NOTHING"
+        )
+        db.run(
+            "INSERT INTO public.user_roles (user_id, role) "
+            f"VALUES ('{cid}', 'customer') ON CONFLICT (user_id, role) DO NOTHING"
+        )
 
 
 def _slot_service(
@@ -460,6 +499,192 @@ def test_concurrent_confirm_only_one_succeeds(db: PgConn) -> None:
     errors = [o for o in outcomes if isinstance(o, AppError)]
     successes = [o for o in outcomes if not isinstance(o, AppError)]
     assert len(successes) == 1 and len(errors) == 1
+
+
+def test_o6_b2_two_customers_can_request_same_slot_before_confirm(db: PgConn) -> None:
+    """O6-B2: same-slot concurrent booking requests (requested) are allowed until confirm."""
+    sid, day = _slot_service(db, capacity=1)
+    start, end = _slot_window(sid, day)
+    a = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    b = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_B,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    assert a.status == b.status == "requested"
+
+
+def test_o6_b3_capacity_three_allows_three_confirms(db: PgConn) -> None:
+    """O6-B3: capacity 3 permits three confirmed bookings on the same window."""
+    sid, day = _slot_service(db, capacity=3)
+    start, end = _slot_window(sid, day)
+    owner = _vendor_owner(db)
+    for cust in (CUSTOMER_A, CUSTOMER_B, CUSTOMER_A):
+        req = create_booking_request(
+            service_id=sid,
+            customer_id=cust,
+            idempotency_key=uuid.uuid4().hex,
+            slot_start=start,
+            slot_end=end,
+            now=_freeze(day, 8),
+        )
+        transition_booking_request(booking_id=req.id, to="confirmed", actor_id=owner)
+
+
+def test_o6_b4_capacity_three_fourth_confirm_rejected(db: PgConn) -> None:
+    """O6-B4: fourth confirm on a capacity-3 slot is rejected."""
+    _ensure_extra_customers(db)
+    sid, day = _slot_service(db, capacity=3)
+    start, end = _slot_window(sid, day)
+    owner = _vendor_owner(db)
+    pending: list[str] = []
+    for cust in (CUSTOMER_A, CUSTOMER_B, CUSTOMER_C, CUSTOMER_D):
+        req = create_booking_request(
+            service_id=sid,
+            customer_id=cust,
+            idempotency_key=uuid.uuid4().hex,
+            slot_start=start,
+            slot_end=end,
+            now=_freeze(day, 8),
+        )
+        pending.append(req.id)
+    for bid in pending[:3]:
+        transition_booking_request(booking_id=bid, to="confirmed", actor_id=owner)
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(booking_id=pending[3], to="confirmed", actor_id=owner)
+    assert exc.value.details.get("message_key") == "services.slotBooking.errors.capacityExceeded"
+
+
+def test_o6_b5_declined_slot_becomes_available_again(db: PgConn) -> None:
+    """O6-B5: declining a request returns the slot to the available list."""
+    sid, day = _slot_service(db, capacity=1)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    transition_booking_request(
+        booking_id=req.id, to="declined", actor_id=_vendor_owner(db)
+    )
+    slots = list_available_slots(
+        service_id=sid,
+        package_id=None,
+        from_date=day,
+        to_date=day,
+        now=_freeze(day, 8),
+    )
+    assert any(s == start and e == end for s, e in slots)
+
+
+def test_o6_b6_confirm_rejected_when_request_expired(db: PgConn) -> None:
+    """O6-B6: vendor cannot confirm after the request expiry (incl. capped at slot start)."""
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    db.run(
+        f"UPDATE public.service_booking_requests SET expires_at = timezone('utc', now()) - interval '1 minute' "
+        f"WHERE id = '{req.id}'"
+    )
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(
+            booking_id=req.id, to="confirmed", actor_id=_vendor_owner(db)
+        )
+    assert exc.value.details.get("message_key") == "services.slotBooking.errors.invalidTransition"
+
+
+def test_o6_b7_other_vendor_cannot_confirm(db: PgConn) -> None:
+    """O6-B7: vendor who does not own the service cannot confirm."""
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(
+            booking_id=req.id, to="confirmed", actor_id=VENDOR_A_OWNER
+        )
+    assert exc.value.http_status == 403
+
+
+def test_o6_b8_other_customer_cannot_cancel(db: PgConn) -> None:
+    """O6-B8: only the booking customer may cancel."""
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(
+            booking_id=req.id, to="cancelled", actor_id=CUSTOMER_B
+        )
+    assert exc.value.http_status == 403
+
+
+def test_o6_b9_customer_cannot_decline(db: PgConn) -> None:
+    """O6-B9: customers cannot decline (vendor-only)."""
+    sid, day = _slot_service(db)
+    start, end = _slot_window(sid, day)
+    req = create_booking_request(
+        service_id=sid,
+        customer_id=CUSTOMER_A,
+        idempotency_key=uuid.uuid4().hex,
+        slot_start=start,
+        slot_end=end,
+        now=_freeze(day, 8),
+    )
+    with pytest.raises(AppError) as exc:
+        transition_booking_request(
+            booking_id=req.id, to="declined", actor_id=CUSTOMER_A
+        )
+    assert exc.value.http_status == 403
+
+
+def test_o6_b10_closed_date_excluded_at_db_layer(db: PgConn) -> None:
+    """O6-B10: closed dates suppress slots via the store layer (not only pure math)."""
+    sid, day = _slot_service(db)
+    db.run(
+        f"INSERT INTO public.service_booking_closed_dates (service_id, closed_date) "
+        f"VALUES ('{sid}', '{day.isoformat()}'::date) ON CONFLICT DO NOTHING"
+    )
+    slots = list_available_slots(
+        service_id=sid,
+        package_id=None,
+        from_date=day,
+        to_date=day,
+        now=_freeze(day, 8),
+    )
+    assert slots == []
 
 
 def test_expire_stale_sweep_continues_on_row_failure(monkeypatch: pytest.MonkeyPatch) -> None:
