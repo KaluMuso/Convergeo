@@ -25,6 +25,7 @@ import { CoverUpload } from "./cover-upload";
 import { HoursEditor } from "./hours-editor";
 import { LogoUpload } from "./logo-upload";
 import { SlugField } from "./slug-field";
+import { TpinFieldCard } from "./tpin-field-card";
 
 import type { ProfilePatchPayload, VendorProfile } from "../_lib/profile-client";
 import type { BrandTheme } from "@vergeo/ui/src/brand-theme";
@@ -325,6 +326,8 @@ export function ProfileEditor() {
               </FormField>
               <p className="text-xs text-text-3">{t("profile.fields.descriptionHelp")}</p>
             </section>
+
+            <TpinFieldCard />
 
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.contact")}</h2>
