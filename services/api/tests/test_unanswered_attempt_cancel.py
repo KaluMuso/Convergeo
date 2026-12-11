@@ -245,3 +245,48 @@ async def test_already_cancelled_attempt_is_not_applicable_and_order_untouched(
     outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
     assert outcome == UnansweredOutcome.NOT_APPLICABLE
     assert calls == {"payments": [], "orders": []}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        (_lenco(ProviderOutcome.SUCCESSFUL), UnansweredOutcome.COLLECTED),
+        (_lenco(None), UnansweredOutcome.UNVERIFIED),
+        (_lenco(None, boom=True), UnansweredOutcome.UNVERIFIED),
+        (_lenco(ProviderOutcome.NOT_FOUND, reference="ord-other"), UnansweredOutcome.UNVERIFIED),
+    ],
+    ids=["successful", "unknown", "provider-error", "wrong-reference"],
+)
+@pytest.mark.parametrize("age", [JOB_MIN_AGE_SECONDS, JOB_MIN_AGE_SECONDS * 4])
+async def test_job_never_cancels_unless_lenco_shows_nothing_collected(
+    calls: dict[str, list[Any]], query: Any, expected: UnansweredOutcome, age: int
+) -> None:
+    """Expiry job (system actor, 30 min rule): no payment or order write without a clear verdict."""
+    service = _Service([_payment(age)], [_order()])
+    outcome = await _run(service, query, min_age=JOB_MIN_AGE_SECONDS, role=ActorRole.SYSTEM)
+    assert outcome == expected
+    assert calls == {"payments": [], "orders": []}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "second", [ProviderOutcome.SUCCESSFUL, None], ids=["successful", "unknown"]
+)
+async def test_one_collected_or_unknown_attempt_blocks_cancelling_the_whole_group(
+    calls: dict[str, list[Any]], second: ProviderOutcome | None
+) -> None:
+    """Two waiting attempts: a pending first one stays if the second is not clear."""
+    first = _payment(JOB_MIN_AGE_SECONDS + 60)
+    other = {**first, "id": "9d6f3a0c-1a5e-4a43-9d8e-55c0d1a7e0aa", "lenco_reference": "ord-ref-2"}
+    answers = {"ord-ref": ProviderOutcome.PENDING, "ord-ref-2": second}
+
+    async def query(request: QueryStatusRequest) -> Any:
+        return SimpleNamespace(
+            outcome=answers[request.reference], requested_reference=request.reference
+        )
+
+    service = _Service([first, other], [_order()])
+    outcome = await _run(service, query, min_age=JOB_MIN_AGE_SECONDS, role=ActorRole.SYSTEM)
+    assert outcome in (UnansweredOutcome.COLLECTED, UnansweredOutcome.UNVERIFIED)
+    assert calls == {"payments": [], "orders": []}
