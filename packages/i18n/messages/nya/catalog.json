@@ -18,12 +18,12 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay cash when your order arrives. Online payment is coming soon.",
+      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "Fananizani ogulitsa, konzeni delivery ya Lusaka kapena pickup nationwide, ndi pezani zomwe zili pafupi.",
+      "fallbackSubtitle": "⚠ Find sellers near you. Lusaka delivery or collect from the shop.",
       "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
@@ -57,12 +57,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money and card escrow, Lusaka delivery or collect from the shop.",
       "title": "Pezani Zambia"
     },
     "serviceBar": {
-      "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "Cash on delivery · Delivery ku Lusaka · Pickup nationwide"
+      "ariaLabel": "⚠ Delivery and collection information",
+      "message": "⚠ Mobile Money & card escrow · Lusaka delivery or collect from the shop"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -98,7 +98,7 @@
     "trust": {
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "Delivery ya Lusaka kapena pickup nationwide pamene listing imalola",
+      "fulfillment": "⚠ Lusaka delivery or collect from the shop.",
       "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
     },
@@ -117,13 +117,11 @@
       "sections": {
         "forYou": "For you",
         "servicesNearYou": "Services near you",
-        "bestElectronics": "Best in electronics",
         "bestFashion": "Best in fashion",
         "mens": "Men's",
         "womens": "Women's",
         "kids": "Kids",
         "underK100": "Cheap finds under K100",
-        "techGadgets": "Tech gadgets",
         "seasonalSummer": "Summer picks",
         "eventsThisWeek": "Events this week",
         "newArrivals": "New arrivals",
@@ -141,10 +139,10 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
       "verified": "⚠ Verified sellers",
-      "lusaka": "⚠ Lusaka delivery",
-      "returns": "⚠ Easy returns"
+      "lusaka": "⚠ Lusaka delivery or collect from the shop",
+      "returns": "⚠ Easy returns",
+      "escrow": "⚠ Mobile Money & card escrow"
     },
     "dealsRail": {
       "title": "⚠ Today's deals"

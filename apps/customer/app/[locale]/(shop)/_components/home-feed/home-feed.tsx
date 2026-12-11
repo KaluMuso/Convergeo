@@ -4,6 +4,7 @@ import { fetchJson } from "../../../../../lib/fetch-json";
 import { FeedSectionView } from "./feed-section";
 import {
   HOME_FEED_PAGE_SIZE,
+  isPilotVisibleFeedSection,
   isRenderableSection,
   type FeedLabels,
   type HomeFeedPage,
@@ -21,9 +22,7 @@ const EMPTY_PAGE: HomeFeedPage = {
  * First feed page, server-rendered (anonymous + ISR-cacheable) for fast LCP.
  * Any failure yields an empty page so the home falls back to its default rails.
  */
-export async function loadHomeFeedFirstPage(
-  locale: string,
-): Promise<HomeFeedPage> {
+export async function loadHomeFeedFirstPage(locale: string): Promise<HomeFeedPage> {
   const url = absoluteApiUrl(
     `/home/feed?page_size=${HOME_FEED_PAGE_SIZE}&locale=${encodeURIComponent(locale)}`,
   );
@@ -35,8 +34,7 @@ export async function loadHomeFeedFirstPage(
     return {
       sections: Array.isArray(page.sections) ? page.sections : [],
       carousel: Array.isArray(page.carousel) ? page.carousel : [],
-      next_cursor:
-        typeof page.next_cursor === "string" ? page.next_cursor : null,
+      next_cursor: typeof page.next_cursor === "string" ? page.next_cursor : null,
     };
   } catch {
     return EMPTY_PAGE;
@@ -49,17 +47,12 @@ type RawTranslator = {
 };
 
 /** Build the serializable label bag (raw templates for `{…}` placeholders). */
-export function buildFeedLabels(
-  t: RawTranslator,
-  card: FeedLabels["card"],
-): FeedLabels {
+export function buildFeedLabels(t: RawTranslator, card: FeedLabels["card"]): FeedLabels {
   const raw = (key: string) => String(t.raw(key));
   const titlesRaw = t.raw("home.feed.sections");
   const sectionTitles: Record<string, string> = {};
   if (titlesRaw && typeof titlesRaw === "object") {
-    for (const [key, value] of Object.entries(
-      titlesRaw as Record<string, unknown>,
-    )) {
+    for (const [key, value] of Object.entries(titlesRaw as Record<string, unknown>)) {
       if (typeof value === "string") sectionTitles[key] = value;
     }
   }
@@ -102,13 +95,12 @@ export function HomeFeed({
   /** A "Popular now" stream renders after this feed and owns the end message. */
   streamFollows?: boolean;
 }) {
-  const sections = page.sections.filter(isRenderableSection);
+  const sections = page.sections.filter(isRenderableSection).filter(isPilotVisibleFeedSection);
   let listingSectionsSeen = 0;
   return (
     <div className="flex flex-col gap-6 lg:gap-10" data-testid="home-feed">
       {sections.map((section) => {
-        const priorityCount =
-          section.listings.length > 0 && listingSectionsSeen++ === 0 ? 2 : 0;
+        const priorityCount = section.listings.length > 0 && listingSectionsSeen++ === 0 ? 2 : 0;
         const view = (
           <FeedSectionView
             key={section.id}

@@ -25,7 +25,7 @@ function labelsFrom(messages: typeof catalogMessages) {
   });
   return {
     ariaLabel: t("home.trustStrip.ariaLabel"),
-    cod: t("home.trustStrip.cod"),
+    escrow: t("home.trustStrip.escrow"),
     verified: t("home.trustStrip.verified"),
     lusaka: t("home.trustStrip.lusaka"),
     returns: t("home.trustStrip.returns"),
@@ -42,10 +42,10 @@ describe("HomeTrustStrip", () => {
     expect(strip).toHaveAttribute("aria-label", "Why shop on Convergeo");
     const items = within(strip).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      catalogMessages.home.trustStrip.cod,
-      "Verified sellers",
-      "Lusaka delivery",
-      "Easy returns",
+      catalogMessages.home.trustStrip.escrow,
+      catalogMessages.home.trustStrip.verified,
+      catalogMessages.home.trustStrip.lusaka,
+      catalogMessages.home.trustStrip.returns,
     ]);
   });
 
@@ -61,12 +61,12 @@ describe("HomeTrustStrip", () => {
       const strip = messages.home.trustStrip;
       expect(Object.values(strip).every((value) => value.length > 0)).toBe(true);
       expect(Object.values(strip).join(" ")).not.toMatch(BANNED_SHORTHAND);
-      expect(strip.cod).not.toMatch(/^⚠/);
+      expect(strip.escrow).not.toMatch(/^⚠/);
     }
-    expect(frCatalog.home.trustStrip.cod).not.toBe(catalogMessages.home.trustStrip.cod);
-    expect(zhCatalog.home.trustStrip.cod).not.toBe(catalogMessages.home.trustStrip.cod);
+    expect(frCatalog.home.trustStrip.escrow).not.toBe(catalogMessages.home.trustStrip.escrow);
+    expect(zhCatalog.home.trustStrip.escrow).not.toBe(catalogMessages.home.trustStrip.escrow);
     for (const messages of [bemCatalog, nyaCatalog]) {
-      expect(messages.home.trustStrip.cod).toBe(`⚠ ${catalogMessages.home.trustStrip.cod}`);
+      expect(messages.home.trustStrip.escrow).toBe(`⚠ ${catalogMessages.home.trustStrip.escrow}`);
     }
   });
 
