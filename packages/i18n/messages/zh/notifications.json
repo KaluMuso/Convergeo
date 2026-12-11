@@ -279,7 +279,11 @@
       "review_removed": "您店铺的一条评价已被移除。",
       "rfq_reply": "客户回复了一个请求。",
       "vendor_suspended": "您的店铺已被暂停。",
-      "vendor_warned": "您的店铺收到一条警告。"
+      "vendor_warned": "您的店铺收到一条警告。",
+      "stale_listing_alert": "您有 {count} 个商品已很久未更新库存或价格。请检查。",
+      "vendor_nudge_add_photos": "您有 {count} 个商品没有照片。请添加照片，让买家看到商品。",
+      "vendor_nudge_no_stock": "您有 {count} 个商品没有库存。请更新库存或暂停该商品。",
+      "vendor_nudge_finish_id": "完成身份证件验证，即可在 Convergeo 上开始销售。"
     },
     "admin": {
       "ask_answer_flagged": "Ask Vergeo 给出了可疑的回答，请打开查看。",

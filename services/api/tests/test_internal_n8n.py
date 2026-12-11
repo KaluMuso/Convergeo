@@ -51,6 +51,10 @@ class FakeQuery:
         self._filters.append(("gte", column, value))
         return self
 
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gt", column, value))
+        return self
+
     def lt(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("lt", column, value))
         return self
@@ -89,6 +93,8 @@ class FakeQuery:
             row = dict(self._payload)
             if "id" not in row:
                 row["id"] = f"{len(self._parent.rows):08x}-fake-fake-fake-fakefakefake"
+            if "created_at" not in row:
+                row["created_at"] = datetime.now(UTC).isoformat()
             if isinstance(dedupe, str):
                 self._parent.store.inserted_dedupe.add(dedupe)
             self._parent.rows.append(row)
@@ -114,6 +120,8 @@ class FakeQuery:
                 filtered = [row for row in filtered if row.get(column) in allowed]
             elif op == "gte":
                 filtered = [row for row in filtered if str(row.get(column, "")) >= str(value)]
+            elif op == "gt":
+                filtered = [row for row in filtered if str(row.get(column, "")) > str(value)]
             elif op == "lt":
                 filtered = [row for row in filtered if str(row.get(column, "")) < str(value)]
             elif op == "lte":
