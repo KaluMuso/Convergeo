@@ -190,7 +190,10 @@ describe("shared admin password recovery forms with isolated Auth fixtures", () 
     await renderRoute();
     await user.type(screen.getByLabelText(/email address/i), "fixture@example.test");
     await user.click(screen.getByRole("button", { name: "Send reset link" }));
-    expect(screen.getByRole("button", { name: /sending/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /sending/i })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(mocks.reset).toHaveBeenCalledOnce();
     finish({ error: null });
     await screen.findByRole("status");

@@ -71,7 +71,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
-      aria-label={ariaLabel}
+      aria-label={loading ? loadingLabel : ariaLabel}
       className={cx(
         buttonBaseClasses,
         buttonVariantClasses[variant],
@@ -88,11 +88,6 @@ export function Button({
         />
       ) : null}
       <span className={loading ? "opacity-70" : undefined}>{children}</span>
-      {loading ? (
-        <span role="status" className="sr-only">
-          {loadingLabel}
-        </span>
-      ) : null}
     </button>
   );
 }

@@ -54,7 +54,7 @@ describe("Button", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).not.toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("loading.action");
+    expect(button).toHaveAccessibleName("loading.action");
 
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
@@ -67,6 +67,24 @@ describe("Button", () => {
       </Button>,
     );
     expect(screen.getByRole("button")).toHaveClass("v-btn-on-panel");
+  });
+
+  it("does not submit its form while loading", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" loading loadingLabel="loading.action">
+          action.submit
+        </Button>
+      </form>,
+    );
+    const button = screen.getByRole("button");
+    button.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    await user.click(button);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("keeps keyboard focus when it becomes loading", () => {
