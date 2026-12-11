@@ -46,11 +46,15 @@ label, and always say which head SHA was reviewed.
   that are allowed to review. If that is not enough later, the next step is to make the
   script check the actor of the latest `labeled` event against an allow-list (a repo
   variable) or to also require a non-author Review. Not done in this PR.
-- `actions/checkout` is pinned to a full commit SHA (`# v7`) because the job holds
-  `issues: write` and `pull-requests: write`.
-
-- Trigger is `pull_request_target`: the workflow and script come from `master`, so a PR
-  cannot edit its own gate. No PR code is checked out or executed.
+- `actions/checkout@v7` (tag, as in ci.yml) is used; the job holds `issues: write` and
+  `pull-requests: write`. Residual: a PR workflow could post its own check named
+  "Review verdict"; pin the required check to the GitHub Actions app in the ruleset.
+- Trigger is `pull_request` (GitHub restricts `pull_request_target` on public repos; every
+  run was a `startup_failure`). The gate SCRIPT is checked out from the PR's base commit,
+  and the script fails any PR that changes `.github/workflows/review-verdict.yml` or
+  `scripts/ci/review_verdict*` (renames included) unless it carries `gate-change-king`
+  (King only). The workflow YAML itself is read from the PR merge commit, so this rule is
+  the control for edits to it; also keep write access limited.
 - Dependabot PRs get a read-only token there, so the label cannot be removed on a push;
   the run then treats the approval as stale for that run and logs a warning. Re-apply the
   label after reviewing the new head.

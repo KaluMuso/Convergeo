@@ -316,7 +316,7 @@ export function PdpInteractiveGallery({
             aria-label={previousLabel}
             onClick={() => go(-1)}
             disabled={currentIndex === 0}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-40"
           >
             <span aria-hidden>‹</span>
           </button>
@@ -328,7 +328,7 @@ export function PdpInteractiveGallery({
             aria-label={nextLabel}
             onClick={() => go(1)}
             disabled={currentIndex === usableImages.length - 1}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-40"
           >
             <span aria-hidden>›</span>
           </button>
