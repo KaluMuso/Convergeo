@@ -243,6 +243,10 @@ def test_storefront_config_returns_platform_config_values(
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "vertical_shell_v2": False,
+        "booking_slots_live": False,
+        "classifieds_live": False,
+        "supplies_calculator": False,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
 
@@ -276,4 +280,8 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "vertical_shell_v2": False,
+        "booking_slots_live": False,
+        "classifieds_live": False,
+        "supplies_calculator": False,
     }
