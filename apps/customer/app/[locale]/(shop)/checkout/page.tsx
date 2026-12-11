@@ -120,6 +120,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
       phoneTaken: t("checkout.contact.phoneTaken"),
+      phoneMismatch: t("checkout.contact.phoneMismatch"),
       needContactPhone: t("checkout.contact.needContactPhone"),
       contactOnlyNote: t("checkout.contact.contactOnlyNote"),
       saveContactPhone: t("checkout.contact.saveContactPhone"),
