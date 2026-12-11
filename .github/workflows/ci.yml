@@ -144,6 +144,16 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true'
         run: pnpm format:staged:test
 
+      - name: Cache Turbo task results
+        # CI-SPEED: local Turbo cache (lint/typecheck/test/build outputs) so an
+        # unchanged package is replayed instead of re-run after a rebase or push.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Resolve Turbo filter
         id: turbo
         run: |
