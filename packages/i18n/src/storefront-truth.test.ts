@@ -16,6 +16,8 @@ const BANNED: RegExp[] = [
   /free delivery over K200/i,
   /\bMoMo\b/,
   /\bVergeo5\b/,
+  /\bAirPods?\b/i,
+  /Apple[- ]branded earbuds/i,
 ];
 
 const CUSTOMER_NAMESPACES = new Set([
