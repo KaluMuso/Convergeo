@@ -64,6 +64,8 @@ CANNED_TEMPLATE_BODIES: dict[str, str] = {
 
 support_router = APIRouter(prefix="/support", tags=["admin-support"])
 
+_HANDOFF_STATUS = Literal["open", "claimed", "closed"]
+
 
 class ServiceRoleClient(Protocol):
     client: Any
@@ -122,6 +124,21 @@ class SendResponse(BaseModel):
 
 
 InteractionKind = Literal["canned", "free_text"]
+
+
+class AskHandoffOut(BaseModel):
+    id: str
+    customer_id: UUID
+    order_id: UUID | None
+    query: str
+    customer_answer: str
+    agent_draft_en: str
+    status: _HANDOFF_STATUS
+    created_at: datetime
+
+
+class AskHandoffListOut(BaseModel):
+    items: list[AskHandoffOut]
 
 
 class InteractionLogEntry(BaseModel):
@@ -632,6 +649,42 @@ def _outbox_log_entries(
             )
         )
     return entries
+
+
+def _handoff_rows(client: ServiceRoleClient) -> list[dict[str, Any]]:
+    response = (
+        _table(client, "ask_support_handoffs")
+        .select(
+            "id, customer_id, order_id, query, customer_answer, agent_draft_en, status, created_at"
+        )
+        .eq("status", "open")
+        .order("created_at", desc=True)
+        .limit(50)
+        .execute()
+    )
+    return list(response.data or [])
+
+
+@support_router.get("/handoffs", response_model=AskHandoffListOut)
+def list_ask_handoffs(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> AskHandoffListOut:
+    items: list[AskHandoffOut] = []
+    for row in _handoff_rows(service_client):
+        order_raw = row.get("order_id")
+        items.append(
+            AskHandoffOut(
+                id=str(row["id"]),
+                customer_id=row["customer_id"],
+                order_id=UUID(str(order_raw)) if order_raw else None,
+                query=str(row.get("query") or ""),
+                customer_answer=str(row.get("customer_answer") or ""),
+                agent_draft_en=str(row.get("agent_draft_en") or ""),
+                status=cast(_HANDOFF_STATUS, row.get("status") or "open"),
+                created_at=_parse_timestamp(row.get("created_at", datetime.now(UTC))),
+            )
+        )
+    return AskHandoffListOut(items=items)
 
 
 @support_router.get("/log", response_model=list[InteractionLogEntry])

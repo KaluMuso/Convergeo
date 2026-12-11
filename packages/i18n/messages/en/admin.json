@@ -1415,6 +1415,19 @@
   "support": {
     "title": "Support inbox",
     "subtitle": "Look up customers by phone or ID, send canned replies via outbox, and review interaction history.",
+    "handoffs": {
+      "title": "Ask Vergeo handoffs",
+      "subtitle": "Refund or dispute drafts from Ask Vergeo (English only — review before sending).",
+      "empty": "No open handoffs.",
+      "loadError": "Could not load Ask handoffs.",
+      "customer": "Customer",
+      "order": "Order",
+      "customerMessage": "Customer asked",
+      "agentDraft": "Agent draft (English)",
+      "copyDraft": "Copy draft",
+      "copied": "Copied",
+      "lookupCustomer": "Look up customer"
+    },
     "lookup": {
       "label": "Phone or ID",
       "placeholder": "+260… or order/customer UUID",
