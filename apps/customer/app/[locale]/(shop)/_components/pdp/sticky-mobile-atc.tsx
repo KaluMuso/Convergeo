@@ -2,6 +2,7 @@
 
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
+import { glassClass } from "@vergeo/ui/src/glass";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 
@@ -109,10 +110,9 @@ export function StickyMobileAtc({
       data-testid="pdp-sticky-mobile-atc"
       role="region"
       aria-label={ariaLabel}
-      className="fixed inset-x-0 z-40 border-t border-border bg-surface lg:hidden"
+      className={`fixed inset-x-0 z-40 lg:hidden ${glassClass("bar-bottom")}`}
       style={{
         bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px))",
-        boxShadow: "var(--shadow-2)",
         transition:
           "transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out)",
       }}
@@ -122,7 +122,10 @@ export function StickyMobileAtc({
           summary column and the price overflows across the stepper. Stack until
           there is room (>=640px), and clip inside the column rather than over it. */}
       <div className="mx-auto flex max-w-lg flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:gap-3">
-        <div className="min-w-0 sm:flex-1">
+        <div
+          className="min-w-0 rounded-md bg-surface px-2 py-1 sm:flex-1"
+          data-testid="pdp-sticky-price-panel"
+        >
           <p className="truncate text-micro text-text-2">{listing.title}</p>
           <p
             className="truncate font-mono text-lg font-semibold text-[var(--price)]"
@@ -131,7 +134,7 @@ export function StickyMobileAtc({
             {formatK(listing.priceNgwee)}
           </p>
           {saleUnit !== "each" ? (
-            <p className="truncate text-micro text-text-2">
+            <p className="truncate text-micro text-text-2" data-testid="pdp-sticky-price-per">
               {t("pdp.buyBox.pricePerIncrement", {
                 quantity: formattedIncrement,
               })}

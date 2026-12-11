@@ -131,7 +131,7 @@ def test_citation_validator_strips_fabricated_id() -> None:
         _doc(entity_id=LISTING_B, title="Samsung A05"),
     ]
     validated = validate_citations(
-        answer_text="Here are two phones on Vergeo5.",
+        answer_text="Here are two phones on Convergeo.",
         cited_entity_ids=[str(LISTING_A), str(FABRICATED), str(LISTING_B), str(FABRICATED)],
         retrieved_docs=docs,
     )
