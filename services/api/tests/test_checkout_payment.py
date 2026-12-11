@@ -38,6 +38,7 @@ def _mock_service(
     phone_confirmed: bool = True,
     contact_phone: str | None = None,
     cod_flag: bool = False,
+    contact_flag: bool = True,
 ) -> MagicMock:
     service = MagicMock()
     service.client.auth.admin.get_user_by_id.return_value = SimpleNamespace(
@@ -65,8 +66,19 @@ def _mock_service(
                 }
             )
         elif name == "feature_flags":
-            chain = table.select.return_value.eq.return_value.maybe_single.return_value
-            chain.execute.return_value = MagicMock(data={"enabled": cod_flag})
+            flags = {
+                "cod_unverified_contact_phone": cod_flag,
+                "checkout_unverified_contact_phone": contact_flag,
+            }
+
+            def _flag_chain(_col: str, name: str) -> MagicMock:
+                eq = MagicMock()
+                eq.maybe_single.return_value.execute.return_value = MagicMock(
+                    data={"enabled": flags.get(name, False)}
+                )
+                return eq
+
+            table.select.return_value.eq.side_effect = _flag_chain
         elif name == "stock_reservations":
             chain = table.select.return_value.eq.return_value.order.return_value.limit.return_value
             chain.execute.return_value = MagicMock(
@@ -296,23 +308,57 @@ class TestCodTypedPhonePilotRule:
 
     def test_flag_on_and_typed_phone_allows_cod(self) -> None:
         assert self._post_cod(cod_flag=True, contact_phone="+260971234567").status_code == 200
-        assert self._options(cod_flag=True, contact_phone="+260971234567").json()[
-            "cod_eligible"
-        ] is True
+        assert (
+            self._options(cod_flag=True, contact_phone="+260971234567").json()["cod_eligible"]
+            is True
+        )
 
     def test_flag_off_refuses_cod_even_with_typed_phone(self) -> None:
         response = self._post_cod(cod_flag=False, contact_phone="+260971234567")
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "checkout.cod_requires_verified_phone"
-        assert self._options(cod_flag=False, contact_phone="+260971234567").json()[
-            "cod_eligible"
-        ] is False
+        assert (
+            self._options(cod_flag=False, contact_phone="+260971234567").json()["cod_eligible"]
+            is False
+        )
 
     def test_flag_on_without_typed_phone_refuses_cod(self) -> None:
         assert self._post_cod(cod_flag=True, contact_phone=None).status_code == 422
 
     def test_flag_on_malformed_phone_refuses_cod(self) -> None:
         assert self._post_cod(cod_flag=True, contact_phone="0971234567").status_code == 422
+
+    def test_contact_phone_flag_off_stops_stored_number_keeping_cod_alive(self) -> None:
+        response = self._post_cod(cod_flag=True, contact_flag=False, contact_phone="+260971234567")
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "checkout.cod_requires_verified_phone"
+        assert (
+            self._options(cod_flag=True, contact_flag=False, contact_phone="+260971234567").json()[
+                "cod_eligible"
+            ]
+            is False
+        )
+
+    def test_cap_boundary_on_payment_step_with_flag_on(self) -> None:
+        for total, expected in ((COD_CAP, 200), (COD_CAP + 1, 422)):
+            session_id = str(uuid.uuid4())
+            client = _client_with_service(
+                _mock_service(
+                    session_id=session_id,
+                    subtotal=total,
+                    delivery_fee=0,
+                    total=total,
+                    phone_confirmed=False,
+                    cod_flag=True,
+                    contact_phone="+260971234567",
+                )
+            )
+            response = client.post(
+                "/checkout/steps/payment",
+                headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+                json={"session_id": session_id, "method": "cod"},
+            )
+            assert response.status_code == expected, (total, response.text)
 
     def test_cap_still_applies_with_flag_on(self) -> None:
         session_id = str(uuid.uuid4())
