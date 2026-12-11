@@ -1131,6 +1131,7 @@
   "orders": {
     "meta": {
       "title": "Order detail — Convergeo Vendor",
+      "detailTitle": "Order {code} — Convergeo Vendor",
       "description": "View order items, payment context, timeline, and fulfilment actions."
     },
     "title": "Order",

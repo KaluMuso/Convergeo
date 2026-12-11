@@ -2,6 +2,7 @@ import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
 import { VendorPage } from "../../_components/vendor-page";
+import { formatOrderCode } from "../../_lib/order-code";
 import { OrderDetailView } from "../_components/action-bar";
 
 import type { Metadata } from "next";
@@ -32,11 +33,13 @@ type PageProps = {
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale } = await params;
+  const { locale, id } = await params;
   const vendorMessages = await loadNamespace(locale as Locale, "vendor");
-  const orders = vendorMessages.orders as { meta: { title: string; description: string } };
+  const orders = vendorMessages.orders as {
+    meta: { title: string; detailTitle: string; description: string };
+  };
   return {
-    title: orders.meta.title,
+    title: orders.meta.detailTitle.replace("{code}", formatOrderCode(id)),
     description: orders.meta.description,
     robots: { index: false, follow: false },
   };
