@@ -1,0 +1,28 @@
+{
+  "shell": {
+    "demoTitle": "Aperçu du shell vertical",
+    "demoLead": "Banc d'essai du layout détail partagé (V1). Non relié aux parcours en production.",
+    "scenarioLabel": "Scénario",
+    "priceAria": "Prix"
+  },
+  "primaryAction": {
+    "addToCart": "Ajouter au panier",
+    "buyTickets": "Acheter des billets",
+    "book": "Réserver",
+    "requestQuote": "Demander un devis",
+    "requestBulkPrice": "Demander un prix de gros",
+    "contact": "Contacter",
+    "comingSoon": "Bientôt disponible",
+    "moqNotMet": "Commande minimum : {moq} unités"
+  },
+  "demo": {
+    "products": "Produit (achat immédiat)",
+    "services": "Service (réservable)",
+    "events": "Billets",
+    "suppliesVerified": "Fournitures (acheteur vérifié)",
+    "suppliesLocked": "Fournitures (vérifiez pour le gros)",
+    "suppliesMoq": "Fournitures (sous MOQ)",
+    "unknownArchetype": "Archétype inconnu",
+    "flagOff": "Drapeau désactivé"
+  }
+}

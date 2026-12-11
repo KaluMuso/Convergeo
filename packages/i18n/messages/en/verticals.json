@@ -1,0 +1,28 @@
+{
+  "shell": {
+    "demoTitle": "Vertical shell preview",
+    "demoLead": "Storybook-style harness for the shared detail layout (V1). Not linked from live routes.",
+    "scenarioLabel": "Scenario",
+    "priceAria": "Price"
+  },
+  "primaryAction": {
+    "addToCart": "Add to cart",
+    "buyTickets": "Buy tickets",
+    "book": "Book now",
+    "requestQuote": "Request a quote",
+    "requestBulkPrice": "Request bulk price",
+    "contact": "Contact",
+    "comingSoon": "Coming soon",
+    "moqNotMet": "Minimum order is {moq} units"
+  },
+  "demo": {
+    "products": "Product (buy now)",
+    "services": "Service (bookable)",
+    "events": "Event tickets",
+    "suppliesVerified": "Supplies (verified buyer)",
+    "suppliesLocked": "Supplies (verify for bulk)",
+    "suppliesMoq": "Supplies (below MOQ)",
+    "unknownArchetype": "Unknown archetype",
+    "flagOff": "Flag off"
+  }
+}

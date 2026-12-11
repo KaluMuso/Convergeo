@@ -24,6 +24,7 @@ export const NAMESPACES = [
   "marketing",
   "customer",
   "social",
+  "verticals",
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -98,6 +99,7 @@ const namespaceLoaders: Record<Namespace, (locale: Locale) => Promise<Messages>>
   marketing: (locale) => import(`../messages/${locale}/marketing.json`).then((m) => m.default),
   customer: (locale) => import(`../messages/${locale}/customer.json`).then((m) => m.default),
   social: (locale) => import(`../messages/${locale}/social.json`).then((m) => m.default),
+  verticals: (locale) => import(`../messages/${locale}/verticals.json`).then((m) => m.default),
 };
 
 export async function loadNamespace(locale: Locale, namespace: Namespace): Promise<Messages> {
