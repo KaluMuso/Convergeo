@@ -99,7 +99,7 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search our guides, or browse by topic. Still stuck? Message us on WhatsApp."
+      "subhead": "Search our guides, or browse by topic. Still stuck? Contact support by phone or email."
     },
     "search": {
       "label": "Search help articles",
@@ -107,7 +107,7 @@
       "clear": "Clear search",
       "resultsCount": "{count, plural, =0 {No articles found} one {# article} other {# articles}}",
       "noResults": "No articles matched your search.",
-      "noResultsHint": "Try a different word, or message us on WhatsApp."
+      "noResultsHint": "Try a different word, or call +260761359005 (Mon–Sat 08:00–18:00)."
     },
     "categories": {
       "buying": "Buying & payments",
@@ -124,12 +124,14 @@
       "relatedHeading": "Related articles",
       "notHelpful": "Still need help?",
       "contactCta": "Contact support",
-      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery. Cash on delivery for orders under K500."
+      "contactHint": "Contact support on +260761359005 or support@vergeo5.com. Hours: Mon–Sat 08:00–18:00.",
+      "comingSoon": "Pay with MTN or Airtel Mobile Money — we hold the money until you confirm delivery."
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Our team replies Mon–Sat 08:00–18:00 — message us on WhatsApp or use the contact form.",
-      "whatsapp": "Chat on WhatsApp",
+      "body": "Our team replies Mon–Sat 08:00–18:00 by phone and email.",
+      "phone": "Call +260761359005",
+      "email": "Email support@vergeo5.com",
       "contact": "Send us a message"
     }
   },
