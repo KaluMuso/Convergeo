@@ -77,7 +77,7 @@ class CheckoutTotalsResponse(BaseModel):
     discount_ngwee: int
     total_ngwee: int
     coupon_code: str | None = None
-    #: "platform" coupons are paid for by Vergeo5; "vendor" coupons by the shop.
+    #: "platform" coupons are paid for by Convergeo; "vendor" coupons by the shop.
     coupon_funder: str | None = None
     vendor_discounts: list[CouponVendorShare] = Field(default_factory=list)
 
@@ -90,7 +90,7 @@ class GiftRequest(BaseModel):
     recipient_phone: str = Field(min_length=9, max_length=20)
     message: str | None = Field(default=None, max_length=200)
     #: The buyer confirms the recipient agreed to share their phone (and
-    #: address, for delivery) with Vergeo5 for this gift only (DPA).
+    #: address, for delivery) with Convergeo for this gift only (DPA).
     recipient_agreed: bool
 
 

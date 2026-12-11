@@ -85,13 +85,13 @@ const aiMessages = {
   ai: {
     ask: {
       title: "Ask Vergeo",
-      subtitle: "Ask about products, services, and events on Vergeo5.",
+      subtitle: "Ask about products, services, and events on Convergeo.",
       inputLabel: "Your question",
       inputPlaceholder: "e.g. Where can I buy a solar fridge in Lusaka?",
       submit: "Ask",
       submitting: "Thinking",
-      emptyHint: "Type a question to search across Vergeo5.",
-      citationsTitle: "Related on Vergeo5",
+      emptyHint: "Type a question to search across Convergeo.",
+      citationsTitle: "Related on Convergeo",
       signupCta: "Sign up",
       networkError: "Couldn't reach Ask Vergeo. Check your connection and try again.",
       viewProduct: "View product",
@@ -125,7 +125,7 @@ const aiMessages = {
       },
       escrow: {
         q: "Is my money safe?",
-        a: "Held by Vergeo5 until delivery.",
+        a: "Held by Convergeo until delivery.",
       },
     },
     quota: {
@@ -141,7 +141,7 @@ const aiMessages = {
       signupPrompt: "Sign up for 25 free questions per month.",
     },
     answer: {
-      not_found: "I couldn't find that on Vergeo5.",
+      not_found: "I couldn't find that on Convergeo.",
       unavailable: "Ask Vergeo is temporarily unavailable shortly.",
     },
     disclaimer: "AI answers are suggestions — verify before you buy",
@@ -378,7 +378,7 @@ describe("AskThread", () => {
     const user = userEvent.setup();
     request.mockResolvedValueOnce({
       query: "spaceship",
-      answer: "I couldn't find that on Vergeo5.",
+      answer: "I couldn't find that on Convergeo.",
       citations: [],
       cached: false,
       refused: true,
@@ -390,7 +390,9 @@ describe("AskThread", () => {
     await user.click(screen.getByRole("button", { name: "Ask" }));
 
     await waitFor(() => expect(screen.getByTestId("ask-refusal")).toBeInTheDocument());
-    expect(screen.getByTestId("ask-refusal")).toHaveTextContent("I couldn't find that on Vergeo5.");
+    expect(screen.getByTestId("ask-refusal")).toHaveTextContent(
+      "I couldn't find that on Convergeo.",
+    );
     expect(screen.queryByTestId("ask-citation-card")).not.toBeInTheDocument();
   });
 
@@ -648,7 +650,7 @@ describe("Workflow + fallback rendering", () => {
     const user = userEvent.setup();
     request.mockResolvedValueOnce({
       query: "phone cash on delivery",
-      answer: "Here are the closest matches on Vergeo5.",
+      answer: "Here are the closest matches on Convergeo.",
       citations: [
         {
           entity_kind: "listing",
@@ -689,7 +691,7 @@ describe("Workflow + fallback rendering", () => {
     expect(screen.getByTestId("ask-faq")).toHaveTextContent("Can I pay cash on delivery?");
     expect(screen.getByTestId("ask-faq")).toHaveTextContent("Cash on delivery up to K500.");
     // The fallback note replaces the model text; no AI disclaimer.
-    expect(screen.getByTestId("ask-answer")).not.toHaveTextContent("closest matches on Vergeo5");
+    expect(screen.getByTestId("ask-answer")).not.toHaveTextContent("closest matches on Convergeo");
     expect(screen.getByTestId("ask-answer")).not.toHaveTextContent("AI answers are suggestions");
   });
 
@@ -697,7 +699,7 @@ describe("Workflow + fallback rendering", () => {
     const user = userEvent.setup();
     request.mockResolvedValueOnce({
       query: "phones",
-      answer: "Here are the closest matches on Vergeo5.",
+      answer: "Here are the closest matches on Convergeo.",
       citations: [],
       cached: false,
       refused: false,

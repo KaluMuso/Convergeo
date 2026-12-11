@@ -329,6 +329,87 @@ const WISHLIST = {
   })),
 };
 
+// ---------------------------------------------------------------- PDP (product detail)
+
+const PRODUCT_HP = {
+  id: "9d0d1000-0000-4000-8000-000000000001",
+  name: L.laptop.title,
+  slug: L.laptop.product_slug,
+  brand: "HP",
+  description:
+    "Everyday laptop for work and study: Core i5, 8GB RAM, 512GB SSD. Sold by verified Lusaka sellers on Vergeo5.",
+  spec: { processor: "Intel Core i5", ram_gb: "8", storage_gb: "512", display_in: "15.6" },
+  category_id: "d00000010-0000-4000-8000-000000000001",
+  images: [{ public_id: L.laptop.image_public_id, position: 0, listing_id: L.laptop.id }],
+  listing_count: 2,
+  listings: [L.laptop, L.laptop2].map((row) => {
+    const vendorRow = vendor("kabulonga-tech-hub");
+    return {
+      id: row.id,
+      title: row.title,
+      price_ngwee: row.price_ngwee,
+      condition: row.condition,
+      product_class: "A",
+      sale_unit: "each",
+      unit_step_milli: 1000,
+      min_steps: 1,
+      stock_mode: "tracked",
+      stock_qty: 8,
+      moq: 1,
+      wholesale: false,
+      in_stock: row.in_stock,
+      fulfilment_mode: "stocked",
+      lead_time_days: null,
+      vendor_capacity_per_week: null,
+      defect_notes: null,
+      vendor: {
+        id: vendorRow.id,
+        slug: vendorRow.slug,
+        display_name: vendorRow.display_name,
+        preferred_badge: vendorRow.preferred_badge,
+        rating_avg: vendorRow.rating_avg,
+        rating_count: vendorRow.rating_count,
+        location: {
+          landmark: vendorRow.landmark,
+          lat: -15.4167,
+          lng: 28.2833,
+        },
+        verified: vendorRow.verified,
+        member_since: "2024-01-15",
+      },
+      images: [{ public_id: row.image_public_id, position: 0, listing_id: row.id }],
+      option_groups: [],
+      variants: [],
+    };
+  }),
+};
+
+const PRODUCT_COMPARISON = {
+  product_id: PRODUCT_HP.id,
+  product_slug: PRODUCT_HP.slug,
+  listing_count: PRODUCT_HP.listing_count,
+  listings: PRODUCT_HP.listings.map((row) => ({
+    id: row.id,
+    price_ngwee: row.price_ngwee,
+    condition: row.condition,
+    vendor: {
+      id: row.vendor.id,
+      slug: row.vendor.slug,
+      display_name: row.vendor.display_name,
+      preferred_badge: row.vendor.preferred_badge,
+      rating_avg: row.vendor.rating_avg,
+      rating_count: row.vendor.rating_count,
+      lat: row.vendor.location?.lat ?? null,
+      lng: row.vendor.location?.lng ?? null,
+      landmark: row.vendor.location?.landmark ?? null,
+    },
+    delivery_available: true,
+    pickup_available: true,
+    delivery_fee_ngwee: 25000,
+    delivery_funding: "customer",
+  })),
+};
+
 // ---------------------------------------------------------------- routes
 
 export const customerFixtures = [
@@ -494,12 +575,15 @@ export const customerFixtures = [
   ["POST", "/telemetry/views", { accepted: true }],
   ["POST", "/analytics/collect", { accepted: true }],
 
-  // PDP + checkout (360px visual pass harness).
+  // PDP + reviews for screenshot / a11y harness; checkout stubs from 360 pass harness.
   [
     "GET",
     /^\/products\/([^/]+)$/,
     ({ match }) => {
-      const slug = match[1];
+      const slug = decodeURIComponent(match[1]);
+      if (slug === PRODUCT_HP.slug) {
+        return PRODUCT_HP;
+      }
       const item = Object.values(L).find((entry) => entry.product_slug === slug) ?? L.laptop;
       const hub = vendor("kabulonga-tech-hub");
       return {
@@ -541,8 +625,20 @@ export const customerFixtures = [
   ],
   [
     "GET",
+    /^\/products\/listings\/([^/]+)\/pickup-locations$/,
+    () => ({
+      branch_tracked: false,
+      locations: [],
+    }),
+  ],
+  [
+    "GET",
     /^\/products\/([^/]+)\/comparison$/,
     ({ match }) => {
+      const slug = decodeURIComponent(match[1]);
+      if (slug === PRODUCT_HP.slug) {
+        return PRODUCT_COMPARISON;
+      }
       const item = Object.values(L).find((entry) => entry.product_slug === match[1]) ?? L.laptop;
       return {
         product: { slug: item.product_slug, name: item.title },
@@ -573,9 +669,27 @@ export const customerFixtures = [
     "/reviews",
     () => ({
       items: [],
+      aggregate: { rating_avg: 4.5, rating_count: 23 },
       rating_avg: 4.5,
       rating_count: 23,
     }),
+  ],
+  [
+    "GET",
+    "/search/suggest",
+    ({ url }) => {
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const suggestions = [L.laptop, L.laptop2]
+        .filter((row) => row.title.toLowerCase().includes(q) || q.length < 2)
+        .slice(0, 8)
+        .map((row) => ({
+          title: row.title,
+          entity_kind: "product",
+          entity_id: row.id,
+          slug: row.product_slug,
+        }));
+      return { query: q, suggestions };
+    },
   ],
   [
     "GET",
