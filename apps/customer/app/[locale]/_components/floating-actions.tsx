@@ -227,7 +227,7 @@ export function FloatingActions({
           {home ? (
             <button
               type="button"
-              className="v-fab v-fab--small"
+              className="v-fab v-fab--small !hidden md:!inline-grid"
               aria-expanded={footerOpen}
               aria-controls={footerSheetId}
               aria-label={footerOpen ? labels.hideFooter : labels.showFooter}

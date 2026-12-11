@@ -40,3 +40,8 @@ export function getSocialLinks(): SocialLinks {
     instagram: normaliseSocialUrl(process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL),
   };
 }
+
+/** Top utility bar and other customer chrome — X hidden until an official account exists. */
+export function getSocialLinksForCustomerChrome(): SocialLinks {
+  return { ...getSocialLinks(), twitter: null };
+}

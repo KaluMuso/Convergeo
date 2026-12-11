@@ -2,7 +2,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
 import { getSupportEmail, getSupportPhoneDisplay } from "../(marketing)/contact/_components/config";
-import { getSocialLinks } from "../(marketing)/contact/_components/social-links";
+import { getSocialLinksForCustomerChrome } from "../(marketing)/contact/_components/social-links";
 import { TopUtilityBar } from "../(shop)/_components/top-utility-bar";
 
 type TopUtilityBarSlotProps = {
@@ -43,7 +43,7 @@ export async function TopUtilityBarSlot({ locale }: TopUtilityBarSlotProps) {
         phoneHref: contactPhone ? `tel:${contactPhone}` : null,
         emailHref: `mailto:${contactEmail}`,
         // Config-driven (NEXT_PUBLIC_SOCIAL_*_URL): a network with no URL is hidden.
-        ...getSocialLinks(),
+        ...getSocialLinksForCustomerChrome(),
       }}
     />
   );

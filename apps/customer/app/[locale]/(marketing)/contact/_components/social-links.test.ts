@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getSocialLinks, normaliseSocialUrl } from "./social-links";
+import {
+  getSocialLinks,
+  getSocialLinksForCustomerChrome,
+  normaliseSocialUrl,
+} from "./social-links";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -32,6 +36,20 @@ describe("getSocialLinks", () => {
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_FACEBOOK_URL", "https://www.facebook.com/convergeozm");
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL", "https://www.instagram.com/convergeozm");
     expect(getSocialLinks()).toEqual({
+      facebook: "https://www.facebook.com/convergeozm",
+      twitter: null,
+      instagram: "https://www.instagram.com/convergeozm",
+    });
+  });
+});
+
+describe("getSocialLinksForCustomerChrome", () => {
+  it("never surfaces X/Twitter in chrome even when env is set", () => {
+    vi.stubEnv("NEXT_PUBLIC_SOCIAL_FACEBOOK_URL", "https://www.facebook.com/convergeozm");
+    vi.stubEnv("NEXT_PUBLIC_SOCIAL_TWITTER_URL", "https://x.com/convergeozm");
+    vi.stubEnv("NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL", "https://www.instagram.com/convergeozm");
+    expect(getSocialLinks().twitter).toBe("https://x.com/convergeozm");
+    expect(getSocialLinksForCustomerChrome()).toEqual({
       facebook: "https://www.facebook.com/convergeozm",
       twitter: null,
       instagram: "https://www.instagram.com/convergeozm",

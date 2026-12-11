@@ -42,6 +42,14 @@ afterEach(() => {
 });
 
 describe("FloatingActions", () => {
+  it("hides the site-links toggle below md (tablet/desktop only)", () => {
+    nav.pathname = "/en";
+    render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
+    const toggle = screen.getByTestId("fab-footer-toggle");
+    expect(toggle.className).toMatch(/!hidden/);
+    expect(toggle.className).toMatch(/md:!inline-grid/);
+  });
+
   it("hides the footer on home and opens it as a sheet from the toggle", () => {
     nav.pathname = "/en";
     render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
