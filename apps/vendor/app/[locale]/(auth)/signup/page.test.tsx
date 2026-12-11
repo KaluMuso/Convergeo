@@ -69,7 +69,10 @@ describe("vendor signup page", () => {
     );
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /create|sign up/i })).toBeInTheDocument();
+    expect(screen.getByText(/create your seller account with your email/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /use phone instead/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/sign up with phone: coming soon/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /create account with email/i })).toBeInTheDocument();
   });
 
   it("renders nothing for an unknown locale", async () => {

@@ -75,6 +75,7 @@ const labels: AuthLoginLabels = {
   divider: "or",
   emailToggle: "Use email instead",
   phoneToggle: "Use phone instead",
+  phoneComingSoon: "Sign in with phone: coming soon",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",
@@ -163,6 +164,8 @@ describe("OAuth callback code is exchanged once", () => {
 describe("AuthLoginShell — per-portal phone/email contract", () => {
   // Phone-first behaviour applies once SMS OTP is switched on.
   beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState({}, "", "/en/login");
     process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED = "true";
   });
   afterEach(() => {
@@ -245,7 +248,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("customer: existing default behavior unchanged — phone first, toggle to email", () => {
+  it("customer: existing default behavior unchanged — phone first, toggle to email", async () => {
     render(
       <AuthLoginShell
         locale="en"
@@ -256,8 +259,11 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
       />,
     );
 
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Use email instead" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    expect(
+      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -271,6 +277,8 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
  */
 describe("AuthLoginShell — next destination survives the phone OTP leg", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState({}, "", "/en/login");
     process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED = "true";
   });
   afterEach(() => {
@@ -342,9 +350,16 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 });
 
 describe("AuthLoginShell — email is the default tab while phone OTP is off (COD pilot)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
   it.each(["customer", "vendor"] as const)(
-    "%s: email form first, phone reachable via toggle",
+    "%s: email form only, coming-soon line instead of phone toggle",
     (variant) => {
+      window.history.replaceState({}, "", "/en/login?method=phone");
+      window.localStorage.setItem("vergeo5_auth_signin_method", "phone");
+
       render(
         <AuthLoginShell
           locale="en"
@@ -357,7 +372,35 @@ describe("AuthLoginShell — email is the default tab while phone OTP is off (CO
 
       expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Use phone instead" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Use phone instead" })).not.toBeInTheDocument();
+      expect(screen.getByText("Sign in with phone: coming soon")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     },
   );
+});
+
+describe("AuthSignupShell — email-first while phone OTP is off", () => {
+  const signupLabels = {
+    ...labels,
+    phoneComingSoon: "Sign up with phone: coming soon",
+    loginPrompt: "Have an account?",
+    loginLink: "Sign in",
+    email: { ...labels.email, submit: "Create account with email" },
+  };
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("shows email sign-up and blocks deep-linked phone method", () => {
+    window.history.replaceState({}, "", "/en/signup?method=phone");
+
+    render(<AuthSignupShell locale="en" labels={signupLabels} defaultNextPath="/en" />);
+
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Sign up with phone: coming soon")).toBeInTheDocument();
+  });
 });

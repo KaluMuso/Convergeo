@@ -45,7 +45,7 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
 
   const labels = {
     title: t("signup.vendorTitle"),
-    subtitle: t("signup.vendorSubtitle"),
+    subtitle: phoneOtpEnabled ? t("signup.vendorSubtitle") : t("signup.vendorSubtitleEmail"),
     phone: {
       countryCode: t("login.countryCode"),
       nationalNumber: t("login.nationalNumber"),
@@ -77,6 +77,7 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
     divider: t("signup.divider"),
     emailToggle: t("signup.emailToggle"),
     phoneToggle: t("signup.phoneToggle"),
+    phoneComingSoon: t("signup.phoneComingSoon"),
     google: t("signup.google"),
     googleLoading: t("google.loading"),
     loginPrompt: t("signup.hasAccount"),
