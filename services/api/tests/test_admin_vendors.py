@@ -273,23 +273,22 @@ def test_patch_vendor_approve_dispatches_n8n(
             "kyc_record": {"id": KYC_ID, "status": "approved", "tier": 1},
         },
     )
-    monkeypatch.setattr(
-        "app.routers.admin_vendors._handle_kyc_decision",
-        lambda **kwargs: (
-            decisions.append(kwargs)
-            or type(
-                "Resp",
-                (),
-                {
-                    "kyc_record_id": KYC_ID,
-                    "vendor_id": VENDOR_ID,
-                    "vendor_status": "active",
-                    "kyc_record_status": "approved",
-                    "notification_enqueued": True,
-                },
-            )()
-        ),
-    )
+
+    def capture_decision(**kwargs: Any) -> Any:
+        decisions.append(kwargs)
+        return type(
+            "Resp",
+            (),
+            {
+                "kyc_record_id": KYC_ID,
+                "vendor_id": VENDOR_ID,
+                "vendor_status": "active",
+                "kyc_record_status": "approved",
+                "notification_enqueued": True,
+            },
+        )()
+
+    monkeypatch.setattr("app.routers.admin_vendors._handle_kyc_decision", capture_decision)
 
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
