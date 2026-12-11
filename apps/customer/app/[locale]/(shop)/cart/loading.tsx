@@ -25,8 +25,7 @@ export default async function CartLoading() {
         omitTitle
         loadingLabel={loading}
         trust={<CartEmptyTrustList labels={emptyTrust} />}
-      />}
-        />
+      />
     </div>
   );
 }
