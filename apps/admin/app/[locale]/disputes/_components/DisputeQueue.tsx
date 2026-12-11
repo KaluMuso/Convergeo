@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -110,7 +110,7 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
                     <p className="text-xs text-text-3">{item.customer_phone ?? "—"}</p>
                     <p className="font-mono text-sm text-text">{formatK(item.order_total_ngwee)}</p>
                     <p className="text-xs text-text-3">
-                      {new Date(item.created_at).toLocaleString(locale)}
+                      {formatLusakaDateTime(new Date(item.created_at), locale)}
                     </p>
                   </div>
                   <DisputeSlaBadge badge={item.sla_badge} />
@@ -151,7 +151,7 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
                       {formatK(item.order_total_ngwee)}
                     </td>
                     <td className="px-2 py-3 text-text-2">
-                      {new Date(item.created_at).toLocaleString(locale)}
+                      {formatLusakaDateTime(new Date(item.created_at), locale)}
                     </td>
                     <td className="px-2 py-3">
                       <DisputeSlaBadge badge={item.sla_badge} />

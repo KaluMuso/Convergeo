@@ -18,9 +18,13 @@ export const ORDER_LUSAKA_TIME_SURFACES = [
   "apps/admin/app/[locale]/orders/_components/OrderSearch.tsx",
   "apps/admin/app/[locale]/support/_components/ContextCard.tsx",
   "apps/admin/app/[locale]/disputes/_components/ContextPanel.tsx",
+  "apps/admin/app/[locale]/disputes/_components/DisputeQueue.tsx",
+  "apps/admin/app/[locale]/disputes/_components/EvidenceViewer.tsx",
+  "apps/admin/app/[locale]/support/_components/InteractionLog.tsx",
+  "apps/vendor/app/[locale]/disputes/_components/disputes-list.tsx",
 ] as const;
 
-const BARE_LOCALE_DATE_RE = /\.toLocale(?:Date|String|Time)String\b/;
+const BARE_LOCALE_DATE_RE = /\.toLocale(?:Date|Time)?String\b/;
 const BARE_INTL_DT_RE = /new\s+Intl\.DateTimeFormat\s*\(/;
 
 describe("order Lusaka time guard", () => {

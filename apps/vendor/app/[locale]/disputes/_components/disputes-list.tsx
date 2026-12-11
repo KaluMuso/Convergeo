@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { createApiClient } from "@vergeo/config";
+import { formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -100,7 +101,7 @@ export function VendorDisputesListView({ locale = "en" }: VendorDisputesListView
                 </span>
                 <span className="text-sm text-text-2">
                   {tR("opened", {
-                    date: new Date(dispute.created_at).toLocaleDateString(locale),
+                    date: formatLusakaDate(new Date(dispute.created_at), locale),
                   })}
                 </span>
                 <span className="text-sm text-text-2">

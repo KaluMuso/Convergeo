@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatLusakaDateTime } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 
 import type { SignedEvidenceUrl } from "./api";
 
@@ -21,6 +22,7 @@ function isImagePath(path: string): boolean {
 
 export function EvidenceViewer({ evidence, evidenceAvailable }: EvidenceViewerProps) {
   const t = useTranslations("admin.disputes.detail.evidence");
+  const locale = useLocale();
 
   if (!evidenceAvailable) {
     return <p className="text-sm text-muted">{t("unavailable")}</p>;
@@ -58,7 +60,7 @@ export function EvidenceViewer({ evidence, evidenceAvailable }: EvidenceViewerPr
       )}
       {item.expires_at ? (
         <p className="text-xs text-muted">
-          {t("expires", { at: new Date(item.expires_at).toLocaleString() })}
+          {t("expires", { at: formatLusakaDateTime(new Date(item.expires_at), locale) })}
         </p>
       ) : null}
     </li>

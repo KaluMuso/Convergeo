@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -69,7 +70,7 @@ export function InteractionLog({ customerId, refreshKey, locale }: InteractionLo
           {entries.map((entry) => (
             <li key={`${entry.source}-${entry.id}`} className="rounded-md border border-border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <span>{new Date(entry.created_at).toLocaleString(locale)}</span>
+                <span>{formatLusakaDateTime(new Date(entry.created_at), locale)}</span>
                 <span>
                   {entry.kind === "canned" ? t("kindCanned") : t("kindFreeText")}
                   {entry.channel ? ` · ${entry.channel}` : ""}
