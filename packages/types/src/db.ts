@@ -9603,6 +9603,66 @@ export type Database = {
           },
         ]
       }
+      vendor_commission_overrides: {
+        Row: {
+          anchor: string
+          created_at: string
+          created_by: string
+          duration_days: number | null
+          ends_at: string | null
+          id: string
+          rate_bps: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          starts_at: string | null
+          vendor_id: string
+        }
+        Insert: {
+          anchor?: string
+          created_at?: string
+          created_by: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id: string
+        }
+        Update: {
+          anchor?: string
+          created_at?: string
+          created_by?: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_extras: {
         Row: {
           active: boolean
