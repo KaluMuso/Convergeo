@@ -597,7 +597,7 @@
       "fulfilmentOptionsInvalid": "Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "Delivery in Lusaka",
       "optionPickupShop": "Pickup at my shop or branch",
-      "optionPickupNationwide": "Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {

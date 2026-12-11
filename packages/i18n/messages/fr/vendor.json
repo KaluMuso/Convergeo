@@ -596,7 +596,7 @@
       "fulfilmentOptionsInvalid": "Choisissez au moins un mode de réception pour cet article.",
       "optionLusakaDelivery": "Livraison à Lusaka",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
-      "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
+      "optionPickupNationwide": "Retrait dans ma boutique ou agence (le client se déplace)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."
     },
     "success": {
