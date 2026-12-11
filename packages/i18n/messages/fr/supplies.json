@@ -1,0 +1,29 @@
+{
+  "page": {
+    "title": "Fournitures professionnelles",
+    "subtitle": "Prix de gros par palier pour les acheteurs professionnels vérifiés",
+    "emptyTitle": "Aucune fourniture pour le moment",
+    "emptyBody": "Revenez bientôt — les vendeurs ajoutent les références en gros dans l'application vendeur.",
+    "moqRule": "Une commande en dessous du minimum du vendeur ne peut pas être passée."
+  },
+  "tierTable": {
+    "heading": "Prix selon le volume",
+    "qtyHeader": "À partir de",
+    "unitHeader": "Prix unitaire",
+    "each": "l'unité"
+  },
+  "calculator": {
+    "heading": "Calculateur de gros",
+    "qtyLabel": "Quantité",
+    "qtyAria": "Quantité pour estimer le prix",
+    "unitPrice": "Prix unitaire",
+    "total": "Total de la ligne",
+    "moqError": "La commande minimum est de {moq} unités",
+    "addDisabledAria": "En dessous de la quantité minimum",
+    "addLabel": "Demander un devis"
+  },
+  "listing": {
+    "moq": "Minimum {moq}",
+    "openCalculator": "Calculateur de gros"
+  }
+}

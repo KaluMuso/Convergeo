@@ -27,6 +27,13 @@ describe("parseStorefrontConfig", () => {
     });
   });
 
+  it("reads supplies calculator from supplies_calculator and ignores the retired alias", () => {
+    expect(parseStorefrontConfig({ supplies_calculator_enabled: true }).suppliesCalculator).toBe(
+      false,
+    );
+    expect(parseStorefrontConfig({ supplies_calculator: true }).suppliesCalculator).toBe(true);
+  });
+
   it("reads vertical flags only when explicitly true", () => {
     expect(
       parseStorefrontConfig({

@@ -228,10 +228,16 @@ describe("Business Home page", () => {
     expect(screen.getByText("From K1,500.00")).toBeInTheDocument();
     expect(screen.getByText("Serves Lusaka")).toBeInTheDocument();
 
-    expect(screen.getByTestId("bh-directions")).toHaveAttribute(
+    expect(screen.getByTestId("bh-call")).toHaveAttribute("href", "tel:+260971234567");
+    expect(screen.getByTestId("bh-directions-geo")).toHaveAttribute(
+      "href",
+      expect.stringContaining("geo:-15.44,28.3"),
+    );
+    expect(screen.getByTestId("bh-directions-web")).toHaveAttribute(
       "href",
       "https://www.google.com/maps/dir/?api=1&destination=-15.44,28.3",
     );
+    expect(screen.getByTestId("bh-copy-landmark")).toBeInTheDocument();
     const jsonLd = document.querySelector('script[type="application/ld+json"]');
     expect(jsonLd?.textContent).toContain('"latitude":-15.44');
     expect(jsonLd?.textContent).toContain('"streetAddress":"Kabwata Market"');

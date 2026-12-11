@@ -15,14 +15,13 @@ import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { waMeLinkFromRaw } from "../../../../../lib/social/phone";
+import { normalizeToE164, waMeLinkFromRaw } from "../../../../../lib/social/phone";
 import { ShareLinkButton } from "../../../_components/share-link-button";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchVendorProfile } from "../../_components/detail-fetch/fetch-vendor";
 import { buildStorefrontCompare } from "../../_components/directory/business-home/compare-other-shops";
 import {
   ClipsRow,
-  directionsHref,
   FindUsSection,
   OffersSection,
   ReviewsSection,
@@ -37,6 +36,7 @@ import {
 } from "../../_components/directory/business-home/visible-sections";
 import { FollowVendorButton } from "../../_components/directory/follow-vendor-button";
 import { OtherBranches, type OtherBranch } from "../../_components/directory/other-branches";
+import { ProfileHeaderActions } from "../../_components/directory/profile-header-actions";
 import {
   StorefrontProducts,
   type StorefrontListing,
@@ -592,6 +592,8 @@ export default async function VendorProfilePage({ params }: PageProps) {
   const whatsappHref = vendor.whatsapp_msisdn
     ? waMeLinkFromRaw(vendor.whatsapp_msisdn, t("profile.whatsappPrefill"))
     : null;
+  const callE164 = vendor.whatsapp_msisdn ? normalizeToE164(vendor.whatsapp_msisdn) : null;
+  const callHref = callE164 ? `tel:${callE164}` : null;
 
   const hasRating = reviews.rating_avg !== null && reviews.rating_count > 0;
   const hasAnyStat = hasRating || vendor.order_count > 0;
@@ -629,9 +631,6 @@ export default async function VendorProfilePage({ params }: PageProps) {
   ]
     .filter(Boolean)
     .join(" ");
-
-  const secondaryButton =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded border border-border bg-surface px-4 text-sm font-semibold text-text no-underline hover:border-primary focus-visible:outline-none focus-visible:shadow-focusRing";
 
   return (
     <div
@@ -709,54 +708,56 @@ export default async function VendorProfilePage({ params }: PageProps) {
               ) : null}
             </p>
           </div>
-          {/* Three buttons (§8.3): Follow, WhatsApp, Directions — plus Share. */}
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <FollowVendorButton
-              vendorId={vendor.id}
-              locale={locale}
-              labels={{
-                follow: t("profile.follow"),
-                following: t("profile.following"),
-              }}
-            />
-            {whatsappHref ? (
-              <a
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] no-underline hover:bg-[var(--primary-btn-hover)] focus-visible:outline-none focus-visible:shadow-focusRing"
-                href={whatsappHref}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+          <ProfileHeaderActions
+            callHref={callHref}
+            branch={firstBranch}
+            labels={{
+              call: t("profile.callCta"),
+              directions: t("profile.home.directions"),
+              directionsTo: t("profile.home.directionsTo", {
+                place: firstBranch?.landmark ?? vendor.display_name,
+              }),
+              copyLandmark: t("profile.copyLandmark"),
+              copyLandmarkDone: t("profile.copyLandmarkDone"),
+              open: t("profile.home.openNow"),
+              closed: t("profile.home.closedNow"),
+            }}
+            followSlot={
+              <FollowVendorButton
+                vendorId={vendor.id}
+                locale={locale}
+                labels={{
+                  follow: t("profile.follow"),
+                  following: t("profile.following"),
+                }}
+              />
+            }
+            whatsappSlot={
+              whatsappHref ? (
+                <a
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] no-underline hover:bg-[var(--primary-btn-hover)] focus-visible:outline-none focus-visible:shadow-focusRing"
+                  href={whatsappHref}
+                  rel="noopener noreferrer"
+                  target="_blank"
                 >
-                  <path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7L4 20Z" />
-                </svg>
-                {t("profile.whatsappCta")}
-              </a>
-            ) : null}
-            {firstBranch ? (
-              <a
-                className={secondaryButton}
-                href={directionsHref(firstBranch)}
-                rel="noopener noreferrer"
-                target="_blank"
-                aria-label={t("profile.home.directionsTo", {
-                  place: firstBranch.landmark,
-                })}
-                data-testid="bh-directions"
-              >
-                {t("profile.home.directions")}
-              </a>
-            ) : null}
-            <ShareLinkButton label={shareLabel} title={vendor.display_name} />
-          </div>
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7L4 20Z" />
+                  </svg>
+                  {t("profile.whatsappCta")}
+                </a>
+              ) : null
+            }
+            shareSlot={<ShareLinkButton label={shareLabel} title={vendor.display_name} />}
+          />
         </div>
       </header>
 
