@@ -71,7 +71,9 @@ export function OnboardingFlow({ locale }: OnboardingFlowProps) {
 function AccountOnboardingFlow({
   locale,
   session,
-}: OnboardingFlowProps & { session: NonNullable<ReturnType<typeof useSession>["session"]> }) {
+}: OnboardingFlowProps & {
+  session: NonNullable<ReturnType<typeof useSession>["session"]>;
+}) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const router = useRouter();
@@ -150,7 +152,11 @@ function AccountOnboardingFlow({
     activeSession.current = { active: true, generation };
     setSessionGeneration(generation);
     // A token refresh/retry cannot resend a submission that is still in flight.
-    pending.current = { basics: false, submit: pending.current.submit, upload: false };
+    pending.current = {
+      basics: false,
+      submit: pending.current.submit,
+      upload: false,
+    };
 
     async function bootstrap() {
       setLoading(true);
@@ -203,7 +209,10 @@ function AccountOnboardingFlow({
         }
         const local = readLocalDraft(userId);
         if (local) {
-          const step = resolveResumeStep(local, { resubmitMode: false, rejectedDocs: null });
+          const step = resolveResumeStep(local, {
+            resubmitMode: false,
+            rejectedDocs: null,
+          });
           setDraft({ ...local, step });
           setCurrentStep(step);
         } else {
@@ -322,7 +331,10 @@ function AccountOnboardingFlow({
     };
     setError(null);
     if (Object.keys(basics).length === 0) {
-      setSaveNotice({ kind: "savedLocal", text: t("onboarding.saveLater.savedLocal") });
+      setSaveNotice({
+        kind: "savedLocal",
+        text: t("onboarding.saveLater.savedLocal"),
+      });
       return;
     }
     setSavingLater(true);
@@ -335,7 +347,10 @@ function AccountOnboardingFlow({
       setSaveNotice({ kind: "saved", text: t("onboarding.saveLater.saved") });
     } catch {
       if (isCurrentSession(sessionGeneration)) {
-        setSaveNotice({ kind: "savedLocal", text: t("onboarding.saveLater.savedLocal") });
+        setSaveNotice({
+          kind: "savedLocal",
+          text: t("onboarding.saveLater.savedLocal"),
+        });
       }
     } finally {
       if (isCurrentSession(sessionGeneration)) {
