@@ -1,0 +1,19 @@
+{
+  "aiListingAssist": {
+    "title": "⚠ AI listing assist review",
+    "subtitle": "⚠ Admin hints only — human approval required.",
+    "queue": {
+      "loading": "⚠ Loading…",
+      "empty": "⚠ No open flags.",
+      "dismiss": "⚠ Dismiss",
+      "dismissed": "⚠ Dismissed.",
+      "kind": "⚠ {kind}"
+    }
+  },
+  "hubs": {
+    "moderation": {
+      "aiListingTitle": "⚠ AI listing assist flags",
+      "aiListingBody": "⚠ Duplicate check + listing pre-check hints."
+    }
+  }
+}

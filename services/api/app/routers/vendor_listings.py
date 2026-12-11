@@ -27,6 +27,10 @@ from app.services.kyc.caps import (
     require_listing_cap,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.listing_ai_assist.schedule import (
+    after_listing_saved,
+    after_new_canonical_product,
+)
 from app.services.listings.field_errors import (
     COMPARE_AT_MAX_MULTIPLE,
     ListingIntent,
@@ -37,7 +41,7 @@ from app.services.listings.field_errors import (
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
 from app.services.search import SuggestResponse, run_suggest
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 router = APIRouter(prefix="/vendor/listings", tags=["vendor-listings"])
@@ -603,12 +607,26 @@ async def create_listing(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     limits: Annotated[VendorCapLimits, Depends(require_listing_cap)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> ListingCreateResponse:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     if _resolve_listing_status(body.mode, body.publish) == "active":
         # Publishing counts against the plan's active-listing limit; a draft never does.
         enforce_publish_limit(limits)
-    return create_listing_for_vendor(service_client, vendor=vendor, body=body)
+    response = create_listing_for_vendor(service_client, vendor=vendor, body=body)
+    client = service_client.client
+    background_tasks.add_task(after_listing_saved, client, listing_id=response.listing_id)
+    if body.mode == "new_canonical" and response.product_id and body.category_id:
+        background_tasks.add_task(
+            after_new_canonical_product,
+            client,
+            product_id=response.product_id,
+            name=body.product_name or "",
+            brand=body.brand,
+            category_id=body.category_id,
+            vendor_id=str(vendor["id"]),
+        )
+    return response
 
 
 def create_listing_for_vendor(

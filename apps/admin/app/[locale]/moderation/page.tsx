@@ -50,6 +50,12 @@ export default async function ModerationHubPage({ params }: PageProps) {
       title: t("flagsTitle"),
       body: t("flagsBody"),
     },
+    {
+      key: "aiListing",
+      href: `/${locale}/moderation/ai-listing-assist`,
+      title: t("aiListingTitle"),
+      body: t("aiListingBody"),
+    },
   ] as const;
 
   return (
