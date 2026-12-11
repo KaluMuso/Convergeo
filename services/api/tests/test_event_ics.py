@@ -281,7 +281,7 @@ def test_build_event_ics_paid_event_structure(store: FakeSupabaseStore) -> None:
     assert ics.startswith("BEGIN:VCALENDAR\r\n")
     assert ics.endswith("END:VCALENDAR\r\n")
     assert "VERSION:2.0" in logical
-    assert "PRODID:-//Vergeo5//Events//EN" in logical
+    assert "PRODID:-//Convergeo//Events//EN" in logical
     assert "BEGIN:VEVENT" in logical and "END:VEVENT" in logical
     assert f"UID:{EVENT_PAID}-{INSTANCE_PAID}@vergeo5.com" in logical
     assert "DTSTART:20260912T180000Z" in logical

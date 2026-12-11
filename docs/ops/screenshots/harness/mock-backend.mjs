@@ -17,7 +17,7 @@ const jwk = { ...keys.publicKey.export({ format: "jwk" }), alg: "RS256", kid: KI
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-export function startMockBackend({ port = 54321, log = false } = {}) {
+export function startMockBackend({ port = 54321, log = false, extraFixtures = [] } = {}) {
   const origin = `http://127.0.0.1:${port}`;
   const issuer = `${origin}/auth/v1`;
   const unhandled = new Map();
@@ -100,7 +100,7 @@ export function startMockBackend({ port = 54321, log = false } = {}) {
     if (path.startsWith("/auth/v1/")) return reply(200, {});
 
     const key = `${req.method} ${path}`;
-    for (const [method, route, handler] of emptyApi ? [] : fixtures) {
+    for (const [method, route, handler] of emptyApi ? [] : [...extraFixtures, ...fixtures]) {
       if (method !== req.method && method !== "*") continue;
       const match = route instanceof RegExp ? path.match(route) : null;
       const exact = typeof route === "string" && route === path;
