@@ -31,6 +31,7 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from enum import StrEnum
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -38,6 +39,7 @@ from app.core.auth import CurrentUser, get_current_user, require_admin_scope
 from app.deps import get_supabase_client
 from app.main import create_app
 from fastapi import FastAPI
+from fastapi.params import Depends as FastAPIDepends
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -243,23 +245,76 @@ class RouteEntry:
         return "{" in self.path
 
 
-def _iter_api_routes(app: FastAPI) -> Generator[APIRoute, None, None]:
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            yield route
-        # FastAPI >=0.130 wraps include_router() results in _IncludedRouter, which
-        # exposes the underlying APIRouter via `original_router`.
-        original = getattr(route, "original_router", None)
-        if original is not None:
-            for sub in getattr(original, "routes", []):
-                if isinstance(sub, APIRoute):
-                    yield sub
+def _router_dependency_calls(router: object) -> tuple[Any, ...]:
+    calls: list[Any] = []
+    for item in getattr(router, "dependencies", None) or ():
+        if isinstance(item, FastAPIDepends):
+            calls.append(item.dependency)
+    return tuple(calls)
 
 
-def _detect_dependency_guard(route: APIRoute) -> tuple[bool, frozenset[str]]:
+def _iter_api_routes(
+    app: FastAPI,
+) -> Generator[tuple[str, APIRoute, tuple[Any, ...]], None, None]:
+    """Yield (absolute path, route) for every mounted APIRoute.
+
+    Mirrors ``ratelimit_policies._iter_routes`` / ``test_admin_role_route_matrix``:
+    ``include_router`` children live under ``_IncludedRouter`` with a relative
+    ``route.path``; the mount prefix comes from ``include_context.prefix``.
+    """
+
+    def walk(
+        routes: object,
+        *,
+        prefix: str,
+        inherited: tuple[Any, ...],
+    ) -> Generator[tuple[str, APIRoute, tuple[Any, ...]], None, None]:
+        if not isinstance(routes, (list, tuple)):
+            return
+        for route in routes:
+            if isinstance(route, APIRoute):
+                yield prefix + route.path, route, inherited
+            original = getattr(route, "original_router", None)
+            if original is not None:
+                nested_prefix = (
+                    getattr(getattr(route, "include_context", None), "prefix", "") or ""
+                )
+                merged = inherited + _router_dependency_calls(original)
+                yield from walk(
+                    getattr(original, "routes", None),
+                    prefix=prefix + nested_prefix,
+                    inherited=merged,
+                )
+                continue
+            nested = getattr(route, "routes", None)
+            if nested is not None:
+                yield from walk(nested, prefix=prefix, inherited=inherited)
+
+    yield from walk(app.routes, prefix="", inherited=())
+
+
+def _guard_from_call(call: object | None, *, roles: set[str], has_current_user: bool) -> bool:
+    if call is get_current_user:
+        has_current_user = True
+    if call is require_admin_scope:
+        roles |= {"admin", "moderator", "superadmin"}
+    if call is not None and getattr(call, "__name__", "") == "_require_role":
+        for cell in getattr(call, "__closure__", None) or ():
+            value = cell.cell_contents
+            if isinstance(value, frozenset):
+                roles |= {r for r in value if isinstance(r, str)}
+    return has_current_user
+
+
+def _detect_dependency_guard(
+    route: APIRoute,
+    inherited_calls: tuple[Any, ...] = (),
+) -> tuple[bool, frozenset[str]]:
     """Return (requires_authenticated_user, required_roles) from the dependant tree."""
     roles: set[str] = set()
     has_current_user = False
+    for call in inherited_calls:
+        has_current_user = _guard_from_call(call, roles=roles, has_current_user=has_current_user)
     stack = [route.dependant]
     seen: set[int] = set()
     while stack:
@@ -267,30 +322,25 @@ def _detect_dependency_guard(route: APIRoute) -> tuple[bool, frozenset[str]]:
         if id(dep) in seen:
             continue
         seen.add(id(dep))
-        call = dep.call
-        if call is get_current_user:
-            has_current_user = True
-        if call is require_admin_scope:
-            roles |= {"admin", "moderator", "superadmin"}
-        # require_role(...) returns a closure named `_require_role` closing over the
-        # required-role frozenset.
-        if call is not None and getattr(call, "__name__", "") == "_require_role":
-            for cell in getattr(call, "__closure__", None) or ():
-                value = cell.cell_contents
-                if isinstance(value, frozenset):
-                    roles |= {r for r in value if isinstance(r, str)}
+        has_current_user = _guard_from_call(
+            dep.call, roles=roles, has_current_user=has_current_user
+        )
         stack.extend(dep.dependencies)
     return has_current_user, frozenset(roles)
 
 
-def _classify(route: APIRoute, method: str) -> RouteEntry:
-    path = route.path
+def _classify(
+    route: APIRoute,
+    method: str,
+    path: str,
+    inherited_calls: tuple[Any, ...],
+) -> RouteEntry:
     if path.startswith("/internal/"):
         return RouteEntry(method, path, AuthClass.INTERNAL_TOKEN, frozenset())
     if path.startswith("/webhooks/"):
         return RouteEntry(method, path, AuthClass.WEBHOOK_SIGNED, frozenset())
 
-    has_user, roles = _detect_dependency_guard(route)
+    has_user, roles = _detect_dependency_guard(route, inherited_calls)
     if roles:
         return RouteEntry(method, path, AuthClass.ROLE, roles)
     if has_user:
@@ -309,9 +359,9 @@ def _build_matrix() -> list[RouteEntry]:
     app = create_app()
     entries: list[RouteEntry] = []
     seen: set[tuple[str, str]] = set()
-    for route in _iter_api_routes(app):
+    for path, route, inherited in _iter_api_routes(app):
         for method in sorted((route.methods or set()) - {"HEAD", "OPTIONS"}):
-            entry = _classify(route, method)
+            entry = _classify(route, method, path, inherited)
             if entry.key in seen:
                 continue
             seen.add(entry.key)
@@ -412,6 +462,21 @@ def test_matrix_covers_every_route_times_role() -> None:
             assert outcome in ("allow", "deny")
             cells += 1
     assert cells == len(ROUTES) * len(ALL_PERSONAS)
+
+
+def test_matrix_covers_openapi_operations() -> None:
+    """Every OpenAPI operation must appear in the structural matrix (issue #1368)."""
+    app = create_app()
+    schema = app.openapi()
+    openapi_ops: set[tuple[str, str]] = set()
+    for path, methods in schema["paths"].items():
+        for method in methods:
+            upper = method.upper()
+            if upper in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                openapi_ops.add((upper, path))
+    matrix_ops = {entry.key for entry in ROUTES}
+    missing = sorted(openapi_ops - matrix_ops)
+    assert not missing, f"OpenAPI operations missing from authz matrix: {missing[:20]}"
 
 
 def test_matrix_summary(capsys: pytest.CaptureFixture[str]) -> None:
@@ -556,10 +621,10 @@ def test_public_routes_have_no_auth_guard() -> None:
     """Registered public routes must genuinely carry no bearer/role dependency."""
     app = create_app()
     guard_by_key: dict[tuple[str, str], tuple[bool, frozenset[str]]] = {}
-    for route in _iter_api_routes(app):
-        has_user, roles = _detect_dependency_guard(route)
+    for path, route, inherited in _iter_api_routes(app):
+        has_user, roles = _detect_dependency_guard(route, inherited)
         for method in sorted((route.methods or set()) - {"HEAD", "OPTIONS"}):
-            guard_by_key[(method, route.path)] = (has_user, roles)
+            guard_by_key[(method, path)] = (has_user, roles)
 
     for key in PUBLIC_OPEN_ROUTES | SIGNED_LINK_ROUTES:
         has_user, roles = guard_by_key.get(key, (False, frozenset()))
