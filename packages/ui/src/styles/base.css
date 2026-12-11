@@ -1212,6 +1212,22 @@
   color: var(--panel-text);
 }
 
+.v-hero__pause {
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--panel-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v-hero__pause:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Frosted overlay on hero photography (panel ink stays on --panel-text). */
 .v-hero__slide-scrim {
   position: absolute;
@@ -1232,6 +1248,25 @@
     );
 }
 
+@media (max-width: 23.99rem) {
+  .v-hero__slide-scrim {
+    background:
+      linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--panel) 94%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 72%, transparent) 42%,
+        color-mix(in srgb, var(--panel) 35%, transparent) 68%,
+        transparent 88%
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--panel) 96%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 68%, transparent) 55%,
+        transparent 92%
+      );
+  }
+}
+
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .v-hero__slide-scrim::after {
     content: "";
@@ -1243,6 +1278,12 @@
     backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
     mask-image: linear-gradient(to top, black 0%, transparent 100%);
     -webkit-mask-image: linear-gradient(to top, black 0%, transparent 100%);
+  }
+
+  @media (max-width: 23.99rem) {
+    .v-hero__slide-scrim::after {
+      height: 55%;
+    }
   }
 }
 

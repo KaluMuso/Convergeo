@@ -117,7 +117,9 @@
         "previous": "Previous slide",
         "next": "Next slide",
         "slideOf": "Slide {current} of {total}",
-        "ariaLabel": "Homepage hero carousel"
+        "ariaLabel": "Homepage hero carousel",
+        "pause": "Pause",
+        "resume": "Resume"
       },
       "slides": {
         "fashion": {
