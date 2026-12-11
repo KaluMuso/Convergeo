@@ -7715,6 +7715,7 @@ export type Database = {
           notif_prefs: Json
           phone: string | null
           updated_at: string
+          whatsapp_opt_in_at: string | null
         }
         Insert: {
           contact_requests_from?: string
@@ -7727,6 +7728,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Update: {
           contact_requests_from?: string
@@ -7739,6 +7741,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Relationships: []
       }

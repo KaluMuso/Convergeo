@@ -239,6 +239,7 @@ async def test_send_builds_cloud_api_payload_contract(monkeypatch: pytest.Monkey
 
     result = await adapter.send(message)
     assert result.success is True
+    assert result.provider_message_id == "wamid.test"
 
     assert captured["url"] == "https://graph.facebook.com/v23.0/1234567890/messages"
     assert captured["headers"]["authorization"] == "Bearer test-token"
