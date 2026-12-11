@@ -153,6 +153,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("kyc_nudge", "vendor", "Verification nudge", "n/a", kind=_MKT),
     _e("vendor_onboarding_nudge", "vendor", "Onboarding next-step nudge", "n/a", kind=_MKT),
     _e("stale_listing_alert", "vendor", "Stale listing refresh nudge", "n/a", kind=_MKT),
+    _e("vendor_coach_weekly", "vendor", "Weekly seller coach", "n/a", kind=_MKT),
 )
 
 BY_TEMPLATE: dict[str, Entry] = {entry.template: entry for entry in INVENTORY}

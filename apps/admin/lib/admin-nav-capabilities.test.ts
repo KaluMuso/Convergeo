@@ -93,6 +93,7 @@ describe("admin navigation from current API permissions", () => {
         "extras",
         "importRequests",
         "madeInZambia",
+        "vendorCoach",
       ],
     ],
     ["ads.manage", ["merch", "homeFeed", "advertising", "offers"]],
@@ -122,6 +123,7 @@ describe("admin navigation from current API permissions", () => {
       "extras",
       "importRequests",
       "madeInZambia",
+      "vendorCoach",
     ]);
     const caps = resolveAdminNavCapabilities(["finance.read", "analytics.read"]);
     expect(caps.disputes).toBe(false);

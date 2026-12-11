@@ -125,6 +125,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `kyc_nudge`               | vendor   | Verification nudge          | vendors@       | -                    | no                    |
 | `vendor_onboarding_nudge` | vendor   | Onboarding next-step nudge  | vendors@       | -                    | no                    |
 | `stale_listing_alert`     | vendor   | Stale listing refresh nudge | vendors@       | -                    | no                    |
+| `vendor_coach_weekly`     | vendor   | Weekly seller coach         | vendors@       | admin approve + flag | no                    |
 
 ## Known gaps (need a decision, not code)
 

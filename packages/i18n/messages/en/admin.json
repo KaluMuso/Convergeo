@@ -77,6 +77,7 @@
     "trials": "Free trials",
     "importRequests": "Import requests",
     "madeInZambia": "Made in Zambia",
+    "vendorCoach": "Vendor coach",
     "askAudit": "Ask Vergeo audit"
   },
   "boards": {
@@ -3295,6 +3296,29 @@
       "rateLimited": "Too many changes. Wait a moment."
     },
     "loading": "Loading claims…",
+    "retry": "Retry"
+  },
+  "vendorCoach": {
+    "title": "Weekly vendor coach",
+    "intro": "Draft seller tips from real shop stats. Nothing is emailed or shown in the vendor app until you approve and the vendor_coach_send flag is on.",
+    "draftHint": "Draft text is English only (Convergeo brand). Bemba/Nyanja in-app strings stay on review queue until native sign-off.",
+    "empty": "No drafts here.",
+    "filterLabel": "Status",
+    "status": {
+      "pending_review": "Awaiting review",
+      "approved": "Approved (not sent)",
+      "rejected": "Rejected",
+      "sent": "Sent"
+    },
+    "approve": "Approve",
+    "reject": "Reject",
+    "approved": "Draft approved.",
+    "rejected": "Draft rejected.",
+    "errors": {
+      "load": "Could not load coach drafts.",
+      "action": "Could not save. Try again."
+    },
+    "loading": "Loading drafts…",
     "retry": "Retry"
   },
   "askAudit": {

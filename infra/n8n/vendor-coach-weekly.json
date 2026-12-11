@@ -1,0 +1,105 @@
+{
+  "name": "Vendor Weekly Coach (admin review)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "vendor-coach-schedule",
+      "name": "Mondays 08:00 Lusaka",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.API_URL}}/internal/n8n/vendor-coach/tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_N8N_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "vendor-coach-tick",
+      "name": "Build Coach Drafts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal N8N"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.all();\nif (input.length !== 1 || !input[0] || !input[0].json) {\n  throw new Error('Coach tick returned unexpected item count');\n}\nconst src = input[0].json;\nconst validCount = (value) => Number.isSafeInteger(value) && value >= 0;\nif (typeof src.enabled !== 'boolean' || !validCount(src.created) || !validCount(src.skipped)) {\n  throw new Error('Coach tick returned invalid counts');\n}\nreturn [{ json: { enabled: src.enabled, created: src.created, skipped: src.skipped } }];"
+      },
+      "id": "assert-coach-outcome",
+      "name": "Assert Tick Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [780, 300]
+    }
+  ],
+  "connections": {
+    "Mondays 08:00 Lusaka": {
+      "main": [
+        [
+          {
+            "node": "Build Coach Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Coach Drafts": {
+      "main": [
+        [
+          {
+            "node": "Assert Tick Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka"
+  },
+  "versionId": "vendor-coach-weekly-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "pilot-automations",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

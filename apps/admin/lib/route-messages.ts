@@ -45,6 +45,7 @@ export const ROUTE_SPEC = {
   inventory: { admin: ["oversightUi"] },
   kyc: { admin: ["common", "kyc"] },
   "made-in-zambia": { admin: ["madeInZambia"] },
+  "vendor-coach": { admin: ["vendorCoach"] },
   merch: { admin: ["merch"] },
   moderation: { admin: ["flags", "moderation"] },
   notifications: {},

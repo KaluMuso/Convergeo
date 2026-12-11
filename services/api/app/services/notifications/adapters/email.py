@@ -579,6 +579,11 @@ def render_email_html(
     )
     if template_name == "low_stock_alert":
         vars_map["product_title"] = html.escape(str(payload.get("title") or "your listing"))
+    if template_name == "vendor_coach_weekly":
+        body_text = str(payload.get("body_text") or "")
+        vars_map["coach_body_html"] = "<br>".join(
+            html.escape(line) for line in body_text.splitlines() if line.strip()
+        )
     next_payout = payload.get("next_payout_ngwee")
     vars_map.update(
         {
