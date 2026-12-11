@@ -10,7 +10,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.routers.admin_base import router
+from app.routers.admin_base import router as admin_router
 from app.services.events.high_value import load_high_value_gmv_ngwee, projected_paid_gmv_ngwee
 from fastapi import Depends
 from pydantic import BaseModel, Field
@@ -50,7 +50,7 @@ class HighValueQueueResponse(BaseModel):
     threshold_ngwee: int = Field(gt=0)
 
 
-@router.get("/events/high-value-queue", response_model=HighValueQueueResponse)
+@admin_router.get("/events/high-value-queue", response_model=HighValueQueueResponse)
 def list_high_value_queue(
     current_user: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -86,7 +86,7 @@ def list_high_value_queue(
     return HighValueQueueResponse(items=items, threshold_ngwee=threshold)
 
 
-@router.post(
+@admin_router.post(
     "/events/{event_id}/high-value-verify",
     response_model=HighValueVerifyResponse,
 )

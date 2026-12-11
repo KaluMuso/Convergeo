@@ -15,7 +15,7 @@ from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
-from app.routers.admin_base import router
+from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.services.events.advance_policy import (
     AdvanceDebtRow,
@@ -90,7 +90,7 @@ def _debt_out(row: AdvanceDebtRow) -> AdvanceDebtOut:
     )
 
 
-@router.get("/event-advance-debts", response_model=AdvanceDebtListOut)
+@admin_router.get("/event-advance-debts", response_model=AdvanceDebtListOut)
 def get_event_advance_debts(
     current_user: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     status: Annotated[DebtStatus | None, Query()] = None,
@@ -104,7 +104,7 @@ def get_event_advance_debts(
     return AdvanceDebtListOut(items=[_debt_out(row) for row in rows])
 
 
-@router.post("/event-advance-debts/repayments", response_model=RepaymentOut)
+@admin_router.post("/event-advance-debts/repayments", response_model=RepaymentOut)
 def post_event_advance_repayment(
     body: RepaymentIn,
     current_user: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],

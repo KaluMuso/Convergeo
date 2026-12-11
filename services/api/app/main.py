@@ -36,12 +36,18 @@ logger = logging.getLogger(__name__)
 
 def discover_routers() -> list[APIRouter]:
     routers: list[APIRouter] = []
+    seen_router_ids: set[int] = set()
     package = importlib.import_module("app.routers")
     for module_info in pkgutil.iter_modules(package.__path__, package.__name__ + "."):
         module = importlib.import_module(module_info.name)
         router = getattr(module, "router", None)
-        if isinstance(router, APIRouter):
-            routers.append(router)
+        if not isinstance(router, APIRouter):
+            continue
+        router_id = id(router)
+        if router_id in seen_router_ids:
+            continue
+        seen_router_ids.add(router_id)
+        routers.append(router)
     return routers
 
 
