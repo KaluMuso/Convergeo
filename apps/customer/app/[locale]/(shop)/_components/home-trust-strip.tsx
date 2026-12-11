@@ -1,12 +1,12 @@
-/** Slim post-hero trust strip for the customer homepage (MoMo escrow + COD cap). */
+/** Slim post-hero trust strip for the customer homepage (MoMo escrow + fulfilment). */
 
-import { LcRefreshCw, LcShieldCheck, LcTruck, LcWallet } from "@vergeo/ui/src/lucide-icons";
+import { LcRefreshCw, LcShieldCheck, LcTruck } from "@vergeo/ui/src/lucide-icons";
 
 import { CustomerTrustStrip, type CustomerTrustStripItem } from "@/components/customer-trust-strip";
 
 export type HomeTrustStripLabels = {
   ariaLabel: string;
-  cod: string;
+  escrow: string;
   verified: string;
   lusaka: string;
   returns: string;
@@ -21,11 +21,11 @@ const ICON_CLASS = "size-5";
 export function HomeTrustStrip({ labels }: HomeTrustStripProps) {
   const items: CustomerTrustStripItem[] = [
     {
-      id: "cod",
-      label: labels.cod,
+      id: "escrow",
+      label: labels.escrow,
       hue: "green",
-      testId: "home-trust-cod",
-      icon: <LcWallet className={ICON_CLASS} duotone aria-hidden />,
+      testId: "home-trust-escrow",
+      icon: <LcShieldCheck className={ICON_CLASS} duotone aria-hidden />,
     },
     {
       id: "verified",

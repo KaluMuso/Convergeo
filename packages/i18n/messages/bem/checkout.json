@@ -39,7 +39,7 @@
     "loadErrorBody": "Checkeni connection no wesheni limbi. Ama-items yenu tayapwa.",
     "loadErrorRetry": "Wesheni limbi",
     "multiSellerNote": "Ama-items ukufuma ku abashitisha bambi yangaba na delivery nangu pickup iyapusana. Ushitisha cila umo asala fulfilment yakwe pa checkout.",
-    "escrowTeaser": "Cash on delivery: lipileni rider ilyo order yafika. Mukamona nga order yenu yalinga pa checkout.",
+    "escrowTeaser": "⚠ Pay with MTN or Airtel Mobile Money or card and we hold the money until you confirm delivery; the seller is paid after that.",
     "stockUnavailableNotice": "Icintu tacili mu stock. Loleni cart yenu ilyo tamwapita ku checkout.",
     "summaryHeading": "Summary ya order",
     "sellerIndex": "Ushitisha {index} wa {total}",

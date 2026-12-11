@@ -64,7 +64,7 @@
     "loadErrorBody": "请检查网络，然后点“重试”。商品不会丢失。",
     "loadErrorRetry": "重试",
     "multiSellerNote": "商品来自不同卖家。每个卖家可分别选择送货或自取。",
-    "escrowTeaser": "货到付款：把现金交给骑手。结账时会告诉您是否可以这样付。",
+    "escrowTeaser": "使用 MTN 或 Airtel 移动货币或银行卡支付，我们保管资金直至您确认收货，之后卖家才会收款。",
     "stockUnavailableNotice": "有一件商品已售完。请先检查购物车。",
     "summaryHeading": "订单摘要",
     "sellerIndex": "卖家 {index}/{total}",

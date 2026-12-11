@@ -90,11 +90,11 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait dans tout le pays."
+      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — Mobile Money et cartes en séquestre, livraison à Lusaka, retrait national."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison · Livraison à Lusaka · Retrait national"
+      "message": "Mobile Money et cartes en séquestre · Livraison à Lusaka · Retrait national"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
@@ -140,7 +140,7 @@
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
       "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
-      "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
+      "escrow": "Vous payez → Détenu par Convergeo → Libéré"
     },
     "demo": {
       "sampleListing": "Annonce exemple"
@@ -247,7 +247,7 @@
     },
     "trustStrip": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
-      "cod": "Paiement à la livraison",
+      "escrow": "Mobile Money et cartes en séquestre",
       "verified": "Vendeurs vérifiés",
       "lusaka": "Livraison à Lusaka",
       "returns": "Retours faciles"
@@ -399,7 +399,7 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt."
+      "escrow": "Les paiements Mobile Money et par carte sont détenus par Convergeo jusqu'à confirmation de livraison."
     },
     "condition": {
       "new": "Neuf",
