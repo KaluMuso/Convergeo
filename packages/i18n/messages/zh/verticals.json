@@ -1,0 +1,28 @@
+{
+  "shell": {
+    "demoTitle": "垂直壳层预览",
+    "demoLead": "共享详情布局（V1）的演示页，未接入线上路由。",
+    "scenarioLabel": "场景",
+    "priceAria": "价格"
+  },
+  "primaryAction": {
+    "addToCart": "加入购物车",
+    "buyTickets": "购票",
+    "book": "立即预订",
+    "requestQuote": "请求报价",
+    "requestBulkPrice": "索取批发价",
+    "contact": "联系",
+    "comingSoon": "即将上线",
+    "moqNotMet": "最低起订量为 {moq} 件"
+  },
+  "demo": {
+    "products": "商品（立即购买）",
+    "services": "服务（可预订）",
+    "events": "活动门票",
+    "suppliesVerified": "供应（已认证买家）",
+    "suppliesLocked": "供应（认证后见批发价）",
+    "suppliesMoq": "供应（未达起订量）",
+    "unknownArchetype": "未知类型",
+    "flagOff": "功能关闭"
+  }
+}
