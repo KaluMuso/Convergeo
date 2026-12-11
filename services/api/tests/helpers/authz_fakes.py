@@ -144,6 +144,16 @@ class RecordingClient:
         return [w for w in self.writes if w[1] == table]
 
 
+class _FlagRow(dict[str, Any]):
+    """feature_flags row: every flag is ON, so flag-gated routes reach their handler."""
+
+    def __missing__(self, key: str) -> Any:
+        return True
+
+    def get(self, key: str, default: Any = None) -> Any:  # noqa: ARG002
+        return 100 if "percent" in key or "rollout" in key else True
+
+
 class _PoisonRow(dict[str, Any]):
     """A row where every column that is read looks like it belongs to ``owner``."""
 
@@ -192,10 +202,18 @@ class PoisonClient(RecordingClient):
         return False
 
     def select_rows(self, table: str, filters: list[tuple[str, str, Any]]) -> list[dict[str, Any]]:
+        if table == "feature_flags":
+            return [_FlagRow()]
         for op, _column, value in filters:
             if op == "eq" and value in self._caller_ids:
                 row = self._caller_rows.get(table)
-                return [dict(row)] if row else []  # the caller's own row, or nothing
+                if not row:
+                    return []
+                # The caller's own row, but only if the query's other equality filters
+                # really match it (e.g. ``.eq("id", someone_elses_branch)`` must not).
+                if all(row[c] == v for o, c, v in filters if o == "eq" and c in row):
+                    return [dict(row)]
+                return []
         return [_PoisonRow(self._owner)]
 
 

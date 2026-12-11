@@ -14,6 +14,12 @@ the caller (an owner-scoped query), which returns nothing, exactly as Postgres w
 So a handler that checks ``row.customer_id == me`` or scopes its query by the caller
 refuses; a handler that forgets either one answers 2xx or writes, and is caught.
 
+Contributors: the four dicts/sets near the top are the whole policy. ``SHARED_ID_ROUTES``
+(legitimately open to any signed-in user), ``IDEMPOTENT_SCOPED_DELETES`` (204 either way,
+nothing of A's touched), ``KNOWN_BROKEN`` (strict xfail + issue) and ``UNVERIFIED`` (routes this
+fake cannot prove; a trip-wire keeps it exact). Every feature flag reads ON here, and a refusal
+only counts if it is an ownership refusal, not ``feature_disabled``.
+
 Intentionally shared routes live in ``SHARED_ID_ROUTES`` with a reason. A route that
 is really broken is marked ``xfail(strict=True)`` via ``KNOWN_BROKEN`` and needs a
 filed issue; never a skip. ``test_checker_*`` proves the checker itself fails on a
@@ -45,10 +51,26 @@ OBJECT_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
 ADMIN_ROLES = frozenset({"admin", "moderator", "superadmin"})
 
 # RPCs that only touch the CALLER's own bookkeeping (rate-limit counters), not the object.
-CALLER_SCOPED_RPCS = frozenset({"bump_rate_counter"})
+CALLER_SCOPED_RPCS = frozenset({"bump_rate_counter", "my_contact_requests"})
 
 # (METHOD, path) -> why any authenticated caller may legitimately succeed.
 SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
+    (
+        "DELETE",
+        "/contacts/{user_id}",
+    ): "{user_id} is the TARGET contact; acts as the caller (p_actor).",
+    (
+        "POST",
+        "/contacts/{user_id}/block",
+    ): "{user_id} is the user being blocked; acts as the caller.",
+    (
+        "POST",
+        "/contacts/{user_id}/report",
+    ): "{user_id} is the user reported; row carries the reporter.",
+    (
+        "GET",
+        "/people/{handle}",
+    ): "Public-ish profile card lookup by handle, resolved as the caller.",
     ("PUT", "/vendors/{vendor_id}/follow"): (
         "Any signed-in user may follow any active vendor; the id is the TARGET, and the "
         "only row written carries the caller's own user_id."
@@ -63,7 +85,22 @@ SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
 _NO_DB = "crashed on the fake (raw-SQL path): a real database is needed to prove ownership"
 _BODY = "body/query not synthesizable from the schema, so the handler was not reached"
 _STATE = "stopped by a state check; ownership layer not isolated"
+_GATE = "refused by a flag/KYC gate that fires before ownership (not an ownership refusal)"
 UNVERIFIED: dict[tuple[str, str], str] = {
+    ("GET", "/organiser/events/{event_id}"): _GATE,
+    ("PATCH", "/organiser/events/{event_id}"): _GATE,
+    ("POST", "/organiser/events/{event_id}/cancel"): _GATE,
+    ("POST", "/organiser/events/{event_id}/end"): _GATE,
+    ("POST", "/organiser/events/{event_id}/publish"): _GATE,
+    ("GET", "/vendor/ai-assist/catalog/{product_id}/options"): _GATE,
+    ("POST", "/clips/{clip_id}/comments"): _GATE,
+    ("GET", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
+    ("PATCH", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
+    ("POST", "/vendor/event-collaboration/requests/{request_id}/approve"): _GATE,
+    ("POST", "/vendor/event-collaboration/requests/{request_id}/decline"): _GATE,
+    ("POST", "/vendor/event-collaboration/requests/{request_id}/publish"): _GATE,
+    ("POST", "/vendor/event-collaboration/requests/{request_id}/request-changes"): _GATE,
+    ("POST", "/vendor/event-collaboration/requests/{request_id}/submit"): _GATE,
     ("DELETE", "/account/addresses/{address_id}"): _NO_DB,
     ("GET", "/account/addresses/{address_id}"): _NO_DB,
     ("PATCH", "/account/addresses/{address_id}"): _BODY,
@@ -213,6 +250,7 @@ class _Harness:
         self.app: FastAPI = create_app()
         self.spec: dict[str, Any] = self.app.openapi()
         self.results: dict[str, int] = {}
+        self.codes: dict[str, str] = {}
         self.db = PoisonClient(owner=OWNER_A, caller_ids=frozenset())
         self.user = CurrentUser(id=CALLER_CUSTOMER, roles=frozenset({"customer"}), token="t")
         self.app.dependency_overrides[get_current_user] = lambda: self.user
@@ -241,6 +279,10 @@ class _Harness:
                 json=_body_for(self.spec, entry.method, entry.path),
             )
         self.results[case.id] = resp.status_code
+        try:
+            self.codes[case.id] = str(resp.json().get("error", {}).get("code", ""))
+        except ValueError:
+            self.codes[case.id] = ""
         return resp.status_code, self.db
 
 
@@ -256,7 +298,10 @@ class _Wrapper:
 @pytest.fixture(scope="module")
 def _module_harness() -> Iterator[_Harness]:
     mp = pytest.MonkeyPatch()
-    mp.setenv("SUPABASE_DB_POOL_TIMEOUT", "0.2")  # raw-SQL routes fail fast without a DB
+    # Raw-SQL routes must fail fast AND identically on every machine, so point them at a
+    # closed port instead of whatever database the developer may have running.
+    mp.setenv("SUPABASE_DB_URL", "postgresql://nobody:nobody@127.0.0.1:1/none")
+    mp.setenv("SUPABASE_DB_POOL_TIMEOUT", "0.2")
     yield _Harness()  # create_app() is slow: build it once per module
     mp.undo()
 
@@ -267,6 +312,12 @@ def harness(_module_harness: _Harness, monkeypatch: pytest.MonkeyPatch) -> _Harn
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.supabase_client.get_supabase_service_client", lambda: wrapper)
     return _module_harness
+
+
+def _proves_ownership(status: int, code: str) -> bool:
+    """403/404 with an ownership-style error code. A 404 ``feature_disabled`` or a 403
+    ``kyc_required`` is a gate that fires BEFORE any ownership logic, so it proves nothing."""
+    return status in (403, 404) and (code == "forbidden" or code.endswith("not_found"))
 
 
 def _verdict(status: int, db: PoisonClient, *, allow_2xx: bool = False) -> list[str]:
@@ -319,10 +370,11 @@ def test_unverified_routes_are_exactly_the_listed_ones(harness: _Harness) -> Non
         status = harness.results.get(case.id)
         if status is None:
             status, _db = harness.call(case)
-        if status in (403, 404) or case.entry.key in IDEMPOTENT_SCOPED_DELETES:
+        code = harness.codes[case.id]
+        if _proves_ownership(status, code) or case.entry.key in IDEMPOTENT_SCOPED_DELETES:
             continue
         actual[case.entry.key] = status
-    listed = {k for k in UNVERIFIED}
+    listed = set(UNVERIFIED)
     assert set(actual) == listed, (
         f"newly unverified (add with a reason): {sorted(set(actual) - listed)}; "
         f"now verified (remove from UNVERIFIED): {sorted(listed - set(actual))}"

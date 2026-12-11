@@ -8,7 +8,8 @@ is the ownership check and not a broken fixture.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -120,16 +121,42 @@ def test_gift_receipt_owner_gets_it_control(monkeypatch: pytest.MonkeyPatch) -> 
 # --------------------------------------------------------------------------- pay at door
 
 _DELIVERY = "app.routers.order_delivery"
+_DOOR_SVC = "app.services.payments.door"
 
 
-def _door_patches(owner_row: tuple[str, str, str] | None):  # type: ignore[no-untyped-def]
-    return (
-        patch(f"{_DELIVERY}.dispatch_service.order_owner_and_vendor", return_value=owner_row),
-        patch(f"{_DELIVERY}.dispatch_service.is_courier_dispatch_enabled", return_value=False),
-        patch(f"{_DELIVERY}.door_payments.is_pay_at_door_enabled", return_value=False),
-        patch(f"{_DELIVERY}.door_payments.request_door_payment", new_callable=AsyncMock),
-        patch(f"{_DELIVERY}.door_payments.poll_door_payment", new_callable=AsyncMock),
-    )
+class _Door:
+    """Door-payment seams, with BOTH feature flags ON so a refusal can only be ownership."""
+
+    def __init__(self, owner_row: tuple[str, str, str] | None) -> None:
+        dispatch = MagicMock(id="dispatch-1")
+        self._patches = [
+            patch(f"{_DELIVERY}.dispatch_service.order_owner_and_vendor", return_value=owner_row),
+            patch(f"{_DELIVERY}.dispatch_service.is_courier_dispatch_enabled", return_value=True),
+            patch(f"{_DELIVERY}.door_payments.is_pay_at_door_enabled", return_value=True),
+            patch(f"{_DELIVERY}.fetch_latest_dispatch_for_order", return_value=dispatch),
+            patch(f"{_DELIVERY}.door_payments.door_status", return_value=_status()),
+            patch(f"{_DELIVERY}.door_payments.request_door_payment", new_callable=AsyncMock),
+            patch(f"{_DELIVERY}.door_payments.poll_door_payment", new_callable=AsyncMock),
+        ]
+        self.mocks: list[MagicMock] = []
+
+    def __enter__(self) -> _Door:
+        self.mocks = [p.start() for p in self._patches]
+        self.request = self.mocks[5]
+        self.poll = self.mocks[6]
+        for mock in (self.request, self.poll):
+            mock.return_value = _status()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        for p in self._patches:
+            p.stop()
+
+
+def _status() -> Any:
+    from app.services.payments.door import disabled_status
+
+    return disabled_status(enabled=True, applies=True)
 
 
 @pytest.mark.parametrize(
@@ -141,30 +168,41 @@ def test_door_payment_other_customer_gets_404_and_no_prompt(
     monkeypatch: pytest.MonkeyPatch, method: str, suffix: str, body: dict[str, str] | None
 ) -> None:
     fake = _seed()
-    owners, courier, door_on, request, poll = _door_patches((OWNER, VENDOR, VENDOR_OWNER))
-    with owners, courier, door_on, request as request_mock, poll as poll_mock:
-        with _client(monkeypatch, fake, STRANGER) as client:
-            resp = client.request(
-                method, f"/account/orders/{ORDER}/door-payment{suffix}", headers=AUTH, json=body
-            )
+    with _Door((OWNER, VENDOR, VENDOR_OWNER)) as door, _client(monkeypatch, fake, STRANGER) as c:
+        resp = c.request(
+            method, f"/account/orders/{ORDER}/door-payment{suffix}", headers=AUTH, json=body
+        )
     assert resp.status_code == 404, resp.text
-    request_mock.assert_not_awaited()
-    poll_mock.assert_not_awaited()
+    assert resp.json()["error"]["code"] == "not_found"
+    door.request.assert_not_awaited()
+    door.poll.assert_not_awaited()
     assert fake.writes == []
 
 
-def test_door_payment_unknown_order_is_404(monkeypatch: pytest.MonkeyPatch) -> None:
-    owners, courier, door_on, request, poll = _door_patches(None)
-    with owners, courier, door_on, request, poll:
-        with _client(monkeypatch, _seed(), OWNER) as client:
-            resp = client.get(f"/account/orders/{ORDER}/door-payment", headers=AUTH)
-    assert resp.status_code == 404
-
-
-def test_door_payment_owner_passes_ownership_control(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Control: owner is not refused (feature off -> 200 'disabled' view, not 404)."""
-    owners, courier, door_on, request, poll = _door_patches((OWNER, VENDOR, VENDOR_OWNER))
-    with owners, courier, door_on, request, poll:
-        with _client(monkeypatch, _seed(), OWNER) as client:
-            resp = client.get(f"/account/orders/{ORDER}/door-payment", headers=AUTH)
+@pytest.mark.parametrize(
+    ("method", "suffix", "body"),
+    [("GET", "", None), ("POST", "", {"phone": "0961234567"}), ("POST", "/poll", None)],
+    ids=["status", "request-prompt", "poll"],
+)
+def test_door_payment_owner_is_served_control(
+    monkeypatch: pytest.MonkeyPatch, method: str, suffix: str, body: dict[str, str] | None
+) -> None:
+    """Control: same fixture, owner calls -> 200 and the prompt/poll IS awaited."""
+    with _Door((OWNER, VENDOR, VENDOR_OWNER)) as door, _client(monkeypatch, _seed(), OWNER) as c:
+        resp = c.request(
+            method, f"/account/orders/{ORDER}/door-payment{suffix}", headers=AUTH, json=body
+        )
     assert resp.status_code == 200, resp.text
+    if suffix == "":
+        assert door.request.await_count == (1 if method == "POST" else 0)
+    else:
+        door.poll.assert_awaited_once()
+
+
+def test_door_payment_unknown_order_is_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    with _Door(None) as door, _client(monkeypatch, _seed(), OWNER) as client:
+        resp = client.post(
+            f"/account/orders/{ORDER}/door-payment", headers=AUTH, json={"phone": "0961234567"}
+        )
+    assert resp.status_code == 404
+    door.request.assert_not_awaited()
