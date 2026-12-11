@@ -70,7 +70,10 @@ function assertCoverage(report, requireExecution = false) {
   };
   for (const suite of report.suites) visit(suite);
   const expected = ["mobile-360", "mobile-390"].flatMap((project) =>
-    ["/", "/cart", "/checkout"].map((route) => [project, `axe critical/serious on ${route}`]),
+    ["/", "/search?q=laptop", "/cart", "/checkout"].map((route) => [
+      project,
+      `axe critical/serious on ${route}`,
+    ]),
   );
   assert.deepEqual(cases.sort(), expected.sort());
 }

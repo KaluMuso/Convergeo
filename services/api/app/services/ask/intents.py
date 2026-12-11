@@ -386,7 +386,7 @@ def _handle_faq(match: IntentMatch) -> WorkflowResult:
     return WorkflowResult(
         intent=Intent.FAQ,
         answer_key="ai.intent.faq",
-        answer_text="Here's how that works on Vergeo5.",
+        answer_text="Here's how that works on Convergeo.",
         faq=list(match.faq),
     )
 
