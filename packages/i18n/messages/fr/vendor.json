@@ -1572,7 +1572,9 @@
       "otpHelp": "Nous vous avons envoyé un code par e-mail (6 à 8 chiffres). Saisissez-le pour confirmer.",
       "submit": "Enregistrer le numéro",
       "saving": "Enregistrement…",
-      "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent."
+      "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent.",
+      "savedZamtelReadOnly": "Numéro mobile money enregistré (Zamtel), se terminant par {last4}",
+      "savedZamtelNote": "Les versements Zamtel ne sont pas encore actifs. Nous conservons ce numéro. Vous pouvez passer à MTN ou Airtel ci-dessous."
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir la page argent. Tirez vers le bas pour réessayer.",
@@ -1585,7 +1587,8 @@
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez.",
       "methodChangeLimit": "Trop de changements aujourd'hui. Réessayez demain.",
       "retryHint": "Vérifiez votre connexion, puis réessayez.",
-      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond."
+      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond.",
+      "zamtelUnavailable": "Le mobile money Zamtel n'est pas encore disponible pour les versements. Utilisez un numéro MTN ou Airtel."
     },
     "pilot": {
       "badge": "Pas encore activé",
