@@ -20,6 +20,20 @@ GitHub is the source of truth. This file says who is doing what; PRs carry the w
 
 `todo` · `in progress — <agent>` · `ready for review` · `changes requested` · `merged to release` · `live` · `blocked: <why>`
 
+## Founder dispatch gates
+
+Authoritative pause/sync notes from King (via Slack `#convergeo-dev`). Agents must read this before claiming any vertical-slice or classifieds/booking row.
+
+| Scope | Rule | Since |
+| ----- | ---- | ----- |
+| **V2–V6** vertical experience UI | **PAUSED** — do not start V2, V3, V4, or other V-slices; no new pushes on in-flight work | 2026-12-11 |
+| **V5+V6** supplies + directory | Leave draft PR on `cursor/supplies-directory-actions` as-is — **no new pushes** | 2026-12-11 |
+| **V1**, **V7** | Unchanged — no directive to pause or push | 2026-12-11 |
+| **B1+B2**, **C1+C2** booking + classifieds backends | Stay **draft** — **no new pushes** unless a review finding explicitly requests a fix | 2026-12-11 |
+| **C7** courier shop-sticker slice | **Do not start** — feature flag stays **OFF**; wait for spec under `/mnt/project-files/specs/` | 2026-12-11 |
+| **Design gate** | King must approve Claude Design mockups first — _Convergeo vertical experiences_ (six screens at 360px) | 2026-12-11 |
+| **Agent dispatch** | No **new** vertical-slice agent runs after **14:45 Africa/Harare** on 2026-12-11 | 2026-12-11 |
+
 ## Board
 
 | ID   | Task                                                                                                             | Owner                       | Status                                 | PR                           | Prompt                                                      | Notes                                                                                                                                                                                                                                                                                                                                                         |
