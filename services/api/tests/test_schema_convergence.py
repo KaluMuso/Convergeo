@@ -221,6 +221,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
     "20261210000000",
+    "20261211140000",
 ]
 
 

@@ -189,6 +189,7 @@ REVIEWED_SUFFIX = (
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
+    "20261211140000_classifieds.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
