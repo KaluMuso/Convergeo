@@ -76,6 +76,7 @@
     "extras": "Extras requests",
     "trials": "Free trials",
     "importRequests": "Import requests",
+    "vendorListingPack": "Vendor listing pack",
     "madeInZambia": "Made in Zambia",
     "askAudit": "Ask Vergeo audit"
   },
@@ -3211,6 +3212,82 @@
       "generic": "That did not work. Refresh and try again.",
       "conflict": "Not allowed from its current state (it may already be hidden, or the vendor’s KYC is not approved).",
       "permission": "You do not have permission for this action."
+    }
+  },
+  "vendorListingPack": {
+    "title": "Vendor listing pack",
+    "subtitle": "Load a vendor’s product list as drafts before they finish KYC. Nothing goes live until the vendor publishes.",
+    "intro": "Pick an active or pending-KYC vendor, upload a listing CSV, preview each row, then confirm to create draft listings only.",
+    "safetyNote": "We do not email or message the vendor from this screen. They review drafts in their own app.",
+    "retry": "Retry",
+    "vendor": {
+      "heading": "1. Choose vendor",
+      "searchLabel": "Search vendors",
+      "searchPlaceholder": "Shop name",
+      "loading": "Loading vendors…",
+      "selectLabel": "Vendor",
+      "selectPlaceholder": "Select a vendor",
+      "option": "{name} ({status})",
+      "optionBlocked": "{name} — {status} (not allowed for packs)"
+    },
+    "csv": {
+      "heading": "2. Upload CSV",
+      "templateHelp": "Use the same columns as the vendor listing import template, plus an optional photo_public_ids column (semicolon-separated Cloudinary public ids).",
+      "photoHelp": "Photo ids must start with {prefix}/ (already uploaded to Cloudinary). Up to 8 per row; first photo is the main image.",
+      "templateDownload": "Download CSV template",
+      "templateDownloading": "Downloading…",
+      "fileLabel": "Listing pack file",
+      "selected": "Selected: {name}"
+    },
+    "preview": {
+      "button": "Preview pack",
+      "running": "Previewing…",
+      "summary": "{ok} of {total} rows ready for draft import"
+    },
+    "apply": {
+      "openConfirm": "Create drafts…"
+    },
+    "confirm": {
+      "title": "Create draft listings?",
+      "body": "Create {count} draft listings for {vendor}.",
+      "draftOnly": "Nothing goes live — every row is saved as a draft. The vendor must review and publish from their app.",
+      "noNotify": "No WhatsApp, SMS or email is sent to the vendor from this action.",
+      "cancel": "Cancel",
+      "confirm": "Create drafts",
+      "applying": "Creating drafts…"
+    },
+    "result": {
+      "summary": "Done: {ok} drafts saved, {rejected} rows skipped.",
+      "draftsLink": "Open vendor listings (drafts)",
+      "draftsUnavailable": "Set NEXT_PUBLIC_VENDOR_APP_URL to link straight to the vendor drafts page."
+    },
+    "table": {
+      "row": "Row",
+      "sku": "SKU",
+      "status": "Status",
+      "photos": "photo_public_ids",
+      "details": "Details",
+      "ok": "OK",
+      "error": "Error",
+      "blockedLive": "Blocked (live listing)",
+      "readyDraft": "Ready as draft",
+      "noPhotos": "—",
+      "photoPrefix": "Folder: {prefix}/",
+      "photosAttached": "{count} photos attached"
+    },
+    "errors": {
+      "loadVendors": "Could not load vendors.",
+      "template": "Could not download the template.",
+      "preview": "Preview failed. Check the CSV and try again.",
+      "apply": "Could not create drafts. Try again.",
+      "permission": "You do not have permission to manage vendor listing packs.",
+      "parse": {
+        "emptyCsv": "The file is empty.",
+        "missingHeaders": "Missing required columns. Download the template and try again.",
+        "duplicateHeaders": "The CSV has duplicate column names.",
+        "rowLimit": "The pack can have at most 500 data rows.",
+        "parseFailed": "Could not read the CSV. Check quoting and try again."
+      }
     }
   },
   "importRequests": {
