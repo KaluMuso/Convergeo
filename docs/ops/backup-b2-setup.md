@@ -17,6 +17,11 @@ backup differs in every part that can fail:
 Pieces: `db-backup-b2.sh` (nightly 03:45 Lusaka) · `db-restore-test-b2.sh` (Sunday 05:30, throwaway container) ·
 `infra/n8n/backup-freshness-b2.json` (daily 06:00 check, ships inactive) · `infra/cron/oci-backup.cron`.
 
+**What it does not protect against.** The VM holds the write key, the read key, the restore-test secret key and the
+reader login, so a compromised VM can read and decrypt data (the reader login already gives full read). The write key
+cannot delete or overwrite-delete existing backups, and the Hetzner/R2 copy is separate, but this is not
+"ransomware-proof". The `vault` schema (Supabase secrets) is excluded from the dump on purpose.
+
 Retention is set in the bucket, not in the scripts: 14 dailies, 8 weeklies, 6 monthlies.
 Cost: about 1.5 MB per dump, far inside the B2 free 10 GB.
 
@@ -40,7 +45,7 @@ repo (`postgresql-client-17`), AWS CLI v2 from the official installer (pick the 
 1. Create a Backblaze account (free tier, 10 GB). Turn on two-step verification. Do not reuse the Cloudflare login.
 2. **Buckets, Create a Bucket.** Name: `convergeo-db-backups-<4 random letters>` (names are global). Files in Bucket
    are **Private**. Default encryption: Enable (SSE-B2). Object Lock: leave **off**. Note the bucket's **S3 endpoint**
-   on the bucket page (looks like `https://s3.us-west-004.backblazeb2.com`) and its region (`us-west-004`).
+   on the bucket page (looks like `https://s3.us-west-004.backblazeb2.com`); the scripts read the region from it.
 3. **Lifecycle Settings, Use custom lifecycle rules.** Add one rule per prefix (B2 hides a file after N days, then
    deletes it after the second number):
 
@@ -102,14 +107,12 @@ cat > /root/vergeo5-backup-b2.env <<'EOF'
 B2_KEY_ID=<backup-writer key id>
 B2_APP_KEY=<backup-writer key>
 B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
-B2_REGION=us-west-004
 B2_BUCKET=<bucket name>
 EOF
 cat > /root/vergeo5-restore-test-b2.env <<'EOF'
 B2_KEY_ID=<restore-reader key id>
 B2_APP_KEY=<restore-reader key>
 B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
-B2_REGION=us-west-004
 B2_BUCKET=<bucket name>
 EOF
 cat > /root/vergeo5-backup-reader.env <<'EOF'
@@ -191,7 +194,7 @@ Log the result in `docs/ops/drill-log.md`.
 | Symptom | Meaning |
 |---|---|
 | `pg_dump: error: aborting because of server version mismatch` | VM `pg_dump` older than 17: install `postgresql-client-17`. |
-| `permission denied` during dump | `backup_reader` grants missing: migration not pushed to that database. |
+| `permission denied` during dump | `backup_reader` grants missing: migration not pushed, or the role was created without INHERIT (re-run the migration). |
 | `query would be affected by row-level security policy` | role lacks BYPASSRLS: re-run the migration. |
 | `AccessDenied` from B2 | wrong key type, or the bucket or prefix in the key does not match. |
 | Test restore `RLS off on: <table>` | a new table shipped without RLS: that is a real security finding. |

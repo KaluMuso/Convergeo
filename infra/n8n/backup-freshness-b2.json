@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Daily 06:00 Lusaka. Reads two small heartbeat files from the independent Backblaze B2 backup bucket with a read-only key limited to the heartbeat/ prefix: latest.json (written by the OCI nightly dump at 03:30) and restore-test.json (written by the weekly Sunday test restore). Emails operators if the newest backup is over 26 hours old or tiny, the last test restore failed, or no passing test restore in 8 days. Reads only; moves no money. Needs env BACKUP_B2_BUCKET and OPS_ALERT_EMAIL_TO.",
+        "content": "Daily 06:00 Lusaka. Reads two small heartbeat files from the independent Backblaze B2 backup bucket with a read-only key limited to the heartbeat/ prefix: latest.json (written by the OCI nightly dump at 03:45) and restore-test.json (written by the weekly Sunday test restore). Emails operators if the newest backup is over 26 hours old or tiny, the last test restore failed, or no passing test restore in 8 days. Reads only; moves no money. Needs env BACKUP_B2_BUCKET and OPS_ALERT_EMAIL_TO.",
         "height": 200,
         "width": 560
       },
@@ -120,7 +120,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const now = Date.now();\nconst H = 3600 * 1000;\nconst hb = $('Fetch Backup Heartbeat').first().json || {};\nconst rt = $('Fetch Restore Test Result').first().json || {};\nconst alerts = [];\nfunction emit(sev, category, key, summary) {\n  alerts.push({ json: { severity: sev, category: category, key: key, summary: summary, at: new Date(now).toISOString() } });\n}\nfunction ageH(iso) {\n  const t = Date.parse(iso || '');\n  return isNaN(t) ? null : (now - t) / H;\n}\nconst bAge = hb.error ? null : ageH(hb.finished_utc);\nif (bAge === null) {\n  emit('P0', 'backup_b2_unreadable', 'b2_heartbeat', 'The independent B2 backup heartbeat cannot be read (missing, unreadable or B2 login failed). Check the OCI VM job and the B2 account.');\n} else if (bAge > 26) {\n  emit('P0', 'backup_b2_stale', 'b2_heartbeat', 'The newest independent B2 backup is ' + Math.floor(bAge) + ' hours old (limit 26). The OCI nightly job at 03:30 Lusaka did not finish.');\n}\nif (!hb.error && hb.bytes && Number(hb.bytes) < 51200) {\n  emit('P0', 'backup_b2_tiny', 'b2_size', 'The newest independent B2 backup is only ' + hb.bytes + ' bytes: it looks truncated.');\n}\nconst rAge = rt.error ? null : ageH(rt.finished_utc);\nif (rAge === null) {\n  emit('P1', 'restore_test_unreadable', 'b2_restore_test', 'No restore-test result can be read yet from B2 (the weekly Sunday test has not run or cannot upload its result).');\n} else if (rt.status !== 'pass') {\n  emit('P0', 'restore_test_failed', 'b2_restore_test', 'The last test restore FAILED: ' + String(rt.detail || 'no detail').slice(0, 200) + '.');\n} else if (rAge > 8 * 24) {\n  emit('P1', 'restore_test_stale', 'b2_restore_test', 'The last passing test restore is ' + Math.floor(rAge / 24) + ' days old (limit 8).');\n}\nreturn alerts;"
+        "jsCode": "const now = Date.now();\nconst H = 3600 * 1000;\nconst hb = $('Fetch Backup Heartbeat').first().json || {};\nconst rt = $('Fetch Restore Test Result').first().json || {};\nconst alerts = [];\nfunction emit(sev, category, key, summary) {\n  alerts.push({ json: { severity: sev, category: category, key: key, summary: summary, at: new Date(now).toISOString() } });\n}\nfunction ageH(iso) {\n  const t = Date.parse(iso || '');\n  return isNaN(t) ? null : (now - t) / H;\n}\nconst bAge = hb.error ? null : ageH(hb.finished_utc);\nif (bAge === null) {\n  emit('P0', 'backup_b2_unreadable', 'b2_heartbeat', 'The independent B2 backup heartbeat cannot be read (missing, unreadable or B2 login failed). Check the OCI VM job and the B2 account.');\n} else if (bAge > 26) {\n  emit('P0', 'backup_b2_stale', 'b2_heartbeat', 'The newest independent B2 backup is ' + Math.floor(bAge) + ' hours old (limit 26). The OCI nightly job at 03:45 Lusaka did not finish.');\n}\nif (!hb.error && hb.bytes && Number(hb.bytes) < 51200) {\n  emit('P0', 'backup_b2_tiny', 'b2_size', 'The newest independent B2 backup is only ' + hb.bytes + ' bytes: it looks truncated.');\n}\nconst rAge = rt.error ? null : ageH(rt.finished_utc);\nif (rAge === null) {\n  emit('P1', 'restore_test_unreadable', 'b2_restore_test', 'No restore-test result can be read yet from B2 (the weekly Sunday test has not run or cannot upload its result).');\n} else if (rt.status !== 'pass') {\n  emit('P0', 'restore_test_failed', 'b2_restore_test', 'The last test restore FAILED: ' + String(rt.detail || 'no detail').slice(0, 200) + '.');\n} else if (rAge > 8 * 24) {\n  emit('P1', 'restore_test_stale', 'b2_restore_test', 'The last passing test restore is ' + Math.floor(rAge / 24) + ' days old (limit 8).');\n}\nreturn alerts;"
       },
       "id": "evaluate",
       "name": "Evaluate",
@@ -158,7 +158,6 @@
           "name": "Resend (ops alerts)"
         }
       },
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000

@@ -35,7 +35,9 @@ for v in B2_KEY_ID B2_APP_KEY B2_ENDPOINT B2_BUCKET; do
   [ -n "$val" ] || { echo "$v is missing in $ENV_FILE" >&2; exit 2; }
   printf -v "$v" '%s' "$val"
 done
-export AWS_ACCESS_KEY_ID="$B2_KEY_ID" AWS_SECRET_ACCESS_KEY="$B2_APP_KEY" AWS_DEFAULT_REGION="${B2_REGION:-us-west-004}"
+B2_REGION="${B2_REGION:-$(sed -E -n 's#^https?://s3\.([a-z0-9-]+)\.backblazeb2\.com.*#\1#p' <<< "$B2_ENDPOINT")}"
+[ -n "$B2_REGION" ] || { echo "cannot derive B2 region from B2_ENDPOINT; set B2_REGION" >&2; exit 2; }
+export AWS_ACCESS_KEY_ID="$B2_KEY_ID" AWS_SECRET_ACCESS_KEY="$B2_APP_KEY" AWS_DEFAULT_REGION="$B2_REGION"
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 s3() { aws --endpoint-url "$B2_ENDPOINT" "$@"; }
 for f in scripts/ops/restore-smoke.sql scripts/ops/recovery-rls-check.sql scripts/db/ledger-invariants.sql; do
@@ -49,8 +51,8 @@ START="$(date -u +%s)"
 cleanup() {
   docker rm -f "$CNAME" > /dev/null 2>&1 || true
   local secs=$(( $(date -u +%s) - START ))
-  printf '{"status":"%s","detail":"%s","dump":"%s","seconds":%s,"finished_utc":"%s"}\n' \
-    "$STATUS" "$DETAIL" "$DUMP" "$secs" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WORK/result.json"
+  jq -n --arg s "$STATUS" --arg d "$DETAIL" --arg u "$DUMP" --argjson secs "$secs" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{status:$s,detail:$d,dump:$u,seconds:$secs,finished_utc:$t}' > "$WORK/result.json"
   # The read key may not be allowed to write; the nightly key writes the marker if a separate
   # BACKUP_B2_ENV_FILE is supplied. Failure to upload never hides the local result.
   local out="${RESULT_FILE:-/var/tmp/vergeo5-restore-test-result.json}"
@@ -70,8 +72,12 @@ trap cleanup EXIT
 fail() { DETAIL="$1"; exit 1; }
 
 s3 s3 cp "s3://$B2_BUCKET/heartbeat/latest.json" "$WORK/latest.json" --only-show-errors || fail "no heartbeat"
-DUMP="$(jq -r .name "$WORK/latest.json")"
-[[ "$DUMP" =~ ^vergeo5-prod-[0-9]{8}-[0-9]{6}Z\.dump\.gpg$ ]] || fail "bad dump name in heartbeat"
+NAME_IN_HB="$(jq -r .name "$WORK/latest.json")"
+[[ "$NAME_IN_HB" =~ ^vergeo5-prod-[0-9]{8}-[0-9]{6}Z\.dump\.gpg$ ]] || fail "bad dump name in heartbeat"
+DUMP="$NAME_IN_HB"
+# The weekly test must not keep passing on an old dump if the nightly job has stopped.
+HB_AGE_H=$(( ( $(date -u +%s) - $(date -u -d "$(jq -r .finished_utc "$WORK/latest.json")" +%s) ) / 3600 ))
+[ "$HB_AGE_H" -le "${MAX_DUMP_AGE_HOURS:-30}" ] || fail "newest dump is ${HB_AGE_H}h old (nightly job stopped?)"
 s3 s3 cp "s3://$B2_BUCKET/db/daily/$DUMP" "$WORK/in.gpg" --only-show-errors || fail "dump download failed"
 s3 s3 cp "s3://$B2_BUCKET/db/daily/$DUMP.sha256" "$WORK/in.sha256" --only-show-errors || fail "checksum download failed"
 [ "$(sha256sum "$WORK/in.gpg" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$WORK/in.sha256")" ] || fail "checksum mismatch"
@@ -81,8 +87,14 @@ GNUPGHOME="$RESTORE_GNUPGHOME" gpg --batch --quiet --decrypt -o "$WORK/in.dump" 
 rm -f "$WORK/in.gpg"
 
 docker run -d --name "$CNAME" -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill "$PG_IMAGE" > /dev/null
-for _ in $(seq 1 60); do docker exec "$CNAME" pg_isready -U postgres -d drill > /dev/null 2>&1 && break; sleep 1; done
-docker exec "$CNAME" pg_isready -U postgres -d drill > /dev/null || fail "throwaway postgres did not start"
+# The image's init phase runs a temporary server first, then restarts: require two successful queries a few seconds apart.
+READY=0
+for _ in $(seq 1 90); do
+  if docker exec "$CNAME" psql -U postgres -d drill -tAc 'select 1' > /dev/null 2>&1; then
+    READY=$((READY + 1)); [ "$READY" -ge 2 ] && break; sleep 3
+  else READY=0; sleep 1; fi
+done
+[ "$READY" -ge 2 ] || fail "throwaway postgres did not start"
 docker cp "$WORK/in.dump" "$CNAME:/tmp/in.dump"
 # Errors for Supabase-only roles/extensions are expected; the assertions below decide pass or fail.
 docker exec "$CNAME" pg_restore -U postgres -d drill --no-owner --no-privileges /tmp/in.dump > "$WORK/restore.log" 2>&1 || true
@@ -99,14 +111,19 @@ NORLS="$(psqlc -tA -c "select string_agg(c.relname, ',') from pg_class c join pg
 for t in $(jq -r '.counts | keys[]' "$WORK/latest.json"); do
   want="$(jq -r ".counts.\"$t\"" "$WORK/latest.json")"
   got="$(psqlc -tA -c "select count(*) from public.\"$t\"")"
-  # Allow TOLERANCE_PCT either way (writes during the dump, plus a floor of 2 rows for tiny tables).
-  ok="$(awk -v w="$want" -v g="$got" -v p="$TOLERANCE_PCT" 'BEGIN{d=(g>w)?g-w:w-g; t=w*p/100; if(t<2)t=2; print (d<=t)?"yes":"no"}')"
+  # Tables with 5 rows or fewer: nothing may be lost (got >= want) and at most 2 new rows (writes during the dump).
+  # Bigger tables may drift by TOLERANCE_PCT either way (minimum 1 row), but never restore empty.
+  ok="$(awk -v w="$want" -v g="$got" -v p="$TOLERANCE_PCT" 'BEGIN{
+    if (w <= 5) { print (g >= w && g <= w + 2) ? "yes" : "no"; exit }
+    d = (g > w) ? g - w : w - g; t = w * p / 100; if (t < 1) t = 1
+    print (g > 0 && d <= t) ? "yes" : "no" }')"
   [ "$ok" = "yes" ] || fail "row count $t: restored $got, expected about $want"
 done
 
 NEWEST="$(jq -r .newest_order_utc "$WORK/latest.json")"
 if [ -n "$NEWEST" ]; then
   GOT_NEWEST="$(psqlc -tA -c "select to_char(max(created_at) at time zone 'utc','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from public.orders")"
+  [ -n "$GOT_NEWEST" ] || fail "no orders in the restored database"
   [ "$GOT_NEWEST" = "$NEWEST" ] || [ "$(date -u -d "$GOT_NEWEST" +%s)" -ge "$(date -u -d "$NEWEST" +%s)" ] || fail "newest order in restore is older than the heartbeat says"
   AGE_H=$(( ( $(date -u +%s) - $(date -u -d "$GOT_NEWEST" +%s) ) / 3600 ))
   # Quiet pilot days can legitimately have no order for a day: this is a warning-grade signal kept in the detail.

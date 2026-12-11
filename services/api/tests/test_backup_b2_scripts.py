@@ -23,7 +23,7 @@ _MIGRATION = _REPO / "supabase" / "migrations" / "20261212040000_backup_reader_r
 _STUBS = {
     "psql": r"""#!/usr/bin/env bash
 case "$*" in
-  *"from public.orders"*"to_char"*) echo "2026-12-11T10:00:00Z";;
+  *"to_char"*"public.orders"*) echo "2026-12-11T10:00:00Z";;
   *"count(*)"*) echo "${STUB_COUNT:-42}";;
 esac
 """,
@@ -46,7 +46,7 @@ exit 0
 case "$*" in
   *pg_restore*) exit 0;;
   *"relrowsecurity"*) echo "${STUB_NORLS:-}";;
-  *"max(created_at)"*) echo "${STUB_NEWEST:-2026-12-11T10:00:00Z}";;
+  *"max(created_at)"*) echo "${STUB_NEWEST-2026-12-11T10:00:00Z}";;
   *"count(*)"*) echo "${STUB_RESTORED_COUNT:-42}";;
   *"exec -i"*) cat > /dev/null; exit 0;;
 esac
@@ -78,7 +78,7 @@ def env(tmp_path: Path) -> dict[str, str]:
         p.write_text(body)
         p.chmod(p.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "b2.env").write_text(
-        "B2_KEY_ID=kid\nB2_APP_KEY=SECRETVALUE123\nB2_ENDPOINT=https://s3.example\nB2_BUCKET=bkt\n"
+        "B2_KEY_ID=kid\nB2_APP_KEY=SECRETVALUE123\nB2_ENDPOINT=https://s3.us-west-004.backblazeb2.com\nB2_BUCKET=bkt\n"
     )
     (tmp_path / "reader.env").write_text("BACKUP_READER_URL=postgresql://u:PGPASSWORD99@h/db\n")
     (tmp_path / "a.asc").write_text("x")
@@ -90,8 +90,8 @@ def env(tmp_path: Path) -> dict[str, str]:
         "BACKUP_READER_ENV_FILE": str(tmp_path / "reader.env"),
         "BACKUP_PUBLIC_KEY": str(tmp_path / "a.asc"),
         "BACKUP_RESTORE_PUBLIC_KEY": str(tmp_path / "a.asc"),
-        "BACKUP_GPG_FPR": "KINGFPR",
-        "BACKUP_RESTORE_FPR": "TESTFPR",
+        "BACKUP_GPG_FPR": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "BACKUP_RESTORE_FPR": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
         "BACKUP_LOCAL_DIR": str(tmp_path / "local"),
         "BACKUP_GNUPGHOME": str(tmp_path / "gnupg"),
     }
@@ -110,14 +110,20 @@ def test_nightly_encrypts_to_both_keys_uploads_and_writes_heartbeat(env: dict[st
     r = _run(env)
     assert r.returncode == 0, r.stderr
     tmp = Path(env["STUB_DIR"])
-    assert (tmp / "recipients").read_text().split() == ["KINGFPR", "TESTFPR"]
+    assert (tmp / "recipients").read_text().split() == [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    ]
     bucket = tmp / "bucket"
     dumps = list((bucket / "db" / "daily").glob("*.dump.gpg"))
     assert len(dumps) == 1
     assert (bucket / "db" / "daily" / (dumps[0].name + ".sha256")).exists()
     hb = json.loads((bucket / "heartbeat" / "latest.json").read_text())
     assert hb["name"] == dumps[0].name
-    assert hb["recipients"] == ["KINGFPR", "TESTFPR"]
+    assert hb["recipients"] == [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    ]
     assert hb["counts"]["orders"] == 42 and set(hb["counts"]) >= {
         "payments",
         "ledger_postings",
@@ -230,6 +236,41 @@ def test_restore_test_fails_on_checksum_mismatch(env: dict[str, str]) -> None:
     assert "checksum" in json.loads((Path(env["STUB_DIR"]) / "result.json").read_text())["detail"]
 
 
+def test_restore_test_fails_when_a_small_table_restores_empty(env: dict[str, str]) -> None:
+    r, res = _backup_then_restore({**env, "STUB_COUNT": "3"}, STUB_RESTORED_COUNT="0")
+    assert r.returncode == 1 and "row count" in res["detail"]
+
+
+def test_restore_test_fails_when_nightly_dump_is_old(env: dict[str, str]) -> None:
+    assert _run(env).returncode == 0
+    hb = Path(env["STUB_DIR"]) / "bucket" / "heartbeat" / "latest.json"
+    data = json.loads(hb.read_text())
+    data["finished_utc"] = "2026-01-01T00:00:00Z"
+    hb.write_text(json.dumps(data))
+    (Path(env["STUB_DIR"]) / "read.env").write_text(Path(env["BACKUP_B2_ENV_FILE"]).read_text())
+    r = _restore({**env, "BACKUP_B2_READ_ENV_FILE": str(Path(env["STUB_DIR"]) / "read.env")})
+    assert r.returncode == 1
+    assert (
+        "nightly job stopped"
+        in json.loads((Path(env["STUB_DIR"]) / "result.json").read_text())["detail"]
+    )
+
+
+def test_restore_test_fails_when_restored_orders_is_empty(env: dict[str, str]) -> None:
+    r, res = _backup_then_restore(env, STUB_NEWEST="")
+    assert r.returncode == 1 and "no orders" in res["detail"]
+
+
+def test_fingerprint_must_be_40_hex(env: dict[str, str]) -> None:
+    assert _run({**env, "BACKUP_GPG_FPR": "KINGFPR"}).returncode == 2
+
+
+def test_vault_schema_is_not_dumped_and_region_is_derived() -> None:
+    body = _BACKUP.read_text()
+    assert "--exclude-schema=vault" in body
+    assert "backblazeb2" in body and "B2_REGION" in body
+
+
 def test_backup_never_uses_service_role_or_read_calls() -> None:
     body = _BACKUP.read_text()
     assert "SUPABASE_DB_URL" not in body and "service_role" not in body
@@ -269,6 +310,8 @@ def test_backup_reader_migration_is_read_only_and_has_no_password() -> None:
     assert "grant pg_read_all_data to backup_reader" in sql
     assert "default_transaction_read_only = on" in sql
     assert "connection limit 2" in sql
+    stripped = "\n".join(x for x in sql.splitlines() if not x.lstrip().startswith("--"))
+    assert "noinherit" not in stripped  # NOINHERIT would make pg_read_all_data useless on PG16+
     assert "nosuperuser" in sql and "nocreaterole" in sql
     code = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
     assert "password" not in code

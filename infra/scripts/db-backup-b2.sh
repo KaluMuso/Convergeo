@@ -39,6 +39,10 @@ FPR="${BACKUP_GPG_FPR:-}"
 RFPR="${BACKUP_RESTORE_FPR:-}"
 [ -n "$FPR" ] || { echo "BACKUP_GPG_FPR must be set (King public key fingerprint)" >&2; exit 2; }
 [ -n "$RFPR" ] || { echo "BACKUP_RESTORE_FPR must be set (restore-test key fingerprint)" >&2; exit 2; }
+# Exactly 40 hex characters: a key id, e-mail address or typo must never select a different key.
+for f in "$FPR" "$RFPR"; do
+  [[ "$f" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo "GPG fingerprint must be 40 hex characters" >&2; exit 2; }
+done
 LOCAL_DIR="${BACKUP_LOCAL_DIR:-/var/backups/vergeo5-b2}"
 KEEP_LOCAL_DAYS="${KEEP_LOCAL_DAYS:-3}"
 MIN_BYTES="${BACKUP_MIN_BYTES:-51200}"
@@ -57,7 +61,10 @@ for v in B2_KEY_ID B2_APP_KEY B2_ENDPOINT B2_BUCKET; do
   [ -n "$val" ] || { echo "$v is missing in $BACKUP_B2_ENV_FILE" >&2; exit 2; }
   printf -v "$v" '%s' "$val"
 done
-export AWS_ACCESS_KEY_ID="$B2_KEY_ID" AWS_SECRET_ACCESS_KEY="$B2_APP_KEY" AWS_DEFAULT_REGION="${B2_REGION:-us-west-004}"
+# SigV4 needs the region from the endpoint host (s3.<region>.backblazeb2.com) unless B2_REGION is set.
+B2_REGION="${B2_REGION:-$(sed -E -n 's#^https?://s3\.([a-z0-9-]+)\.backblazeb2\.com.*#\1#p' <<< "$B2_ENDPOINT")}"
+[ -n "$B2_REGION" ] || { echo "cannot derive B2 region from B2_ENDPOINT; set B2_REGION" >&2; exit 2; }
+export AWS_ACCESS_KEY_ID="$B2_KEY_ID" AWS_SECRET_ACCESS_KEY="$B2_APP_KEY" AWS_DEFAULT_REGION="$B2_REGION"
 # B2's S3 API rejects the SDK's default trailing checksums on some versions; keep requests plain.
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 s3() { aws --endpoint-url "$B2_ENDPOINT" "$@"; }
@@ -84,7 +91,8 @@ COUNTS="${COUNTS%,}}"
 NEWEST_ORDER="$(psql "$PGURL" -v ON_ERROR_STOP=1 -tA -c "select coalesce(to_char(max(created_at) at time zone 'utc','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),'') from public.orders")"
 
 # pipefail makes a failed pg_dump fail the whole job (no half-written file is promoted).
-pg_dump "$PGURL" -Fc --no-owner --no-privileges |
+# The vault schema (Supabase secrets) is deliberately not copied.
+pg_dump "$PGURL" -Fc --no-owner --no-privileges --exclude-schema=vault |
   gpg --batch --yes --trust-model always -r "$FPR" -r "$RFPR" -o "$OUT.part" --encrypt
 mv "$OUT.part" "$OUT"
 
