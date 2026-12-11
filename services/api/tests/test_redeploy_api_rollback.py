@@ -3,12 +3,107 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_BLUEGREEN_IN_REPO = _REPO_ROOT / "infra" / "redeploy-api-bluegreen.sh"
+_BLUEGREEN_PLAN = Path("/mnt/project-files/plans/redeploy-api-bluegreen.sh")
+
+
+def _resolve_bluegreen_script() -> Path | None:
+    for candidate in (_BLUEGREEN_IN_REPO, _BLUEGREEN_PLAN):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+_BLUEGREEN_SCRIPT = _resolve_bluegreen_script()
+
+
+def _shell_string_constant(source: str, name: str) -> str | None:
+    match = re.search(rf'^{re.escape(name)}="([^"]*)"', source, flags=re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def _stops_named_container(line: str, name: str) -> bool:
+    return bool(re.search(r"docker\s+(rm|stop)\b", line)) and name in line
+
+
+def _first_matching_line_index(
+    lines: list[str],
+    predicate: Callable[[str, int], bool],
+    *,
+    start: int = 0,
+) -> int | None:
+    for index in range(start, len(lines)):
+        if predicate(lines[index], index):
+            return index
+    return None
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="redeploy script PR not merged",
+    condition=_BLUEGREEN_SCRIPT is None,
+)
+def test_bluegreen_redeploy_starts_new_healthy_before_stopping_old() -> None:
+    """Live container stays up until the blue/green candidate passes /healthz."""
+    assert _BLUEGREEN_SCRIPT is not None
+    source = _BLUEGREEN_SCRIPT.read_text(encoding="utf-8")
+    lines = source.splitlines()
+
+    active_name = _shell_string_constant(source, "ACTIVE_NAME") or _shell_string_constant(
+        source, "OLD_NAME"
+    )
+    new_name = _shell_string_constant(source, "NEW_NAME") or _shell_string_constant(
+        source, "CANDIDATE_NAME"
+    )
+    assert active_name and new_name, (
+        "expected ACTIVE_NAME/OLD_NAME and NEW_NAME/CANDIDATE_NAME string constants"
+    )
+    assert active_name != new_name
+
+    new_run_line = _first_matching_line_index(
+        lines, lambda line, _index: "docker run" in line and new_name in line
+    )
+    assert new_run_line is not None, f"missing docker run for new container {new_name!r}"
+
+    new_healthy_line = _first_matching_line_index(
+        lines,
+        lambda line, index: index > new_run_line
+        and "healthy" in line.lower()
+        and ("✓" in line or "healthy —" in line.lower()),
+        start=new_run_line + 1,
+    )
+    assert new_healthy_line is not None, "missing post-health success line for the new container"
+
+    stop_old_line = _first_matching_line_index(
+        lines,
+        lambda line, index: index > new_run_line
+        and _stops_named_container(line, active_name)
+        and new_name not in line,
+        start=new_run_line + 1,
+    )
+    assert stop_old_line is not None, f"missing docker stop/rm for live container {active_name!r}"
+    assert new_healthy_line < stop_old_line, (
+        "live container must not be stopped until the new container is confirmed healthy"
+    )
+
+    for index, line in enumerate(lines):
+        if index >= new_healthy_line:
+            break
+        if _stops_named_container(line, active_name):
+            raise AssertionError(
+                "old container stopped before new healthy at "
+                f"{_BLUEGREEN_SCRIPT}:{index + 1}: {line.strip()!r}"
+            )
 
 
 def _bash_path(path: Path) -> str:
