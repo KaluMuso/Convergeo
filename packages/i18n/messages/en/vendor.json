@@ -1592,7 +1592,9 @@
       "resendIn": "Resend in {seconds}s",
       "submit": "Save number",
       "saving": "Saving…",
-      "success": "Number saved. We wait 24 hours before sending money to it."
+      "success": "Number saved. We wait 24 hours before sending money to it.",
+      "savedZamtelReadOnly": "Saved mobile money number (Zamtel) ending in {last4}",
+      "savedZamtelNote": "Zamtel payouts are not live yet. We still have this number on file. You can switch to MTN or Airtel below."
     },
     "errors": {
       "loadFailed": "We couldn't open your money page. Pull down to try again.",
@@ -1607,7 +1609,8 @@
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "You changed the number too many times today. Try again tomorrow.",
       "retryHint": "Check your connection, then try again.",
-      "networkMismatch": "This number is on a different network. Choose the network that matches it."
+      "networkMismatch": "This number is on a different network. Choose the network that matches it.",
+      "zamtelUnavailable": "Zamtel mobile money is not available for payouts yet. Use an MTN or Airtel number."
     },
     "pilot": {
       "badge": "Not switched on yet",
