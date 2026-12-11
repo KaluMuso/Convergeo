@@ -200,7 +200,7 @@ REVIEWED_SUFFIX = (
     # P0 revoke browser-role access to vendor private columns (reversal documented).
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql",
     # Revoke browser-role access to vendor_locations.phone_e164 (reversal documented).
-    "20261212040000_lock_vendor_location_phone_from_browser_roles.sql",
+    "20261212150000_lock_vendor_location_phone_from_browser_roles.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
