@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -388,6 +389,186 @@ def update_commission_rate(
         after=after_row,
     )
     return CommissionRateOut.model_validate(after_row)
+
+
+# ---------------------------------------------------------------------------
+# Vendor commission overrides (founding-vendor offer)
+# ---------------------------------------------------------------------------
+OVERRIDE_REASON_MAX = 500
+
+
+class VendorCommissionOverrideCreate(BaseModel):
+    vendor_id: UUID
+    rate_bps: int = 0
+    starts_at: datetime | None = None
+    ends_at: datetime
+    reason: str = Field(min_length=1, max_length=OVERRIDE_REASON_MAX)
+
+
+class VendorCommissionOverrideOut(BaseModel):
+    id: UUID
+    vendor_id: UUID
+    rate_bps: int
+    starts_at: datetime
+    ends_at: datetime
+    reason: str
+    created_by: UUID
+    created_at: datetime
+    revoked_at: datetime | None = None
+    revoked_by: UUID | None = None
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+@config_router.get("/vendor-commission-overrides", response_model=list[VendorCommissionOverrideOut])
+def list_vendor_commission_overrides(
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+    vendor_id: UUID | None = None,
+) -> list[VendorCommissionOverrideOut]:
+    query = _table(service_client, "vendor_commission_overrides").select("*")
+    if vendor_id is not None:
+        query = query.eq("vendor_id", str(vendor_id))
+    rows = query.order("created_at").execute().data
+    return [
+        VendorCommissionOverrideOut.model_validate(row)
+        for row in (rows if isinstance(rows, list) else [])
+    ]
+
+
+@config_router.post(
+    "/vendor-commission-overrides",
+    response_model=VendorCommissionOverrideOut,
+    status_code=201,
+)
+def create_vendor_commission_override(
+    body: VendorCommissionOverrideCreate,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> VendorCommissionOverrideOut:
+    validate_rate_bps(body.rate_bps)
+    now = datetime.now(UTC)
+    starts_at = _aware(body.starts_at) if body.starts_at is not None else now
+    ends_at = _aware(body.ends_at)
+    reason = body.reason.strip()
+    if not reason:
+        raise AppError(code="validation_error", message="reason is required", http_status=422)
+    if ends_at <= starts_at:
+        raise AppError(
+            code="validation_error",
+            message="ends_at must be after starts_at",
+            http_status=422,
+        )
+    if ends_at <= now:
+        raise AppError(
+            code="validation_error",
+            message="ends_at must be in the future",
+            http_status=422,
+        )
+
+    vendor_id = str(body.vendor_id)
+    vendor_rows = _table(service_client, "vendors").select("id").eq("id", vendor_id).execute().data
+    _single_row(vendor_rows, entity="vendor", key=vendor_id)
+
+    existing = (
+        _table(service_client, "vendor_commission_overrides")
+        .select("*")
+        .eq("vendor_id", vendor_id)
+        .execute()
+        .data
+    )
+    for row in existing if isinstance(existing, list) else []:
+        if row.get("revoked_at") is not None:
+            continue
+        other_start = _aware(datetime.fromisoformat(str(row["starts_at"]).replace("Z", "+00:00")))
+        other_end = _aware(datetime.fromisoformat(str(row["ends_at"]).replace("Z", "+00:00")))
+        if other_start < ends_at and starts_at < other_end:
+            raise AppError(
+                code="conflict",
+                message="An active commission override already covers this period",
+                http_status=409,
+                details={"override_id": str(row.get("id"))},
+            )
+
+    try:
+        response = (
+            _table(service_client, "vendor_commission_overrides")
+            .insert(
+                {
+                    "vendor_id": vendor_id,
+                    "rate_bps": body.rate_bps,
+                    "starts_at": starts_at.isoformat(),
+                    "ends_at": ends_at.isoformat(),
+                    "reason": reason,
+                    "created_by": recorder.actor_id,
+                }
+            )
+            .execute()
+        )
+    except Exception as exc:  # DB overlap guard (23P01) when two admins race
+        if "overlaps" in str(exc) or "23P01" in str(exc):
+            raise AppError(
+                code="conflict",
+                message="An active commission override already covers this period",
+                http_status=409,
+            ) from exc
+        raise
+    created = _single_row(response.data, entity="vendor_commission_override", key=vendor_id)
+
+    _audit_mutation(
+        recorder,
+        action="config.vendor_commission_override.create",
+        entity_type="vendor_commission_override",
+        entity_id=str(created["id"]),
+        before=None,
+        after=created,
+    )
+    return VendorCommissionOverrideOut.model_validate(created)
+
+
+@config_router.post(
+    "/vendor-commission-overrides/{override_id}/revoke",
+    response_model=VendorCommissionOverrideOut,
+)
+def revoke_vendor_commission_override(
+    override_id: UUID,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> VendorCommissionOverrideOut:
+    key = str(override_id)
+    before_row = _single_row(
+        _table(service_client, "vendor_commission_overrides")
+        .select("*")
+        .eq("id", key)
+        .execute()
+        .data,
+        entity="vendor_commission_override",
+        key=key,
+    )
+    if before_row.get("revoked_at") is not None:
+        raise AppError(
+            code="conflict",
+            message="Override already revoked",
+            http_status=409,
+            details={"override_id": key},
+        )
+    response = (
+        _table(service_client, "vendor_commission_overrides")
+        .update({"revoked_at": datetime.now(UTC).isoformat(), "revoked_by": recorder.actor_id})
+        .eq("id", key)
+        .execute()
+    )
+    after_row = _single_row(response.data, entity="vendor_commission_override", key=key)
+    _audit_mutation(
+        recorder,
+        action="config.vendor_commission_override.revoke",
+        entity_type="vendor_commission_override",
+        entity_id=key,
+        before=before_row,
+        after=after_row,
+    )
+    return VendorCommissionOverrideOut.model_validate(after_row)
 
 
 # ---------------------------------------------------------------------------

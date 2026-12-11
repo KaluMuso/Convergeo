@@ -261,6 +261,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /account/event-team/accept": SENSITIVE_WRITE,
     "PUT /account/wishlist": STANDARD_WRITE,
     "POST /admin/ai-spend/reset-kill-switch": ADMIN_WRITE,
+    "POST /config/vendor-commission-overrides": SENSITIVE_WRITE,
+    "POST /config/vendor-commission-overrides/{override_id}/revoke": SENSITIVE_WRITE,
     "POST /admin/business/{buyer_id}/reject": ADMIN_WRITE,
     "POST /admin/business/{buyer_id}/verify": ADMIN_WRITE,
     "POST /admin/echo": ADMIN_WRITE,

@@ -9603,6 +9603,53 @@ export type Database = {
           },
         ]
       }
+      vendor_commission_overrides: {
+        Row: {
+          created_at: string
+          created_by: string
+          ends_at: string
+          id: string
+          rate_bps: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          starts_at: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          ends_at: string
+          id?: string
+          rate_bps?: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          ends_at?: string
+          id?: string
+          rate_bps?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_extras: {
         Row: {
           active: boolean
