@@ -5,6 +5,7 @@ import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { kwachaToNgwee } from "../../../../lib/kwacha-input";
 import { payoutsEnabled } from "../../../../lib/payout-posture";
 import { ConfirmModal } from "../../_components/ConfirmModal";
 
@@ -25,13 +26,13 @@ const REFUND_DESTINATION_MISMATCH = "refund.destination_mismatch";
 export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const t = useTranslations("admin.disputes.detail.decision");
   const payoutsOn = payoutsEnabled();
-  const [decision, setDecision] = useState<AdminDecisionType>(
-    payoutsOn ? "full_refund" : "release",
-  );
+  // No default outcome: the admin must choose one explicitly (a pre-selected full
+  // refund or release is one mis-click away from moving the wrong money).
+  const [decision, setDecision] = useState<AdminDecisionType | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState("");
   const [escalateNote, setEscalateNote] = useState("");
-  const [partialNgwee, setPartialNgwee] = useState("");
+  const [partialKwacha, setPartialKwacha] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,15 +121,19 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   }
 
   const submit = () => {
+    if (decision === null) {
+      setError(t("decisionRequired"));
+      return;
+    }
     if (!note.trim()) {
       setError(t("noteRequired"));
       return;
     }
 
     const partialValue =
-      decision === "partial_refund" ? Number.parseInt(partialNgwee, 10) : undefined;
+      decision === "partial_refund" ? (kwachaToNgwee(partialKwacha) ?? undefined) : undefined;
     if (decision === "partial_refund") {
-      if (!partialValue || partialValue <= 0) {
+      if (!partialValue) {
         setError(t("partialRequired"));
         return;
       }
@@ -145,12 +150,16 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const execute = async (): Promise<boolean> => {
     // Defence in depth: refund outcomes are never sent while payouts are off,
     // even if the disabled radios were bypassed.
-    if (!payoutsOn && decision !== "release") {
-      setError(t("payoutsOffTitle"));
+    if (decision === null || (!payoutsOn && decision !== "release")) {
+      setError(decision === null ? t("decisionRequired") : t("payoutsOffTitle"));
       return false;
     }
     const partialValue =
-      decision === "partial_refund" ? Number.parseInt(partialNgwee, 10) : undefined;
+      decision === "partial_refund" ? (kwachaToNgwee(partialKwacha) ?? undefined) : undefined;
+    if (decision === "partial_refund" && !partialValue) {
+      setError(t("partialRequired"));
+      return false;
+    }
     setSubmitting(true);
     setError(null);
     setMessage(null);
@@ -186,7 +195,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
     decision === "full_refund"
       ? detail.order.order_total_ngwee
       : decision === "partial_refund"
-        ? Number.parseInt(partialNgwee, 10) || 0
+        ? (kwachaToNgwee(partialKwacha) ?? 0)
         : 0;
 
   return (
@@ -258,15 +267,17 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
           ) : null}
           <input
             className="min-h-11 w-full rounded-md border border-border px-2 font-mono"
-            inputMode="numeric"
-            type="number"
-            value={partialNgwee}
-            onChange={(event) => setPartialNgwee(event.target.value)}
+            inputMode="decimal"
+            type="text"
+            autoComplete="off"
+            data-testid="partial-kwacha"
+            value={partialKwacha}
+            onChange={(event) => setPartialKwacha(event.target.value)}
           />
         </label>
       ) : null}
 
-      {decision !== "release" ? (
+      {decision !== null && decision !== "release" ? (
         <p className="text-sm text-muted" data-testid="refund-destination-note">
           {t("refundToPayer")}
         </p>
@@ -283,7 +294,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
 
       <button
         type="button"
-        disabled={submitting}
+        disabled={submitting || decision === null}
         className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-60"
         onClick={submit}
       >
@@ -304,7 +315,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
       <ConfirmModal
         open={confirming}
         title={t("confirmTitle")}
-        destructive={decision !== "release"}
+        destructive={decision !== null && decision !== "release"}
         confirmLabel={t("submit")}
         onConfirm={execute}
         onClose={() => {
@@ -316,11 +327,13 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
         summary={
           <div className="space-y-2">
             <p>
-              {t(`confirmSummary.${decision}`, {
-                amount: formatK(refundNgwee),
-              })}
+              {decision
+                ? t(`confirmSummary.${decision}`, {
+                    amount: formatK(refundNgwee),
+                  })
+                : null}
             </p>
-            {decision !== "release" ? (
+            {decision !== null && decision !== "release" ? (
               <p className="font-mono text-xs">{t("refundToPayer")}</p>
             ) : null}
             <p className="text-xs text-muted">{t("noteRecorded")}</p>
