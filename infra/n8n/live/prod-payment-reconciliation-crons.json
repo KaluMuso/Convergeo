@@ -39,7 +39,7 @@
         464,
         80
       ],
-      "retryOnFail": true,
+      "retryOnFail": false,
       "maxTries": 3,
       "waitBetweenTries": 5000,
       "credentials": {
@@ -271,8 +271,8 @@
   },
   "meta": {
     "liveWorkflowId": "C1MpTNjrfLACMG3f",
-    "liveVersionId": "14f43ba8-9114-45b6-9931-8b159a01c2dc",
-    "liveUpdatedAt": "2026-12-11T13:53:31.511Z",
+    "liveVersionId": "71b5aef3-7e53-4017-9aaf-d601825be479",
+    "liveUpdatedAt": "2026-12-11T16:47:45.426Z",
     "note": "Portable export of the PROD workflow. Set settings.errorWorkflow to the live alert router per instance; bind credentials on import. Ships inactive here; live is active."
   }
 }
