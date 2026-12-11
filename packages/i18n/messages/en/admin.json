@@ -530,6 +530,7 @@
         "loading": "Loading documents…",
         "openFullReview": "Open full review",
         "checklistHint": "Tick every item in the checklist to enable Approve.",
+        "adminOnly": "Only an admin can approve a vendor.",
         "licenceNeedsFullReview": "This shop needs a regulator licence. Open the full review to approve it.",
         "rejectVisibleToVendor": "The vendor will see this reason.",
         "confirmApprove": "Approve {vendor}? They will be notified and can start selling.",

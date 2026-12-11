@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@vergeo/config";
 import { Modal } from "@vergeo/ui/src/modal";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -80,8 +81,16 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
         ),
       });
       onComplete();
-    } catch {
-      setError(t("failure"));
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === "kyc_checklist_incomplete"
+          ? t("checklistHint")
+          : err instanceof ApiError && err.code === "kyc_licence_required"
+            ? t("licenceNeedsFullReview")
+            : err instanceof ApiError && err.status === 403
+              ? t("adminOnly")
+              : t("failure"),
+      );
     } finally {
       setSubmitting(false);
     }

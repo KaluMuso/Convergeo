@@ -281,6 +281,13 @@ def patch_vendor_kyc_status(
     before = _snapshot_before_decision(service_client, vendor_id=vendor_id_str, kyc_row=row)
 
     if body.action == "approve":
+        # Approving a vendor is admin-only on this path (moderators may still reject).
+        if not current_user.roles.intersection({"admin", "superadmin"}):
+            raise AppError(
+                code="forbidden",
+                message="Only an admin can approve a vendor",
+                http_status=403,
+            )
         require_complete_checklist(body.checklist)
         if tier >= 2:
             # This quick path carries no regulator licence details, so it must not
@@ -354,6 +361,9 @@ def patch_vendor_kyc_status(
         event_type=event_type,
         template=template,
         notification_payload=notification_payload,
+        review_checklist=(
+            body.checklist.model_dump() if body.action == "approve" and body.checklist else None
+        ),
     )
 
     schedule_n8n_webhook(

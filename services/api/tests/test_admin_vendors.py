@@ -233,7 +233,7 @@ def test_list_pending_vendors(
     fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_auth(monkeypatch, frozenset({"admin"}))
     _seed_vendor_queue(fake_client)
 
     response = api_client.get("/admin/vendors?status=pending", headers=_auth_headers())
@@ -303,7 +303,7 @@ def test_patch_vendor_approve_fails_if_document_disappeared(
     fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_auth(monkeypatch, frozenset({"admin"}))
     _seed_vendor_queue(fake_client)
     fake_client.storage.objects.remove(f"kyc/{VENDOR_ID}/selfie-1700000001")
     approve = MagicMock()
@@ -403,7 +403,7 @@ def test_patch_vendor_approve_refused_without_full_checklist(
     fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_auth(monkeypatch, frozenset({"admin"}))
     _seed_vendor_queue(fake_client)
     approve = MagicMock()
     monkeypatch.setattr("app.routers.admin_vendors.transition_approve", approve)
@@ -425,7 +425,7 @@ def test_patch_vendor_approve_refuses_licence_tier_without_licence_details(
     fake_client: FakeSupabaseClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_auth(monkeypatch, frozenset({"admin"}))
     _seed_vendor_queue(fake_client)
     fake_client.tables["kyc_records"].rows[0]["tier"] = 2
     approve = MagicMock()
@@ -439,3 +439,38 @@ def test_patch_vendor_approve_refuses_licence_tier_without_licence_details(
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "kyc_licence_required"
     approve.assert_not_called()
+
+
+def test_patch_vendor_approve_is_admin_only(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _seed_vendor_queue(fake_client)
+    approve = MagicMock()
+    monkeypatch.setattr("app.routers.admin_vendors.transition_approve", approve)
+
+    response = api_client.patch(
+        f"/admin/vendors/{VENDOR_ID}/status",
+        headers=_auth_headers(),
+        json={"action": "approve", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 403
+    approve.assert_not_called()
+
+
+def test_patch_vendor_checklist_rejects_unknown_or_non_bool_items(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"admin"}))
+    _seed_vendor_queue(fake_client)
+    for bad in ({**ALL_CHECKS, "extra": True}, {**ALL_CHECKS, "not_expired": "yes"}):
+        response = api_client.patch(
+            f"/admin/vendors/{VENDOR_ID}/status",
+            headers=_auth_headers(),
+            json={"action": "approve", "checklist": bad},
+        )
+        assert response.status_code == 422

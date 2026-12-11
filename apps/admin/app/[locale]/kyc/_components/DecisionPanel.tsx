@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -156,8 +157,12 @@ export function DecisionPanel({
       setMode(null);
       onDecided();
       return true;
-    } catch {
-      setError(td("failure"));
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === "kyc_checklist_incomplete"
+          ? td("checklistHint")
+          : td("failure"),
+      );
       return false;
     } finally {
       setSubmitting(false);
@@ -288,7 +293,11 @@ export function DecisionPanel({
         data-testid="kyc-confirm"
         summary={
           <div className="space-y-2">
-            <p>{td("vendorWillBeNotified", { vendor: detail.vendor_display_name })}</p>
+            <p>
+              {td("vendorWillBeNotified", {
+                vendor: detail.vendor_display_name,
+              })}
+            </p>
             {mode === "reject" || mode === "resubmit" ? (
               <p className="rounded-md bg-bg p-2 text-xs" data-testid="vendor-sees">
                 <span className="font-medium text-text">{td("vendorSees")}</span>{" "}

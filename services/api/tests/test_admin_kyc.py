@@ -522,7 +522,7 @@ def test_approve_transitions_vendor_active_and_enqueues_notification(
 ) -> None:
     _mock_verify(monkeypatch)
     _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
-    _mock_audit_insert(monkeypatch)
+    audit_inserts = _mock_audit_insert(monkeypatch)
     _seed_single_pending(fake_client)
 
     response = admin_kyc_client.post(
@@ -550,6 +550,10 @@ def test_approve_transitions_vendor_active_and_enqueues_notification(
     assert outbox[0]["dedupe_key"] == f"kyc_approved:{KYC_NEW_ID}:whatsapp"
     audit_actions = [row["action"] for row in fake_client.tables["audit_log"].rows]
     assert "kyc.approve" in audit_actions
+    assert any(
+        (row.get("after") or {}).get("review_checklist") == ALL_CHECKS
+        for row in [*fake_client.tables["audit_log"].rows, *audit_inserts]
+    )
 
 
 @pytest.mark.parametrize("failure", [False, True], ids=["missing-object", "storage-failure"])

@@ -28,7 +28,7 @@ from app.services.kyc.state_machine import (
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Queue shows records awaiting a decision (legacy `pending` mapped in state machine).
 REVIEW_QUEUE_STATUSES = ("submitted", "under_review")
@@ -120,6 +120,8 @@ class KycDetailOut(BaseModel):
 
 
 class KycChecklistIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     """The reviewer's 4-point check. Approve is refused unless all four are true."""
 
     nrc_legible: bool = False
@@ -526,13 +528,15 @@ def _audit_decision(
     kyc_record_id: str,
     before: dict[str, Any],
     after: dict[str, Any],
+    review_checklist: dict[str, bool] | None = None,
 ) -> None:
     recorder.record(
         action=action,
         entity_type="kyc_record",
         entity_id=kyc_record_id,
         before=before,
-        after=after,
+        # The reviewer's 4 checks are part of the decision evidence.
+        after={**after, "review_checklist": review_checklist} if review_checklist else after,
     )
 
 
@@ -547,6 +551,7 @@ def _handle_kyc_decision(
     event_type: str,
     template: str,
     notification_payload: dict[str, Any],
+    review_checklist: dict[str, bool] | None = None,
 ) -> KycDecisionResponse:
     _audit_decision(
         recorder,
@@ -554,6 +559,7 @@ def _handle_kyc_decision(
         kyc_record_id=kyc_record_id,
         before=before,
         after=after,
+        review_checklist=review_checklist,
     )
     enqueued = _enqueue_vendor_notification(
         service_client,
@@ -871,6 +877,7 @@ def approve_kyc(
             "kyc_record_id": record_id,
             "tier": tier,
         },
+        review_checklist=body.checklist.model_dump() if body.checklist else None,
     )
 
 

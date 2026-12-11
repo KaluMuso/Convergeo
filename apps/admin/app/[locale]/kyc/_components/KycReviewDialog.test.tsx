@@ -25,7 +25,10 @@ vi.mock("@vergeo/ui/src/modal", () => ({
 vi.mock("./DocViewer", () => ({ DocViewer: () => null }));
 vi.mock("./api", () => ({
   kycApi: { request: (...args: unknown[]) => request(...args) },
-  prefetchVendorKycDetail: vi.fn(async () => ({ documents: [], momo_name_match: null })),
+  prefetchVendorKycDetail: vi.fn(async () => ({
+    documents: [],
+    momo_name_match: null,
+  })),
 }));
 
 let root: Root | undefined;
@@ -92,5 +95,27 @@ describe("KycReviewDialog approve gate", () => {
       "licenceNeedsFullReview",
     );
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("sends the four ticked checks in the approve PATCH payload", async () => {
+    request.mockResolvedValue({});
+    await mount(1);
+    await tickAll();
+    await act(async () => approveButton().click());
+    const confirm = Array.from(host!.querySelectorAll("button")).find(
+      (b) => b.textContent === "approveConfirm",
+    ) as HTMLButtonElement;
+    await act(async () => confirm.click());
+    const [path, init] = request.mock.calls[0] as [string, { method: string; body: string }];
+    expect(path).toBe("/admin/vendors/v-1/status");
+    expect(JSON.parse(init.body)).toEqual({
+      action: "approve",
+      checklist: {
+        nrc_legible: true,
+        name_matches: true,
+        selfie_matches: true,
+        not_expired: true,
+      },
+    });
   });
 });
