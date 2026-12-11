@@ -247,6 +247,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
           href: `/${locale}/sell`,
           label: tLegal("footer.links.sell"),
         },
+        {
+          key: "bookAVisit",
+          href: `/${locale}/book-a-visit`,
+          label: tLegal("footer.links.bookAVisit"),
+        },
       ],
     },
   ];
