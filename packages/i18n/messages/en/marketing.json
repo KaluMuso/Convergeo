@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "About Convergeo",
-      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with mobile money, card, or cash on delivery."
+      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card with escrow."
     },
     "hero": {
       "eyebrow": "About us",
       "headline": "Zambia's marketplace, built for trust",
-      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments and cash on delivery where offered."
+      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments."
     },
     "mission": {
       "heading": "Our mission",
@@ -17,11 +17,11 @@
       "heading": "What we stand for",
       "trust": {
         "title": "Trust first",
-        "body": "Online payments are held by Convergeo until you confirm delivery. Cash on delivery stays available on eligible orders."
+        "body": "Online payments are held by Convergeo until you confirm delivery."
       },
       "local": {
         "title": "Built for Zambia",
-        "body": "Cash on delivery, landmark addressing, Lusaka delivery and nationwide pickup, priced in Kwacha."
+        "body": "Landmark addressing, Lusaka delivery or collect from the shop, priced in Kwacha."
       },
       "fast": {
         "title": "Fast on any network",
@@ -35,8 +35,8 @@
     "howItWorks": {
       "heading": "How Convergeo works",
       "step1": "Discover products, services and events from sellers across Zambia.",
-      "step2": "Pay with MTN or Airtel mobile money, card, or cash on delivery when your order qualifies.",
-      "step3": "Your order is delivered or ready for pickup.",
+      "step2": "Pay with MTN or Airtel Mobile Money or card with escrow protection.",
+      "step3": "Your order is delivered in Lusaka or ready to collect from the shop.",
       "step4": "We step in if anything goes wrong."
     },
     "cta": {

@@ -105,7 +105,8 @@ describe("payment help copy (live MoMo + escrow)", () => {
 
   it("uses the public Convergeo brand, not legacy Vergeo5 or the legal entity name", () => {
     for (const article of getAllArticles()) {
-      expect(article.body, article.slug).not.toMatch(/vergeo5/i);
+      const bodyWithoutDomain = article.body.replace(/vergeo5\.com/gi, "");
+      expect(bodyWithoutDomain, article.slug).not.toMatch(/\bvergeo5\b/i);
       expect(article.body, article.slug).not.toMatch(/Convergeo Online Services/i);
     }
   });

@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "À propos de Convergeo",
-      "description": "Convergeo est la place de marché mobile de la Zambie pour les produits, services et événements — payez à la livraison pendant notre pilote."
+      "description": "Convergeo est la marketplace mobile de la Zambie pour produits, services et événements — Mobile Money ou carte avec séquestre."
     },
     "hero": {
       "eyebrow": "À propos",
       "headline": "La place de marché de la Zambie, conçue pour la confiance",
-      "subhead": "Convergeo réunit produits, services et événements au même endroit — et pendant notre pilote, vous payez à la livraison."
+      "subhead": "Convergeo réunit produits, services et événements — avec séquestre sur les paiements en ligne."
     },
     "mission": {
       "heading": "Notre mission",
@@ -17,11 +17,11 @@
       "heading": "Nos engagements",
       "trust": {
         "title": "La confiance avant tout",
-        "body": "Vous commandez, nous livrons, vous payez à l'arrivée. Pas de paiement d'avance en espérant qu'un inconnu livre."
+        "body": "Les paiements en ligne sont détenus par Convergeo jusqu’à confirmation de livraison."
       },
       "local": {
         "title": "Conçu pour la Zambie",
-        "body": "Paiement à la livraison, adresses par points de repère, livraison à Lusaka et retrait dans tout le pays, prix en Kwacha."
+        "body": "Adresses repères, livraison à Lusaka ou retrait en boutique, prix en kwacha."
       },
       "fast": {
         "title": "Rapide sur tous les réseaux",
@@ -35,8 +35,8 @@
     "howItWorks": {
       "heading": "Comment fonctionne Convergeo",
       "step1": "Découvrez des produits, services et événements proposés par des vendeurs partout en Zambie.",
-      "step2": "Passez votre commande et payez en espèces à la livraison. Le paiement en ligne arrive bientôt.",
-      "step3": "Votre commande est livrée ou prête à être retirée.",
+      "step2": "Payez par Mobile Money MTN ou Airtel ou par carte avec séquestre.",
+      "step3": "Votre commande est livrée à Lusaka ou prête à retirer en boutique.",
       "step4": "Nous intervenons en cas de problème."
     },
     "cta": {
