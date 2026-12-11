@@ -58,13 +58,13 @@
     },
     "whatsapp": {
       "heading": "Chat on WhatsApp",
-      "body": "Message our support team directly — we usually reply within a few hours during business days.",
+      "body": "Message our support team directly — we reply Mon–Sat 08:00–18:00.",
       "cta": "Open WhatsApp chat",
       "hint": "Opens WhatsApp with a message ready to send."
     },
     "hours": {
       "heading": "When we're around",
-      "body": "Monday to Saturday, 08:00–18:00 (CAT). Messages sent outside these hours are answered the next working day."
+      "body": "Mon–Sat 08:00–18:00. Messages sent outside these hours are answered the next working day."
     },
     "form": {
       "heading": "Send a message",
@@ -128,7 +128,7 @@
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Our team is a message away.",
+      "body": "Our team replies Mon–Sat 08:00–18:00 — message us on WhatsApp or use the contact form.",
       "whatsapp": "Chat on WhatsApp",
       "contact": "Send us a message"
     }

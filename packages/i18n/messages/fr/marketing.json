@@ -58,13 +58,13 @@
     },
     "whatsapp": {
       "heading": "Discuter sur WhatsApp",
-      "body": "Écrivez directement à notre équipe d'assistance — nous répondons généralement en quelques heures les jours ouvrés.",
+      "body": "Écrivez directement à notre équipe d'assistance — nous répondons lun.–sam. 08:00–18:00.",
       "cta": "Ouvrir la discussion WhatsApp",
       "hint": "Ouvre WhatsApp avec un message prêt à envoyer."
     },
     "hours": {
       "heading": "Nos horaires",
-      "body": "Du lundi au samedi, de 08h00 à 18h00 (CAT). Les messages envoyés en dehors de ces horaires reçoivent une réponse le jour ouvré suivant."
+      "body": "Lun.–sam. 08:00–18:00. Les messages envoyés en dehors de ces horaires reçoivent une réponse le jour ouvré suivant."
     },
     "form": {
       "heading": "Envoyer un message",
@@ -128,7 +128,7 @@
     },
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
-      "body": "Notre équipe est à un message de vous.",
+      "body": "Notre équipe répond lun.–sam. 08:00–18:00 — écrivez-nous sur WhatsApp ou via le formulaire de contact.",
       "whatsapp": "Discuter sur WhatsApp",
       "contact": "Envoyez-nous un message"
     }
