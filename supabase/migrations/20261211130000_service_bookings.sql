@@ -61,7 +61,7 @@ create table public.service_booking_configs (
     check (horizon_days between 1 and 90),
   capacity_per_slot int not null default 1
     check (capacity_per_slot between 1 and 100),
-  request_ttl_min int not null default 1440
+  request_ttl_min int not null default 240
     check (request_ttl_min between 15 and 10080),
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())

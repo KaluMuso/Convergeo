@@ -349,7 +349,7 @@ def create_booking_request(
             details={"message_key": "services.slotBooking.errors.slotUnavailable"},
         )
 
-    ttl_min = int(cfg_row.get("request_ttl_min") or 1440)
+    ttl_min = int(cfg_row.get("request_ttl_min") or 240)
     expires_at = moment + timedelta(minutes=ttl_min)
     pkg_sql = sql_uuid(package_id, "package_id") if package_id else "null"
     staff_sql = sql_literal(staff_preference) if staff_preference else "null"
@@ -429,6 +429,27 @@ def transition_booking_request(
     if not loaded.ok or not loaded.rows:
         raise RuntimeError("transition succeeded but row missing")
     return _parse(loaded.rows[0])
+
+
+def expire_stale_booking_requests(*, limit: int = 50) -> int:
+    lim = max(1, min(int(limit), 200))
+    rows = run_sql_script(
+        f"""
+select id::text
+from public.service_booking_requests
+where status = 'requested'
+  and expires_at <= timezone('utc', now())
+order by expires_at asc
+limit {lim};
+"""
+    )
+    if not rows.ok:
+        raise RuntimeError(rows.error or "expire list failed")
+    expired = 0
+    for rid in rows.rows:
+        expire_booking_request(booking_id=rid)
+        expired += 1
+    return expired
 
 
 def expire_booking_request(*, booking_id: str) -> BookingRequest:

@@ -323,6 +323,13 @@ def test_past_slot_rejected_on_create(db: PgConn) -> None:
     assert exc.value.details.get("message_key") == "services.slotBooking.errors.pastSlot"
 
 
+def test_expire_tick_requires_internal_token() -> None:
+    app = create_app()
+    tc = TestClient(app)
+    res = tc.post("/internal/service-bookings/expire-tick", json={"limit": 5})
+    assert res.status_code == 401
+
+
 def test_api_flag_off_returns_404() -> None:
     app = create_app()
     client = MagicMock()
