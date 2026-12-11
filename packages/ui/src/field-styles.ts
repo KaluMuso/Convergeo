@@ -8,7 +8,7 @@ export const fieldSizeClasses: Record<FieldSize, string> = {
 };
 
 export const fieldBaseClasses =
-  "w-full bg-surface font-body text-text border border-border " +
+  "w-full bg-surface font-body text-text border border-border-input " +
   "placeholder:text-text-3 " +
   "transition-[border-color,box-shadow,background-color] duration-fast ease-std " +
   "motion-reduce:transition-none " +
