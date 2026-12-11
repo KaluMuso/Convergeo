@@ -15,9 +15,7 @@ type SuggestResponse = {
   suggestions: SuggestItem[];
 };
 
-export function createListingClient(
-  getToken: () => string | null | Promise<string | null>,
-) {
+export function createListingClient(getToken: () => string | null | Promise<string | null>) {
   const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
 
   return {
@@ -27,27 +25,19 @@ export function createListingClient(
       // creating duplicates.
       const params = new URLSearchParams({ q: query, limit: "8" });
       return client
-        .request<SuggestResponse>(
-          `/vendor/listings/canonical-search?${params.toString()}`,
-        )
-        .then((response) =>
-          response.suggestions.filter((item) => item.entity_kind === "product"),
-        );
+        .request<SuggestResponse>(`/vendor/listings/canonical-search?${params.toString()}`)
+        .then((response) => response.suggestions.filter((item) => item.entity_kind === "product"));
     },
 
     getCanonicalPreview(productId: string): Promise<CanonicalPreview> {
-      return client.request<CanonicalPreview>(
-        `/vendor/listings/canonical/${productId}`,
-      );
+      return client.request<CanonicalPreview>(`/vendor/listings/canonical/${productId}`);
     },
 
     listCategories(): Promise<CategoryOption[]> {
       return client.request<CategoryOption[]>("/vendor/listings/categories");
     },
 
-    createListing(
-      payload: ListingCreatePayload,
-    ): Promise<ListingCreateResponse> {
+    createListing(payload: ListingCreatePayload): Promise<ListingCreateResponse> {
       return client.request<ListingCreateResponse>("/vendor/listings", {
         method: "POST",
         body: JSON.stringify(payload),

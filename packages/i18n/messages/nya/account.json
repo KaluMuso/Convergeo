@@ -14,6 +14,7 @@
   "nav": {
     "overview": "Chidziwitso",
     "orders": "Ma-order",
+    "returns": "Ma-return",
     "tickets": "Ma-ticket",
     "jobs": "Ma-job",
     "quotes": "Ma-quote ya product",
@@ -32,11 +33,14 @@
   "title": "Account yanga",
   "hub": {
     "title": "Chidziwitso cha account",
-    "description": "Yang'anani ma-order, zosungidwa, delivery, ndi mawonekedwe a Vergeo5.",
+    "description": "⚠ Yang'anani ma-order, zosungidwa, delivery, ndi mawonekedwe a Convergeo.",
     "backToShop": "Bwererani ku shopping",
     "ordersTitle": "Ma-order",
     "ordersBody": "Tsatirani delivery, pickup, ndi payment pa seller aliyense.",
     "ordersCta": "Onani ma-order",
+    "returnsTitle": "Returns ndi mavuto",
+    "returnsBody": "Pemphani return kapena nenani vuto pa order yolipidwa. Timasunga ndalama za Mobile Money ndi card mu escrow mpaka kutumiza kutsimikizidwe.",
+    "returnsCta": "Yambani kuchokera ku ma-order anu",
     "savedTitle": "Zosungidwa",
     "savedEmpty": "Palibe zosungidwa pa device iyi.",
     "savedCount": "Zosungidwa {count} pa device iyi",
@@ -106,17 +110,17 @@
   "privacy": {
     "deliveryConsent": {
       "title": "Kugawana zambiri ndi a delivery",
-      "description": "Vergeo5 imagwiritsa ntchito ma courier okhala ndi licence pa ma delivery ena. Kuti abweretse order yanu, courier amafuna dzina lanu, nambala ya foni ndi address ya delivery. Timawapatsa pokhapokha mutalola. Pickup sifuna izi.",
+      "description": "⚠ Convergeo imagwiritsa ntchito ma courier okhala ndi licence pa ma delivery ena. Kuti abweretse order yanu, courier amafuna dzina lanu, nambala ya foni ndi address ya delivery. Timawapatsa pokhapokha mutalola. Pickup sifuna izi.",
       "label": "Patsani courier dzina langa, foni ndi address kuti abweretse ma order anga",
       "grantedAt": "Munalola pa {at}. Mungathe kuzimitsa nthawi iliyonse.",
-      "notGranted": "Simunalole. Antchito a Vergeo5 adzabweretsa order okha, kapena adzakufunsani asanagwiritse ntchito courier.",
+      "notGranted": "⚠ Simunalole. Antchito a Convergeo adzabweretsa order okha, kapena adzakufunsani asanagwiritse ntchito courier.",
       "loading": "Dikirani…",
       "loadFailed": "Talephera kupeza zomwe munasankha. Yesaninso.",
       "saveFailed": "Talephera kusunga zomwe munasankha. Yesaninso."
     },
     "analytics": {
       "title": "Analytics",
-      "description": "Tithandizeni kukonza Vergeo5 potilola momwe mumagwiritsira ntchito, mwachitsanzo masamba omwe mumawerenga.",
+      "description": "⚠ Tithandizeni kukonza Convergeo potilola momwe mumagwiritsira ntchito, mwachitsanzo masamba omwe mumawerenga.",
       "toggleLabel": "Gawani zomwe mumagwiritsa ntchito",
       "on": "Yayatsidwa: titha kuona masamba omwe mumapitako ndi kuwalumikiza ku akaunti yanu mukalowa. Maulalo amachotsedwa pakatha masiku 30.",
       "off": "Yazimitsidwa: timasunga chiwerengero chopanda dzina chokha, monga kuti anthu angati aona tsamba. Palibe mbiri ya zomwe mwachita, ndipo palibe cholumikizidwa ndi inu.",
@@ -167,7 +171,7 @@
   },
   "rewards": {
     "title": "⚠ Rewards",
-    "description": "⚠ Vergeo5 Points for your orders and reviews.",
+    "description": "⚠ Convergeo Points for your orders and reviews.",
     "balanceLabel": "⚠ Your points",
     "balance": "⚠ {points, plural, one {# point} other {# points}}",
     "progress": "⚠ {remaining, plural, =0 {You've reached a reward coupon.} one {# point to your next reward coupon} other {# points to your next reward coupon}}",

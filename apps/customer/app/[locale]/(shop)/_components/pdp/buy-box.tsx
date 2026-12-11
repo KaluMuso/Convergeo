@@ -21,6 +21,7 @@ import {
   type SaleUnitLabels,
   translateMadeToOrder,
 } from "../sale-quantity";
+import { SoldByVendorLabel } from "../seller-name-link";
 
 import { ConditionBadge, type ListingCondition } from "./condition-badge";
 import { PickupLocationPicker, type PickupLocationPickerLabels } from "./pickup-location-picker";
@@ -55,6 +56,7 @@ export type BuyBoxListing = {
 
 export type BuyBoxSellerSummary = {
   displayName: string;
+  vendorSlug?: string | null;
   ratingLabel: string | null;
   preferred: boolean;
 };
@@ -421,7 +423,15 @@ export function BuyBox({
       {seller ? (
         <div data-testid="pdp-buy-box-seller" className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium text-text">{seller.displayName}</p>
+            <p className="text-sm font-medium text-text">
+              <SoldByVendorLabel
+                template={String(t.raw("pdp.trust.seller"))}
+                locale={locale}
+                vendorSlug={seller.vendorSlug}
+                vendorName={seller.displayName}
+                data-testid="pdp-buy-box-seller-link"
+              />
+            </p>
             {seller.preferred && preferredBadgeLabel ? (
               <CornerRibbon trust="preferred" trustLabel={preferredBadgeLabel} />
             ) : null}
@@ -431,7 +441,11 @@ export function BuyBox({
       ) : null}
 
       <p
-        className={`text-sm font-medium ${listing.inStock ? "text-success" : "text-danger"}`}
+        className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
+          listing.inStock
+            ? "border-success bg-success/10 text-text"
+            : "border-danger bg-danger/10 text-text"
+        }`}
         data-testid="pdp-stock-state"
       >
         {stockLabel}

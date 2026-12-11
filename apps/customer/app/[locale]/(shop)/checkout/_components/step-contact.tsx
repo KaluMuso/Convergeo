@@ -6,6 +6,7 @@ import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { OtpField } from "@vergeo/ui/src/otp-field";
+import { WhatsappOptInField } from "@vergeo/ui/src/whatsapp-opt-in-field";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -23,6 +24,10 @@ import {
   type CustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import {
+  createAccountApiClient,
+  patchWhatsappOptInIfTicked,
+} from "../../../account/_components/account-api";
 
 export type ContactStepLabels = {
   title: string;
@@ -56,6 +61,8 @@ export type ContactStepLabels = {
   needContactPhone?: string;
   contactOnlyNote?: string;
   saveContactPhone?: string;
+  whatsappOptIn: string;
+  whatsappStopHint: string;
 };
 
 type StepContactProps = {
@@ -143,6 +150,8 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const [needsPhone, setNeedsPhone] = useState(false);
   /** Server says an unverified contact number is accepted (pilot flag on). */
   const [unverifiedAllowed, setUnverifiedAllowed] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const whatsappOptInRef = useRef(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -168,6 +177,19 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
     });
   };
 
+  const setWhatsappOptInChoice = (next: boolean) => {
+    whatsappOptInRef.current = next;
+    setWhatsappOptIn(next);
+  };
+
+  const recordWhatsappOptInIfTicked = async (accessToken: string) => {
+    const account = createAccountApiClient(() => accessToken);
+    await patchWhatsappOptInIfTicked(
+      (body) => account.patchPreferences(body),
+      whatsappOptInRef.current,
+    );
+  };
+
   const completeContactStep = async (accessToken: string, contactPhone?: string) => {
     const client = createApiClient({
       baseUrl: getApiBaseUrl(),
@@ -177,8 +199,20 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       method: "POST",
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
-    onComplete();
+    await recordWhatsappOptInIfTicked(accessToken);
+    onComplete(contactPhone);
   };
+
+  const checkoutWhatsappOptIn = (
+    <WhatsappOptInField
+      id="checkout-whatsapp-opt-in"
+      label={labels.whatsappOptIn}
+      stopHint={labels.whatsappStopHint}
+      checked={whatsappOptIn}
+      disabled={loading}
+      onChange={setWhatsappOptInChoice}
+    />
+  );
 
   useEffect(() => {
     if (sessionLoading || !session?.access_token || skippedRef.current) {
@@ -248,6 +282,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             method: "POST",
             body: JSON.stringify({ phone: e164 }),
           });
+          await recordWhatsappOptInIfTicked(accessToken);
           if (!mountedRef.current) return;
           onComplete(e164);
         } catch (error: unknown) {
@@ -447,6 +482,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                 />
               </div>
             </FormField>
+            {checkoutWhatsappOptIn}
             <Button
               type="submit"
               size="lg"
@@ -647,6 +683,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               />
             </div>
           </FormField>
+          {checkoutWhatsappOptIn}
           <Button
             type="submit"
             size="lg"

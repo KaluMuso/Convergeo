@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from app.errors import AppError
 from app.services.cart.totals import cart_subtotal_ngwee, line_total_ngwee
+from app.services.commissions.overrides import OVERRIDE_KIND, load_active_overrides
 from app.services.coupons.rules import scale_snapshot_for_vendor_discount
 from app.services.coupons.store import map_reservation_error
 from app.services.notifications.dedupe import build_dedupe_key
@@ -909,23 +910,32 @@ def _build_commission_snapshot(
     lines: list[CartLineInput],
     commission_keys: dict[str, str],
     commission_rates: dict[str, int],
+    vendor_override: tuple[int, str | None] | None = None,
 ) -> dict[str, Any]:
     snapshot_lines: list[dict[str, Any]] = []
     for line in lines:
         category_key = commission_keys.get(line.listing_id, DEFAULT_COMMISSION_KEY)
-        rate_bps = commission_rates.get(
+        category_rate_bps = commission_rates.get(
             category_key, commission_rates.get(DEFAULT_COMMISSION_KEY, 0)
         )
-        snapshot_lines.append(
-            {
-                "listing_id": line.listing_id,
-                "category_key": category_key,
-                "rate_bps": rate_bps,
-                "qty": line.qty,
-                "unit_price_ngwee": line.unit_price_ngwee,
-                "line_total_ngwee": line_total_ngwee(line.qty, line.unit_price_ngwee),
+        # An active per-vendor override (founding offer) wins over the category rate; the
+        # category rate is kept beside it for audit. Snapshotted, so expiry never reprices.
+        rate_bps = category_rate_bps if vendor_override is None else vendor_override[0]
+        snapshot_line: dict[str, Any] = {
+            "listing_id": line.listing_id,
+            "category_key": category_key,
+            "rate_bps": rate_bps,
+            "qty": line.qty,
+            "unit_price_ngwee": line.unit_price_ngwee,
+            "line_total_ngwee": line_total_ngwee(line.qty, line.unit_price_ngwee),
+        }
+        if vendor_override is not None:
+            snapshot_line["rate_override"] = {
+                "kind": OVERRIDE_KIND,
+                "override_id": vendor_override[1],
+                "category_rate_bps": category_rate_bps,
             }
-        )
+        snapshot_lines.append(snapshot_line)
     primary_rate = snapshot_lines[0]["rate_bps"] if len(snapshot_lines) == 1 else None
     payload: dict[str, Any] = {"lines": snapshot_lines}
     if primary_rate is not None:
@@ -1455,6 +1465,7 @@ def create_orders_atomic(
     listing_ids = list(requested_by_listing)
     commission_keys = _load_listing_commission_keys(client, listing_ids)
     product_ids = _load_product_ids(client, listing_ids)
+    vendor_overrides = load_active_overrides(client, sorted(groups_by_vendor))
 
     cod = payment_method == "cod"
     vendor_owner_ids = _load_vendor_owner_ids(client, sorted(groups_by_vendor)) if cod else {}
@@ -1467,6 +1478,7 @@ def create_orders_atomic(
             lines=vendor_lines,
             commission_keys=commission_keys,
             commission_rates=commission_rates,
+            vendor_override=vendor_overrides.get(vendor_id),
         )
         order_discount = (
             sum(coupon.line_discounts.get(line.listing_id, 0) for line in vendor_lines)

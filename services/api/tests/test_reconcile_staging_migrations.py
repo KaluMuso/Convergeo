@@ -207,6 +207,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261206130000",
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000",
 }
 
 

@@ -1,7 +1,7 @@
 {
   "title": "Admin console",
   "shell": {
-    "eyebrow": "Vergeo5 operations",
+    "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
     "signOut": "Sign out",
     "navAriaLabel": "Admin navigation",
@@ -161,7 +161,7 @@
       "nav": "All apps — navigation labels",
       "auth": "All apps — sign in and sign up",
       "catalog": "Customer — product listings, detail, comparison",
-      "clips": "Customer — Vergeo5 Clips feed, playback and shoppable overlay",
+      "clips": "Customer — Convergeo Clips feed, playback and shoppable overlay",
       "search": "Customer — search and suggestions",
       "checkout": "Customer — cart and checkout",
       "orders": "Customer & vendor — order history and queue",
@@ -174,7 +174,7 @@
       "legal": "Customer — legal and policy pages",
       "notifications": "Server — WhatsApp, SMS and email templates",
       "account": "Customer — account and privacy",
-      "ai": "Customer — Ask Vergeo5",
+      "ai": "Customer — Ask Convergeo",
       "marketing": "Customer — about, contact, help, sell",
       "customer": "Customer app — shared strings and chrome",
       "social": "Customer — contacts, follows and people discovery"
@@ -825,8 +825,8 @@
     },
     "presets": {
       "slate": {
-        "name": "Vergeo5 Slate",
-        "blurb": "Neutral zinc surfaces with a green accent — the default Vergeo5 look."
+        "name": "Convergeo Slate",
+        "blurb": "Neutral zinc surfaces with a green accent — the default Convergeo look."
       },
       "harvest": {
         "name": "Harvest Gold",
@@ -1044,7 +1044,7 @@
     },
     "dispatch": {
       "title": "Manual dispatch",
-      "subtitle": "Record a courier you already booked outside Vergeo5, then paste tracking for the customer timeline.",
+      "subtitle": "Record a courier you already booked outside Convergeo, then paste tracking for the customer timeline.",
       "manualModelHint": "D16: Lusaka delivery is manual ops dispatch — no Yango/inDrive API integration in v1.",
       "courier": "Courier used (booked manually)",
       "couriers": {
@@ -1061,7 +1061,7 @@
         "ship": "Mark shipped",
         "mark_delivered": "Mark delivered"
       },
-      "confirmManual": "I confirm this courier was booked manually outside Vergeo5 and tracking is accurate.",
+      "confirmManual": "I confirm this courier was booked manually outside Convergeo and tracking is accurate.",
       "submit": "Record dispatch",
       "submitting": "Saving…",
       "success": "Dispatch recorded on the order timeline.",
@@ -1218,6 +1218,13 @@
       "statusGreen": "Balanced",
       "statusRed": "Mismatch flagged",
       "statusUnknown": "No report",
+      "statusCaveats": "No movement mismatch found; provider notes open",
+      "caveatNotesTitle": "Provider notes (not mismatches)",
+      "unmatchedTitle": "Unmatched payments",
+      "sideLenco": "Lenco",
+      "sideLedger": "Ledger",
+      "providerBalance": "Lenco balance: {amount}",
+      "unmatchedRow": "{side} · {amount} · {date}",
       "reportDate": "Report date: {date}",
       "noReport": "No reconciliation report yet.",
       "noReportDependency": "Depends on the daily reconciliation job writing reconciliation_reports — absence is not a balanced day.",
@@ -1265,12 +1272,12 @@
       "products": "Products"
     },
     "aiUsage": {
-      "title": "Ask Vergeo5 AI",
+      "title": "Ask Convergeo AI",
       "subtitle": "Monthly spend vs platform cap",
       "noData": "Usage meter unavailable",
       "noDataHint": "ask_spend_monthly could not be read. Cap remains ${cap}/mo — not a fabricated spend figure.",
       "spendVsCap": "${spend} of ${cap} monthly cap",
-      "killed": "Kill-switch active — Ask Vergeo5 is blocked until reset."
+      "killed": "Kill-switch active — Ask Convergeo is blocked until reset."
     },
     "funnel": {
       "title": "Funnel snapshot",
@@ -1472,23 +1479,23 @@
     "templates": {
       "order_status_update": {
         "label": "Order status update",
-        "body": "Hi from Vergeo5 support — we're checking on your order and will update you shortly."
+        "body": "Hi from Convergeo support — we're checking on your order and will update you shortly."
       },
       "delivery_eta": {
         "label": "Delivery ETA",
-        "body": "Hi from Vergeo5 — your delivery is on the way. We'll share an ETA as soon as the courier confirms."
+        "body": "Hi from Convergeo — your delivery is on the way. We'll share an ETA as soon as the courier confirms."
       },
       "payment_reminder": {
         "label": "Payment reminder",
-        "body": "Hi from Vergeo5 — your order is awaiting payment. Open the app to complete checkout when ready."
+        "body": "Hi from Convergeo — your order is awaiting payment. Open the app to complete checkout when ready."
       },
       "apology_delay": {
         "label": "Apology for delay",
-        "body": "Hi from Vergeo5 — we're sorry for the delay on your order. Our team is prioritising it now."
+        "body": "Hi from Convergeo — we're sorry for the delay on your order. Our team is prioritising it now."
       },
       "pickup_ready": {
         "label": "Pickup ready",
-        "body": "Hi from Vergeo5 — your order is ready for pickup. Bring your order reference when you arrive."
+        "body": "Hi from Convergeo — your order is ready for pickup. Bring your order reference when you arrive."
       }
     },
     "errors": {
@@ -1497,7 +1504,7 @@
   },
   "intake": {
     "meta": {
-      "title": "WhatsApp intake — Vergeo5 Admin",
+      "title": "WhatsApp intake — Convergeo Admin",
       "description": "Review vendor product drafts submitted through the WhatsApp intake lane."
     },
     "title": "WhatsApp intake",
@@ -1582,7 +1589,7 @@
   },
   "clips": {
     "meta": {
-      "title": "Clip review — Vergeo5 Admin",
+      "title": "Clip review — Convergeo Admin",
       "description": "Review vendor clips before they appear in the customer feed."
     },
     "title": "Clip review",
@@ -2777,7 +2784,7 @@
   "coupons": {
     "manager": {
       "title": "Platform coupons",
-      "intro": "Codes paid for by Vergeo5. Shops still get their full price.",
+      "intro": "Codes paid for by Convergeo. Shops still get their full price.",
       "fundingNote": "Every platform discount comes out of the monthly promotions budget. When it's used up, platform coupons stop working until next month.",
       "createTitle": "New coupon",
       "code": "Code",

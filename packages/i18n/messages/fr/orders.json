@@ -15,7 +15,8 @@
     "paymentCod": "Payer à l'arrivée",
     "paymentPrepaid": "Payé",
     "paymentPending": "Pas encore payé",
-    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée."
+    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée.",
+    "returnsGuide": "Ouvrez une commande, puis appuyez sur Demander un retour ou Signaler un problème. Votre paiement en séquestre reste protégé pendant que nous vous aidons."
   },
   "detail": {
     "title": "Détails de la commande",
@@ -79,13 +80,13 @@
     "completedCod": "Commande terminée"
   },
   "escrow": {
-    "held": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
+    "held": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
     "released": "Le vendeur a été payé.",
     "refunded": "Votre argent retourne sur votre mobile money.",
     "cod": "Payez en espèces à la réception de votre commande.",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },
@@ -98,7 +99,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Reçu",
+    "title": "Reçu de paiement (pas une facture fiscale)",
     "download": "Télécharger le reçu",
     "stubHelp": "Bientôt téléchargeable.",
     "unavailable": "Reçu pas encore disponible",

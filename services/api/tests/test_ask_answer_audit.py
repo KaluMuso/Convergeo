@@ -543,7 +543,7 @@ def test_guest_answers_keep_the_guest_key_and_clean_answers_pass() -> None:
     db = FakeDb()
     status = log_and_audit(
         db,
-        response=_response([], answer="I couldn't find that on Vergeo5.", refused=True),
+        response=_response([], answer="I couldn't find that on Convergeo.", refused=True),
         user_id=None,
         guest_key="device:abc",
         locale=None,

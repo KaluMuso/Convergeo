@@ -450,6 +450,9 @@ class MatchIssue:
     identity: str
     reason: str
     candidates: tuple[str, ...] = ()
+    # Operator-facing detail so an unmatched row can be read as an amount and a date.
+    amount_ngwee: int | None = None
+    occurred_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -541,7 +544,14 @@ def match_movements(
                 if not provider.provider_reference and not provider.merchant_reference
                 else "no local movement matched provider identity"
             )
-            provider_unmatched.append(MatchIssue(visible, reason))
+            provider_unmatched.append(
+                MatchIssue(
+                    visible,
+                    reason,
+                    amount_ngwee=provider.signed_amount_ngwee,
+                    occurred_at=provider.observed_at.isoformat(),
+                )
+            )
             continue
 
         if len(candidates) != 1:
@@ -571,7 +581,11 @@ def match_movements(
         )
 
     local_unmatched = [
-        MatchIssue(row.movement_group, "local movement has no matched provider movement")
+        MatchIssue(
+            row.movement_group,
+            "local movement has no matched provider movement",
+            amount_ngwee=row.amount_ngwee,
+        )
         for row in local
         if row.movement_group not in used_groups
     ]

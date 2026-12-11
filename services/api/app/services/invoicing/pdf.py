@@ -5,8 +5,9 @@ document never changes after issue. Money is integer ngwee; ``format_k`` uses in
 arithmetic only (never float). Old schema-1 snapshots (no ``meta``) still render.
 
 King's wording (6 Dec 2026): the shop's name leads the page; the payment document is
-titled "Payment receipt" and the completion document "Invoice" (no "Tax invoice" until
-VAT registration); the marketplace line names Vergeo5 / Convergeo Online Services.
+titled "Payment receipt (not a tax invoice)" on every series (King, 9 Dec: no "Invoice" or
+"Tax invoice" title until we fiscalise via ZRA Smart Invoice); the marketplace line names
+Convergeo / Convergeo Online Services.
 """
 
 from __future__ import annotations
@@ -27,7 +28,18 @@ _MARGIN = 40.0
 _RIGHT = A4[0] - _MARGIN
 _LUSAKA = timedelta(hours=2)  # Africa/Lusaka is UTC+2, no DST
 
-_TITLE = {"RCT": "Payment receipt", "INV": "Invoice", "CRN": "Credit note"}
+# King 9 Dec (zra-go): until we fiscalise through ZRA Smart Invoice, NO customer document is
+# titled "Invoice" or "Tax invoice". Every series renders as a receipt; the seller issues the
+# tax invoice. The series prefix (RCT/INV/CRN) only affects numbering.
+_RECEIPT_TITLE = "Payment receipt (not a tax invoice)"
+_TITLE = {
+    "RCT": _RECEIPT_TITLE,
+    "INV": _RECEIPT_TITLE,
+    "CRN": "Credit note (not a tax credit note)",
+}
+_NOT_TAX_INVOICE_NOTE = (
+    "This is not a tax invoice. The seller issues the tax invoice for this sale."
+)
 _RAIL_LABEL = {
     "mtn": "MTN Mobile Money",
     "airtel": "Airtel Mobile Money",
@@ -37,7 +49,7 @@ _RAIL_LABEL = {
 }
 _TPIN_MISSING = "TPIN not yet provided"
 _ESCROW_NOTE = (
-    "Your payment is held by Vergeo5 through our licensed payment provider, Lenco, "
+    "Your payment is held by Convergeo through our licensed payment provider, Lenco, "
     "and is not paid to the shop until your order is completed."
 )
 
@@ -118,31 +130,36 @@ def render_invoice_pdf(
     payment: Mapping[str, Any] = meta.get("payment") or {}
     series = str(snapshot.get("series", ""))
     number = _invoice_no_display(series, int(snapshot.get("invoice_no", 0)))
-    title = _TITLE.get(series.split("-", 1)[0], "Invoice")
+    title = _TITLE.get(series.split("-", 1)[0], _RECEIPT_TITLE)
 
     buffer = io.BytesIO()
     canvas = Canvas(buffer, pagesize=A4, pageCompression=0, invariant=1)
     canvas.setTitle(f"{title} {number}")
-    canvas.setAuthor("Vergeo5")
+    canvas.setAuthor("Convergeo")
     top = A4[1] - _MARGIN
 
-    # Header: Vergeo5 mark + name (left), shop logo (right), shop name leads the page.
+    # Header: Convergeo mark + name (left), shop logo (right), shop name leads the page.
     y = top - 36
     if _MARK_PATH.exists():
         canvas.drawImage(str(_MARK_PATH), _MARGIN, y, width=36, height=36, mask="auto")
     canvas.setFont("Helvetica-Bold", 14)
-    canvas.drawString(_MARGIN + 44, y + 12, "Vergeo5")
+    canvas.drawString(_MARGIN + 44, y + 12, "Convergeo")
     _draw_logo_png(canvas, seller.get("logo_png_b64"), _RIGHT - 60, y - 4, 60)
 
     y -= 34
     canvas.setFont("Helvetica-Bold", 20)
-    canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Vergeo5 shop")[:48])
+    canvas.drawString(_MARGIN, y, _safe(seller.get("name") or "Convergeo shop")[:48])
     y -= 16
     canvas.setFont("Helvetica", 9)
     canvas.drawString(_MARGIN, y, _safe(f"Seller TPIN: {seller.get('tpin') or _TPIN_MISSING}"))
+    if seller.get("smart_invoice_no"):
+        y -= 13
+        canvas.drawString(
+            _MARGIN, y, _safe(f"ZRA Smart Invoice no: {str(seller['smart_invoice_no'])[:64]}")
+        )
     y -= 13
     marketplace = platform.get("marketplace_line") or (
-        "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
+        "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
     )
     canvas.drawString(_MARGIN, y, _safe(marketplace))
 
@@ -152,6 +169,10 @@ def render_invoice_pdf(
     canvas.drawString(_MARGIN, y, _safe(title))
     canvas.setFont("Helvetica", 10)
     canvas.drawRightString(_RIGHT, y, _safe(f"No: {number}"))
+    y -= 13
+    canvas.setFont("Helvetica-Oblique", 9)
+    canvas.drawString(_MARGIN, y, _safe(_NOT_TAX_INVOICE_NOTE))
+    canvas.setFont("Helvetica", 10)
     y -= 14
     canvas.drawString(_MARGIN, y, _safe(f"Issued: {_lusaka(snapshot.get('issued_at'))} (Lusaka)"))
     order_ref = str(meta.get("order_ref") or snapshot.get("order_id", ""))
@@ -196,7 +217,7 @@ def render_invoice_pdf(
         canvas.drawRightString(_RIGHT - 90, y, "VAT:")
         canvas.drawRightString(_RIGHT, y, format_k(int(snapshot.get("vat_ngwee", 0))))
     else:
-        canvas.drawRightString(_RIGHT, y, "VAT not charged (seller not VAT registered)")
+        canvas.drawRightString(_RIGHT, y, "VAT, if any, is shown on the seller's tax invoice")
     y -= 17
     canvas.setFont("Helvetica-Bold", 11)
     canvas.drawRightString(_RIGHT - 90, y, "Total:")
@@ -226,7 +247,7 @@ def render_invoice_pdf(
     fy = _MARGIN + 28
     canvas.setFont("Helvetica", 8)
     legal = platform.get("legal_name") or "Convergeo Online Services"
-    parts = [f"{platform.get('brand') or 'Vergeo5'} - {legal}"]
+    parts = [f"{platform.get('brand') or 'Convergeo'} - {legal}"]
     if platform.get("address"):
         parts.append(str(platform["address"]))
     canvas.drawString(_MARGIN, fy, _safe(" | ".join(parts)))
@@ -244,5 +265,4 @@ def render_invoice_pdf(
 def invoice_filename(snapshot: Mapping[str, Any]) -> str:
     series = str(snapshot.get("series", "INV"))
     invoice_no = int(snapshot.get("invoice_no", 0))
-    prefix = "receipt" if series.startswith("RCT") else "invoice"
-    return f"{prefix}-{_invoice_no_display(series, invoice_no)}.pdf"
+    return f"receipt-{_invoice_no_display(series, invoice_no)}.pdf"

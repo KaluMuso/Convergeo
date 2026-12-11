@@ -11,7 +11,7 @@ type BrandLogoProps = {
 
 /**
  * Public brand lockup: the glass pinwheel mark (`public/brand/`) followed by the
- * app name as live text, so the wordmark always reads "Vergeo5" (the public
+ * app name as live text, so the wordmark always reads "Convergeo" (the public
  * brand; Convergeo is only the company name) and follows light/dark themes
  * without blend-mode tricks. The app name comes from i18n (`common.app.name`).
  */

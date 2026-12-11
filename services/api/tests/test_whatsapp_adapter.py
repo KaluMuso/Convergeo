@@ -96,7 +96,9 @@ def _fixture_payload_for(template_id: str, base: dict[str, Any]) -> dict[str, An
         payload["deposit_ngwee"] = MONEY_NGEWEE
         payload["total_job_ngwee"] = MONEY_NGEWEE * 2
     elif template_id == "compliance_confirmation":
-        payload["confirmation_body"] = "You have been unsubscribed from Vergeo5 marketing messages."
+        payload["confirmation_body"] = (
+            "You have been unsubscribed from Convergeo marketing messages."
+        )
     elif template_id == "event_cancelled":
         payload["event_title"] = "Jazz Night"
         payload["event_date"] = "15 Aug 2026, 18:00 UTC"
@@ -122,6 +124,8 @@ def _fixture_payload_for(template_id: str, base: dict[str, Any]) -> dict[str, An
         payload["amount_ngwee"] = MONEY_NGEWEE
     elif template_id == "payout_sent":
         payload["amount_ngwee"] = MONEY_NGEWEE
+        payload["fee_ngwee"] = 850
+        payload["net_ngwee"] = MONEY_NGEWEE - 850
         payload["destination_label"] = "MTN number ending 1234"
     elif template_id == "order_completed":
         payload["order_url"] = FIXTURE_TRACK
@@ -167,7 +171,7 @@ def test_payment_received_i18n_slot(base_payload: dict[str, Any]) -> None:
         "amount_ngwee": MONEY_NGEWEE,
         "i18n_slots": {
             "trust_narrative": (
-                f"K{MONEY_FORMATTED[1:]} yenu yikwata bwino na Vergeo5 mpaka kufika."
+                f"K{MONEY_FORMATTED[1:]} yenu yikwata bwino na Convergeo mpaka kufika."
             ),
         },
     }
@@ -353,3 +357,23 @@ def test_access_token_fallback_env(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
     asyncio.run(_run())
+
+
+def test_payout_sent_maps_gross_fee_net_destination() -> None:
+    from app.services.notifications.templates.whatsapp import _map_payout_sent
+
+    assert _map_payout_sent(
+        {
+            "amount_ngwee": 15_000,
+            "fee_ngwee": 850,
+            "net_ngwee": 14_150,
+            "destination_label": "MTN ••9005",
+        }
+    ) == ("K150.00", "K8.50", "K141.50", "MTN ••9005")
+    # Platform absorbs the fee: K0.00 and net equals gross.
+    assert _map_payout_sent({"amount_ngwee": 1_726, "fee_ngwee": 0}) == (
+        "K17.26",
+        "K0.00",
+        "K17.26",
+        "Mobile Money number",
+    )

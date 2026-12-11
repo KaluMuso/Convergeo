@@ -6728,6 +6728,8 @@ export type Database = {
           pickup_token_version: number
           platform_fee_ngwee: number
           ready_at: string | null
+          seller_smart_invoice_no: string | null
+          seller_smart_invoice_no_set_at: string | null
           status: string
           updated_at: string
           vendor_id: string
@@ -6759,6 +6761,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id: string
@@ -6790,6 +6794,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id?: string
@@ -9543,6 +9549,8 @@ export type Database = {
           pacra_verified_by: string | null
           registration_type: string
           status: string
+          tpin: string | null
+          tpin_verified_at: string | null
           trial_ends_at: string
           updated_at: string
         }
@@ -9557,6 +9565,8 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
           updated_at?: string
         }
@@ -9571,6 +9581,8 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
           updated_at?: string
         }
@@ -9587,6 +9599,66 @@ export type Database = {
             columns: ["pacra_verified_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_commission_overrides: {
+        Row: {
+          anchor: string
+          created_at: string
+          created_by: string
+          duration_days: number | null
+          ends_at: string | null
+          id: string
+          rate_bps: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          starts_at: string | null
+          vendor_id: string
+        }
+        Insert: {
+          anchor?: string
+          created_at?: string
+          created_by: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id: string
+        }
+        Update: {
+          anchor?: string
+          created_at?: string
+          created_by?: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
