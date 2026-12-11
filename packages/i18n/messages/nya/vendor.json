@@ -1588,7 +1588,9 @@
       "resendIn": "Resend in {seconds}s",
       "submit": "⚠ Save payout method",
       "saving": "Saving…",
-      "success": "⚠ Payout method updated. Payouts are paused for 24 hours."
+      "success": "⚠ Payout method updated. Payouts are paused for 24 hours.",
+      "savedZamtelReadOnly": "⚠ Saved mobile money number (Zamtel) ending in {last4}",
+      "savedZamtelNote": "⚠ Zamtel payouts are not live yet. We still have this number on file. You can switch to MTN or Airtel below."
     },
     "errors": {
       "loadFailed": "⚠ Could not load payouts. Pull to refresh.",
@@ -1603,7 +1605,8 @@
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "⚠ Too many payout method changes today. Try again tomorrow.",
       "retryHint": "Check your connection, then try again.",
-      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it."
+      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it.",
+      "zamtelUnavailable": "⚠ Zamtel mobile money is not available for payouts yet. Use an MTN or Airtel number."
     },
     "pilot": {
       "badge": "Sizinayambe",

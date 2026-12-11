@@ -1572,7 +1572,9 @@
       "otpHelp": "我们已通过电子邮件向您发送验证码（6 至 8 位），请输入以确认此更改。",
       "submit": "保存号码",
       "saving": "保存中…",
-      "success": "号码已保存。24 小时后开始向它打款。"
+      "success": "号码已保存。24 小时后开始向它打款。",
+      "savedZamtelReadOnly": "已保存的移动钱包号码（Zamtel），尾号 {last4}",
+      "savedZamtelNote": "Zamtel 打款尚未开通。我们仍保留该号码。您可在下方改绑 MTN 或 Airtel。"
     },
     "errors": {
       "loadFailed": "无法打开收入页面。下拉重试。",
@@ -1585,7 +1587,8 @@
       "rateLimited": "尝试次数太多。请等一分钟再试。",
       "methodChangeLimit": "今天更换次数太多。请明天再试。",
       "retryHint": "请检查网络连接后重试。",
-      "networkMismatch": "该号码属于另一个网络，请选择与之匹配的网络。"
+      "networkMismatch": "该号码属于另一个网络，请选择与之匹配的网络。",
+      "zamtelUnavailable": "Zamtel 移动钱包打款尚未开通，请使用 MTN 或 Airtel 号码。"
     },
     "pilot": {
       "badge": "尚未开通",

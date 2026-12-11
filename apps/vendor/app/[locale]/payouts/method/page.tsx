@@ -1,6 +1,9 @@
+import { createServerClient } from "@vergeo/auth/server-client";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { cookies } from "next/headers";
 import { setRequestLocale } from "next-intl/server";
 
+import { PAYOUT_ZAMTEL_ENABLED_FLAG, readFeatureFlag } from "../../../../lib/feature-flags";
 import { VendorPage } from "../../_components/vendor-page";
 import { PayoutMethodForm } from "../_components/payout-method-form";
 
@@ -30,10 +33,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PayoutMethodPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const supabase = createServerClient(await cookies());
+  const payoutZamtelEnabled = await readFeatureFlag(supabase, PAYOUT_ZAMTEL_ENABLED_FLAG);
 
   return (
     <VendorPage width="form">
-      <PayoutMethodForm locale={locale} />
+      <PayoutMethodForm locale={locale} payoutZamtelEnabled={payoutZamtelEnabled} />
     </VendorPage>
   );
 }
