@@ -3,7 +3,7 @@
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { BottomSheet } from "@vergeo/ui/src/bottom-sheet";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
@@ -70,6 +70,7 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
   const [pending, setPending] = useState(false);
   const [sheetAction, setSheetAction] = useState<VendorActionName | null>(null);
   const [trackingNote, setTrackingNote] = useState("");
+  const [sheetError, setSheetError] = useState<string | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const queueClient = useMemo(() => createOrdersQueueClient(getToken), [getToken]);
@@ -90,6 +91,7 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
       return;
     }
     setPending(true);
+    setSheetError(null);
     try {
       let response: OrderActionResponse;
       switch (nextAction) {
@@ -101,7 +103,7 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
           break;
         case "ship":
           if (!trackingNote.trim()) {
-            onError(t("orders.errors.trackingRequired"));
+            setSheetError(t("orders.errors.trackingRequired"));
             return;
           }
           response = await queueClient.ship(order.id, trackingNote.trim());
@@ -119,28 +121,32 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
       setTrackingNote("");
       onUpdated(response);
     } catch (error) {
+      let message = t("orders.errors.actionFailed");
       if (error instanceof ApiError) {
         if (error.code === "order_invalid_transition") {
-          onError(t("orders.errors.invalidTransition"));
+          message = t("orders.errors.invalidTransition");
         } else if (error.status === 403) {
-          onError(t("orders.errors.forbidden"));
-        } else {
-          onError(t("orders.errors.actionFailed"));
+          message = t("orders.errors.forbidden");
         }
-      } else {
-        onError(t("orders.errors.actionFailed"));
       }
+      // Show it inside the sheet: the page-level message sits behind the scrim.
+      setSheetError(message);
+      onError(message);
     } finally {
       setPending(false);
     }
   };
 
   const openSheet = (nextAction: VendorActionName) => {
-    if (nextAction === "ship") {
-      setSheetAction("ship");
-      return;
-    }
+    setSheetError(null);
     setSheetAction(nextAction);
+  };
+
+  const closeSheet = () => {
+    if (!pending) {
+      setSheetAction(null);
+      setSheetError(null);
+    }
   };
 
   return (
@@ -186,69 +192,67 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
       </div>
 
       {sheetAction ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4"
-          role="presentation"
-          onClick={() => {
-            if (!pending) {
-              setSheetAction(null);
-            }
-          }}
+        <BottomSheet
+          open
+          onClose={closeSheet}
+          title={t(`queue.sheet.titles.${sheetAction}`)}
+          data-testid="vendor-order-sheet"
         >
-          <div
-            className={`w-full max-w-[360px] rounded-t-2xl p-4 ${glassClass("overlay")}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={`order-sheet-${order.id}`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3 id={`order-sheet-${order.id}`} className="text-base font-semibold text-text">
-              {t("queue.sheet.title", {
-                action: t(ACTION_LABEL_KEYS[sheetAction]),
-              })}
-            </h3>
-            <p className="mt-2 text-sm text-text-2">
-              {t("queue.sheet.body", {
-                title: order.preview_title,
-                amount: formatK(order.total_ngwee),
-              })}
-            </p>
+          <p className="text-sm text-text-2">
+            {t("queue.sheet.body", {
+              title: order.preview_title,
+              amount: formatK(order.total_ngwee),
+            })}
+          </p>
 
-            {sheetAction === "ship" ? (
-              <div className="mt-3">
-                <FormField label={t("orders.actions.shipLabel")} id={`tracking-${order.id}`}>
-                  <Input
-                    value={trackingNote}
-                    onChange={(event) => setTrackingNote(event.target.value)}
-                    placeholder={t("orders.actions.shipPlaceholder")}
-                  />
-                </FormField>
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-col gap-2">
-              <Button
-                type="button"
-                className="min-h-12 w-full text-base"
-                loading={pending}
-                loadingLabel={t(ACTION_PENDING_KEYS[sheetAction])}
-                onClick={() => void runAction(sheetAction)}
+          {sheetAction === "ship" ? (
+            <div className="mt-3">
+              <FormField
+                label={t("orders.actions.shipLabel")}
+                id={`tracking-${order.id}`}
+                errorMessage={sheetError ?? undefined}
               >
-                {t("queue.sheet.confirm")}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11 w-full"
-                loadingLabel=""
-                disabled={pending}
-                onClick={() => setSheetAction(null)}
-              >
-                {t("queue.sheet.cancel")}
-              </Button>
+                <Input
+                  value={trackingNote}
+                  onChange={(event) => setTrackingNote(event.target.value)}
+                  placeholder={t("orders.actions.shipPlaceholder")}
+                />
+              </FormField>
             </div>
+          ) : null}
+
+          {sheetError && sheetAction !== "ship" ? (
+            <p
+              className="mt-3 text-sm text-danger"
+              role="alert"
+              data-testid="vendor-order-sheet-error"
+            >
+              {sheetError}
+            </p>
+          ) : null}
+
+          <div className="mt-4 flex flex-col gap-2">
+            <Button
+              type="button"
+              className="min-h-12 w-full text-base"
+              loading={pending}
+              loadingLabel={t(ACTION_PENDING_KEYS[sheetAction])}
+              onClick={() => void runAction(sheetAction)}
+            >
+              {t("queue.sheet.confirm")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full"
+              loadingLabel=""
+              disabled={pending}
+              onClick={closeSheet}
+            >
+              {t("queue.sheet.cancel")}
+            </Button>
           </div>
-        </div>
+        </BottomSheet>
       ) : null}
     </li>
   );

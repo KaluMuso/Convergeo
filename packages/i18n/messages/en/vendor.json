@@ -1190,13 +1190,13 @@
       "packing": "Packing…",
       "shipping": "Saving…",
       "markingReady": "Updating…",
-      "rejectPrompt": "Tell the buyer why you can't do this order.",
+      "rejectPrompt": "Tell the buyer why you can't do this order. The buyer gets their money back. You cannot undo this.",
       "rejectLabel": "Reason (the buyer sees this)",
       "rejectPlaceholder": "e.g. Sold out — sorry",
       "shipPrompt": "Tell the buyer who is bringing it.",
       "shipLabel": "Delivery note",
       "shipPlaceholder": "e.g. Rider John 0977…",
-      "submitReject": "Send reason",
+      "submitReject": "Yes, cancel the order",
       "submitShip": "Mark as sent (shipped)",
       "cancel": "Cancel",
       "ready_for_collection": "Ready for the rider",
@@ -1482,6 +1482,14 @@
     },
     "sheet": {
       "title": "{action}?",
+      "titles": {
+        "confirm": "Do you have this order ready to sell?",
+        "pack": "Start packing this order?",
+        "ship": "Mark this order as sent?",
+        "ready_for_pickup": "Is this order ready for the rider?",
+        "ready_for_collection": "Is this order ready for the buyer to collect?",
+        "reject": "Cancel this order?"
+      },
       "body": "{title} · {amount}",
       "confirm": "Yes, continue",
       "cancel": "Not now"

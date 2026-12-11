@@ -1482,6 +1482,14 @@
     },
     "sheet": {
       "title": "{action}?",
+      "titles": {
+        "confirm": "⚠ Do you have this order ready to sell?",
+        "pack": "⚠ Start packing this order?",
+        "ship": "⚠ Mark this order as sent?",
+        "ready_for_pickup": "⚠ Is this order ready for the rider?",
+        "ready_for_collection": "⚠ Is this order ready for the buyer to collect?",
+        "reject": "⚠ Cancel this order?"
+      },
       "body": "⚠ {title} · {amount}",
       "confirm": "Yes, continue",
       "cancel": "Not now"
