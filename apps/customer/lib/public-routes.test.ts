@@ -10,6 +10,7 @@ describe("isPublicCustomerRoute", () => {
     "/fr/c/phones/all",
     "/nya/e/x",
     "/en/legal/terms",
+    "/en/verify",
   ])("treats %s as public", (path) => expect(isPublicCustomerRoute(path)).toBe(true));
   it.each([
     "/en/account",

@@ -448,6 +448,51 @@ export const customerFixtures = [
   ],
   ["GET", "/services", { items: SERVICES, total: SERVICES.length }],
   ["GET", "/directory", { items: VENDORS, total: VENDORS.length, page: 1, page_size: 48 }],
+  [
+    "GET",
+    /^\/directory\/([^/]+)$/,
+    ({ match }) => {
+      const entry = vendor(decodeURIComponent(match[1]));
+      if (!entry) {
+        return {
+          error: { code: "vendor.not_found", message: "Vendor not found" },
+        };
+      }
+      const verified = entry.kyc_tier >= 2 || entry.preferred_badge;
+      return {
+        vendor: {
+          id: entry.id,
+          slug: entry.slug,
+          display_name: entry.display_name,
+          description: `${entry.display_name} on Vergeo5.`,
+          logo_url: entry.logo_url,
+          cover_url: null,
+          whatsapp_msisdn: "260971234567",
+          preferred_badge: entry.preferred_badge,
+          kyc_tier: entry.kyc_tier,
+          commercial_tier: entry.commercial_tier,
+          verified,
+          order_count: 42,
+          location: {
+            landmark: entry.landmark,
+            lat: -15.3875,
+            lng: 28.3228,
+            hours: {},
+          },
+          locations: [],
+          created_at: "2024-06-12T08:00:00Z",
+        },
+        listings: [],
+        services: [],
+        events: [],
+        reviews_summary: { rating_avg: entry.rating_avg, rating_count: entry.rating_count },
+        clips: [],
+        offers: [],
+        offers_enabled: false,
+        sections: { products: false, services: false, events: false, clips: false, offers: false },
+      };
+    },
+  ],
   ["GET", "/deals", { server_time: new Date().toISOString(), items: DEALS }],
   // Admin-governed feed left empty (no sections, no sponsored carousel) so the
   // default catalogue rails render and no ad creatives appear.
