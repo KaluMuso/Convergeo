@@ -50,6 +50,7 @@ describe("Cta sends new sellers to self-serve sign-up", () => {
     expect(signIn.tagName).toBe("A");
     expect(signIn).toHaveAttribute("href", LOGIN_URL);
     expect(signIn).toHaveTextContent("cta.haveAccountSignIn");
+    expect(screen.getByTestId("book-a-visit-cta")).toHaveAttribute("href", "/en/book-a-visit");
     expect(screen.queryByTestId("sell-invite-only-notice")).toBeNull();
     expect(container.querySelector("button[disabled]")).toBeNull();
     expect(container.innerHTML).not.toContain("localhost");
@@ -67,6 +68,10 @@ describe("Hero sends new sellers to self-serve sign-up", () => {
     expect(cta.tagName).toBe("A");
     expect(cta).toHaveAttribute("href", JOIN_URL);
     expect(screen.getByTestId("vendor-signin-link")).toHaveAttribute("href", LOGIN_URL);
+    expect(screen.getByTestId("book-a-visit-hero-link")).toHaveAttribute(
+      "href",
+      "/en/book-a-visit",
+    );
     expect(screen.queryByTestId("sell-invite-only-notice")).toBeNull();
     expect(container.querySelector("button[disabled]")).toBeNull();
     expect(container.innerHTML).not.toContain("localhost");
