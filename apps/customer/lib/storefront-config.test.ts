@@ -20,6 +20,7 @@ describe("parseStorefrontConfig", () => {
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
+      suppliesCalculator: false,
     });
   });
 
@@ -32,6 +33,13 @@ describe("parseStorefrontConfig", () => {
     expect(config.coupons).toBe(true);
     expect(config.giftOrders).toBe(false);
     expect(config.birthdays).toBe(true);
+  });
+
+  it("fails closed on supplies calculator unless explicitly enabled", () => {
+    expect(parseStorefrontConfig({}).suppliesCalculator).toBe(false);
+    expect(parseStorefrontConfig({ supplies_calculator_enabled: true }).suppliesCalculator).toBe(
+      true,
+    );
   });
 
   it("keeps services and events coming soon unless the flags are explicitly true", () => {

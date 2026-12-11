@@ -188,6 +188,9 @@ importers:
       '@vergeo/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@vergeo/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@vergeo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -205,11 +208,11 @@ importers:
         version: 19.3.1(react@19.3.1)
       serwist:
         specifier: ^9.6.0
-        version: 9.6.0(browserslist@4.28.8)(typescript@5.9.3)
+        version: 9.6.0(browserslist@4.28.7)(typescript@5.9.3)
     devDependencies:
       '@serwist/next':
         specifier: ^9.6.0
-        version: 9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
@@ -1930,7 +1933,7 @@ packages:
   '@serwist/utils@9.6.0':
     resolution: {integrity: sha512-e4HdJE4tEeaaBh2ODOLIvqvb1aep2CZxJloah4puLAgx7l4jMwJutdr6zk3RmWbP12mJKjPMsGC28nWxHUtRAw==}
     peerDependencies:
-      browserslist: 4.28.8
+      browserslist: 4.28.7
     peerDependenciesMeta:
       browserslist:
         optional: true
@@ -4013,6 +4016,7 @@ packages:
 
   po-parser@2.2.0:
     resolution: {integrity: sha512-NdTrKgh0oO7+y+RFX8KKhOB438x/j94UGXEFzl/7pHH0JjWSn42iJ9tgmPksIO6n1JKDHmNDcejPJfKspljB9g==}
+    deprecated: Moved to @eloqnt/po-parser, which continues from 2.2.1 with the same API
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -6010,7 +6014,7 @@ snapshots:
     transitivePeerDependencies:
       - browserslist
 
-  '@serwist/next@9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))':
+  '@serwist/next@9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.7)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))':
     dependencies:
       '@serwist/build': 9.6.0(browserslist@4.28.8)(typescript@5.9.3)
       '@serwist/utils': 9.6.0(browserslist@4.28.8)
@@ -6028,6 +6032,10 @@ snapshots:
       typescript: 5.9.3
     transitivePeerDependencies:
       - webpack
+
+  '@serwist/utils@9.6.0(browserslist@4.28.7)':
+    optionalDependencies:
+      browserslist: 4.28.7
 
   '@serwist/utils@9.6.0(browserslist@4.28.8)':
     optionalDependencies:
@@ -8448,6 +8456,15 @@ snapshots:
   semver@7.8.6: {}
 
   sentry@0.49.0: {}
+
+  serwist@9.6.0(browserslist@4.28.7)(typescript@5.9.3):
+    dependencies:
+      '@serwist/utils': 9.6.0(browserslist@4.28.7)
+      idb: 8.0.3
+    optionalDependencies:
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - browserslist
 
   serwist@9.6.0(browserslist@4.28.8)(typescript@5.9.3):
     dependencies:

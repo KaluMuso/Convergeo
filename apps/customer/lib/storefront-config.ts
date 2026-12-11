@@ -16,6 +16,8 @@ export type StorefrontConfig = {
   /** Pilot gate: false = services / events show "coming soon" and are not bookable. */
   servicesLive: boolean;
   eventsLive: boolean;
+  /** Supplies bulk calculator island (default OFF until platform flag is seeded). */
+  suppliesCalculator: boolean;
 };
 
 export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -26,6 +28,7 @@ export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   birthdays: false,
   servicesLive: false,
   eventsLive: false,
+  suppliesCalculator: false,
 };
 
 function nonNegativeInt(value: unknown): number | null {
@@ -47,6 +50,7 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
     birthdays: record.birthday_greetings_enabled === true,
     servicesLive: record.services_live === true,
     eventsLive: record.events_live === true,
+    suppliesCalculator: record.supplies_calculator_enabled === true,
   };
 }
 

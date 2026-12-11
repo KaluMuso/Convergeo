@@ -228,7 +228,11 @@ describe("Business Home page", () => {
     expect(screen.getByText("From K1,500.00")).toBeInTheDocument();
     expect(screen.getByText("Serves Lusaka")).toBeInTheDocument();
 
-    expect(screen.getByTestId("bh-directions")).toHaveAttribute(
+    expect(screen.getByTestId("bh-directions-geo")).toHaveAttribute(
+      "href",
+      expect.stringContaining("geo:-15.44,28.3"),
+    );
+    expect(screen.getByTestId("bh-directions-web")).toHaveAttribute(
       "href",
       "https://www.google.com/maps/dir/?api=1&destination=-15.44,28.3",
     );
