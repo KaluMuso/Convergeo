@@ -509,3 +509,17 @@ def test_vendor_cannot_call_trial_start_trigger_function(db: PgConn) -> None:
     )
     assert result.ok, result.error
     assert result.rows[0] == "f"
+
+
+def test_new_business_trial_clock_is_unstarted_until_approval(db: PgConn) -> None:
+    result = _rolled_back(
+        db,
+        f"""
+        INSERT INTO public.vendor_businesses (id, owner_user_id, legal_name)
+          SELECT gen_random_uuid(), owner_user_id, 'Pending KYC Test'
+          FROM public.vendors WHERE id = '{VENDOR_A}'
+          RETURNING trial_started_at IS NULL;
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
