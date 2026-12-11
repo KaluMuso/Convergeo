@@ -172,6 +172,10 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             # Made in Zambia claim review: mapped to vendors.manage in auth.py.
             "GET /admin/made-in-zambia-claims",
             "POST /admin/made-in-zambia-claims/{listing_id}/decision",
+            # Concierge vendor listing pack (admin/superadmin + rbac vendors.manage;
+            # moderators are deliberately NOT allowed to write listings for a vendor).
+            "POST /admin/vendors/{vendor_id}/listing-pack",
+            "POST /admin/vendors/{vendor_id}/listing-pack/preview",
             "GET /admin/intake",
             "GET /admin/intake/{session_id}",
             "GET /admin/kyc",
