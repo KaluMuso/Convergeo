@@ -21,9 +21,11 @@ export default async function CartLoading() {
       <p className="mb-4 font-body text-sm text-text" data-testid="cart-escrow-trust">
         {trust}
       </p>
-      <CartPageSkeleton omitTitle
-          loadingLabel={loading}
-          trust={<CartEmptyTrustList labels={emptyTrust} />}
+      <CartPageSkeleton
+        omitTitle
+        loadingLabel={loading}
+        trust={<CartEmptyTrustList labels={emptyTrust} />}
+      />}
         />
     </div>
   );
