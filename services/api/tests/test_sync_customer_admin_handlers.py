@@ -21,6 +21,7 @@ _MODULES = [
     "admin_clip_analytics",
     "admin_clip_pilot",
     "admin_clips",
+    "admin_customer_clips",
     "admin_config",
     "admin_dashboards",
     "admin_extras",

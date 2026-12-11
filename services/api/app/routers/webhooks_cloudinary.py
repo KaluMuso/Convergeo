@@ -29,8 +29,19 @@ import logging
 from typing import Annotated, Any, Final, Protocol
 
 from app.deps import get_supabase_client
-from app.media.cloudinary_signing import MAX_CLIP_DURATION_S
-from app.services.clips import screen, spend, state_machine
+from app.media.cloudinary_signing import (
+    MAX_CLIP_DURATION_S,
+    MAX_CUSTOMER_CLIP_DURATION_S,
+    is_customer_clip_public_id,
+)
+from app.services.clips import (
+    customer_screen,
+    customer_spend,
+    customer_state_machine,
+    screen,
+    spend,
+    state_machine,
+)
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -41,6 +52,8 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 PROVIDER: Final = "cloudinary"
 WEBHOOK_EVENTS_TABLE: Final = "webhook_events"
 CLIPS_TABLE: Final = "video_clips"
+CUSTOMER_CLIPS_TABLE: Final = "customer_clips"
+CUSTOMER_REQUIRED_RENDITIONS: Final[tuple[str, ...]] = ("480p",)
 
 HEADER_SIGNATURE: Final = "X-Cld-Signature"
 HEADER_TIMESTAMP: Final = "X-Cld-Timestamp"
@@ -137,6 +150,28 @@ def _extract_poster(payload: dict[str, Any]) -> str | None:
     return None
 
 
+_SYSTEM_ACTOR = "00000000-0000-0000-0000-000000000000"
+
+
+def _reject_customer(
+    service_client: ServiceRoleClient,
+    *,
+    clip_id: str,
+    reason: str,
+    actor_id: str = _SYSTEM_ACTOR,
+) -> Response:
+    logger.info(
+        "customer clip transcode rejected", extra={"clip_id": clip_id, "reason": reason}
+    )
+    try:
+        customer_state_machine.reject(
+            service_client, clip_id=clip_id, reason=reason, actor_id=actor_id
+        )
+    except Exception:
+        logger.info("customer clip reject skipped", extra={"clip_id": clip_id})
+    return Response(status_code=200)
+
+
 def _reject(service_client: ServiceRoleClient, *, clip_id: str, reason: str) -> Response:
     """Refuse the clip through the guarded transition, so it is audited."""
     logger.info("clip transcode rejected", extra={"clip_id": clip_id, "reason": reason})
@@ -181,9 +216,16 @@ async def receive_cloudinary_callback(
     if not isinstance(public_id, str) or not public_id.strip():
         return Response(status_code=400)
 
-    # The public id is the clip id (set server-side at draft creation), so the
-    # callback cannot name a clip the uploader did not own.
     clip_id = public_id.rsplit("/", 1)[-1].strip()
+
+    if is_customer_clip_public_id(public_id, folder_prefix=settings.cloudinary_folder_prefix):
+        return _receive_customer_clip_callback(
+            service_client,
+            settings=settings,
+            payload=payload,
+            public_id=public_id,
+            clip_id=clip_id,
+        )
 
     clip_rows = _rows(
         service_client.client.table(CLIPS_TABLE)
@@ -259,5 +301,92 @@ async def receive_cloudinary_callback(
         clip_id=clip_id,
         caption=clip.get("caption"),
         category_name=None,
+    )
+    return Response(status_code=200)
+
+
+def _receive_customer_clip_callback(
+    service_client: ServiceRoleClient,
+    *,
+    settings: Settings,
+    payload: dict[str, Any],
+    public_id: str,
+    clip_id: str,
+) -> Response:
+    del settings
+    clip_rows = _rows(
+        service_client.client.table(CUSTOMER_CLIPS_TABLE)
+        .select("id, status, owner_user_id, caption, duration_s")
+        .eq("id", clip_id)
+        .maybe_single()
+        .execute()
+    )
+    if not clip_rows:
+        logger.info("cloudinary callback for unknown customer clip", extra={"clip_id": clip_id})
+        return Response(status_code=200)
+    clip = clip_rows[0]
+    actor_id = str(clip.get("owner_user_id") or "00000000-0000-0000-0000-000000000000")
+
+    event_id = str(payload.get("notification_id") or payload.get("asset_id") or clip_id)
+    if not _claim_event(service_client, event_id):
+        return Response(status_code=200)
+
+    status = str(clip.get("status") or "")
+    if status != customer_state_machine.SCREENING:
+        logger.info(
+            "cloudinary callback ignored for non-screening customer clip",
+            extra={"clip_id": clip_id, "status": status},
+        )
+        return Response(status_code=200)
+
+    reported_duration = payload.get("duration")
+    if isinstance(reported_duration, (int, float)):
+        if reported_duration > MAX_CUSTOMER_CLIP_DURATION_S:
+            return _reject_customer(
+                service_client,
+                clip_id=clip_id,
+                reason="duration_exceeded",
+                actor_id=actor_id,
+            )
+    else:
+        reported_duration = None
+
+    renditions = _extract_renditions(payload)
+    missing = [name for name in CUSTOMER_REQUIRED_RENDITIONS if name not in renditions]
+    if missing:
+        return _reject_customer(
+            service_client, clip_id=clip_id, reason="missing_renditions", actor_id=actor_id
+        )
+
+    poster_url = _extract_poster(payload)
+    if not poster_url:
+        return _reject_customer(
+            service_client, clip_id=clip_id, reason="missing_poster", actor_id=actor_id
+        )
+
+    patch: dict[str, Any] = {
+        "renditions": renditions,
+        "poster_url": poster_url,
+        "cloudinary_public_id": public_id,
+    }
+    if reported_duration is not None:
+        patch["duration_s"] = int(reported_duration)
+
+    service_client.client.table(CUSTOMER_CLIPS_TABLE).update(patch).eq("id", clip_id).execute()
+
+    try:
+        customer_spend.record_spend(
+            service_client,
+            usd_micros=customer_spend.transcode_cost_micros(service_client, clips=1),
+            clips=1,
+        )
+    except Exception:
+        logger.warning("customer clip spend accounting failed", extra={"clip_id": clip_id})
+
+    customer_screen.apply_screen(
+        service_client,
+        clip_id=clip_id,
+        caption=clip.get("caption"),
+        actor_id=actor_id,
     )
     return Response(status_code=200)
