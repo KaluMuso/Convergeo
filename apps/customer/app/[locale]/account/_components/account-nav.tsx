@@ -18,6 +18,7 @@ export type AccountNavLabels = {
   saved: string;
   following: string;
   people?: string;
+  myClips?: string;
   addresses: string;
   preferences: string;
   profile: string;
@@ -33,6 +34,7 @@ type AccountNavProps = {
   showPeople?: boolean;
   /** Off when ``loyalty_points`` is disabled — the rewards route intentionally 404s. */
   showRewards?: boolean;
+  showCustomerClips?: boolean;
 };
 
 type NavItem = {
@@ -51,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: "saved", href: (locale) => `/${locale}/wishlist` },
   { key: "following", href: (locale) => `/${locale}/account/following` },
   { key: "people", href: (locale) => `/${locale}/account/people/contacts` },
+  { key: "myClips", href: (locale) => `/${locale}/account/clips` },
   { key: "addresses", href: (locale) => `/${locale}/account/addresses` },
   { key: "preferences", href: (locale) => `/${locale}/account/preferences` },
   { key: "profile", href: (locale) => `/${locale}/account/profile` },
@@ -84,6 +87,7 @@ export function AccountNav({
   labels,
   showPeople = false,
   showRewards = false,
+  showCustomerClips = false,
 }: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
   const fromReturns = useSearchParams()?.get("from") === "returns";
@@ -165,6 +169,9 @@ export function AccountNav({
               return null;
             }
             if (item.key === "people" && (!showPeople || !labels.people)) {
+              return null;
+            }
+            if (item.key === "myClips" && (!showCustomerClips || !labels.myClips)) {
               return null;
             }
             const href = item.href(locale);
