@@ -24,6 +24,7 @@ from app.services.payments.network import network_for_msisdn, rail_matches_numbe
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from app.services.payouts.policy import load_payout_policy, sent_amount_ngwee, snapshot_fee_ngwee
+from app.services.vendor_plans.resolver import flag_enabled
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field, field_validator
@@ -31,6 +32,8 @@ from pydantic import Field, field_validator
 router = APIRouter(prefix="/vendor/payouts", tags=["vendor-payouts"])
 
 PAYOUT_RAILS = frozenset({"mtn", "airtel", "zamtel"})
+# Zamtel payouts stay refused (server-side) until this flag is turned on.
+ZAMTEL_PAYOUT_FLAG = "payout_zamtel_enabled"
 METHOD_CHANGE_LIMIT_PER_DAY = 5
 VENDOR_READ_LIMIT_PER_MINUTE = 120
 MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
@@ -571,6 +574,17 @@ async def change_payout_method(
             code="invalid_rail",
             message="payout_rail must be mtn, airtel, or zamtel",
             http_status=400,
+        )
+
+    if body.payout_rail == "zamtel" and not flag_enabled(service_client.client, ZAMTEL_PAYOUT_FLAG):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "message_key": "vendor.payouts.errors.zamtelUnavailable",
+            },
         )
 
     if not rail_matches_number(normalized_msisdn, body.payout_rail):

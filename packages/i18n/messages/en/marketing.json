@@ -213,29 +213,20 @@
   "bookAVisit": {
     "meta": {
       "title": "Book a visit — Convergeo",
-      "description": "Arrange a Convergeo team visit to your shop in Lusaka — message us on Facebook, call, or email."
+      "description": "Arrange a Convergeo team visit to your shop in Lusaka — call or email us."
     },
     "hero": {
       "eyebrow": "Shop owners in Lusaka",
       "headline": "Book a visit",
-      "subhead": "We help you get selling on Convergeo. Pick whichever contact method works for you — no forms on this page."
+      "subhead": "We help you get selling on Convergeo. Call or email us — no forms on this page."
     },
+    "cta": "Book a visit",
     "methods": {
-      "heading": "Three ways to reach us",
-      "facebook": {
-        "label": "Message us on Facebook",
-        "hint": "Opens the Convergeo Facebook page in a new tab.",
-        "external": "(opens in a new tab)"
-      },
-      "phone": {
-        "label": "Call us",
-        "hint": "Mon–Sat, 08:00–18:00."
-      },
       "email": {
         "label": "Email us",
         "hint": "support@vergeo5.com"
       }
     },
-    "scheduleLine": "We visit Lusaka shops Mon–Sat"
+    "scheduleLine": "We visit Lusaka shops Mon–Sat. Call or email us Monday to Saturday, 08:00 to 18:00."
   }
 }

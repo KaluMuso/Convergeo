@@ -41,7 +41,12 @@ from app.services.branches.rules import (
     slugify_branch,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
-from app.services.vendor_plans.resolver import PLAN_COLUMNS, TRIAL_PLAN_KEY, vendor_in_trial
+from app.services.vendor_plans.resolver import (
+    PLAN_COLUMNS,
+    TRIAL_PLAN_KEY,
+    flag_enabled,
+    vendor_in_trial,
+)
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -552,6 +557,13 @@ def create_branch(
     client: Any = service_client.client
     _limit(client, current_user.id, SENSITIVE_WRITE)
     _require_flag(client)
+    if body.payout_rail == "zamtel" and not flag_enabled(client, "payout_zamtel_enabled"):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={"message_key": "vendor.payouts.errors.zamtelUnavailable"},
+        )
     business = _owned_business(client, business_id, current_user.id)
     if body.location is not None:
         _check_sibling_distance(client, str(business["id"]), body.location)

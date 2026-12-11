@@ -703,3 +703,24 @@ def test_method_change_rejects_rail_that_does_not_match_number(
     assert error["details"]["detected_rail"] == detected
     otp_mock.assert_not_called()
     assert vendor_row == before
+
+
+def test_method_change_refuses_zamtel_while_flag_off(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    """Zamtel payouts are refused server-side too, not only hidden on the page."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "+260955123456", "payout_rail": "zamtel", "otp": "000000"},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+    otp_mock.assert_not_called()
+    assert vendor_row == before

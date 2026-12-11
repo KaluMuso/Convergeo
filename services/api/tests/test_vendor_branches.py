@@ -408,6 +408,17 @@ def test_create_branch_validation(h: Harness, overrides: dict[str, Any]) -> None
     assert h.db.rpc_calls == []
 
 
+def test_create_branch_refuses_zamtel_while_payout_flag_off(h: Harness) -> None:
+    response = h.client.post(
+        f"/vendor/businesses/{BIZ_A}/branches",
+        json=_branch_body(payout_msisdn="0955123456", payout_rail="zamtel"),
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+    assert h.db.rpc_calls == []
+
+
 def test_create_branch_too_close_to_sibling_precheck(h: Harness) -> None:
     near = {"lat": -15.41672, "lng": 28.28332, "landmark": "East Park, next door"}
     response = h.client.post(

@@ -47,15 +47,7 @@ export default async function BookAVisitPage({ params }: PageProps) {
   const t = await getBookAVisitTranslator(locale);
 
   const labels = {
-    facebook: {
-      label: t("methods.facebook.label"),
-      hint: t("methods.facebook.hint"),
-      external: t("methods.facebook.external"),
-    },
-    phone: {
-      label: t("methods.phone.label"),
-      hint: t("methods.phone.hint"),
-    },
+    cta: t("cta"),
     email: {
       label: t("methods.email.label"),
       hint: t("methods.email.hint"),
@@ -72,10 +64,7 @@ export default async function BookAVisitPage({ params }: PageProps) {
         <p className="text-body text-text-2">{t("hero.subhead")}</p>
       </header>
 
-      <section aria-labelledby="book-a-visit-methods-heading" className="space-y-4">
-        <h2 id="book-a-visit-methods-heading" className="font-display text-h2 text-display-ink">
-          {t("methods.heading")}
-        </h2>
+      <section aria-label={t("cta")} className="space-y-4">
         <BookAVisitContact labels={labels} />
       </section>
 
