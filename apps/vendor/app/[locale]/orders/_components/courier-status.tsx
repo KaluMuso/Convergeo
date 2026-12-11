@@ -1,7 +1,7 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
-import { useTranslations } from "next-intl";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 
 export type VendorCourierStatus =
   "requested" | "accepted" | "picked_up" | "delivered" | "failed" | "cancelled";
@@ -25,6 +25,7 @@ type CourierStatusCardProps = {
 };
 
 export function CourierStatusCard({ dispatch }: CourierStatusCardProps) {
+  const locale = useLocale();
   const t = useTranslations("vendor.orders.courier");
   const steps = [...dispatch.timeline].sort(
     (left, right) => new Date(left.at).getTime() - new Date(right.at).getTime(),
@@ -63,7 +64,7 @@ export function CourierStatusCard({ dispatch }: CourierStatusCardProps) {
           <li key={`${step.status}-${step.at}`} className="flex justify-between gap-2 text-xs">
             <span className="text-text">{t(`statuses.${step.status}`)}</span>
             <time className="font-mono text-text-2" dateTime={step.at}>
-              {new Date(step.at).toLocaleString()}
+              {formatLusakaDateTime(new Date(step.at), locale)}
             </time>
           </li>
         ))}

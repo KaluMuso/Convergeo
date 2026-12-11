@@ -1,6 +1,7 @@
 export {
   formatDate,
   formatK,
+  formatLusakaDate,
   formatLusakaDateTime,
   formatLusakaDateTimeFromIso,
   formatNumber,
