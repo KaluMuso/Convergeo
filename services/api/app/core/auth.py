@@ -326,6 +326,7 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     # Customer support: masked lookup, contact log, outbound message.
     ("GET", "/admin/support/lookup"): "support.manage",
     ("GET", "/admin/support/log"): "support.manage",
+    ("GET", "/admin/support/handoffs"): "support.manage",
     ("POST", "/admin/support/send"): "support.manage",
     # Logistics: courier dispatch board and manual dispatch.
     ("POST", "/admin/orders/{order_id}/dispatch"): "logistics.manage",

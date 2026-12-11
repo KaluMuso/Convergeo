@@ -5,6 +5,7 @@ import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { AskHandoffsPanel } from "./AskHandoffsPanel";
 import { type ContextCard, supportApi } from "./api";
 import { ContextCardView } from "./ContextCard";
 import { InteractionLog } from "./InteractionLog";
@@ -53,8 +54,32 @@ export function SupportInbox({ locale }: SupportInboxProps) {
     setLogRefreshKey((value) => value + 1);
   };
 
+  const lookupCustomerById = (customerId: string) => {
+    setQuery(customerId);
+    setSearched(false);
+    void (async () => {
+      setLoading(true);
+      setError(null);
+      setSearched(true);
+      try {
+        const data = await supportApi.request<{ matches: ContextCard[] }>(
+          `/admin/support/lookup?q=${encodeURIComponent(customerId)}`,
+        );
+        setMatches(data.matches);
+        setSelected(data.matches[0] ?? null);
+      } catch {
+        setError(t("lookup.error"));
+        setMatches([]);
+        setSelected(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  };
+
   return (
     <div className="space-y-6">
+      <AskHandoffsPanel onLookupCustomer={lookupCustomerById} />
       <form
         className="flex flex-col gap-3 sm:flex-row"
         onSubmit={(event) => {
