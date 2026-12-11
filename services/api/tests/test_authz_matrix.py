@@ -138,6 +138,9 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/offers/listing/{listing_id}"),
         ("GET", "/catalog/listings"),
         ("GET", "/catalog/listings/{listing_id}"),
+        # Classifieds browse (flag-gated, IP rate-limited, live listings only).
+        ("GET", "/classifieds"),
+        ("GET", "/classifieds/{listing_id}"),
         ("GET", "/categories"),
         ("GET", "/categories/events"),
         # Published category banner/icon presentation; anonymous read, no PII.

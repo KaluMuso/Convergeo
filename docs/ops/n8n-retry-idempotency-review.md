@@ -8,18 +8,19 @@ NOT stop the server, so a retry can overlap the first attempt still running. The
 fires once, after the last failed try, so alerts are not tripled; they arrive up to
 tries x timeout + 10 s later (about 100 s for drain/stock, 190 s for poll and payment sweeper, 370 s for the daily report).
 
-| Tick | Endpoint | Retry-safe? | Why |
-|---|---|---|---|
-| Stock sweeper (2 min) | /internal/stock-sweeper/tick | Yes | `release_reservation` is one `DELETE ... RETURNING` + restock CTE in a transaction; a second run finds no row, so no double restock. |
-| Payment sweeper (10 min) | /internal/payment-sweeper/tick | Yes (by design) | Re-queries Lenco, then `apply_payment_status`; SUCCESS goes through the atomic `apply_prepaid_collection_success` RPC returning `applied`/`duplicate`; fee booking and receipts are documented idempotent. Never blind-expires. Makes no Lenco money-movement call (read-only query). |
-| Reconciliation poll (30 min) | /internal/reconciliation/poll-tick | Yes (by design) | Same guarded transitions, per-payment error isolation, no money-out. |
-| Webhook drain (1 min) | /internal/reconciliation/webhook-drain-tick | Yes, with one gap | Rows are marked `processed_at`; the guarded RPC dedupes SUCCESS. Gap below. |
-| Daily report (02:00) | /internal/reconciliation/daily-report | Mostly | Prod uses the `append_reconciliation_report_version` RPC: per-date lock, identical inputs return `created:false`, changed inputs append a new immutable version. No email is sent by the endpoint. See Risk 2. Gap below. |
+| Tick                         | Endpoint                                    | Retry-safe?       | Why                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stock sweeper (2 min)        | /internal/stock-sweeper/tick                | Yes               | `release_reservation` is one `DELETE ... RETURNING` + restock CTE in a transaction; a second run finds no row, so no double restock.                                                                                                                                                  |
+| Payment sweeper (10 min)     | /internal/payment-sweeper/tick              | Yes (by design)   | Re-queries Lenco, then `apply_payment_status`; SUCCESS goes through the atomic `apply_prepaid_collection_success` RPC returning `applied`/`duplicate`; fee booking and receipts are documented idempotent. Never blind-expires. Makes no Lenco money-movement call (read-only query). |
+| Reconciliation poll (30 min) | /internal/reconciliation/poll-tick          | Yes (by design)   | Same guarded transitions, per-payment error isolation, no money-out.                                                                                                                                                                                                                  |
+| Webhook drain (1 min)        | /internal/reconciliation/webhook-drain-tick | Yes, with one gap | Rows are marked `processed_at`; the guarded RPC dedupes SUCCESS. Gap below.                                                                                                                                                                                                           |
+| Daily report (02:00)         | /internal/reconciliation/daily-report       | Mostly            | Prod uses the `append_reconciliation_report_version` RPC: per-date lock, identical inputs return `created:false`, changed inputs append a new immutable version. No email is sent by the endpoint. See Risk 2. Gap below.                                                             |
 
 No retried step sends a customer message, pays out, or calls a Lenco write endpoint, so double charges and
 duplicate customer emails are not possible from retries alone.
 
 ## Risks
+
 1. **Webhook drain retry adds nothing (low).** Worst case a hung call is 3 x 30 s + 10 s = 100 s, longer than the
    1 min schedule, so two drains may run together. `process_webhook_event` reads `processed_at` then acts, with no row
    claim. Review traced the overlap as safe: SUCCESS goes through the atomic RPC (`duplicate`), the fee booking is

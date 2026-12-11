@@ -3448,6 +3448,33 @@ EXPECTATIONS: TableExpectations = {
         Persona.ANON: deny_all(),
         **{p: select_only() for p in Persona if p is not Persona.ANON},
     },
+    # Classifieds (20261211140000): listings public-read when live; enquiries/viewings
+    # party-scoped; contacts + writes service-role only.
+    "classified_listings": {
+        Persona.ANON: {"select": "permit", "insert": "deny", "update": "deny", "delete": "deny"},
+        **{
+            p: {"select": "permit", "insert": "deny", "update": "deny", "delete": "deny"}
+            for p in (
+                Persona.CUSTOMER,
+                Persona.OTHER_CUSTOMER,
+                Persona.VENDOR,
+                Persona.OTHER_VENDOR,
+                Persona.ADMIN,
+            )
+        },
+    },
+    "classified_listing_contacts": client_invisible(),
+    **{
+        table: {
+            Persona.ANON: deny_all(),
+            **{p: select_only() for p in Persona if p is not Persona.ANON},
+        }
+        for table in (
+            "classified_enquiries",
+            "classified_viewings",
+            "classified_reports",
+        )
+    },
     # Coupons, gift orders, birthdays (#792): SELECT-only grants with owner/admin
     # read policies; every write goes through the API (service role).
     "coupons": {

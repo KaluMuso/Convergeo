@@ -139,3 +139,14 @@ async def expired_licences_sweeper_tick() -> dict[str, int]:
         "listings_removed": stats.listings_removed,
         "audit_rows": stats.audit_rows,
     }
+
+
+@router.post(
+    "/classifieds-expiry",
+    dependencies=[Depends(require_internal_sweepers_token)],
+)
+async def classifieds_expiry_sweeper_tick() -> dict[str, int]:
+    """Expire live classified listings past ``expires_at`` (flag-gated product)."""
+    service = next(get_supabase_client())
+    response = service.client.rpc("classified_expire_listings", {}).execute()
+    return {"expired": int(response.data or 0)}

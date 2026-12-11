@@ -189,12 +189,11 @@ REVIEWED_SUFFIX = (
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
-    # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000_vendor_commission_overrides.sql",
-    # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261212000000_whatsapp_opt_in_timestamp.sql",
-    # Shop sticker QR flag row (additive, documented down).
     "20261212010000_shop_sticker_flag.sql",
+    "20261212100000_vertical_flags.sql",
+    "20261212110000_classifieds.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -208,7 +207,7 @@ ACCEPTED_IMAGES = (IMAGE, IMAGE_MIRROR)
 # Both registries serve this exact manifest-list digest for the pinned tag
 # (verified 2026-11-27). The mirror name is accepted only when the pulled image
 # resolves to it, so a name/tag match alone is never enough.
-IMAGE_DIGEST = "sha256:80d7b27c3e8d77cfa7226eee9508671796da214781ff15a35b3670d7ad5ee453"
+IMAGE_DIGEST = "sha256:80d7b27c3e8d77cfa7230eee9508671796da214781ff15a35b3670d7ad5ee453"
 URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable"
 LOCK = Path("/tmp/convergeo-typegen-explicit-window.lock")
 OWNERSHIP_MARKER = ".owned-typegen-stack"
@@ -789,9 +788,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 228 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 230 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 228 source migrations",
+            "disposable copy does not match 230 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -877,7 +876,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 228 migrations",
+                        "error: disposable failure cleanup could not restore 230 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1247,7 +1246,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 228 migrations"
+                    "normal full replay did not restore 230 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

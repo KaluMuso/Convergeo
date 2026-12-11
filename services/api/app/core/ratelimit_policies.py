@@ -405,6 +405,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/sweepers/daily-summary": INTERNAL_CRON,
     "POST /internal/sweepers/escrow": INTERNAL_CRON,
     "POST /internal/sweepers/expired-licences": INTERNAL_CRON,
+    "POST /internal/sweepers/classifieds-expiry": INTERNAL_CRON,
+    "POST /classifieds/{listing_id}/restore": ADMIN_WRITE,
     "POST /internal/tickets/issue-tick": INTERNAL_CRON,
     "POST /internal/tickets/release-tick": INTERNAL_CRON,
     "POST /jobs": STANDARD_WRITE,
