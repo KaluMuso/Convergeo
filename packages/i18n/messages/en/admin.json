@@ -104,7 +104,9 @@
       "canonicalTitle": "Canonical approval",
       "canonicalBody": "Approve or reject vendor-submitted canonical products.",
       "flagsTitle": "Listing flags",
-      "flagsBody": "Review customer authenticity and policy flags."
+      "flagsBody": "Review customer authenticity and policy flags.",
+      "aiListingTitle": "AI listing assist flags",
+      "aiListingBody": ":warning: Admin hints from duplicate check and listing pre-check (flags only — nothing auto-publishes)."
     },
     "config": {
       "title": "Configuration",
@@ -743,6 +745,17 @@
       "saving": "Saving…",
       "saved": "Curation saved.",
       "saveError": "Could not save curation."
+    }
+  },
+  "aiListingAssist": {
+    "title": "AI listing assist review",
+    "subtitle": ":warning: Suggestions only — a human must approve; AI never sets prices or publishes.",
+    "queue": {
+      "loading": "Loading AI review flags…",
+      "empty": "No open AI listing assist flags.",
+      "dismiss": "Dismiss",
+      "dismissed": "Flag dismissed.",
+      "kind": "Type: {kind}"
     }
   },
   "flags": {
