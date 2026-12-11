@@ -10,6 +10,8 @@ from typing import Any, Protocol, cast
 
 from app.services.payments.reconciliation_matcher import LocalMovement, MovementKind
 
+_LENCO_FEE_KIND = "lenco_fee"
+
 
 class ServiceRoleClient(Protocol):
     @property
@@ -291,6 +293,26 @@ class PostgrestReconciliationReader:
             order_id = _text(transaction.get("order_id"))
             checkout_id = _text(transaction.get("checkout_group_id"))
             amount = int(posting["amount_ngwee"])
+
+            if _text(transaction.get("kind")) == _LENCO_FEE_KIND:
+                # The Lenco fee is its own ledger transaction.  It must never be
+                # summed into the payment/payout group it is linked to, or that
+                # group's local amount no longer equals the provider movement.
+                linkage = payout_id or payment_id
+                movements.append(
+                    LocalMovement(
+                        local_id=str(posting["id"]),
+                        movement_group=f"provider-fee:{transaction_id}",
+                        kind=MovementKind.PROVIDER_FEE,
+                        amount_ngwee=amount,
+                        payment_id=payment_id,
+                        payout_id=payout_id,
+                        order_id=order_id,
+                        ledger_transaction_id=transaction_id,
+                        ledger_linkage_id=linkage,
+                    )
+                )
+                continue
 
             if payment_id is not None:
                 payment = payments_by_id.get(payment_id, {})

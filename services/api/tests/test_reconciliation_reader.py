@@ -219,3 +219,90 @@ def test_reader_rejects_non_service_role_and_repeated_postgrest_page() -> None:
     )
     with pytest.raises(RuntimeError, match="pagination repeated"):
         reader.collect(report_date=date(2026, 9, 29))
+
+
+def _payout_service(*, fee_kind: str) -> SimpleNamespace:
+    created_at = "2026-09-29T12:00:00+00:00"
+    service = _service()
+    tables = service.client.tables
+    tables["ledger_transactions"] = [
+        {
+            "id": "ledger-payout",
+            "kind": "vendor_payout",
+            "checkout_group_id": None,
+            "order_id": "order-1",
+            "payment_id": None,
+            "payout_id": "payout-1",
+            "refund_id": None,
+            "created_at": created_at,
+        },
+        {
+            "id": "ledger-fee",
+            "kind": fee_kind,
+            "checkout_group_id": None,
+            "order_id": None,
+            "payment_id": None,
+            "payout_id": "payout-1",
+            "refund_id": None,
+            "created_at": created_at,
+        },
+    ]
+    tables["ledger_postings"] = [
+        {
+            "id": "posting-payout",
+            "transaction_id": "ledger-payout",
+            "account_id": "cash",
+            "amount_ngwee": -95000,
+            "created_at": created_at,
+        },
+        {
+            "id": "posting-fee",
+            "transaction_id": "ledger-fee",
+            "account_id": "cash",
+            "amount_ngwee": -850,
+            "created_at": created_at,
+        },
+    ]
+    tables["payments"] = []
+    tables["payment_collection_receipts"] = []
+    tables["payouts"] = [
+        {
+            "id": "payout-1",
+            "amount_ngwee": 95000,
+            "rail": "mtn",
+            "lenco_reference": "pay-1",
+            "status": "paid",
+            "resolve_snapshot": {"provider_reference": "lenco-pay-1"},
+            "payout_kind": "vendor",
+            "created_at": created_at,
+        }
+    ]
+    return service
+
+
+def test_lenco_fee_posting_is_not_summed_into_the_payout_group() -> None:
+    reader = PostgrestReconciliationReader(
+        _payout_service(fee_kind="lenco_fee"), runtime_role="service_role"
+    )
+
+    evidence = reader.collect(report_date=date(2026, 9, 29))
+
+    by_group = {m.movement_group: m for m in evidence.movements}
+    assert set(by_group) == {"payout:payout-1", "provider-fee:ledger-fee"}
+    assert by_group["payout:payout-1"].amount_ngwee == -95000
+    assert by_group["payout:payout-1"].kind == MovementKind.VENDOR_PAYOUT
+    fee = by_group["provider-fee:ledger-fee"]
+    assert fee.kind == MovementKind.PROVIDER_FEE
+    assert fee.amount_ngwee == -850
+    assert fee.provider_reference is None
+    assert fee.payout_id == "payout-1"
+
+
+def test_non_fee_transaction_on_same_payout_still_groups_with_the_payout() -> None:
+    reader = PostgrestReconciliationReader(
+        _payout_service(fee_kind="vendor_payout"), runtime_role="service_role"
+    )
+
+    evidence = reader.collect(report_date=date(2026, 9, 29))
+
+    assert [m.movement_group for m in evidence.movements] == ["payout:payout-1"] * 2
