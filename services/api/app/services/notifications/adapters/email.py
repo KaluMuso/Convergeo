@@ -1073,11 +1073,27 @@ class ResendEmailAdapter:
             locale=locale,
             payload=message.payload,
         )
-        text_body = render_email_plain_text(
-            message.template,
-            locale=locale,
-            payload=message.payload,
-        )
+        payload_json: dict[str, Any] = {
+            "from": email_stream_for(message.template).sender(self.sender_domain),
+            "to": [to],
+            "reply_to": self.reply_to,
+            "subject": subject,
+            "html": html_body,
+            "tags": [
+                {
+                    "name": "template",
+                    "value": _resend_tag_value(message.template),
+                },
+                {"name": "subject_key", "value": _resend_tag_value(subject_key)},
+                {"name": "body_key", "value": _resend_tag_value(body_key)},
+            ],
+        }
+        if message.template == "order_receipt":
+            payload_json["text"] = render_email_plain_text(
+                message.template,
+                locale=locale,
+                payload=message.payload,
+            )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -1088,22 +1104,7 @@ class ResendEmailAdapter:
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
                 },
-                json={
-                    "from": email_stream_for(message.template).sender(self.sender_domain),
-                    "to": [to],
-                    "reply_to": self.reply_to,
-                    "subject": subject,
-                    "html": html_body,
-                    "text": text_body,
-                    "tags": [
-                        {
-                            "name": "template",
-                            "value": _resend_tag_value(message.template),
-                        },
-                        {"name": "subject_key", "value": _resend_tag_value(subject_key)},
-                        {"name": "body_key", "value": _resend_tag_value(body_key)},
-                    ],
-                },
+                json=payload_json,
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)

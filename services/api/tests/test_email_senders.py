@@ -76,6 +76,10 @@ async def test_resend_payload_uses_stream_sender_and_support_reply_to(
     assert body["from"] == sender
     assert body["reply_to"] == "support@vergeo5.com"
     assert body["subject"].startswith(prefix)
+    if template == "order_receipt":
+        assert isinstance(body.get("text"), str) and body["text"].strip()
+    else:
+        assert "text" not in body
 
 
 def test_from_env_reads_domain_and_reply_to(monkeypatch: pytest.MonkeyPatch) -> None:
