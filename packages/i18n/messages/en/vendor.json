@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "Sell to your customers",
-          "description": "Orders flow to your dashboard. Customers pay with Mobile Money, card, or cash on delivery. Online payouts are coming soon."
+          "description": "Orders flow to your dashboard. Customers pay with Mobile Money or cash on delivery (up to K500)."
         }
       }
     },
