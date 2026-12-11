@@ -30,6 +30,7 @@ def _run(release_result: ReleaseResult, decision: str = "resolved_release"):
         patch(S + "evaluate_and_release", release),
         patch(S + "transition_dispute", transition),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
+        patch(S + "_refuse_refund_after_release"),
     ):
         resolve(
             MagicMock(),

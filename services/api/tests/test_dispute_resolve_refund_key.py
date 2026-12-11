@@ -42,6 +42,7 @@ def _run(
         patch(S + "execute_refund", execute),
         patch(S + "_lane2_return_transport_for_partial", return_value=0),
         patch(S + "evaluate_and_release", return_value=_RELEASED),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute", transition),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):
@@ -115,6 +116,7 @@ def test_release_decision_ignores_refund_key() -> None:
         patch(S + "ensure_refund_allowed") as ensure,
         patch(S + "execute_refund", execute),
         patch(S + "evaluate_and_release", return_value=_RELEASED),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute"),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):

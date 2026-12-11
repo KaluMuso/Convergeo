@@ -62,6 +62,9 @@ def _verified_refund_destination(monkeypatch: pytest.MonkeyPatch) -> None:
     The destination rule itself is covered in test_refund_operator_destination.py.
     """
     monkeypatch.setattr(
+        "app.services.disputes.service._refuse_refund_after_release", lambda *_a, **_k: None
+    )
+    monkeypatch.setattr(
         "app.services.disputes.service.resolve_operator_refund_destination",
         lambda _client, *, order_id, requested_momo: (requested_momo or CUSTOMER_MOMO, "mtn"),
     )
