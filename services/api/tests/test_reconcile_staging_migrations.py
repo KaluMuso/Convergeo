@@ -215,6 +215,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261212000000",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    # Read-only backup_reader role for the independent backup (additive, documented down).
+    "20261212040000",
 }
 
 
