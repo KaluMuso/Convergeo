@@ -23,7 +23,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.routers.admin_base import router
+from app.routers.admin_base import router as admin_router
 from app.services.events.cancellation import process_event_cancellation
 from fastapi import Depends, Query
 from pydantic import BaseModel, Field
@@ -62,7 +62,7 @@ class ServiceStatusBody(ReasonBody):
     status: Literal["active", "paused"]
 
 
-@router.patch("/services/{service_id}/status")
+@admin_router.patch("/services/{service_id}/status")
 def set_service_status(
     service_id: UUID,
     body: ServiceStatusBody,
@@ -102,7 +102,7 @@ def set_service_status(
     return {"id": key, "status": body.status}
 
 
-@router.get("/service-providers")
+@admin_router.get("/service-providers")
 def list_service_providers(
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -134,7 +134,7 @@ def list_service_providers(
     }
 
 
-@router.get("/rfq/jobs")
+@admin_router.get("/rfq/jobs")
 def list_rfq_jobs(
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -155,7 +155,7 @@ def list_rfq_jobs(
     return {"items": _rows(query.execute())}
 
 
-@router.post("/rfq/jobs/{job_id}/close")
+@admin_router.post("/rfq/jobs/{job_id}/close")
 def close_rfq_job(
     job_id: UUID,
     body: ReasonBody,
@@ -199,7 +199,7 @@ def close_rfq_job(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/events")
+@admin_router.get("/events")
 def list_events(
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -218,7 +218,7 @@ def list_events(
     return {"items": _rows(query.execute())}
 
 
-@router.get("/events/organisers")
+@admin_router.get("/events/organisers")
 def list_event_organisers(
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -275,7 +275,7 @@ def _transition_event(
         raise AppError(code="conflict", message="Event changed; reload", http_status=409)
 
 
-@router.post("/events/{event_id}/unpublish")
+@admin_router.post("/events/{event_id}/unpublish")
 def unpublish_event(
     event_id: UUID,
     body: ReasonBody,
@@ -301,7 +301,7 @@ class CancelEventBody(ReasonBody):
     confirmation: Literal["CANCEL EVENT"]
 
 
-@router.post("/events/{event_id}/cancel")
+@admin_router.post("/events/{event_id}/cancel")
 def cancel_event(
     event_id: UUID,
     body: CancelEventBody,
@@ -356,7 +356,7 @@ class DisputeNoteOut(BaseModel):
     at: datetime
 
 
-@router.get("/disputes/{dispute_id}/notes")
+@admin_router.get("/disputes/{dispute_id}/notes")
 def list_dispute_notes(
     dispute_id: UUID,
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
@@ -385,7 +385,7 @@ def list_dispute_notes(
     return {"items": [note.model_dump(mode="json") for note in notes]}
 
 
-@router.post("/disputes/{dispute_id}/notes", status_code=201)
+@admin_router.post("/disputes/{dispute_id}/notes", status_code=201)
 def add_dispute_note(
     dispute_id: UUID,
     body: DisputeNoteBody,

@@ -49,6 +49,8 @@ _MESSAGES: dict[str, str] = {
     "kyc_tier_too_low": "Your verification level is below what this category requires to go live.",
     "category_required": "Choose a category.",
     "canonical_product_required": "Attach a catalogue product for this class.",
+    "attach_product_class_mismatch": "The listing class must match the catalogue product.",
+    "staff_only_product_class": "This product class is reserved for platform staff.",
     "description_too_short": "Describe the item in at least 20 characters.",
     "condition_grade_mismatch": "Choose a grade that matches the condition.",
     "defect_notes_required": "Describe any wear or defects in at least 10 characters.",

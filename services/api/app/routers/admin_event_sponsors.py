@@ -17,7 +17,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.routers.admin_base import router
+from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.services.events.archetypes import has_pending_sponsor, sponsor_signature
 from app.services.kyc.state_machine import ServiceRoleClient
@@ -99,7 +99,7 @@ def _views(details: object, *, only: str | None) -> list[SponsorView]:
     return views
 
 
-@router.get("/event-sponsors", response_model=SponsorQueueResponse)
+@admin_router.get("/event-sponsors", response_model=SponsorQueueResponse)
 def list_event_sponsor_queue(
     user: Annotated[CurrentUser, Depends(require_role("admin"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -135,7 +135,7 @@ def list_event_sponsor_queue(
     return SponsorQueueResponse(items=items)
 
 
-@router.post("/event-sponsors/{event_id}/review", response_model=SponsorReviewResponse)
+@admin_router.post("/event-sponsors/{event_id}/review", response_model=SponsorReviewResponse)
 def review_event_sponsor(
     event_id: UUID,
     body: SponsorReviewRequest,

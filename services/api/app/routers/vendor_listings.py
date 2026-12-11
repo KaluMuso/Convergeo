@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
-from app.core.auth import CurrentUser, require_role
+from app.core.auth import CurrentUser, get_request_jwt_claims, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError, field_value_error
 from app.schemas.base import NgweeInt, StrictModel
@@ -34,10 +34,16 @@ from app.services.listings.field_errors import (
     listing_issue,
     map_listing_db_error,
 )
+from app.services.listings.product_class_policy import (
+    enforce_attach_product_class,
+    enforce_non_attach_staff_only_product_class,
+    listing_actor_roles,
+    listing_form_policy,
+)
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
 from app.services.search import SuggestResponse, run_suggest
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 router = APIRouter(prefix="/vendor/listings", tags=["vendor-listings"])
@@ -240,6 +246,11 @@ class CanonicalPreviewResponse(StrictModel):
     category_name: str
     product_class: str | None = None
     commission: CommissionPreview
+
+
+class ListingFormPolicyResponse(StrictModel):
+    can_pick_product_class: bool
+    quick_list_default_product_class: ProductClass
 
 
 class ListingCreateResponse(StrictModel):
@@ -556,6 +567,16 @@ def search_canonical_products(
     return SuggestResponse(query=result.query, suggestions=kept)
 
 
+@router.get("/form-policy", response_model=ListingFormPolicyResponse)
+def get_listing_form_policy(
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    request: Request,
+) -> ListingFormPolicyResponse:
+    jwt_claims = get_request_jwt_claims(request)
+    policy = listing_form_policy(db_roles=current_user.roles, jwt_claims=jwt_claims)
+    return ListingFormPolicyResponse.model_validate(policy)
+
+
 @router.get("/canonical/{product_id}", response_model=CanonicalPreviewResponse)
 async def get_canonical_preview(
     product_id: str,
@@ -601,6 +622,7 @@ async def get_canonical_preview(
 async def create_listing(
     body: ListingCreateRequest,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    request: Request,
     limits: Annotated[VendorCapLimits, Depends(require_listing_cap)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ListingCreateResponse:
@@ -608,7 +630,14 @@ async def create_listing(
     if _resolve_listing_status(body.mode, body.publish) == "active":
         # Publishing counts against the plan's active-listing limit; a draft never does.
         enforce_publish_limit(limits)
-    return create_listing_for_vendor(service_client, vendor=vendor, body=body)
+    jwt_claims = get_request_jwt_claims(request)
+    actor_roles = listing_actor_roles(db_roles=current_user.roles, jwt_claims=jwt_claims)
+    return create_listing_for_vendor(
+        service_client,
+        vendor=vendor,
+        body=body,
+        actor_roles=actor_roles,
+    )
 
 
 def create_listing_for_vendor(
@@ -616,6 +645,7 @@ def create_listing_for_vendor(
     *,
     vendor: dict[str, Any],
     body: ListingCreateRequest,
+    actor_roles: frozenset[str] | None = None,
     insert_listing: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> ListingCreateResponse:
     """The listing-creation seam, callable without an HTTP request.
@@ -632,6 +662,12 @@ def create_listing_for_vendor(
     replaces only insertion after all shared validation and payload construction.
     """
     vendor_id = str(vendor["id"])
+    effective_roles = actor_roles if actor_roles is not None else frozenset()
+    enforce_non_attach_staff_only_product_class(
+        actor_roles=effective_roles,
+        product_class=body.product_class,
+        mode=body.mode,
+    )
     # A draft is never judged against publish/release policy: only structural
     # problems can block it. Policy rejections are reported as publish-blocked.
     intent: ListingIntent = "publish" if body.mode != "new_canonical" and body.publish else "draft"
@@ -747,6 +783,7 @@ def create_listing_for_vendor(
     product_status: str | None = None
     commission: CommissionPreview | None = None
 
+    attach_product_class: ProductClass | None = None
     if body.mode == "attach":
         assert body.product_id is not None
         product = _load_product_with_category(service_client, body.product_id)
@@ -757,6 +794,12 @@ def create_listing_for_vendor(
                 http_status=422,
                 details={"message_key": "vendor.listings.errors.product_not_active"},
             )
+        canonical_class = str(product.get("product_class") or "A")  # type: ignore[assignment]
+        attach_product_class = enforce_attach_product_class(
+            actor_roles=effective_roles,
+            requested_class=body.product_class,
+            canonical_class=canonical_class,  # type: ignore[arg-type]
+        )
         product_id = str(product["id"])
         product_status = str(product["status"])
         categories = product.get("categories")
@@ -803,7 +846,9 @@ def create_listing_for_vendor(
         "title_override": body.title_override.strip() if body.title_override else None,
         "price_ngwee": body.price_ngwee,
         "compare_at_ngwee": body.compare_at_ngwee,
-        "product_class": body.product_class,
+        "product_class": (
+            attach_product_class if attach_product_class is not None else body.product_class
+        ),
         "condition": body.condition,
         "sale_unit": body.sale_unit,
         "unit_step_milli": body.unit_step_milli,
