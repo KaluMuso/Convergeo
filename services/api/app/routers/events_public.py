@@ -7,7 +7,6 @@ from zoneinfo import ZoneInfo
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.services.listings.demo import has_non_genuine_media, is_staging_synthetic_slug
 from app.services.events.access import (
     issue_event_access_proof,
     verify_access_code,
@@ -33,6 +32,7 @@ from app.services.events.ranking import (
 )
 from app.services.events.timing import instance_display_end
 from app.services.events.type_policy import normalize_event_type, normalize_visibility
+from app.services.listings.demo import has_non_genuine_media, is_staging_synthetic_slug
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 
@@ -541,11 +541,7 @@ def _fetch_published_events(client: Any) -> list[dict[str, Any]]:
         # API deployed before the archetype migration: derive from category only.
         response = run("")
     rows = response.data or []
-    return [
-        row
-        for row in rows
-        if isinstance(row, dict) and not _is_non_genuine_event(row)
-    ]
+    return [row for row in rows if isinstance(row, dict) and not _is_non_genuine_event(row)]
 
 
 def _is_non_genuine_event(row: dict[str, Any]) -> bool:
