@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import Annotated, Any, Literal, Protocol
 
 from app.core.local_ttl import get_local, set_local
+from app.core.upstream import UpstreamFailureKind, log_upstream_failure
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.cart.store import fetch_listing
@@ -45,7 +47,30 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 #: Independent PostgREST reads for one product page run side by side (each is a network
 #: round trip; they used to run back to back). Bounded and shared across requests.
-_FANOUT = ThreadPoolExecutor(max_workers=8, thread_name_prefix="pdp-fanout")
+#: Each uncached PDP fans out five jobs; related-rails calls ``build_product_detail`` too,
+#: so size for at least two overlapping uncached PDPs without queueing (5×2=10).
+_FANOUT = ThreadPoolExecutor(max_workers=16, thread_name_prefix="pdp-fanout")
+#: Wall-clock cap per fanned-out read — the handler must fail fast, not hang the worker.
+_FANOUT_RESULT_TIMEOUT_SECONDS = 15.0
+
+def _fanout_result[FanoutT](future: Future[FanoutT]) -> FanoutT:
+    try:
+        return future.result(timeout=_FANOUT_RESULT_TIMEOUT_SECONDS)
+    except FuturesTimeoutError as exc:
+        log_upstream_failure(
+            dependency="postgrest",
+            failure_kind=UpstreamFailureKind.TIMEOUT,
+        )
+        raise AppError(
+            "product.read_timeout",
+            "Product details are temporarily unavailable",
+            504,
+        ) from exc
+
+
+def _cancel_fanout_futures(*futures: Future[Any]) -> None:
+    for future in futures:
+        future.cancel()
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -583,6 +608,7 @@ def build_product_detail(
     # be indistinguishable from one that does not exist (D36): a listing-less
     # page would confirm the product is real and merely withheld.
     if listing_rows and not retail_rows:
+        canonical_future.cancel()
         raise AppError("product.not_found", "Product not found", 404)
     listing_rows = retail_rows
 
@@ -616,37 +642,49 @@ def build_product_detail(
     images_future = _FANOUT.submit(_load_images)
     ratings_future = _FANOUT.submit(_aggregate_vendor_ratings, client, all_vendor_ids)
     variants_future = _FANOUT.submit(load_variant_sets, client, listing_ids)
-
-    # D25 / VC-P06: hide demo seed inventory on the public PDP. When every
-    # active listing is demo, hide the product (demo only on demo routes).
-    demo_listing_ids = demo_future.result()
-    if demo_listing_ids:
-        remaining = [
-            row for row in listing_rows if str(row.get("id") or "") not in demo_listing_ids
-        ]
-        if listing_rows and not remaining:
-            raise AppError("product.not_found", "Product not found", 404)
-        listing_rows = remaining
-        listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
-
-    images_by_listing: dict[str, list[dict[str, Any]]] = {
-        listing_id: [] for listing_id in listing_ids
-    }
-    for image_row in images_future.result():
-        listing_id = str(image_row.get("listing_id") or "")
-        if listing_id in images_by_listing:
-            images_by_listing[listing_id].append(image_row)
-
-    vendor_ratings = ratings_future.result()
-    variant_sets = variants_future.result()
-
-    primary_listing_id = str(listing_rows[0]["id"]) if listing_rows else None
-    gallery_images = _collect_images(
-        listing_rows,
-        images_by_listing,
-        primary_listing_id=primary_listing_id,
+    fanout_futures = (
+        canonical_future,
+        demo_future,
+        images_future,
+        ratings_future,
+        variants_future,
     )
-    canonical_public_ids = canonical_future.result()
+
+    try:
+        # D25 / VC-P06: hide demo seed inventory on the public PDP. When every
+        # active listing is demo, hide the product (demo only on demo routes).
+        demo_listing_ids = _fanout_result(demo_future)
+        if demo_listing_ids:
+            remaining = [
+                row for row in listing_rows if str(row.get("id") or "") not in demo_listing_ids
+            ]
+            if listing_rows and not remaining:
+                raise AppError("product.not_found", "Product not found", 404)
+            listing_rows = remaining
+            listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
+
+        images_by_listing: dict[str, list[dict[str, Any]]] = {
+            listing_id: [] for listing_id in listing_ids
+        }
+        for image_row in _fanout_result(images_future):
+            listing_id = str(image_row.get("listing_id") or "")
+            if listing_id in images_by_listing:
+                images_by_listing[listing_id].append(image_row)
+
+        vendor_ratings = _fanout_result(ratings_future)
+        variant_sets = _fanout_result(variants_future)
+
+        primary_listing_id = str(listing_rows[0]["id"]) if listing_rows else None
+        gallery_images = _collect_images(
+            listing_rows,
+            images_by_listing,
+            primary_listing_id=primary_listing_id,
+        )
+        canonical_public_ids = _fanout_result(canonical_future)
+    except BaseException:
+        _cancel_fanout_futures(*fanout_futures)
+        raise
+
     if canonical_public_ids:
         gallery_images = _merge_canonical_gallery(
             canonical_public_ids, gallery_images, primary_listing_id=primary_listing_id or ""
