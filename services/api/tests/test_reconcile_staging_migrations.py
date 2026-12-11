@@ -213,8 +213,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261211150000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261212000000",
-    # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
+    # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
+    "20261212020000",
 }
 
 

@@ -1080,7 +1080,8 @@
       "saving": "保存中…",
       "signIn": "登录",
       "viewStorefront": "View public storefront",
-      "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment."
+      "viewStorefrontUnavailable": "Public storefront preview is unavailable in this environment.",
+      "printSticker": "Print shop sticker"
     },
     "success": {
       "saved": "资料已保存。更改将在一分钟内显示在您的公开页面上。"
@@ -3408,6 +3409,34 @@
         "withdrawn": "申请已撤回。",
         "referenceTooShort": "编号至少需要 3 个字符。"
       }
+    }
+  },
+  "sticker": {
+    "meta": {
+      "title": "Shop sticker",
+      "description": "Print a QR code sticker for your shop window."
+    },
+    "title": "Shop window sticker",
+    "intro": "Print this and stick it in your shop window. Customers scan it with their phone to open your Convergeo shop page.",
+    "size": {
+      "label": "Sticker size",
+      "a5": "A5 (window poster)",
+      "a6": "A6 (small sticker)"
+    },
+    "actions": {
+      "print": "Print sticker"
+    },
+    "tips": "Print on white paper at 100% size (not \"fit to page\"). Scan it with your own phone before you stick it up.",
+    "sheet": {
+      "label": "Printable shop sticker",
+      "brand": "Convergeo",
+      "scan": "Scan to shop with us on Convergeo",
+      "qrTitle": "QR code for {shop} on Convergeo",
+      "visit": "Shop at {address}"
+    },
+    "notReady": {
+      "title": "Your shop is not live yet",
+      "body": "You can print your sticker once your shop is approved and has a shop link."
     }
   }
 }
