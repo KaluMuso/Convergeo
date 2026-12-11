@@ -3,6 +3,8 @@
  * Failures are non-blocking — local storage remains the offline source of truth.
  */
 
+import { ApiError, createApiClient } from "@vergeo/config";
+
 import { getApiBaseUrl } from "./api-base-url";
 import { listWishlistEntries, replaceWishlistLocal, type WishlistEntry } from "./wishlist-local";
 
@@ -17,25 +19,24 @@ export async function getAccessToken(): Promise<string | null> {
   }
 }
 
+function apiClientForToken(token: string) {
+  return createApiClient({
+    baseUrl: getApiBaseUrl(),
+    getToken: () => token,
+  });
+}
+
+function publicApiClient() {
+  return createApiClient({ baseUrl: getApiBaseUrl() });
+}
+
 async function apiRequest<T>(
   path: string,
   init: RequestInit & { token: string },
 ): Promise<T | null> {
   const { token, ...rest } = init;
   try {
-    const response = await fetch(`${getApiBaseUrl().replace(/\/$/, "")}${path}`, {
-      ...rest,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...(rest.headers ?? {}),
-      },
-    });
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as T;
+    return await apiClientForToken(token).request<T>(path, rest);
   } catch {
     return null;
   }
@@ -161,14 +162,11 @@ export async function setVendorFollow(vendorId: string, follow: boolean): Promis
     return false;
   }
   try {
-    const response = await fetch(
-      `${getApiBaseUrl().replace(/\/$/, "")}/vendors/${encodeURIComponent(vendorId)}/follow`,
-      {
-        method: follow ? "PUT" : "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      },
+    await apiClientForToken(token).request<void>(
+      `/vendors/${encodeURIComponent(vendorId)}/follow`,
+      { method: follow ? "PUT" : "DELETE" },
     );
-    return response.ok;
+    return true;
   } catch {
     return false;
   }
@@ -195,16 +193,15 @@ export async function subscribePriceDrop(
     body.target_price_ngwee = targetPriceNgwee;
   }
   try {
-    const response = await fetch(`${getApiBaseUrl().replace(/\/$/, "")}/me/listing-alerts`, {
+    await apiClientForToken(token).request("/me/listing-alerts", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify(body),
     });
-    return response.ok ? "ok" : "error";
-  } catch {
+    return "ok";
+  } catch (error) {
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+      return "error";
+    }
     return "error";
   }
 }
@@ -217,15 +214,11 @@ export async function subscribeBackInStock(
     return "signed_out";
   }
   try {
-    const response = await fetch(`${getApiBaseUrl().replace(/\/$/, "")}/me/listing-alerts`, {
+    await apiClientForToken(token).request("/me/listing-alerts", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
       body: JSON.stringify({ listing_id: listingId, kind: "back_in_stock" }),
     });
-    return response.ok ? "ok" : "error";
+    return "ok";
   } catch {
     return "error";
   }
@@ -246,14 +239,10 @@ export type ProductQuestion = {
 /** Public Q&A list: GET /products/{slug}/questions. null on failure. */
 export async function fetchProductQuestions(slug: string): Promise<ProductQuestion[] | null> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl().replace(/\/$/, "")}/products/${encodeURIComponent(slug)}/questions?limit=10`,
-      { headers: { Accept: "application/json" } },
+    return await publicApiClient().request<ProductQuestion[]>(
+      `/products/${encodeURIComponent(slug)}/questions?limit=10`,
+      { method: "GET" },
     );
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as ProductQuestion[];
   } catch {
     return null;
   }

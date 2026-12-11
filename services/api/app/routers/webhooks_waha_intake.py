@@ -38,12 +38,17 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.intake import config as intake_config
 from app.services.intake import normalise as waha_normalise
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.services.intake import sessions, state_machine
 from fastapi import APIRouter, Depends, Request, Response
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/webhooks", tags=["webhooks-waha-intake"])
+router = APIRouter(
+    prefix="/webhooks",
+    tags=["webhooks-waha-intake"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 # --- WAHA 2026.5.1 headers --------------------------------------------------
 HEADER_HMAC: Final = "X-Webhook-Hmac"

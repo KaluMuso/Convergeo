@@ -1,9 +1,19 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, createApiClient, setApiDefaultHeaders } from "./api-client";
+import {
+  ApiError,
+  DEFAULT_API_CLIENT_TIMEOUT_MS,
+  createApiClient,
+  setApiDefaultHeaders,
+} from "./api-client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+beforeEach(() => {
+  vi.useRealTimers();
 });
 
 describe("createApiClient", () => {
@@ -107,6 +117,83 @@ describe("createApiClient", () => {
     } finally {
       setApiDefaultHeaders(null);
     }
+  });
+});
+
+describe("timeout and retry", () => {
+  it("aborts a hung request within the timeout budget", async () => {
+    vi.useFakeTimers();
+    const timeoutMs = 1_000;
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createApiClient({
+      baseUrl: "https://api.example.com",
+      timeoutMs,
+      getRetries: 0,
+    });
+    const pending = client.request("/healthz");
+    pending.catch(() => {});
+    await vi.advanceTimersByTimeAsync(timeoutMs);
+    await expect(pending).rejects.toMatchObject({
+      code: "request_timeout",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(timeoutMs).toBeLessThan(DEFAULT_API_CLIENT_TIMEOUT_MS);
+  });
+
+  it("retries idempotent GET on 5xx but not POST", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({
+          error: {
+            code: "unavailable",
+            message: "down",
+            request_id: "r1",
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ ok: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({
+          error: {
+            code: "unavailable",
+            message: "down",
+            request_id: "r2",
+          },
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createApiClient({
+      baseUrl: "https://api.example.com",
+      getRetries: 1,
+      retryDelayMs: 0,
+    });
+
+    await expect(client.request("/a", { method: "GET" })).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await expect(client.request("/b", { method: "POST", body: "{}" })).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 

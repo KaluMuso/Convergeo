@@ -16,6 +16,7 @@ import logging
 from typing import Annotated, Any, Literal
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_listings_manage import (
@@ -42,7 +43,11 @@ from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/vendor/listings", tags=["vendor-listing-variants"])
+router = APIRouter(
+    prefix="/vendor/listings",
+    tags=["vendor-listing-variants"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 VariantStatus = Literal["active", "archived"]
 GroupDisplay = Literal["pill", "swatch"]
