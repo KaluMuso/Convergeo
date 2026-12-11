@@ -90,11 +90,11 @@
   "home": {
     "meta": {
       "title": "发现赞比亚",
-      "description": "在 Convergeo 比较卖家、预订服务、发现赞比亚各地的活动——货到付款、卢萨卡配送、全国自提。"
+      "description": "在 Convergeo 比较卖家、预订服务、发现赞比亚各地的活动——移动货币与银行卡托管、卢萨卡配送、全国自提。"
     },
     "serviceBar": {
       "ariaLabel": "配送与自提说明",
-      "message": "货到付款 · 卢萨卡配送 · 全国自提"
+      "message": "移动货币与银行卡托管 · 卢萨卡配送 · 全国自提"
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
@@ -140,7 +140,7 @@
       "sellers": "每家店都有自己的页面，看清您向谁买。",
       "fulfillment": "卢萨卡送货，全国自取。",
       "returns": "商品坏了或发错？48 小时内可退。",
-      "escrow": "送达时付款——试点期间货到付款"
+      "escrow": "您付款 → Convergeo 保管 → 确认后释放"
     },
     "demo": {
       "sampleListing": "示例商品"
@@ -247,7 +247,7 @@
     },
     "trustStrip": {
       "ariaLabel": "为何选择 Convergeo",
-      "cod": "货到付款",
+      "escrow": "移动货币与银行卡托管",
       "verified": "认证卖家",
       "lusaka": "卢萨卡配送",
       "returns": "轻松退货"
@@ -399,7 +399,7 @@
       "delivery": "该卖家支持配送",
       "pickup": "该卖家支持自提",
       "returns": "退货与退款",
-      "escrow": "符合条件的订单可货到付款。线上支付即将推出。"
+      "escrow": "移动货币与银行卡付款由 Convergeo 保管，直至您确认收货。"
     },
     "condition": {
       "new": "全新",

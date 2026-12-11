@@ -57,12 +57,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money and card payments held in escrow, Lusaka delivery, nationwide pickup.",
       "title": "Pezani Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "Cash on delivery · Delivery ku Lusaka · Pickup nationwide"
+      "message": "⚠ Mobile Money & card escrow · Lusaka delivery · Pickup nationwide"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -97,7 +97,7 @@
     },
     "trust": {
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
-      "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
+      "escrow": "⚠ You pay → Held by Convergeo → Released",
       "fulfillment": "Delivery ya Lusaka kapena pickup nationwide pamene listing imalola",
       "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
@@ -141,7 +141,7 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
+      "escrow": "⚠ Mobile Money & cards held in escrow",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Easy returns"
@@ -291,7 +291,7 @@
     },
     "trust": {
       "delivery": "Delivery ilipo kwa wogulitsa uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and card payments are held by Convergeo until you confirm delivery.",
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",

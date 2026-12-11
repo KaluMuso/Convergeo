@@ -435,7 +435,6 @@ export function PdpInteractiveBody({
             compareLabel={comparePageLabel}
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
-            codCapNgwee={comparisonCodCapNgwee}
             variantSlot={
               hasVariants ? (
                 <VariantPicker
