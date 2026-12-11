@@ -20,7 +20,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const vendorMessages = await loadNamespace(locale as Locale, "vendor");
-  const sticker = vendorMessages.sticker as { meta: { title: string; description: string } };
+  const sticker = vendorMessages.sticker as {
+    meta: { title: string; description: string };
+  };
   return {
     title: sticker.meta.title,
     description: sticker.meta.description,

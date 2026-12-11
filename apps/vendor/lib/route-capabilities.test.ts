@@ -50,6 +50,7 @@ import {
   isClipsRouteAccessible,
   isCouponsRouteAccessible,
   isIntakeRouteAccessible,
+  isShopStickerRouteAccessible,
   resetCapabilityFlagCache,
 } from "./route-capabilities";
 
@@ -126,5 +127,28 @@ describe("intake access", () => {
     mocks.vendorId = "vendor-1";
     mocks.allowlist = "[]";
     expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+});
+
+describe("shop sticker flag (shop_sticker_qr)", () => {
+  it("is off when the flag row does not exist", async () => {
+    mocks.flagRows = [{ flag: "clips", enabled: true }];
+    expect(await isShopStickerRouteAccessible()).toBe(false);
+  });
+
+  it("is off when the row exists but is disabled", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: false }];
+    expect(await isShopStickerRouteAccessible()).toBe(false);
+  });
+
+  it("is on only when the row is enabled", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: true }];
+    expect(await isShopStickerRouteAccessible()).toBe(true);
+  });
+
+  it("fails closed on a query error", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: true }];
+    mocks.flagError = new Error("boom");
+    expect(await isShopStickerRouteAccessible()).toBe(false);
   });
 });

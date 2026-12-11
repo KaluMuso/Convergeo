@@ -6,6 +6,9 @@ export const STICKER_SIZES: readonly StickerSize[] = ["a5", "a6"];
 
 export const STICKER_UTM_SOURCE = "sticker";
 
+/** Printed stickers always open the English storefront, whatever language the vendor app is in. */
+export const STICKER_LOCALE = "en";
+
 export function isStickerSize(value: unknown): value is StickerSize {
   return value === "a5" || value === "a6";
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { QrCode } from "@vergeo/ui/src/qr";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -12,6 +11,7 @@ import {
   buildStickerUrl,
   canPrintSticker,
   displayStickerAddress,
+  STICKER_LOCALE,
   STICKER_SIZES,
   type StickerSize,
 } from "../../../../lib/shop-sticker";
@@ -21,29 +21,24 @@ import { vendorErrorMessageKey, vendorProfileLoadOutcome } from "../../_lib/vend
 import { Button } from "../../listings/new/_lib/ui";
 import { createProfileClient, type VendorProfile } from "../../profile/_lib/profile-client";
 
+import { StickerSheet } from "./sticker-sheet";
+
 /**
  * Print rules: only the sheet is visible on paper (the vendor shell, nav and controls are hidden
  * by visibility, which works whatever the shell looks like). The sheet is deliberately plain
  * black on white and ignores theme tokens, like the QR itself: a printed sticker must scan.
  */
-const PRINT_CSS = `
+function printCss(size: StickerSize): string {
+  // The page is exactly the sticker size with no margin, so the fixed-size sheet fills one page.
+  return `
 @media print {
+  @page { size: ${size === "a5" ? "A5" : "A6"} portrait; margin: 0; }
   body * { visibility: hidden !important; }
   .sticker-sheet, .sticker-sheet * { visibility: visible !important; }
-  .sticker-sheet { position: absolute; left: 0; top: 0; margin: 0 !important; box-shadow: none !important; border: 0 !important; }
+  .sticker-sheet { position: absolute; left: 0; top: 0; margin: 0 !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
 }
-@media print { @page { margin: 8mm; } }
 `;
-
-const SHEET_CLASSES: Record<StickerSize, string> = {
-  a5: "w-[148mm] min-h-[210mm] p-[10mm]",
-  a6: "w-[105mm] min-h-[148mm] p-[7mm]",
-};
-
-const QR_CLASSES: Record<StickerSize, string> = {
-  a5: "h-[100mm] w-[100mm]",
-  a6: "h-[70mm] w-[70mm]",
-};
+}
 
 export function StickerView() {
   const t = useTranslations("vendor");
@@ -153,7 +148,8 @@ export function StickerView() {
     );
   }
 
-  const storefrontUrl = getVendorStorefrontUrl(locale, profile.slug);
+  // The printed QR always opens the English storefront: bem/nya/fr/zh storefront copy is not reviewed yet.
+  const storefrontUrl = getVendorStorefrontUrl(STICKER_LOCALE, profile.slug);
   const qrValue = storefrontUrl ? buildStickerUrl(storefrontUrl) : null;
   const address = storefrontUrl ? displayStickerAddress(storefrontUrl) : null;
 
@@ -170,7 +166,7 @@ export function StickerView() {
 
   return (
     <div className="space-y-4">
-      <style>{PRINT_CSS}</style>
+      <style>{printCss(size)}</style>
       <header className="space-y-1 print:hidden">
         <h1 className="font-display text-xl font-semibold text-text">{t("sticker.title")}</h1>
         <p className="text-sm text-text-2">{t("sticker.intro")}</p>
@@ -210,28 +206,18 @@ export function StickerView() {
       </div>
 
       <div className="overflow-x-auto print:overflow-visible">
-        <section
-          className={`sticker-sheet mx-auto flex flex-col items-center gap-4 border border-border bg-white text-center text-black shadow-1 ${SHEET_CLASSES[size]}`}
-          data-testid="sticker-sheet"
-          data-size={size}
-          aria-label={t("sticker.sheet.label")}
-        >
-          <p className="text-lg font-bold tracking-wide">{t("sticker.sheet.brand")}</p>
-          <h2 className="break-words text-3xl font-extrabold leading-tight">
-            {profile.display_name}
-          </h2>
-          <p className="text-base font-medium">{t("sticker.sheet.scan")}</p>
-          <QrCode
-            value={qrValue}
-            title={t("sticker.sheet.qrTitle", { shop: profile.display_name })}
-            level="Q"
-            size={380}
-            className={QR_CLASSES[size]}
-          />
-          <p className="break-all text-sm font-semibold" data-testid="sticker-address">
-            {t("sticker.sheet.visit", { address })}
-          </p>
-        </section>
+        <StickerSheet
+          size={size}
+          shopName={profile.display_name}
+          qrValue={qrValue}
+          labels={{
+            sheet: t("sticker.sheet.label"),
+            brand: t("sticker.sheet.brand"),
+            scan: t("sticker.sheet.scan"),
+            qrTitle: t("sticker.sheet.qrTitle", { shop: profile.display_name }),
+            visit: t("sticker.sheet.visit", { address }),
+          }}
+        />
       </div>
     </div>
   );

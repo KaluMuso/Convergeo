@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { getVendorStorefrontUrl } from "./customer-app";
 import {
   buildStickerUrl,
   canPrintSticker,
   displayStickerAddress,
   isStickerSize,
+  STICKER_LOCALE,
 } from "./shop-sticker";
 
 describe("buildStickerUrl", () => {
@@ -54,5 +56,19 @@ describe("isStickerSize", () => {
     expect(isStickerSize("a6")).toBe(true);
     expect(isStickerSize("a4")).toBe(false);
     expect(isStickerSize(undefined)).toBe(false);
+  });
+});
+
+describe("sticker URL for an awkward slug", () => {
+  it("percent-encodes the slug once and keeps utm_source", () => {
+    const storefront = getVendorStorefrontUrl("en", "a b/ü");
+    expect(storefront).toBe("http://localhost:3000/en/v/a%20b%2F%C3%BC");
+    const sticker = buildStickerUrl(storefront as string);
+    expect(sticker).toBe("http://localhost:3000/en/v/a%20b%2F%C3%BC?utm_source=sticker");
+    expect(new URL(sticker as string).searchParams.get("utm_source")).toBe("sticker");
+  });
+
+  it("always prints the English storefront", () => {
+    expect(STICKER_LOCALE).toBe("en");
   });
 });
