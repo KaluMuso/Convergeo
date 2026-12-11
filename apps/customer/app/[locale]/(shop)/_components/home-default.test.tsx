@@ -11,7 +11,6 @@ import {
   hasDefaultHomeContent,
   HomeHeroBand,
   HomeProductRail,
-  HomeSellCta,
   HomeServicesRail,
   HomeVendorsRail,
   pickRailDepartments,
@@ -296,18 +295,6 @@ describe("HomeHeroBand", () => {
     expect(sell.className).not.toMatch(/(^|\s)text-text(\s|$)/);
     expect(screen.getByRole("link", { name: "Start browsing" }).className).toContain(
       "bg-panel-text",
-    );
-  });
-});
-
-describe("HomeSellCta", () => {
-  it("links to the sell page", () => {
-    render(<HomeSellCta locale="en" t={t} />);
-    expect(screen.getByRole("heading", { name: "Want to sell on Convergeo?" })).toBeInTheDocument();
-    expect(screen.getByText(/Create a seller account/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See how selling works" })).toHaveAttribute(
-      "href",
-      "/en/sell",
     );
   });
 });

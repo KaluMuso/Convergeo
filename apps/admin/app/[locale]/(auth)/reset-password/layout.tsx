@@ -14,13 +14,14 @@ export default async function PasswordRecoveryLayout({ children, params }: Layou
   }
 
   setRequestLocale(locale);
-  const [baseMessages, auth, common] = await Promise.all([
+  const [baseMessages, auth, admin, common] = await Promise.all([
     getMessages(),
     loadNamespace(locale as Locale, "auth"),
+    loadNamespace(locale as Locale, "admin"),
     loadNamespace(locale as Locale, "common"),
   ]);
-  const messages = { ...baseMessages, auth, common } as AbstractIntlMessages;
-  const t = createTranslator({ locale, messages, namespace: "common" });
+  const messages = { ...baseMessages, auth, admin, common } as AbstractIntlMessages;
+  const t = createTranslator({ locale, messages, namespace: "admin" });
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
