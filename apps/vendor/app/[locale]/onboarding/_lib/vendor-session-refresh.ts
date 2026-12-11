@@ -37,25 +37,41 @@ export function needsVendorRoleRefresh(session: TokenSession, approved: boolean)
   return !getRolesFromClaims(claims).includes("vendor");
 }
 
-const REFRESH_FLAG = "vergeo_vendor_role_refresh_tried";
+const REFRESH_FLAG_PREFIX = "vergeo_vendor_role_refresh:";
+const MAX_REFRESH_ATTEMPTS = 3;
 
 /**
- * Refresh the session once so the new vendor role reaches the token. Returns true when a refresh
- * ran and succeeded. The once-per-tab flag stops a loop if the role still has not landed.
+ * Refresh the session so the new vendor role reaches the token. Attempts are counted per user in
+ * this tab (max 3) so a failed or too-early refresh can be retried, but it can never loop. The
+ * counter is cleared once the refreshed token carries the vendor role.
+ * Returns true when the refresh ran and produced a session.
  */
-export async function refreshSessionForVendorRole(): Promise<boolean> {
+export async function refreshSessionForVendorRole(userId: string): Promise<boolean> {
+  const key = REFRESH_FLAG_PREFIX + userId;
+  let attempts = 0;
   try {
-    if (window.sessionStorage.getItem(REFRESH_FLAG) === "1") {
+    attempts = Number(window.sessionStorage.getItem(key) ?? "0") || 0;
+    if (attempts >= MAX_REFRESH_ATTEMPTS) {
       return false;
     }
-    window.sessionStorage.setItem(REFRESH_FLAG, "1");
+    window.sessionStorage.setItem(key, String(attempts + 1));
   } catch {
-    // sessionStorage can be blocked; fall through and try once for this call.
+    // sessionStorage can be blocked; try once for this call.
   }
   try {
     const supabase = await getBrowserClient();
     const { data, error } = await supabase.auth.refreshSession();
-    return !error && Boolean(data.session);
+    if (error || !data.session) {
+      return false;
+    }
+    if (!needsVendorRoleRefresh(data.session, true)) {
+      try {
+        window.sessionStorage.removeItem(key);
+      } catch {
+        // ignore
+      }
+    }
+    return true;
   } catch {
     return false;
   }

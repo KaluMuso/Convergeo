@@ -95,14 +95,8 @@ export function buildKycChecklist(input: ChecklistInput): KycChecklist {
       key: "momo",
       state: fieldState(Boolean(input.momo_phone?.trim()) || input.kyc_status !== "draft"),
     },
-    {
-      key: "nrc",
-      state: fieldState(Boolean(input.nrc_path), rejectedDocs.has("nrc")),
-    },
-    {
-      key: "selfie",
-      state: fieldState(Boolean(input.selfie_path), rejectedDocs.has("selfie")),
-    },
+    { key: "nrc", state: fieldState(Boolean(input.nrc_path), rejectedDocs.has("nrc")) },
+    { key: "selfie", state: fieldState(Boolean(input.selfie_path), rejectedDocs.has("selfie")) },
     { key: "review", state: reviewState },
   ];
 

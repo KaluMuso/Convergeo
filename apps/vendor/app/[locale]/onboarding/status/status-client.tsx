@@ -82,8 +82,8 @@ export function StatusPageClient({ locale }: StatusPageClientProps) {
     if (!staleRole) {
       return;
     }
-    void refreshSessionForVendorRole();
-  }, [staleRole]);
+    void refreshSessionForVendorRole(session?.user?.id ?? "unknown");
+  }, [staleRole, session?.user?.id, session?.access_token]);
 
   if (sessionLoading || loading) {
     return (

@@ -122,9 +122,7 @@ function nrcCapture() {
 }
 async function startPhoto() {
   await act(async () => {
-    const button = nrcCapture().getByRole("button", {
-      name: "onboarding.kyc.capture",
-    });
+    const button = nrcCapture().getByRole("button", { name: "onboarding.kyc.capture" });
     expect(button).toBeEnabled();
     fireEvent.click(button);
   });
@@ -144,11 +142,7 @@ async function takeReadyPhoto() {
   fireEvent.click(nrcCapture().getByRole("button", { name: "onboarding.kyc.capture" }));
 }
 async function confirmPhoto() {
-  fireEvent.click(
-    await nrcCapture().findByRole("button", {
-      name: "onboarding.kyc.usePhoto",
-    }),
-  );
+  fireEvent.click(await nrcCapture().findByRole("button", { name: "onboarding.kyc.usePhoto" }));
 }
 async function selectPhoto() {
   await startPhoto();
@@ -230,9 +224,9 @@ beforeEach(() => {
   mock.save.mockReset().mockImplementation(async (userId: string) => application(userId));
   mock.submit.mockReset().mockResolvedValue({});
   mock.resubmit.mockReset().mockResolvedValue({});
-  mock.sign.mockReset().mockImplementation(async (userId: string) => ({
-    path: `kyc/vendor-${userId}/new-nrc.jpg`,
-  }));
+  mock.sign
+    .mockReset()
+    .mockImplementation(async (userId: string) => ({ path: `kyc/vendor-${userId}/new-nrc.jpg` }));
   mock.upload
     .mockReset()
     .mockImplementation(
@@ -356,14 +350,8 @@ describe("account-scoped mounted onboarding", () => {
         await review();
         submitReview();
       } else {
-        await screen.findByRole("heading", {
-          name: "onboarding.status.resubmit.title",
-        });
-        fireEvent.click(
-          screen.getByRole("button", {
-            name: "onboarding.status.resubmit.submit",
-          }),
-        );
+        await screen.findByRole("heading", { name: "onboarding.status.resubmit.title" });
+        fireEvent.click(screen.getByRole("button", { name: "onboarding.status.resubmit.submit" }));
       }
       await waitFor(() => expect(mock[method]).toHaveBeenCalledTimes(1));
       await switchAccount(view, "B");
@@ -488,11 +476,7 @@ describe("resume validation and existing permission policy", () => {
   });
 
   it("resumes a valid interrupted draft at review and merges server documents", async () => {
-    writeLocalDraft("A", {
-      ...completedDraft(),
-      nrcPath: null,
-      selfiePath: null,
-    });
+    writeLocalDraft("A", { ...completedDraft(), nrcPath: null, selfiePath: null });
     mock.bootstrap.mockResolvedValue({
       ...application("A"),
       nrc_path: "kyc/vendor-A/server-nrc.jpg",
@@ -523,12 +507,8 @@ describe("resume validation and existing permission policy", () => {
     writeLocalDraft("A", { ...completedDraft(), momoPhone: "0123456789" });
     mock.bootstrap.mockResolvedValue(application("A", "rejected"));
     render(<OnboardingFlow locale="en" />);
-    await screen.findByRole("heading", {
-      name: "onboarding.status.resubmit.title",
-    });
-    const button = screen.getByRole("button", {
-      name: "onboarding.status.resubmit.submit",
-    });
+    await screen.findByRole("heading", { name: "onboarding.status.resubmit.title" });
+    const button = screen.getByRole("button", { name: "onboarding.status.resubmit.submit" });
     expect(button).toBeDisabled();
     fireEvent.submit(button.closest("form")!);
     expect(mock.resubmit).not.toHaveBeenCalled();
@@ -596,10 +576,7 @@ describe("repeat actions, retry and navigation", () => {
   });
 
   it("does not show required errors on a fresh business form", async () => {
-    mock.bootstrap.mockResolvedValue({
-      ...application("A"),
-      business_name: null,
-    });
+    mock.bootstrap.mockResolvedValue({ ...application("A"), business_name: null });
     render(<OnboardingFlow locale="en" />);
     await screen.findByRole("heading", { name: businessHeading });
     expect(screen.queryByText("onboarding.errors.required")).not.toBeInTheDocument();
@@ -620,18 +597,13 @@ describe("repeat actions, retry and navigation", () => {
   });
 
   it("suppresses repeated basics saves", async () => {
-    mock.bootstrap.mockResolvedValue({
-      ...application("A"),
-      business_name: null,
-    });
+    mock.bootstrap.mockResolvedValue({ ...application("A"), business_name: null });
     const pending = deferred<KycApplication>();
     mock.save.mockImplementation(() => pending.promise);
     render(<OnboardingFlow locale="en" />);
     await screen.findByRole("heading", { name: businessHeading });
     enterBusiness();
-    const button = screen.getByRole("button", {
-      name: "onboarding.business.continue",
-    });
+    const button = screen.getByRole("button", { name: "onboarding.business.continue" });
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
@@ -825,9 +797,7 @@ describe("repeat actions, retry and navigation", () => {
     view.rerender(<OnboardingFlow locale="en" />);
     await waitFor(() => expect(mock.bootstrap).toHaveBeenCalledWith("A-refreshed"));
     await review();
-    const busy = screen.getByRole("button", {
-      name: "onboarding.review.submitting",
-    });
+    const busy = screen.getByRole("button", { name: "onboarding.review.submitting" });
     expect(busy).toBeDisabled();
     fireEvent.click(busy);
     expect(mock.submit).toHaveBeenCalledTimes(1);

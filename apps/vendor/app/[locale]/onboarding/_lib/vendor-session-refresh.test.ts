@@ -40,20 +40,44 @@ describe("needsVendorRoleRefresh", () => {
 });
 
 describe("refreshSessionForVendorRole", () => {
-  it("refreshes once, then not again in the same tab", async () => {
-    refreshSession.mockResolvedValue({
-      data: { session: { access_token: "x" } },
-      error: null,
-    });
-    expect(await refreshSessionForVendorRole()).toBe(true);
-    expect(await refreshSessionForVendorRole()).toBe(false);
-    expect(refreshSession).toHaveBeenCalledOnce();
-  });
-  it("returns false when the refresh fails", async () => {
+  const withVendor = {
+    data: { session: { access_token: token(["vendor"]) } },
+    error: null,
+  };
+  const withoutVendor = {
+    data: { session: { access_token: token(["customer"]) } },
+    error: null,
+  };
+
+  it("retries a failed refresh, but only up to 3 attempts per user", async () => {
     refreshSession.mockResolvedValue({
       data: { session: null },
       error: new Error("nope"),
     });
-    expect(await refreshSessionForVendorRole()).toBe(false);
+    expect(await refreshSessionForVendorRole("u1")).toBe(false);
+    expect(await refreshSessionForVendorRole("u1")).toBe(false);
+    expect(await refreshSessionForVendorRole("u1")).toBe(false);
+    expect(await refreshSessionForVendorRole("u1")).toBe(false);
+    expect(refreshSession).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps trying while the new token still lacks the vendor role, then stops", async () => {
+    refreshSession.mockResolvedValue(withoutVendor);
+    for (let i = 0; i < 5; i += 1) {
+      await refreshSessionForVendorRole("u1");
+    }
+    expect(refreshSession).toHaveBeenCalledTimes(3);
+  });
+
+  it("is counted per user and cleared once the vendor role lands", async () => {
+    refreshSession.mockResolvedValue(withVendor);
+    expect(await refreshSessionForVendorRole("u1")).toBe(true);
+    expect(window.sessionStorage.getItem("vergeo_vendor_role_refresh:u1")).toBeNull();
+    refreshSession.mockResolvedValue(withoutVendor);
+    await refreshSessionForVendorRole("u2");
+    await refreshSessionForVendorRole("u2");
+    await refreshSessionForVendorRole("u2");
+    await refreshSessionForVendorRole("u2");
+    expect(refreshSession).toHaveBeenCalledTimes(4);
   });
 });

@@ -187,9 +187,7 @@ export function DocCapture({
         if (!blob || !isCurrentCamera(generation)) {
           return;
         }
-        const file = new File([blob], `capture-${Date.now()}.jpg`, {
-          type: "image/jpeg",
-        });
+        const file = new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
         pendingFileRef.current = file;
         setPendingFile(file);
         setPreviewUrl(URL.createObjectURL(blob));
