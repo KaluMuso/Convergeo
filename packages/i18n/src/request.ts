@@ -1,6 +1,8 @@
 import { getRequestConfig } from "next-intl/server";
 
 import { deepMergeMessages } from "./deep-merge";
+import { stripEnglishPlaceholdersInTree } from "./english-placeholder";
+import englishPlaceholderSidecar from "./english-placeholder-sidecar.json";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "./locales";
 
 export const NAMESPACES = [
@@ -76,6 +78,11 @@ export function getLoadedNamespaceKeys(): string[] {
   return [...namespaceCache.keys()];
 }
 
+/** Keys still marked ⚠ in JSON for bem/nya native review (#1382); runtime messages are stripped. */
+export function getEnglishPlaceholderSidecar(): typeof englishPlaceholderSidecar {
+  return englishPlaceholderSidecar;
+}
+
 const namespaceLoaders: Record<Namespace, (locale: Locale) => Promise<Messages>> = {
   common: (locale) => import(`../messages/${locale}/common.json`).then((m) => m.default),
   nav: (locale) => import(`../messages/${locale}/nav.json`).then((m) => m.default),
@@ -119,7 +126,10 @@ export async function loadNamespace(locale: Locale, namespace: Namespace): Promi
   }
 
   // A malformed catalog must fail visibly; only missing locale files fall back.
-  const messages = expandDottedKeys(raw);
+  let messages = expandDottedKeys(raw);
+  if (locale === "bem" || locale === "nya") {
+    messages = stripEnglishPlaceholdersInTree(messages);
+  }
   if (locale === DEFAULT_LOCALE) {
     namespaceCache.set(key, messages);
     return messages;
