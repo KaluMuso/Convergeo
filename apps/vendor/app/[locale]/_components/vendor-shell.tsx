@@ -48,12 +48,14 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
           >
             {tCommon("app.name")}
           </Link>
-          <ThemeToggle
-            label={tCommon("theme.label")}
-            lightLabel={tCommon("theme.light")}
-            darkLabel={tCommon("theme.dark")}
-            systemLabel={tCommon("theme.system")}
-          />
+          <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
+            <ThemeToggle
+              label={tCommon("theme.label")}
+              lightLabel={tCommon("theme.light")}
+              darkLabel={tCommon("theme.dark")}
+              systemLabel={tCommon("theme.system")}
+            />
+          </span>
         </header>
         <div className="flex-1">{children}</div>
       </div>
@@ -71,12 +73,14 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
         <div className="flex min-w-0 items-center gap-1">
           <BusinessSwitcher locale={locale} />
           <VendorNotificationBell locale={locale} />
-          <ThemeToggle
-            label={tCommon("theme.label")}
-            lightLabel={tCommon("theme.light")}
-            darkLabel={tCommon("theme.dark")}
-            systemLabel={tCommon("theme.system")}
-          />
+          <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
+            <ThemeToggle
+              label={tCommon("theme.label")}
+              lightLabel={tCommon("theme.light")}
+              darkLabel={tCommon("theme.dark")}
+              systemLabel={tCommon("theme.system")}
+            />
+          </span>
         </div>
       </header>
       <TrialBanner />
