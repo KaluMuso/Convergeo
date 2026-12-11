@@ -74,7 +74,7 @@ const ORDERS = [
     fulfilment: "pickup",
     total_ngwee: 72500,
     item_count: 3,
-    preview_title: "Oraimo FreePods 4 earbuds",
+    preview_title: "Wireless earbuds",
     minutesAgo: 4300,
     available_actions: [],
     urgency: 0,
@@ -180,7 +180,7 @@ const LISTINGS = [
     image: "demo/categories/solar-power",
   }),
   listing("0405", "Anker 20W USB-C fast charger", 22500, { stock_mode: "always_available", stock_qty: null }),
-  listing("0406", "Oraimo FreePods 4 wireless earbuds", 72500, { status: "paused", stock_qty: 0 }),
+  listing("0406", "Wireless earbuds", 72500, { status: "paused", stock_qty: 0 }),
   listing("0407", "iPhone 13 128GB (UK used, grade A)", 899900, {
     status: "draft",
     condition: "used",
