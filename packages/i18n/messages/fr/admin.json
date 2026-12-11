@@ -427,7 +427,8 @@
       "sla": {
         "on_track": "Dans les délais",
         "due_soon": "Échéance proche",
-        "overdue": "En retard"
+        "overdue": "En retard",
+        "unknown": "Inconnu"
       }
     },
     "detail": {
@@ -1002,7 +1003,8 @@
       "sla": {
         "on_track": "Dans les délais",
         "due_soon": "Échéance proche",
-        "overdue": "En retard"
+        "overdue": "En retard",
+        "unknown": "Inconnu"
       }
     },
     "detail": {

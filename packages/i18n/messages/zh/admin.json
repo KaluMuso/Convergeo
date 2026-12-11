@@ -427,7 +427,8 @@
       "sla": {
         "on_track": "按期",
         "due_soon": "即将到期",
-        "overdue": "已逾期"
+        "overdue": "已逾期",
+        "unknown": "未知"
       }
     },
     "detail": {
@@ -1002,7 +1003,8 @@
       "sla": {
         "on_track": "进度正常",
         "due_soon": "即将到期",
-        "overdue": "已逾期"
+        "overdue": "已逾期",
+        "unknown": "未知"
       }
     },
     "detail": {
