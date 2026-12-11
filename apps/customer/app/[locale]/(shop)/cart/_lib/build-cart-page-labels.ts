@@ -9,6 +9,7 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   title: string;
   loading: string;
   trust: string;
+  emptyTrust: { escrow: string; delivery: string; pickup: string };
 }> {
   const checkoutMessages = await loadNamespace(locale as Locale, "checkout");
   const t = createTranslator({
@@ -20,6 +21,11 @@ export async function resolveCartShellCopy(locale: string): Promise<{
     title: t("cart.title"),
     loading: t("cart.loading"),
     trust: t("payment.escrowExplainer"),
+    emptyTrust: {
+      escrow: t("cart.emptyTrustEscrow"),
+      delivery: t("cart.emptyTrustDelivery"),
+      pickup: t("cart.emptyTrustPickup"),
+    },
   };
 }
 

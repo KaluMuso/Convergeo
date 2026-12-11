@@ -545,7 +545,12 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
   }, [cart, itemCount, notices]);
 
   if (loading && !cart) {
-    return <CartPageSkeleton loadingLabel={labels.loading} />;
+    return (
+      <CartPageSkeleton
+        loadingLabel={labels.loading}
+        trust={<CartEmptyTrustList labels={labels.emptyTrust} />}
+      />
+    );
   }
 
   if (loadError && !cart) {
