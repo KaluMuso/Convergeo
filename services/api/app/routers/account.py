@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
+from app.deps import SupabaseServiceClient, get_supabase_client
 from app.errors import AppError
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -485,6 +486,7 @@ def get_preferences(
 def patch_preferences(
     body: PreferencesPatchRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> PreferencesResponse:
     if body.whatsapp is None and body.sms is None and body.email is None:
         raise AppError(
@@ -520,20 +522,29 @@ def patch_preferences(
 
     merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
 
-    profile_updates: dict[str, Any] = {"notif_prefs": merged}
-    if body.whatsapp is True and not row.get("whatsapp_opt_in_at"):
+    # The opt-in timestamp is consent evidence, so only this API may write it (service
+    # role). The profiles trigger rejects owner writes to the column, so a client cannot
+    # forge or backdate it through PostgREST.
+    opt_in_at: str | None = row.get("whatsapp_opt_in_at")
+    opt_in_changed = False
+    if body.whatsapp is True and not opt_in_at:
         # Consent evidence: first tick records when; later saves keep the original time.
-        profile_updates["whatsapp_opt_in_at"] = datetime.now(UTC).isoformat()
-    elif body.whatsapp is False:
-        profile_updates["whatsapp_opt_in_at"] = None
-    response = client.table("profiles").update(profile_updates).eq("id", current_user.id).execute()
+        opt_in_at = datetime.now(UTC).isoformat()
+        opt_in_changed = True
+    elif body.whatsapp is False and opt_in_at:
+        opt_in_at = None
+        opt_in_changed = True
+
+    response = (
+        client.table("profiles").update({"notif_prefs": merged}).eq("id", current_user.id).execute()
+    )
+    if opt_in_changed:
+        service.client.table("profiles").update({"whatsapp_opt_in_at": opt_in_at}).eq(
+            "id", current_user.id
+        ).execute()
     rows = _extract_data(response)
     if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return _preferences_response(
-            rows[0].get("notif_prefs"),
-            rows[0].get("whatsapp_opt_in_at", profile_updates.get("whatsapp_opt_in_at")),
-        )
-    opt_in_at = profile_updates.get("whatsapp_opt_in_at", row.get("whatsapp_opt_in_at"))
+        return _preferences_response(rows[0].get("notif_prefs"), opt_in_at)
     return _preferences_response(merged, opt_in_at)
 
 

@@ -44,6 +44,12 @@ DEFAULT_BATCH_SIZE = 50
 # Replies to the user's own STOP/START message and login codes they just asked for do
 # not need a stored marketing-style opt-in.
 WHATSAPP_OPT_IN_EXEMPT_TEMPLATES = frozenset({"otp_login", "compliance_confirmation"})
+
+#: ``feature_flags.whatsapp_opt_in_required`` (default OFF). While off, the dispatcher keeps
+#: the previous WhatsApp behaviour (an unset preference counts as yes). Turn it on only
+#: after the sign-up/checkout tick boxes ship and consent has been collected; otherwise
+#: every existing profile (opt-in NULL) would silently drop to SMS.
+WHATSAPP_OPT_IN_FLAG = "whatsapp_opt_in_required"
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_BACKOFF_BASE_SECONDS = 60
 DEFAULT_CHANNEL_PACE_SECONDS: dict[str, float] = {
@@ -350,6 +356,27 @@ class NotificationDispatcher:
             logger.debug("Failed to load notif_prefs for recipient", exc_info=True)
         return {}
 
+    def whatsapp_opt_in_required(self) -> bool:
+        """``feature_flags.whatsapp_opt_in_required``; False on any error or missing row."""
+        try:
+            response = (
+                self.client.table("feature_flags")
+                .select("enabled")
+                .eq("flag", WHATSAPP_OPT_IN_FLAG)
+                .limit(1)
+                .execute()
+            )
+            rows = response.data
+            return bool(
+                isinstance(rows, list)
+                and rows
+                and isinstance(rows[0], dict)
+                and rows[0].get("enabled") is True
+            )
+        except Exception:
+            logger.debug("Failed to read whatsapp_opt_in_required flag", exc_info=True)
+            return False
+
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
         """Load the recipient's contact + prefs (phone, locale, notif_prefs)."""
         try:
@@ -506,6 +533,9 @@ class NotificationDispatcher:
 
         payload = fresh.get("payload")
         payload_dict = dict(payload) if isinstance(payload, dict) else {}
+        # The enqueue-time payload, kept untouched: later code injects phone/email/locale
+        # into `payload_dict`, and none of that may be written back on a successful send.
+        original_payload = dict(payload_dict)
         # Vendor-addressed templates (KYC, listing flags, clips, tickets) name the
         # vendor owner as `owner_user_id` and carry no `recipient_id`; without this
         # fallback they got no phone or email and every channel failed permanently.
@@ -560,6 +590,7 @@ class NotificationDispatcher:
             and recipient
             and not recipient.get("whatsapp_opt_in_at")
             and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+            and self.whatsapp_opt_in_required()
         ):
             # No recorded WhatsApp opt-in (Meta policy): use SMS or email instead.
             if template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE:
@@ -684,7 +715,7 @@ class NotificationDispatcher:
         if result.success:
             if self.mark_sent(
                 row_id,
-                payload=payload_dict,
+                payload=original_payload,
                 provider_message_id=result.provider_message_id,
             ):
                 return "sent"

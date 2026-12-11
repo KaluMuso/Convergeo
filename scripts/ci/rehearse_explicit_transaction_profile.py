@@ -187,12 +187,12 @@ REVIEWED_SUFFIX = (
     "20261206130000_ai_assist_text_budget.sql",
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000_reviews_service_role_insert.sql",
-    # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207170000_whatsapp_opt_in_timestamp.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000_vendor_commission_overrides.sql",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000_whatsapp_opt_in_timestamp.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"

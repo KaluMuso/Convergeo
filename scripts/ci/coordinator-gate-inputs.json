@@ -643,9 +643,9 @@
     "20261206050000_rls_helper_functions_private_schema.sql": "fac2ed157ea7f07bc1e513e7897b671d3e062aee6b9401c2533ba253d3bfa8da",
     "20261206130000_ai_assist_text_budget.sql": "031ef02b5aa74726a70577ad0d688c792ebda2219c0b9d26a4fd288d6edceae7",
     "20261206140000_reviews_service_role_insert.sql": "ee4bf27101dda2f1bea1bc3f330a2650803acb8438d23f8432c05458482a7220",
-    "20261207170000_whatsapp_opt_in_timestamp.sql": "460926717e9fed029a4d3052e29d93f2a7fa08e7c5f7c5e57389f09c831745e5",
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql": "2ad0beb2ac4ff51f3ff6c9e4c7015ef9e63d6045d215d4e013765633e45e5cdb",
-    "20261211150000_vendor_commission_overrides.sql": "3b348c1e091589ebcf238df6c181cc134917f2f640cb9069ca01fcf155d0ae5f"
+    "20261211150000_vendor_commission_overrides.sql": "3b348c1e091589ebcf238df6c181cc134917f2f640cb9069ca01fcf155d0ae5f",
+    "20261212000000_whatsapp_opt_in_timestamp.sql": "9b495a91296cc81acee03c067212836c5941ebfa855ae15e9e1c6f3479fafa4c"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

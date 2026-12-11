@@ -220,11 +220,11 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261206130000",
     # Review submit: service-role insert passes trigger (additive, documented down).
     "20261206140000",
-    # WhatsApp opt-in timestamp on profiles (additive, documented down).
-    "20261207170000",
     "20261210000000",
     # Founding-vendor offer: per-vendor commission override (additive, documented down).
     "20261211150000",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000",
 ]
 
 
@@ -346,9 +346,9 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     rls_helpers_private = ["20261206050000"]
     ai_assist_text_budget = ["20261206130000"]
     reviews_service_role_insert = ["20261206140000"]
-    whatsapp_opt_in_timestamp = ["20261207170000"]
     vendor_tpin_smart_invoice = ["20261210000000"]
     vendor_commission_overrides = ["20261211150000"]
+    whatsapp_opt_in_timestamp = ["20261212000000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
@@ -410,9 +410,9 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + rls_helpers_private
         + ai_assist_text_budget
         + reviews_service_role_insert
-        + whatsapp_opt_in_timestamp
         + vendor_tpin_smart_invoice
         + vendor_commission_overrides
+        + whatsapp_opt_in_timestamp
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

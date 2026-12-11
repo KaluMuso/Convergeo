@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -16,11 +17,16 @@ from typing import Annotated, Any, Literal, Protocol
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.dedupe import enqueue_outbox_row, split_dedupe_key
+from app.services.notifications.dispatcher import (
+    EMAIL_WHEN_WHATSAPP_UNAVAILABLE,
+    is_marketing_template,
+)
 from app.services.notifications.fallback import (
     CHANNEL_WHATSAPP as FALLBACK_CHANNEL_WHATSAPP,
 )
 from app.services.notifications.fallback import (
     DeliveryContext,
+    channel_enabled,
     enqueue_fallback_row,
     evaluate_lifecycle_fallback,
 )
@@ -237,7 +243,9 @@ def _maybe_enqueue_lifecycle_fallback(
 
     payload = row.get("payload")
     payload_dict = dict(payload) if isinstance(payload, dict) else {}
-    recipient_id = payload_dict.get("recipient_id")
+    # Vendor-addressed templates carry `owner_user_id` instead of `recipient_id`; without
+    # the fallback their STOP / channel preferences were never read.
+    recipient_id = payload_dict.get("recipient_id") or payload_dict.get("owner_user_id")
     notif_prefs = _fetch_notif_prefs(client, str(recipient_id)) if recipient_id else {}
 
     whatsapp_opt_in = payload_dict.get("whatsapp_opt_in", True)
@@ -256,6 +264,25 @@ def _maybe_enqueue_lifecycle_fallback(
         return
 
     template = row.get("template")
+    template_name = template if isinstance(template, str) else None
+    if is_marketing_template(template_name) and not channel_enabled(
+        FALLBACK_CHANNEL_WHATSAPP, notif_prefs
+    ):
+        # STOP (or an off toggle) opts the person out of WhatsApp marketing; a failed
+        # send must not turn into an SMS/email they never agreed to.
+        return
+    if template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE and decision.next_channel == "sms":
+        # Digests and nudges have no SMS body: email or nothing, never SMS.
+        if not channel_enabled("email", notif_prefs):
+            return
+        decision = replace(decision, next_channel="email")
+    final_channel = decision.next_channel
+    if (
+        final_channel is None
+        or is_marketing_template(template_name)
+        and not channel_enabled(final_channel, notif_prefs)
+    ):
+        return
     try:
         enqueue_fallback_row(
             client,
@@ -376,9 +403,9 @@ def _write_notif_prefs(
 ) -> None:
     # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
     opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    client.table(PROFILES_TABLE).update(
-        {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
-    ).eq("id", profile_id).execute()
+    client.table(PROFILES_TABLE).update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}).eq(
+        "id", profile_id
+    ).execute()
 
 
 def _handle_opt_keyword(

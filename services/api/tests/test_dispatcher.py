@@ -101,6 +101,11 @@ class _FakeQuery:
                 return MagicMock(data=rows[0] if rows else None)
             return MagicMock(data=rows)
 
+        if self._table == "feature_flags":
+            flag = next((v for op, k, v in self._filters if op == "eq" and k == "flag"), None)
+            enabled = self._store.flags.get(str(flag))
+            return MagicMock(data=[] if enabled is None else [{"enabled": enabled}])
+
         raise AssertionError(f"Unexpected table: {self._table}")
 
 
@@ -108,6 +113,7 @@ class InMemoryOutboxStore:
     def __init__(self) -> None:
         self.outbox: dict[str, dict[str, Any]] = {}
         self.profiles: dict[str, dict[str, Any]] = {}
+        self.flags: dict[str, bool] = {}
         self.user_emails: dict[str, str] = {}
         self.last_pending_query: dict[str, Any] | None = None
         # Mirror the supabase client's auth.admin surface used by lookup_user_email.
@@ -257,13 +263,14 @@ def _seed_row(
     payload: dict[str, Any] | None = None,
     attempts: int = 0,
     next_retry_at: str | None = None,
+    template: str = "order_confirmed",
 ) -> dict[str, Any]:
     row = enqueue_outbox_row(
         store,
         event_type=event_type,
         entity_id=entity_id,
         channel=channel,
-        template="order_confirmed",
+        template=template,
         payload=payload or {"recipient_id": "user-1", "entity_id": entity_id},
     )
     assert row is not None
@@ -820,6 +827,8 @@ async def test_email_only_nudges_skip_whatsapp_even_when_configured(
 
     assert stats.sent == 1
     assert [m.channel for m in noop.sent] == ["email"]
+
+
 async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook(
     store: InMemoryOutboxStore,
     dispatcher: NotificationDispatcher,
@@ -860,6 +869,7 @@ async def test_whatsapp_row_goes_to_sms_when_recipient_has_no_opt_in(
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
 ) -> None:
+    store.flags["whatsapp_opt_in_required"] = True
     store.profiles["user-1"] = {
         "id": "user-1",
         "phone": "+260970000000",
@@ -902,3 +912,87 @@ async def test_whatsapp_row_stays_on_whatsapp_once_opted_in(
     await dispatcher.run_batch()
 
     assert [m.channel for m in noop.sent] == ["whatsapp"]
+
+
+@pytest.mark.asyncio
+async def test_opt_in_gate_is_off_by_default_so_existing_profiles_keep_whatsapp(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    # No feature flag row (or flag off): a profile with no recorded opt-in must NOT be
+    # silently pushed to SMS. Every existing profile starts with a NULL opt-in.
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-flagoff",
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert [m.channel for m in noop.sent] == ["whatsapp"]
+
+
+@pytest.mark.asyncio
+async def test_flag_on_sends_email_only_template_to_email_never_sms(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.flags["whatsapp_opt_in_required"] = True
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    store.user_emails["user-1"] = "vendor@example.com"
+    _seed_row(
+        store,
+        event_type="vendor_onboarding_nudge",
+        entity_id="vendor-1",
+        template="vendor_onboarding_nudge",
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+async def test_sent_payload_stores_only_original_payload_and_message_id(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    class _WamidAdapter:
+        async def send(self, message: Any) -> SendResult:
+            return SendResult(success=True, provider_message_id="wamid.PII")
+
+    dispatcher._adapters["whatsapp"] = _WamidAdapter()  # type: ignore[assignment]
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "bem",
+        "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-07T10:00:00+00:00",
+    }
+    row = _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-pii",
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    stored = store.outbox[row["id"]]["payload"]
+    assert stored == {"recipient_id": "user-1", "whatsapp_message_id": "wamid.PII"}
+    assert "+260970000000" not in str(stored)
