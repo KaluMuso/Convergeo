@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import { Spinner } from "@vergeo/ui/src/spinner";
@@ -46,6 +46,8 @@ export type PendingLabels = {
   ticketUnavailableBody: string;
   ussd: UssdWaitLabels;
   failed: PaymentFailedLabels;
+  /** Shared plain-language API error sentences (common.apiErrors). */
+  apiErrors?: ApiErrorMessages;
   /** UX pass 4 — COD confirmation detail. Templates use {amount}. */
   codConfirmation?: CodConfirmationLabels;
 };
@@ -346,11 +348,7 @@ export function PendingPaymentShell({
         if (cancelled) {
           return;
         }
-        if (error instanceof ApiError && error.code === "forbidden") {
-          setLoadError(labels.error);
-          return;
-        }
-        setLoadError(labels.error);
+        setLoadError(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error);
       }
     };
 
@@ -365,7 +363,14 @@ export function PendingPaymentShell({
     };
     // `locale`/`router` are deliberately absent: this effect no longer
     // navigates. Redirecting is the separate, state-driven effect below.
-  }, [fetchStatus, labels.error, schedulePoll, session?.access_token, sessionLoading]);
+  }, [
+    fetchStatus,
+    labels.apiErrors,
+    labels.error,
+    schedulePoll,
+    session?.access_token,
+    sessionLoading,
+  ]);
 
   /**
    * Provider success -> authoritative order state, in two committed steps.
@@ -439,8 +444,8 @@ export function PendingPaymentShell({
         status: result.status,
       });
       pollAttemptRef.current = 0;
-    } catch {
-      setRetryError(labels.failed.retryError);
+    } catch (error) {
+      setRetryError(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.failed.retryError);
     } finally {
       setRetrying(false);
     }

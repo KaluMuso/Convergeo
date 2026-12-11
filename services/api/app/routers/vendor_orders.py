@@ -186,7 +186,7 @@ def _gift_recipient_for_order(
     return {
         "recipient_name": str(gift["recipient_name"]),
         "recipient_phone": str(gift["recipient_phone"]),
-        "shop_name": str(vendor.get("display_name") or "Vergeo5") if vendor else "Vergeo5",
+        "shop_name": str(vendor.get("display_name") or "Convergeo") if vendor else "Convergeo",
     }
 
 
@@ -274,7 +274,7 @@ def order_is_vendor_self_delivery(order_id: str) -> bool:
 
 
 def courier_dispatch_owns_shipping(order_id: str | None = None) -> bool:
-    """True when Vergeo5 courier dispatch, not the vendor, ships delivery orders.
+    """True when Convergeo courier dispatch, not the vendor, ships delivery orders.
 
     The ``courier_dispatch`` flag puts every delivery order on the platform's
     dispatch board, and an order with an in-flight dispatch is being carried by a
@@ -663,7 +663,7 @@ def ship_vendor_order(
     ):
         raise AppError(
             code="orders.courier_dispatch_ships",
-            message="Vergeo5 courier dispatch ships this order; hand the parcel to the rider",
+            message="Convergeo courier dispatch ships this order; hand the parcel to the rider",
             http_status=409,
             details={"message_key": "vendor.orders.courierDispatchShips"},
         )
