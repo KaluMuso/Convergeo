@@ -1205,7 +1205,8 @@
         "reject": "The order is cancelled and the customer is told why. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
-        "ready_for_pickup": "The customer is told to come and collect it from you."
+        "ready_for_pickup": "The customer is told to come and collect it from you.",
+        "ready_for_collection": "We alert the rider to collect the parcel from your shop. Nothing else to do until they pick it up."
       }
     },
     "success": {
@@ -1245,10 +1246,7 @@
       "scanCta": "Open Scan to hand over",
       "paidExplainer": "The customer has paid. Convergeo holds the money safely until the order is delivered.",
       "unpaidExplainer": "The customer hasn't paid yet. Don't pack or send anything until payment shows as received.",
-      "cod": {
-        "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
-        "settlement": "Convergeo settles the order money with you — you don't need to chase the rider or the customer."
-      },
+      "atDeliveryPayment": "Convergeo pays you by Mobile Money after this order is delivered. You do not collect payment from the buyer yourself.",
       "steps": {
         "confirm": {
           "title": "Accept or reject this order",
@@ -1265,6 +1263,10 @@
         "readyForPickup": {
           "title": "Mark it ready for pickup",
           "body": "When the parcel is packed and waiting at your shop, tap Ready for pickup. We tell the customer to come."
+        },
+        "awaitRiderPickup": {
+          "title": "Waiting for the rider to collect",
+          "body": "The parcel is ready at your shop. A rider will collect it — you do not need to scan a customer QR code for delivery."
         },
         "awaitCollection": {
           "title": "Waiting for the customer to collect",
@@ -1504,6 +1506,7 @@
       "pack": "Next: pack the items",
       "handToRider": "Next: hand to the rider",
       "readyForPickup": "Next: mark ready for pickup",
+      "awaitRiderPickup": "Waiting for the rider to collect",
       "awaitCollection": "Waiting for the customer to collect",
       "awaitDelivery": "With the rider",
       "awaitConfirmation": "Delivered — waiting for the customer",

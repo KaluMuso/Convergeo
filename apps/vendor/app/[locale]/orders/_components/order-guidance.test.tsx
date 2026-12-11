@@ -54,10 +54,24 @@ describe("order guidance", () => {
     expect(screen.queryByTestId("vendor-dispatch-cutoff")).not.toBeInTheDocument();
   });
 
-  it("explains COD: the customer pays the rider and Convergeo settles", () => {
+  it("explains Mobile Money settlement without COD seller-guide jargon", () => {
     wrap(<OrderPaymentExplainer cod paid={false} />);
-    expect(screen.getByText(/pays the rider in cash/)).toBeInTheDocument();
-    expect(screen.getByText(/Convergeo settles the order money with you/)).toBeInTheDocument();
+    expect(screen.getByText(/Mobile Money after this order is delivered/)).toBeInTheDocument();
+    expect(screen.queryByText(/cash on delivery/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pays the rider in cash/i)).not.toBeInTheDocument();
+  });
+
+  it("does not tell delivery sellers to wait for a customer QR", () => {
+    wrap(
+      <OrderNextStepCard
+        locale="en"
+        order={{ status: "ready", fulfilment: "delivery", cod: false, paid: true }}
+      />,
+    );
+    const card = screen.getByTestId("vendor-order-next-step");
+    expect(within(card).getByText(/rider to collect/i)).toBeInTheDocument();
+    expect(within(card).queryByText(/scan their QR code/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open Scan to hand over" })).not.toBeInTheDocument();
   });
 
   it("renders the full lifecycle with the current step marked", () => {

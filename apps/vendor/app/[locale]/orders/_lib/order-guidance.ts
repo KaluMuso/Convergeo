@@ -13,6 +13,7 @@ export type OrderNextStepKey =
   | "pack"
   | "handToRider"
   | "readyForPickup"
+  | "awaitRiderPickup"
   | "awaitCollection"
   | "awaitDelivery"
   | "awaitConfirmation"
@@ -43,7 +44,7 @@ export function orderNextStep({ status, fulfilment }: OrderGuidanceInput): Order
     case "processing":
       return pickup ? "readyForPickup" : "handToRider";
     case "ready":
-      return "awaitCollection";
+      return pickup ? "awaitCollection" : "awaitRiderPickup";
     case "shipped":
       return "awaitDelivery";
     case "delivered":

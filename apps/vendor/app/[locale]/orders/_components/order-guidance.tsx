@@ -138,10 +138,9 @@ export function OrderPaymentExplainer({ cod, paid }: { cod: boolean; paid: boole
   const t = useTranslations("vendor");
   if (cod) {
     return (
-      <div className="flex flex-col gap-1 text-sm" data-testid="vendor-order-cod-explainer">
-        <p className="text-text">{t("orders.guide.cod.body")}</p>
-        <p className="text-text-2">{t("orders.guide.cod.settlement")}</p>
-      </div>
+      <p className="text-sm text-text-2" data-testid="vendor-order-at-delivery-payment-explainer">
+        {t("orders.guide.atDeliveryPayment")}
+      </p>
     );
   }
   return (
