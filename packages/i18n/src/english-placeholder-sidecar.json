@@ -1,6 +1,6 @@
 {
   "issue": 1382,
-  "description": "bem/nya keys whose on-disk value is ⚠ + English passthrough; stripped at runtime in loadNamespace",
+  "description": "bem/nya keys whose on-disk value carries the ⚠ prefix: unreviewed draft text (English or machine-drafted vernacular), awaiting native review. The prefix is stripped at runtime in loadNamespace; the text itself is NOT verified English.",
   "bem": [
     "account.hub.description",
     "account.nav.people",
