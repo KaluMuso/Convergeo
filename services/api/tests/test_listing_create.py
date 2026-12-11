@@ -21,6 +21,10 @@ VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 PRODUCT_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 CATEGORY_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
 LISTING_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+OTHER_VENDOR_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+LOCATION_ID = "f0000000-0000-0000-0000-000000000001"
+SECONDARY_LOCATION_ID = "f0000000-0000-0000-0000-000000000002"
+OTHER_VENDOR_LOCATION_ID = "f0000000-0000-0000-0000-000000000099"
 VALID_TOKEN = "valid.jwt.token"
 COD_CAP_NGWEE = 50_000
 
@@ -34,7 +38,7 @@ class FakeQuery:
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
         self._count_exact = False
         self._selected_columns = "*"
-        self._order: tuple[str, bool] | None = None
+        self._orders: list[tuple[str, bool]] = []
         self._limit: int | None = None
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
@@ -52,7 +56,7 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._orders.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
@@ -78,8 +82,7 @@ class FakeQuery:
             return MagicMock(data=[row], count=None)
 
         rows = self._apply_filters(self._parent.rows)
-        if self._order is not None:
-            column, desc = self._order
+        for column, desc in reversed(self._orders):
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
             rows = rows[: self._limit]
@@ -122,6 +125,8 @@ class FakeSupabaseClient:
             "platform_config": FakeTable(),
             "orders": FakeTable(),
             "kyc_records": FakeTable(),
+            "vendor_locations": FakeTable(),
+            "listing_location_stock": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -186,6 +191,15 @@ def _seed_base(fake: FakeSupabaseClient, *, kyc_tier: int = 1, listing_count: in
         }
     )
     fake.tables["platform_config"].rows.append({"key": "cod_cap_ngwee", "value": COD_CAP_NGWEE})
+    fake.tables["vendor_locations"].rows.append(
+        {
+            "id": LOCATION_ID,
+            "vendor_id": VENDOR_ID,
+            "status": "active",
+            "is_primary": True,
+            "created_at": "2026-01-01T00:00:00Z",
+        }
+    )
     for index in range(listing_count):
         fake.tables["vendor_listings"].rows.append(
             {
@@ -298,6 +312,87 @@ def _standalone_payload(product_class: str, **overrides: Any) -> dict[str, Any]:
 def _assert_no_offer_writes(fake_client: FakeSupabaseClient) -> None:
     assert len(fake_client.tables["products"].rows) == 1
     assert fake_client.tables["vendor_listings"].rows == []
+
+
+def _seed_shop_location(
+    fake_client: FakeSupabaseClient,
+    *,
+    location_id: str = LOCATION_ID,
+    vendor_id: str = VENDOR_ID,
+    is_primary: bool = True,
+    status: str = "active",
+) -> None:
+    fake_client.tables["vendor_locations"].rows.append(
+        {
+            "id": location_id,
+            "vendor_id": vendor_id,
+            "status": status,
+            "is_primary": is_primary,
+            "created_at": "2026-01-01T00:00:00Z",
+        }
+    )
+
+
+def test_publish_stocked_listing_seeds_branch_stock_at_primary_location(
+    listing_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    fake_client.tables["vendor_locations"].rows.clear()
+    _seed_shop_location(fake_client, is_primary=False)
+    _seed_shop_location(fake_client, location_id=SECONDARY_LOCATION_ID, is_primary=True)
+    response = listing_client.post(
+        "/vendor/listings",
+        headers=_auth_headers(),
+        json=_base_payload(stock_qty=5, publish=True),
+    )
+    assert response.status_code == 200, response.text
+    branch_rows = fake_client.tables["listing_location_stock"].rows
+    assert len(branch_rows) == 1
+    assert branch_rows[0]["stock_qty"] == 5
+    assert branch_rows[0]["location_id"] == SECONDARY_LOCATION_ID
+    assert branch_rows[0]["listing_id"] == response.json()["listing_id"]
+
+
+def test_publish_stocked_listing_without_shop_location_blocked(
+    listing_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    fake_client.tables["vendor_locations"].rows.clear()
+    response = listing_client.post(
+        "/vendor/listings",
+        headers=_auth_headers(),
+        json=_base_payload(stock_qty=5, publish=True),
+    )
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"]["code"] == "listing_publish_blocked"
+    fields = body["error"]["details"]["fields"]
+    assert any(f["field"] == "shop_location" for f in fields)
+    assert fake_client.tables["vendor_listings"].rows == []
+    assert fake_client.tables["listing_location_stock"].rows == []
+
+
+def test_zero_stock_publish_uses_primary_branch_not_rival_vendor(
+    listing_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_shop_location(fake_client)
+    fake_client.tables["vendor_locations"].rows.append(
+        {
+            "id": OTHER_VENDOR_LOCATION_ID,
+            "vendor_id": OTHER_VENDOR_ID,
+            "status": "active",
+            "is_primary": True,
+            "created_at": "2026-01-02T00:00:00Z",
+        }
+    )
+    response = listing_client.post(
+        "/vendor/listings",
+        headers=_auth_headers(),
+        json=_base_payload(stock_qty=0, publish=True),
+    )
+    assert response.status_code == 200, response.text
+    branch_rows = fake_client.tables["listing_location_stock"].rows
+    assert len(branch_rows) == 1
+    assert branch_rows[0]["location_id"] == LOCATION_ID
+    assert branch_rows[0]["stock_qty"] == 0
 
 
 def test_attach_creation_path(listing_client: TestClient) -> None:
