@@ -5,12 +5,21 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { configApi, type FeatureFlag } from "./api";
+import { ConfirmDiffDialog } from "./ConfirmDiffDialog";
+import { isDangerousFeatureFlag } from "./flag-editor-danger";
 
 export function FlagEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{
+    flag: string;
+    from: boolean;
+    to: boolean;
+  } | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [submittingFlag, setSubmittingFlag] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,17 +38,36 @@ export function FlagEditor() {
     void load();
   }, [load]);
 
-  const toggle = async (flag: string, enabled: boolean) => {
+  const statusLabel = (enabled: boolean) => (enabled ? t("common.enabled") : t("common.disabled"));
+
+  const requestToggle = (flag: string, from: boolean, to: boolean) => {
+    if (from === to || pending !== null || submittingFlag !== null) {
+      return;
+    }
+    setConfirmError(null);
+    setPending({ flag, from, to });
+  };
+
+  const commitToggle = async () => {
+    if (!pending) {
+      return;
+    }
+    setConfirmError(null);
+    setSubmittingFlag(pending.flag);
     try {
-      await configApi.request(`/admin/config/flags/${flag}`, {
+      await configApi.request(`/admin/config/flags/${pending.flag}`, {
         method: "PATCH",
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({ enabled: pending.to }),
       });
-    } catch (caught) {
+    } catch {
+      setConfirmError(t("flags.saveError"));
       emitToastKey("actionFailed", { type: "error" });
-      throw caught;
+      return;
+    } finally {
+      setSubmittingFlag(null);
     }
     emitToastKey("configSaved", { type: "success" });
+    setPending(null);
     await load();
   };
 
@@ -64,28 +92,52 @@ export function FlagEditor() {
 
   return (
     <div className="space-y-3">
-      {rows.map((row) => (
-        <div
-          key={row.flag}
-          className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div>
-            <p className="font-mono text-sm text-text">{row.flag}</p>
-            <p className="text-xs text-muted">{row.description}</p>
+      {rows.map((row) => {
+        const isPendingRow = pending?.flag === row.flag;
+        const checked = isPendingRow ? pending.to : row.enabled;
+        const toggleDisabled =
+          (pending !== null && !isPendingRow) ||
+          submittingFlag === row.flag ||
+          (pending !== null && isPendingRow);
+
+        return (
+          <div
+            key={row.flag}
+            className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <p className="font-mono text-sm text-text">{row.flag}</p>
+              <p className="text-xs text-muted">{row.description}</p>
+            </div>
+            <label className="inline-flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                role="switch"
+                data-testid={`flag-toggle-${row.flag}`}
+                checked={checked}
+                disabled={toggleDisabled}
+                onChange={(event) => requestToggle(row.flag, row.enabled, event.target.checked)}
+              />
+              <span className="text-sm">{statusLabel(checked)}</span>
+            </label>
           </div>
-          <label className="inline-flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={row.enabled}
-              onChange={(event) => void toggle(row.flag, event.target.checked)}
-            />
-            <span className="text-sm">
-              {row.enabled ? t("common.enabled") : t("common.disabled")}
-            </span>
-          </label>
-        </div>
-      ))}
+        );
+      })}
+
+      <ConfirmDiffDialog
+        open={pending !== null}
+        dangerous={pending ? isDangerousFeatureFlag(pending.flag) : false}
+        fromLabel={t("confirm.from")}
+        toLabel={t("confirm.to")}
+        fromValue={pending ? statusLabel(pending.from) : ""}
+        toValue={pending ? statusLabel(pending.to) : ""}
+        error={confirmError}
+        onCancel={() => {
+          setPending(null);
+          setConfirmError(null);
+        }}
+        onConfirm={commitToggle}
+      />
     </div>
   );
 }
