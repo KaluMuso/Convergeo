@@ -1,7 +1,7 @@
 """Email + in-app coverage for every transactional notification (SMS/WhatsApp off).
 
 Guards: no template can be enqueued without an inventory entry, every transactional entry
-has branded Vergeo5 email copy and an in-app row, a missing/unknown template is never sent
+has branded Convergeo email copy and an in-app row, a missing/unknown template is never sent
 as a receipt, and a pickup PIN never reaches an email.
 """
 
@@ -117,7 +117,7 @@ def test_transactional_template_has_email_and_stream(template: str) -> None:
 def test_email_copy_is_branded_and_clean(template: str) -> None:
     subject, body, subject_key, body_key = render_email_html(template, payload=dict(SAMPLE))
     text = f"{subject} {body}".lower()
-    assert subject.startswith("[Vergeo5 ")
+    assert subject.startswith("[Convergeo ")
     assert "vergeo5" in body.lower()
     for banned in PHRASES_BANNED:
         if banned in ("{", "}"):
