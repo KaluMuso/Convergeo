@@ -86,6 +86,7 @@
     "price": "Price (K)",
     "minPrice": "Min",
     "maxPrice": "Max",
+    "priceRangeInvalid": "Minimum price must be less than or equal to maximum.",
     "category": "Category",
     "categoryAll": "All categories",
     "apply": "Apply filters",

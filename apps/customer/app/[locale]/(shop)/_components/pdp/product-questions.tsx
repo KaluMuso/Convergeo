@@ -16,19 +16,13 @@ type ProductQuestionsProps = {
 };
 
 /** Public Q&A (GET/POST /products/{slug}/questions). Questions are moderated before showing. */
-export function ProductQuestions({
-  productSlug,
-  locale,
-}: ProductQuestionsProps) {
+export function ProductQuestions({ productSlug, locale }: ProductQuestionsProps) {
   const t = useTranslations("catalog.qa");
   const inputId = useId();
-  const [questions, setQuestions] = useState<
-    ProductQuestion[] | null | undefined
-  >(undefined);
+  const questionErrorId = `${inputId}-error`;
+  const [questions, setQuestions] = useState<ProductQuestion[] | null | undefined>(undefined);
   const [draft, setDraft] = useState("");
-  const [state, setState] = useState<"idle" | "busy" | "sent" | "short">(
-    "idle",
-  );
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "short">("idle");
 
   useEffect(() => {
     let active = true;
@@ -69,10 +63,7 @@ export function ProductQuestions({
       className="flex flex-col gap-3"
       data-testid="pdp-qa"
     >
-      <h2
-        id={`${inputId}-title`}
-        className="m-0 font-display text-h3 font-bold text-text"
-      >
+      <h2 id={`${inputId}-title`} className="m-0 font-display text-h3 font-bold text-text">
         {t("title")}
       </h2>
       {questions === null ? (
@@ -99,41 +90,46 @@ export function ProductQuestions({
         <p className="m-0 text-sm text-text-2">{t("empty")}</p>
       ) : null}
       <form
-        className="flex flex-col gap-2 sm:flex-row"
+        className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <label htmlFor={inputId} className="sr-only">
+        <label htmlFor={inputId} className="text-sm font-medium text-text">
           {t("askLabel")}
         </label>
-        <input
-          id={inputId}
-          value={draft}
-          maxLength={500}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            if (state !== "busy") setState("idle");
-          }}
-          placeholder={t("askPlaceholder")}
-          className="min-h-11 min-w-0 flex-1 rounded border border-border bg-surface px-3 text-body text-text placeholder:text-text-3 focus:border-primary focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={state === "busy"}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary-tint disabled:opacity-60"
-        >
-          {state === "busy" ? t("submitting") : t("submit")}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id={inputId}
+            value={draft}
+            maxLength={500}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (state !== "busy") setState("idle");
+            }}
+            placeholder={t("askPlaceholder")}
+            aria-invalid={state === "short" ? true : undefined}
+            aria-describedby={state === "short" ? questionErrorId : undefined}
+            className="min-h-11 min-w-0 flex-1 rounded border border-border bg-surface px-3 text-body text-text placeholder:text-text-3 focus:border-primary focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={state === "busy"}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary-tint disabled:opacity-60"
+          >
+            {state === "busy" ? t("submitting") : t("submit")}
+          </button>
+        </div>
+        {state === "short" ? (
+          <p id={questionErrorId} role="alert" className="m-0 text-sm text-danger">
+            {t("tooShort")}
+          </p>
+        ) : null}
       </form>
       {state === "sent" ? (
         <p role="status" className="m-0 text-sm text-success">
           {t("sent")}
-        </p>
-      ) : state === "short" ? (
-        <p role="alert" className="m-0 text-sm text-danger">
-          {t("tooShort")}
         </p>
       ) : null}
     </section>

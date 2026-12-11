@@ -68,6 +68,8 @@ describe("ListingCard link a11y", () => {
     const wishlist = screen.getByTestId("product-card-wishlist");
     expect(link).toHaveAttribute("href", "/en/p/phone");
     expect(link).not.toContainElement(wishlist);
+    expect(wishlist).toHaveClass("v-card__action");
+    expect(screen.getByTestId("listing-card-link")).toHaveClass("z-0");
   });
 
   it("links the seller name to the vendor shop when a slug is present", () => {

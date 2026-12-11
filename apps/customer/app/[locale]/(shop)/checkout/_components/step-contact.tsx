@@ -25,6 +25,10 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import {
+  checkoutStepHeadingProps,
+  focusCheckoutStep,
+} from "../../../../../lib/focus-checkout-step";
+import {
   createAccountApiClient,
   patchWhatsappOptInIfTicked,
 } from "../../../account/_components/account-api";
@@ -79,7 +83,7 @@ export function ContactStepIntro({
 }) {
   return (
     <div className="space-y-1">
-      <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+      <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
       <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
     </div>
   );
@@ -200,6 +204,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
     await recordWhatsappOptInIfTicked(accessToken);
+    requestAnimationFrame(() => focusCheckoutStep(document.body));
     onComplete(contactPhone);
   };
 
@@ -499,9 +504,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
 
     return (
       <div className="space-y-2">
-        {showIntro ? (
-          <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
-        ) : null}
+        {showIntro ? <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2> : null}
         <p className="font-body text-sm text-text-2">{labels.skippedLoggedIn}</p>
         {errorMessage ? (
           <div className="space-y-3">
