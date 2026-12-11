@@ -231,6 +231,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <OrderTimeline
             timeline={order.timeline}
             labels={timelineLabels}
+            locale={locale}
             paymentMode={order.payment_mode}
           />
         </div>
@@ -239,6 +240,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
               delivery={courierDelivery}
+              locale={locale}
               labels={{
                 title: t("courier.title"),
                 courier: t("courier.courier"),
@@ -302,6 +304,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? null : (
           <div className="min-w-0 order-6">
             <DispatchTimeline
+              locale={locale}
               fulfilment={order.fulfilment}
               status={order.status}
               courier={dispatchDetails.courier}

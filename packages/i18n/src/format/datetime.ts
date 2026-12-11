@@ -13,6 +13,19 @@ export function formatDate(date: Date, locale: string): string {
   }).format(date);
 }
 
+/** Calendar date on the Lusaka day boundary, e.g. "12 Dec 2026". */
+export function formatLusakaDate(date: Date, locale: string): string {
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: LUSAKA_TZ,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 /** Weekday + date + 24h clock on the Lusaka calendar, e.g. "Mon, 7 Dec, 08:51". */
 export function formatLusakaDateTime(date: Date, locale: string): string {
   if (Number.isNaN(date.getTime())) {

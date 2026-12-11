@@ -1,7 +1,8 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { dispatchCutoffState, type DispatchCutoffState } from "../../_lib/dispatch-cutoff";
@@ -158,8 +159,8 @@ type OrderStatusTimelineProps = {
 
 /** Full lifecycle with done / now / next markers (not only past events). */
 export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineProps) {
+  const locale = useLocale();
   const t = useTranslations("vendor");
-  const format = useFormatter();
   const steps = orderTimelineSteps(order);
 
   return (
@@ -189,13 +190,7 @@ export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineP
           if (step.at) {
             const date = new Date(step.at);
             if (!Number.isNaN(date.getTime())) {
-              when = format.dateTime(date, {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: "Africa/Lusaka",
-              });
+              when = formatLusakaDateTime(date, locale);
             }
           }
           return (
