@@ -1689,7 +1689,95 @@
       "attributedOrders": "Attributed orders",
       "attributionNote": "Attribution is validated server-side: a clip only earns credit for a product it actually links.",
       "permissionDenied": "You do not have permission to view clip analytics.",
-      "error": "Clip analytics could not be loaded."
+      "error": "Clip analytics could not be loaded.",
+      "customerCost": {
+        "title": "Customer clip video spend",
+        "intro": "Separate monthly guard for shopper uploads (`clip_customer_monthly_cap_usd`). Does not affect vendor clip spend.",
+        "spendOfCap": "{spend} of {cap}",
+        "headroom": "{amount} left",
+        "percentUsed": "{percent}% of the cap used",
+        "uploadsActive": "Customer clip uploads are running normally.",
+        "paused": "Customer clip uploads are paused — their video budget is spent.",
+        "error": "Customer clip spend could not be loaded."
+      }
+    },
+    "hub": {
+      "audienceLabel": "Clip audience",
+      "vendor": "Vendor clips",
+      "customer": "Customer clips"
+    },
+    "customer": {
+      "title": "Customer clip review",
+      "intro": "Shopper clips awaiting a human decision. Nothing reaches the public feed until you approve it.",
+      "hub": {
+        "sectionsLabel": "Customer clips sections",
+        "queue": "Review queue",
+        "reports": "Reports"
+      },
+      "queue": {
+        "author": "Shopper",
+        "age": "Waiting {hours}h",
+        "slaBreached": "Over the 24h review target",
+        "strikes": "{count, plural, =0 {No upheld takedowns} one {# upheld takedown} other {# upheld takedowns}}",
+        "mediaNotReady": "Video not finished processing",
+        "open": "Review",
+        "empty": {
+          "title": "Queue is clear",
+          "body": "No shopper clips are waiting for review."
+        },
+        "permissionDenied": "You do not have permission to review customer clips.",
+        "error": "The customer clip queue could not be loaded."
+      },
+      "detail": {
+        "title": "Review customer clip",
+        "preview": "Preview",
+        "previewExpiry": "Preview links expire in {minutes} minutes.",
+        "author": "Shopper",
+        "caption": "Caption",
+        "duration": "Duration",
+        "screenVerdict": "Automated screen",
+        "screenPassed": "Passed the automated screen",
+        "reportCount": "{count, plural, =0 {No reports} one {# report} other {# reports}}",
+        "strikes": "{count, plural, =0 {No upheld takedowns} one {# upheld takedown} other {# upheld takedowns}}",
+        "priorReason": "Last decision reason",
+        "mediaProblems": "This clip cannot be published yet: {problems}",
+        "back": "Back to queue"
+      },
+      "actions": {
+        "approve": "Approve and publish",
+        "approving": "Publishing…",
+        "reject": "Reject",
+        "rejecting": "Rejecting…",
+        "takedown": "Take down",
+        "reasonLabel": "Reason (required for reject and takedown)",
+        "reasonPlaceholder": "Tell the shopper what to fix",
+        "approved": "Published",
+        "rejected": "Rejected",
+        "takenDown": "Taken down",
+        "conflict": "Someone else acted on this clip first. Reload to see the current state.",
+        "mediaNotReady": "This clip's video is not fully processed, so it cannot be published.",
+        "failed": "That action did not go through."
+      },
+      "reports": {
+        "title": "Reported customer clips",
+        "intro": "Reports from shoppers and visitors. Target: triaged within 24 hours.",
+        "empty": {
+          "title": "No open reports",
+          "body": "Nothing has been reported."
+        },
+        "reason": "Reported reason",
+        "age": "Reported {hours}h ago",
+        "slaBreached": "Over the 24h triage target",
+        "dismiss": "Dismiss",
+        "uphold": "Uphold and take down",
+        "noteLabel": "Note (optional)",
+        "permissionDenied": "You do not have permission to triage customer clip reports.",
+        "error": "The customer clip report queue could not be loaded."
+      },
+      "escalation": {
+        "suspended": "This shopper can no longer upload clips for now.",
+        "policy": "Three upheld takedowns in 90 days suspends clip uploads for that shopper."
+      }
     },
     "pilotLink": "Pilot vendors",
     "pilot": {
