@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "browserslist": [
-    "chrome >= 111",
-    "edge >= 111",
-    "firefox >= 114",
-    "safari >= 16.4",
+    "chrome >= 90",
+    "android >= 90",
+    "samsung >= 15",
+    "edge >= 90",
+    "firefox >= 100",
+    "safari >= 14",
     "not dead"
   ],
   "scripts": {

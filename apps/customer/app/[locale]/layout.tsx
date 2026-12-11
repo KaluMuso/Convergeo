@@ -24,6 +24,7 @@ import { SentryInit } from "../sentry-init";
 
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
+import { MotionReady } from "./_components/motion-ready";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
 import { LocaleSwitcher } from "./_components/locale-switcher";
 import { PageViewTracker } from "./_components/page-view-tracker";
@@ -251,12 +252,6 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
             so the token palette (and body bg/text) never flash. Default choice
             is system (ThemeScript collapses missing/invalid storage to OS). */}
         <ThemeScript />
-        {/* After first paint, allow route entrance motion (skipped on SSR HTML). */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{requestAnimationFrame(function(){document.documentElement.classList.add("motion-ready");});}catch(e){}})();`,
-          }}
-        />
         {/* Seasonal brand re-skin (SELECTION.md §8). Operator-selected via the
             NEXT_PUBLIC_SEASONAL_THEME env (single knob both apps read) —
             server-rendered inline CSS, so the seasonal palette is present on
@@ -280,6 +275,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
               <AnalyticsProvider measurementId={process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
               {/* analytics_v2 page_view (no-op unless NEXT_PUBLIC_ANALYTICS_V2_TRACKING=1). */}
               <PageViewTracker />
+              {/* After first paint, allow route entrance motion (skipped on SSR HTML). */}
+              <MotionReady />
               <div className="flex flex-1 flex-col">{children}</div>
               {/* Footer inline on most pages; on home it becomes an overlay sheet
                 behind the floating toggle (keeps the infinite feed clear). */}
