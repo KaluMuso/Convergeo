@@ -27,8 +27,8 @@ export const TRANSACTION_ARCHETYPES = [
 export type TransactionArchetype = (typeof TRANSACTION_ARCHETYPES)[number];
 
 export type VerticalExperienceFlags = {
-  /** Master gate for vertical experience V1 surfaces (default off in production). */
-  verticalExperiencesV1: boolean;
+  /** Matches storefront `vertical_shell_v2` / `verticalShellV2` (V7). */
+  verticalShellV2: boolean;
 };
 
 export type VerticalBuyerContext = {
@@ -96,7 +96,7 @@ export function primaryAction(
   buyer: VerticalBuyerContext,
   options: PrimaryActionOptions = {},
 ): PrimaryAction {
-  if (!flags.verticalExperiencesV1) {
+  if (!flags.verticalShellV2) {
     return {
       kind: "coming_soon",
       labelKey: ACTION_LABEL_KEYS.coming_soon,

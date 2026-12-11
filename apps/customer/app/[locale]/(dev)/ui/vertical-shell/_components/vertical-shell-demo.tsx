@@ -146,7 +146,7 @@ export function VerticalShellDemo({ labels }: Props) {
   const action = primaryAction(
     scenario.vertical,
     scenario.archetype,
-    { verticalExperiencesV1: scenario.flagsOn },
+    { verticalShellV2: scenario.flagsOn },
     { verifiedBuyer: scenario.verifiedBuyer, quantity: scenario.quantity },
     { moq: scenario.moq },
   );
