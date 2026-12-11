@@ -49,16 +49,13 @@ describe("refreshSessionForVendorRole", () => {
     error: null,
   };
 
-  it("retries a failed refresh, but only up to 3 attempts per user", async () => {
-    refreshSession.mockResolvedValue({
-      data: { session: null },
-      error: new Error("nope"),
-    });
-    expect(await refreshSessionForVendorRole("u1")).toBe(false);
-    expect(await refreshSessionForVendorRole("u1")).toBe(false);
-    expect(await refreshSessionForVendorRole("u1")).toBe(false);
-    expect(await refreshSessionForVendorRole("u1")).toBe(false);
-    expect(refreshSession).toHaveBeenCalledTimes(3);
+  it("an errored refresh does not use up the budget", async () => {
+    refreshSession.mockResolvedValue({ data: { session: null }, error: new Error("nope") });
+    for (let i = 0; i < 5; i += 1) {
+      expect(await refreshSessionForVendorRole("u1")).toBe(false);
+    }
+    expect(refreshSession).toHaveBeenCalledTimes(5);
+    expect(window.sessionStorage.getItem("vergeo_vendor_role_refresh:u1")).toBeNull();
   });
 
   it("keeps trying while the new token still lacks the vendor role, then stops", async () => {

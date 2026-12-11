@@ -62,6 +62,7 @@ export async function refreshSessionForVendorRole(userId: string): Promise<boole
     const supabase = await getBrowserClient();
     const { data, error } = await supabase.auth.refreshSession();
     if (error || !data.session) {
+      clearAttempts(key);
       return false;
     }
     if (!needsVendorRoleRefresh(data.session, true)) {
@@ -73,6 +74,16 @@ export async function refreshSessionForVendorRole(userId: string): Promise<boole
     }
     return true;
   } catch {
+    clearAttempts(key);
     return false;
+  }
+}
+
+/** A refresh that errored did not consume the budget; only "too early" refreshes count. */
+function clearAttempts(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // ignore
   }
 }
