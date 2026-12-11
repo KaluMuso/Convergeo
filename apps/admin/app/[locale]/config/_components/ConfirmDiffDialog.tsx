@@ -11,6 +11,7 @@ type ConfirmDiffDialogProps = {
   toLabel: string;
   fromValue: string;
   toValue: string;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => Promise<void>;
 };
@@ -22,6 +23,7 @@ export function ConfirmDiffDialog({
   toLabel,
   fromValue,
   toValue,
+  error,
   onCancel,
   onConfirm,
 }: ConfirmDiffDialogProps) {
@@ -41,10 +43,19 @@ export function ConfirmDiffDialog({
       <div className="space-y-2">
         <p className="text-sm text-muted">{t("confirm.body")}</p>
         {dangerous ? (
-          <p className="text-sm font-medium text-danger">{t("confirm.dangerous")}</p>
+          <p
+            className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
+            data-testid="confirm-dangerous-hint"
+          >
+            {t("confirm.dangerous")}
+          </p>
         ) : null}
 
-        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-bg p-3 text-sm">
+        <dl
+          className={`mt-4 grid grid-cols-2 gap-3 rounded-md bg-bg p-3 text-sm${
+            dangerous ? " ring-1 ring-danger/30" : ""
+          }`}
+        >
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">
               {fromLabel || t("confirm.from")}
@@ -59,6 +70,12 @@ export function ConfirmDiffDialog({
           </div>
         </dl>
 
+        {error ? (
+          <p role="alert" className="text-sm text-danger" data-testid="confirm-diff-error">
+            {error}
+          </p>
+        ) : null}
+
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
@@ -70,7 +87,10 @@ export function ConfirmDiffDialog({
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-60"
+            data-testid="confirm-diff-submit"
+            className={`inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-medium disabled:opacity-60 ${
+              dangerous ? "bg-danger text-on-danger" : "bg-primary text-[var(--primary-btn-fg)]"
+            }`}
             disabled={pending}
             onClick={async () => {
               setPending(true);

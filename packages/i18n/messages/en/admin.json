@@ -315,7 +315,8 @@
       "title": "Feature flags",
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
-      "enabled": "Status"
+      "enabled": "Status",
+      "saveError": "Could not update this flag. Try again."
     },
     "categories": {
       "title": "Category tree",
