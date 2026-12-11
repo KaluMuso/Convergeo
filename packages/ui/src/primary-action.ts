@@ -27,8 +27,11 @@ export const TRANSACTION_ARCHETYPES = [
 export type TransactionArchetype = (typeof TRANSACTION_ARCHETYPES)[number];
 
 export type VerticalExperienceFlags = {
-  /** Master gate for vertical experience V1 surfaces (default off in production). */
-  verticalExperiencesV1: boolean;
+  /**
+   * Storefront flag `vertical_shell_v2` (default off).
+   * Fail closed: anything other than `true` keeps the sticky CTA on disabled "Coming soon".
+   */
+  verticalShellV2: boolean;
 };
 
 export type VerticalBuyerContext = {
@@ -96,7 +99,7 @@ export function primaryAction(
   buyer: VerticalBuyerContext,
   options: PrimaryActionOptions = {},
 ): PrimaryAction {
-  if (!flags.verticalExperiencesV1) {
+  if (flags.verticalShellV2 !== true) {
     return {
       kind: "coming_soon",
       labelKey: ACTION_LABEL_KEYS.coming_soon,

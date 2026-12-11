@@ -24,5 +24,31 @@
     "suppliesMoq": "Fournitures (sous MOQ)",
     "unknownArchetype": "Archétype inconnu",
     "flagOff": "Drapeau désactivé"
+  },
+  "chrome": {
+    "back": "Retour",
+    "trustStrip": "Vous avez payé → Conservé par Convergeo → Libéré",
+    "vendorMarkAria": "Marque de la boutique {vendor}"
+  },
+  "v2": {
+    "products": {
+      "demoEyebrow": "Produits",
+      "demoTitle": "Produit",
+      "demoLead": "Payez avec Mobile Money. Convergeo conserve le paiement jusqu’à la réception de l’article.",
+      "sampleName": "Itel A70",
+      "sampleVendor": "Kalingalinga Electronics",
+      "sampleDetail": "Double SIM, 128 Go. Comparez les prix des boutiques de Lusaka, puis payez avec Mobile Money.",
+      "priceAria": "Prix",
+      "payWith": "Payer avec Mobile Money"
+    },
+    "directory": {
+      "demoEyebrow": "Annuaire",
+      "demoTitle": "Boutique",
+      "demoLead": "Une boutique vérifiée sur Convergeo. Posez une question ou obtenez l’itinéraire.",
+      "sampleName": "Kalingalinga Electronics",
+      "sampleDetail": "Téléphones et accessoires près du marché de Kalingalinga. Retrait à Lusaka.",
+      "sampleLandmark": "Marché de Kalingalinga, Lusaka",
+      "contactHint": "Écrivez à la boutique. Votre numéro reste sur Convergeo jusqu’à leur réponse."
+    }
   }
 }

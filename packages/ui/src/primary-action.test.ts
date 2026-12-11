@@ -18,8 +18,8 @@ type Case = {
   expected: Pick<PrimaryAction, "kind" | "labelKey" | "disabled" | "hintKey">;
 };
 
-const enabled: VerticalExperienceFlags = { verticalExperiencesV1: true };
-const disabledFlag: VerticalExperienceFlags = { verticalExperiencesV1: false };
+const enabled: VerticalExperienceFlags = { verticalShellV2: true };
+const disabledFlag: VerticalExperienceFlags = { verticalShellV2: false };
 const retailBuyer: VerticalBuyerContext = { verifiedBuyer: false, quantity: 1 };
 const verifiedBuyer = (quantity: number): VerticalBuyerContext => ({
   verifiedBuyer: true,

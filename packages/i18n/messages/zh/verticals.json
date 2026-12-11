@@ -24,5 +24,31 @@
     "suppliesMoq": "供应（未达起订量）",
     "unknownArchetype": "未知类型",
     "flagOff": "功能关闭"
+  },
+  "chrome": {
+    "back": "返回",
+    "trustStrip": "您已付款 → 由 Convergeo 代管 → 已发放",
+    "vendorMarkAria": "{vendor} 的店铺标记"
+  },
+  "v2": {
+    "products": {
+      "demoEyebrow": "商品",
+      "demoTitle": "商品",
+      "demoLead": "使用 Mobile Money 付款。Convergeo 代管款项，直到您收到商品。",
+      "sampleName": "Itel A70",
+      "sampleVendor": "Kalingalinga Electronics",
+      "sampleDetail": "双卡，128 GB。比较卢萨卡各店价格，再用 Mobile Money 付款。",
+      "priceAria": "价格",
+      "payWith": "使用 Mobile Money 付款"
+    },
+    "directory": {
+      "demoEyebrow": "名录",
+      "demoTitle": "店铺",
+      "demoLead": "Convergeo 上的已认证店铺。向他们提问或获取路线。",
+      "sampleName": "Kalingalinga Electronics",
+      "sampleDetail": "Kalingalinga 市场附近的手机和配件。可在卢萨卡自取。",
+      "sampleLandmark": "卢萨卡 Kalingalinga 市场",
+      "contactHint": "给店铺留言。在对方回复前，您的号码只留在 Convergeo。"
+    }
   }
 }

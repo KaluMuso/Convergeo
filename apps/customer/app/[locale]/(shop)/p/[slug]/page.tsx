@@ -49,6 +49,8 @@ import { PdpRatingChip } from "../../_components/pdp/pdp-rating-chip";
 import { ReviewsSkeleton } from "../../_components/pdp/reviews-skeleton";
 import { groupSpecRows } from "../../_components/pdp/spec-groups";
 import { specRowsFromJson } from "../../_components/pdp/specs-table";
+import { loadVerticalChromeLabels } from "../../_components/vertical-experience/products/load-vertical-chrome-labels";
+import { ProductVerticalChrome } from "../../_components/vertical-experience/products/product-vertical-chrome";
 
 import {
   productAggregateRatingForJsonLd,
@@ -718,12 +720,23 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     </header>
   );
 
+  const verticalChromeLabels = storefrontConfig.verticalShellV2
+    ? await loadVerticalChromeLabels(locale)
+    : null;
+
   return (
     // Shop layout already provides the page <main> landmark — avoid nesting.
     <div
       id="pdp-top"
       className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4"
     >
+      <ProductVerticalChrome
+        enabled={verticalChromeLabels !== null}
+        labels={verticalChromeLabels}
+        title={product.name}
+        backHref={`/${locale}`}
+        vendorName={selectedListing?.vendor.display_name ?? null}
+      />
       {productJsonLd ? <JsonLdScript data={productJsonLd} /> : null}
       <JsonLdScript data={breadcrumbJsonLd} />
       <LazyProductViewTracker

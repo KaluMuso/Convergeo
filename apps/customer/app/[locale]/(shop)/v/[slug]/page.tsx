@@ -16,6 +16,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { waMeLinkFromRaw } from "../../../../../lib/social/phone";
+import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { ShareLinkButton } from "../../../_components/share-link-button";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchVendorProfile } from "../../_components/detail-fetch/fetch-vendor";
@@ -51,6 +52,8 @@ import {
   catalogMadeToOrderLabels,
 } from "../../_components/plp/delivery-labels";
 import { catalogLogisticsLabels } from "../../_components/plp/logistics-pills";
+import { DirectoryVerticalChrome } from "../../_components/vertical-experience/directory/directory-vertical-chrome";
+import { loadVerticalChromeLabels } from "../../_components/vertical-experience/directory/load-vertical-chrome-labels";
 
 import type { DaySchedule } from "../../_components/directory/business-home/open-status";
 import type { Metadata } from "next";
@@ -430,11 +433,12 @@ export default async function VendorProfilePage({ params }: PageProps) {
   }
 
   setRequestLocale(locale);
-  const [t, tCatalog, profileResult, baseMessages] = await Promise.all([
+  const [t, tCatalog, profileResult, baseMessages, storefrontConfig] = await Promise.all([
     getDirectoryTranslator(locale),
     getCatalogTranslator(locale),
     fetchVendorProfile(slug),
     getMessages(),
+    fetchStorefrontConfig(),
   ]);
   const shareLabel = createTranslator({
     locale,
@@ -633,6 +637,10 @@ export default async function VendorProfilePage({ params }: PageProps) {
   const secondaryButton =
     "inline-flex min-h-11 items-center justify-center gap-2 rounded border border-border bg-surface px-4 text-sm font-semibold text-text no-underline hover:border-primary focus-visible:outline-none focus-visible:shadow-focusRing";
 
+  const verticalChromeLabels = storefrontConfig.verticalShellV2
+    ? await loadVerticalChromeLabels(locale)
+    : null;
+
   return (
     <div
       className={`space-y-5 lg:mx-auto lg:w-full lg:max-w-6xl ${brandClass}`}
@@ -640,6 +648,14 @@ export default async function VendorProfilePage({ params }: PageProps) {
       data-brand-theme={brandStyle ? "vendor" : undefined}
       data-testid="business-home"
     >
+      <DirectoryVerticalChrome
+        enabled={verticalChromeLabels !== null}
+        labels={verticalChromeLabels}
+        title={vendor.display_name}
+        backHref={`/${locale}/vendors`}
+        vendorName={vendor.display_name}
+        brandTheme={vendor.brand_theme ?? null}
+      />
       <JsonLdScript data={jsonLd} />
 
       {/* The sign (§8.3): the business's own cover, logo and name come first;
