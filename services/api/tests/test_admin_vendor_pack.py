@@ -296,3 +296,14 @@ def test_validation_errors_are_readable_not_raw_keys(admin_client: TestClient) -
     r = _post(admin_client, PREVIEW, [_valid_row("SKU-Z", price_ngwee=0)])
     errors = r.json()["rows"][0]["errors"]
     assert errors and all("listings.import.errors." not in e for e in errors)
+
+
+def test_missing_field_error_names_the_empty_columns(admin_client: TestClient) -> None:
+    row = {**_valid_row("SKU-M"), "title": "", "condition": ""}
+    r = _post(admin_client, PREVIEW, [row])
+    errors = r.json()["rows"][0]["errors"]
+    assert errors
+    joined = " ".join(errors)
+    assert "missing field" in joined
+    assert "condition" in joined
+    assert "title" in joined
