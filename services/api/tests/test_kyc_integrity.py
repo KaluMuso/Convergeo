@@ -37,6 +37,12 @@ TIER2_APPROVE_PAYLOAD = {
     "license_body": "PACRA",
     "regulated_class": "pharmacy",
     "licence_number": "PACRA-TEST-001",
+    "checklist": {
+        "nrc_legible": True,
+        "name_matches": True,
+        "selfie_matches": True,
+        "not_expired": True,
+    },
 }
 
 
