@@ -195,6 +195,7 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/branches/flags"): "vendors.manage",
     ("GET", "/admin/branches/{branch_id}"): "vendors.manage",
     ("POST", "/admin/vendors/{vendor_id}/listing-pack"): "vendors.manage",
+    ("POST", "/admin/vendors/{vendor_id}/listing-pack/preview"): "vendors.manage",
     ("POST", "/admin/branches/{branch_id}/approve"): "vendors.manage",
     ("POST", "/admin/branches/{branch_id}/request-info"): "vendors.manage",
     ("POST", "/admin/branches/{branch_id}/reject"): "vendors.manage",

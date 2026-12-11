@@ -1,24 +1,40 @@
 """Admin-assisted vendor onboarding: load a vendor's listing pack as DRAFTS.
 
 Concierge onboarding (pilot): an admin loads a vendor's product list on the
-vendor's behalf. Safety rules, all enforced here and covered by tests:
+vendor's behalf, before KYC is finished. Safety rules, all enforced here and
+covered by tests:
 
 * every row is forced to ``draft`` — nothing goes live without the vendor's OK
   (the vendor publishes from their own app after reviewing the preview);
-* suspended vendors (the demo shops) are refused and never touched;
+* only ``active`` and ``pending_kyc`` vendors are accepted (allowlist); the
+  suspended demo shops, drafts, and compliance-suspended vendors are refused;
+* an SKU that already exists as a non-draft listing (active/paused) is rejected
+  in both the preview and the apply — the pack can never unpublish, reprice or
+  otherwise touch a live listing; existing *draft* SKUs are updated in place;
 * ``vendor_id`` in the file is ignored — the vendor comes from the URL only;
-* photos are attached only as already-uploaded Cloudinary public ids, at most
-  8 per listing; no AI imagery, no price inference (price comes from the file).
+* photos are pre-uploaded Cloudinary public ids: at most 8 per listing, must
+  carry the configured folder prefix, and demo media is refused;
+* apply is audited (``audit_log``) with vendor, counts and SKUs.
+
+Two endpoints: ``/listing-pack/preview`` (writes nothing, not audited) and
+``/listing-pack`` (writes drafts, audited). Permission is ``vendors.manage``
+(admin/superadmin, plus rbac roles carrying that permission).
+
+Commit semantics: the listing import is one batch; photo attachment is then
+committed per row. A photo failure on one row is reported on that row and does
+not lose the rest of the report; re-running the same pack is idempotent.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Annotated, Any
 
+from app.core.admin_audit import AdminAuditedRoute, AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
-from app.deps import SupabaseServiceClient, get_supabase_client
+from app.deps import SupabaseServiceClient, get_settings_dep, get_supabase_client
 from app.errors import AppError
 from app.routers.listing_images import MAX_IMAGES_PER_LISTING
 from app.schemas.base import StrictModel
@@ -29,19 +45,32 @@ from app.services.listings.csv_import import (
     import_listing_rows,
     preview_import_rows,
 )
-from fastapi import APIRouter, Depends, Query
-from pydantic import Field
+from app.services.listings.demo import is_demo_public_id
+from app.settings import Settings
+from fastapi import APIRouter, Depends
+from pydantic import Field, field_validator
 
-router = APIRouter(
-    prefix="/admin/vendors",
-    tags=["admin-vendor-pack"],
-    dependencies=[Depends(enforce_registered_policy)],
-)
+logger = logging.getLogger(__name__)
 
 PHOTO_COLUMN = "photo_public_ids"
+MAX_CELL_CHARS = 2000
+ALLOWED_VENDOR_STATUSES = frozenset({"active", "pending_kyc"})
 _PUBLIC_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-./]{0,499}$")
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-_BLOCKED_VENDOR_STATUSES = frozenset({"suspended", "banned", "rejected", "closed"})
+
+_DEPS = [Depends(enforce_registered_policy)]
+apply_router = APIRouter(
+    prefix="/admin/vendors",
+    tags=["admin-vendor-pack"],
+    dependencies=_DEPS,
+    route_class=AdminAuditedRoute,
+)
+# Preview writes nothing, so it is deliberately not on the audited route class
+# (which demands an audit row for every POST).
+preview_router = APIRouter(prefix="/admin/vendors", tags=["admin-vendor-pack"], dependencies=_DEPS)
+router = APIRouter()
+router.include_router(apply_router)
+router.include_router(preview_router)
 
 
 class VendorPackRequest(StrictModel):
@@ -49,6 +78,15 @@ class VendorPackRequest(StrictModel):
     (semicolon-separated Cloudinary public ids, first = main photo)."""
 
     rows: list[dict[str, str]] = Field(min_length=1, max_length=MAX_CSV_ROWS)
+
+    @field_validator("rows")
+    @classmethod
+    def _cap_cells(cls, rows: list[dict[str, str]]) -> list[dict[str, str]]:
+        for row in rows:
+            for key, value in row.items():
+                if len(key) > 64 or len(value) > MAX_CELL_CHARS:
+                    raise ValueError(f"cell too long (max {MAX_CELL_CHARS} characters)")
+        return rows
 
 
 class PackRowResult(StrictModel):
@@ -69,20 +107,31 @@ class VendorPackResponse(StrictModel):
     rows: list[PackRowResult]
 
 
-def _parse_photos(raw: str | None) -> tuple[list[str], list[str]]:
+def _parse_photos(raw: str | None, *, folder_prefix: str) -> tuple[list[str], list[str]]:
     ids: list[str] = []
     errors: list[str] = []
+    prefix = folder_prefix.strip().strip("/")
     for part in (raw or "").split(";"):
         value = part.strip()
         if not value:
             continue
         if ".." in value or not _PUBLIC_ID.match(value):
             errors.append(f"photo_public_ids: invalid public id {value!r}")
+        elif is_demo_public_id(value):
+            errors.append(f"photo_public_ids: demo media is not allowed ({value!r})")
+        elif prefix and not value.startswith(prefix + "/"):
+            errors.append(f"photo_public_ids: {value!r} is outside the {prefix}/ folder")
         elif value not in ids:
             ids.append(value)
     if len(ids) > MAX_IMAGES_PER_LISTING:
         errors.append(f"photo_public_ids: at most {MAX_IMAGES_PER_LISTING} photos per listing")
     return ids, errors
+
+
+def _first(data: Any) -> dict[str, Any] | None:
+    if isinstance(data, list):
+        data = data[0] if data else None
+    return data if isinstance(data, dict) else None
 
 
 def _load_vendor(service: SupabaseServiceClient, vendor_id: str) -> dict[str, Any]:
@@ -91,35 +140,59 @@ def _load_vendor(service: SupabaseServiceClient, vendor_id: str) -> dict[str, An
     response = (
         service.client.table("vendors").select("*").eq("id", vendor_id).maybe_single().execute()
     )
-    row = getattr(response, "data", None)
-    if isinstance(row, list):
-        row = row[0] if row else None
-    if not isinstance(row, dict):
+    row = _first(getattr(response, "data", None))
+    if row is None:
         raise AppError(code="not_found", message="Vendor not found", http_status=404)
-    if str(row.get("status") or "").lower() in _BLOCKED_VENDOR_STATUSES:
+    if str(row.get("status") or "").lower() not in ALLOWED_VENDOR_STATUSES:
         raise AppError(
             code="vendor_not_eligible",
-            message="Listings cannot be loaded for a suspended vendor",
+            message="Listings can only be loaded for active or pending-KYC vendors",
             http_status=409,
             details={"vendor_id": vendor_id, "status": row.get("status")},
         )
     return row
 
 
-def _prepare_rows(
+def _existing_status_by_sku(service: SupabaseServiceClient, vendor_id: str) -> dict[str, str]:
+    response = (
+        service.client.table("vendor_listings")
+        .select("sku, status")
+        .eq("vendor_id", vendor_id)
+        .execute()
+    )
+    data = response.data if isinstance(response.data, list) else []
+    return {
+        str(r["sku"]): str(r.get("status") or "")
+        for r in data
+        if isinstance(r, dict) and r.get("sku")
+    }
+
+
+def _prepare(
     rows: list[dict[str, str]],
+    existing: dict[str, str],
+    *,
+    folder_prefix: str,
 ) -> tuple[list[dict[str, str]], list[list[str]], list[list[str]]]:
+    """Return (clean rows, photo ids per row, blocking errors per row)."""
     clean: list[dict[str, str]] = []
     photos: list[list[str]] = []
-    photo_errors: list[list[str]] = []
+    blocking: list[list[str]] = []
     for raw in rows:
         row = {k: v for k, v in raw.items() if k not in {PHOTO_COLUMN, "vendor_id"}}
         row["status"] = "draft"  # forced: vendor approves before anything is live
-        ids, errs = _parse_photos(raw.get(PHOTO_COLUMN))
+        ids, errs = _parse_photos(raw.get(PHOTO_COLUMN), folder_prefix=folder_prefix)
+        sku = (raw.get("sku") or "").strip()
+        current = existing.get(sku)
+        if current is not None and current != "draft":
+            errs.append(
+                f"sku {sku!r} already exists as a {current} listing; "
+                "the pack never changes a non-draft listing"
+            )
         clean.append(row)
         photos.append(ids)
-        photo_errors.append(errs)
-    return clean, photos, photo_errors
+        blocking.append(errs)
+    return clean, photos, blocking
 
 
 def _attach_photos(service: SupabaseServiceClient, listing_id: str, public_ids: list[str]) -> int:
@@ -149,64 +222,119 @@ def _attach_photos(service: SupabaseServiceClient, listing_id: str, public_ids: 
     return attached
 
 
-@router.post("/{vendor_id}/listing-pack", response_model=VendorPackResponse)
-def load_listing_pack(
+def _build_context(
+    vendor_id: str,
+    body: VendorPackRequest,
+    service: SupabaseServiceClient,
+    settings: Settings,
+) -> tuple[dict[str, Any], Any, bool, list[dict[str, str]], list[list[str]], list[list[str]]]:
+    vendor = _load_vendor(service, vendor_id)
+    limits = load_vendor_cap_limits_by_id(service, vendor_id, vendor_row=vendor)
+    wholesale = resolve_vendor_eligibility(service, vendor_id, vendor_row=vendor).can_wholesale
+    rows, photos, blocking = _prepare(
+        body.rows,
+        _existing_status_by_sku(service, vendor_id),
+        folder_prefix=settings.cloudinary_folder_prefix,
+    )
+    return vendor, limits, wholesale, rows, photos, blocking
+
+
+@preview_router.post("/{vendor_id}/listing-pack/preview", response_model=VendorPackResponse)
+def preview_listing_pack(
     vendor_id: str,
     body: VendorPackRequest,
     _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
     service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
-    apply: Annotated[bool, Query()] = False,
+    settings: Annotated[Settings, Depends(get_settings_dep)],
 ) -> VendorPackResponse:
-    """Dry-run by default (``apply=false`` writes nothing); ``apply=true`` creates drafts."""
-    vendor = _load_vendor(service, vendor_id)
-    limits = load_vendor_cap_limits_by_id(service, vendor_id, vendor_row=vendor)
-    wholesale = resolve_vendor_eligibility(service, vendor_id, vendor_row=vendor).can_wholesale
-    rows, photos, photo_errors = _prepare_rows(body.rows)
-    client = service.client
-
+    """Dry run: validates every row and writes nothing."""
+    _vendor, limits, wholesale, rows, _photos, blocking = _build_context(
+        vendor_id, body, service, settings
+    )
+    preview = preview_import_rows(
+        service.client, limits=limits, rows=rows, wholesale_eligible=wholesale
+    )
     results: list[PackRowResult] = []
-    if not apply:
-        preview = preview_import_rows(
-            client, limits=limits, rows=rows, wholesale_eligible=wholesale
+    for item, errs in zip(preview.rows, blocking, strict=True):
+        all_errors = [*item.errors, *errs]
+        results.append(
+            PackRowResult(row=item.row, sku=item.sku, ok=not all_errors, errors=all_errors)
         )
-        for item, errs in zip(preview.rows, photo_errors, strict=True):
-            all_errors = [*item.errors, *errs]
-            results.append(
-                PackRowResult(row=item.row, sku=item.sku, ok=not all_errors, errors=all_errors)
-            )
-    else:
-        # Rows with bad photo ids are not imported at all (no half-loaded listings).
-        importable = [r for r, errs in zip(rows, photo_errors, strict=True) if not errs]
-        summary = import_listing_rows(
-            client,
-            vendor_id=vendor_id,
-            limits=limits,
-            rows=importable,
-            wholesale_eligible=wholesale,
-        )
-        outcome = iter(summary.rows)
-        for index, (row, errs) in enumerate(zip(rows, photo_errors, strict=True), start=1):
-            if errs:
-                results.append(PackRowResult(row=index, sku=row.get("sku"), ok=False, errors=errs))
-                continue
-            res = next(outcome)
-            attached = 0
-            if res.ok and res.listing_id and photos[index - 1]:
+    return _response(vendor_id, results, applied=False)
+
+
+@apply_router.post("/{vendor_id}/listing-pack", response_model=VendorPackResponse)
+def apply_listing_pack(
+    vendor_id: str,
+    body: VendorPackRequest,
+    _actor: Annotated[CurrentUser, Depends(require_role("admin", "superadmin"))],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> VendorPackResponse:
+    """Create/update DRAFT listings for the vendor (audited)."""
+    _vendor, limits, wholesale, rows, photos, blocking = _build_context(
+        vendor_id, body, service, settings
+    )
+    # Rows with any blocking error are not imported at all (no half-loaded listings).
+    importable = [r for r, errs in zip(rows, blocking, strict=True) if not errs]
+    summary = import_listing_rows(
+        service.client,
+        vendor_id=vendor_id,
+        limits=limits,
+        rows=importable,
+        wholesale_eligible=wholesale,
+    )
+    outcome = iter(summary.rows)
+    results: list[PackRowResult] = []
+    for index, (row, errs) in enumerate(zip(rows, blocking, strict=True), start=1):
+        if errs:
+            results.append(PackRowResult(row=index, sku=row.get("sku"), ok=False, errors=errs))
+            continue
+        res = next(outcome)
+        attached = 0
+        errors = list(res.errors)
+        ok = res.ok
+        if res.ok and res.listing_id and photos[index - 1]:
+            try:
                 attached = _attach_photos(service, res.listing_id, photos[index - 1])
-            results.append(
-                PackRowResult(
-                    row=index,
-                    sku=row.get("sku"),
-                    ok=res.ok,
-                    errors=res.errors,
-                    listing_id=res.listing_id,
-                    photos_attached=attached,
-                )
+            except Exception:  # per-row commit: report it, keep the rest of the report
+                logger.exception("vendor pack photo attach failed", extra={"vendor_id": vendor_id})
+                ok = False
+                errors.append("photos: attaching failed; listing was saved, re-run to retry")
+        results.append(
+            PackRowResult(
+                row=index,
+                sku=row.get("sku"),
+                ok=ok,
+                errors=errors,
+                listing_id=res.listing_id,
+                photos_attached=attached,
             )
+        )
+    response = _response(vendor_id, results, applied=True)
+    recorder.record(
+        action="vendor_listing_pack.apply",
+        entity_type="vendor",
+        entity_id=vendor_id,
+        before=None,
+        after={
+            "total": response.total,
+            "ok": response.ok,
+            "rejected": response.rejected,
+            "skus_ok": [r.sku for r in results if r.ok and r.sku],
+            "skus_rejected": [r.sku for r in results if not r.ok and r.sku],
+            "photos_attached": sum(r.photos_attached for r in results),
+        },
+    )
+    return response
+
+
+def _response(vendor_id: str, results: list[PackRowResult], *, applied: bool) -> VendorPackResponse:
     ok = sum(1 for r in results if r.ok)
     return VendorPackResponse(
         vendor_id=vendor_id,
-        applied=apply,
+        applied=applied,
         total=len(results),
         ok=ok,
         rejected=len(results) - ok,
