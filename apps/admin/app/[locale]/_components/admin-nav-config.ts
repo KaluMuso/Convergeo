@@ -30,6 +30,7 @@ export type AdminNavItemKey =
   | "coupons"
   | "extras"
   | "importRequests"
+  | "vendorListingPack"
   | "madeInZambia"
   | "trials"
   | "askAudit";
@@ -84,6 +85,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { key: "coupons", href: "coupons" },
       { key: "extras", href: "extras" },
       { key: "importRequests", href: "import-requests" },
+      { key: "vendorListingPack", href: "vendor-listing-pack" },
       { key: "madeInZambia", href: "made-in-zambia" },
       { key: "trials", href: "trials" },
     ],

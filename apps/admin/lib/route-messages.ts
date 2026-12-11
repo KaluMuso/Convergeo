@@ -41,6 +41,7 @@ export const ROUTE_SPEC = {
   extras: { admin: ["extras"] },
   "home-feed": { admin: ["homeFeed"] },
   "import-requests": { admin: ["importRequests"] },
+  "vendor-listing-pack": { admin: ["vendorListingPack"] },
   intake: { admin: ["intake"] },
   inventory: { admin: ["oversightUi"] },
   kyc: { admin: ["common", "kyc"] },

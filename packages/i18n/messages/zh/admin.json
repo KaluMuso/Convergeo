@@ -55,6 +55,7 @@
     "extras": "增值服务申请",
     "trials": "免费试用",
     "importRequests": "进口请求",
+    "vendorListingPack": "商家上架包",
     "madeInZambia": "赞比亚制造",
     "askAudit": "Ask Vergeo 审计"
   },
@@ -2001,6 +2002,82 @@
       "failed": "无法修改试用。",
       "notLater": "新的结束时间必须晚于当前结束时间。",
       "alreadyEnded": "该试用已结束。"
+    }
+  },
+  "vendorListingPack": {
+    "title": "商家上架包",
+    "subtitle": "在 KYC 完成前代商家批量创建草稿 listing，上线需商家自行发布。",
+    "intro": "选择 active 或 pending_kyc 商家，上传 CSV，预览后确认，仅创建草稿。",
+    "safetyNote": "此页面不会向商家发送任何通知。",
+    "retry": "重试",
+    "vendor": {
+      "heading": "1. 选择商家",
+      "searchLabel": "搜索",
+      "searchPlaceholder": "店铺名称",
+      "loading": "加载中…",
+      "selectLabel": "商家",
+      "selectPlaceholder": "请选择",
+      "option": "{name}（{status}）",
+      "optionBlocked": "{name} — {status}（不可用）"
+    },
+    "csv": {
+      "heading": "2. 上传 CSV",
+      "templateHelp": "列与商家导入模板相同，另可加 photo_public_ids（分号分隔的 Cloudinary 公共 ID）。",
+      "photoHelp": "图片 ID 须以 {prefix}/ 开头，每行最多 8 张。",
+      "templateDownload": "下载模板",
+      "templateDownloading": "下载中…",
+      "fileLabel": "上架包文件",
+      "selected": "已选：{name}"
+    },
+    "preview": {
+      "button": "预览",
+      "running": "预览中…",
+      "summary": "{total} 行中 {ok} 行可导入草稿"
+    },
+    "apply": {
+      "openConfirm": "创建草稿…"
+    },
+    "confirm": {
+      "title": "创建草稿？",
+      "body": "为 {vendor} 创建 {count} 条草稿。",
+      "draftOnly": "不会直接上线，商家须在应用中审核发布。",
+      "noNotify": "不会向商家发送 WhatsApp、短信或邮件。",
+      "cancel": "取消",
+      "confirm": "创建草稿",
+      "applying": "创建中…"
+    },
+    "result": {
+      "summary": "完成：{ok} 条草稿，{rejected} 行跳过。",
+      "draftsLink": "打开商家 listing 页",
+      "draftsUnavailable": "请配置 NEXT_PUBLIC_VENDOR_APP_URL 以生成链接。"
+    },
+    "table": {
+      "row": "行",
+      "sku": "SKU",
+      "status": "状态",
+      "photos": "photo_public_ids",
+      "details": "详情",
+      "ok": "通过",
+      "error": "错误",
+      "blockedLive": "已阻断（在线 SKU）",
+      "readyDraft": "可存为草稿",
+      "noPhotos": "—",
+      "photoPrefix": "目录：{prefix}/",
+      "photosAttached": "已附 {count} 张图"
+    },
+    "errors": {
+      "loadVendors": "无法加载商家列表。",
+      "template": "无法下载模板。",
+      "preview": "预览失败。",
+      "apply": "创建草稿失败。",
+      "permission": "无权限。",
+      "parse": {
+        "emptyCsv": "文件为空。",
+        "missingHeaders": "缺少必填列。",
+        "duplicateHeaders": "列名重复。",
+        "rowLimit": "数据行不能超过 500 行。",
+        "parseFailed": "无法解析 CSV。"
+      }
     }
   },
   "importRequests": {

@@ -92,6 +92,7 @@ describe("admin navigation from current API permissions", () => {
         "business",
         "extras",
         "importRequests",
+        "vendorListingPack",
         "madeInZambia",
       ],
     ],
@@ -121,6 +122,7 @@ describe("admin navigation from current API permissions", () => {
       "business",
       "extras",
       "importRequests",
+      "vendorListingPack",
       "madeInZambia",
     ]);
     const caps = resolveAdminNavCapabilities(["finance.read", "analytics.read"]);
@@ -139,7 +141,8 @@ describe("admin navigation from current API permissions", () => {
     expect(keys).toContain("coupons");
     expect(keys).toContain("askAudit");
     expect(keys).toContain("importRequests");
-    expect(keys).toHaveLength(29);
+    expect(keys).toContain("vendorListingPack");
+    expect(keys).toHaveLength(30);
     expect(keys).not.toContain("roles");
     expect(visible([], true, true)).toContain("roles");
   });

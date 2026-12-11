@@ -55,6 +55,7 @@
     "extras": "Demandes d'options",
     "trials": "Essais gratuits",
     "importRequests": "Demandes d'importation",
+    "vendorListingPack": "Pack listings vendeur",
     "madeInZambia": "Fabriqué en Zambie",
     "askAudit": "Audit Ask Vergeo"
   },
@@ -2001,6 +2002,82 @@
       "failed": "Impossible de modifier l'essai.",
       "notLater": "La nouvelle fin doit être postérieure à l'actuelle.",
       "alreadyEnded": "Cet essai est déjà terminé."
+    }
+  },
+  "vendorListingPack": {
+    "title": "Pack listings vendeur",
+    "subtitle": "Chargez la liste produits d'un vendeur en brouillons avant la fin du KYC. Rien n'est publié tant que le vendeur ne valide pas.",
+    "intro": "Choisissez un vendeur actif ou en attente de KYC, téléversez un CSV, prévisualisez chaque ligne, puis confirmez pour créer des brouillons uniquement.",
+    "safetyNote": "Aucun e-mail ni message n'est envoyé au vendeur depuis cet écran.",
+    "retry": "Réessayer",
+    "vendor": {
+      "heading": "1. Choisir le vendeur",
+      "searchLabel": "Rechercher",
+      "searchPlaceholder": "Nom de la boutique",
+      "loading": "Chargement…",
+      "selectLabel": "Vendeur",
+      "selectPlaceholder": "Sélectionner",
+      "option": "{name} ({status})",
+      "optionBlocked": "{name} — {status} (non autorisé)"
+    },
+    "csv": {
+      "heading": "2. Téléverser le CSV",
+      "templateHelp": "Mêmes colonnes que l'import vendeur, plus photo_public_ids (identifiants Cloudinary séparés par des points-virgules).",
+      "photoHelp": "Les identifiants photo doivent commencer par {prefix}/. Maximum 8 par ligne.",
+      "templateDownload": "Télécharger le modèle CSV",
+      "templateDownloading": "Téléchargement…",
+      "fileLabel": "Fichier pack",
+      "selected": "Sélectionné : {name}"
+    },
+    "preview": {
+      "button": "Prévisualiser",
+      "running": "Prévisualisation…",
+      "summary": "{ok} lignes sur {total} prêtes"
+    },
+    "apply": {
+      "openConfirm": "Créer les brouillons…"
+    },
+    "confirm": {
+      "title": "Créer des brouillons ?",
+      "body": "Créer {count} brouillons pour {vendor}.",
+      "draftOnly": "Rien n'est publié. Le vendeur doit valider dans son application.",
+      "noNotify": "Aucune notification n'est envoyée au vendeur.",
+      "cancel": "Annuler",
+      "confirm": "Créer les brouillons",
+      "applying": "Création…"
+    },
+    "result": {
+      "summary": "Terminé : {ok} brouillons, {rejected} lignes ignorées.",
+      "draftsLink": "Ouvrir les annonces du vendeur",
+      "draftsUnavailable": "Définissez NEXT_PUBLIC_VENDOR_APP_URL pour le lien direct."
+    },
+    "table": {
+      "row": "Ligne",
+      "sku": "SKU",
+      "status": "Statut",
+      "photos": "photo_public_ids",
+      "details": "Détails",
+      "ok": "OK",
+      "error": "Erreur",
+      "blockedLive": "Bloqué (annonce en ligne)",
+      "readyDraft": "Prêt en brouillon",
+      "noPhotos": "—",
+      "photoPrefix": "Dossier : {prefix}/",
+      "photosAttached": "{count} photos jointes"
+    },
+    "errors": {
+      "loadVendors": "Impossible de charger les vendeurs.",
+      "template": "Impossible de télécharger le modèle.",
+      "preview": "La prévisualisation a échoué.",
+      "apply": "Impossible de créer les brouillons.",
+      "permission": "Permission refusée.",
+      "parse": {
+        "emptyCsv": "Fichier vide.",
+        "missingHeaders": "Colonnes requises manquantes.",
+        "duplicateHeaders": "Colonnes en double.",
+        "rowLimit": "Maximum 500 lignes de données.",
+        "parseFailed": "CSV illisible."
+      }
     }
   },
   "importRequests": {
