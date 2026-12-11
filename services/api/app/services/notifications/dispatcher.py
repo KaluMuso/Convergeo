@@ -25,7 +25,9 @@ from app.services.notifications.fallback import (
     DeliveryContext,
     channel_enabled,
     enqueue_fallback_row,
+    log_fallback_decision,
     resolve_fallback_channel,
+    resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.pickup.notify import (
@@ -39,6 +41,15 @@ logger = logging.getLogger(__name__)
 OUTBOX_TABLE = "notification_outbox"
 PROFILES_TABLE = "profiles"
 DEFAULT_BATCH_SIZE = 50
+# Replies to the user's own STOP/START message and login codes they just asked for do
+# not need a stored marketing-style opt-in.
+WHATSAPP_OPT_IN_EXEMPT_TEMPLATES = frozenset({"otp_login", "compliance_confirmation"})
+
+#: ``feature_flags.whatsapp_opt_in_required`` (default OFF). While off, the dispatcher keeps
+#: the previous WhatsApp behaviour (an unset preference counts as yes). Turn it on only
+#: after the sign-up/checkout tick boxes ship and consent has been collected; otherwise
+#: every existing profile (opt-in NULL) would silently drop to SMS.
+WHATSAPP_OPT_IN_FLAG = "whatsapp_opt_in_required"
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_BACKOFF_BASE_SECONDS = 60
 DEFAULT_CHANNEL_PACE_SECONDS: dict[str, float] = {
@@ -345,12 +356,33 @@ class NotificationDispatcher:
             logger.debug("Failed to load notif_prefs for recipient", exc_info=True)
         return {}
 
+    def whatsapp_opt_in_required(self) -> bool:
+        """``feature_flags.whatsapp_opt_in_required``; False on any error or missing row."""
+        try:
+            response = (
+                self.client.table("feature_flags")
+                .select("enabled")
+                .eq("flag", WHATSAPP_OPT_IN_FLAG)
+                .limit(1)
+                .execute()
+            )
+            rows = response.data
+            return bool(
+                isinstance(rows, list)
+                and rows
+                and isinstance(rows[0], dict)
+                and rows[0].get("enabled") is True
+            )
+        except Exception:
+            logger.debug("Failed to read whatsapp_opt_in_required flag", exc_info=True)
+            return False
+
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
         """Load the recipient's contact + prefs (phone, locale, notif_prefs)."""
         try:
             response = (
                 self.client.table(PROFILES_TABLE)
-                .select("phone, locale, notif_prefs")
+                .select("phone, locale, notif_prefs, whatsapp_opt_in_at")
                 .eq("id", recipient_id)
                 .maybe_single()
                 .execute()
@@ -369,10 +401,22 @@ class NotificationDispatcher:
         row = response.data
         return row if isinstance(row, dict) else None
 
-    def mark_sent(self, row_id: str) -> bool:
+    def mark_sent(
+        self,
+        row_id: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        provider_message_id: str | None = None,
+    ) -> bool:
+        update_body: dict[str, Any] = {"status": "sent"}
+        if provider_message_id and payload is not None:
+            # Stored so Meta delivery webhooks (failed/undelivered) can find this row
+            # and trigger the SMS fallback. Uses the enqueue-time payload, never the
+            # send payload (which can carry a derived pickup PIN).
+            update_body["payload"] = {**payload, "whatsapp_message_id": provider_message_id}
         response = (
             self.client.table(OUTBOX_TABLE)
-            .update({"status": "sent"})
+            .update(update_body)
             .eq("id", row_id)
             .eq("status", "pending")
             .execute()
@@ -489,6 +533,9 @@ class NotificationDispatcher:
 
         payload = fresh.get("payload")
         payload_dict = dict(payload) if isinstance(payload, dict) else {}
+        # The enqueue-time payload, kept untouched: later code injects phone/email/locale
+        # into `payload_dict`, and none of that may be written back on a successful send.
+        original_payload = dict(payload_dict)
         # Vendor-addressed templates (KYC, listing flags, clips, tickets) name the
         # vendor owner as `owner_user_id` and carry no `recipient_id`; without this
         # fallback they got no phone or email and every channel failed permanently.
@@ -532,11 +579,42 @@ class NotificationDispatcher:
                 self.client,
                 template=template_name,
                 dedupe_key=str(fresh.get("dedupe_key", "")),
-                payload={**payload_dict, "recipient_id": str(recipient_id)},
+                payload={**original_payload, "recipient_id": str(recipient_id)},
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
         channel = resolve_channel(requested_channel, notif_prefs)
+        if (
+            channel == "whatsapp"
+            and recipient_id is not None
+            and recipient
+            and not recipient.get("whatsapp_opt_in_at")
+            and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+            and self.whatsapp_opt_in_required()
+        ):
+            # No recorded WhatsApp opt-in (Meta policy): use SMS or email instead.
+            if template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE:
+                # Vendor digests/nudges are designed to fall back to email, never SMS.
+                if not channel_enabled("email", notif_prefs):
+                    self.mark_suppressed(
+                        row_id,
+                        reason=(
+                            "marketing_opt_out"
+                            if is_marketing_template(template_name)
+                            else "whatsapp_no_opt_in_email_opt_out"
+                        ),
+                        payload=original_payload,
+                    )
+                    return "skipped"
+                channel = "email"
+            else:
+                decision = resolve_primary_channel(notif_prefs, whatsapp_opt_in=False)
+                channel = decision.next_channel or "email"
+                log_fallback_decision(
+                    decision,
+                    outbox_id=row_id,
+                    event_type=str(fresh.get("dedupe_key", "")),
+                )
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
             # live; the bell row above always lands.
@@ -545,7 +623,7 @@ class NotificationDispatcher:
             self.mark_suppressed(
                 row_id,
                 reason="marketing_opt_out",
-                payload=payload_dict,
+                payload=original_payload,
             )
             return "skipped"
 
@@ -567,7 +645,7 @@ class NotificationDispatcher:
                 self.mark_suppressed(
                     row_id,
                     reason="whatsapp_unavailable_email_opt_out",
-                    payload=payload_dict,
+                    payload=original_payload,
                 )
                 return "skipped"
             channel = "email"
@@ -616,7 +694,7 @@ class NotificationDispatcher:
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=payload_dict)
+            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=original_payload)
             return "skipped"
 
         if channel == "email" and "pickup_pin" in send_payload:
@@ -635,7 +713,11 @@ class NotificationDispatcher:
 
         result = await adapter.send(message)
         if result.success:
-            if self.mark_sent(row_id):
+            if self.mark_sent(
+                row_id,
+                payload=original_payload,
+                provider_message_id=result.provider_message_id,
+            ):
                 return "sent"
             return "skipped"
 
@@ -651,7 +733,7 @@ class NotificationDispatcher:
                 failure_kind=failure_kind,
                 notif_prefs=notif_prefs,
                 template=fresh.get("template") if isinstance(fresh.get("template"), str) else None,
-                payload=payload_dict,
+                payload=original_payload,
                 attempts=attempts,
             )
             self.mark_failed(row_id, attempts=attempts)

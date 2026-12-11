@@ -83,9 +83,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     updated.append(dict(row))
@@ -195,8 +193,8 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             return AuditFakeQuery(row)
 
     service_client = MagicMock()
-    service_client.client.table.side_effect = (
-        lambda name: AuditFakeTable() if name == "audit_log" else MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        AuditFakeTable() if name == "audit_log" else MagicMock()
     )
     monkeypatch.setattr(
         "app.core.admin_audit.get_supabase_service_client",
@@ -468,6 +466,39 @@ def test_list_flags_filters_entity_type(
     items = response.json()
     assert len(items) == 1
     assert items[0]["entity_type"] == "review"
+
+
+def test_list_flags_ignores_entity_types_the_queue_cannot_render(
+    admin_flags_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """RFQ-job and contact-report flags share the table; they must not 500 the queue."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_base(fake_client)
+    now = datetime.now(UTC).isoformat()
+    for entity_type in ("job", "user"):
+        fake_client.tables["flags"].rows.append(
+            {
+                "id": f"a0a0a0a0-0000-0000-0000-00000000000{len(entity_type)}",
+                "entity_type": entity_type,
+                "entity_id": "b0b0b0b0-0000-0000-0000-000000000001",
+                "reason": "other flow",
+                "reporter_user_id": OTHER_USER_ID,
+                "status": "open",
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+
+    response = admin_flags_client.get("/admin/flags", headers=_auth_headers())
+    assert response.status_code == 200
+    assert {item["entity_type"] for item in response.json()} <= {
+        "listing",
+        "review",
+        "prohibited",
+    }
 
 
 def test_non_admin_gets_403(
