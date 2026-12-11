@@ -60,8 +60,8 @@
       "eyebrow": "⚠ Sell on Convergeo",
       "headline": "Ukulandika kwabula ukulipila.",
       "headlineEmphasis": "Lipileni fye nga mwashita.",
-      "subheadline": "Fikeni abakashita mu Zambia yonse with products, services, events, supplies, and your business profile — all from one vendor app.",
-      "primaryCta": "⚠ Start selling — create account",
+      "subheadline": "⚠ List products, services, events, supplies, and your business profile on one Convergeo vendor app.",
+      "primaryCta": "⚠ Create seller account",
       "secondaryCta": "⚠ Lolesheni commissions",
       "existingSellerCta": "Mwalishita kale? Isuleni vendor portal",
       "freeTierNote": "⚠ Sellers get the free tier (up to 30 listings) once their ID is verified and approved."
@@ -112,12 +112,12 @@
       "heading": "How it works",
       "steps": {
         "signup": {
-          "title": "⚠ Sign in with your invite",
-          "description": "⚠ Use the invite you received to sign in to the vendor app on mobile or desktop — no upfront fees."
+          "title": "⚠ Create your seller account",
+          "description": "⚠ Sign up with email on the vendor app on mobile or desktop — no upfront fees."
         },
         "kyc": {
           "title": "⚠ Verify your ID",
-          "description": "⚠ Upload your NRC and a selfie. Same-day approval for most sellers."
+          "description": "⚠ Upload your NRC and a selfie. We usually approve within 1 working day."
         },
         "list": {
           "title": "List your first products",
@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ Orders flow to your dashboard. During the pilot, customers pay cash on delivery. Online payouts are coming soon."
+          "description": "⚠ Orders flow to your dashboard. Customers pay with MTN or Airtel Mobile Money or card, or cash on delivery."
         }
       }
     },
@@ -135,7 +135,7 @@
       "tiers": {
         "t1": {
           "badge": "T1 · Seller",
-          "title": "Same-day selling",
+          "title": "⚠ Sell after approval",
           "description": "⚠ NRC photo + selfie. Up to 30 listings; first 5 orders capped at K500 each."
         },
         "t2": {
@@ -177,7 +177,7 @@
         },
         "kyc": {
           "question": "How long does verification take?",
-          "answer": "⚠ T1 sellers with a valid NRC and selfie are typically approved the same day. Nothing goes live until you pass KYC."
+          "answer": "⚠ T1 sellers with a valid NRC and selfie are usually approved within 1 working day. Nothing goes live until you pass KYC."
         }
       }
     },
@@ -185,7 +185,7 @@
       "heading": "⚠ Ready to sell on Convergeo?",
       "body": "⚠ Create your seller account, verify your ID, and start listing as soon as you are approved. Listing tools unlock only after admin approval.",
       "button": "⚠ Create seller account",
-      "loadingLabel": "Funguleniing invite onboarding",
+      "loadingLabel": "⚠ Opening seller sign-up",
       "haveAccountSignIn": "⚠ Already have a seller account? Sign in"
     }
   },
@@ -242,10 +242,10 @@
       "selfieHelp": "Hold the phone in front of your face and look at it.",
       "legalNameLabel": "Your full name (same as on your NRC)",
       "legalNamePlaceholder": "e.g. Chanda Mwansa",
-      "legalNameHelp": "It must be the same as the name on your mobile money.",
+      "legalNameHelp": "⚠ It must match the name on your MTN or Airtel Mobile Money account.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
-      "momoHelp": "⚠ MTN or Airtel number registered in your name for payouts.",
+      "momoHelp": "⚠ MTN or Airtel Mobile Money number in your name. We send your payouts here.",
       "continue": "Continue",
       "uploading": "Uploading…",
       "capture": "Take photo",
@@ -271,7 +271,7 @@
         "docs": {
           "nrc": {
             "title": "NRC photo",
-            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+            "body": "⚠ Your green National Registration Card (front). The name must match your Mobile Money account."
           },
           "selfie": {
             "title": "Face photo",
@@ -347,7 +347,7 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
-      "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoNotFound": "⚠ We couldn't find a Mobile Money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "⚠ Tamuli na access to this seller application. Use the account that received the invite, or contact Convergeo.",
