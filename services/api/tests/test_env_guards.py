@@ -240,3 +240,37 @@ def test_settings_staging_refuses_production_n8n_webhook(monkeypatch: pytest.Mon
     with pytest.raises(ValueError, match="production n8n host"):
         get_settings()
     get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"https://{PROD_N8N_HOST}./webhook/x",
+        f"https://user:pw@{PROD_N8N_HOST}/webhook/x",
+        f"{PROD_N8N_HOST}/webhook/x",
+        f"HTTPS://{PROD_N8N_HOST.upper()}:5678/webhook/x",
+        "https://",
+        "://",
+        "   /webhook/x",
+    ],
+)
+def test_staging_refuses_prod_n8n_variants_and_unreadable_urls(url: str) -> None:
+    with pytest.raises(StagingIsolationError):
+        assert_staging_n8n_isolated(url, env="staging")
+
+
+@pytest.mark.parametrize("env", ["development", "test", "production"])
+def test_prod_n8n_host_allowed_outside_staging(env: str) -> None:
+    assert_staging_n8n_isolated(f"https://{PROD_N8N_HOST}/webhook/x", env=env)
+
+
+def test_settings_staging_accepts_staging_n8n_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://abcdefghij1234567890.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-key")
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("LENCO_ENV", "sandbox")
+    monkeypatch.setenv("N8N_WEBHOOK_URL", "https://n8n.staging.vergeo5.com/webhook/x")
+    get_settings.cache_clear()
+    assert get_settings().n8n_webhook_url.endswith("/webhook/x")
+    get_settings.cache_clear()

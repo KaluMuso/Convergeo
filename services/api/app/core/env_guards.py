@@ -78,7 +78,8 @@ def normalize_host(value: str) -> str:
     if "://" not in raw:
         raw = f"https://{raw}"
     parsed = urlparse(raw)
-    return (parsed.hostname or "").lower()
+    # A trailing dot is the same FQDN in DNS ("n8n.vergeo5.com." resolves to prod).
+    return (parsed.hostname or "").lower().rstrip(".")
 
 
 def assert_staging_supabase_isolated(supabase_url: str, *, env: str) -> None:
@@ -130,10 +131,22 @@ def assert_staging_api_host_isolated(api_host: str, *, env: str) -> None:
 
 
 def assert_staging_n8n_isolated(n8n_webhook_url: str, *, env: str) -> None:
-    """Refuse the production n8n host as the webhook target when ENV=staging."""
+    """Refuse the production n8n host as the webhook target when ENV=staging.
+
+    Limit: this is an exact-host check. Subdomains of, and IP-address forms of, the
+    production host are not recognised; staging env review remains the backstop.
+    """
     if env != "staging":
         return
+    if not (n8n_webhook_url or "").strip():
+        return
     host = normalize_host(n8n_webhook_url)
+    if not host:
+        # Set but unparseable: cannot prove it is not prod, so fail closed.
+        raise StagingIsolationError(
+            "ENV=staging refuses an N8N_WEBHOOK_URL with no readable host. "
+            "Leave it empty on staging or point it at a staging n8n."
+        )
     if host == PROD_N8N_HOST:
         raise StagingIsolationError(
             f"ENV=staging refuses the production n8n host ({PROD_N8N_HOST}) as N8N_WEBHOOK_URL. "
