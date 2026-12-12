@@ -301,13 +301,13 @@ describe("HomeHeroBand", () => {
 });
 
 describe("HomeSellCta", () => {
-  it("links to the sell page", () => {
+  it("links to Book a visit", () => {
     render(<HomeSellCta locale="en" t={t} />);
     expect(screen.getByRole("heading", { name: "Want to sell on Convergeo?" })).toBeInTheDocument();
-    expect(screen.getByText(/Create a seller account/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See how selling works" })).toHaveAttribute(
+    expect(screen.getByText(/selling on Convergeo is by invitation/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book a visit" })).toHaveAttribute(
       "href",
-      "/en/sell",
+      "/en/book-a-visit",
     );
   });
 });

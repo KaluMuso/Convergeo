@@ -29,7 +29,7 @@
       },
       "fair": {
         "title": "Fair to vendors",
-        "body": "Transparent commissions shown before you publish. We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+        "body": "You see our fee before you sell. We pay to your Mobile Money once your balance reaches K150."
       }
     },
     "howItWorks": {
@@ -99,7 +99,7 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search our guides, or browse by topic. Still stuck? Contact support below."
+      "subhead": "Search for an answer, or look by topic. Still stuck? Email support@vergeo5.com or call +260 761 359 005."
     },
     "search": {
       "label": "Search help articles",
@@ -107,7 +107,7 @@
       "clear": "Clear search",
       "resultsCount": "{count, plural, =0 {No articles found} one {# article} other {# articles}}",
       "noResults": "No articles matched your search.",
-      "noResultsHint": "Try a different word, or contact support below."
+      "noResultsHint": "Try a different word, or email support@vergeo5.com."
     },
     "categories": {
       "buying": "Buying & payments",
@@ -128,7 +128,7 @@
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Support is open Mon–Sat, 08:00–18:00. Email support@vergeo5.com or call us.",
+      "body": "Email support@vergeo5.com or call +260 761 359 005. We answer Monday to Saturday, 08:00 to 18:00.",
       "contact": "Send us a message",
       "phone": "Call +260761359005"
     }

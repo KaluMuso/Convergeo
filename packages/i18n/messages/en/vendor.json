@@ -61,10 +61,10 @@
       "headline": "Free to list.",
       "headlineEmphasis": "Pay only when you sell.",
       "subheadline": "Reach buyers across Zambia with products, services, events, supplies, and your business profile — all from one vendor app.",
-      "primaryCta": "Start selling — create account",
+      "primaryCta": "Book a visit",
       "secondaryCta": "See commissions",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "Sellers get the free tier (up to 30 listings) once their ID is verified and approved."
+      "freeTierNote": "Listing is free. In your first month you can have up to 30 products. After that, up to 20 can be on sale at once on the free plan. You can start once we have checked your ID."
     },
     "valueProps": {
       "heading": "Five ways to grow",
@@ -112,12 +112,12 @@
       "heading": "How it works",
       "steps": {
         "signup": {
-          "title": "Sign in with your invite",
-          "description": "Use the invite you received to sign in to the vendor app on mobile or desktop — no upfront fees."
+          "title": "Book a visit",
+          "description": "During the pilot, our team visits your shop to help you start. After the visit, you create your account at vendor.vergeo5.com. Joining is free."
         },
         "kyc": {
           "title": "Verify your ID",
-          "description": "Upload your NRC and a selfie. Same-day approval for most sellers."
+          "description": "Take a photo of your NRC and a photo of your face. We reply within 1 working day."
         },
         "list": {
           "title": "List your first products",
@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "Sell to your customers",
-          "description": "Orders flow to your dashboard. Customers pay with Mobile Money or cash on delivery (up to K500)."
+          "description": "New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. We pay to your Mobile Money once your balance reaches K150."
         }
       }
     },
@@ -136,7 +136,7 @@
         "t1": {
           "badge": "T1 · Seller",
           "title": "Same-day selling",
-          "description": "NRC photo + selfie. Up to 30 listings; first 5 orders capped at K500 each."
+          "description": "A photo of your NRC and a photo of your face. You can have up to 30 products. Each of your first 5 orders can be up to K500."
         },
         "t2": {
           "badge": "T2 · Verified business",
@@ -158,18 +158,18 @@
     "payout": {
       "heading": "Payouts to Mobile Money",
       "promise": "Customers pay with Mobile Money, card, or cash on delivery.",
-      "body": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+      "body": "We hold the buyer's money until they get the order. Then it goes to your balance. We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
       "items": {
         "fees": {
           "question": "Are there monthly fees?",
-          "answer": "No. Convergeo is free to list at launch. You pay a commission only when you sell. The free tier includes up to 30 listings."
+          "answer": "No. Listing is free. In your first month you can have up to 30 products. After that, up to 20 can be on sale at once on the free plan. You pay our fee only when you make a sale."
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+          "answer": "Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -177,7 +177,7 @@
         },
         "kyc": {
           "question": "How long does verification take?",
-          "answer": "T1 sellers with a valid NRC and selfie are typically approved the same day. Nothing goes live until you pass KYC."
+          "answer": "We reply within 1 working day. Buyers cannot see your products until your ID check is done."
         }
       }
     },
@@ -187,9 +187,9 @@
     },
     "cta": {
       "heading": "Ready to sell on Convergeo?",
-      "body": "Create your seller account, verify your ID, and start listing as soon as you are approved. Listing tools unlock only after admin approval.",
-      "button": "Create seller account",
-      "loadingLabel": "Opening invite onboarding",
+      "body": "During the pilot, selling is by invitation. Book a visit and our team will come to your shop. After the visit, you create your account and we check your ID.",
+      "button": "Book a visit",
+      "loadingLabel": "Opening…",
       "haveAccountSignIn": "Already have a seller account? Sign in"
     }
   },
@@ -249,7 +249,7 @@
       "legalNameHelp": "It must be the same as the name on your mobile money.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
-      "momoHelp": "MTN or Airtel number in your name. We send your money here.",
+      "momoHelp": "An MTN or Airtel number in your name. This is where we will send your sales money.",
       "continue": "Continue",
       "uploading": "Uploading…",
       "capture": "Take photo",
@@ -354,7 +354,7 @@
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
-      "permissionDenied": "This sign-up belongs to another account. Sign in with the number that got the invite, or contact us.",
+      "permissionDenied": "This sign-up belongs to another account. Sign in with the email you signed up with, or email support@vergeo5.com.",
       "draftLocked": "You are approved, so shop details can't be changed here. Contact us to change them.",
       "notFound": "We couldn't find your sign-up. Contact us for help.",
       "retryHint": "Check your connection, then try again."
@@ -606,7 +606,7 @@
     },
     "success": {
       "live": "Your product is on sale!",
-      "moderation": "Sent. We will tell you on WhatsApp when our team has checked it.",
+      "moderation": "Sent. We will tell you in the app when our team has checked it.",
       "evidence": "Saved. Add real photos before you sell.",
       "draft": "Saved. It is not on sale yet."
     },
@@ -1496,7 +1496,7 @@
     },
     "emptyNeedsAction": {
       "title": "Nothing waiting on you",
-      "body": "New orders show up here first. We also send you a WhatsApp message when one arrives."
+      "body": "New orders show up here first."
     },
     "emptyFiltered": {
       "title": "No orders in this view",
@@ -1539,7 +1539,7 @@
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "After the buyer gets the order, money moves from waiting to ready to pay out. These figures match your ledger accounts exactly."
+      "ledgerNote": "Money from an order is added here after the buyer gets it. We pay to your Mobile Money once your balance reaches K150."
     },
     "hold": {
       "noticeTitle": "Money sending paused for 24 hours",

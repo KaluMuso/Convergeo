@@ -61,10 +61,8 @@
       "headline": "免费上架。",
       "headlineEmphasis": "售出才付费。",
       "subheadline": "通过商品、服务、活动、供货和您的商户主页触达赞比亚各地的买家——尽在一个商家应用。",
-      "primaryCta": "开始开店 — 创建账号",
       "secondaryCta": "查看佣金",
-      "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "身份验证并获批后，卖家可使用免费套餐（最多 30 个商品）。"
+      "existingSellerCta": "Already selling? Open vendor portal"
     },
     "valueProps": {
       "heading": "五种增长方式",
@@ -111,21 +109,16 @@
     "howItWorks": {
       "heading": "运作方式",
       "steps": {
-        "signup": {
-          "title": "使用邀请登录",
-          "description": "使用您收到的邀请，在手机或电脑上登录商家应用——无需预付费用。"
-        },
+        "signup": {},
         "kyc": {
-          "title": "验证您的身份",
-          "description": "上传您的 NRC 和一张自拍。大多数卖家当天即可通过。"
+          "title": "验证您的身份"
         },
         "list": {
           "title": "上架您的首批商品",
           "description": "关联到我们的商品目录或快速上架。发布前即可查看您的佣金。"
         },
         "sell": {
-          "title": "向买家销售",
-          "description": "订单直接进入您的仪表板。试点期间买家货到付款。线上结算即将推出。"
+          "title": "向买家销售"
         }
       }
     },
@@ -135,8 +128,7 @@
       "tiers": {
         "t1": {
           "badge": "T1 · 商家",
-          "title": "当天开卖",
-          "description": "NRC 照片 + 自拍。最多 30 个商品；前 5 单每单上限 K500。"
+          "title": "当天开卖"
         },
         "t2": {
           "badge": "T2 · 已认证企业",
@@ -162,8 +154,7 @@
       "heading": "常见问题",
       "items": {
         "fees": {
-          "question": "有月费吗？",
-          "answer": "没有。Convergeo 上线期间免费上架。只有售出时才支付佣金。免费套餐最多包含 30 个商品。"
+          "question": "有月费吗？"
         },
         "payout": {
           "question": "我什么时候收款？"
@@ -173,16 +164,12 @@
           "answer": "商品、服务、活动门票、批发供货和商户目录，涵盖我们的上线类别——食品杂货、美妆、时尚、电子产品、家居用品等。违禁物品（二手手机、酒类、药品等）被禁止。"
         },
         "kyc": {
-          "question": "认证需要多长时间？",
-          "answer": "持有有效 NRC 并提交自拍的 T1 卖家通常当天即可通过。通过 KYC 之前不会上线任何内容。"
+          "question": "认证需要多长时间？"
         }
       }
     },
     "cta": {
       "heading": "准备好在 Convergeo 开店了吗？",
-      "body": "创建卖家账号，验证身份，获批后即可开始上架。上架工具仅在管理员批准后解锁。",
-      "button": "创建卖家账号",
-      "loadingLabel": "正在打开邀请入驻",
       "haveAccountSignIn": "已有卖家账号？登录"
     }
   },
@@ -242,7 +229,6 @@
       "legalNameHelp": "必须与移动钱包上的名字相同。",
       "momoLabel": "移动钱包号码",
       "momoPlaceholder": "例如：0977123456",
-      "momoHelp": "您名下的 MTN 或 Airtel 号码。我们把钱打到这里。",
       "continue": "继续",
       "uploading": "上传中…",
       "capture": "拍照",
@@ -346,7 +332,6 @@
       "submitFailed": "提交失败。请检查网络后重试。",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "authRequired": "请登录以完成卖家注册。",
-      "permissionDenied": "此注册属于另一个账户。请用收到邀请的号码登录，或联系我们。",
       "draftLocked": "您已获批，店铺信息不能在这里修改。如需修改请联系我们。",
       "notFound": "找不到您的注册。请联系我们。",
       "retryHint": "请检查网络后重试。"
@@ -598,7 +583,6 @@
     },
     "success": {
       "live": "您的商品已上架！",
-      "moderation": "已提交。审核完成后会在 WhatsApp 通知您。",
       "evidence": "已保存。出售前请添加实拍照片。",
       "draft": "已保存，尚未上架。"
     },
@@ -1475,8 +1459,7 @@
       "retryHint": "请检查网络连接后重试。"
     },
     "emptyNeedsAction": {
-      "title": "没有待您处理的订单",
-      "body": "新订单会首先显示在这里。我们也会通过 WhatsApp 通知您。"
+      "title": "没有待您处理的订单"
     },
     "emptyFiltered": {
       "title": "此视图中没有订单",

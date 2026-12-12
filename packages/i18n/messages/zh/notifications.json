@@ -245,7 +245,6 @@
       "order_placed": "新订单 {ref}。请确认后开始处理。",
       "order_delivered": "订单 {ref} 已送达。",
       "kyc_submitted": "我们已收到您的认证资料，将尽快审核。",
-      "kyc_approved": "您的店铺已通过认证，现在可以收款了。",
       "kyc_rejected": "您的认证需要修改。打开查看原因。",
       "rfq_received": "有顾客向您询价。",
       "job_matched": "有新的工作与您的服务匹配。",

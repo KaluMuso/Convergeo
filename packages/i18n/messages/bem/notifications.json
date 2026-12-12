@@ -259,7 +259,7 @@
       "order_placed": "Order iipya {ref}. Isuminisheni pa kutampa.",
       "order_delivered": "Order {ref} yafika.",
       "kyc_submitted": "Twapokelela ifyalembwa fyenu. Tukafimona nomba line.",
-      "kyc_approved": "Shop yenu yasuminishiwa. Nomba kuti mwapokelela indalama.",
+      "kyc_approved": "⚠ Your shop passed the ID check. You can now sell on Convergeo.",
       "kyc_rejected": "Ukusuminishiwa kwenu kulefwaya ukwalula. Kufyeni mumone umulandu.",
       "rfq_received": "Kasita alomba quote kuli imwe.",
       "job_matched": "Incito iipya ilinganya na ma-service yenu.",

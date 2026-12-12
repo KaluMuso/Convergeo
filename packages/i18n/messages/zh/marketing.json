@@ -97,16 +97,14 @@
     },
     "hero": {
       "eyebrow": "帮助中心",
-      "headline": "我们能帮您什么？",
-      "subhead": "搜索我们的指南，或按主题浏览。仍未解决？请在下方联系客服。"
+      "headline": "我们能帮您什么？"
     },
     "search": {
       "label": "搜索帮助文章",
       "placeholder": "搜索——例如：付款、配送、退款",
       "clear": "清除搜索",
       "resultsCount": "{count, plural, =0 {未找到文章} one {# 篇文章} other {# 篇文章}}",
-      "noResults": "没有文章与您的搜索匹配。",
-      "noResultsHint": "换个词试试，或通过 WhatsApp 联系我们。"
+      "noResults": "没有文章与您的搜索匹配。"
     },
     "categories": {
       "buying": "购买与支付",
@@ -127,7 +125,6 @@
     },
     "cta": {
       "heading": "没有找到答案？",
-      "body": "给我们发条消息，团队随时为您服务。",
       "contact": "给我们留言",
       "phone": "致电 +260761359005"
     }
