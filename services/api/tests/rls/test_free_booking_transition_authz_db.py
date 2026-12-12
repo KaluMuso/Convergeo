@@ -9,44 +9,13 @@ exercises the real function on a migrated Postgres.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Generator
 
 import pytest
-from tests.rls.conftest import (
-    PERSONA_UIDS,
-    Persona,
-    PgConn,
-    apply_migrations,
-    resolve_db_url,
-    schema_ready,
-    seed_matrix_fixtures,
-)
+from tests.rls.conftest import PERSONA_UIDS, Persona, PgConn
 
 CUSTOMER = str(PERSONA_UIDS[Persona.CUSTOMER])
 STRANGER = str(PERSONA_UIDS[Persona.OTHER_CUSTOMER])
 OTHER_VENDOR_OWNER = str(PERSONA_UIDS[Persona.OTHER_VENDOR])
-
-
-@pytest.fixture(scope="module")
-def db() -> Generator[PgConn, None, None]:
-    try:
-        url = resolve_db_url()
-        conn = PgConn(url)
-        ping = conn.run("SELECT 1")
-    except FileNotFoundError:
-        pytest.skip("psql not available")
-    if not ping.ok:
-        pytest.skip(f"Postgres not reachable at {url}")
-    if not schema_ready(conn):
-        conn.run("DROP SCHEMA IF EXISTS public CASCADE")
-        conn.run("CREATE SCHEMA public")
-        conn.run("DROP SCHEMA IF EXISTS auth CASCADE")
-        try:
-            apply_migrations(conn)
-        except Exception as exc:  # noqa: BLE001
-            pytest.skip(f"migrations unavailable: {exc}")
-    seed_matrix_fixtures(conn)
-    yield conn
 
 
 def _new_booking(db: PgConn) -> tuple[str, str]:

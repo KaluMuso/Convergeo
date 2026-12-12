@@ -122,6 +122,20 @@ def test_other_customer_cannot_cancel_or_opt_out(harness: Any, suffix: str) -> N
     assert sql.writes() == [], "a refused cancel must not touch tickets, ledger or refunds"
 
 
+def test_holder_controls_cancel_and_opt_out_reach_the_service(harness: Any) -> None:
+    """The holder's cancel / opt-out run the holder-scoped lookup and are not refused 404."""
+    client, _, sql = harness(OWNER)
+    with client:
+        cancel = client.post(f"/account/tickets/{TICKET}/cancel", headers=AUTH)
+        opt_out = client.post(f"/account/tickets/{TICKET}/reschedule-opt-out", headers=AUTH)
+    for resp in (cancel, opt_out):
+        assert resp.status_code != 404, resp.text
+        assert resp.status_code != 403, resp.text
+    lookups = [q for q in sql.statements if "FROM public.tickets t" in q]
+    assert len(lookups) >= 2
+    assert all(f"t.holder_user_id = '{OWNER}'" in q for q in lookups)
+
+
 def test_holder_controls_horizon_and_cancel_policy(harness: Any) -> None:
     """Guards against the refusals above passing because the routes never work."""
     client, _, _ = harness(OWNER)
