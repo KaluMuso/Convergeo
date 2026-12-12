@@ -20,6 +20,7 @@ from app.services.disputes.state import (
 )
 from app.services.escrow.release import (
     DEFAULT_RELEASE_AFTER_DELIVERED_HOURS,
+    ReleaseResult,
     evaluate_and_release,
 )
 from app.services.orders.state import SYSTEM_ACTOR_ID
@@ -45,12 +46,18 @@ CUSTOMER_MOMO = "260971234567"
 GROSS_NGEWEE = 200_000
 
 
+_RELEASED = ReleaseResult(order_id="o", outcome="released", reason="buyer_confirm_received")
+
+
 @pytest.fixture(autouse=True)
 def _verified_refund_destination(monkeypatch: pytest.MonkeyPatch) -> None:
     """qa-1 #1194: these tests seed no payments row; treat the request number as verified.
 
     The destination rule itself is covered in test_refund_operator_destination.py.
     """
+    monkeypatch.setattr(
+        "app.services.disputes.service._refuse_refund_after_release", lambda *_a, **_k: None
+    )
     monkeypatch.setattr(
         "app.services.disputes.service.resolve_operator_refund_destination",
         lambda _client, *, order_id, requested_momo: (requested_momo or CUSTOMER_MOMO, "mtn"),
@@ -507,7 +514,7 @@ class TestGuardedTransitions:
 
 
 class TestResolutionDispatch:
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_resolved_refund_calls_m08_refund(
         self,
@@ -535,7 +542,7 @@ class TestResolutionDispatch:
         mock_refund.assert_called_once()
         mock_release.assert_not_called()
 
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_resolved_release_calls_m08_release(
         self,
@@ -559,14 +566,14 @@ class TestResolutionDispatch:
             customer_momo=CUSTOMER_MOMO,
         )
         assert record.status == "resolved_release"
-        mock_release.assert_called_once_with(service, order_id)
+        mock_release.assert_called_once_with(service, order_id, resolving_dispute_id=dispute_id)
         mock_refund.assert_not_called()
 
     # Patch the symbol as bound into disputes.service (it does
     # `from app.services.refunds.config import load_restocking_fee_bps`),
     # not the origin module — patching `refunds.config` here is a no-op.
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_resolved_partial_calls_both_m08_paths(
         self,
@@ -595,7 +602,7 @@ class TestResolutionDispatch:
             partial_refund_ngwee=partial,
         )
         assert record.status == "resolved_partial"
-        mock_release.assert_called_once_with(service, order_id)
+        mock_release.assert_called_once_with(service, order_id, resolving_dispute_id=dispute_id)
 
         # Core invariant of this pebble: the executed lane-2 refund must equal
         # the admin-decided partial amount exactly. `execute_refund` is mocked,
@@ -626,7 +633,7 @@ class TestResolutionDispatch:
     )
     @patch("app.services.refunds.execute.load_restocking_fee_bps", return_value=1000)
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_partial_on_coupon_order_back_solves_from_paid_items(
         self,
@@ -687,7 +694,7 @@ class TestResolutionDispatch:
         assert refund_ngwee == partial
 
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_partial_above_paid_balance_on_coupon_order_is_rejected_before_money_moves(
         self,
@@ -724,7 +731,7 @@ class TestResolutionDispatch:
         mock_refund.assert_not_called()
         mock_release.assert_not_called()
 
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_failed_refund_leaves_dispute_under_review_redrivable(
         self,
@@ -757,7 +764,7 @@ class TestResolutionDispatch:
         mock_release.assert_not_called()
 
     @patch("app.services.disputes.service.load_restocking_fee_bps", return_value=1000)
-    @patch("app.services.disputes.service.evaluate_and_release")
+    @patch("app.services.disputes.service.evaluate_and_release", return_value=_RELEASED)
     @patch("app.services.disputes.service.execute_refund")
     def test_partial_amount_drift_raises_before_commit(
         self,
