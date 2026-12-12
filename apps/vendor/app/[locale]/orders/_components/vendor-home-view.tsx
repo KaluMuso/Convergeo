@@ -448,7 +448,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       ) : null}
 
       <section
-        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom")} lg:static lg:border-0 lg:bg-transparent lg:py-0`}
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
       >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"

@@ -1518,6 +1518,38 @@
   border-inline-end-width: 1px;
 }
 
+/* Mobile-only chrome: from lg up the block drops back to the page theme (sticky bars that
+   become static inline sections on desktop). Custom props are inherited from the parent. */
+@media (min-width: 64rem) {
+  .v-chrome--lg-off {
+    --surface: inherit;
+    --surface-elevated: inherit;
+    --bg: inherit;
+    --bg-2: inherit;
+    --border: inherit;
+    --border-input: inherit;
+    --warning-ink: inherit;
+    --text: inherit;
+    --text-2: inherit;
+    --text-3: inherit;
+    --display-ink: inherit;
+    --primary: inherit;
+    --primary-deep: inherit;
+    --primary-tint: inherit;
+    --accent: inherit;
+    --accent-deep: inherit;
+    --accent-tint: inherit;
+    --primary-btn-fg: inherit;
+    --primary-btn-hover: inherit;
+    --focus-ring: inherit;
+    --shadow-focusRing: inherit;
+    background: transparent;
+    color: inherit;
+    border-width: 0;
+    color-scheme: inherit;
+  }
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
 /* Surface comes from solid chrome (.v-chrome, chromeClass("bottom")). */
 .v-bottom-nav {

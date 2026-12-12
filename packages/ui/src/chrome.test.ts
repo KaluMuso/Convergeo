@@ -13,6 +13,19 @@ describe("chromeClass", () => {
     expect(chromeClass("side")).toBe("v-chrome v-chrome--side");
   });
 
+  it("mobileOnly adds the lg reset modifier and the css undoes every chrome token at lg", () => {
+    expect(chromeClass("bottom", { mobileOnly: true })).toBe(
+      "v-chrome v-chrome--bottom v-chrome--lg-off",
+    );
+    const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
+    const reset = css.slice(css.indexOf(".v-chrome--lg-off {"));
+    const chrome = css.slice(css.indexOf(".v-chrome {"), css.indexOf(".v-chrome--top"));
+    const tokens = [...chrome.matchAll(/^ {2}(--(?!chrome-)[a-zA-Z-]+):/gm)].map((m) => m[1]);
+    expect(tokens.length).toBeGreaterThan(15);
+    for (const t of tokens) expect(reset).toContain(`${t}: inherit`);
+    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*\.v-chrome--lg-off/);
+  });
+
   it("never includes glass classes", () => {
     expect(chromeClass("top")).not.toContain("glass");
   });

@@ -6,6 +6,11 @@
  */
 export type ChromePlacement = "top" | "bottom" | "side" | "sheet";
 
-export function chromeClass(placement: ChromePlacement = "top"): string {
-  return placement === "sheet" ? "v-chrome" : `v-chrome v-chrome--${placement}`;
+export function chromeClass(
+  placement: ChromePlacement = "top",
+  options: { mobileOnly?: boolean } = {},
+): string {
+  const base = placement === "sheet" ? "v-chrome" : `v-chrome v-chrome--${placement}`;
+  // mobileOnly: solid chrome below lg, plain page theme from lg up.
+  return options.mobileOnly ? `${base} v-chrome--lg-off` : base;
 }
