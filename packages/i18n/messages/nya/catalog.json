@@ -35,7 +35,7 @@
         "previous": "Slide yapitayo",
         "next": "Slide yotsatira",
         "slideOf": "Slide {current} pa {total}",
-        "ariaLabel": "Hero carousel ya homepage",
+        "ariaLabel": "⚠ Homepage hero carousel",
         "pause": "⚠ Pause",
         "resume": "⚠ Resume"
       },
