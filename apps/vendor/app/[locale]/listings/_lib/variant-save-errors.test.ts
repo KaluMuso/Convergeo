@@ -14,7 +14,10 @@ describe("parseVariantSaveError", () => {
         },
       }),
     );
-    expect(parsed.summary).toEqual({ kind: "reason", reasonKey: "imageNotOnListing" });
+    expect(parsed.summary).toEqual({
+      kind: "reason",
+      reasonKey: "imageNotOnListing",
+    });
   });
 
   it("surfaces pydantic validation messages and variant field errors", () => {
@@ -49,6 +52,9 @@ describe("parseVariantSaveError", () => {
         },
       }),
     );
-    expect(parsed.summary).toEqual({ kind: "reason", reasonKey: "duplicateCombination" });
+    expect(parsed.summary).toEqual({
+      kind: "reason",
+      reasonKey: "duplicateCombination",
+    });
   });
 });

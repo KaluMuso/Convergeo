@@ -21,7 +21,8 @@ describe("vendor glass surfaces", () => {
     const nav = read("_components/vendor-nav.tsx");
     expect(nav).toContain('glassClass("bar-bottom")');
     expect(nav).toContain('glassClass("overlay")');
-    expect(read("orders/_components/order-card.tsx")).toContain('glassClass("overlay")');
+    // The order sheet is the shared BottomSheet, which carries the glass utility itself.
+    expect(read("orders/_components/order-card.tsx")).toContain("BottomSheet");
   });
 
   it("adds no ad-hoc colours: the old opaque surface classes are gone from those panels", () => {

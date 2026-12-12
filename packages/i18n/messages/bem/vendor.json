@@ -280,6 +280,7 @@
         }
       },
       "uploadFailed": "Upload failed. Loleni connection yenu and try again.",
+      "retryPhoto": "⚠ Try again",
       "uploaded": "Saved",
       "nrcDone": "NRC photo saved",
       "selfieDone": "Face photo saved"
@@ -309,12 +310,26 @@
       "editDocs": "Change photos",
       "gateNotice": "⚠ Your listings stay hidden until KYC is approved."
     },
+    "signup": {
+      "emailConfirmation": {
+        "title": "⚠ Open the link in your email",
+        "body": "⚠ If we can make a seller account for this email, we send you a link. Open it, then sign in to finish your ID check.",
+        "sentTo": "⚠ Sent to",
+        "resend": "⚠ Send the link again",
+        "resendIn": "⚠ Send again in {seconds}s",
+        "resendLoading": "⚠ Sending…",
+        "wrongEmail": "⚠ Wrong email? Go back",
+        "resendFailed": "⚠ We could not send that email. Check your connection and try again.",
+        "throttled": "⚠ Too many tries. Wait {seconds} seconds, then try again.",
+        "generic": "⚠ Something went wrong. Try again."
+      }
+    },
     "status": {
       "heading": "Your ID check",
       "pending": {
         "title": "We are checking",
         "body": "We are checking your photos. We will tell you by email and in the app when it is done.",
-        "cta": "Bweleleni to dashboard"
+        "footnote": "⚠ You can close this page. Your shop tools stay locked until we approve your ID."
       },
       "approved": {
         "title": "Your ID is checked",
@@ -347,6 +362,9 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
+      "validationFailed": "⚠ Some details look wrong. Check them and try again.",
+      "uploadFailed": "⚠ We could not upload that photo. Try taking it again.",
+      "fileTooLarge": "⚠ That photo is too large. Choose a smaller image under 10 MB.",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
@@ -596,6 +614,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
@@ -779,7 +798,11 @@
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
-        "removed": "Listing removed."
+        "removed": "Listing removed.",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "Could not load listings. Try again.",
@@ -1205,7 +1228,8 @@
         "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
-        "ready_for_pickup": "The customer is told to come and collect it from you."
+        "ready_for_pickup": "The customer is told to come and collect it from you.",
+        "ready_for_collection": "⚠ We alert the rider to collect the parcel from your shop. Nothing else to do until they pick it up."
       }
     },
     "success": {
@@ -1265,6 +1289,10 @@
         "readyForPickup": {
           "title": "Mark it ready for pickup",
           "body": "When the parcel is packed and waiting at your shop, tap Ready for pickup. We tell the customer to come."
+        },
+        "awaitRiderPickup": {
+          "title": "⚠ Waiting for the rider to collect",
+          "body": "⚠ The parcel is ready at your shop. A rider will collect it — you do not need to scan a customer QR code for delivery."
         },
         "awaitCollection": {
           "title": "Waiting for the customer to collect",
@@ -1482,6 +1510,14 @@
     },
     "sheet": {
       "title": "{action}?",
+      "titles": {
+        "confirm": "⚠ Do you have this order ready to sell?",
+        "pack": "⚠ Start packing this order?",
+        "ship": "⚠ Mark this order as sent?",
+        "ready_for_pickup": "⚠ Is this order ready for the rider?",
+        "ready_for_collection": "⚠ Is this order ready for the buyer to collect?",
+        "reject": "⚠ Cancel this order?"
+      },
       "body": "⚠ {title} · {amount}",
       "confirm": "Yes, continue",
       "cancel": "Not now"
@@ -1504,6 +1540,7 @@
       "pack": "Ifikonkelepo: pakeni ifipe",
       "handToRider": "Ifikonkelepo: pereni kuli uutwala",
       "readyForPickup": "Ifikonkelepo: lembeni ati fyaipekanya",
+      "awaitRiderPickup": "⚠ Waiting for the rider to collect",
       "awaitCollection": "Ukulolela kasitoma ukusenda",
       "awaitDelivery": "Fili na uutwala",
       "awaitConfirmation": "Fyafika — ukulolela kasitoma",

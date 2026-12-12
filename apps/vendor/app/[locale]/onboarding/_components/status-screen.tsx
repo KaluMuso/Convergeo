@@ -37,7 +37,11 @@ export function resolveHonestStatusVariant(
   const base = resolveStatusVariant(input.kyc_status);
   if (
     base === "approved" &&
-    !hasAuditableKycRecord({ ...input, kyc_tier: null, kyc_record_status: null })
+    !hasAuditableKycRecord({
+      ...input,
+      kyc_tier: null,
+      kyc_record_status: null,
+    })
   ) {
     return "pending";
   }
@@ -49,7 +53,7 @@ type StatusScreenProps = {
   rejectionReason?: string | null;
   labels: {
     heading: string;
-    pending: { title: string; body: string; cta: string };
+    pending: { title: string; body: string; footnote: string };
     approved: { title: string; body: string; cta: string; t2Link: string };
     rejected: {
       title: string;
@@ -72,11 +76,12 @@ export function StatusScreen({
   variant,
   rejectionReason,
   labels,
-  dashboardHref,
+  dashboardHref: _dashboardHref,
   listingsHref,
   resubmitHref,
   checklist,
 }: StatusScreenProps) {
+  void _dashboardHref;
   const copy =
     variant === "approved"
       ? labels.approved
@@ -86,15 +91,16 @@ export function StatusScreen({
           ? labels.resubmit
           : labels.pending;
 
-  const primaryHref =
-    variant === "approved" ? listingsHref : variant === "rejected" ? resubmitHref : dashboardHref;
+  const primaryHref = variant === "approved" ? listingsHref : resubmitHref;
 
   const primaryCta =
     variant === "approved"
       ? labels.approved.cta
       : variant === "rejected"
         ? labels.rejected.resubmitCta
-        : labels.pending.cta;
+        : variant === "resubmit"
+          ? labels.resubmit.submit
+          : labels.pending.footnote;
 
   return (
     <VendorPage width="form">
@@ -119,12 +125,18 @@ export function StatusScreen({
 
         {checklist}
 
-        <a
-          href={primaryHref}
-          className="mt-auto inline-flex h-11 min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:shadow-focusRing"
-        >
-          {primaryCta}
-        </a>
+        {variant === "pending" ? (
+          <p className="mt-auto text-sm text-text-2">{labels.pending.footnote}</p>
+        ) : null}
+
+        {variant === "approved" || variant === "rejected" || variant === "resubmit" ? (
+          <a
+            href={primaryHref}
+            className="mt-auto inline-flex h-11 min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:shadow-focusRing"
+          >
+            {primaryCta}
+          </a>
+        ) : null}
 
         {variant === "approved" ? (
           <div className="rounded border border-dashed border-border p-3 text-sm">

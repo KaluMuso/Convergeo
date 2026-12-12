@@ -54,6 +54,7 @@ describe("orderNextStep", () => {
     ["processing", "delivery", "handToRider"],
     ["processing", "pickup", "readyForPickup"],
     ["ready", "pickup", "awaitCollection"],
+    ["ready", "delivery", "awaitRiderPickup"],
     ["shipped", "delivery", "awaitDelivery"],
     ["delivered", "pickup", "awaitConfirmation"],
     ["completed", "delivery", "done"],
