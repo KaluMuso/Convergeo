@@ -805,6 +805,7 @@
         "choose": "Select a branch",
         "inactive": "Inactive",
         "pooled": "Available pooled stock: {qty}",
+        "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
         "retry": "Retry the same operation",
