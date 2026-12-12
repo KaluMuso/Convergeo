@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Generator
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -271,7 +272,7 @@ class TestCodNeedsVerifiedPhone:
 class TestCodTypedPhonePilotRule:
     """Decision A (11 Dec): flag ON + typed contact phone allows COD without SMS."""
 
-    def _post_cod(self, **kw):  # type: ignore[no-untyped-def]
+    def _post_cod(self, **kw: Any) -> Any:
         session_id = str(uuid.uuid4())
         client = _client_with_service(
             _mock_service(
@@ -289,7 +290,7 @@ class TestCodTypedPhonePilotRule:
             json={"session_id": session_id, "method": "cod"},
         )
 
-    def _options(self, **kw):  # type: ignore[no-untyped-def]
+    def _options(self, **kw: Any) -> Any:
         session_id = str(uuid.uuid4())
         client = _client_with_service(
             _mock_service(

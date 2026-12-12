@@ -146,10 +146,8 @@ def post() -> Generator[Any, None, None]:
 
 
 def _refused_for_phone(response: Any) -> bool:
-    return (
-        response.status_code == 422
-        and response.json()["error"]["code"] == "checkout.cod_requires_verified_phone"
-    )
+    code = response.json()["error"]["code"] if response.status_code == 422 else None
+    return bool(code == "checkout.cod_requires_verified_phone")
 
 
 def test_flag_off_refuses_cod_with_typed_phone(post: Any) -> None:
