@@ -11,6 +11,8 @@
   --surface: #ffffff;
   --surface-elevated: #ffffff;
   --border: #e4e4e7;
+  /* Form-control edge: >=3:1 vs surface/bg (WCAG 1.4.11). --border stays decorative. */
+  --border-input: #85858e;
 
   /* ── Dark panels ── */
   --panel: #18181b;
@@ -35,6 +37,8 @@
   --success: #1e7a4c;
   --danger: #b3261e;
   --warning: #b7791f;
+  /* Text-safe warning (>=4.5:1 on its own 10% tint). --warning is for fills/borders only. */
+  --warning-ink: #7a4f0a;
   --info: #1d5e8c;
   --on-danger: #ffffff;
   --price: #18181b;
@@ -107,7 +111,7 @@
   --shadow-1: 0 1px 2px rgba(15, 42, 33, 0.06), 0 2px 8px rgba(15, 42, 33, 0.05);
   --shadow-2: 0 2px 4px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
   --shadow-3: 0 4px 8px rgba(15, 42, 33, 0.06), 0 20px 48px rgba(15, 42, 33, 0.16);
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(24, 24, 27, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #18181b;
   --ds-tracking-display: -0.02em;
 
   /* ── Motion ── */
@@ -142,6 +146,8 @@
   --surface: #18181b;
   --surface-elevated: #27272a;
   --border: rgba(255, 255, 255, 0.1);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #a1a1aa;
@@ -160,7 +166,7 @@
   --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 4px 24px rgba(0, 0, 0, 0.4);
   --shadow-3: 0 12px 48px rgba(0, 0, 0, 0.55);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(250, 250, 250, 0.35);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
 
   color-scheme: dark;
 }
@@ -185,7 +191,7 @@
   --panel-text: #f3f0e8;
   --panel-muted: #a9bfb4;
   --price: #15201b;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(11, 93, 69, 0.55);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #0b5d45;
 }
 
 [data-theme="dark"][data-accent="green"] {
@@ -206,7 +212,7 @@
   --price: #e4e8e5;
   --primary-btn-fg: #121614;
   --primary-btn-hover: #78d0ad;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(95, 196, 156, 0.6);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #5fc49c;
 }
 
 [data-accent="blue"] {
@@ -220,7 +226,7 @@
   --panel-2: #1e3a8a;
   --panel-text: #eff6ff;
   --panel-muted: #93c5fd;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(37, 99, 235, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #2563eb;
 }
 
 [data-theme="dark"][data-accent="blue"] {
@@ -234,7 +240,7 @@
   --panel-2: #1e3a8a;
   --primary-btn-fg: #0a0a0b;
   --primary-btn-hover: #93c5fd;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(96, 165, 250, 0.45);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #60a5fa;
 }
 
 [data-accent="gold"] {
@@ -248,7 +254,7 @@
   --panel-2: #78350f;
   --panel-text: #fffbeb;
   --panel-muted: #fcd34d;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(217, 119, 6, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #b45309;
 }
 
 [data-theme="dark"][data-accent="gold"] {
@@ -262,7 +268,7 @@
   --panel-2: #78350f;
   --primary-btn-fg: #0a0a0b;
   --primary-btn-hover: #fcd34d;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(251, 191, 36, 0.45);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fbbf24;
 }
 
 @media (min-width: 64rem) {
@@ -1585,4 +1591,32 @@ img[data-broken="true"] {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Button variant for dark panels: inverted fill, panel-coloured text, panel-aware focus ring. */
+.v-btn-on-panel {
+  background: var(--panel-text);
+  color: var(--panel);
+}
+.v-btn-on-panel:hover:not([aria-disabled="true"]):not(:disabled) {
+  background: var(--panel-muted);
+}
+.v-btn-on-panel:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--panel-text);
+}
+.v-btn-on-panel:disabled,
+.v-btn-on-panel[aria-disabled="true"] {
+  background: var(--panel-muted);
+  color: var(--panel);
+}
+
+/* Shared Button while loading: stays focusable (aria-disabled) but must look inert.
+   Mirrors the `disabled:` look; plain CSS because packages/ui utilities are not
+   scanned by the apps' Tailwind builds. */
+button[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
 }

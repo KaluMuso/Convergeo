@@ -82,4 +82,20 @@ describe("FormField", () => {
     expect(group).not.toHaveAttribute("aria-required");
     expect(screen.getByLabelText("field.phone.number")).toHaveAttribute("aria-required", "true");
   });
+
+  it("puts aria-describedby and aria-invalid on the controls inside a group", () => {
+    render(
+      <FormField id="phone" label="l" helpText="h" errorMessage="e" asGroup>
+        <div>
+          <Input aria-label="country" readOnly value="+260" />
+          <Input aria-label="number" />
+        </div>
+      </FormField>,
+    );
+    for (const name of ["country", "number"]) {
+      const c = screen.getByLabelText(name);
+      expect(c).toHaveAttribute("aria-describedby", "phone-help phone-error");
+      expect(c).toHaveAttribute("aria-invalid", "true");
+    }
+  });
 });
