@@ -56,10 +56,13 @@ CALLER_SCOPED_RPCS = frozenset({"bump_rate_counter", "my_contact_requests"})
 # (METHOD, path) -> why any authenticated caller may legitimately succeed.
 SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/jobs/{job_id}/quotes"): (
-        "Any provider may quote an open job; the quote row carries the caller's own vendor id."
+        "An active vendor matched to the job (quotes.py _assert_provider_matched) may quote it;"
+        " the quote row carries the caller's own vendor id."
     ),
     ("POST", "/qa/{kind}/{item_id}/flag"): (
-        "Community flagging: any signed-in user may flag any Q&A item (bumps flag_count)."
+        "Community flagging: any signed-in user may flag any Q&A item (bumps flag_count). "
+        "NOTE: there is no per-user dedupe (retention.py flag_qa), so one user can reach "
+        "AUTO_HIDE_FLAGS alone; tracked as a follow-up issue, not fixed here."
     ),
     (
         "DELETE",
