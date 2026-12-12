@@ -68,6 +68,7 @@
     "loadErrorRetry": "Try again",
     "multiSellerNote": "Your items come from different sellers. You choose delivery or pickup for each seller.",
     "escrowTeaser": "Pay with MTN or Airtel Mobile Money or card and we hold the money until you confirm delivery; the seller is paid after that. Cash on delivery for orders under K500.",
+    "escrowExplainer": "Your payment is held by Convergeo through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
     "stockUnavailableNotice": "One item is sold out. Check your cart before you go on.",
     "summaryHeading": "Order summary",
     "sellerIndex": "Seller {index} of {total}",

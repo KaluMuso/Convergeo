@@ -40,6 +40,7 @@
     "loadErrorRetry": "Yesaninso",
     "multiSellerNote": "Zinthu kuchokera kwa ogulitsa osiyanasiyana zingakhale ndi delivery kapena pickup yosiyana. Wogulitsa aliyense amasankha fulfilment yake pa checkout.",
     "escrowTeaser": "Cash on delivery: lipirani rider order ikafika. Mudzaona ngati order yanu ili yoyenera pa checkout.",
+    "escrowExplainer": "⚠ Payment yanu ikusungidwa ndi Convergeo kudzera mwa Lenco, licensed payment provider athu. Vendor sadzalandira ndalama mpaka order yanu ifika ndipo mudzatsimikiza, kapena nthawi ya dispute itatha.",
     "stockUnavailableNotice": "Chinthu sichipezeka. Onani cart yanu musanapitirire ku checkout.",
     "summaryHeading": "Chidule cha order",
     "sellerIndex": "Wogulitsa {index} wa {total}",

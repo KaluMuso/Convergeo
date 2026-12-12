@@ -40,6 +40,7 @@
     "loadErrorRetry": "Wesheni limbi",
     "multiSellerNote": "Ama-items ukufuma ku abashitisha bambi yangaba na delivery nangu pickup iyapusana. Ushitisha cila umo asala fulfilment yakwe pa checkout.",
     "escrowTeaser": "Cash on delivery: lipileni rider ilyo order yafika. Mukamona nga order yenu yalinga pa checkout.",
+    "escrowExplainer": "⚠ Payment yenu yikwata na Convergeo ukuyita mu Lenco, licensed payment provider yaisu. Vendor atapokele indalama mpaka order yenu yafika no mwalisuminisha, nangu ilyo inshita ya dispute yapwa.",
     "stockUnavailableNotice": "Icintu tacili mu stock. Loleni cart yenu ilyo tamwapita ku checkout.",
     "summaryHeading": "Summary ya order",
     "sellerIndex": "Ushitisha {index} wa {total}",
