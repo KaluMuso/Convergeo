@@ -58,6 +58,7 @@ export function createLoginLabels(
     divider: t("login.divider"),
     emailToggle: t("login.emailToggle"),
     phoneToggle: t("login.phoneToggle"),
+    phoneComingSoon: t("login.phoneComingSoon"),
     google: t("login.google"),
     googleLoading: t("google.loading"),
     signupPrompt:

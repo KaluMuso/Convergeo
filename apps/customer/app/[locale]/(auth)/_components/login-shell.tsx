@@ -7,6 +7,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  persistAuthMethod,
+  resolveAuthSigninMethod,
+  type AuthSigninMethod,
+} from "./auth-method-preference";
 import { resolvePostAuthPath } from "./auth-utils";
 import { EmailForm } from "./email-form";
 import { GoogleButton } from "./google-button";
@@ -53,6 +58,7 @@ export type AuthLoginLabels = {
   divider: string;
   emailToggle: string;
   phoneToggle: string;
+  phoneComingSoon?: string;
   google: string;
   googleLoading: string;
   signupPrompt?: string;
@@ -143,6 +149,76 @@ function useOAuthCodeCompletion({
   }, [defaultNextPath, genericError, locale, nextParam, portal, router, setOauthError]);
 }
 
+function PhoneMethodPrompt({
+  otpEnabled,
+  method,
+  phoneToggle,
+  phoneComingSoon,
+  onSwitchToPhone,
+}: {
+  otpEnabled: boolean;
+  method: AuthSigninMethod;
+  phoneToggle: string;
+  phoneComingSoon?: string;
+  onSwitchToPhone: () => void;
+}) {
+  if (method !== "email") {
+    return null;
+  }
+
+  if (otpEnabled) {
+    return (
+      <button
+        type="button"
+        className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+        onClick={onSwitchToPhone}
+      >
+        {phoneToggle}
+      </button>
+    );
+  }
+
+  if (!phoneComingSoon) {
+    return null;
+  }
+
+  return (
+    <p aria-disabled="true" className="text-center font-body text-sm text-text-3">
+      {phoneComingSoon}
+    </p>
+  );
+}
+
+function useAuthSigninMethodState(options: {
+  otpEnabled: boolean;
+  phoneEnabled?: boolean;
+  defaultWhenOtpOn?: AuthSigninMethod;
+}) {
+  const { otpEnabled, phoneEnabled = true, defaultWhenOtpOn = "phone" } = options;
+  const [method, setMethod] = useState<AuthSigninMethod>(() =>
+    resolveAuthSigninMethod({ otpEnabled, phoneEnabled, defaultWhenOtpOn }),
+  );
+
+  useEffect(() => {
+    const resolved = resolveAuthSigninMethod({ otpEnabled, phoneEnabled, defaultWhenOtpOn });
+    setMethod(resolved);
+  }, [defaultWhenOtpOn, otpEnabled, phoneEnabled]);
+
+  const switchToEmail = () => {
+    setMethod("email");
+    persistAuthMethod("email");
+  };
+  const switchToPhone = () => {
+    if (!otpEnabled || !phoneEnabled) {
+      return;
+    }
+    setMethod("phone");
+    persistAuthMethod("phone");
+  };
+
+  return { method, switchToEmail, switchToPhone };
+}
+
 export function AuthLoginShell({
   locale,
   variant,
@@ -156,17 +232,18 @@ export function AuthLoginShell({
   phoneOtpEnabled,
 }: AuthLoginShellProps) {
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
-  const [method, setMethod] = useState<"phone" | "email">(
-    phoneEnabled && otpEnabled ? "phone" : "email",
-  );
+  const { method, switchToEmail, switchToPhone } = useAuthSigninMethodState({
+    otpEnabled,
+    phoneEnabled,
+  });
   const [oauthError, setOauthError] = useState<string | null>(null);
 
-  const switchToEmail = () => {
-    setMethod("email");
+  const switchToEmailClearingOauth = () => {
+    switchToEmail();
     setOauthError(null);
   };
-  const switchToPhone = () => {
-    setMethod("phone");
+  const switchToPhoneClearingOauth = () => {
+    switchToPhone();
     setOauthError(null);
   };
 
@@ -188,7 +265,7 @@ export function AuthLoginShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {phoneEnabled && method === "phone" ? (
+      {phoneEnabled && otpEnabled && method === "phone" ? (
         // `nextParam` must reach PhoneForm too: middleware bounces a protected
         // route to `/{locale}/login?next=…`, and without this the phone leg
         // built its OTP URL from `{ phone }` alone and silently dropped the
@@ -201,7 +278,7 @@ export function AuthLoginShell({
           mode="login"
           nextParam={nextParam}
           emailFallbackLabel={labels.emailToggle}
-          onEmailFallback={switchToEmail}
+          onEmailFallback={switchToEmailClearingOauth}
         />
       ) : (
         <EmailForm
@@ -223,14 +300,14 @@ export function AuthLoginShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {phoneEnabled && method === "email" ? (
-        <button
-          type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-          onClick={switchToPhone}
-        >
-          {labels.phoneToggle}
-        </button>
+      {phoneEnabled ? (
+        <PhoneMethodPrompt
+          otpEnabled={otpEnabled}
+          method={method}
+          phoneToggle={labels.phoneToggle}
+          phoneComingSoon={labels.phoneComingSoon}
+          onSwitchToPhone={switchToPhoneClearingOauth}
+        />
       ) : null}
 
       {isGoogleAuthEnabled() ? (
@@ -272,6 +349,7 @@ export type AuthSignupLabels = {
   divider: string;
   emailToggle: string;
   phoneToggle: string;
+  phoneComingSoon?: string;
   google: string;
   googleLoading: string;
   loginPrompt: string;
@@ -302,15 +380,15 @@ export function AuthSignupShell({
   phoneOtpEnabled,
 }: AuthSignupShellProps) {
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
-  const [method, setMethod] = useState<"phone" | "email">(otpEnabled ? "phone" : "email");
+  const { method, switchToEmail, switchToPhone } = useAuthSigninMethodState({ otpEnabled });
   const [oauthError, setOauthError] = useState<string | null>(null);
 
-  const switchToEmail = () => {
-    setMethod("email");
+  const switchToEmailClearingOauth = () => {
+    switchToEmail();
     setOauthError(null);
   };
-  const switchToPhone = () => {
-    setMethod("phone");
+  const switchToPhoneClearingOauth = () => {
+    switchToPhone();
     setOauthError(null);
   };
 
@@ -332,7 +410,7 @@ export function AuthSignupShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {method === "phone" ? (
+      {otpEnabled && method === "phone" ? (
         <PhoneForm
           key="phone"
           locale={locale}
@@ -341,7 +419,7 @@ export function AuthSignupShell({
           mode="signup"
           nextParam={nextParam}
           emailFallbackLabel={labels.emailToggle}
-          onEmailFallback={switchToEmail}
+          onEmailFallback={switchToEmailClearingOauth}
         />
       ) : (
         <EmailForm
@@ -363,15 +441,13 @@ export function AuthSignupShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {method === "email" ? (
-        <button
-          type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-          onClick={switchToPhone}
-        >
-          {labels.phoneToggle}
-        </button>
-      ) : null}
+      <PhoneMethodPrompt
+        otpEnabled={otpEnabled}
+        method={method}
+        phoneToggle={labels.phoneToggle}
+        phoneComingSoon={labels.phoneComingSoon}
+        onSwitchToPhone={switchToPhoneClearingOauth}
+      />
 
       {isGoogleAuthEnabled() ? (
         <GoogleButton

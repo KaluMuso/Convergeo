@@ -42,9 +42,11 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
   // Serializable string label (client interpolates `{seconds}`) — see auth-labels.ts.
   const throttled = String(t.raw("errors.throttled"));
 
+  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
+
   const labels = {
     title: t("signup.title"),
-    subtitle: t("signup.subtitle"),
+    subtitle: phoneOtpEnabled ? t("signup.subtitle") : t("signup.subtitleEmail"),
     phone: {
       countryCode: t("login.countryCode"),
       nationalNumber: t("login.nationalNumber"),
@@ -76,14 +78,13 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
     divider: t("signup.divider"),
     emailToggle: t("signup.emailToggle"),
     phoneToggle: t("signup.phoneToggle"),
+    phoneComingSoon: t("signup.phoneComingSoon"),
     google: t("signup.google"),
     googleLoading: t("google.loading"),
     loginPrompt: t("signup.hasAccount"),
     loginLink: t("signup.loginLink"),
     genericError: t("errors.generic"),
   };
-
-  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
 
   return (
     <AuthSignupShell
