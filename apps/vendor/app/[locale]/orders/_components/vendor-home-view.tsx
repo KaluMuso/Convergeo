@@ -2,7 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import {
   LcClipboardList,
   LcLayoutGrid,
@@ -448,7 +448,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       ) : null}
 
       <section
-        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 border-t border-border px-1 py-3 ${glassClass("bar-bottom")} lg:static lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:[backdrop-filter:none] lg:[-webkit-backdrop-filter:none]`}
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom")} lg:static lg:border-0 lg:bg-transparent lg:py-0`}
       >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"

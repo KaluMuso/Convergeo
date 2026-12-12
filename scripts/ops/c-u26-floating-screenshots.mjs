@@ -61,6 +61,7 @@ async function main() {
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     });
     if (!clip) throw new Error("utility bar missing");
+    // X link removed (King 11 Dec); this stays as a regression check that it never returns.
     const hasX = await page.evaluate(() => {
       const nav = document.querySelector('[data-testid="top-utility-bar"] nav[aria-label]');
       if (!nav) return false;

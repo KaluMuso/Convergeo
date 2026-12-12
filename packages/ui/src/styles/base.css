@@ -1466,7 +1466,8 @@
    King 11 Dec 2026: site chrome is solid black in light AND dark themes, no blur,
    no translucency. Glass stays only for buttons floating over photos (.v-glass--card).
    Re-points the neutral tokens inside the scope so nested links, inputs and icons
-   read correctly on black; the brand/vendor colour is NOT touched here. */
+   read correctly on black. --primary inverts to white (CTA fill) for contrast on black;
+   vendor-coloured main buttons are a follow-up via the onPanel Button variant (#1508). */
 .v-chrome {
   /* Chrome palette: defined once here. Dark-theme values of the #1508 tokens are used for
      --border-input and --warning-ink; --focus-ring repeats the dark-theme literal (ring colour
@@ -1494,6 +1495,8 @@
   --primary-btn-fg: #000000;
   --primary-btn-hover: #e4e4e7;
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
+  /* theme.css resolves --shadow-focusRing at :root, so repoint it inside the scope too. */
+  --shadow-focusRing: var(--focus-ring);
   background: var(--chrome-bg);
   color: var(--chrome-ink);
   border: 0 solid var(--chrome-line);
