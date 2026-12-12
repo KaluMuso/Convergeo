@@ -16,6 +16,10 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { useCartStore } from "../../_components/cart/cart-store";
+import {
+  buildCartUnavailableHighlightParam,
+  isUnavailableCartConflict,
+} from "../../_components/cart/cart-unavailable";
 import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
 import { CheckoutEmptyCart } from "./checkout-empty-cart";
@@ -619,7 +623,22 @@ function IdentityCheckoutShell({
           ) {
             // Stock ran out or the cart needs review (price, minimum quantity,
             // withdrawn listing): retrying here can never succeed.
-            router.push(`${cartPath}?notice=stock_unavailable`);
+            const conflicts = error.details.conflicts;
+            const highlightIds = Array.isArray(conflicts)
+              ? conflicts
+                  .filter(
+                    (row): row is { listing_id: string; code: string } =>
+                      Boolean(row) &&
+                      typeof row === "object" &&
+                      typeof (row as { listing_id?: unknown }).listing_id === "string" &&
+                      typeof (row as { code?: unknown }).code === "string" &&
+                      isUnavailableCartConflict((row as { code: string }).code),
+                  )
+                  .map((row) => row.listing_id)
+              : [];
+            const highlight = buildCartUnavailableHighlightParam(highlightIds);
+            const suffix = highlight ? `&${highlight}` : "";
+            router.push(`${cartPath}?notice=stock_unavailable${suffix}`);
             return;
           }
         }

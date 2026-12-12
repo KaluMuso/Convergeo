@@ -15,6 +15,15 @@ import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
+import {
+  collectUnavailableListingIds,
+  conflictListingIdsOnlyInConflicts,
+  parseHighlightListingIds,
+} from "./cart-unavailable";
+import {
+  CartUnavailableRecovery,
+  type CartUnavailableRecoveryLabels,
+} from "./cart-unavailable-recovery";
 import { ChangeNotices, type ChangeNoticeLabels } from "./change-notices";
 import { CartLineItem, type CartLineItemLabels } from "./line-items";
 import {
@@ -57,6 +66,8 @@ type VendorGroupsProps = {
   noticesByListingId: Record<string, ChangeNotice>;
   labels: VendorGroupLabels;
   lineLabels: CartLineItemLabels;
+  unavailableListingIds?: ReadonlySet<string>;
+  highlightedListingIds?: ReadonlySet<string>;
   onQtyChange: (listingId: string, qty: number) => Promise<void>;
   onRemove: (listingId: string) => Promise<void>;
   onSaveForLater?: (listingId: string) => Promise<void>;
@@ -81,6 +92,8 @@ export function VendorGroups({
   noticesByListingId,
   labels,
   lineLabels,
+  unavailableListingIds,
+  highlightedListingIds,
   onQtyChange,
   onRemove,
   onSaveForLater,
@@ -191,6 +204,8 @@ export function VendorGroups({
                   locale={locale}
                   notice={noticesByListingId[item.listing_id]}
                   labels={lineLabels}
+                  unavailable={unavailableListingIds?.has(item.listing_id)}
+                  highlighted={highlightedListingIds?.has(item.listing_id)}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
                   onSaveForLater={onSaveForLater}
@@ -356,6 +371,7 @@ export type CartPageLabels = {
   /** 3-step escrow ladder (You pay → Held → Released); reuses checkout.review keys. */
   escrowSteps: string[];
   stockUnavailableNotice: string;
+  unavailableRecovery: CartUnavailableRecoveryLabels;
   /** Shown when checkout redirected here with an empty basket. */
   checkoutEmptyNotice: string;
   /** Shown when checkout sent the buyer back because their stock hold lapsed. */
@@ -452,12 +468,17 @@ function CartLoadError({
 
 function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
-  const { refresh, updateQty, removeItem, saveForLater } = useCartActions();
+  const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [removingUnavailable, setRemovingUnavailable] = useState(false);
   const searchParams = useSearchParams();
   const stockNotice = searchParams.get("notice") === "stock_unavailable";
   const reservationNotice = searchParams.get("notice") === "reservation_expired";
   const checkoutEmptyNotice = searchParams.get("notice") === "checkout_empty";
+  const highlightListingIds = useMemo(
+    () => parseHighlightListingIds(searchParams.get("highlight")),
+    [searchParams],
+  );
   const [freeDeliveryThresholdNgwee, setFreeDeliveryThresholdNgwee] = useState<number | null>(null);
 
   useEffect(() => {
@@ -534,15 +555,51 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
 
   const multiSeller = (cart?.vendor_groups.length ?? 0) > 1;
 
+  const unavailableListingIds = useMemo(
+    () => collectUnavailableListingIds({ cart, notices }),
+    [cart, notices],
+  );
+  const unavailableListingIdSet = useMemo(
+    () => new Set(unavailableListingIds),
+    [unavailableListingIds],
+  );
+  const conflictOnlyUnavailableIds = useMemo(
+    () => (cart ? conflictListingIdsOnlyInConflicts(cart, unavailableListingIds) : []),
+    [cart, unavailableListingIds],
+  );
+  const hasUnavailableOnlyCart =
+    Boolean(cart) && itemCount === 0 && unavailableListingIds.length > 0;
+
   const checkoutDisabled = useMemo(() => {
     if (!cart || itemCount === 0) {
       return true;
     }
-    return (
-      notices.some((notice) => notice.kind === "out_of_stock") ||
-      (cart.unavailable_ticket_line_ids?.length ?? 0) > 0
-    );
-  }, [cart, itemCount, notices]);
+    return unavailableListingIds.length > 0 || (cart.unavailable_ticket_line_ids?.length ?? 0) > 0;
+  }, [cart, itemCount, unavailableListingIds]);
+
+  const handleRemoveUnavailable = useCallback(async () => {
+    if (unavailableListingIds.length === 0) {
+      return;
+    }
+    setErrorMessage(null);
+    setRemovingUnavailable(true);
+    try {
+      const next = await removeUnavailableItems(unavailableListingIds);
+      if (
+        getCartItemCount(next) === 0 &&
+        collectUnavailableListingIds({ cart: next, notices: [] }).length === 0
+      ) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("notice");
+        url.searchParams.delete("highlight");
+        window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+      }
+    } catch {
+      setErrorMessage(labels.updateError);
+    } finally {
+      setRemovingUnavailable(false);
+    }
+  }, [labels.updateError, removeUnavailableItems, unavailableListingIds]);
 
   if (loading && !cart) {
     return <CartPageSkeleton loadingLabel={labels.loading} />;
@@ -562,7 +619,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     );
   }
 
-  if (!loading && (!cart || itemCount === 0)) {
+  if (!loading && (!cart || (itemCount === 0 && !hasUnavailableOnlyCart))) {
     return (
       <div className="flex flex-col gap-4">
         {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
@@ -606,6 +663,15 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
           >
             {labels.stockUnavailableNotice}
           </p>
+        ) : null}
+
+        {unavailableListingIds.length > 0 ? (
+          <CartUnavailableRecovery
+            labels={labels.unavailableRecovery}
+            conflictOnlyIds={conflictOnlyUnavailableIds}
+            removing={removingUnavailable}
+            onRemoveAll={() => void handleRemoveUnavailable()}
+          />
         ) : null}
 
         {reservationNotice ? (
@@ -652,6 +718,8 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
             noticesByListingId={indexNoticesByListing(notices)}
             labels={labels.vendor}
             lineLabels={labels.line}
+            unavailableListingIds={unavailableListingIdSet}
+            highlightedListingIds={highlightListingIds}
             onQtyChange={handleQtyChange}
             onRemove={handleRemove}
             onSaveForLater={handleSaveForLater}
