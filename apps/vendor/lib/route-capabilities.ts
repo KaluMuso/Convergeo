@@ -90,7 +90,7 @@ async function resolveVendorIdForUser(
     const { data } = await supabase
       .from("vendors")
       .select("id")
-      .eq("owner_id", userId)
+      .eq("owner_user_id", userId)
       .maybeSingle();
     return typeof data?.id === "string" ? data.id : null;
   } catch {

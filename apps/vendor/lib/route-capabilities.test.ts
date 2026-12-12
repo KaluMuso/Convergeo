@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   flagQueries: 0,
   user: { id: "user-1" } as { id: string } | null,
   vendorId: "vendor-1" as string | null,
+  vendorLookupColumn: null as string | null,
+  vendorLookupUserId: null as string | null,
+  vendorLookupThrows: false,
   allowlist: JSON.stringify(["vendor-1"]) as unknown,
 }));
 
@@ -29,9 +32,18 @@ vi.mock("@vergeo/auth/server-client", () => ({
       if (table === "vendors") {
         return {
           select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: mocks.vendorId ? { id: mocks.vendorId } : null }),
-            }),
+            eq: (column: string, userId: string) => {
+              mocks.vendorLookupColumn = column;
+              mocks.vendorLookupUserId = userId;
+              return {
+                maybeSingle: async () => {
+                  if (mocks.vendorLookupThrows) {
+                    throw new Error("vendor lookup failed");
+                  }
+                  return { data: mocks.vendorId ? { id: mocks.vendorId } : null };
+                },
+              };
+            },
           }),
         };
       }
@@ -67,6 +79,9 @@ beforeEach(() => {
   ];
   mocks.user = { id: "user-1" };
   mocks.vendorId = "vendor-1";
+  mocks.vendorLookupColumn = null;
+  mocks.vendorLookupUserId = null;
+  mocks.vendorLookupThrows = false;
   mocks.allowlist = JSON.stringify(["vendor-1"]);
 });
 
@@ -104,6 +119,38 @@ describe("route capability flags", () => {
     mocks.flagError = null;
     expect(await isClipsRouteAccessible()).toBe(true);
     expect(mocks.flagQueries).toBe(2);
+  });
+});
+
+describe("resolveVendorIdForUser (via intake route)", () => {
+  beforeEach(() => {
+    mocks.flagRows = [{ flag: "waha_vendor_intake", enabled: true }];
+    resetCapabilityFlagCache();
+  });
+
+  it("queries vendors by owner_user_id for the signed-in user", async () => {
+    await isIntakeRouteAccessible();
+    expect(mocks.vendorLookupColumn).toBe("owner_user_id");
+    expect(mocks.vendorLookupUserId).toBe("user-1");
+  });
+
+  it("opens intake when the vendor is on the allowlist", async () => {
+    expect(await isIntakeRouteAccessible()).toBe(true);
+  });
+
+  it("closes intake when the vendor is not on the allowlist", async () => {
+    mocks.vendorId = "vendor-not-listed";
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("closes intake when the vendor row is missing", async () => {
+    mocks.vendorId = null;
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("fails closed when the vendor lookup throws", async () => {
+    mocks.vendorLookupThrows = true;
+    expect(await isIntakeRouteAccessible()).toBe(false);
   });
 });
 
