@@ -798,6 +798,7 @@
         "choose": "Choisir une agence",
         "inactive": "Inactive",
         "pooled": "Stock mutualisé disponible : {qty}",
+        "noLocation": "Vous n'avez pas encore d'adresse de boutique. Ajoutez-en une dans votre profil pour que les acheteurs sachent où vous trouver.",
         "delta": "Variation (+ reçu / − retiré)",
         "reason": "Motif",
         "retry": "Réessayer la même opération",
