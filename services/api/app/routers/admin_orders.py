@@ -148,9 +148,13 @@ class InterventionRequest(BaseModel):
     refund_path: bool = False
 
 
+# K10,000,000 in ngwee: a sanity ceiling on a single manual escrow posting.
+MAX_ESCROW_AMOUNT_NGWEE = 1_000_000_000
+
+
 class EscrowRequest(BaseModel):
     operation: EscrowOperation
-    amount_ngwee: int = Field(gt=0)
+    amount_ngwee: int = Field(gt=0, le=MAX_ESCROW_AMOUNT_NGWEE)
     reason: str = Field(min_length=1, max_length=2000)
     confirmation_phrase: str = Field(min_length=1, max_length=200)
 
@@ -718,12 +722,25 @@ def post_manual_escrow_transaction(
     post_transaction = _load_ledger_post_transaction()
     if post_transaction is not None:
         ledger_template, _ = _ledger_template_for_operation(operation)
-        posted = post_transaction(
-            idempotency_key=idempotency_key,
-            template=ledger_template,
-            order_id=order_id,
-            **_ledger_amount_arg(operation, amount_ngwee),
-        )
+        guard: dict[str, str] = {}
+        if operation == "release":
+            from app.services.escrow.release_accounting import (  # noqa: PLC0415
+                manual_release_guard_sql,
+            )
+
+            guard["precondition_sql"] = manual_release_guard_sql(order_id, amount_ngwee)
+        try:
+            posted = post_transaction(
+                idempotency_key=idempotency_key,
+                template=ledger_template,
+                order_id=order_id,
+                **guard,
+                **_ledger_amount_arg(operation, amount_ngwee),
+            )
+        except Exception as exc:
+            if "escrow_release_exceeds_held" in str(exc):
+                raise _release_exceeds_held(None, amount_ngwee) from exc
+            raise
         postings = _build_manual_escrow_postings(operation, amount_ngwee)
         return ManualLedgerResult(
             transaction_id=str(posted.id),
@@ -869,29 +886,39 @@ MANUAL_ESCROW_FLAG = "admin_manual_escrow"
 def _require_release_within_held(
     order_id: str, operation: EscrowOperation, amount_ngwee: int
 ) -> None:
-    """A manual release can never drain more than the order's ledger escrow still holds.
+    """Fast, friendly refusal. The authoritative check runs inside the posting transaction.
 
-    Fails closed: if the held balance cannot be read, nothing is posted.
+    Fails closed: a strict read, so an unreadable ledger is a 503, never a silent zero.
     """
     if operation != "release":
         return
-    from app.services.escrow.release_accounting import remaining_escrow_ngwee  # noqa: PLC0415
+    from app.services.escrow.release_accounting import (  # noqa: PLC0415
+        ReleaseAccountingError,
+        release_remainder_snapshot,
+    )
 
     try:
-        held = remaining_escrow_ngwee(order_id)
-    except Exception as exc:
+        held, _, _ = release_remainder_snapshot(order_id)
+    except ReleaseAccountingError as exc:
         raise AppError(
             code="escrow_balance_lookup_failed",
             message="Could not read the held escrow balance; nothing was posted",
             http_status=503,
         ) from exc
     if amount_ngwee > held:
-        raise AppError(
-            code="escrow_release_exceeds_held",
-            message="Release is larger than the escrow still held for this order",
-            http_status=409,
-            details={"held_ngwee": max(held, 0), "requested_ngwee": amount_ngwee},
-        )
+        raise _release_exceeds_held(held, amount_ngwee)
+
+
+def _release_exceeds_held(held: int | None, amount_ngwee: int) -> AppError:
+    details: dict[str, int] = {"requested_ngwee": amount_ngwee}
+    if held is not None:
+        details["held_ngwee"] = max(held, 0)
+    return AppError(
+        code="escrow_release_exceeds_held",
+        message="Release is larger than the escrow still held for this order",
+        http_status=409,
+        details=details,
+    )
 
 
 @orders_router.post("/{order_id}/escrow", response_model=EscrowResponse)

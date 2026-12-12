@@ -13,6 +13,7 @@ from app.routers.admin_orders import (
     enforce_dual_note,
     post_manual_escrow_transaction,
 )
+from app.services.escrow.release_accounting import ReleaseAccountingError
 from app.services.orders.state import OrderEvent
 from fastapi.testclient import TestClient
 
@@ -729,10 +730,13 @@ def test_manual_release_larger_than_held_is_refused_and_posts_nothing(
     _flag_on_setup(fake_client, monkeypatch)
     with (
         patch("app.services.coupons.store.flag_enabled", return_value=True),
-        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=10_000),
+        patch(
+            "app.services.escrow.release_accounting.release_remainder_snapshot",
+            return_value=(10_000, 0, 0),
+        ),
         patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
     ):
-        response = _post_release(admin_orders_client, 10_001)
+        response = _post_release(admin_orders_client, 10_001)  # held + 1
     assert response.status_code == 409
     body = response.json()["error"]
     assert body["code"] == "escrow_release_exceeds_held"
@@ -748,7 +752,10 @@ def test_manual_release_equal_to_held_is_allowed(
     _flag_on_setup(fake_client, monkeypatch)
     with (
         patch("app.services.coupons.store.flag_enabled", return_value=True),
-        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=10_000),
+        patch(
+            "app.services.escrow.release_accounting.release_remainder_snapshot",
+            return_value=(10_000, 0, 0),
+        ),
         patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
     ):
         post.side_effect = RuntimeError("reached the ledger")
@@ -765,8 +772,8 @@ def test_manual_release_with_unreadable_balance_fails_closed(
     with (
         patch("app.services.coupons.store.flag_enabled", return_value=True),
         patch(
-            "app.services.escrow.release_accounting.remaining_escrow_ngwee",
-            side_effect=RuntimeError("db down"),
+            "app.services.escrow.release_accounting.release_remainder_snapshot",
+            side_effect=ReleaseAccountingError("ledger_lookup_failed"),
         ),
         patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
     ):
@@ -784,9 +791,69 @@ def test_manual_hold_is_not_capped_by_held_balance(
     _flag_on_setup(fake_client, monkeypatch)
     with (
         patch("app.services.coupons.store.flag_enabled", return_value=True),
-        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=0),
+        patch(
+            "app.services.escrow.release_accounting.release_remainder_snapshot",
+            return_value=(0, 0, 0),
+        ),
         patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
     ):
         post.side_effect = RuntimeError("reached the ledger")
         _post_escrow(admin_orders_client)
     post.assert_called_once()
+
+
+def test_manual_release_posts_with_atomic_guard_and_hold_does_not() -> None:
+    from app.routers.admin_orders import post_manual_escrow_transaction
+
+    class _Posted:
+        id = "txn-1"
+
+    for operation, expect_guard in (("release", True), ("hold", False)):
+        with patch("app.services.ledger.engine.post_transaction", return_value=_Posted()) as post:
+            post_manual_escrow_transaction(
+                order_id=ORDER_ID,
+                operation=operation,  # type: ignore[arg-type]
+                amount_ngwee=500,
+                reason="Manual review",
+                confirmation_phrase="MANUAL ESCROW",
+                actor_id=ADMIN_ID,
+                service_client=None,  # type: ignore[arg-type]
+            )
+        kwargs = post.call_args.kwargs
+        assert ("precondition_sql" in kwargs) is expect_guard
+        if expect_guard:
+            assert "order_escrow:" in kwargs["precondition_sql"]
+            assert "escrow_release_exceeds_held" in kwargs["precondition_sql"]
+
+
+def test_manual_release_guard_abort_inside_transaction_maps_to_409() -> None:
+    from app.errors import AppError
+    from app.routers.admin_orders import post_manual_escrow_transaction
+    from app.services.ledger.engine import LedgerError
+
+    with patch(
+        "app.services.ledger.engine.post_transaction",
+        side_effect=LedgerError("ledger post failed: escrow_release_exceeds_held"),
+    ):
+        with pytest.raises(AppError) as exc:
+            post_manual_escrow_transaction(
+                order_id=ORDER_ID,
+                operation="release",
+                amount_ngwee=500,
+                reason="Manual review",
+                confirmation_phrase="MANUAL ESCROW",
+                actor_id=ADMIN_ID,
+                service_client=None,  # type: ignore[arg-type]
+            )
+    assert exc.value.http_status == 409
+    assert exc.value.code == "escrow_release_exceeds_held"
+
+
+def test_escrow_amount_has_a_sanity_ceiling(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _flag_on_setup(fake_client, monkeypatch)
+    response = _post_release(admin_orders_client, 1_000_000_001)
+    assert response.status_code == 422
