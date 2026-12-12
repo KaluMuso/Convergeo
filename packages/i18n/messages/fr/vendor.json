@@ -1237,7 +1237,8 @@
       "unpaidExplainer": "Le client n'a pas encore payé. N'emballez et n'envoyez rien avant que le paiement soit reçu.",
       "cod": {
         "body": "Le client paie le coursier en espèces à la livraison. Vous n'encaissez rien vous-même.",
-        "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client."
+        "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client.",
+        "callFirst": "Avant d'envoyer cette commande, la boutique ou le livreur doit appeler le numéro du client pour confirmer qu'il est prêt à payer en espèces à la livraison."
       },
       "steps": {
         "confirm": {
