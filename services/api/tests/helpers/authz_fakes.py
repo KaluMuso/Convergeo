@@ -64,6 +64,11 @@ class RecordingQuery:
         self._limit = count
         return self
 
+    @property
+    def not_(self) -> RecordingQuery:
+        """``.not_.is_(...)`` negation: shape-only, the filter is not modelled."""
+        return self
+
     def maybe_single(self) -> RecordingQuery:
         self._single = True
         return self
