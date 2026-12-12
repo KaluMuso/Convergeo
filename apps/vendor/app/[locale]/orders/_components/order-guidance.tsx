@@ -134,13 +134,33 @@ export function OrderNextStepCard({ locale, order }: OrderNextStepCardProps) {
 }
 
 /** Explains who handles money on this order — COD especially. */
-export function OrderPaymentExplainer({ cod, paid }: { cod: boolean; paid: boolean }) {
+export function OrderPaymentExplainer({
+  cod,
+  paid,
+  customerPhone,
+}: {
+  cod: boolean;
+  paid: boolean;
+  customerPhone?: string | null;
+}) {
   const t = useTranslations("vendor");
   if (cod) {
     return (
       <div className="flex flex-col gap-1 text-sm" data-testid="vendor-order-cod-explainer">
         <p className="text-text">{t("orders.guide.cod.body")}</p>
         <p className="text-text-2">{t("orders.guide.cod.settlement")}</p>
+        <p className="font-medium text-text" data-testid="vendor-order-cod-call-first">
+          {t("orders.guide.cod.callFirst")}
+        </p>
+        {customerPhone ? (
+          <a
+            href={`tel:${customerPhone.replace(/[^\d+]/g, "")}`}
+            className="inline-flex min-h-11 items-center font-mono font-medium text-primary underline-offset-2 hover:underline"
+            data-testid="vendor-order-cod-customer-phone"
+          >
+            {customerPhone}
+          </a>
+        ) : null}
       </div>
     );
   }

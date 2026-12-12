@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app.errors import AppError
+from app.services.escrow.release import ReleaseResult
 from app.services.identity import AuthLookupError
 from app.services.refunds import destination as dest_mod
 from app.services.refunds.destination import resolve_operator_refund_destination
@@ -130,6 +131,7 @@ def test_dispute_resolve_pays_verified_number_not_request_number() -> None:
         patch.object(disputes_service, "load_dispute_snapshot", return_value=snapshot),
         patch.object(disputes_service, "resolve_transition", return_value=object()),
         patch.object(disputes_service, "ensure_refund_allowed"),
+        patch.object(disputes_service, "_refuse_refund_after_release"),
         patch.object(
             disputes_service,
             "resolve_operator_refund_destination",
@@ -160,6 +162,7 @@ def test_dispute_resolve_passes_resolved_destination_to_execute_refund() -> None
         patch.object(disputes_service, "load_dispute_snapshot", return_value=snapshot),
         patch.object(disputes_service, "resolve_transition", return_value=object()),
         patch.object(disputes_service, "ensure_refund_allowed"),
+        patch.object(disputes_service, "_refuse_refund_after_release"),
         patch.object(disputes_service, "resolve_operator_refund_destination", return_value=PAID_BY),
         patch.object(disputes_service, "execute_refund") as execute,
         patch.object(disputes_service, "transition_dispute", side_effect=RuntimeError("stop")),
@@ -186,7 +189,11 @@ def test_release_decision_needs_no_destination() -> None:
         patch.object(disputes_service, "load_dispute_snapshot", return_value=snapshot),
         patch.object(disputes_service, "resolve_transition", return_value=object()),
         patch.object(disputes_service, "resolve_operator_refund_destination") as resolver,
-        patch.object(disputes_service, "evaluate_and_release"),
+        patch.object(
+            disputes_service,
+            "evaluate_and_release",
+            return_value=ReleaseResult(order_id="o", outcome="released", reason="x"),
+        ),
         patch.object(disputes_service, "transition_dispute", side_effect=RuntimeError("stop")),
     ):
         with pytest.raises(RuntimeError, match="stop"):

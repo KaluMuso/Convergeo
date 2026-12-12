@@ -217,7 +217,9 @@ PENDING_REPAIR_VERSIONS = {
     "20261212010000",
     "20261212020000",
     "20261212030000",
-    "20261212150000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
+    "20261212180000",
 }
 
 

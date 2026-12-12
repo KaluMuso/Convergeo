@@ -106,9 +106,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     updated.append(dict(row))
@@ -291,8 +289,8 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             return FakeQuery(row)
 
     service_client = MagicMock()
-    service_client.client.table.side_effect = (
-        lambda name: FakeTable() if name == "audit_log" else MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        FakeTable() if name == "audit_log" else MagicMock()
     )
     monkeypatch.setattr(
         "app.core.admin_audit.get_supabase_service_client",
@@ -509,6 +507,14 @@ def test_compute_sla_badge_thresholds() -> None:
     assert overdue == "overdue"
 
 
+ALL_CHECKS = {
+    "nrc_legible": True,
+    "name_matches": True,
+    "selfie_matches": True,
+    "not_expired": True,
+}
+
+
 def test_approve_transitions_vendor_active_and_enqueues_notification(
     admin_kyc_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -516,13 +522,13 @@ def test_approve_transitions_vendor_active_and_enqueues_notification(
 ) -> None:
     _mock_verify(monkeypatch)
     _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
-    _mock_audit_insert(monkeypatch)
+    audit_inserts = _mock_audit_insert(monkeypatch)
     _seed_single_pending(fake_client)
 
     response = admin_kyc_client.post(
         f"/admin/kyc/{KYC_NEW_ID}/approve",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"reviewer_notes": "Looks good"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
     )
     assert response.status_code == 200
     body = response.json()
@@ -544,6 +550,10 @@ def test_approve_transitions_vendor_active_and_enqueues_notification(
     assert outbox[0]["dedupe_key"] == f"kyc_approved:{KYC_NEW_ID}:whatsapp"
     audit_actions = [row["action"] for row in fake_client.tables["audit_log"].rows]
     assert "kyc.approve" in audit_actions
+    assert any(
+        (row.get("after") or {}).get("review_checklist") == ALL_CHECKS
+        for row in [*fake_client.tables["audit_log"].rows, *audit_inserts]
+    )
 
 
 @pytest.mark.parametrize("failure", [False, True], ids=["missing-object", "storage-failure"])
@@ -564,7 +574,7 @@ def test_approve_fails_closed_when_document_evidence_is_unavailable(
     response = admin_kyc_client.post(
         f"/admin/kyc/{KYC_NEW_ID}/approve",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"reviewer_notes": "Looks good"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
     )
     assert response.status_code == (503 if failure else 422), response.text
     assert response.json()["error"]["code"] == (
@@ -731,3 +741,31 @@ def test_non_admin_gets_403(
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
     )
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "missing", ["nrc_legible", "name_matches", "selfie_matches", "not_expired"]
+)
+def test_approve_refused_when_any_checklist_item_unticked(
+    missing: str,
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_single_pending(fake_client)
+
+    for checklist in ({**ALL_CHECKS, missing: False}, None):
+        body: dict[str, object] = {"reviewer_notes": "Looks good"}
+        if checklist is not None:
+            body["checklist"] = checklist
+        response = admin_kyc_client.post(
+            f"/admin/kyc/{KYC_NEW_ID}/approve",
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+            json=body,
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "kyc_checklist_incomplete"
+    kyc_row = next(row for row in fake_client.tables["kyc_records"].rows if row["id"] == KYC_NEW_ID)
+    assert kyc_row["status"] != "approved"

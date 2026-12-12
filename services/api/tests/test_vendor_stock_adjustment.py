@@ -141,13 +141,23 @@ def test_uncertain_transport_requires_same_operation_retry() -> None:
     assert exc.value.details["retry_same_operation"] is True
 
 
+@pytest.mark.parametrize("has_location", [False, True])
 @pytest.mark.parametrize("branch_tracked", [False, True])
 def test_protected_stock_read_uses_branch_rows_over_pool(
-    manage_client: TestClient, fake_client: FakeSupabaseClient, branch_tracked: bool
+    manage_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    branch_tracked: bool,
+    has_location: bool,
 ) -> None:
     table = FakeTable()
     fake_client.tables["listing_location_stock"] = table
     listing = fake_client.tables["vendor_listings"].rows[0]
+    locations = FakeTable()
+    fake_client.tables["vendor_locations"] = locations
+    if has_location:
+        locations.rows.append(
+            {"id": REQUEST["location_id"], "vendor_id": listing["vendor_id"], "status": "active"}
+        )
     if branch_tracked:
         table.rows.append(
             {
@@ -165,6 +175,7 @@ def test_protected_stock_read_uses_branch_rows_over_pool(
     assert response.status_code == 200
     stock = response.json()
     assert stock["branch_tracked"] is branch_tracked
+    assert stock["has_active_location"] is has_location
     if branch_tracked:
         assert stock["stock_qty"] is None
         assert stock["branches"][0]["stock_qty"] == 7

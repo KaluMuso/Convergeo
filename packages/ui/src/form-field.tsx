@@ -1,4 +1,11 @@
-import { cloneElement, useId, type ReactElement, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useId,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 export interface FormFieldProps {
   id?: string;
@@ -49,16 +56,36 @@ export function FormField({
 
   const describedBy = [helpId, errorId].filter(Boolean).join(" ") || undefined;
 
+  const invalid = errorMessage ? true : undefined;
+
+  /** Controls inside a group get the description/invalid state too, so AT announces it on focus. */
+  const withControlState = (node: ReactNode): ReactNode =>
+    Children.map(node, (child) => {
+      if (!isValidElement<Record<string, unknown>>(child)) return child;
+      const t = child.type;
+      const isControl =
+        typeof t === "string" ? t === "input" || t === "select" || t === "textarea" : true;
+      if (!isControl) return child;
+      return cloneElement(child, {
+        "aria-describedby": child.props["aria-describedby"] ?? describedBy,
+        "aria-invalid": invalid ?? child.props["aria-invalid"],
+      });
+    });
+
   const control = asGroup
-    ? cloneElement(children, {
-        // A group of controls: label it via aria-labelledby and expose the group role.
-        // aria-invalid is a global state (valid here); aria-required is NOT allowed on a
-        // group — mark the required control(s) inside the group instead.
-        role: "group",
-        "aria-labelledby": labelId,
-        "aria-describedby": describedBy,
-        "aria-invalid": errorMessage ? true : children.props["aria-invalid"],
-      })
+    ? cloneElement(
+        children,
+        {
+          // A group of controls: label it via aria-labelledby and expose the group role.
+          // aria-invalid is a global state (valid here); aria-required is NOT allowed on a
+          // group — mark the required control(s) inside the group instead.
+          role: "group",
+          "aria-labelledby": labelId,
+          "aria-describedby": describedBy,
+          "aria-invalid": errorMessage ? true : children.props["aria-invalid"],
+        },
+        withControlState((children.props as { children?: ReactNode }).children),
+      )
     : cloneElement(children, {
         id: fieldId,
         "aria-describedby": describedBy,

@@ -103,7 +103,7 @@ def test_service_role_keeps_vendor_access(db: PgConn) -> None:
 
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
 def test_browser_roles_hold_no_select_on_vendor_location_phone(db: PgConn, role: str) -> None:
-    # Migration 20261212150000: vendor_locations.phone_e164 was public via the active policy.
+    # Migration 20261212180000: vendor_locations.phone_e164 was public via the active policy.
     held = db.run(
         f"SELECT has_column_privilege('{role}', 'public.vendor_locations', 'phone_e164', "
         "'SELECT')::int"
