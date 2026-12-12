@@ -123,7 +123,7 @@ move it into `whatsapp-templates.md`. Other branches append to this file — kee
 - Languages: `en`, `bem_ZM`, `nya_ZM` (bem/nya pending native review).
 - Body:
 
-  > Your week, {{1}}: {{2}} orders, {{3}} in sales. Top item: {{4}}. {{5}} new followers. {{6}} things to do. Your balance: {{7}}.
+  > Your week, {{1}}: {{2}} orders, {{3}} in sales. Top item: {{4}}. {{5}} new followers. {{6}} things to do. Next payment to you: {{7}}.
 
 - Variables: `{{1}}` shop name, `{{2}}` orders (integer), `{{3}}` sales (`K1,234.56`), `{{4}}` top item or `-`,
   `{{5}}` new followers, `{{6}}` pending actions, `{{7}}` next payout (`K1,234.56`) or `-`.

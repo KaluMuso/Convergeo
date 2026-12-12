@@ -127,8 +127,7 @@
       "intro": "Aucune annonce non vérifiée n'est publiée. Commencez au niveau T1 et évoluez à mesure que vous grandissez.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Vendeur",
-          "title": "Vendez le jour même"
+          "badge": "T1 · Vendeur"
         },
         "t2": {
           "badge": "T2 · Entreprise vérifiée",

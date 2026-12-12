@@ -361,7 +361,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payout_sent": {
         "en": {
             "subject_key": "notifications.email.payout_sent.subject",
-            "subject": "We sent K{amount} to your Mobile Money",
+            "subject": "We sent K{sent_amount} to your Mobile Money",
             "body_key": "notifications.email.payout_sent.body",
             "body": (
                 "<p>We sent your payout to your {destination_label}.</p>"
@@ -476,8 +476,19 @@ def _payout_fee_line(payload: dict[str, Any]) -> str:
     if not (isinstance(fee, int) and isinstance(net, int) and fee > 0):
         return ""
     return html.escape(
-        f"The transfer fee (K{ngwee_to_major_str(fee)}) was taken off this payout."
+        f"The transfer fee (K{ngwee_to_major_str(fee)}) was taken off this payout: "
+        f"K{_format_amount(payload)} - K{ngwee_to_major_str(fee)} = "
+        f"K{ngwee_to_major_str(net)} sent."
     ).join(("<p>", "</p>"))
+
+
+def _payout_sent_amount(payload: dict[str, Any]) -> str:
+    """Amount that actually reaches the vendor: net of the transfer fee when one was taken."""
+    fee = payload.get("fee_ngwee")
+    net = payload.get("net_ngwee")
+    if isinstance(fee, int) and isinstance(net, int) and fee > 0:
+        return ngwee_to_major_str(net)
+    return _format_amount(payload)
 
 
 def _ngwee_field(payload: dict[str, Any], key: str) -> str:
@@ -540,6 +551,7 @@ def render_email_html(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
         "payout_fee_line": _payout_fee_line(payload),
+        "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
         ),
