@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { VendorNav } from "./vendor-nav";
+import { VENDOR_NAV_GROUPS, flattenVendorNavItems } from "./vendor-nav-config";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
 
@@ -15,8 +16,6 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-
-import { VENDOR_NAV_GROUPS, flattenVendorNavItems } from "./vendor-nav-config";
 
 const ALL = Object.fromEntries(
   flattenVendorNavItems(VENDOR_NAV_GROUPS).map((i) => [i.key, true]),
