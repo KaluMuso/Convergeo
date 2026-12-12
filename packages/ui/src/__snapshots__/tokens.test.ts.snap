@@ -13,7 +13,7 @@ exports[`tailwind preset theme > matches snapshot of resolved theme keys 1`] = `
     "1": "0 1px 2px rgba(15,42,33,0.06), 0 2px 8px rgba(15,42,33,0.05)",
     "2": "0 2px 4px rgba(15,42,33,0.06), 0 8px 24px rgba(15,42,33,0.10)",
     "3": "0 4px 8px rgba(15,42,33,0.06), 0 20px 48px rgba(15,42,33,0.16)",
-    "focusRing": "0 0 0 2px #FFFFFF, 0 0 0 4px rgba(11,93,69,0.55)",
+    "focusRing": "0 0 0 2px #FFFFFF, 0 0 0 4px #18181B",
   },
   "colors": {
     "accent": {
@@ -24,6 +24,7 @@ exports[`tailwind preset theme > matches snapshot of resolved theme keys 1`] = `
     "bg": "#FAFAFA",
     "bg-2": "#F4F4F5",
     "border": "#E4E4E7",
+    "border-input": "#85858E",
     "cat": {
       "auto": "#8A8AB5",
       "beauty": "#C9A88A",
@@ -58,6 +59,7 @@ exports[`tailwind preset theme > matches snapshot of resolved theme keys 1`] = `
     "text-3": "#5F6570",
     "transparent": "transparent",
     "warning": "#B7791F",
+    "warning-ink": "#7A4F0A",
   },
   "fontFamily": {
     "body": [
