@@ -245,7 +245,6 @@
       "order_placed": "Nouvelle commande {ref}. Confirmez-la pour commencer.",
       "order_delivered": "La commande {ref} a été livrée.",
       "kyc_submitted": "Nous avons reçu vos documents de vérification. Nous les examinerons bientôt.",
-      "kyc_approved": "Votre boutique est vérifiée. Vous pouvez maintenant recevoir des paiements.",
       "kyc_rejected": "Votre vérification nécessite des modifications. Ouvrez-la pour en savoir plus.",
       "rfq_received": "Un client vous a demandé un devis.",
       "job_matched": "Une nouvelle mission correspond à vos services.",

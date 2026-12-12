@@ -279,7 +279,7 @@
       "order_placed": "New order {ref}. Confirm it to start.",
       "order_delivered": "Order {ref} was delivered.",
       "kyc_submitted": "We received your verification documents. We'll review them soon.",
-      "kyc_approved": "Your shop is verified. You can now receive payouts.",
+      "kyc_approved": "Your shop passed the ID check. You can now sell on Convergeo.",
       "kyc_rejected": "Your verification needs changes. Open it to see why.",
       "rfq_received": "A customer asked you for a quote.",
       "job_matched": "A new job matches your services.",

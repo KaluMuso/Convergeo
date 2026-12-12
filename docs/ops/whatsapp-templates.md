@@ -252,7 +252,7 @@ Ready for founder action **F5** (Meta Business / WhatsApp Manager). Create each 
 
 | Locale | Body                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------ |
-| **en** | Vergeo5 payout: {{1}} − Transfer fee {{2}} = {{3}} sent to {{4}}. It can take a few minutes to arrive. |
+| **en** | Convergeo payout: {{1}} minus transfer fee {{2}} = {{3}} sent to {{4}}. |
 
 **Footer:** `Reply STOP to opt out`
 

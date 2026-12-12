@@ -77,7 +77,7 @@ const labels: AuthLoginLabels = {
   },
   divider: "or",
   emailToggle: "Use email instead",
-  phoneToggle: "Use phone instead",
+  phoneToggle: "Phone sign-in (coming soon)",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",

@@ -97,16 +97,14 @@
     },
     "hero": {
       "eyebrow": "Centre d'aide",
-      "headline": "Comment pouvons-nous vous aider ?",
-      "subhead": "Recherchez dans nos guides ou parcourez par thème. Toujours bloqué ? Contactez le support ci-dessous."
+      "headline": "Comment pouvons-nous vous aider ?"
     },
     "search": {
       "label": "Rechercher des articles d'aide",
       "placeholder": "Rechercher — p. ex. paiement, livraison, remboursement",
       "clear": "Effacer la recherche",
       "resultsCount": "{count, plural, =0 {Aucun article trouvé} one {# article} other {# articles}}",
-      "noResults": "Aucun article ne correspond à votre recherche.",
-      "noResultsHint": "Essayez un autre mot, ou contactez le support ci-dessous."
+      "noResults": "Aucun article ne correspond à votre recherche."
     },
     "categories": {
       "buying": "Achats et paiements",
@@ -127,7 +125,6 @@
     },
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
-      "body": "Notre équipe est à un message de vous.",
       "contact": "Envoyez-nous un message",
       "phone": "Appeler le +260761359005"
     }

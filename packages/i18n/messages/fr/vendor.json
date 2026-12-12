@@ -61,10 +61,8 @@
       "headline": "Publication gratuite.",
       "headlineEmphasis": "Payez seulement quand vous vendez.",
       "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
-      "primaryCta": "Commencer à vendre — créer un compte",
       "secondaryCta": "Voir les commissions",
-      "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "Les vendeurs bénéficient de l'offre gratuite (jusqu'à 30 annonces) une fois leur identité vérifiée et approuvée."
+      "existingSellerCta": "Already selling? Open vendor portal"
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -111,21 +109,16 @@
     "howItWorks": {
       "heading": "Comment ça marche",
       "steps": {
-        "signup": {
-          "title": "Connectez-vous avec votre invitation",
-          "description": "Utilisez l'invitation reçue pour vous connecter à l'application vendeur sur mobile ou ordinateur — sans frais initiaux."
-        },
+        "signup": {},
         "kyc": {
-          "title": "Vérifiez votre identité",
-          "description": "Téléversez votre NRC et un selfie. Approbation le jour même pour la plupart des vendeurs."
+          "title": "Vérifiez votre identité"
         },
         "list": {
           "title": "Publiez vos premiers produits",
           "description": "Rattachez-vous à notre catalogue ou publiez en mode rapide. Consultez votre commission avant de publier."
         },
         "sell": {
-          "title": "Vendez à vos clients",
-          "description": "Les commandes arrivent dans votre tableau de bord. Pendant le pilote, les clients paient en espèces à la livraison. Les versements en ligne arrivent bientôt."
+          "title": "Vendez à vos clients"
         }
       }
     },
@@ -135,8 +128,7 @@
       "tiers": {
         "t1": {
           "badge": "T1 · Vendeur",
-          "title": "Vendez le jour même",
-          "description": "Photo du NRC + selfie. Jusqu'à 30 annonces ; les 5 premières commandes plafonnées à K500 chacune."
+          "title": "Vendez le jour même"
         },
         "t2": {
           "badge": "T2 · Entreprise vérifiée",
@@ -162,8 +154,7 @@
       "heading": "Questions fréquentes",
       "items": {
         "fees": {
-          "question": "Y a-t-il des frais mensuels ?",
-          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
+          "question": "Y a-t-il des frais mensuels ?"
         },
         "payout": {
           "question": "Quand suis-je payé ?"
@@ -173,16 +164,12 @@
           "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
         },
         "kyc": {
-          "question": "Combien de temps prend la vérification ?",
-          "answer": "Les vendeurs T1 avec un NRC valide et un selfie sont généralement approuvés le jour même. Rien n'est mis en ligne avant la réussite du KYC."
+          "question": "Combien de temps prend la vérification ?"
         }
       }
     },
     "cta": {
       "heading": "Prêt à vendre sur Convergeo ?",
-      "body": "Créez votre compte vendeur, vérifiez votre identité et commencez à publier dès votre approbation. Les outils d'annonces ne se débloquent qu'après l'approbation par un administrateur.",
-      "button": "Créer un compte vendeur",
-      "loadingLabel": "Ouverture de l'onboarding invitation",
       "haveAccountSignIn": "Vous avez déjà un compte vendeur ? Connectez-vous"
     }
   },
@@ -242,7 +229,6 @@
       "legalNameHelp": "Il doit être identique au nom de votre mobile money.",
       "momoLabel": "Numéro mobile money",
       "momoPlaceholder": "ex. 0977123456",
-      "momoHelp": "Numéro MTN ou Airtel à votre nom. Nous y envoyons votre argent.",
       "continue": "Continuer",
       "uploading": "Importation…",
       "capture": "Prendre une photo",
@@ -346,7 +332,6 @@
       "submitFailed": "Envoi impossible. Vérifiez votre connexion et réessayez.",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "authRequired": "Connectez-vous pour terminer l'inscription vendeur.",
-      "permissionDenied": "Cette inscription appartient à un autre compte. Connectez-vous avec le numéro invité ou contactez-nous.",
       "draftLocked": "Vous êtes approuvé : la boutique ne se modifie plus ici. Contactez-nous pour la changer.",
       "notFound": "Inscription introuvable. Contactez-nous.",
       "retryHint": "Vérifiez votre connexion, puis réessayez."
@@ -598,7 +583,6 @@
     },
     "success": {
       "live": "Votre produit est en vente !",
-      "moderation": "Envoyé. Nous vous dirons sur WhatsApp quand notre équipe l'aura vérifié.",
       "evidence": "Enregistré. Ajoutez de vraies photos avant de vendre.",
       "draft": "Enregistré. Pas encore en vente."
     },
@@ -1475,8 +1459,7 @@
       "retryHint": "Vérifiez votre connexion, puis réessayez."
     },
     "emptyNeedsAction": {
-      "title": "Rien ne vous attend",
-      "body": "Les nouvelles commandes apparaissent ici en premier. Nous vous envoyons aussi un message WhatsApp."
+      "title": "Rien ne vous attend"
     },
     "emptyFiltered": {
       "title": "Aucune commande dans cette vue",

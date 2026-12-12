@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { bookAVisitPath } from "../../../../../lib/book-a-visit";
 
-import { getVendorJoinUrl, getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
+import { getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
 
 type PitchTranslator = {
   (key: string, values?: Record<string, string | number>): string;
@@ -28,7 +28,6 @@ const VERTICAL_COLORS: Record<(typeof VERTICAL_KEYS)[number], string> = {
 
 export function Hero({ locale, t }: HeroProps) {
   const loginUrl = getVendorLoginUrl(locale);
-  const joinUrl = getVendorJoinUrl(locale);
   const portalUrl = getVendorPortalUrl(locale);
 
   return (
@@ -51,7 +50,7 @@ export function Hero({ locale, t }: HeroProps) {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <LinkButton
-            href={joinUrl}
+            href={bookAVisitPath(locale)}
             variant="primary"
             size="lg"
             data-testid="vendor-hero-cta"
@@ -83,15 +82,6 @@ export function Hero({ locale, t }: HeroProps) {
             </a>
           </p>
         ) : null}
-        <p className="text-sm text-text-2">
-          <Link
-            className="font-medium text-primary underline-offset-2 hover:underline"
-            data-testid="book-a-visit-hero-link"
-            href={bookAVisitPath(locale)}
-          >
-            {t("bookVisit.label")}
-          </Link>
-        </p>
 
         <div className="space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-text-2">

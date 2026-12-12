@@ -145,8 +145,7 @@
       "viewProduct": "View {name}"
     },
     "listing": {
-      "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "sellersFrom": "{count} sellers from {price}"
     }
   },
   "apiErrors": {
