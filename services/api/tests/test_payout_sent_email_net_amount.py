@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.services.notifications.adapters.email import render_email_html
 
 
-def _render(payload: dict) -> tuple[str, str]:
+def _render(payload: dict[str, Any]) -> tuple[str, str]:
     subject, body, _, _ = render_email_html("payout_sent", payload=payload)
     return subject, body
 
