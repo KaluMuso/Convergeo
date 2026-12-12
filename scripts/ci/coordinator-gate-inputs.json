@@ -658,7 +658,7 @@
   "approval": "NEW_PROPOSAL_REQUIRES_INDEPENDENT_REVIEW",
   "source_sha256": {
     "apps/vendor/app/[locale]/listings/[id]/edit/_components/listing-edit-form.stock.test.tsx": "d0c720be66c0ff73f68aca7f38c9a8fa1ca1e476105e93f2e005387d1adfc788",
-    "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx": "a9fd9ad653e0293edc807501ffd77d35933df3d260864a4a5505422a92d5b066",
+    "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx": "c214b3e9f1094dc2a9ad55fd2d7c4ed7c2bfb0d38a5a58c150860fde0fbf180b",
     "apps/vendor/app/[locale]/listings/import/_components/import-flow.stock.test.tsx": "a9878c1a622a99d8a4dce41f2b44c4bdbed84e13cbbbf2558118a4f31b513795",
     "docs/ops/lenco/f2-required-nodes.txt": "2e12601cec119caf1e952187bf86238e487aa3f09732c0c2bad258e561fb5cc3",
     "scripts/ci/apply_service_adoption.py": "2ac01a2976982888928f437cfaa1024b041cb4011641a19e88daafbf63e18e6a",
@@ -713,7 +713,7 @@
     "services/api/tests/test_ticket_wallet.py": "0de98b67f9f467f27ca3d05007e097b757771b581abdd9c345b29f10d11c6b4b",
     "services/api/tests/test_vendor_analytics.py": "57c16d6b817b39c52955fa1983fbb104384c43f170f0dcd9eea375264e20df1b",
     "services/api/tests/test_vendor_listing_schema.py": "1bfba316ef9b733da49cad8b048e781f617800cbb138cc4db4eff91ff04a478e",
-    "services/api/tests/test_vendor_stock_adjustment.py": "fcd24d0e9b5c68e208967620513906eccdc8122d23323b10ebb4c1dd3ab08adb",
+    "services/api/tests/test_vendor_stock_adjustment.py": "3c1ece8a87220ddad51b442aa16c0198e737463625574d61a73a2660c448aa1d",
     "services/api/tests/test_vendor_stock_adjustment_db.py": "4da1a95be8d73b4feccc64d0a4628ab162292b1d611a6c2f28c47414e3c3f281",
     "services/api/tests/test_merchant_review_boundaries_db.py": "dcffd64920805dca987f3cc3e8df9a327ac67e8fab5b9bbe5faa88f7ae1ac539",
     "scripts/ci/guard_shared_service_adoption.py": "c346d883bd6c77eea70d1ff69fe87cdc83d2dd2d20e26fef1329b6f03bbd54ae",
