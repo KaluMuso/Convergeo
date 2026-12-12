@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
+import { ClipShareButton } from "./share-button";
 import { SizeChip } from "./size-chip";
 
 import type { Clip } from "./types";
@@ -110,6 +111,7 @@ export function ClipCard({
               {t("player.duration", { seconds: clip.duration_s })}
             </span>
           ) : null}
+          <ClipShareButton clipId={clip.id} vendorName={vendorName} />
         </div>
 
         <p className="text-sm font-medium text-text">
