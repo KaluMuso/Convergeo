@@ -670,7 +670,10 @@ describe("repeat actions, retry and navigation", () => {
     await docs();
     fireEvent.click(screen.getByRole("button", { name: "onboarding.kyc.continue" }));
     await review();
-    expect(screen.getByRole("button", { name: "onboarding.review.submitting" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "onboarding.review.submitting" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(mock.submit).toHaveBeenCalledTimes(1);
     await settle(pending, {});
     expect(readLocalDraft("A")).not.toBeNull();
@@ -825,10 +828,8 @@ describe("repeat actions, retry and navigation", () => {
     view.rerender(<OnboardingFlow locale="en" />);
     await waitFor(() => expect(mock.bootstrap).toHaveBeenCalledWith("A-refreshed"));
     await review();
-    const busy = screen.getByRole("button", {
-      name: "onboarding.review.submitting",
-    });
-    expect(busy).toBeDisabled();
+    const busy = screen.getByRole("button", { name: "onboarding.review.submitting" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(busy);
     expect(mock.submit).toHaveBeenCalledTimes(1);
     await settle(pending, {});
