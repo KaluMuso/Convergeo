@@ -9,7 +9,7 @@ backup differs in every part that can fail:
 | | Hetzner R2 backup | Independent B2 backup |
 |---|---|---|
 | Machine | Hetzner API host | OCI VM |
-| Database login | service-role connection string | `backup_reader` (read-only role, migration `20261212040000`) |
+| Database login | service-role connection string | `backup_reader` (read-only role, migration `20261212180000`) |
 | Storage | Cloudflare R2 | Backblaze B2 (different company) |
 | Who can decrypt | King's offline key | King's offline key **and** the restore-test key (secret half only on the OCI VM) |
 | Script | `infra/scripts/db-backup-r2.sh` | `infra/scripts/db-backup-b2.sh` |
@@ -77,7 +77,7 @@ repo (`postgresql-client-17`), AWS CLI v2 from the official installer (pick the 
 
 ## 3. Database login (founder, after the migration is pushed to prod)
 
-Migration `20261212040000_backup_reader_role.sql` creates the role without a password. It goes through the normal
+Migration `20261212180000_backup_reader_role.sql` creates the role without a password. It goes through the normal
 staging-then-prod push. After the prod push, in the Supabase SQL editor (run once, the password is not in any file):
 
 ```sql

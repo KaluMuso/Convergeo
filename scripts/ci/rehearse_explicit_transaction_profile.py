@@ -199,8 +199,10 @@ REVIEWED_SUFFIX = (
     "20261212020000_drop_rb_a4_merge_snapshot.sql",
     # P0 revoke browser-role access to vendor private columns (reversal documented).
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000_cod_unverified_contact_phone_flag.sql",
     # Read-only backup_reader role for the independent backup (additive, documented down).
-    "20261212040000_backup_reader_role.sql",
+    "20261212180000_backup_reader_role.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -795,9 +797,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 231 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 232 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 231 source migrations",
+            "disposable copy does not match 232 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -883,7 +885,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 231 migrations",
+                        "error: disposable failure cleanup could not restore 232 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1253,7 +1255,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 231 migrations"
+                    "normal full replay did not restore 232 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

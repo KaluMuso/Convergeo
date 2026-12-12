@@ -18,7 +18,7 @@ _REPO = Path(__file__).resolve().parents[3]
 _BACKUP = _REPO / "infra" / "scripts" / "db-backup-b2.sh"
 _RESTORE = _REPO / "infra" / "scripts" / "db-restore-test-b2.sh"
 _CRON = _REPO / "infra" / "cron" / "oci-backup.cron"
-_MIGRATION = _REPO / "supabase" / "migrations" / "20261212040000_backup_reader_role.sql"
+_MIGRATION = _REPO / "supabase" / "migrations" / "20261212180000_backup_reader_role.sql"
 
 _STUBS = {
     "psql": r"""#!/usr/bin/env bash
