@@ -521,19 +521,24 @@ def order_is_refund_blocked(order_id: str) -> bool:
     return True
 
 
-def order_has_open_dispute(order_id: str) -> bool:
+def order_has_open_dispute(order_id: str, *, excluding_dispute_id: str | None = None) -> bool:
     """True when an open / in-review dispute exists for the order.
+
+    ``excluding_dispute_id`` ignores the one dispute an admin is resolving right now,
+    so its own "release to vendor" / partial-remainder release is not held by the
+    dispute that is being closed. Any OTHER open dispute still holds.
 
     Raises ``ReleaseAccountingError`` when disputes cannot be queried so release
     cannot proceed as if the order were undisputed.
     """
     order_sql = _sql_uuid(order_id)
     statuses_sql = ", ".join(sql_literal(status) for status in sorted(OPEN_DISPUTE_STATUSES))
+    exclude_sql = f"\n  AND id <> {_sql_uuid(excluding_dispute_id)}" if excluding_dispute_id else ""
     script = f"""
 SELECT count(*)::text
 FROM public.disputes
 WHERE order_id = {order_sql}
-  AND status IN ({statuses_sql});
+  AND status IN ({statuses_sql}){exclude_sql};
 """
     result = run_sql_script(script)
     return _require_count_row(result, error_code="dispute_lookup_failed") > 0
