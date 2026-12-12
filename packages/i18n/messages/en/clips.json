@@ -54,6 +54,7 @@
   },
   "overlay": {
     "shopThisClip": "Shop this clip",
+    "moreProducts": "+{count} more",
     "title": "In this clip",
     "close": "Close",
     "addToCart": "Add to cart",
