@@ -15,9 +15,11 @@ import type { Clip } from "./types";
 const push = vi.fn();
 const isFollowingVendor = vi.fn();
 const setVendorFollow = vi.fn();
+const hasCustomerSession = vi.fn();
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../../../lib/engagement-api", () => ({
+  hasCustomerSession: () => hasCustomerSession(),
   isFollowingVendor: (id: string) => isFollowingVendor(id),
   setVendorFollow: (id: string, follow: boolean) => setVendorFollow(id, follow),
   setClipLike: vi.fn(),
@@ -58,6 +60,8 @@ beforeEach(() => {
   push.mockReset();
   isFollowingVendor.mockReset();
   setVendorFollow.mockReset();
+  hasCustomerSession.mockReset();
+  hasCustomerSession.mockResolvedValue(false);
 });
 
 afterEach(cleanup);
@@ -79,6 +83,22 @@ describe("follow the shop from a clip", () => {
 
     expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/en\/login\?next=/));
     expect(setVendorFollow).not.toHaveBeenCalled();
+  });
+
+  it("follows instead of asking a signed-in shopper to sign in when the list could not be read", async () => {
+    isFollowingVendor.mockResolvedValue(null);
+    hasCustomerSession.mockResolvedValue(true);
+    setVendorFollow.mockResolvedValue(true);
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(screen.getByTestId("vendor-follow"));
+
+    expect(push).not.toHaveBeenCalled();
+    expect(setVendorFollow).toHaveBeenCalledWith("v1", true);
+    await waitFor(() =>
+      expect(screen.getByTestId("vendor-follow")).toHaveAttribute("aria-pressed", "true"),
+    );
   });
 
   it("follows the shop for a signed-in shopper", async () => {

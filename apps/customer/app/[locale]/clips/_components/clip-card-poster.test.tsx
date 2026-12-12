@@ -11,6 +11,7 @@ import clipsMessages from "../../../../../../packages/i18n/messages/en/clips.jso
 // follow API; neither exists in jsdom, so both are stubbed: signed out, no router.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../../../lib/engagement-api", () => ({
+  hasCustomerSession: vi.fn().mockResolvedValue(false),
   isFollowingVendor: vi.fn().mockResolvedValue(null),
   setVendorFollow: vi.fn().mockResolvedValue(false),
   setClipLike: vi.fn().mockResolvedValue(null),

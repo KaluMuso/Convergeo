@@ -17,6 +17,7 @@ const setClipLike = vi.fn();
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../../../lib/engagement-api", () => ({
+  hasCustomerSession: vi.fn().mockResolvedValue(false),
   isFollowingVendor: vi.fn().mockResolvedValue(null),
   setVendorFollow: vi.fn().mockResolvedValue(false),
   setClipLike: (id: string, like: boolean) => setClipLike(id, like),

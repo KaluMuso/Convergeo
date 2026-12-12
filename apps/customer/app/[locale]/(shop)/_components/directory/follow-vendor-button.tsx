@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
+  hasCustomerSession,
   isFollowingVendor,
   setVendorFollow,
 } from "../../../../../lib/engagement-api";
@@ -24,11 +25,7 @@ type FollowVendorButtonProps = {
  * Follow / unfollow a store (PUT|DELETE /vendors/{id}/follow). Signed-out
  * shoppers are sent to login and returned here.
  */
-export function FollowVendorButton({
-  vendorId,
-  locale,
-  labels,
-}: FollowVendorButtonProps) {
+export function FollowVendorButton({ vendorId, locale, labels }: FollowVendorButtonProps) {
   const router = useRouter();
   const [following, setFollowing] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,14 +43,20 @@ export function FollowVendorButton({
   }, [vendorId]);
 
   const onClick = async () => {
-    if (following === null) {
-      const next =
-        typeof window !== "undefined" ? window.location.pathname : `/${locale}`;
-      router.push(`/${locale}/login?next=${encodeURIComponent(next)}`);
-      return;
+    let current = following;
+    if (current === null) {
+      // null means "signed out" or "the follow list could not be read". Only
+      // the first should send the shopper to the login page; a signed-in
+      // shopper just follows (following twice is a no-op on the server).
+      if (!(await hasCustomerSession())) {
+        const next = typeof window !== "undefined" ? window.location.pathname : `/${locale}`;
+        router.push(`/${locale}/login?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      current = false;
     }
     setBusy(true);
-    const target = !following;
+    const target = !current;
     const ok = await setVendorFollow(vendorId, target);
     setBusy(false);
     if (!ok) {
@@ -95,11 +98,7 @@ export function FollowVendorButton({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {isFollowing ? (
-          <path d="m5 12.5 4.5 4.5L19 7.5" />
-        ) : (
-          <path d="M12 5v14M5 12h14" />
-        )}
+        {isFollowing ? <path d="m5 12.5 4.5 4.5L19 7.5" /> : <path d="M12 5v14M5 12h14" />}
       </svg>
       {isFollowing ? labels.following : labels.follow}
     </button>

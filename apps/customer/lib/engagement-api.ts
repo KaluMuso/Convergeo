@@ -138,20 +138,68 @@ export async function hasCustomerSession(): Promise<boolean> {
 
 type FollowListResponse = { items: Array<{ vendor_id: string }> };
 
-/** Whether the signed-in customer follows `vendorId`; null when signed out or on error. */
+/** The API's largest follow page; the list is read page by page beyond it. */
+const FOLLOW_PAGE_SIZE = 50;
+/** Stop after this many pages (500 shops) rather than loop on a bad response. */
+const FOLLOW_MAX_PAGES = 10;
+/** A clip feed mounts up to three Follow buttons at once; they share one read. */
+const FOLLOW_CACHE_MS = 60_000;
+
+let followCache: { token: string; at: number; ids: Promise<Set<string> | null> } | null = null;
+
+/** Test hook: forget the shared follow list. */
+export function resetFollowCacheForTests(): void {
+  followCache = null;
+}
+
+async function loadFollowedVendorIds(token: string): Promise<Set<string> | null> {
+  const ids = new Set<string>();
+  for (let page = 0; page < FOLLOW_MAX_PAGES; page += 1) {
+    const offset = page * FOLLOW_PAGE_SIZE;
+    const query = offset === 0 ? "" : `&offset=${offset}`;
+    const data = await apiRequest<FollowListResponse>(
+      `/me/follows?limit=${FOLLOW_PAGE_SIZE}${query}`,
+      { method: "GET", token },
+    );
+    if (!data) {
+      return page === 0 ? null : ids;
+    }
+    for (const item of data.items) {
+      ids.add(item.vendor_id);
+    }
+    // A short page is the last one (a suspended shop can make a page shorter,
+    // which at worst ends the read one page early).
+    if (data.items.length < FOLLOW_PAGE_SIZE) {
+      break;
+    }
+  }
+  return ids;
+}
+
+/**
+ * Whether the signed-in customer follows `vendorId`; null when signed out or
+ * when the follow list could not be read.
+ *
+ * Reads every page of follows, not only the first 50, so a shopper who follows
+ * many shops never sees "Follow" on one they already follow. Buttons mounted
+ * together (three clips in the feed, a shop list) share one read for a minute.
+ */
 export async function isFollowingVendor(vendorId: string): Promise<boolean | null> {
   const token = await getAccessToken();
   if (!token) {
     return null;
   }
-  const data = await apiRequest<FollowListResponse>("/me/follows?limit=50", {
-    method: "GET",
-    token,
-  });
-  if (!data) {
+  const now = Date.now();
+  if (!followCache || followCache.token !== token || now - followCache.at > FOLLOW_CACHE_MS) {
+    followCache = { token, at: now, ids: loadFollowedVendorIds(token) };
+  }
+  const ids = await followCache.ids;
+  if (!ids) {
+    // A failed read is not remembered, so the next button tries again.
+    followCache = null;
     return null;
   }
-  return data.items.some((item) => item.vendor_id === vendorId);
+  return ids.has(vendorId);
 }
 
 /** PUT/DELETE /vendors/{id}/follow (204). Returns false on any failure. */
@@ -168,6 +216,19 @@ export async function setVendorFollow(vendorId: string, follow: boolean): Promis
         headers: { Authorization: `Bearer ${token}` },
       },
     );
+    if (response.ok) {
+      // Keep the shared list true so other buttons on the page agree.
+      const cached = followCache;
+      if (cached && cached.token === token) {
+        void cached.ids.then((ids) => {
+          if (follow) {
+            ids?.add(vendorId);
+          } else {
+            ids?.delete(vendorId);
+          }
+        });
+      }
+    }
     return response.ok;
   } catch {
     return false;
