@@ -267,6 +267,50 @@ def remaining_escrow_ngwee(order_id: str) -> int:
     )
 
 
+ESCROW_RELEASE_EXCEEDS_HELD = "escrow_release_exceeds_held"
+
+
+def manual_release_guard_sql(order_id: str, amount_ngwee: int) -> str:
+    """``precondition_sql`` for a manual escrow release: lock + authoritative re-check.
+
+    Takes the same per-order ``order_escrow`` advisory lock the other escrow money
+    paths use, then recomputes the held escrow INSIDE the posting transaction and
+    aborts it when ``amount_ngwee`` exceeds it. A read in the router is only advisory:
+    two concurrent releases that each fit alone would otherwise both pass.
+    """
+    order_sql = _sql_uuid(order_id)
+    return f"""
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO $release_guard$
+DECLARE
+  v_held bigint;
+BEGIN
+  SELECT
+      coalesce(sum(CASE WHEN lt.kind IN (
+        'charge_received', 'escrow_hold', 'cod_receivable_opened', 'coupon_funding'
+      ) THEN abs(lp.amount_ngwee) ELSE 0 END), 0)
+    - coalesce(sum(CASE WHEN lt.kind IN (
+        'commission_capture', 'delivery_fee_capture', 'release_to_vendor'
+      ) THEN abs(lp.amount_ngwee) ELSE 0 END), 0)
+    - coalesce(sum(CASE WHEN lt.kind IN ('refund_lane1', 'refund_lane2', 'refund_reversal')
+        THEN lp.amount_ngwee ELSE 0 END), 0)
+    + coalesce(sum(CASE WHEN lt.kind = 'event_advance_recovery'
+        THEN abs(lp.amount_ngwee) ELSE 0 END), 0)
+  INTO v_held
+  FROM public.ledger_transactions lt
+  INNER JOIN public.ledger_postings lp ON lp.transaction_id = lt.id
+  INNER JOIN public.ledger_accounts la ON la.id = lp.account_id
+  WHERE lt.order_id = {order_sql}
+    AND la.kind = 'escrow';
+
+  IF v_held < {int(amount_ngwee)} THEN
+    RAISE EXCEPTION '{ESCROW_RELEASE_EXCEEDS_HELD}' USING ERRCODE = 'P0001';
+  END IF;
+END
+$release_guard$;
+"""
+
+
 def release_remainder_snapshot(order_id: str) -> tuple[int, int, int]:
     """(remaining escrow now, commission captured, delivery fee captured) in ONE read.
 

@@ -1762,6 +1762,43 @@ jobs:
           print(f"OK: {len(required)} stock claim race cases passed (0 skipped).")
           PY
 
+      - name: Manual escrow release cap DB regression (sequential + concurrent)
+        # The cap's authority is SQL (order_escrow advisory lock + recomputed held
+        # escrow inside the posting transaction), so it is only provable against a
+        # real migrated database. The module `db` fixture skips without Postgres; the
+        # next step fails the job on any skip. Isolated: own schema reset and process.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_manual_escrow_release_pg.py -q \
+            --junit-xml=manual-escrow-release.xml
+
+      - name: Prove the manual escrow release cap ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_release_is_reduced_by_the_previous_release_and_boundary_is_exact",
+              "test_two_concurrent_releases_that_fit_alone_cannot_both_post",
+          }
+          try:
+              cases = list(ET.parse("manual-escrow-release.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} manual escrow release cases passed (0 skipped).")
+          PY
+
       - name: Staging cleanup DB regression (notification-outbox scope)
         # build_cleanup_sql()'s outbox DELETE is only provable against a real
         # migrated database: tests/test_staging_cod_fixture.py asserts the SQL
