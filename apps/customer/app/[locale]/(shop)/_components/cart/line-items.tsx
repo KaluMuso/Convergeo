@@ -46,6 +46,10 @@ type CartLineItemProps = {
   locale: string;
   notice?: ChangeNotice;
   labels: CartLineItemLabels;
+  /** Line cannot be purchased (stock, inactive, or conflict). */
+  unavailable?: boolean;
+  /** Checkout or URL asked us to draw attention to this line. */
+  highlighted?: boolean;
   onQtyChange: (listingId: string, qty: number) => Promise<void>;
   onRemove: (listingId: string) => Promise<void>;
   onSaveForLater?: (listingId: string) => Promise<void>;
@@ -60,12 +64,14 @@ export function CartLineItem({
   locale,
   notice,
   labels,
+  unavailable = false,
+  highlighted = false,
   onQtyChange,
   onRemove,
   onSaveForLater,
 }: CartLineItemProps) {
   const title = cartLineTitle(item, labels.untitledItem);
-  const outOfStock = isOutOfStock(notice);
+  const outOfStock = unavailable || isOutOfStock(notice);
   const offerDiscount =
     typeof item.list_line_total_ngwee === "number"
       ? Math.max(0, item.list_line_total_ngwee - item.line_total_ngwee)
@@ -94,7 +100,15 @@ export function CartLineItem({
   return (
     <article
       data-testid={`cart-line-${item.listing_id}`}
-      className="flex flex-col gap-3 rounded border border-border bg-surface p-3"
+      data-cart-highlighted={highlighted ? "true" : undefined}
+      className={[
+        "flex flex-col gap-3 rounded border bg-surface p-3",
+        highlighted
+          ? "border-warning ring-2 ring-warning/40"
+          : unavailable
+            ? "border-danger/50"
+            : "border-border",
+      ].join(" ")}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
