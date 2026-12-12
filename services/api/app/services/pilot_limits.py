@@ -36,6 +36,9 @@ DAILY_PLATFORM_KEY = "pilot_max_daily_platform_ngwee"
 _KEYS = (ORDER_KEY, DAILY_CUSTOMER_KEY, DAILY_PLATFORM_KEY)
 
 LUSAKA = timezone(timedelta(hours=2), "Africa/Lusaka")  # CAT, no DST
+# Pay-later: a prepaid checkout counts toward the daily caps only once it is paid
+# (``completed``). Cash on delivery has no payment step, so a live COD checkout still
+# counts while ``pending``. An unpaid hold must never block other customers or the buyer.
 _COUNTED_GROUP_STATUSES = ("pending", "completed")
 _CACHE_TTL_SECONDS = 30.0
 _cache: tuple[float, PilotLimits] | None = None
@@ -132,7 +135,7 @@ def _spent_today_ngwee(
 ) -> int:
     query = (
         client.table("checkout_groups")
-        .select("id, total_ngwee")
+        .select("id, total_ngwee, status")
         .in_("status", list(_COUNTED_GROUP_STATUSES))
         .gte("created_at", since.isoformat())
         .neq("id", exclude_group_id)
@@ -145,13 +148,18 @@ def _spent_today_ngwee(
     group_ids = [str(g["id"]) for g in groups]
     live = _rows(
         client.table("orders")
-        .select("checkout_group_id")
+        .select("checkout_group_id, cod")
         .in_("checkout_group_id", group_ids)
         .neq("status", "cancelled")
         .execute()
     )
     live_ids = {str(o["checkout_group_id"]) for o in live}
-    return sum(int(g["total_ngwee"]) for g in groups if str(g["id"]) in live_ids)
+    cod_ids = {str(o["checkout_group_id"]) for o in live if o.get("cod")}
+    return sum(
+        int(g["total_ngwee"])
+        for g in groups
+        if str(g["id"]) in live_ids and (g.get("status") == "completed" or str(g["id"]) in cod_ids)
+    )
 
 
 def enforce_pilot_limits(

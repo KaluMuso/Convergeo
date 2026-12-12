@@ -237,6 +237,8 @@
       "event_schedule_changed": "Un événement réservé a une nouvelle date ou un nouveau lieu.",
       "flag_dismissed": "Nous avons examiné votre signalement ; aucune action n'était nécessaire.",
       "order_refund_required": "Le vendeur n'a pas pu honorer votre commande ; nous organisons votre remboursement.",
+      "unpaid_order_expired": "Commande annulée — paiement non reçu",
+      "unpaid_order_reminder": "La commande {ref} attend votre paiement. Payez dans les 30 minutes, sinon elle sera annulée.",
       "payment_received": "Nous avons reçu votre paiement. Il est conservé en sécurité par Convergeo jusqu'à la livraison.",
       "rfq_expired": "Votre demande de service a expiré sans devis. Vous pouvez la republier.",
       "rfq_reply": "Vous avez une nouvelle réponse à votre demande."

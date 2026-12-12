@@ -649,8 +649,8 @@ class TestOrderJobsDatabaseFailures:
         from app.services.db import SqlResult
 
         def fail_second_call(script: str) -> SqlResult:
-            if "unpaid_order_cancel_hours" in script:
-                return SqlResult(ok=True, rows=['"12"'], error=None)
+            if "unpaid_order_window_minutes" in script:
+                return SqlResult(ok=True, rows=['"120"'], error=None)
             return SqlResult(ok=False, rows=[], error="timeout")
 
         monkeypatch.setattr("app.routers.internal_order_jobs.run_sql_script", fail_second_call)
