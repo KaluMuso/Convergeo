@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../../../lib/engagement-api", () => ({
   isFollowingVendor: vi.fn().mockResolvedValue(null),
   setVendorFollow: vi.fn().mockResolvedValue(false),
+  setClipLike: vi.fn().mockResolvedValue(null),
 }));
 
 import { ClipCard } from "./clip-card";

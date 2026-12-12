@@ -174,6 +174,27 @@ export async function setVendorFollow(vendorId: string, follow: boolean): Promis
   }
 }
 
+export type ClipLikeState = { clip_id: string; liked: boolean; like_count: number };
+
+/**
+ * POST/DELETE /clips/{id}/like. Liking twice, or removing a like that is not
+ * there, is a success on the server. Returns "signed_out" when there is no
+ * session (the caller sends the shopper to sign in) and null on any failure.
+ */
+export async function setClipLike(
+  clipId: string,
+  like: boolean,
+): Promise<ClipLikeState | "signed_out" | null> {
+  const token = await getAccessToken();
+  if (!token) {
+    return "signed_out";
+  }
+  return apiRequest<ClipLikeState>(`/clips/${encodeURIComponent(clipId)}/like`, {
+    method: like ? "POST" : "DELETE",
+    token,
+  });
+}
+
 /**
  * Back-in-stock alert: POST /me/listing-alerts {listing_id, kind:"back_in_stock"}
  * (retention API, 201). Returns "signed_out" when there is no session so the

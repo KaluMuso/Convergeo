@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../../../lib/engagement-api", () => ({
   isFollowingVendor: (id: string) => isFollowingVendor(id),
   setVendorFollow: (id: string, follow: boolean) => setVendorFollow(id, follow),
+  setClipLike: vi.fn(),
 }));
 vi.mock("@vergeo/ui/src/toast", () => ({ emitToastKey: vi.fn(), notify: { success: vi.fn() } }));
 

@@ -6,8 +6,10 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { FollowVendorButton } from "../../(shop)/_components/directory/follow-vendor-button";
 
+import { ClipLikeButton } from "./like-button";
 import { ClipShareButton } from "./share-button";
 import { SizeChip } from "./size-chip";
+import { useClipLike } from "./use-clip-like";
 
 import type { Clip } from "./types";
 
@@ -44,6 +46,7 @@ export function ClipCard({
   const t = useTranslations("clips");
   const locale = useLocale();
   const vendorName = clip.vendor.display_name ?? "";
+  const like = useClipLike(clip, locale);
 
   return (
     <section
@@ -134,6 +137,7 @@ export function ClipCard({
               {t("player.duration", { seconds: clip.duration_s })}
             </span>
           ) : null}
+          <ClipLikeButton liked={like.liked} count={like.count} onToggle={like.toggle} />
           <ClipShareButton clipId={clip.id} vendorName={vendorName} />
         </div>
 
@@ -182,10 +186,7 @@ export function ClipCard({
           </p>
         ) : null}
 
-        <p className="text-xs text-muted">
-          {t("feed.likeCount", { count: clip.like_count })} ·{" "}
-          {t("feed.viewCount", { count: clip.view_count })}
-        </p>
+        <p className="text-xs text-muted">{t("feed.viewCount", { count: clip.view_count })}</p>
 
         {/* ------------------------------------------------------------------
             M17-P05 OVERLAY MOUNT POINT
