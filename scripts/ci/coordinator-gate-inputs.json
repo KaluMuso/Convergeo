@@ -651,7 +651,8 @@
     "20261212010000_shop_sticker_flag.sql": "acb4eaafb39af30cd0accd97a71e83470522b5edd8072ca19ae266187e5549d8",
     "20261212020000_drop_rb_a4_merge_snapshot.sql": "3674baf3e63e13f182d8ca537ef04053a0b4fbe7d94bd374ad3fd4551843f36b",
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql": "3641dddd9586ba23de0b2e45a83d7b638f08e7a92e7d7e2f465ee306b5529c07",
-    "20261212170000_cod_unverified_contact_phone_flag.sql": "3fd7fe34c1c200e45c43bb45a569ce8b9695db846a477488603b417a7b15b936"
+    "20261212170000_cod_unverified_contact_phone_flag.sql": "3fd7fe34c1c200e45c43bb45a569ce8b9695db846a477488603b417a7b15b936",
+    "20261212180000_backup_reader_role.sql": "128f677f7ed8b42840b82ce56707acf81d1e96102c08ae0114927f9fedbf85ec"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -667,7 +668,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "08e420a0775fba61f03e36de106b7571d20bc3dcf5fb53a62235056569d18711",
+    "scripts/ci/run_financial_real_stack.py": "94c322964c799ec3b0b12a1b20a79fe5e1bbcee23451ab32a6e98bb8d3fd52d9",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",

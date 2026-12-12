@@ -219,6 +219,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261212030000",
     # COD typed-phone pilot flag (additive, documented down).
     "20261212170000",
+    # Read-only backup_reader role for the independent backup (additive, documented down).
+    "20261212180000",
 }
 
 

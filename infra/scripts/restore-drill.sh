@@ -69,7 +69,7 @@ wait_for_postgres() {
 # Route pg_dump/psql through the drill Postgres container so client major always
 # matches the server (CI runners may ship postgresql-client 17+ while PG_IMAGE is 16).
 setup_docker_pg_client_shims() {
-  if [[ -z "${PG_CONTAINER}" ]]; then
+  if [[ -z "${PG_CONTAINER:-}" ]]; then
     return 0
   fi
 
