@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from app.errors import AppError
 from app.main import create_app
 from app.routers.admin_disputes import (
     ORDER_EVIDENCE_BUCKET,
@@ -94,9 +95,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     updated.append(dict(row))
@@ -229,8 +228,8 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             return AuditFakeQuery(row)
 
     service_client = MagicMock()
-    service_client.client.table.side_effect = (
-        lambda name: AuditFakeTable() if name == "audit_log" else MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        AuditFakeTable() if name == "audit_log" else MagicMock()
     )
     monkeypatch.setattr(
         "app.core.admin_audit.get_supabase_service_client",
@@ -623,6 +622,10 @@ def test_decide_refund_refused_409_when_payouts_disabled(
     post_transaction = MagicMock()
     monkeypatch.setattr("app.services.refunds.execute.post_transaction", post_transaction)
     monkeypatch.setattr("app.services.disputes.service.load_restocking_fee_bps", lambda _c: 1000)
+    # Release lookup needs Postgres; this test is about the payouts-off refusal.
+    monkeypatch.setattr(
+        "app.services.disputes.service._refuse_refund_after_release", lambda *_a, **_k: None
+    )
     ledger_before = len(fake_client.tables["ledger_transactions"].rows)
 
     payload: dict[str, Any] = {
@@ -647,3 +650,33 @@ def test_decide_refund_refused_409_when_payouts_disabled(
     assert len(fake_client.tables["ledger_transactions"].rows) == ledger_before
     assert fake_client.tables["disputes"].rows[0]["status"] == "under_review"
     assert audit_rows == []
+
+
+@pytest.mark.parametrize("code", ["dispute_release_not_posted", "dispute_release_already_posted"])
+def test_decide_blocked_by_release_state_is_audited_and_returns_409(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    code: str,
+) -> None:
+    _seed_order_bundle(fake_client, order_id=ORDER_ID, checkout_group_id=CHECKOUT_GROUP_ID)
+    _seed_dispute(fake_client, dispute_id=DISPUTE_ID, order_id=ORDER_ID)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    audit_inserts = _mock_audit_insert(monkeypatch)
+
+    def blocked(service_client: Any, **kwargs: Any) -> MagicMock:
+        raise AppError(code=code, message="blocked", http_status=409)
+
+    monkeypatch.setattr("app.routers.admin_disputes.resolve", blocked)
+
+    response = admin_disputes_client.post(
+        f"/admin/disputes/{DISPUTE_ID}/decide",
+        headers=_auth_headers(),
+        json={"decision": "release", "note": "Admin reviewed evidence and decided."},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == code
+    blocked_rows = [r for r in audit_inserts if r["action"] == "admin.disputes.decide_blocked"]
+    assert len(blocked_rows) == 1
+    assert blocked_rows[0]["after"]["dispute"]["blocked"] == code

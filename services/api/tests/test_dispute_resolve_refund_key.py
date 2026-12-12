@@ -10,10 +10,14 @@ import pytest
 from app.errors import AppError
 from app.services.disputes.service import resolve
 from app.services.disputes.state import DisputeStatus
+from app.services.escrow.release import ReleaseResult
 
 DISPUTE_ID = "d1d1d1d1-d1d1-d1d1-d1d1-d1d1d1d1d1d1"
 ORDER_ID = "70707070-7070-7070-7070-707070707070"
 S = "app.services.disputes.service."
+
+
+_RELEASED = ReleaseResult(order_id="o", outcome="released", reason="buyer_confirm_received")
 
 
 def _run(
@@ -37,7 +41,8 @@ def _run(
         patch(S + "resolve_operator_refund_destination", return_value=("260971234567", "mtn")),
         patch(S + "execute_refund", execute),
         patch(S + "_lane2_return_transport_for_partial", return_value=0),
-        patch(S + "evaluate_and_release"),
+        patch(S + "evaluate_and_release", return_value=_RELEASED),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute", transition),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):
@@ -88,6 +93,7 @@ def test_failed_refund_refusal_keeps_dispute_open() -> None:
         patch(S + "ensure_refund_allowed"),
         patch(S + "resolve_operator_refund_destination", return_value=("260971234567", "mtn")),
         patch(S + "execute_refund", execute),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute", transition),
         pytest.raises(AppError) as exc_info,
     ):
@@ -110,7 +116,8 @@ def test_release_decision_ignores_refund_key() -> None:
         patch(S + "resolve_transition", return_value=object()),
         patch(S + "ensure_refund_allowed") as ensure,
         patch(S + "execute_refund", execute),
-        patch(S + "evaluate_and_release"),
+        patch(S + "evaluate_and_release", return_value=_RELEASED),
+        patch(S + "_refuse_refund_after_release"),
         patch(S + "transition_dispute"),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):
