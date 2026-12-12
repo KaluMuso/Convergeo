@@ -1,9 +1,13 @@
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "@vergeo/i18n";
+import { DEFAULT_LOCALE, LOCALES, stripEnglishPlaceholdersInTree, type Locale } from "@vergeo/i18n";
 
 import bemCommon from "../../../packages/i18n/messages/bem/common.json";
 import enCommon from "../../../packages/i18n/messages/en/common.json";
 import frCommon from "../../../packages/i18n/messages/fr/common.json";
 import nyaCommon from "../../../packages/i18n/messages/nya/common.json";
+
+type StripInput = Parameters<typeof stripEnglishPlaceholdersInTree>[0];
+const strip = <T,>(tree: T): T =>
+  stripEnglishPlaceholdersInTree(tree as unknown as StripInput) as unknown as T;
 
 export type ErrorPageCopy = (typeof enCommon)["errorPage"];
 
@@ -11,8 +15,8 @@ export type ErrorPageCopy = (typeof enCommon)["errorPage"];
 // shared `common.errorPage` copy statically. zh has none yet and falls back to English.
 const byLocale: Partial<Record<Locale, ErrorPageCopy>> = {
   en: enCommon.errorPage,
-  bem: bemCommon.errorPage,
-  nya: nyaCommon.errorPage,
+  bem: strip(bemCommon.errorPage),
+  nya: strip(nyaCommon.errorPage),
   fr: frCommon.errorPage,
 };
 

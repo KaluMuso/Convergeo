@@ -35,7 +35,7 @@ afterEach(() => {
   mockedGetVendorJoinUrl.mockReturnValue(JOIN_URL);
 });
 
-describe("Cta sends new sellers to self-serve sign-up", () => {
+describe("Cta sends new sellers to Book a visit", () => {
   it("renders working links (never a disabled button) to sign-up and sign-in", () => {
     mockedGetVendorLoginUrl.mockReturnValue(LOGIN_URL);
     mockedGetVendorJoinUrl.mockReturnValue(JOIN_URL);
@@ -45,7 +45,7 @@ describe("Cta sends new sellers to self-serve sign-up", () => {
     expect(mockedGetVendorLoginUrl).toHaveBeenCalledWith("en");
     const cta = screen.getByTestId("vendor-signup-cta");
     expect(cta.tagName).toBe("A");
-    expect(cta).toHaveAttribute("href", JOIN_URL);
+    expect(cta).toHaveAttribute("href", "/en/book-a-visit");
     const signIn = screen.getByTestId("vendor-cta-signin-link");
     expect(signIn.tagName).toBe("A");
     expect(signIn).toHaveAttribute("href", LOGIN_URL);
@@ -56,7 +56,7 @@ describe("Cta sends new sellers to self-serve sign-up", () => {
   });
 });
 
-describe("Hero sends new sellers to self-serve sign-up", () => {
+describe("Hero sends new sellers to Book a visit", () => {
   it("renders working sign-up and sign-in links", () => {
     mockedGetVendorLoginUrl.mockReturnValue(LOGIN_URL);
     mockedGetVendorJoinUrl.mockReturnValue(JOIN_URL);
@@ -65,7 +65,7 @@ describe("Hero sends new sellers to self-serve sign-up", () => {
 
     const cta = screen.getByTestId("vendor-hero-cta");
     expect(cta.tagName).toBe("A");
-    expect(cta).toHaveAttribute("href", JOIN_URL);
+    expect(cta).toHaveAttribute("href", "/en/book-a-visit");
     expect(screen.getByTestId("vendor-signin-link")).toHaveAttribute("href", LOGIN_URL);
     expect(screen.queryByTestId("sell-invite-only-notice")).toBeNull();
     expect(container.querySelector("button[disabled]")).toBeNull();

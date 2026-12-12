@@ -152,10 +152,7 @@
       "body": "<p>感谢您的订购。</p><p><strong>订单：</strong> {order_id}</p><p><strong>总计：</strong> K{amount}</p>"
     },
     "kyc": {
-      "approved": {
-        "subject": "您的 Convergeo 卖家验证已通过",
-        "body": "<p>好消息 — 您的卖家身份验证已通过。</p><p>您现在可以在 Convergeo 上发布商品并接收放款。</p>"
-      },
+      "approved": {},
       "rejected": {
         "subject": "您的 Convergeo 卖家验证需要处理",
         "body": "<p>我们无法通过您的卖家验证。</p><p><strong>原因：</strong> {reason}</p><p>请在卖家应用中重新提交您的文件。</p>"
@@ -245,13 +242,11 @@
       "order_placed": "新订单 {ref}。请确认后开始处理。",
       "order_delivered": "订单 {ref} 已送达。",
       "kyc_submitted": "我们已收到您的认证资料，将尽快审核。",
-      "kyc_approved": "您的店铺已通过认证，现在可以收款了。",
       "kyc_rejected": "您的认证需要修改。打开查看原因。",
       "rfq_received": "有顾客向您询价。",
       "job_matched": "有新的工作与您的服务匹配。",
       "dispute_opened": "顾客对订单 {ref} 发起了争议，请及时回复。",
       "vendor_weekly_digest": "本周：{orders} 笔订单，销售额 {sales}，新增 {followers} 位关注者。",
-      "payout_sent": "您的提现款项正在汇往您的移动支付号码。",
       "payout_failed": "您的提现款项发送失败。请检查收款号码。",
       "quote_accepted": "有顾客接受了您的报价。打开即可开始工作。",
       "extras_quoted": "我们已为 {name} 向您报价。",

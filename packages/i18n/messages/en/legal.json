@@ -6,7 +6,7 @@
     "legalHeading": "Legal",
     "helpHeading": "Help",
     "sellHeading": "Sell on Convergeo",
-    "paymentNote": "Mobile Money (MTN or Airtel) · Card",
+    "paymentNote": "Mobile Money (MTN and Airtel)",
     "copyright": "© {year} {appName}. All rights reserved.",
     "links": {
       "terms": "Terms of service",
@@ -15,7 +15,8 @@
       "vendorAgreement": "Vendor agreement",
       "help": "Help centre",
       "contact": "Contact us",
-      "sell": "Start selling"
+      "sell": "Start selling",
+      "bookAVisit": "Book a visit"
     }
   },
   "terms": {

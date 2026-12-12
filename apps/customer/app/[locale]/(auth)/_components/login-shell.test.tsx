@@ -74,7 +74,7 @@ const labels: AuthLoginLabels = {
   },
   divider: "or",
   emailToggle: "Use email instead",
-  phoneToggle: "Use phone instead",
+  phoneToggle: "Phone sign-in (coming soon)",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",
@@ -197,7 +197,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
 
     // And back to phone — the email/password path never disappears from the UI.
-    await user.click(screen.getByRole("button", { name: "Use phone instead" }));
+    await user.click(screen.getByRole("button", { name: "Phone sign-in (coming soon)" }));
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
   });
 
@@ -343,7 +343,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 
 describe("AuthLoginShell — email is the default tab while phone OTP is off (COD pilot)", () => {
   it.each(["customer", "vendor"] as const)(
-    "%s: email form first, phone reachable via toggle",
+    "%s: email form first, phone shown as coming soon",
     (variant) => {
       render(
         <AuthLoginShell
@@ -357,7 +357,7 @@ describe("AuthLoginShell — email is the default tab while phone OTP is off (CO
 
       expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Use phone instead" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Phone sign-in (coming soon)" })).toBeDisabled();
     },
   );
 });

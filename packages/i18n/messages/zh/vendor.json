@@ -61,10 +61,8 @@
       "headline": "免费上架。",
       "headlineEmphasis": "售出才付费。",
       "subheadline": "通过商品、服务、活动、供货和您的商户主页触达赞比亚各地的买家——尽在一个商家应用。",
-      "primaryCta": "开始开店 — 创建账号",
       "secondaryCta": "查看佣金",
-      "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "身份验证并获批后，卖家可使用免费套餐（最多 30 个商品）。"
+      "existingSellerCta": "Already selling? Open vendor portal"
     },
     "valueProps": {
       "heading": "五种增长方式",
@@ -111,21 +109,16 @@
     "howItWorks": {
       "heading": "运作方式",
       "steps": {
-        "signup": {
-          "title": "使用邀请登录",
-          "description": "使用您收到的邀请，在手机或电脑上登录商家应用——无需预付费用。"
-        },
+        "signup": {},
         "kyc": {
-          "title": "验证您的身份",
-          "description": "上传您的 NRC 和一张自拍。大多数卖家当天即可通过。"
+          "title": "验证您的身份"
         },
         "list": {
           "title": "上架您的首批商品",
           "description": "关联到我们的商品目录或快速上架。发布前即可查看您的佣金。"
         },
         "sell": {
-          "title": "向买家销售",
-          "description": "订单直接进入您的仪表板。试点期间买家货到付款。线上结算即将推出。"
+          "title": "向买家销售"
         }
       }
     },
@@ -134,9 +127,7 @@
       "intro": "未经认证的商品不会公开展示。从 T1 起步，随业务成长逐步升级。",
       "tiers": {
         "t1": {
-          "badge": "T1 · 商家",
-          "title": "当天开卖",
-          "description": "NRC 照片 + 自拍。最多 30 个商品；前 5 单每单上限 K500。"
+          "badge": "T1 · 商家"
         },
         "t2": {
           "badge": "T2 · 已认证企业",
@@ -156,36 +147,28 @@
       }
     },
     "payout": {
-      "heading": "线上结算：即将推出",
-      "promise": "试点期间，买家货到付款。",
-      "body": "买家付款将托管至送达。结算到您的 Mobile Money 号码即将上线；在此之前，我们会与每位卖家确认结算细节。"
+      "promise": "试点期间，买家货到付款。"
     },
     "faq": {
       "heading": "常见问题",
       "items": {
         "fees": {
-          "question": "有月费吗？",
-          "answer": "没有。Convergeo 上线期间免费上架。只有售出时才支付佣金。免费套餐最多包含 30 个商品。"
+          "question": "有月费吗？"
         },
         "payout": {
-          "question": "我什么时候收款？",
-          "answer": "买家可用 Mobile Money、银行卡或货到付款。在线结算即将上线——我们会与每位卖家确认时间。"
+          "question": "我什么时候收款？"
         },
         "whatCanISell": {
           "question": "我可以卖什么？",
           "answer": "商品、服务、活动门票、批发供货和商户目录，涵盖我们的上线类别——食品杂货、美妆、时尚、电子产品、家居用品等。违禁物品（二手手机、酒类、药品等）被禁止。"
         },
         "kyc": {
-          "question": "认证需要多长时间？",
-          "answer": "持有有效 NRC 并提交自拍的 T1 卖家通常当天即可通过。通过 KYC 之前不会上线任何内容。"
+          "question": "认证需要多长时间？"
         }
       }
     },
     "cta": {
       "heading": "准备好在 Convergeo 开店了吗？",
-      "body": "创建卖家账号，验证身份，获批后即可开始上架。上架工具仅在管理员批准后解锁。",
-      "button": "创建卖家账号",
-      "loadingLabel": "正在打开邀请入驻",
       "haveAccountSignIn": "已有卖家账号？登录"
     }
   },
@@ -245,7 +228,6 @@
       "legalNameHelp": "必须与移动钱包上的名字相同。",
       "momoLabel": "移动钱包号码",
       "momoPlaceholder": "例如：0977123456",
-      "momoHelp": "您名下的 MTN 或 Airtel 号码。我们把钱打到这里。",
       "continue": "继续",
       "uploading": "上传中…",
       "capture": "拍照",
@@ -349,7 +331,6 @@
       "submitFailed": "提交失败。请检查网络后重试。",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "authRequired": "请登录以完成卖家注册。",
-      "permissionDenied": "此注册属于另一个账户。请用收到邀请的号码登录，或联系我们。",
       "draftLocked": "您已获批，店铺信息不能在这里修改。如需修改请联系我们。",
       "notFound": "找不到您的注册。请联系我们。",
       "retryHint": "请检查网络后重试。"
@@ -601,7 +582,6 @@
     },
     "success": {
       "live": "您的商品已上架！",
-      "moderation": "已提交。审核完成后会在 WhatsApp 通知您。",
       "evidence": "已保存。出售前请添加实拍照片。",
       "draft": "已保存，尚未上架。"
     },
@@ -1478,8 +1458,7 @@
       "retryHint": "请检查网络连接后重试。"
     },
     "emptyNeedsAction": {
-      "title": "没有待您处理的订单",
-      "body": "新订单会首先显示在这里。我们也会通过 WhatsApp 通知您。"
+      "title": "没有待您处理的订单"
     },
     "emptyFiltered": {
       "title": "此视图中没有订单",
@@ -1521,8 +1500,7 @@
       "earned": "累计收入",
       "escrowHeld": "等待送达（平台托管中）",
       "released": "可打款给您（已释放）",
-      "paidOut": "已打款",
-      "ledgerNote": "买家收到订单后，我们给您打款。这些数字与您的账本完全一致。"
+      "paidOut": "已打款"
     },
     "hold": {
       "noticeTitle": "打款暂停 24 小时",
@@ -1572,7 +1550,9 @@
       "otpHelp": "我们已通过电子邮件向您发送验证码（6 至 8 位），请输入以确认此更改。",
       "submit": "保存号码",
       "saving": "保存中…",
-      "success": "号码已保存。24 小时后开始向它打款。"
+      "success": "号码已保存。24 小时后开始向它打款。",
+      "savedZamtelReadOnly": "已保存的移动钱包号码（Zamtel），尾号 {last4}",
+      "savedZamtelNote": "Zamtel 打款尚未开通。我们仍保留该号码。您可在下方改绑 MTN 或 Airtel。"
     },
     "errors": {
       "loadFailed": "无法打开收入页面。下拉重试。",
@@ -1585,7 +1565,8 @@
       "rateLimited": "尝试次数太多。请等一分钟再试。",
       "methodChangeLimit": "今天更换次数太多。请明天再试。",
       "retryHint": "请检查网络连接后重试。",
-      "networkMismatch": "该号码属于另一个网络，请选择与之匹配的网络。"
+      "networkMismatch": "该号码属于另一个网络，请选择与之匹配的网络。",
+      "zamtelUnavailable": "Zamtel 移动钱包打款尚未开通，请使用 MTN 或 Airtel 号码。"
     },
     "pilot": {
       "badge": "尚未开通",
@@ -1610,8 +1591,7 @@
         "body": "请现在添加您的移动支付号码。我们会核对号码名称与您已验证的姓名是否一致，然后等待 24 小时后才可使用。在付款功能开启之前，不会向该号码转账。",
         "cta": "添加或更改收款号码"
       }
-    },
-    "feeNote": "已放款余额达到 K150 后，我们会发送全部余额。Lenco 转账费用（目前为 K8.50）将从每笔结算中扣除，并显示在您的结算记录中。试点期间，每笔结算在发送前由我们团队批准。"
+    }
   },
   "scan": {
     "meta": {
@@ -3241,12 +3221,7 @@
     }
   },
   "requests": {
-    "home": {
-      "payoutsPilot": {
-        "title": "由我们团队每日结算",
-        "body": "试点期间，每笔结算由我们团队批准。已放款余额达到 K150 后，我们会发送余额，并扣除 Lenco 转账费（目前为 K8.50）。请打开“结算”添加您的收款号码。"
-      }
-    },
+    "home": {},
     "jobs": {
       "budgetRange": "Buyer budget: {min} – {max}",
       "budgetFrom": "Buyer budget: from {min}",

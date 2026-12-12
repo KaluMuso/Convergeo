@@ -226,8 +226,10 @@ export function AuthLoginShell({
       {phoneEnabled && method === "email" ? (
         <button
           type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
           onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
         >
           {labels.phoneToggle}
         </button>
@@ -366,8 +368,10 @@ export function AuthSignupShell({
       {method === "email" ? (
         <button
           type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
           onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
         >
           {labels.phoneToggle}
         </button>

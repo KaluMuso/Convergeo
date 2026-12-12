@@ -3,6 +3,8 @@ import { IconAccount, IconAsk, IconHome, IconOrders, IconSearch } from "@vergeo/
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LazyCheckoutMessages } from "../_components/lazy-checkout-messages";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
@@ -37,6 +39,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "nav" });
   const tCatalog = createTranslator({ locale, messages, namespace: "catalog" });
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
   const bottomItems = [
     {
       key: "home",
@@ -72,6 +75,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <TopUtilityBarSlot locale={locale} />
       <ShopHeaderSlot locale={locale} />
       <ServiceInfoBar

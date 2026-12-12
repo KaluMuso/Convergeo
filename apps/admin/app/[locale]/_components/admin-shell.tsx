@@ -187,13 +187,15 @@ export function AdminShell({ locale, children }: AdminShellProps) {
               <AdminDensityToggle />
             </span>
             <AdminNotificationBell locale={locale} />
-            <ThemeToggle
-              label={tCommon("theme.label")}
-              lightLabel={tCommon("theme.light")}
-              darkLabel={tCommon("theme.dark")}
-              systemLabel={tCommon("theme.system")}
-              className="!border-panel-muted/40 !bg-transparent !text-panel-text hover:!border-panel-text"
-            />
+            <span className="hidden lg:inline-flex" data-testid="admin-theme-toggle-slot">
+              <ThemeToggle
+                label={tCommon("theme.label")}
+                lightLabel={tCommon("theme.light")}
+                darkLabel={tCommon("theme.dark")}
+                systemLabel={tCommon("theme.system")}
+                className="!border-panel-muted/40 !bg-transparent !text-panel-text hover:!border-panel-text"
+              />
+            </span>
             <AdminAccountMenu locale={locale} identity={identity} roleKind={roleKind} />
           </div>
         </div>

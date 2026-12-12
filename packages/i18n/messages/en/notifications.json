@@ -179,8 +179,8 @@
     },
     "kyc": {
       "approved": {
-        "subject": "Your Convergeo vendor verification is approved",
-        "body": "<p>Good news — your vendor identity verification is approved.</p><p>You can now publish listings and receive payouts on Convergeo.</p>"
+        "subject": "Your Convergeo ID check is approved",
+        "body": "<p>Good news. Your ID check is approved.</p><p>You can now put your products on Convergeo.</p>"
       },
       "rejected": {
         "subject": "Your Convergeo vendor verification needs attention",
@@ -279,13 +279,13 @@
       "order_placed": "New order {ref}. Confirm it to start.",
       "order_delivered": "Order {ref} was delivered.",
       "kyc_submitted": "We received your verification documents. We'll review them soon.",
-      "kyc_approved": "Your shop is verified. You can now receive payouts.",
+      "kyc_approved": "Your shop passed the ID check. You can now sell on Convergeo.",
       "kyc_rejected": "Your verification needs changes. Open it to see why.",
       "rfq_received": "A customer asked you for a quote.",
       "job_matched": "A new job matches your services.",
       "dispute_opened": "A customer opened a dispute on order {ref}. Please respond.",
       "vendor_weekly_digest": "Your week: {orders} orders, {sales} in sales, {followers} new followers.",
-      "payout_sent": "Your payout is on its way to your mobile money number.",
+      "payout_sent": "We sent your payout to your Mobile Money number.",
       "payout_failed": "Your payout could not be sent. Check your payout number.",
       "quote_accepted": "A customer accepted your quote. Open it to start the job.",
       "extras_quoted": "We sent you a quote for {name}.",

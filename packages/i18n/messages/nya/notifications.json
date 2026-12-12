@@ -167,8 +167,8 @@
     },
     "kyc": {
       "approved": {
-        "subject": "⚠ Kutsimikizira kwa vendor wa Convergeo kwavomerezedwa",
-        "body": "⚠ <p>Uthenga wabwino — kutsimikizira kwa vendor kwapititsidwa.</p><p>Tsopano mungathe kufotokoza zinthu ndi kulandira payout pa Convergeo.</p>"
+        "subject": "⚠ Your Convergeo ID check is approved",
+        "body": "⚠ <p>Good news. Your ID check is approved.</p><p>You can now put your products on Convergeo.</p>"
       },
       "rejected": {
         "subject": "⚠ Kutsimikizira kwa vendor wa Convergeo kufuna chidwi",
@@ -259,13 +259,13 @@
       "order_placed": "Order yatsopano {ref}. Ivomerezeni kuti muyambe.",
       "order_delivered": "Order {ref} yafika.",
       "kyc_submitted": "Talandira zikalata zanu. Tiziona posachedwa.",
-      "kyc_approved": "Shopu yanu yatsimikizidwa. Tsopano mutha kulandira ndalama.",
+      "kyc_approved": "⚠ Your shop passed the ID check. You can now sell on Convergeo.",
       "kyc_rejected": "Kutsimikizira kwanu kukufunika kusintha. Tsegulani kuti muone chifukwa.",
       "rfq_received": "Kasitomala wakupemphani quote.",
       "job_matched": "Ntchito yatsopano ikugwirizana ndi ma-service anu.",
       "dispute_opened": "Kasitomala watsegula mkangano pa order {ref}. Chonde yankhani.",
       "vendor_weekly_digest": "⚠ Your week: {orders} orders, {sales} in sales, {followers} new followers.",
-      "payout_sent": "⚠ Your payout is on its way to your mobile money number.",
+      "payout_sent": "⚠ We sent your payout to your Mobile Money number.",
       "payout_failed": "⚠ Your payout could not be sent. Check your payout number.",
       "quote_accepted": "⚠ A customer accepted your quote. Open it to start the job.",
       "extras_quoted": "⚠ We sent you a quote for {name}.",

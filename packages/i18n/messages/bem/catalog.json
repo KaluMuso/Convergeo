@@ -35,7 +35,9 @@
         "previous": "Slide iilyapita",
         "next": "Slide iilyakonkapo",
         "slideOf": "Slide {current} pa {total}",
-        "ariaLabel": "Hero carousel ya homepage"
+        "ariaLabel": "⚠ Homepage hero carousel",
+        "pause": "⚠ Pause",
+        "resume": "⚠ Resume"
       },
       "slides": {
         "fashion": {
@@ -91,8 +93,8 @@
       "recentViewProduct": "Loleni {name}"
     },
     "sellCta": {
-      "body": "⚠ Create a seller account, verify your ID and start listing. See how it works.",
-      "cta": "Sambeni ukushitisha",
+      "body": "⚠ During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
+      "cta": "⚠ Book a visit",
       "title": "⚠ Want to sell on Convergeo?"
     },
     "trust": {
@@ -566,9 +568,9 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Delivery in Lusaka today",
-    "deliveryTomorrow": "Delivery in Lusaka tomorrow",
-    "deliveryDays": "Delivery in Lusaka in {min}–{max} days",
+    "deliveryToday": "⚠ Leaves the shop today. Most arrive tomorrow",
+    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",
     "pickupDays": "Pickup in {min}–{max} days"

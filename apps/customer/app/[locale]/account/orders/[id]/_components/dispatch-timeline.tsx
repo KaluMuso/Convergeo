@@ -1,3 +1,5 @@
+import { formatLusakaDateTime } from "@vergeo/i18n";
+
 import type { TimelineStep } from "../../_components/orders-api";
 
 /** Parsed from M13-P06 admin dispatch notes: `[dispatch] courier=X | tracking: Y`. */
@@ -25,6 +27,7 @@ export type DispatchTimelineLabels = {
 };
 
 export type DispatchTimelineProps = {
+  locale: string;
   fulfilment: string;
   status: string;
   courier?: string | null;
@@ -129,6 +132,7 @@ function shouldShowDispatchTimeline(fulfilment: string, status: string): boolean
 }
 
 export function DispatchTimeline({
+  locale,
   fulfilment,
   status,
   courier,
@@ -191,7 +195,7 @@ export function DispatchTimeline({
                     className="mt-1 block font-mono text-xs text-text-2"
                     dateTime={update.occurredAt}
                   >
-                    {new Date(update.occurredAt).toLocaleString()}
+                    {formatLusakaDateTime(new Date(update.occurredAt), locale)}
                   </time>
                 ) : null}
               </li>
