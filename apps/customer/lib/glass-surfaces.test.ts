@@ -23,6 +23,9 @@ describe("customer glass surfaces", () => {
     expect(read("(shop)/_components/mega-menu/mobile-drawer.tsx")).toContain('chromeClass("side")');
     expect(read("(shop)/_components/pdp/section-nav.tsx")).toContain('chromeClass("top")');
     expect(read("clips/_components/clips-feed.tsx")).toContain('chromeClass("top")');
+    expect(read("(shop)/_components/plp/facet-panel.tsx")).toContain('chromeClass("sheet")');
+    expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain('chromeClass("top")');
+    expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain('glassClass("card")');
     expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain("v-glass-scrim");
   });
 
