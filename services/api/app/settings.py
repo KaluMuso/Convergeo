@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.env_guards import (
     StagingIsolationError,
     assert_staging_api_host_isolated,
+    assert_staging_n8n_isolated,
     assert_staging_supabase_isolated,
     require_sandbox_payments,
 )
@@ -130,6 +131,7 @@ class Settings(BaseSettings):
             assert_staging_supabase_isolated(self.supabase_url, env=self.env)
             if self.public_api_host:
                 assert_staging_api_host_isolated(self.public_api_host, env=self.env)
+            assert_staging_n8n_isolated(self.n8n_webhook_url, env=self.env)
             require_sandbox_payments(env=self.env)
         except StagingIsolationError as exc:
             raise ValueError(str(exc)) from exc
