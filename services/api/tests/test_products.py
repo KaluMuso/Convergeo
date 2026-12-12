@@ -677,6 +677,51 @@ class TestProductDetailWholesaleOnlyIsOmitted:
         assert result.listing_count == 0
 
 
+class TestProductDetailParallelReads:
+    def test_variant_loader_exception_propagates(self, store: FakeSupabaseStore) -> None:
+        store.products = [_product_row()]
+        store.vendor_listings = [_listing_row(listing_id=LISTING_IN_STOCK)]
+        store.listing_images = [
+            {
+                "listing_id": LISTING_IN_STOCK,
+                "cloudinary_public_id": "listings/phone-cover",
+                "position": 1,
+            }
+        ]
+
+        with patch.object(
+            products_router,
+            "load_variant_sets",
+            side_effect=RuntimeError("variant read failed"),
+        ):
+            with pytest.raises(RuntimeError, match="variant read failed"):
+                products_router.build_product_detail(store, "itel-a70")
+
+    def test_canonical_lookup_fail_soft_keeps_listing_gallery(
+        self, store: FakeSupabaseStore
+    ) -> None:
+        store.products = [_product_row()]
+        store.vendor_listings = [_listing_row(listing_id=LISTING_IN_STOCK)]
+        store.listing_images = [
+            {
+                "listing_id": LISTING_IN_STOCK,
+                "cloudinary_public_id": "listings/phone-cover",
+                "position": 1,
+            }
+        ]
+
+        with patch.object(products_router, "shared_photos_enabled", return_value=True):
+            with patch.object(
+                products_router,
+                "load_canonical_images",
+                side_effect=RuntimeError("canonical read failed"),
+            ):
+                result = products_router.build_product_detail(store, "itel-a70")
+
+        assert not isinstance(result, RedirectResponse)
+        assert [image.public_id for image in result.images] == ["listings/phone-cover"]
+
+
 class TestProductHelpers:
     def test_is_in_stock_matrix(self) -> None:
         assert is_listing_available("always_available", None) is True
