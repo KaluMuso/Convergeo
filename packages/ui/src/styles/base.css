@@ -1462,8 +1462,96 @@
   }
 }
 
+/* ── Solid chrome (header, bottom bar, sidebars) ─────────────────────────────
+   King 11 Dec 2026: site chrome is solid black in light AND dark themes, no blur,
+   no translucency. Glass stays only for buttons floating over photos (.v-glass--card).
+   Re-points the neutral tokens inside the scope so nested links, inputs and icons
+   read correctly on black. --primary inverts to white (CTA fill) for contrast on black;
+   vendor-coloured main buttons are a follow-up via the onPanel Button variant (#1508). */
+.v-chrome {
+  /* Chrome palette: defined once here. Dark-theme values of the #1508 tokens are used for
+     --border-input and --warning-ink; --focus-ring repeats the dark-theme literal (ring colour
+     is a per-theme literal, not a token; the light ring would vanish on black). */
+  --chrome-bg: #000000;
+  --chrome-line: rgba(255, 255, 255, 0.16);
+  --chrome-ink: #fafafa;
+  --surface: var(--chrome-bg);
+  --surface-elevated: #18181b;
+  --bg: var(--chrome-bg);
+  --bg-2: #09090b;
+  --border: var(--chrome-line);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
+  --text: var(--chrome-ink);
+  --text-2: #d4d4d8;
+  --text-3: #a1a1aa;
+  --display-ink: var(--chrome-ink);
+  --primary: var(--chrome-ink);
+  --primary-deep: #e4e4e7;
+  --primary-tint: #52525b;
+  --accent: #d4d4d8;
+  --accent-deep: #f4f4f5;
+  --accent-tint: #27272a;
+  --primary-btn-fg: #000000;
+  --primary-btn-hover: #e4e4e7;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
+  /* theme.css resolves --shadow-focusRing at :root, so repoint it inside the scope too. */
+  --shadow-focusRing: var(--focus-ring);
+  background: var(--chrome-bg);
+  color: var(--chrome-ink);
+  border: 0 solid var(--chrome-line);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color-scheme: dark;
+}
+
+.v-chrome--top {
+  border-block-end-width: 1px;
+}
+
+.v-chrome--bottom {
+  border-block-start-width: 1px;
+}
+
+.v-chrome--side {
+  border-inline-end-width: 1px;
+}
+
+/* Mobile-only chrome: from lg up the block drops back to the page theme (sticky bars that
+   become static inline sections on desktop). Custom props are inherited from the parent. */
+@media (min-width: 64rem) {
+  .v-chrome--lg-off {
+    --surface: inherit;
+    --surface-elevated: inherit;
+    --bg: inherit;
+    --bg-2: inherit;
+    --border: inherit;
+    --border-input: inherit;
+    --warning-ink: inherit;
+    --text: inherit;
+    --text-2: inherit;
+    --text-3: inherit;
+    --display-ink: inherit;
+    --primary: inherit;
+    --primary-deep: inherit;
+    --primary-tint: inherit;
+    --accent: inherit;
+    --accent-deep: inherit;
+    --accent-tint: inherit;
+    --primary-btn-fg: inherit;
+    --primary-btn-hover: inherit;
+    --focus-ring: inherit;
+    --shadow-focusRing: inherit;
+    background: transparent;
+    color: inherit;
+    border-width: 0;
+    color-scheme: inherit;
+  }
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
-/* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
+/* Surface comes from solid chrome (.v-chrome, chromeClass("bottom")). */
 .v-bottom-nav {
   isolation: isolate;
 }
@@ -1477,6 +1565,18 @@
 
 .v-bottom-nav [aria-current="page"] > .v-bottom-nav__icon {
   background: var(--primary-tint);
+}
+
+/* Active tab on solid chrome: 2px top indicator in the chrome ink (>= 3:1 on black),
+   so state never rests on the pill tint alone. */
+.v-bottom-nav.v-chrome [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 25%;
+  top: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--chrome-ink);
 }
 
 .v-bottom-nav [aria-current="page"] {

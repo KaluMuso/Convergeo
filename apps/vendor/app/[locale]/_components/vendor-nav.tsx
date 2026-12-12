@@ -1,6 +1,7 @@
 "use client";
 
 import { BottomNav, type BottomNavItem } from "@vergeo/ui/src/bottom-nav";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { LcMenu } from "@vergeo/ui/src/lucide-icons";
 import Link from "next/link";
@@ -38,7 +39,7 @@ function navLinkClass(active: boolean): string {
 /** Tailwind hooks on BottomNav descendants — keep labels fully visible at 360px. */
 function vendorMobileBottomNavClassName(): string {
   return [
-    glassClass("bar-bottom"),
+    chromeClass("bottom"),
     "[&_ul]:h-auto [&_ul]:min-h-14 [&_ul]:items-stretch [&_ul]:py-0.5",
     "[&_.v-bottom-nav__icon]:mx-auto [&_.v-bottom-nav__icon]:h-8 [&_.v-bottom-nav__icon]:w-auto",
     "[&_[data-testid=icon-tile]]:!size-7",
@@ -108,7 +109,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
     <>
       <nav
         aria-label={t("shell.nav.desktopAriaLabel")}
-        className="hidden w-56 shrink-0 border-r border-border bg-surface lg:block"
+        className={`hidden w-56 shrink-0 lg:block ${chromeClass("side")}`}
       >
         <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-4">
           {navGroups.map((group) => (

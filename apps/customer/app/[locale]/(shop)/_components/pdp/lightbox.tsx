@@ -1,5 +1,6 @@
 "use client";
 
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { CloudinaryImage } from "@vergeo/ui/src/media/cloudinary-image";
 import {
@@ -343,7 +344,7 @@ export function Lightbox({
         data-testid="pdp-lightbox-panel"
         className={`${glassClass("overlay")} absolute inset-2 flex flex-col overflow-hidden rounded-2xl sm:inset-4`}
       >
-        <div className={`${glassClass("bar")} flex items-center justify-between gap-2 px-3 py-2`}>
+        <div className={`${chromeClass("top")} flex items-center justify-between gap-2 px-3 py-2`}>
           <div className="flex min-w-0 flex-col">
             {productTitle ? (
               <p

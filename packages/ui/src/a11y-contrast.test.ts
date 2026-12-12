@@ -44,6 +44,8 @@ function ringDeclarations(): Array<{ value: string; src: string }> {
     ["theme-presets.ts", presets],
   ] as const) {
     for (const m of text.matchAll(/--focus-ring"?[:,]\s*"?([^;"\]]+)/g)) {
+      // `inherit` (the .v-chrome--lg-off reset) takes the parent's already-checked ring.
+      if (m[1]!.trim() === "inherit") continue;
       out.push({ value: m[1]!.trim(), src });
     }
   }

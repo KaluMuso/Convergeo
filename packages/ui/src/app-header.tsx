@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
-import { glassClass } from "./glass";
+import { chromeClass } from "./chrome";
 import { IconAccount, IconCart } from "./icons";
 
 export type AppHeaderVariant = "shop" | "auth" | "account" | "marketing";
@@ -311,14 +311,12 @@ export function AppHeader({
       data-compact={compact ? "true" : "false"}
       className={mergeClasses(
         "sticky top-0 z-50",
-        // Solid at rest; frosted glass once the page scrolls (compact).
-        compact ? glassClass("bar") : "border-b border-border bg-surface",
+        // Solid black chrome at rest and when scrolled (compact): no blur.
+        chromeClass("top"),
         className,
       )}
       style={{
-        boxShadow: compact ? "var(--shadow-1)" : "none",
-        transition:
-          "box-shadow var(--dur) var(--ease-std), background-color var(--dur) var(--ease-std)",
+        boxShadow: "none",
       }}
     >
       {skipLink}

@@ -125,39 +125,11 @@ body {
   }
 }
 
-/* ── Storefront header: glass surface from packages/ui (.v-glass--bar) ─── */
+/* ── Storefront header: solid black chrome from packages/ui (.v-chrome) ─────
+   No blur, no scroll-dependent transparency. */
 .v-shop-header {
-  /* No `position` here: the element is `sticky` (layered utility); an unlayered
-     declaration would override it. Sticky is already a positioning context for ::after. */
-  border-bottom-color: transparent;
-  transition:
-    background-color var(--dur) var(--ease-std),
-    border-color var(--dur) var(--ease-std);
-}
-
-/* Soft fade under the bar instead of a hard rule. */
-.v-shop-header::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  height: 14px;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--text) 6%, transparent),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity var(--dur) var(--ease-std);
-}
-
-.v-shop-header[data-scrolled="true"] {
-  border-bottom-color: var(--glass-border);
-}
-
-.v-shop-header[data-scrolled="true"]::after {
-  opacity: 1;
+  /* No `position` here: the element is `sticky` (layered utility). */
+  transition: border-color var(--dur) var(--ease-std);
 }
 
 /* ── Floating actions (floating-actions.tsx) ─────────────────────────────────

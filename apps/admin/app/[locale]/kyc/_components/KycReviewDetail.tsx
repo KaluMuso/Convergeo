@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -103,7 +104,7 @@ export function KycReviewDetail({ locale, kycId }: KycReviewDetailProps) {
     <>
       {reviewable ? (
         <div
-          className="sticky top-0 z-20 -mx-3 mb-4 flex flex-wrap items-center justify-end gap-2 border-b border-border bg-surface/95 px-3 py-3 backdrop-blur"
+          className={`sticky top-0 z-20 -mx-3 mb-4 flex flex-wrap items-center justify-end gap-2 px-3 py-3 ${chromeClass("top")}`}
           data-testid="kyc-sticky-actions"
         >
           <button

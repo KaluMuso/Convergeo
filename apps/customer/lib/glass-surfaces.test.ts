@@ -16,11 +16,16 @@ describe("customer glass surfaces", () => {
     expect(glassClass("overlay")).toContain("v-glass--overlay");
   });
 
-  it("paints sticky header, drawers and lightbox with glass utilities", () => {
-    expect(read("(shop)/_components/shop-header.tsx")).toContain('glassClass("bar")');
-    expect(read("(shop)/_components/mega-menu/mobile-drawer.tsx")).toContain(
-      'glassClass("overlay")',
-    );
+  it("paints sticky header, nav drawer and sticky bars solid black; the lightbox keeps glass", () => {
+    const header = read("(shop)/_components/shop-header.tsx");
+    expect(header).toContain('chromeClass("top")');
+    expect(header).not.toContain("glassClass");
+    expect(read("(shop)/_components/mega-menu/mobile-drawer.tsx")).toContain('chromeClass("side")');
+    expect(read("(shop)/_components/pdp/section-nav.tsx")).toContain('chromeClass("top")');
+    expect(read("clips/_components/clips-feed.tsx")).toContain('chromeClass("top")');
+    expect(read("(shop)/_components/plp/facet-panel.tsx")).toContain('chromeClass("sheet")');
+    expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain('chromeClass("top")');
+    expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain('glassClass("card")');
     expect(read("(shop)/_components/pdp/lightbox.tsx")).toContain("v-glass-scrim");
   });
 
@@ -28,13 +33,13 @@ describe("customer glass surfaces", () => {
     expect(readComponent("components/customer-trust-strip.tsx")).toContain('glassClass("strip")');
     expect(readComponent("components/customer-trust-strip.tsx")).not.toContain("bg-surface");
     const stickyCta = read("(shop)/s/[slug]/_components/service-sticky-cta.tsx");
-    expect(stickyCta).toMatch(/bg-surface\/95/);
-    expect(stickyCta).not.toContain("glassClass");
+    expect(stickyCta).toContain('chromeClass("bottom")');
+    expect(stickyCta).not.toMatch(/backdrop-blur|bg-surface\/95|glassClass/);
   });
 
-  it("keeps PDP sticky prices on a solid panel inside the glass bar", () => {
+  it("keeps PDP sticky prices on a solid panel inside the black bar", () => {
     const stickyAtc = read("(shop)/_components/pdp/sticky-mobile-atc.tsx");
-    expect(stickyAtc).toContain('glassClass("bar-bottom")');
+    expect(stickyAtc).toContain('chromeClass("bottom")');
     expect(stickyAtc).toContain('data-testid="pdp-sticky-price-panel"');
     expect(stickyAtc).toMatch(/bg-surface/);
   });

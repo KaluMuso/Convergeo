@@ -63,7 +63,6 @@
     "ariaLabel": "Langue, contact et réseaux sociaux",
     "socialAria": "Réseaux sociaux",
     "facebookAria": "Convergeo sur Facebook",
-    "twitterAria": "Convergeo sur X",
     "instagramAria": "Convergeo sur Instagram",
     "emailAria": "Envoyer un e-mail à Convergeo",
     "countryCode": "ZM"
@@ -127,7 +126,6 @@
   },
   "social": {
     "facebook": "https://www.facebook.com/",
-    "twitter": "https://twitter.com/",
     "instagram": "https://www.instagram.com/"
   },
   "value": {

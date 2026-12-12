@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { ThemeToggle } from "@vergeo/ui/src/theme-toggle";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,7 +40,7 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
     return (
       <div className="flex min-h-dvh flex-col">
         <header
-          className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${glassClass("bar")}`}
+          className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
         >
           <Link
             href={`/${locale}`}
@@ -63,7 +63,7 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
   return (
     <div className="flex min-h-dvh flex-col">
       <header
-        className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${glassClass("bar")}`}
+        className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
       >
         <Link href={`/${locale}`} className="font-display text-base font-semibold text-display-ink">
           {tCommon("app.name")}

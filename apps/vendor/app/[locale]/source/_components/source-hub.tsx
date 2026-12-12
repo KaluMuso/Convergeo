@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@vergeo/ui/src/button";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -106,7 +106,7 @@ export function SourceHub() {
 
   return (
     <div className="space-y-4">
-      <div className={`${glassClass("bar")} sticky top-0 z-10 -mx-1 px-1 py-2`}>
+      <div className={`${chromeClass("top")} sticky top-0 z-10 -mx-1 px-1 py-2`}>
         <div role="tablist" aria-label={t("tabsLabel")} className="flex gap-2 overflow-x-auto">
           {SOURCE_TABS.map((key) => (
             <button
