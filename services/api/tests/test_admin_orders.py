@@ -699,3 +699,94 @@ def test_manual_escrow_runs_only_when_flag_is_on(
         _post_escrow(admin_orders_client)
 
     post.assert_called_once()
+
+
+def _post_release(client: TestClient, amount: int) -> Any:
+    return client.post(
+        f"/admin/orders/{ORDER_ID}/escrow",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={
+            "operation": "release",
+            "amount_ngwee": amount,
+            "reason": "Manual review",
+            "confirmation_phrase": "MANUAL ESCROW",
+        },
+    )
+
+
+def _flag_on_setup(fake_client: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)
+
+
+def test_manual_release_larger_than_held_is_refused_and_posts_nothing(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _flag_on_setup(fake_client, monkeypatch)
+    with (
+        patch("app.services.coupons.store.flag_enabled", return_value=True),
+        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=10_000),
+        patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
+    ):
+        response = _post_release(admin_orders_client, 10_001)
+    assert response.status_code == 409
+    body = response.json()["error"]
+    assert body["code"] == "escrow_release_exceeds_held"
+    assert body["details"]["held_ngwee"] == 10_000
+    post.assert_not_called()
+
+
+def test_manual_release_equal_to_held_is_allowed(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _flag_on_setup(fake_client, monkeypatch)
+    with (
+        patch("app.services.coupons.store.flag_enabled", return_value=True),
+        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=10_000),
+        patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
+    ):
+        post.side_effect = RuntimeError("reached the ledger")
+        _post_release(admin_orders_client, 10_000)
+    post.assert_called_once()
+
+
+def test_manual_release_with_unreadable_balance_fails_closed(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _flag_on_setup(fake_client, monkeypatch)
+    with (
+        patch("app.services.coupons.store.flag_enabled", return_value=True),
+        patch(
+            "app.services.escrow.release_accounting.remaining_escrow_ngwee",
+            side_effect=RuntimeError("db down"),
+        ),
+        patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
+    ):
+        response = _post_release(admin_orders_client, 100)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "escrow_balance_lookup_failed"
+    post.assert_not_called()
+
+
+def test_manual_hold_is_not_capped_by_held_balance(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _flag_on_setup(fake_client, monkeypatch)
+    with (
+        patch("app.services.coupons.store.flag_enabled", return_value=True),
+        patch("app.services.escrow.release_accounting.remaining_escrow_ngwee", return_value=0),
+        patch("app.routers.admin_orders.post_manual_escrow_transaction") as post,
+    ):
+        post.side_effect = RuntimeError("reached the ledger")
+        _post_escrow(admin_orders_client)
+    post.assert_called_once()

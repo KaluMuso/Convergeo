@@ -866,6 +866,34 @@ async def intervene_order(
 MANUAL_ESCROW_FLAG = "admin_manual_escrow"
 
 
+def _require_release_within_held(
+    order_id: str, operation: EscrowOperation, amount_ngwee: int
+) -> None:
+    """A manual release can never drain more than the order's ledger escrow still holds.
+
+    Fails closed: if the held balance cannot be read, nothing is posted.
+    """
+    if operation != "release":
+        return
+    from app.services.escrow.release_accounting import remaining_escrow_ngwee  # noqa: PLC0415
+
+    try:
+        held = remaining_escrow_ngwee(order_id)
+    except Exception as exc:
+        raise AppError(
+            code="escrow_balance_lookup_failed",
+            message="Could not read the held escrow balance; nothing was posted",
+            http_status=503,
+        ) from exc
+    if amount_ngwee > held:
+        raise AppError(
+            code="escrow_release_exceeds_held",
+            message="Release is larger than the escrow still held for this order",
+            http_status=409,
+            details={"held_ngwee": max(held, 0), "requested_ngwee": amount_ngwee},
+        )
+
+
 @orders_router.post("/{order_id}/escrow", response_model=EscrowResponse)
 async def manual_escrow(
     order_id: UUID,
@@ -879,6 +907,7 @@ async def manual_escrow(
     # Off for the pilot: a hand-posted escrow hold/release moves ledger money with no
     # state-machine guard. Fail closed (missing flag row = 404 feature_disabled).
     require_flag(service_client, MANUAL_ESCROW_FLAG)
+    _require_release_within_held(order_key, body.operation, body.amount_ngwee)
 
     ledger_result = post_manual_escrow_transaction(
         order_id=order_key,
