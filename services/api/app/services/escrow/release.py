@@ -274,13 +274,13 @@ SELECT coalesce((
     return None if status == "none" else status
 
 
-def _has_open_dispute(order_id: str) -> bool | None:
+def _has_open_dispute(order_id: str, *, excluding_dispute_id: str | None = None) -> bool | None:
     """Return dispute state, or None when the dispute table cannot be queried.
 
     ``None`` must be treated as a hold (fail-closed) by callers.
     """
     try:
-        return order_has_open_dispute(order_id)
+        return order_has_open_dispute(order_id, excluding_dispute_id=excluding_dispute_id)
     except ReleaseAccountingError:
         return None
 
@@ -340,7 +340,9 @@ def evaluate_release_rules(
     return "not_eligible", "timers_not_met", None
 
 
-def _load_order_context(order_id: str) -> _OrderContext | None:
+def _load_order_context(
+    order_id: str, *, resolving_dispute_id: str | None = None
+) -> _OrderContext | None:
     order_sql = _sql_uuid(order_id, "order_id")
     script = f"""
 SELECT
@@ -388,9 +390,11 @@ LIMIT 1;
         commission_snapshot=commission_snapshot,
         gross_ngwee=_order_gross_ngwee(order_id),
         delivery_fee_ngwee=delivery_fee_ngwee,
-        has_open_dispute=_has_open_dispute(order_id),
+        has_open_dispute=_has_open_dispute(order_id, excluding_dispute_id=resolving_dispute_id),
         already_released=_already_released(order_id),
-        buyer_confirmed=buyer_confirmed,
+        # An admin resolving a dispute in the vendor's favour is the release decision,
+        # so it stands in for the buyer confirmation (no waiting on the auto timers).
+        buyer_confirmed=buyer_confirmed or resolving_dispute_id is not None,
         delivered_at=delivered_at,
         shipped_at=shipped_at,
         has_escrow_evidence=(
@@ -415,10 +419,16 @@ def evaluate_and_release(
     order_id: str,
     *,
     now: datetime | None = None,
+    resolving_dispute_id: str | None = None,
 ) -> ReleaseResult:
-    """Evaluate escrow release rules for one order and post at most one release transaction."""
+    """Evaluate escrow release rules for one order and post at most one release transaction.
+
+    ``resolving_dispute_id`` is set only by the admin dispute resolver: that dispute no
+    longer holds the release (it is being closed by this very decision) and the admin
+    decision counts as the buyer confirmation. Any other open dispute still holds.
+    """
     _ = service_client
-    context = _load_order_context(order_id)
+    context = _load_order_context(order_id, resolving_dispute_id=resolving_dispute_id)
     if context is None:
         return ReleaseResult(
             order_id=order_id,

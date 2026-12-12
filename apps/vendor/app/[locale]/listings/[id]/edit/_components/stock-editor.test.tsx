@@ -84,3 +84,34 @@ describe("intentional stock adjustment", () => {
     expect(sessionStorage.getItem("stock-adjustment:owner:listing")).toBeNull();
   });
 });
+
+describe("pooled stock location note (#1258)", () => {
+  function setupPooled(hasActiveLocation: boolean | undefined) {
+    const getStock = vi.fn().mockResolvedValue({
+      ...snapshot,
+      branch_tracked: false,
+      stock_qty: 5,
+      branches: [],
+      has_active_location: hasActiveLocation,
+    });
+    const client = { getStock, adjustStock: vi.fn() } as unknown as ReturnType<
+      typeof createManageClient
+    >;
+    render(<StockEditor listingId="listing" ownerId="owner" client={client} />);
+  }
+
+  it("tells the vendor when they have no shop location", async () => {
+    setupPooled(false);
+    expect(await screen.findByText("noLocation")).toBeTruthy();
+  });
+
+  it("stays quiet when a location exists or the API does not say", async () => {
+    setupPooled(true);
+    await screen.findByText("pooled");
+    expect(screen.queryByText("noLocation")).toBeNull();
+    cleanup();
+    setupPooled(undefined);
+    await screen.findByText("pooled");
+    expect(screen.queryByText("noLocation")).toBeNull();
+  });
+});

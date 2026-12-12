@@ -457,7 +457,7 @@ export function HomeSellCta({ locale, t }: HomeSellCtaProps) {
       </div>
       <LinkButton
         href={`/${locale}/sell`}
-        variant="primary"
+        variant="onPanel"
         className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
         LinkComponent={Link}
       >
