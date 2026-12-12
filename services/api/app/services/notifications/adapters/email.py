@@ -353,7 +353,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
                 "<strong>Top item:</strong> {digest_top_item}<br>"
                 "<strong>New followers:</strong> {digest_followers}<br>"
                 "<strong>Actions waiting for you:</strong> {digest_pending}<br>"
-                "<strong>Next payment to you:</strong> {digest_payout}</p>"
+                "<strong>Next payout to you:</strong> {digest_payout}</p>"
                 "<p>Open the vendor app for the full picture.</p>"
             ),
         },
