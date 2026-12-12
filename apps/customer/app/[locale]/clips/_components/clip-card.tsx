@@ -65,10 +65,14 @@ export function ClipCard({
           data-testid="clip-poster"
           fill
           sizes="100vw"
-          // Only the first card is eager: the rest are below the fold by
-          // construction, and eager-loading them would spend data on posters the
-          // visitor may never scroll to.
+          // Only the first card gets priority (preloaded with the page). The
+          // cards above and below are rendered only while they are one swipe
+          // away (viewport +/-1), so their posters load now rather than when the
+          // swipe lands: a lazy poster shows a blank card for a beat on a slow
+          // bundle, which is the first thing that makes a feed feel slower than
+          // Reels. At most two small WebP posters ahead, never video bytes.
           priority={index === 0}
+          loading={index === 0 ? undefined : "eager"}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
