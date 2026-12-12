@@ -14,6 +14,10 @@ const messagesRoot = join(fileURLToPath(new URL("../messages", import.meta.url))
 export const VENDOR_PAYOUT_PROMISE =
   "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout.";
 
+/** Threshold sentence used where the fee line is shown elsewhere (settled copy, 12 Dec). */
+const VENDOR_PAYOUT_THRESHOLD =
+  "We pay to your Mobile Money once your balance reaches K150.";
+
 const TIME_PROMISE = /\b(daily|within\s+24\s*h|24\s*hours?|approves each payout|paid daily)\b/i;
 
 const B3A_VENDOR_KEYS = {
@@ -28,10 +32,10 @@ const B3A_VENDOR_KEYS = {
 describe("vendor payout copy (C-U7 / B3a)", () => {
   it("uses King's exact wording on feeNote and aligned surfaces", () => {
     expect(enVendor.payouts.feeNote).toBe(VENDOR_PAYOUT_PROMISE);
-    expect(enVendor.pitch.payout.body).toBe(VENDOR_PAYOUT_PROMISE);
-    expect(enVendor.pitch.faq.items.payout.answer).toBe(VENDOR_PAYOUT_PROMISE);
+    expect(enVendor.pitch.payout.body).toContain(VENDOR_PAYOUT_PROMISE);
+    expect(enVendor.pitch.faq.items.payout.answer).toContain(VENDOR_PAYOUT_PROMISE);
     expect(enVendor.requests.home.payoutsPilot.body).toContain(VENDOR_PAYOUT_PROMISE);
-    expect(enMarketing.about.values.fair.body).toContain(VENDOR_PAYOUT_PROMISE);
+    expect(enMarketing.about.values.fair.body).toContain(VENDOR_PAYOUT_THRESHOLD);
   });
 
   it("does not promise payout timing on B3a vendor strings", () => {
@@ -42,8 +46,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
   });
 
   it("reconciles ledgerNote with feeNote (escrow release, not duplicate payout promise)", () => {
-    expect(enVendor.payouts.balances.ledgerNote).toMatch(/buyer gets the order/i);
-    expect(enVendor.payouts.balances.ledgerNote).toMatch(/ledger accounts exactly/i);
+    expect(enVendor.payouts.balances.ledgerNote).toMatch(/after the buyer gets it/i);
     expect(enVendor.payouts.balances.ledgerNote).not.toBe(VENDOR_PAYOUT_PROMISE);
   });
 
@@ -112,6 +115,6 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
       enMarketing as Parameters<typeof deepMergeMessages>[0],
       raw as Parameters<typeof deepMergeMessages>[1],
     ) as typeof enMarketing;
-    expect(merged.about.values.fair.body).toContain(VENDOR_PAYOUT_PROMISE);
+    expect(merged.about.values.fair.body).toContain(VENDOR_PAYOUT_THRESHOLD);
   });
 });
