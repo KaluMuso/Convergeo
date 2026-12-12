@@ -3,9 +3,17 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import clipsMessages from "../../../../../../packages/i18n/messages/en/clips.json";
+
+// The card's Follow button (pilot, 12 Dec 2026) uses the app router and the
+// follow API; neither exists in jsdom, so both are stubbed: signed out, no router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("../../../../lib/engagement-api", () => ({
+  isFollowingVendor: vi.fn().mockResolvedValue(null),
+  setVendorFollow: vi.fn().mockResolvedValue(false),
+}));
 
 import { ClipCard } from "./clip-card";
 

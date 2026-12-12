@@ -1,7 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+
+import { FollowVendorButton } from "../../(shop)/_components/directory/follow-vendor-button";
 
 import { ClipShareButton } from "./share-button";
 import { SizeChip } from "./size-chip";
@@ -39,6 +42,7 @@ export function ClipCard({
   children?: React.ReactNode;
 }) {
   const t = useTranslations("clips");
+  const locale = useLocale();
   const vendorName = clip.vendor.display_name ?? "";
 
   return (
@@ -133,9 +137,40 @@ export function ClipCard({
           <ClipShareButton clipId={clip.id} vendorName={vendorName} />
         </div>
 
-        <p className="text-sm font-medium text-text">
-          {t("feed.byVendor", { vendor: vendorName })}
-        </p>
+        {/* The shop line works like the creator line on Reels or Kuaishou: the
+            name opens the shop, and Follow sits beside it (pilot decision,
+            12 Dec 2026). The follow button reuses the store page's own one, so
+            there is one follow, one sign-in redirect and one API. It mounts only
+            for cards one swipe away, so a long feed does not fire one follow
+            check per clip. */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          {clip.vendor.slug ? (
+            <Link
+              href={`/${locale}/v/${clip.vendor.slug}`}
+              aria-label={t("engagement.visitShop", { vendor: vendorName })}
+              data-testid="clip-vendor-link"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+            >
+              {t("feed.byVendor", { vendor: vendorName })}
+            </Link>
+          ) : (
+            <p className="text-sm font-medium text-text">
+              {t("feed.byVendor", { vendor: vendorName })}
+            </p>
+          )}
+          {nearby && clip.vendor.vendor_id ? (
+            <FollowVendorButton
+              vendorId={clip.vendor.vendor_id}
+              locale={locale}
+              labels={{
+                follow: t("engagement.follow"),
+                following: t("engagement.following"),
+                followedToast: t("engagement.followedToast", { vendor: vendorName }),
+                viewFeed: t("engagement.viewFollowing"),
+              }}
+            />
+          ) : null}
+        </div>
 
         {clip.caption ? (
           <p
