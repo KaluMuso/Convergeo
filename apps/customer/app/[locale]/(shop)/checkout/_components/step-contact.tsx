@@ -167,6 +167,13 @@ export function StepContact({
   const whatsappOptInRef = useRef(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
+  const phoneFieldRef = useRef<HTMLDivElement>(null);
+  // After a contact error, move focus to the phone field so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (errorMessage) {
+      phoneFieldRef.current?.querySelector<HTMLInputElement>('input[type="tel"]')?.focus();
+    }
+  }, [errorMessage, phase, needsPhone]);
   useEffect(() => {
     if (forcePhoneEntry) {
       skippedRef.current = true;
@@ -481,7 +488,7 @@ export function StepContact({
               requiredMarker="*"
               asGroup
             >
-              <div className="flex min-w-0 gap-2">
+              <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
                 <div className="w-24 shrink-0">
                   <Input
                     size="lg"
@@ -504,6 +511,7 @@ export function StepContact({
                   error={Boolean(errorMessage)}
                   onChange={(event) => {
                     setNationalNumber(normalizeNationalNumber(event.target.value));
+                    setErrorMessage(null);
                   }}
                 />
               </div>
@@ -687,7 +695,7 @@ export function StepContact({
             asGroup
           >
             {/* Size the prefix via a wrapper: field styles' `w-full` beats `w-24`. */}
-            <div className="flex min-w-0 gap-2">
+            <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
               <div className="w-24 shrink-0">
                 <Input
                   size="lg"
@@ -710,6 +718,7 @@ export function StepContact({
                 error={Boolean(errorMessage)}
                 onChange={(event) => {
                   setNationalNumber(normalizeNationalNumber(event.target.value));
+                  setErrorMessage(null);
                 }}
               />
             </div>

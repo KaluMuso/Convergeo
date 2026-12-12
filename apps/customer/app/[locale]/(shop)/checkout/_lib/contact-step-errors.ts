@@ -25,14 +25,3 @@ export function contactFieldMessageFromApiError(
       return null;
   }
 }
-
-const CONTACT_FIELD_ERROR_CODES = new Set([
-  "checkout.phone_invalid",
-  "checkout.phone_taken",
-  "checkout.phone_mismatch",
-  "checkout.phone_required",
-]);
-
-export function isCheckoutContactApiError(error: unknown): boolean {
-  return error instanceof ApiError && CONTACT_FIELD_ERROR_CODES.has(error.code);
-}

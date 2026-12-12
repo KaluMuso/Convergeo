@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
@@ -113,5 +113,25 @@ describe("checkout contact step 422 (#1372)", () => {
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(m.contact.needContactPhone);
     expect(screen.queryByText(m.error)).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the phone field and clears the error when the buyer edits it", async () => {
+    const { ApiError } = await import("@vergeo/config");
+    contactRequest.mockRejectedValue(
+      new ApiError("checkout.phone_required", "A verified phone number is required for checkout", {
+        status: 422,
+        details: { field: "phone", unverified_allowed: true },
+      }),
+    );
+    const { CheckoutShell } = await import("./step-fulfilment");
+    render(<CheckoutShell locale="en" labels={labels} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    const field = screen.getByLabelText(m.contact.nationalNumber);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute("aria-describedby");
+    fireEvent.change(field, { target: { value: "971234567" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(field).not.toHaveAttribute("aria-invalid", "true");
   });
 });
