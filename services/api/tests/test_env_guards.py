@@ -5,11 +5,13 @@ from __future__ import annotations
 import pytest
 from app.core.env_guards import (
     PROD_API_HOST,
+    PROD_N8N_HOST,
     PROD_SUPABASE_PROJECT_REF,
     STAGING_SUPABASE_PROJECT_REF,
     StagingIsolationError,
     assert_staging_api_host_isolated,
     assert_staging_lenco_destination,
+    assert_staging_n8n_isolated,
     assert_staging_project_target,
     assert_staging_supabase_isolated,
     extract_supabase_project_ref,
@@ -197,9 +199,7 @@ def test_settings_staging_rejects_production_lenco_override(
         get_settings()
 
 
-def test_fingerprint_endpoint(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_fingerprint_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_SHA", "deadbeef")
     monkeypatch.setenv("API_IMAGE_TAG", "deadbeef")
     get_settings.cache_clear()
@@ -214,3 +214,29 @@ def test_fingerprint_endpoint(
     assert "supabase_project_ref" in body
     assert "service_role" not in str(body).lower()
     assert PROD_SUPABASE_PROJECT_REF not in body.get("supabase_project_ref", "")
+
+
+def test_assert_staging_refuses_production_n8n_host() -> None:
+    with pytest.raises(StagingIsolationError, match="production n8n host"):
+        assert_staging_n8n_isolated(f"https://{PROD_N8N_HOST}/webhook/abc", env="staging")
+    with pytest.raises(StagingIsolationError, match="production n8n host"):
+        assert_staging_n8n_isolated(f"{PROD_N8N_HOST.upper()}:443/webhook/abc", env="staging")
+
+
+def test_assert_staging_allows_empty_or_other_n8n() -> None:
+    assert_staging_n8n_isolated("", env="staging")
+    assert_staging_n8n_isolated("https://n8n.staging.vergeo5.com/webhook/x", env="staging")
+    assert_staging_n8n_isolated(f"https://{PROD_N8N_HOST}/webhook/abc", env="production")
+
+
+def test_settings_staging_refuses_production_n8n_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://abcdefghij1234567890.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-key")
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("LENCO_ENV", "sandbox")
+    monkeypatch.setenv("N8N_WEBHOOK_URL", f"https://{PROD_N8N_HOST}/webhook/abc")
+    get_settings.cache_clear()
+    with pytest.raises(ValueError, match="production n8n host"):
+        get_settings()
+    get_settings.cache_clear()

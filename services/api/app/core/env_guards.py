@@ -129,6 +129,18 @@ def assert_staging_api_host_isolated(api_host: str, *, env: str) -> None:
         )
 
 
+def assert_staging_n8n_isolated(n8n_webhook_url: str, *, env: str) -> None:
+    """Refuse the production n8n host as the webhook target when ENV=staging."""
+    if env != "staging":
+        return
+    host = normalize_host(n8n_webhook_url)
+    if host == PROD_N8N_HOST:
+        raise StagingIsolationError(
+            f"ENV=staging refuses the production n8n host ({PROD_N8N_HOST}) as N8N_WEBHOOK_URL. "
+            "Leave it empty on staging or point it at a staging n8n."
+        )
+
+
 def outbound_suppressed(*, env: str | None = None) -> bool:
     """True when WhatsApp/SMS/email must not leave the staging plane."""
     resolved = (env if env is not None else os.environ.get("ENV", "development")).strip().lower()
