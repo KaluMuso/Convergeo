@@ -375,8 +375,10 @@
     "tests/test_vendor_stock_adjustment.py::test_rejected_rpc_is_never_success[stock.insufficient]",
     "tests/test_vendor_stock_adjustment.py::test_rejected_rpc_is_never_success[stock.invalid_location]",
     "tests/test_vendor_stock_adjustment.py::test_uncertain_transport_requires_same_operation_retry",
-    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[False]",
-    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[True]"
+    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[False-False]",
+    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[False-True]",
+    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[True-False]",
+    "tests/test_vendor_stock_adjustment.py::test_protected_stock_read_uses_branch_rows_over_pool[True-True]"
   ],
   "f3": [
     "tests/real_stack/f3_reconciliation_real_stack.py::test_f3_reader_authorization_linkage_and_immutable_report",
