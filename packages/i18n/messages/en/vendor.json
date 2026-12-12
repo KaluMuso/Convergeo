@@ -1608,7 +1608,6 @@
       "payoutsPaused": "You changed your number, so money sending is paused for 24 hours.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "You changed the number too many times today. Try again tomorrow.",
-      "zamtelUnavailable": "Zamtel payouts are not available yet. Use an MTN or Airtel number.",
       "retryHint": "Check your connection, then try again.",
       "networkMismatch": "This number is on a different network. Choose the network that matches it.",
       "zamtelUnavailable": "Zamtel mobile money is not available for payouts yet. Use an MTN or Airtel number."
