@@ -79,6 +79,21 @@ export function ClipCard({
         />
       )}
 
+      {/* Tap anywhere on the poster to play, as on Reels and Shorts. Still an
+          explicit tap, so no bytes move by accident. The labelled button below
+          stays the one control for keyboards and screen readers, so this wide
+          hit area is hidden from them and skipped by Tab. */}
+      {!playing ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          data-testid="clip-poster-tap"
+          onClick={() => onPlay(clip.id)}
+          className="absolute inset-0 z-[5] h-full w-full cursor-pointer"
+        />
+      ) : null}
+
       {/* Tap-to-play. The button *is* the play affordance — there is no hover
           state on a phone, and no gesture that starts a download by accident. */}
       {!playing ? (
