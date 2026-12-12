@@ -258,24 +258,32 @@ it("does not present an empty vendor response as usable fulfilment", async () =>
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });
 
-for (const verified of [false, "error"]) {
-  it(`does not open checkout after contact ${verified === false ? "is unverified" : "fails"}`, async () => {
-    const normal = mocks.fetch.getMockImplementation()!;
-    mocks.fetch.mockImplementation(async (url, init) =>
-      String(url).endsWith("/steps/contact")
-        ? verified === false
-          ? json({ verified: false })
-          : failure()
-        : normal(url, init),
-    );
-    await start();
-    expect(await screen.findByRole("alert")).toHaveTextContent(m.error);
-    expect(mocks.fetch.mock.calls.some(([url]) => String(url).endsWith("/checkout/session"))).toBe(
-      false,
-    );
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-  });
-}
+it("does not open checkout after contact is unverified and shows a phone-field message", async () => {
+  const normal = mocks.fetch.getMockImplementation()!;
+  mocks.fetch.mockImplementation(async (url, init) =>
+    String(url).endsWith("/steps/contact") ? json({ verified: false }) : normal(url, init),
+  );
+  await start();
+  await screen.findByTestId("checkout-contact-add-phone");
+  expect(screen.getByRole("alert")).toHaveTextContent(m.contact.needContactPhone);
+  expect(mocks.fetch.mock.calls.some(([url]) => String(url).endsWith("/checkout/session"))).toBe(
+    false,
+  );
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
+it("does not open checkout after contact fails", async () => {
+  const normal = mocks.fetch.getMockImplementation()!;
+  mocks.fetch.mockImplementation(async (url, init) =>
+    String(url).endsWith("/steps/contact") ? failure() : normal(url, init),
+  );
+  await start();
+  expect(await screen.findByRole("alert")).toHaveTextContent(m.error);
+  expect(mocks.fetch.mock.calls.some(([url]) => String(url).endsWith("/checkout/session"))).toBe(
+    false,
+  );
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
 
 it("drops a late old-account contact response before requesting its checkout session", async () => {
   let finish!: (response: Response) => void;
