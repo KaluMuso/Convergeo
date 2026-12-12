@@ -215,6 +215,23 @@ afterEach(() => {
   searchQuery = "";
 });
 
+describe("cart held-payment ladder (pilot cash on delivery)", () => {
+  it("shows the ladder while online payment is open", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: true };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.getByTestId("cart-escrow-ladder")).toBeInTheDocument();
+  });
+
+  it("hides the ladder when online payment is closed", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: false };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.queryByTestId("cart-escrow-ladder")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-checkout-cta")).toBeInTheDocument();
+  });
+});
+
 describe("cart page surface contract", () => {
   it("marks the surface while the cart is still loading", () => {
     storeState.loading = true;

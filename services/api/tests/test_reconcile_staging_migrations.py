@@ -217,8 +217,10 @@ PENDING_REPAIR_VERSIONS = {
     "20261212010000",
     "20261212020000",
     "20261212030000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
     # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
-    "20261212160000",
+    "20261212180000",
 }
 
 

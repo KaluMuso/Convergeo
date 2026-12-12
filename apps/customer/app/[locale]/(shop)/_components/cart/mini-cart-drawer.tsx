@@ -119,6 +119,8 @@ export type CartResponse = {
   platform_fee_ngwee?: number;
   /** False when tickets are in the cart (never cash on delivery). */
   cod_allowed?: boolean;
+  /** False while prepaid is closed (pilot cash on delivery only): hide the held-payment ladder. */
+  online_payments_open?: boolean;
   conflicts: Array<{
     listing_id: string;
     code: string;

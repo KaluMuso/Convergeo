@@ -805,6 +805,7 @@
         "choose": "Select a branch",
         "inactive": "Inactive",
         "pooled": "Available pooled stock: {qty}",
+        "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
         "retry": "Retry the same operation",
@@ -1247,7 +1248,8 @@
       "unpaidExplainer": "The customer hasn't paid yet. Don't pack or send anything until payment shows as received.",
       "cod": {
         "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
-        "settlement": "Convergeo settles the order money with you — you don't need to chase the rider or the customer."
+        "settlement": "Convergeo settles the order money with you — you don't need to chase the rider or the customer.",
+        "callFirst": "Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery."
       },
       "steps": {
         "confirm": {

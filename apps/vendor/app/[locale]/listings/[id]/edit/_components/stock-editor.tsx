@@ -152,7 +152,10 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                 </select>
               </label>
             ) : (
-              <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+              <>
+                <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+                {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
+              </>
             )}
             <label>
               {t("delta")}
