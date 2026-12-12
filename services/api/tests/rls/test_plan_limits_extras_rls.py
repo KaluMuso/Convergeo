@@ -420,7 +420,7 @@ def test_limit_applies_again_after_trial_ends(db: PgConn) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Trial clock starts at shop approval (20261212140000)
+# Trial clock starts at shop approval (20261212180000)
 # ---------------------------------------------------------------------------
 _BIZ_OF_A = f"(SELECT business_id FROM public.vendors WHERE id = '{VENDOR_A}')"
 _UNSTARTED = f"""
@@ -437,6 +437,25 @@ def test_backfill_marks_only_businesses_with_an_active_shop_as_started(db: PgCon
     )
     assert result.ok, result.error
     assert result.rows[0] == "0"
+
+
+def test_backfill_leaves_trial_end_of_an_active_business_unchanged(db: PgConn) -> None:
+    """The migration's backfill statement must not touch trial_ends_at (18 Jan 2027 extension)."""
+    result = _rolled_back(
+        db,
+        f"""
+        UPDATE public.vendors SET status = 'active' WHERE id = '{VENDOR_A}';
+        UPDATE public.vendor_businesses SET trial_started_at = NULL,
+          trial_ends_at = '2027-01-18 09:33:58+00' WHERE id = {_BIZ_OF_A};
+        UPDATE public.vendor_businesses b SET trial_started_at = b.created_at
+         WHERE b.trial_started_at IS NULL
+           AND EXISTS (SELECT 1 FROM public.vendors v WHERE v.business_id = b.id AND v.status = 'active');
+        SELECT trial_started_at IS NOT NULL AND trial_ends_at = '2027-01-18 09:33:58+00'
+          FROM public.vendor_businesses WHERE id = {_BIZ_OF_A};
+        """,
+    )
+    assert result.ok, result.error
+    assert result.rows[-1] == "t"
 
 
 def test_approval_keeps_a_longer_admin_extension(db: PgConn) -> None:

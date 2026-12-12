@@ -8,6 +8,10 @@
 -- Later suspend / re-activate cycles never restart the trial.
 -- Businesses with an active shop are backfilled as already started (trial_ends_at untouched).
 -- greatest() keeps any longer window an admin already granted (e.g. an extension).
+-- Backfill scope (King, 12 Dec: "backfill only shops that are already active"): vendors has no
+-- approval timestamp, so a business whose shop was approved earlier but is suspended today is
+-- NOT backfilled. On prod that set is the 3 demo businesses, which stay suspended for good and
+-- are never re-activated; if one ever were, it would get a fresh month on re-activation.
 --
 -- Down (documented, not auto-run):
 --   drop trigger vendors_trial_start_on_approval on public.vendors;
