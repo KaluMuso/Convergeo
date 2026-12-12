@@ -1468,7 +1468,9 @@
    Re-points the neutral tokens inside the scope so nested links, inputs and icons
    read correctly on black; the brand/vendor colour is NOT touched here. */
 .v-chrome {
-  /* Chrome palette: defined once here; swap to the #1508 tokens after it merges. */
+  /* Chrome palette: defined once here. Dark-theme values of the #1508 tokens are used for
+     --border-input and --warning-ink; --focus-ring repeats the dark-theme literal (ring colour
+     is a per-theme literal, not a token; the light ring would vanish on black). */
   --chrome-bg: #000000;
   --chrome-line: rgba(255, 255, 255, 0.16);
   --chrome-ink: #fafafa;
@@ -1477,6 +1479,8 @@
   --bg: var(--chrome-bg);
   --bg-2: #09090b;
   --border: var(--chrome-line);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
   --text: var(--chrome-ink);
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
@@ -1489,7 +1493,7 @@
   --accent-tint: #27272a;
   --primary-btn-fg: #000000;
   --primary-btn-hover: #e4e4e7;
-  --focus-ring: 0 0 0 2px var(--chrome-bg), 0 0 0 4px var(--chrome-ink);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
   background: var(--chrome-bg);
   color: var(--chrome-ink);
   border: 0 solid var(--chrome-line);

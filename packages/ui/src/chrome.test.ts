@@ -26,6 +26,15 @@ describe("chromeClass", () => {
     expect(contrastRatio("#a1a1aa", "#000000")).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("uses the #1508 dark token values for input border and warning ink on black", () => {
+    const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
+    const block = css.slice(css.indexOf(".v-chrome {"), css.indexOf(".v-chrome--top"));
+    expect(block).toContain("--border-input: #8a8a93");
+    expect(block).toContain("--warning-ink: #f2c066");
+    expect(contrastRatio("#8a8a93", "#000000")).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio("#f2c066", "#000000")).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("css paints solid black with no blur", () => {
     const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
     const block = css.slice(css.indexOf(".v-chrome {"), css.indexOf(".v-chrome--top"));
