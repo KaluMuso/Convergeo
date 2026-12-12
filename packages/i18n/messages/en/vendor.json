@@ -502,9 +502,9 @@
       "brandPlaceholder": "e.g. Samsung",
       "categoryLabel": "Category",
       "categoryPlaceholder": "Choose a category",
-      "submit": "Send for checking",
-      "submitting": "Sending…",
-      "moderationNotice": "Buyers can't see it until our team says it is OK.",
+      "submit": "Save and add photos",
+      "submitting": "Saving…",
+      "moderationNotice": "You add photos on the next screen. Buyers can't see the product until our team says it is OK.",
       "details": {
         "about": "About this item",
         "heading": "Product details",
@@ -606,9 +606,9 @@
     },
     "success": {
       "live": "Your product is on sale!",
-      "moderation": "Sent. We will tell you in the app when our team has checked it.",
+      "moderation": "Saved. Add a photo, then tap Publish listing to send it for checking.",
       "evidence": "Saved. Add real photos before you sell.",
-      "draft": "Saved. It is not on sale yet."
+      "draft": "Saved. Add a photo, then tap Publish listing when you're ready to sell."
     },
     "errors": {
       "required": "Please fill this in",
@@ -924,7 +924,7 @@
       "heading": "Tips for a listing that sells",
       "photos": {
         "title": "Photos (up to 8)",
-        "body": "Use daylight and a plain background. The first photo is the cover buyers see. Show the front, back, labels and any marks or damage."
+        "body": "You add photos after you save the product. Use daylight and a plain background. The first photo is the cover buyers see. Show the front, back, labels and any marks or damage."
       },
       "title": {
         "title": "Title",

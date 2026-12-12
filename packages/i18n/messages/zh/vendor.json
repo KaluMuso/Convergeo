@@ -481,9 +481,6 @@
       "brandPlaceholder": "例如：Samsung",
       "categoryLabel": "类别",
       "categoryPlaceholder": "选择分类",
-      "submit": "提交审核",
-      "submitting": "正在提交…",
-      "moderationNotice": "我们团队确认前，买家看不到。",
       "details": {
         "about": "关于此商品",
         "heading": "商品详情",
@@ -585,8 +582,7 @@
     },
     "success": {
       "live": "您的商品已上架！",
-      "evidence": "已保存。出售前请添加实拍照片。",
-      "draft": "已保存，尚未上架。"
+      "evidence": "已保存。出售前请添加实拍照片。"
     },
     "errors": {
       "required": "请填写此项",
@@ -894,8 +890,7 @@
     "guide": {
       "heading": "让商品更好卖的小技巧",
       "photos": {
-        "title": "照片（最多 8 张）",
-        "body": "使用自然光和纯色背景。第一张照片是买家看到的封面。展示正面、背面、标签以及任何瑕疵。"
+        "title": "照片（最多 8 张）"
       },
       "title": {
         "title": "标题",

@@ -481,9 +481,6 @@
       "brandPlaceholder": "ex. Samsung",
       "categoryLabel": "Catégorie",
       "categoryPlaceholder": "Choisir une catégorie",
-      "submit": "Envoyer pour vérification",
-      "submitting": "Envoi…",
-      "moderationNotice": "Les acheteurs ne le voient pas avant l'accord de notre équipe.",
       "details": {
         "about": "À propos de cet article",
         "heading": "Détails du produit",
@@ -585,8 +582,7 @@
     },
     "success": {
       "live": "Votre produit est en vente !",
-      "evidence": "Enregistré. Ajoutez de vraies photos avant de vendre.",
-      "draft": "Enregistré. Pas encore en vente."
+      "evidence": "Enregistré. Ajoutez de vraies photos avant de vendre."
     },
     "errors": {
       "required": "Veuillez remplir ce champ",
@@ -894,8 +890,7 @@
     "guide": {
       "heading": "Conseils pour une annonce qui vend",
       "photos": {
-        "title": "Photos (jusqu'à 8)",
-        "body": "Utilisez la lumière du jour et un fond uni. La première photo est la couverture vue par les acheteurs. Montrez l'avant, l'arrière, les étiquettes et tout défaut."
+        "title": "Photos (jusqu'à 8)"
       },
       "title": {
         "title": "Titre",
