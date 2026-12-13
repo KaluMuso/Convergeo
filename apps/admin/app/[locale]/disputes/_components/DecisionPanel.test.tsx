@@ -11,13 +11,15 @@ import type { DisputeDetail } from "./api";
 const request = vi.fn();
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key,
 }));
 vi.mock("./api", () => ({
   disputesApi: { request: (...args: unknown[]) => request(...args) },
 }));
+const posture = vi.hoisted(() => ({ on: false }));
 vi.mock("../../../../lib/payout-posture", () => ({
-  payoutsEnabled: () => false,
+  payoutsEnabled: () => posture.on,
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -149,4 +151,98 @@ describe("DecisionPanel refund destination (#1194)", () => {
     const { host } = await mount("under_review");
     expect(host.querySelector('input[type="tel"]')).toBeNull();
   });
+});
+
+describe("DecisionPanel outcome choice and Kwacha input (Duet #1, #2)", () => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+
+  beforeEach(() => {
+    request.mockReset();
+    request.mockResolvedValue({});
+    document.body.innerHTML = "";
+    posture.on = true;
+  });
+
+  const radio = (host: HTMLElement, value: string) =>
+    host.querySelector(`input[name="decision"][value="${value}"]`) as HTMLInputElement;
+  const buttons = (host: HTMLElement) => Array.from(host.querySelectorAll("button"));
+  const reviewButton = (host: HTMLElement) =>
+    buttons(host).find((b) => b.textContent === "review") as HTMLButtonElement;
+
+  async function fill(host: HTMLElement, note = "ok") {
+    const area = host.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      areaSetter.call(area, note);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  it("pre-selects no outcome and cannot be reviewed until one is chosen", async () => {
+    const { host } = await mount("under_review");
+    for (const value of ["full_refund", "partial_refund", "release"]) {
+      expect(radio(host, value).checked).toBe(false);
+    }
+    expect(reviewButton(host).disabled).toBe(true);
+    await fill(host);
+    await act(async () => reviewButton(host).click());
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("never sends a decision without an explicit choice, even with payouts off", async () => {
+    posture.on = false;
+    const { host } = await mount("under_review");
+    expect(radio(host, "release").checked).toBe(false);
+    expect(reviewButton(host).disabled).toBe(true);
+  });
+
+  async function choosePartial(host: HTMLElement, typed: string) {
+    await act(async () => radio(host, "partial_refund").click());
+    const input = host.querySelector('[data-testid="partial-kwacha"]') as HTMLInputElement;
+    await act(async () => {
+      setter.call(input, typed);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await fill(host);
+  }
+
+  it("treats the partial input as Kwacha: typing 5 sends 500 ngwee, not 5", async () => {
+    const { host } = await mount("under_review");
+    await choosePartial(host, "5");
+    await act(async () => reviewButton(host).click());
+    // Confirm screen shows the Kwacha amount before anything is sent.
+    expect(request).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("K5.00");
+    const confirm = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent === "submit",
+    ) as HTMLButtonElement;
+    await act(async () => confirm.click());
+    const sent = JSON.parse((request.mock.calls[0]?.[1] as { body: string }).body);
+    expect(sent.partial_refund_ngwee).toBe(500);
+    expect(sent.decision).toBe("partial_refund");
+  });
+
+  it("converts decimals exactly (1.10 -> 110 ngwee)", async () => {
+    const { host } = await mount("under_review");
+    await choosePartial(host, "1.10");
+    await act(async () => reviewButton(host).click());
+    const confirm = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent === "submit",
+    ) as HTMLButtonElement;
+    await act(async () => confirm.click());
+    expect(
+      JSON.parse((request.mock.calls[0]?.[1] as { body: string }).body).partial_refund_ngwee,
+    ).toBe(110);
+  });
+
+  it.each(["", "abc", "0", "1.234", "11"])(
+    "rejects invalid or too-high amount %j",
+    async (typed) => {
+      const { host } = await mount("under_review"); // order total is K10.00 (1000 ngwee)
+      await choosePartial(host, typed);
+      await act(async () => reviewButton(host).click());
+      expect(request).not.toHaveBeenCalled();
+      expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    },
+  );
 });

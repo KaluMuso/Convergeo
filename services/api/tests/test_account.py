@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from app.deps import get_supabase_client
 from app.main import create_app
 from fastapi.testclient import TestClient
 
@@ -28,6 +29,7 @@ class FakeSupabaseStore:
                 "display_name": "Chisomo",
                 "locale": "en",
                 "notif_prefs": {"whatsapp": True, "sms": True, "email": False},
+                "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
             },
             USER_B: {
                 "id": USER_B,
@@ -74,10 +76,13 @@ class FakeResult:
 
 
 class FakeQuery:
-    def __init__(self, store: FakeSupabaseStore, table: str, user_id: str) -> None:
+    def __init__(
+        self, store: FakeSupabaseStore, table: str, user_id: str, *, service: bool = False
+    ) -> None:
         self.store = store
         self.table = table
         self.user_id = user_id
+        self.service = service
         self._filters: list[tuple[str, Any]] = []
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
         self._mode: str = "select"
@@ -159,7 +164,7 @@ class FakeQuery:
 
     def _execute_profiles(self) -> FakeResult:
         profile_id = self._filter_value("id")
-        if profile_id is None or profile_id != self.user_id:
+        if profile_id is None or (not self.service and profile_id != self.user_id):
             return FakeResult(None if self._maybe_single else [])
 
         profile = self.store.profiles.get(str(profile_id))
@@ -172,6 +177,9 @@ class FakeQuery:
             return FakeResult([deepcopy(profile)])
 
         if self._mode == "update" and isinstance(self._payload, dict):
+            if not self.service and "whatsapp_opt_in_at" in self._payload:
+                # Mirrors guard_profile_owner_update(): owners cannot write consent evidence.
+                raise RuntimeError("profile whatsapp_opt_in_at is server-controlled")
             profile.update(self._payload)
             if self._maybe_single:
                 return FakeResult(deepcopy(profile))
@@ -312,12 +320,18 @@ class FakeQuery:
 
 
 class FakeSupabaseClient:
-    def __init__(self, store: FakeSupabaseStore, user_id: str) -> None:
+    def __init__(self, store: FakeSupabaseStore, user_id: str, *, service: bool = False) -> None:
         self.store = store
         self.user_id = user_id
+        self.service = service
+
+    @property
+    def client(self) -> FakeSupabaseClient:
+        # Mirrors SupabaseServiceClient.client (the raw PostgREST client).
+        return self
 
     def table(self, name: str) -> FakeQuery:
-        return FakeQuery(self.store, name, self.user_id)
+        return FakeQuery(self.store, name, self.user_id, service=self.service)
 
 
 @pytest.fixture
@@ -369,7 +383,11 @@ def account_client(
 
     monkeypatch.setattr("app.routers.account.get_user_client", fake_get_user_client)
 
-    with TestClient(create_app(), raise_server_exceptions=False) as test_client:
+    app = create_app()
+    app.dependency_overrides[get_supabase_client] = lambda: FakeSupabaseClient(
+        account_store, "service", service=True
+    )
+    with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
 
 
@@ -528,12 +546,69 @@ def test_preferences_defaults_when_empty_json(account_client: TestClient) -> Non
     response = account_client.get("/account/preferences", headers=auth_header(TOKEN_B))
     assert response.status_code == 200
     body = response.json()
+    # No recorded WhatsApp opt-in: reads as off even though prefs default to on.
     assert body["notif_prefs"] == {
-        "whatsapp": True,
+        "whatsapp": False,
         "sms": True,
         "email": True,
     }
+    assert body["whatsapp_opt_in_at"] is None
     assert body["onboarding"] == {"interests": [], "completed_at": None}
+
+
+def test_whatsapp_tick_records_opt_in_timestamp_and_untick_clears_it(
+    account_client: TestClient,
+) -> None:
+    ticked = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": True},
+    )
+    assert ticked.status_code == 200
+    first = ticked.json()["whatsapp_opt_in_at"]
+    assert first is not None
+    assert ticked.json()["notif_prefs"]["whatsapp"] is True
+
+    again = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": True},
+    )
+    assert again.json()["whatsapp_opt_in_at"] == first
+
+    unticked = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": False},
+    )
+    assert unticked.json()["whatsapp_opt_in_at"] is None
+    assert unticked.json()["notif_prefs"]["whatsapp"] is False
+    follow_up = account_client.get("/account/preferences", headers=auth_header(TOKEN_B))
+    assert follow_up.json()["whatsapp_opt_in_at"] is None
+
+
+def test_client_cannot_forge_whatsapp_opt_in_timestamp(
+    account_client: TestClient,
+    account_store: FakeSupabaseStore,
+) -> None:
+    # The user-scoped client is rejected when it writes the consent column directly
+    # (the database trigger does the same for PostgREST).
+    user_client = FakeSupabaseClient(account_store, USER_B)
+    with pytest.raises(RuntimeError, match="server-controlled"):
+        user_client.table("profiles").update(
+            {"whatsapp_opt_in_at": "2020-01-01T00:00:00+00:00"}
+        ).eq("id", USER_B).execute()
+    assert "whatsapp_opt_in_at" not in account_store.profiles[USER_B]
+
+    # The API path writes it, with the server's own clock, through the service client.
+    ticked = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={"whatsapp": True},
+    )
+    assert ticked.status_code == 200
+    stamped = account_store.profiles[USER_B]["whatsapp_opt_in_at"]
+    assert stamped and not stamped.startswith("2020")
 
 
 def test_onboarding_complete_persists_interests(account_client: TestClient) -> None:

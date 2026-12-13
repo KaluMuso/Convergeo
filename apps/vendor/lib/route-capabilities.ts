@@ -8,8 +8,15 @@ const INTAKE_ALLOWLIST_KEY = "waha_intake_vendor_allowlist";
 const CLIPS_FLAG = "clips";
 const BUNDLES_FLAG = "bundles";
 const COUPONS_FLAG = "coupons";
+const SHOP_STICKER_FLAG = "shop_sticker_qr";
 
-const CAPABILITY_FLAGS = [CLIPS_FLAG, BUNDLES_FLAG, COUPONS_FLAG, INTAKE_FLAG] as const;
+const CAPABILITY_FLAGS = [
+  CLIPS_FLAG,
+  BUNDLES_FLAG,
+  COUPONS_FLAG,
+  INTAKE_FLAG,
+  SHOP_STICKER_FLAG,
+] as const;
 
 /**
  * `feature_flags` is world-readable (RLS `feature_flags_select_public`) and flips rarely,
@@ -104,6 +111,11 @@ async function flagAccessible(flag: string): Promise<boolean> {
 /** Whether the vendor Clips studio route may render (server-side, fail closed). */
 export async function isClipsRouteAccessible(): Promise<boolean> {
   return flagAccessible(CLIPS_FLAG);
+}
+
+/** Whether the shop window sticker (QR to the storefront) may render (flag `shop_sticker_qr`, fail closed). */
+export async function isShopStickerRouteAccessible(): Promise<boolean> {
+  return flagAccessible(SHOP_STICKER_FLAG);
 }
 
 /** Whether the vendor offers (W8 bundles) route may render (server-side, fail closed). */

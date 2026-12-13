@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -49,7 +50,7 @@ const REGULATED_CLASSES = [
 
 export function DecisionPanel({
   detail,
-  checklistComplete = true,
+  checklistComplete = false,
   requestedMode = null,
   onRequestedModeHandled,
   onDecided,
@@ -103,8 +104,16 @@ export function DecisionPanel({
           body: JSON.stringify({ lifecycle_reason: lifecycleReason || null }),
         });
       } else if (mode === "approve") {
-        const payload: Record<string, string | null> = {
+        const payload: Record<string, unknown> = {
           reviewer_notes: reviewerNotes || null,
+          // Approve is only reachable once all four review checks are ticked; the API
+          // re-checks this and refuses an approval without it.
+          checklist: {
+            nrc_legible: checklistComplete,
+            name_matches: checklistComplete,
+            selfie_matches: checklistComplete,
+            not_expired: checklistComplete,
+          },
         };
         if (detail.tier >= 2) {
           payload.expiry_date = expiryDate;
@@ -148,8 +157,12 @@ export function DecisionPanel({
       setMode(null);
       onDecided();
       return true;
-    } catch {
-      setError(td("failure"));
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === "kyc_checklist_incomplete"
+          ? td("checklistHint")
+          : td("failure"),
+      );
       return false;
     } finally {
       setSubmitting(false);
@@ -280,7 +293,11 @@ export function DecisionPanel({
         data-testid="kyc-confirm"
         summary={
           <div className="space-y-2">
-            <p>{td("vendorWillBeNotified", { vendor: detail.vendor_display_name })}</p>
+            <p>
+              {td("vendorWillBeNotified", {
+                vendor: detail.vendor_display_name,
+              })}
+            </p>
             {mode === "reject" || mode === "resubmit" ? (
               <p className="rounded-md bg-bg p-2 text-xs" data-testid="vendor-sees">
                 <span className="font-medium text-text">{td("vendorSees")}</span>{" "}

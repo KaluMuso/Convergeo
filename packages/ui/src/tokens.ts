@@ -43,6 +43,9 @@
 
 import { GREEN_DARK, GREEN_LIGHT, MONO_DARK, MONO_LIGHT } from "./accent-palette";
 
+/** Light-theme focus ring colour: opaque, >=3:1 on every light ground. */
+export const FOCUS_RING_LIGHT = "#18181B";
+
 export const tokens = {
   colors: {
     bg: MONO_LIGHT.bg,
@@ -50,6 +53,8 @@ export const tokens = {
     surface: "#FFFFFF",
     surfaceElevated: "#FFFFFF",
     border: MONO_LIGHT.border,
+    /** Form-control edge, >=3:1 on surface/bg (WCAG 1.4.11). */
+    borderInput: "#85858E",
     panel: MONO_LIGHT.panel,
     panel2: MONO_LIGHT.panel2,
     panelText: MONO_LIGHT.panelText,
@@ -69,6 +74,8 @@ export const tokens = {
     success: "#1E7A4C",
     danger: "#B3261E",
     warning: "#B7791F",
+    /** Text-safe warning (>=4.5:1 on its tint); `warning` is for fills/borders. */
+    warningInk: "#7A4F0A",
     info: "#1D5E8C",
     /** On-color for solid danger buttons (AA in light and dark). */
     onDanger: "#FFFFFF",
@@ -88,6 +95,8 @@ export const tokens = {
     surface: MONO_DARK.surface,
     surfaceElevated: "#27272A",
     border: MONO_DARK.border,
+    borderInput: "#8A8A93",
+    warningInk: "#F2C066",
     text: MONO_DARK.text,
     text2: MONO_DARK.text2,
     text3: MONO_DARK.text3,
@@ -155,7 +164,7 @@ export const tokens = {
     1: "0 1px 2px rgba(15,42,33,0.06), 0 2px 8px rgba(15,42,33,0.05)",
     2: "0 2px 4px rgba(15,42,33,0.06), 0 8px 24px rgba(15,42,33,0.10)",
     3: "0 4px 8px rgba(15,42,33,0.06), 0 20px 48px rgba(15,42,33,0.16)",
-    focusRing: "0 0 0 2px #FFFFFF, 0 0 0 4px rgba(11,93,69,0.55)",
+    focusRing: `0 0 0 2px #FFFFFF, 0 0 0 4px ${FOCUS_RING_LIGHT}`,
   },
   transitionDuration: {
     fast: "120ms",
@@ -274,6 +283,16 @@ export const contrastPairs = [
     name: "on-danger-on-danger",
     foreground: tokens.colors.onDanger,
     background: tokens.colors.danger,
+  },
+  {
+    name: "warning-ink-on-warning-tint",
+    foreground: tokens.colors.warningInk,
+    background: "#FDF6EA",
+  },
+  {
+    name: "dark-warning-ink-on-surface",
+    foreground: tokens.darkColors.warningInk,
+    background: tokens.darkColors.surface,
   },
   {
     name: "dark-text-on-bg",
