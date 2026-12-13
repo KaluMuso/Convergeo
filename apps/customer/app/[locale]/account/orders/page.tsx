@@ -1,5 +1,5 @@
 import { ApiError } from "@vergeo/config";
-import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { formatK, formatLusakaDate, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
@@ -147,11 +147,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <p className="text-sm font-medium text-display-ink">
                 {t("list.checkoutGroup", {
-                  date: new Date(group.created_at).toLocaleDateString(locale, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  }),
+                  date: formatLusakaDate(new Date(group.created_at), locale),
                 })}
               </p>
               <p className="font-mono text-sm text-display-ink">
