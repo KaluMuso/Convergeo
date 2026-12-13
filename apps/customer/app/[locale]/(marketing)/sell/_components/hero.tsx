@@ -3,7 +3,9 @@ import { Pill } from "@vergeo/ui/src/pill";
 import { tokens } from "@vergeo/ui/tokens";
 import Link from "next/link";
 
-import { getVendorJoinUrl, getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
+import { bookAVisitPath } from "../../../../../lib/book-a-visit";
+
+import { getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
 
 type PitchTranslator = {
   (key: string, values?: Record<string, string | number>): string;
@@ -26,7 +28,6 @@ const VERTICAL_COLORS: Record<(typeof VERTICAL_KEYS)[number], string> = {
 
 export function Hero({ locale, t }: HeroProps) {
   const loginUrl = getVendorLoginUrl(locale);
-  const joinUrl = getVendorJoinUrl(locale);
   const portalUrl = getVendorPortalUrl(locale);
 
   return (
@@ -49,7 +50,7 @@ export function Hero({ locale, t }: HeroProps) {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <LinkButton
-            href={joinUrl}
+            href={bookAVisitPath(locale)}
             variant="primary"
             size="lg"
             data-testid="vendor-hero-cta"

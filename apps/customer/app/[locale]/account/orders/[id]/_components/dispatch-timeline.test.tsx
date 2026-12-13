@@ -60,6 +60,7 @@ describe("DispatchTimeline", () => {
   it("renders courier, tracking, and status updates", () => {
     render(
       <DispatchTimeline
+        locale="en"
         fulfilment="delivery"
         status="shipped"
         courier="Yango"
@@ -91,6 +92,7 @@ describe("DispatchTimeline", () => {
   it("hides for pickup fulfilment", () => {
     const { container } = render(
       <DispatchTimeline
+        locale="en"
         fulfilment="pickup"
         status="ready"
         courier="Yango"

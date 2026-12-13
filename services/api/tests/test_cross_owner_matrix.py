@@ -110,9 +110,12 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("POST", "/vendor/event-collaboration/requests/{request_id}/publish"): _GATE,
     ("POST", "/vendor/event-collaboration/requests/{request_id}/request-changes"): _GATE,
     ("POST", "/vendor/event-collaboration/requests/{request_id}/submit"): _GATE,
-    ("DELETE", "/account/addresses/{address_id}"): _NO_DB,
-    ("GET", "/account/addresses/{address_id}"): _NO_DB,
-    ("PATCH", "/account/addresses/{address_id}"): _BODY,
+    ("DELETE", "/account/addresses/{address_id}"): _NO_DB
+    + "; covered by test_account_addresses_authz.py",
+    ("GET", "/account/addresses/{address_id}"): _NO_DB
+    + "; covered by test_account_addresses_authz.py",
+    ("PATCH", "/account/addresses/{address_id}"): _BODY
+    + "; covered by test_account_addresses_authz.py",
     ("GET", "/account/orders/{order_id}/delivery"): _NO_DB,
     ("GET", "/account/orders/{order_id}/door-payment"): _NO_DB
     + "; covered by test_owner_scoped_artifacts.py",
@@ -120,15 +123,17 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     + "; covered by test_owner_scoped_artifacts.py",
     ("POST", "/account/orders/{order_id}/door-payment/poll"): _NO_DB
     + "; covered by test_owner_scoped_artifacts.py",
-    ("GET", "/account/tickets/{ticket_id}"): _NO_DB,
-    ("POST", "/account/tickets/{ticket_id}/cancel"): _NO_DB,
-    ("GET", "/account/tickets/{ticket_id}/cancel-policy"): _NO_DB,
-    ("GET", "/account/tickets/{ticket_id}/horizon"): _NO_DB,
-    ("POST", "/account/tickets/{ticket_id}/reschedule-opt-out"): _NO_DB,
+    ("POST", "/account/tickets/{ticket_id}/cancel"): _NO_DB
+    + "; covered by test_wallet_tickets_authz.py",
+    ("GET", "/account/tickets/{ticket_id}/cancel-policy"): _NO_DB
+    + "; covered by test_wallet_tickets_authz.py",
+    ("POST", "/account/tickets/{ticket_id}/reschedule-opt-out"): _NO_DB
+    + "; covered by test_wallet_tickets_authz.py",
     ("DELETE", "/cart/tickets/{line_id}"): _NO_DB,
     ("GET", "/disputes/orders/{order_id}"): _NO_DB + "; covered by test_disputes_authz.py",
     ("GET", "/jobs/{job_id}/quotes"): _NO_DB,
-    ("POST", "/me/free-bookings/{booking_id}/cancel"): _NO_DB,
+    ("POST", "/me/free-bookings/{booking_id}/cancel"): _NO_DB
+    + "; covered by tests/rls/test_free_booking_transition_authz_db.py",
     ("POST", "/products/{slug}/questions"): _NO_DB,
     ("POST", "/questions/{question_id}/answers"): _NO_DB,
     ("POST", "/returns/{return_id}/respond"): _NO_DB,

@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { useFocusTrap, useScrollLock } from "@vergeo/ui/src/modal";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -162,7 +162,7 @@ export default function MobileDrawer({
         aria-modal="true"
         aria-label={labels.drawerAria}
         tabIndex={-1}
-        className={`${glassClass("overlay")} fixed inset-y-0 left-0 z-[71] flex w-[min(20.5rem,calc(100vw-2.5rem))] max-w-full flex-col overflow-hidden rounded-r-lg`}
+        className={`${chromeClass("side")} fixed inset-y-0 left-0 z-[71] flex w-[min(20.5rem,calc(100vw-2.5rem))] max-w-full flex-col overflow-hidden rounded-r-lg`}
       >
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-primary px-4 text-[var(--primary-btn-fg)]">
           {user ? (
@@ -268,6 +268,21 @@ export default function MobileDrawer({
                   <li>
                     <Link href={`/${locale}/help`} onClick={onClose} className={rowClass}>
                       {labels.help}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/terms`} onClick={onClose} className={rowClass}>
+                      {labels.legalTerms}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/privacy`} onClick={onClose} className={rowClass}>
+                      {labels.legalPrivacy}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/returns`} onClick={onClose} className={rowClass}>
+                      {labels.legalReturns}
                     </Link>
                   </li>
                 </ul>
