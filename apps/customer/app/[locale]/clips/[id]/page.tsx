@@ -32,6 +32,11 @@ type PageProps = {
   params: Promise<{ locale: string; id: string }>;
 };
 
+// The flag check reads cookies (Supabase server client), so this page cannot be
+// prerendered: without this, every /clips/<id> request failed with 500
+// "Page changed from static to dynamic at runtime ... reason: cookies".
+export const dynamic = "force-dynamic";
+
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
