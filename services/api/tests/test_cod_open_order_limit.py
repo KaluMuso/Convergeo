@@ -55,7 +55,7 @@ class _Client:
 
 def _order(
     status: str = "placed", *, cod: bool = True, customer: str = ME, group: str = "g1"
-) -> dict:
+) -> dict[str, Any]:
     return {
         "id": f"o-{status}-{group}",
         "customer_id": customer,
@@ -90,3 +90,98 @@ def test_other_customer_and_non_cod_orders_do_not_block() -> None:
 def test_retry_of_same_checkout_is_not_blocked_by_itself() -> None:
     client = _Client([_order(group=NEW_GROUP)])
     enforce_one_open_cod_order(client, customer_id=ME, checkout_group_id=NEW_GROUP)
+
+
+class _Stop(Exception):
+    pass
+
+
+def _drive(monkeypatch: pytest.MonkeyPatch, method: str, check: Any) -> list[str]:
+    from app.services.orders import create as mod
+
+    calls: list[str] = []
+
+    def recorder(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
+        calls.append(customer_id)
+        check()
+
+    def stop(**_: Any) -> None:
+        raise _Stop
+
+    monkeypatch.setattr(mod, "_fetch_existing_by_idempotency_key", lambda *a, **k: None)
+    monkeypatch.setattr(
+        mod,
+        "_fetch_checkout_session",
+        lambda *a, **k: {"status": "pending", "idempotency_key": "k"},
+    )
+    monkeypatch.setattr(mod, "_is_ordered", lambda *a, **k: False)
+    monkeypatch.setattr(mod, "_session_expired", lambda *a, **k: False)
+    monkeypatch.setattr(mod, "enforce_pilot_limits", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "enforce_one_open_cod_order", recorder)
+    monkeypatch.setattr(mod, "_validate_vendor_groups", stop)
+    with pytest.raises(_Stop):
+        mod.create_orders_atomic(
+            client=object(),
+            customer_id=ME,
+            session_id=NEW_GROUP,
+            idempotency_key="k",
+            payment_method=method,  # type: ignore[arg-type]
+            cart_lines=[],
+            vendor_groups=[],
+        )
+    return calls
+
+
+def test_create_orders_atomic_checks_cod_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _drive(monkeypatch, "cod", lambda: None) == [ME]
+    assert _drive(monkeypatch, "momo", lambda: None) == []
+    assert _drive(monkeypatch, "card", lambda: None) == []
+
+
+def test_cod_check_error_refuses_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> None:
+        raise RuntimeError("db down")
+
+    from app.services.orders import create as mod  # noqa: F401
+
+    with pytest.raises(RuntimeError):
+        _drive(monkeypatch, "cod", boom)
+
+
+def test_malformed_response_fails_closed() -> None:
+    class _Bad(_Query):
+        def execute(self) -> Any:
+            return SimpleNamespace(data=None)
+
+        def select(self, *_: Any, **__: Any) -> _Bad:
+            return self
+
+        def eq(self, *_: Any) -> _Bad:
+            return self
+
+        def neq(self, *_: Any) -> _Bad:
+            return self
+
+        def limit(self, _: int) -> _Bad:
+            return self
+
+        @property
+        def not_(self) -> Any:
+            return SimpleNamespace(in_=lambda *_: self)
+
+    class _BadClient:
+        def table(self, _: str) -> _Bad:
+            return _Bad([])
+
+    with pytest.raises(AppError) as exc:
+        enforce_one_open_cod_order(_BadClient(), customer_id=ME, checkout_group_id=NEW_GROUP)
+    assert exc.value.http_status == 503
+
+
+def test_transaction_guard_takes_customer_lock_and_rechecks() -> None:
+    from app.services.pilot_limits import COD_OPEN_ORDER_MARKER, cod_open_order_guard_sql
+
+    sql = cod_open_order_guard_sql(f"'{ME}'::uuid", f"'{NEW_GROUP}'::uuid")
+    assert "pg_advisory_xact_lock" in sql
+    assert COD_OPEN_ORDER_MARKER in sql
+    assert "NOT IN ('delivered', 'completed', 'cancelled')" in sql

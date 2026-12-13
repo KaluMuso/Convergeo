@@ -218,16 +218,56 @@ def enforce_pilot_limits(
 
 
 _CLOSED_ORDER_STATUSES = ("delivered", "completed", "cancelled")
+COD_OPEN_ORDER_MARKER = "FIXA_COD_OPEN_ORDER_LIMIT"
+
+
+def cod_open_order_error() -> AppError:
+    return AppError(
+        code="checkout.cod_open_order_limit",
+        message=(
+            "During our pilot you can have one cash on delivery order open at a time. "
+            "Please wait until it is delivered, or pay with Mobile Money or card."
+        ),
+        http_status=422,
+        details={"message_key": "checkout.payment.codOpenOrderLimit", "field": "method"},
+    )
+
+
+def cod_open_order_guard_sql(customer_sql: str, session_sql: str) -> str:
+    """In-transaction guard: serialise per customer, then re-check.
+
+    The advisory lock closes the race where two tabs/devices both pass the
+    pre-check. Always on for COD during the pilot (not behind a platform_config
+    row). A stuck open order (e.g. ``shipped``) blocks COD for that account until
+    an admin completes or cancels it.
+    """
+    closed = ", ".join(f"'{status}'" for status in _CLOSED_ORDER_STATUSES)
+    return f"""
+DO $codlimit$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('cod_open_order:' || {customer_sql}::text));
+  IF EXISTS (
+    SELECT 1 FROM public.orders
+    WHERE customer_id = {customer_sql} AND cod
+      AND checkout_group_id <> {session_sql}
+      AND status NOT IN ({closed})
+  ) THEN
+    RAISE EXCEPTION '{COD_OPEN_ORDER_MARKER}';
+  END IF;
+END
+$codlimit$;
+"""
 
 
 def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
-    """Pilot rule: one open cash on delivery order per account.
+    """Pilot rule: one open cash on delivery order per account (fast pre-check).
 
-    An order is open until it is delivered, completed or cancelled. Orders of the
-    checkout being evaluated are excluded so a retry of the same checkout is not
-    blocked by its own earlier attempt.
+    Open = not delivered, completed or cancelled. Orders of the checkout being
+    evaluated are excluded so a retry is not blocked by itself. Fails closed: a
+    read error propagates and malformed data raises. The race between concurrent
+    checkouts is closed by ``cod_open_order_guard_sql`` inside the order transaction.
     """
-    open_cod = _rows(
+    response = (
         client.table("orders")
         .select("id, checkout_group_id")
         .eq("customer_id", customer_id)
@@ -237,13 +277,12 @@ def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_
         .limit(1)
         .execute()
     )
-    if open_cod:
+    data = getattr(response, "data", None)
+    if not isinstance(data, list):
         raise AppError(
-            code="checkout.cod_open_order_limit",
-            message=(
-                "During our pilot you can have one cash on delivery order open at a time. "
-                "Please wait until it is delivered, or pay with Mobile Money or card."
-            ),
-            http_status=422,
-            details={"message_key": "checkout.payment.codOpenOrderLimit", "field": "method"},
+            code="checkout.cod_check_unavailable",
+            message="We could not check your cash on delivery orders. Please try again.",
+            http_status=503,
         )
+    if data:
+        raise cod_open_order_error()
