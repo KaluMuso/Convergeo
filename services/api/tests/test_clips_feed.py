@@ -325,6 +325,35 @@ def test_a_delisted_listing_is_not_advertised_on_a_clip(
     assert api.get("/clips/feed").json()["items"][0]["listings"] == []
 
 
+def test_a_listing_without_a_title_override_shows_the_product_name_and_slug(
+    api: TestClient, store: Store
+) -> None:
+    """A pinned product with no name, linking to a 404, was a real staging failure."""
+    store.rows("products").append({"id": "p1", "name": "Clear phone case", "slug": "clear-phone-case"})
+    listing = store.rows("vendor_listings")[0]
+    listing["title_override"] = None
+    listing["product_id"] = "p1"
+    store.rows("video_clips").append(_clip("c1"))
+    store.rows("clip_products").append({"clip_id": "c1", "listing_id": LISTING_A, "sort_order": 0})
+
+    linked = api.get("/clips/feed").json()["items"][0]["listings"][0]
+
+    assert linked["title"] == "Clear phone case"
+    assert linked["product_slug"] == "clear-phone-case"
+
+
+def test_a_title_override_wins_and_a_standalone_listing_has_no_slug(
+    api: TestClient, store: Store
+) -> None:
+    store.rows("video_clips").append(_clip("c1"))
+    store.rows("clip_products").append({"clip_id": "c1", "listing_id": LISTING_A, "sort_order": 0})
+
+    linked = api.get("/clips/feed").json()["items"][0]["listings"][0]
+
+    assert linked["title"] == "Solar lamp"
+    assert linked["product_slug"] is None
+
+
 def test_rendering_a_page_of_cards_costs_one_request(
     api: TestClient, store: Store
 ) -> None:
