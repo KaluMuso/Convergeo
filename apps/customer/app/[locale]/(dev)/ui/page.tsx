@@ -17,7 +17,15 @@ const SECTIONS = [
   { id: "media", label: "Media" },
 ] as const;
 
-export default function UiPreviewPage() {
+const EXTRA_LINKS = [{ href: "vertical-mockups", label: "Vertical mockups v2–v6" }] as const;
+
+type UiPreviewPageProps = {
+  params: Promise<{ locale: string }>;
+};
+
+export default async function UiPreviewPage({ params }: UiPreviewPageProps) {
+  const { locale } = await params;
+
   return (
     <main id="ui-preview-main" className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-6">
       <header className="flex flex-col gap-2 border-b border-border pb-6">
@@ -36,6 +44,18 @@ export default function UiPreviewPage() {
                   className="inline-flex min-h-11 items-center rounded-pill border border-border bg-surface px-3 text-sm font-medium text-primary hover:bg-primary-tint focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {section.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {EXTRA_LINKS.map((link) => (
+              <li key={link.href}>
+                <a
+                  href={`/${locale}/ui/${link.href}`}
+                  className="inline-flex min-h-11 items-center rounded-pill border border-dashed border-primary/40 bg-surface px-3 text-sm font-medium text-primary hover:bg-primary-tint focus-visible:outline-none focus-visible:shadow-focusRing"
+                >
+                  {link.label}
                 </a>
               </li>
             ))}
