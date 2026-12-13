@@ -157,15 +157,16 @@ class _FlagRow(dict[str, Any]):
 class _PoisonRow(dict[str, Any]):
     """A row where every column that is read looks like it belongs to ``owner``."""
 
-    def __init__(self, owner: str) -> None:
+    def __init__(self, owner: str, overrides: dict[str, Any] | None = None) -> None:
         super().__init__()
         self._owner = owner
+        self._overrides = overrides or {}
 
-    def __missing__(self, key: str) -> str:
-        return self._owner
+    def __missing__(self, key: str) -> Any:
+        return self._overrides.get(key, self._owner)
 
     def get(self, key: str, default: Any = None) -> Any:  # noqa: ARG002
-        return self._owner
+        return self._overrides.get(key, self._owner)
 
 
 class PoisonClient(RecordingClient):
@@ -177,6 +178,7 @@ class PoisonClient(RecordingClient):
         owner: str,
         caller_ids: frozenset[str],
         caller_rows: dict[str, dict[str, Any]] | None = None,
+        overrides: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         self._owner = owner
@@ -185,6 +187,8 @@ class PoisonClient(RecordingClient):
         # these, "load my vendor profile" comes back empty and the handler refuses at
         # that step, which would mask a missing object-vs-vendor comparison after it.
         self._caller_rows = caller_rows or {}
+        # Column values (e.g. ``rail="card"``) a route needs to get past a state check.
+        self._overrides = overrides
         self.scoped_writes: list[tuple[str, str, Any]] = []
 
     def record_write(
@@ -214,7 +218,7 @@ class PoisonClient(RecordingClient):
                 if all(row[c] == v for o, c, v in filters if o == "eq" and c in row):
                     return [dict(row)]
                 return []
-        return [_PoisonRow(self._owner)]
+        return [_PoisonRow(self._owner, self._overrides)]
 
 
 def make_app(
