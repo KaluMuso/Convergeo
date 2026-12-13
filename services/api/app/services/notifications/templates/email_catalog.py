@@ -11,9 +11,40 @@ i18n-keyed registry shape. Placeholders are the ones ``render_email_html`` suppl
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 ORDERS = "orders"
 PAYMENTS = "payments"
 VENDORS = "vendors"
+
+
+class RichOrderItem(TypedDict, total=False):
+    """Optional order-email payload shape for rich receipts (stubs until B1 merges)."""
+
+    title: str
+    qty: int
+    unit_price_ngwee: int
+    price_ngwee: int
+    image_url: str
+    item_url: str
+    discount_percent: int
+    compare_at_ngwee: int
+
+
+# Headline + labels for the shared rich ``order_receipt`` layout (Convergeo body).
+RICH_ORDER_RECEIPT_COPY: dict[str, str] = {
+    "status": "Order receipt",
+    "lead": "Here is your receipt for order {order_id}.",
+}
+
+RICH_ORDER_RECEIPT_LABELS: dict[str, str] = {
+    "delivery": "Delivery address",
+    "view_order": "View order",
+    "and_more": "and {count} more",
+    "qty": "Qty {qty}",
+    "order_total": "Order total",
+    "footer": "Convergeo · shop at vergeo5.com",
+}
 
 CATALOG: dict[str, tuple[str, str, str]] = {
     # --- Customer: order / support / events --------------------------------------
