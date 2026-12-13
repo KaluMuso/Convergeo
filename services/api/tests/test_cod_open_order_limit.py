@@ -197,7 +197,7 @@ def test_transaction_marker_maps_to_the_same_422(monkeypatch: pytest.MonkeyPatch
         lambda _script: SimpleNamespace(ok=False, rows=[], error=f"ERROR: {COD_OPEN_ORDER_MARKER}"),
     )
     # Reach the SQL step with every earlier stage stubbed.
-    for name, value in {
+    stubs: dict[str, object] = {
         "_fetch_existing_by_idempotency_key": None,
         "_is_ordered": False,
         "_session_expired": False,
@@ -208,7 +208,8 @@ def test_transaction_marker_maps_to_the_same_422(monkeypatch: pytest.MonkeyPatch
         "_load_product_names": {},
         "enforce_pilot_limits": None,
         "enforce_one_open_cod_order": None,
-    }.items():
+    }
+    for name, value in stubs.items():
         monkeypatch.setattr(mod, name, lambda *a, _v=value, **k: _v)
     monkeypatch.setattr(
         mod,
