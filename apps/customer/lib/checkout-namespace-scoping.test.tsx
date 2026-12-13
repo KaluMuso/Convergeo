@@ -8,7 +8,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { loadNamespace } from "@vergeo/i18n";
 import checkoutMessages from "../../../packages/i18n/messages/en/checkout.json";
+import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import CheckoutMessagesBoundary from "../app/[locale]/_components/checkout-messages-boundary";
 import { ExtraMessages } from "../app/[locale]/_components/scoped-messages";
 
@@ -56,10 +58,43 @@ describe("checkout namespace scoping", () => {
     expect(source).toContain("<LazyCartHostSlotOnOtherRoutes");
   });
 
-  it("the root layout keeps checkout server-side only", () => {
+  it("the root layout does not load the checkout namespace", () => {
     const source = read("layout.tsx");
     expect(source).toContain("clientNamespaces as AbstractIntlMessages");
+    expect(source).not.toMatch(/loadNamespace\([^)]*"checkout"\)/);
     expect(source).not.toMatch(/NextIntlClientProvider messages=\{messages\}/);
+  });
+
+  it("shop and account layouts supply merge-recovery labels without client checkout", () => {
+    for (const path of ["(shop)/layout.tsx", "account/layout.tsx", "(auth)/layout.tsx"]) {
+      const source = read(path);
+      expect(source, path).toContain("CustomerAuthBarrier");
+      expect(source, path).toContain("loadMergeRecoveryLabels");
+    }
+  });
+});
+
+describe("cart and checkout route strings", () => {
+  it("resolves cart copy and surfaces a missing key as the raw path", async () => {
+    const checkout = await loadNamespace("en", "checkout");
+    const t = createTranslator({
+      locale: "en",
+      messages: { checkout } as AbstractIntlMessages,
+      namespace: "checkout",
+    });
+    expect(t("cart.viewCart")).toBe(
+      (checkoutMessages as { cart: { viewCart: string } }).cart.viewCart,
+    );
+    const broken = { ...(checkout as Record<string, unknown>) };
+    const cart = { ...(broken.cart as Record<string, unknown>) };
+    delete cart.viewCart;
+    broken.cart = cart;
+    const tBroken = createTranslator({
+      locale: "en",
+      messages: { checkout: broken } as AbstractIntlMessages,
+      namespace: "checkout",
+    });
+    expect(tBroken("cart.viewCart")).toBe("checkout.cart.viewCart");
   });
 });
 
