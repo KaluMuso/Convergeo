@@ -19,6 +19,9 @@ NUDGES = (
     "kyc_nudge",
     "vendor_onboarding_nudge",
     "stale_listing_alert",
+    "vendor_nudge_add_photos",
+    "vendor_nudge_no_stock",
+    "vendor_nudge_finish_id",
 )
 
 
@@ -60,6 +63,12 @@ class _Table:
         return self
 
     def gte(self, *_a: Any, **_k: Any) -> _Table:
+        return self
+
+    def lt(self, *_a: Any, **_k: Any) -> _Table:
+        return self
+
+    def maybe_single(self) -> _Table:
         return self
 
     def limit(self, *_a: Any, **_k: Any) -> _Table:
@@ -136,6 +145,7 @@ def test_ops_digest_has_counts_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["gmv_ngwee"] == 100
     assert out["last_24h"]["orders_created"] == 1
     assert set(out["totals"]) == {"active_vendors", "active_listings", "pending_notifications"}
+    assert out["stale_listings"]["line"].startswith("Stale listings: ")
 
 
 def test_funnel_abandon_sweep_only_looks_back_48_hours(monkeypatch: pytest.MonkeyPatch) -> None:

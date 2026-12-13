@@ -112,19 +112,22 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 
 ## Marketing (consent + quiet hours; outside the never-silent set)
 
-| Template                  | Who      | When                        | Email (stream) | In-app               | WhatsApp/SMS template |
-| ------------------------- | -------- | --------------------------- | -------------- | -------------------- | --------------------- |
-| `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox | yes                   |
-| `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox | yes                   |
-| `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
-| `price_drop_alert`        | customer | Saved item price drop       | none           | -                    | no                    |
-| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                    | no                    |
-| `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
-| `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
-| `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
-| `kyc_nudge`               | vendor   | Verification nudge          | vendors@       | -                    | no                    |
-| `vendor_onboarding_nudge` | vendor   | Onboarding next-step nudge  | vendors@       | -                    | no                    |
-| `stale_listing_alert`     | vendor   | Stale listing refresh nudge | vendors@       | -                    | no                    |
+| Template                  | Who      | When                        | Email (stream) | In-app                        | WhatsApp/SMS template |
+| ------------------------- | -------- | --------------------------- | -------------- | ----------------------------- | --------------------- |
+| `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox          | yes                   |
+| `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox          | yes                   |
+| `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox          | yes                   |
+| `price_drop_alert`        | customer | Saved item price drop       | none           | -                             | no                    |
+| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                             | no                    |
+| `saved_search_alert`      | customer | Saved search match          | none           | -                             | no                    |
+| `review_request`          | customer | Review nudge                | orders@        | -                             | no                    |
+| `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                             | no                    |
+| `kyc_nudge`               | vendor   | Verification nudge          | vendors@       | -                             | no                    |
+| `vendor_onboarding_nudge` | vendor   | Onboarding next-step nudge  | vendors@       | -                             | no                    |
+| `stale_listing_alert`     | vendor   | Stale listing refresh nudge | vendors@       | python (`/listings`)          | no                    |
+| `vendor_nudge_add_photos` | vendor   | Listings with no photos     | vendors@       | python (`/listings`)          | no (email only)       |
+| `vendor_nudge_no_stock`   | vendor   | Listings with 0 stock       | vendors@       | python (`/listings`)          | no (email only)       |
+| `vendor_nudge_finish_id`  | vendor   | ID check unfinished 24h+    | vendors@       | python (`/onboarding/status`) | no (email only)       |
 
 ## Known gaps (need a decision, not code)
 

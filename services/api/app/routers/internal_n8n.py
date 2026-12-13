@@ -16,6 +16,12 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.dispatcher import has_any_channel_enabled
+from app.services.notifications.vendor_nudges import (
+    FINISH_ID,
+    enqueue_vendor_nudges,
+    fetch_vendor_nudges,
+    is_flag_enabled,
+)
 from fastapi import APIRouter, Depends, Request
 from postgrest.exceptions import APIError
 
@@ -505,8 +511,11 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
 
     Steps, first match wins: ``kyc`` (no verification submitted), ``payout`` (active, no
     payout number), ``listing`` (active, no active listing). One nudge per vendor per step.
+    While the ``vendor_nudge_finish_id`` flag is on, the weekly "finish your ID" nudge
+    replaces the ``kyc`` step so a vendor never gets both.
     """
     now = _iso_now()
+    finish_id_on = is_flag_enabled(client, FINISH_ID.flag)
     newest = (now - timedelta(hours=ONBOARDING_MIN_AGE_HOURS)).isoformat()
     oldest = (now - timedelta(days=ONBOARDING_MAX_AGE_DAYS)).isoformat()
     vendor_rows = _rows(
@@ -558,6 +567,8 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
         status = str(vendor.get("status", ""))
         step: str | None = None
         if status in ("draft", "pending_kyc") and vendor_id not in kyc_vendors:
+            if finish_id_on:
+                continue
             step = "kyc"
         elif status == "active" and not str(vendor.get("payout_msisdn") or "").strip():
             step = "payout"
@@ -646,6 +657,52 @@ def fetch_stale_listings(client: Any) -> list[dict[str, Any]]:
             }
         )
     return items
+
+
+_STALE_SUMMARY_LIMIT = 5000
+
+
+def stale_listing_summary(client: Any) -> dict[str, Any]:
+    """Counts for the admin digest: active listings with no stock or price update in N days.
+
+    Any edit to a listing (price, stock, a sale decrementing stock) moves ``updated_at``,
+    so "untouched" is the closest signal the schema has to "no stock or price update".
+    """
+    days = max(
+        _read_platform_config_int(client, STALE_LISTING_DAYS_KEY, DEFAULT_STALE_LISTING_DAYS), 1
+    )
+    cutoff = (_iso_now() - timedelta(days=days)).isoformat()
+    rows = _rows(
+        _table(client, "vendor_listings")
+        .select("vendor_id")
+        .eq("status", "active")
+        .lt("updated_at", cutoff)
+        .limit(_STALE_SUMMARY_LIMIT)
+        .execute()
+    )
+    return {
+        "days": days,
+        "listing_count": len(rows),
+        "vendor_count": len({str(r["vendor_id"]) for r in rows if r.get("vendor_id")}),
+        "truncated": len(rows) >= _STALE_SUMMARY_LIMIT,
+    }
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def stale_admin_digest_line(summary: dict[str, Any], *, vendors_emailed: int | None = None) -> str:
+    listings = _plural(int(summary["listing_count"]), "active listing")
+    if summary.get("truncated"):
+        listings = f"{summary['listing_count']}+ active listings"
+    line = (
+        f"Stale listings: {listings} in {_plural(int(summary['vendor_count']), 'shop')} "
+        f"with no stock or price update for {summary['days']}+ days"
+    )
+    if vendors_emailed is not None:
+        line += f"; {_plural(vendors_emailed, 'shop')} emailed this run"
+    return line + "."
 
 
 def _enqueue_items(
@@ -1024,4 +1081,34 @@ async def stale_listings_tick(
         items=items,
         entity_key="vendor_id",
     )
-    return _tick_envelope(items, enqueued=enqueued, skipped=skipped)
+    summary = stale_listing_summary(supabase)
+    return {
+        **_tick_envelope(items, enqueued=enqueued, skipped=skipped),
+        "summary": summary,
+        "admin_digest_line": stale_admin_digest_line(summary, vendors_emailed=enqueued),
+    }
+
+
+@router.get(
+    "/vendor-nudges",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def vendor_nudges(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    """Read-only preview of every nudge type, flag on or off. Enqueues nothing."""
+    items, flags = fetch_vendor_nudges(supabase, only_enabled=False)
+    return {**_envelope(items), "flags": flags}
+
+
+@router.post(
+    "/vendor-nudges/tick",
+    dependencies=[Depends(require_internal_n8n_token)],
+)
+async def vendor_nudges_tick(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    """Enqueue "add photos", "no stock" and "finish your ID" nudges for flags that are on."""
+    items, flags = fetch_vendor_nudges(supabase, only_enabled=True)
+    enqueued, skipped = enqueue_vendor_nudges(supabase, items)
+    return {**_tick_envelope(items, enqueued=enqueued, skipped=skipped), "flags": flags}

@@ -279,7 +279,11 @@
       "review_removed": "Un avis sur votre boutique a été supprimé.",
       "rfq_reply": "Un client a répondu à une demande.",
       "vendor_suspended": "Votre boutique a été suspendue.",
-      "vendor_warned": "Vous avez reçu un avertissement concernant votre boutique."
+      "vendor_warned": "Vous avez reçu un avertissement concernant votre boutique.",
+      "stale_listing_alert": "{count, plural, one {# de vos annonces n'a} other {# de vos annonces n'ont}} pas eu de mise à jour du stock ou du prix depuis longtemps. Vérifiez-les.",
+      "vendor_nudge_add_photos": "{count, plural, one {# de vos annonces n'a} other {# de vos annonces n'ont}} aucune photo. Ajoutez-en une pour que les acheteurs voient l'article.",
+      "vendor_nudge_no_stock": "{count, plural, one {# de vos annonces n'a} other {# de vos annonces n'ont}} plus de stock. Mettez-le à jour ou mettez l'annonce en pause.",
+      "vendor_nudge_finish_id": "Terminez la vérification de votre pièce d'identité pour commencer à vendre sur Convergeo."
     },
     "admin": {
       "ask_answer_flagged": "Ask Vergeo a donné une réponse suspecte. Ouvrez-la pour vérifier.",
