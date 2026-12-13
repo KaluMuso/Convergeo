@@ -64,7 +64,7 @@
       "primaryCta": "开始开店 — 创建账号",
       "secondaryCta": "查看佣金",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "身份验证并获批后，卖家可使用免费套餐（最多 30 个商品）。"
+      "freeTierNote": "身份验证并获批后，首月可上架 30 个商品，之后为 20 个。"
     },
     "valueProps": {
       "heading": "五种增长方式",
@@ -136,7 +136,7 @@
         "t1": {
           "badge": "T1 · 商家",
           "title": "当天开卖",
-          "description": "NRC 照片 + 自拍。最多 30 个商品；前 5 单每单上限 K500。"
+          "description": "NRC 照片 + 自拍。首月 30 个商品，之后 20 个；前 5 单每单上限 K500。"
         },
         "t2": {
           "badge": "T2 · 已认证企业",
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "有月费吗？",
-          "answer": "没有。Convergeo 上线期间免费上架。只有售出时才支付佣金。免费套餐最多包含 30 个商品。"
+          "answer": "没有。Convergeo 上线期间免费上架。只有售出时才支付佣金。首月可上架 30 个商品，之后为 20 个。"
         },
         "payout": {
           "question": "我什么时候收款？",
@@ -3197,7 +3197,7 @@
   },
   "trial": {
     "banner": "{date} 前免费使用商业版套餐",
-    "detail": "试用期间不收取套餐费用。"
+    "detail": "试用期间不收取套餐费用。首月从店铺获批之日起算：首月 30 个商品，之后 20 个。"
   },
   "extras": {
     "title": "增值服务",
