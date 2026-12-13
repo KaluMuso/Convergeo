@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 
 import type { OrderContext } from "./api";
@@ -68,7 +68,7 @@ export function ContextPanel({ order, locale }: ContextPanelProps) {
                   rail: payment.rail,
                   status: payment.status,
                   amount: formatK(payment.amount_ngwee),
-                  at: new Date(payment.created_at).toLocaleString(locale),
+                  at: formatLusakaDateTime(new Date(payment.created_at), locale),
                 })}
               </li>
             ))}
@@ -88,7 +88,7 @@ export function ContextPanel({ order, locale }: ContextPanelProps) {
                 <li key={txn.id} className="rounded-md border border-border p-2">
                   <p className="font-medium">{txn.kind}</p>
                   <p className="text-xs text-muted">
-                    {new Date(txn.created_at).toLocaleString(locale)}
+                    {formatLusakaDateTime(new Date(txn.created_at), locale)}
                   </p>
                   <p className="font-mono text-xs">{t("ledgerBalance", { balance })}</p>
                 </li>
