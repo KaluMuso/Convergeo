@@ -60,6 +60,8 @@ export type PaymentStepLabels = {
   /** Zamtel numbers cannot pay at checkout yet. */
   railZamtel?: string;
   codRejected: string;
+  /** Pilot: one open cash on delivery order per account. */
+  codOpenOrderLimit?: string;
   railRejected: string;
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */
@@ -320,6 +322,10 @@ export function StepPayment({
       if (error instanceof ApiError) {
         if (error.code === "checkout.cod_ineligible") {
           setErrorMessage(labels.codRejected);
+          return;
+        }
+        if (error.code === "checkout.cod_open_order_limit") {
+          setErrorMessage(labels.codOpenOrderLimit ?? labels.codRejected);
           return;
         }
         if (error.code === "checkout.rail_not_allowed") {

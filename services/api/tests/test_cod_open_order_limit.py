@@ -185,3 +185,68 @@ def test_transaction_guard_takes_customer_lock_and_rechecks() -> None:
     assert "pg_advisory_xact_lock" in sql
     assert COD_OPEN_ORDER_MARKER in sql
     assert "NOT IN ('delivered', 'completed', 'cancelled')" in sql
+
+
+def test_transaction_marker_maps_to_the_same_422(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.orders import create as mod
+    from app.services.pilot_limits import COD_OPEN_ORDER_MARKER
+
+    monkeypatch.setattr(
+        mod,
+        "run_sql_script",
+        lambda _script: SimpleNamespace(ok=False, rows=[], error=f"ERROR: {COD_OPEN_ORDER_MARKER}"),
+    )
+    # Reach the SQL step with every earlier stage stubbed.
+    for name, value in {
+        "_fetch_existing_by_idempotency_key": None,
+        "_is_ordered": False,
+        "_session_expired": False,
+        "_load_commission_rates": {},
+        "_load_listing_commission_keys": {},
+        "_load_product_ids": {},
+        "_load_vendor_owner_ids": {},
+        "_load_product_names": {},
+        "enforce_pilot_limits": None,
+        "enforce_one_open_cod_order": None,
+    }.items():
+        monkeypatch.setattr(mod, name, lambda *a, _v=value, **k: _v)
+    monkeypatch.setattr(
+        mod,
+        "_fetch_checkout_session",
+        lambda *a, **k: {
+            "status": "pending",
+            "idempotency_key": "k",
+            "subtotal_ngwee": 100,
+            "delivery_fee_ngwee": 0,
+            "total_ngwee": 100,
+        },
+    )
+    vendor = "33333333-3333-3333-3333-333333333333"
+    listing = "44444444-4444-4444-4444-444444444444"
+    line = mod.CartLineInput(
+        cart_item_id="55555555-5555-5555-5555-555555555555",
+        listing_id=listing,
+        vendor_id=vendor,
+        qty=1,
+        unit_price_ngwee=100,
+        title_snapshot=None,
+    )
+    group = mod.VendorFulfilmentInput(
+        vendor_id=vendor,
+        fulfilment="pickup",
+        delivery_zone=None,
+        delivery_fee_ngwee=0,
+        subtotal_ngwee=100,
+    )
+    with pytest.raises(AppError) as exc:
+        mod.create_orders_atomic(
+            client=object(),
+            customer_id=ME,
+            session_id=NEW_GROUP,
+            idempotency_key="k",
+            payment_method="cod",
+            cart_lines=[line],
+            vendor_groups=[group],
+        )
+    assert exc.value.code == "checkout.cod_open_order_limit"
+    assert exc.value.http_status == 422

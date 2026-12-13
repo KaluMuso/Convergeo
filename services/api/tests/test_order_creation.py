@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
+from app.errors import AppError
 from app.main import create_app
 from app.services.orders.create import (
     CartLineInput,
@@ -343,10 +344,17 @@ def _outbox_count(conn: PgConn, order_id: str) -> int:
     return int(result.rows[0])
 
 
-def _group_status(conn: PgConn, session_id: str) -> str:
+def release_cod_slot(conn: PgConn, customer_id: str = CUSTOMER_ID) -> None:
+    """Pilot rule: one open cash order per account. Tests share one customer, so
+    detach earlier COD orders from the rule before placing another."""
     result = conn.run(
-        f"SELECT status FROM public.checkout_groups WHERE id = '{session_id}';"
+        f"UPDATE public.orders SET cod = false WHERE customer_id = '{customer_id}' AND cod;"
     )
+    assert result.ok, result.error
+
+
+def _group_status(conn: PgConn, session_id: str) -> str:
+    result = conn.run(f"SELECT status FROM public.checkout_groups WHERE id = '{session_id}';")
     assert result.ok and result.rows
     return result.rows[0]
 
@@ -419,12 +427,8 @@ class TestCreateOrdersAtomic:
             delivery_fee=delivery_a,
             total=total,
         )
-        claim_reservation(
-            listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
-        claim_reservation(
-            listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
+        claim_reservation(listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15)
+        claim_reservation(listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15)
 
         lines = _build_lines(listing_a, listing_b, 1, 1, price_a, price_b)
         groups = [
@@ -538,6 +542,7 @@ class TestCreateOrdersAtomic:
     def test_multi_vendor_split_math_ngwee_exact(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
     ) -> None:
+        release_cod_slot(db)
         ids = _load_ids()
         session_id = str(uuid.uuid4())
         listing_a = str(uuid.uuid4())
@@ -573,12 +578,8 @@ class TestCreateOrdersAtomic:
             delivery_fee=delivery_a,
             total=total,
         )
-        claim_reservation(
-            listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
-        claim_reservation(
-            listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
+        claim_reservation(listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15)
+        claim_reservation(listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15)
 
         result = create_orders_atomic(
             client=pg_service.client,
@@ -702,6 +703,7 @@ class TestCreateOrdersAtomic:
     def test_cod_vendor_new_order_enqueued_at_create(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
     ) -> None:
+        release_cod_slot(db)
         ids = _load_ids()
         session_id = str(uuid.uuid4())
         listing_id = str(uuid.uuid4())
@@ -755,6 +757,73 @@ class TestCreateOrdersAtomic:
         )
         assert len(result.orders) == 1
         assert _outbox_count(db, result.orders[0].order_id) == 1
+
+    def test_second_open_cod_checkout_is_refused_and_leaves_no_orders(
+        self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+    ) -> None:
+        release_cod_slot(db)
+        ids = _load_ids()
+        price = 120_000
+        listing_id = str(uuid.uuid4())
+        _insert_tracked_listing(
+            db,
+            listing_id=listing_id,
+            vendor_id=VENDOR_A,
+            product_id=ids["products"]["phone"],
+            stock_qty=5,
+            price_ngwee=price,
+        )
+
+        def place(session_id: str) -> Any:
+            _insert_checkout_group(
+                db,
+                session_id=session_id,
+                idempotency_key=f"chk-{session_id}",
+                subtotal=price,
+                delivery_fee=0,
+                total=price,
+            )
+            claim_reservation(
+                listing_id=listing_id, checkout_group_id=session_id, qty=1, ttl_minutes=15
+            )
+            return create_orders_atomic(
+                client=pg_service.client,
+                customer_id=CUSTOMER_ID,
+                session_id=session_id,
+                idempotency_key=f"cod-{session_id}",
+                payment_method="cod",
+                cart_lines=[
+                    CartLineInput(
+                        cart_item_id=str(uuid.uuid4()),
+                        listing_id=listing_id,
+                        vendor_id=VENDOR_A,
+                        qty=1,
+                        unit_price_ngwee=price,
+                        title_snapshot=None,
+                    )
+                ],
+                vendor_groups=[
+                    VendorFulfilmentInput(
+                        vendor_id=VENDOR_A,
+                        fulfilment="pickup",
+                        delivery_zone=None,
+                        delivery_fee_ngwee=0,
+                        subtotal_ngwee=price,
+                    )
+                ],
+            )
+
+        first_session = str(uuid.uuid4())
+        assert len(place(first_session).orders) == 1
+
+        second_session = str(uuid.uuid4())
+        with pytest.raises(AppError) as excinfo:
+            place(second_session)
+        assert excinfo.value.code == "checkout.cod_open_order_limit"
+        assert excinfo.value.http_status == 422
+        assert _order_count(db, second_session) == 0
+        assert _group_status(db, second_session) == "pending"
+        release_cod_slot(db)
 
     def test_prepaid_defers_vendor_notify_until_payment(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
