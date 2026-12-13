@@ -277,7 +277,8 @@
       "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "确认您的订单",

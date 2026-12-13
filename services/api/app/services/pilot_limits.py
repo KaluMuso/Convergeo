@@ -215,3 +215,35 @@ def enforce_pilot_limits(
                 http_status=422,
                 details=details,
             )
+
+
+_CLOSED_ORDER_STATUSES = ("delivered", "completed", "cancelled")
+
+
+def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
+    """Pilot rule: one open cash on delivery order per account.
+
+    An order is open until it is delivered, completed or cancelled. Orders of the
+    checkout being evaluated are excluded so a retry of the same checkout is not
+    blocked by its own earlier attempt.
+    """
+    open_cod = _rows(
+        client.table("orders")
+        .select("id, checkout_group_id")
+        .eq("customer_id", customer_id)
+        .eq("cod", True)
+        .neq("checkout_group_id", checkout_group_id)
+        .not_.in_("status", list(_CLOSED_ORDER_STATUSES))
+        .limit(1)
+        .execute()
+    )
+    if open_cod:
+        raise AppError(
+            code="checkout.cod_open_order_limit",
+            message=(
+                "During our pilot you can have one cash on delivery order open at a time. "
+                "Please wait until it is delivered, or pay with Mobile Money or card."
+            ),
+            http_status=422,
+            details={"message_key": "checkout.payment.codOpenOrderLimit", "field": "method"},
+        )

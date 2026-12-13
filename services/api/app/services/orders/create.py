@@ -19,7 +19,7 @@ from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import sql_literal
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
-from app.services.pilot_limits import enforce_pilot_limits
+from app.services.pilot_limits import enforce_one_open_cod_order, enforce_pilot_limits
 from app.services.stock.claim import run_sql_script, sql_uuid
 
 _UUID_RE = re.compile(
@@ -1405,6 +1405,8 @@ def create_orders_atomic(
             http_status=422,
             details={"message_key": "checkout.payment.codNotForTickets", "field": "method"},
         )
+    if payment_method == "cod":
+        enforce_one_open_cod_order(client, customer_id=customer_id, checkout_group_id=session_id)
     if ticket_order is not None and not ticket_order.lines:
         ticket_order = None
     session_subtotal = int(session.get("subtotal_ngwee", 0))
