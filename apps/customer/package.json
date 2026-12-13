@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "browserslist": [
+    "chrome >= 90",
+    "android >= 90",
+    "samsung >= 15",
+    "edge >= 90",
+    "firefox >= 100",
+    "safari >= 14",
+    "not dead"
+  ],
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",

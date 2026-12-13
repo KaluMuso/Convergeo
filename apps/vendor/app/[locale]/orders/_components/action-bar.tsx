@@ -51,6 +51,8 @@ export type OrderDetail = {
   delivery_fee_ngwee: number;
   created_at: string;
   customer_id: string;
+  /** Cash orders only: the number to call before dispatch (own shop only). */
+  customer_phone?: string | null;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];
@@ -490,7 +492,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>
         <p className="text-sm font-medium text-text">{paymentLabel}</p>
-        <OrderPaymentExplainer cod={order.cod} paid={order.paid} />
+        <OrderPaymentExplainer cod={order.cod} paid={order.paid} customerPhone={order.customer_phone} />
         {order.delivery_fee_ngwee > 0 ? (
           <p className="text-sm text-text-2">
             <PriceBlock ngwee={order.delivery_fee_ngwee} />
