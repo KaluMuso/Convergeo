@@ -9,7 +9,9 @@ import { BottomNavClient } from "../(shop)/_components/bottom-nav-client";
 import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot";
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
 import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
 import { ACCOUNT_BOTTOM_NAV_ENABLED } from "./_components/account-feature-flags";
@@ -62,6 +64,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "account" });
   const tNav = createTranslator({ locale, messages, namespace: "nav" });
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
 
   const bottomItems = [
     {
@@ -98,6 +101,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <TopUtilityBarSlot locale={locale} />
       {/* Same header as the shop pages (All Categories, search, Shops/Services/Events). */}
       <ShopHeaderSlot locale={locale} mainId="account-main" />

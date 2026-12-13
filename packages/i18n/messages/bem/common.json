@@ -137,7 +137,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {

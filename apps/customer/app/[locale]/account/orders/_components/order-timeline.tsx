@@ -1,3 +1,4 @@
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { glassClass } from "@vergeo/ui/src/glass";
 
 import type { TimelineStep } from "./orders-api";
@@ -21,6 +22,7 @@ export type OrderTimelineLabels = {
 type OrderTimelineProps = {
   timeline: TimelineStep[];
   labels: OrderTimelineLabels;
+  locale: string;
   paymentMode?: "cod" | "prepaid";
 };
 
@@ -82,7 +84,7 @@ function escrowStripPhase(timeline: TimelineStep[]): EscrowStripPhase | null {
   return paymentHeld?.state === "completed" ? "held" : "paid";
 }
 
-export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelineProps) {
+export function OrderTimeline({ timeline, labels, locale, paymentMode }: OrderTimelineProps) {
   const visibleSteps = timeline.filter((step) => step.state !== "skipped");
   const stripLabels = labels.escrow.strip;
   const stripPhase = paymentMode === "prepaid" && stripLabels ? escrowStripPhase(timeline) : null;
@@ -200,7 +202,7 @@ export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelinePr
                   ) : null}
                   {step.occurred_at ? (
                     <time className="font-mono text-xs text-text-2" dateTime={step.occurred_at}>
-                      {new Date(step.occurred_at).toLocaleString()}
+                      {formatLusakaDateTime(new Date(step.occurred_at), locale)}
                     </time>
                   ) : null}
                 </div>
