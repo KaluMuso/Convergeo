@@ -47,6 +47,11 @@
     "body": "将 Convergeo 添加到主屏幕，以便更快访问并获得全屏应用体验。",
     "action": "安装应用",
     "dismiss": "暂不",
+    "iosTitle": "将 Convergeo 添加到主屏幕",
+    "iosLead": "在 Safari 中：",
+    "iosStepShare": "点按屏幕底部的分享按钮",
+    "iosStepAdd": "选择“添加到主屏幕”，然后点按添加",
+    "iosGotIt": "知道了",
     "updateBody": "Convergeo 的新版本已就绪。",
     "updateAction": "重新加载以更新"
   },

@@ -53,6 +53,11 @@
     "body": "Add Convergeo to your home screen for faster access and a full-screen app.",
     "action": "Install app",
     "dismiss": "Not now",
+    "iosTitle": "Add Convergeo to your home screen",
+    "iosLead": "In Safari:",
+    "iosStepShare": "Tap Share at the bottom of the screen",
+    "iosStepAdd": "Choose Add to Home Screen, then tap Add",
+    "iosGotIt": "Got it",
     "updateBody": "A new version of Convergeo is ready.",
     "updateAction": "Reload to update"
   },

@@ -3,6 +3,7 @@ import { IconAccount, IconAsk, IconHome, IconOrders, IconSearch } from "@vergeo/
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { pwaInstallPromptEnabled } from "../../../lib/pwa/flag-server";
 import { LazyCheckoutMessages } from "../_components/lazy-checkout-messages";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
@@ -37,6 +38,8 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "nav" });
   const tCatalog = createTranslator({ locale, messages, namespace: "catalog" });
+  const installPromptEnabled = await pwaInstallPromptEnabled();
+
   const bottomItems = [
     {
       key: "home",
@@ -92,7 +95,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
         <LazyCartHostSlotOnOtherRoutes locale={locale} />
       </LazyCheckoutMessages>
       {/* Lets a returning PWA user explicitly activate a waiting worker. */}
-      <LazyInstallPrompt />
+      <LazyInstallPrompt installEnabled={installPromptEnabled} />
     </NextIntlClientProvider>
   );
 }

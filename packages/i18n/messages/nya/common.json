@@ -21,6 +21,11 @@
   },
   "greeting": "Moni, {name}!",
   "install": {
+    "iosTitle": "⚠ Ikani Convergeo pa home screen",
+    "iosLead": "⚠ Mu Safari:",
+    "iosStepShare": "⚠ Dinani Share pansi pa screen",
+    "iosStepAdd": "⚠ Sankhani Add to Home Screen, kenako dinani Add",
+    "iosGotIt": "⚠ Ndazindikira",
     "action": "Ika app",
     "body": "⚠ Onjezani Convergeo pa home screen kuti mufike mwachangu ndi app ya full-screen.",
     "dismiss": "Osati pano",
