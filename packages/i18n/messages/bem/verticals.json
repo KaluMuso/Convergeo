@@ -1,0 +1,28 @@
+{
+  "shell": {
+    "demoTitle": ":warning: Vertical shell preview",
+    "demoLead": ":warning: Storybook-style harness for the shared detail layout (V1). Not linked from live routes.",
+    "scenarioLabel": ":warning: Scenario",
+    "priceAria": ":warning: Price"
+  },
+  "primaryAction": {
+    "addToCart": ":warning: Add to cart",
+    "buyTickets": ":warning: Buy tickets",
+    "book": ":warning: Book now",
+    "requestQuote": ":warning: Request a quote",
+    "requestBulkPrice": ":warning: Request bulk price",
+    "contact": ":warning: Contact",
+    "comingSoon": ":warning: Coming soon",
+    "moqNotMet": ":warning: Minimum order is {moq} units"
+  },
+  "demo": {
+    "products": ":warning: Product (buy now)",
+    "services": ":warning: Service (bookable)",
+    "events": ":warning: Event tickets",
+    "suppliesVerified": ":warning: Supplies (verified buyer)",
+    "suppliesLocked": ":warning: Supplies (verify for bulk)",
+    "suppliesMoq": ":warning: Supplies (below MOQ)",
+    "unknownArchetype": ":warning: Unknown archetype",
+    "flagOff": ":warning: Flag off"
+  }
+}
