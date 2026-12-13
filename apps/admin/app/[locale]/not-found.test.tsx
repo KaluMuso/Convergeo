@@ -17,9 +17,11 @@ import NotFound from "./not-found";
 // jest-dom) exists elsewhere in apps/admin, so this renders to a static HTML
 // string with react-dom/server instead of adding that dependency for one test.
 vi.mock("@vergeo/i18n", () => ({
-  loadNamespace: vi.fn(async (_locale: string, namespace: string) =>
-    namespace === "nav" ? { shop: { home: "Home" } } : {},
-  ),
+  loadNamespace: vi.fn(async (_locale: string, namespace: string) => {
+    if (namespace === "nav") return { shop: { home: "Home" } };
+    if (namespace === "admin") return { app: { name: "Convergeo Admin" } };
+    return {};
+  }),
   DEFAULT_LOCALE: "en",
 }));
 

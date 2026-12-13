@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-import { getVendorJoinUrl, getVendorLoginUrl } from "./vendor-app";
+import { bookAVisitPath } from "../../../../../lib/book-a-visit";
+
+import { getVendorLoginUrl } from "./vendor-app";
 
 type PitchTranslator = {
   (key: string, values?: Record<string, string | number>): string;
@@ -16,7 +18,6 @@ const BUTTON_CLASS =
 
 export function Cta({ locale, t }: CtaProps) {
   const loginUrl = getVendorLoginUrl(locale);
-  const joinUrl = getVendorJoinUrl(locale);
 
   return (
     <section aria-labelledby="cta-heading" className="border-t border-border bg-bg px-4 py-12">
@@ -25,7 +26,7 @@ export function Cta({ locale, t }: CtaProps) {
           {t("cta.heading")}
         </h2>
         <p className="text-body text-text-2">{t("cta.body")}</p>
-        <Link className={BUTTON_CLASS} data-testid="vendor-signup-cta" href={joinUrl}>
+        <Link className={BUTTON_CLASS} data-testid="vendor-signup-cta" href={bookAVisitPath(locale)}>
           {t("cta.button")}
         </Link>
         <p className="text-sm text-text-2">

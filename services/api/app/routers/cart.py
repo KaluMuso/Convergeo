@@ -65,6 +65,7 @@ from app.services.listings.variants import (
     resolve_variant_for_purchase,
 )
 from app.services.offers.apply import OfferPricing, price_line_views, price_unified
+from app.services.payments.gate import payments_enabled
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
@@ -217,6 +218,9 @@ class CartResponse(BaseModel):
     platform_fee_ngwee: int = 0
     #: False when the cart holds event tickets (prepaid only).
     cod_allowed: bool = True
+    #: False while the online-payment kill switch is off (pilot: cash on delivery only), so the
+    #: cart can hide the held-payment (escrow) explainer that only applies to prepaid orders.
+    online_payments_open: bool = True
     conflicts: list[MergeConflictResponse] = Field(default_factory=list)
     notices: list[ChangeNoticeResponse] = Field(default_factory=list)
     savings_ngwee: int = 0
@@ -687,6 +691,7 @@ def _build_cart_response(
         unavailable_ticket_line_ids=[line.id for line in ticket_lines if not line.available],
         platform_fee_ngwee=ticket_platform_fee_ngwee(purchasable_tickets),
         cod_allowed=not ticket_lines,
+        online_payments_open=payments_enabled(),
         savings_ngwee=offer_pricing.priced.savings_ngwee if offer_pricing else 0,
         offers=[
             AppliedOfferResponse(
