@@ -1,7 +1,8 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { dispatchCutoffState, type DispatchCutoffState } from "../../_lib/dispatch-cutoff";
@@ -134,13 +135,33 @@ export function OrderNextStepCard({ locale, order }: OrderNextStepCardProps) {
 }
 
 /** Explains who handles money on this order — COD especially. */
-export function OrderPaymentExplainer({ cod, paid }: { cod: boolean; paid: boolean }) {
+export function OrderPaymentExplainer({
+  cod,
+  paid,
+  customerPhone,
+}: {
+  cod: boolean;
+  paid: boolean;
+  customerPhone?: string | null;
+}) {
   const t = useTranslations("vendor");
   if (cod) {
     return (
       <div className="flex flex-col gap-1 text-sm" data-testid="vendor-order-cod-explainer">
         <p className="text-text">{t("orders.guide.cod.body")}</p>
         <p className="text-text-2">{t("orders.guide.cod.settlement")}</p>
+        <p className="font-medium text-text" data-testid="vendor-order-cod-call-first">
+          {t("orders.guide.cod.callFirst")}
+        </p>
+        {customerPhone ? (
+          <a
+            href={`tel:${customerPhone.replace(/[^\d+]/g, "")}`}
+            className="inline-flex min-h-11 items-center font-mono font-medium text-primary underline-offset-2 hover:underline"
+            data-testid="vendor-order-cod-customer-phone"
+          >
+            {customerPhone}
+          </a>
+        ) : null}
       </div>
     );
   }
@@ -158,8 +179,8 @@ type OrderStatusTimelineProps = {
 
 /** Full lifecycle with done / now / next markers (not only past events). */
 export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineProps) {
+  const locale = useLocale();
   const t = useTranslations("vendor");
-  const format = useFormatter();
   const steps = orderTimelineSteps(order);
 
   return (
@@ -189,13 +210,7 @@ export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineP
           if (step.at) {
             const date = new Date(step.at);
             if (!Number.isNaN(date.getTime())) {
-              when = format.dateTime(date, {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: "Africa/Lusaka",
-              });
+              when = formatLusakaDateTime(date, locale);
             }
           }
           return (

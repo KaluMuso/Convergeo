@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 
 import { type TimelineEvent } from "./api";
@@ -29,7 +30,7 @@ export function OrderTimeline({ events, locale }: OrderTimelineProps) {
               })}
             </span>
             <time className="text-xs text-muted">
-              {new Date(event.created_at).toLocaleString(locale)}
+              {formatLusakaDateTime(new Date(event.created_at), locale)}
             </time>
           </div>
           {event.note ? <p className="mt-1 text-muted">{event.note}</p> : null}
