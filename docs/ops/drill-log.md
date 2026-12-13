@@ -33,8 +33,8 @@ dump into a **fresh** DB and asserts core tables + config seed + migration curre
 First restore of a real production dump (the Hetzner R2 backup, the only backup while both
 Supabase projects are on the Free plan). Reported by the founder.
 
-- Source: newest `db/daily/` object at the time, taken 2 Dec 14:00 (older than the 24 h RPO because the
-  restore was done on 13 Dec from the dump downloaded then; the daily job itself was healthy).
+- Source: the `db/daily/` object from 2 Dec 14:00 (the founder's report; a much newer dump existed, so this was not the
+  newest one). It still proves the restore path, but a drill on the newest dump is needed to prove current RPO.
 - Steps: sha256 matched the `.sha256` file; `gpg --decrypt` with the founder's key worked; `pg_restore --no-owner
   --no-privileges` into a throwaway `pgvector/pgvector:pg17` container.
 - Restore errors: 528, all expected (Supabase-only roles and the vault schema); none on `public` tables.
