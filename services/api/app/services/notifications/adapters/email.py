@@ -616,7 +616,8 @@ def render_email_html(
         f"{body}"
         '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
         '<p style="color:#666;font-size:12px">'
-        "Questions? Email support@vergeo5.com or call +260 761 359 005.</p>"
+        "Questions? Email support@vergeo5.com or call +260 761 359 005 "
+        "(Monday to Saturday, 08:00 to 18:00).</p>"
         "</div>"
     )
     return subject, wrapped, subject_key, body_key
