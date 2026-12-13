@@ -31,6 +31,8 @@ export function ClipCard({
   nearby,
   sizeBytes,
   onPlay,
+  paused = false,
+  onTogglePause,
   children,
 }: {
   clip: Clip;
@@ -40,6 +42,10 @@ export function ClipCard({
   nearby: boolean;
   sizeBytes: number | null;
   onPlay: (clipId: string) => void;
+  /** The playing clip was paused by a tap; its source stays loaded. */
+  paused?: boolean;
+  /** Tap on a playing (or paused) clip toggles pause, as on Reels and Shorts. */
+  onTogglePause?: (clipId: string) => void;
   /** M17-P05 mounts the shoppable overlay here. See the container. */
   children?: React.ReactNode;
 }) {
@@ -47,6 +53,9 @@ export function ClipCard({
   const locale = useLocale();
   const vendorName = clip.vendor.display_name ?? "";
   const like = useClipLike(clip, locale);
+  // Not playing, or paused by the visitor: the poster shows and a tap (re)starts.
+  const showPlay = !playing || paused;
+  const onTapSurface = () => (playing ? onTogglePause?.(clip.id) : onPlay(clip.id));
 
   return (
     <section
@@ -90,28 +99,28 @@ export function ClipCard({
         />
       )}
 
-      {/* Tap anywhere on the poster to play, as on Reels and Shorts. Still an
-          explicit tap, so no bytes move by accident. The labelled button below
-          stays the one control for keyboards and screen readers, so this wide
-          hit area is hidden from them and skipped by Tab. */}
-      {!playing ? (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          data-testid="clip-poster-tap"
-          onClick={() => onPlay(clip.id)}
-          className="absolute inset-0 z-[5] h-full w-full cursor-pointer"
-        />
-      ) : null}
+      {/* Tap anywhere on the card: play, pause or resume, as on Reels and
+          Shorts. While a clip plays the single <video> is pointer-events-none, so
+          swipes reach the feed scroller and taps land here. Still an explicit
+          tap, so no bytes move by accident. The labelled buttons below stay the
+          controls for keyboards and screen readers, so this wide hit area is
+          hidden from them and skipped by Tab. */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        data-testid="clip-poster-tap"
+        onClick={onTapSurface}
+        className="absolute inset-0 z-[5] h-full w-full cursor-pointer"
+      />
 
       {/* Tap-to-play. The button *is* the play affordance — there is no hover
           state on a phone, and no gesture that starts a download by accident. */}
-      {!playing ? (
+      {showPlay ? (
         <button
           type="button"
           data-testid="clip-play-button"
-          onClick={() => onPlay(clip.id)}
+          onClick={onTapSurface}
           aria-label={t("player.play")}
           className="tap relative z-10 inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full border border-border bg-surface/90 px-4 py-3 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
         >
@@ -126,7 +135,17 @@ export function ClipCard({
           </svg>
           <span>{t("player.tapToPlay")}</span>
         </button>
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          data-testid="clip-pause-button"
+          onClick={() => onTogglePause?.(clip.id)}
+          aria-label={t("player.pause")}
+          className="sr-only focus-visible:not-sr-only focus-visible:relative focus-visible:z-10 focus-visible:rounded-full focus-visible:border focus-visible:border-border focus-visible:bg-surface/90 focus-visible:px-4 focus-visible:py-3 focus-visible:text-sm focus-visible:text-text focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
+          {t("player.pause")}
+        </button>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 bg-gradient-to-t from-bg/90 to-transparent p-4 pb-24">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">

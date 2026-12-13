@@ -11,8 +11,8 @@
  * fetched less; a replay costs nothing more because the browser caches it. The
  * copy says "About …", which is what this can honestly claim.
  *
- * Inert until the feed calls `addSessionUsage` when a clip starts and renders
- * `SessionUsageNote` beside the data-saver switch (feed wiring after #1513).
+ * The feed calls `addSessionUsage` when a clip starts and renders
+ * `SessionUsageNote` beside the data-saver switch.
  */
 
 export const SESSION_USAGE_KEY = "vergeo:clips-session-bytes";

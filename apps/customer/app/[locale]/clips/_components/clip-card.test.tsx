@@ -55,6 +55,29 @@ function renderCard(playing: boolean, onPlay = vi.fn()) {
   return onPlay;
 }
 
+function renderCardWith(props: {
+  playing: boolean;
+  paused?: boolean;
+  onPlay?: (clipId: string) => void;
+  onTogglePause?: (clipId: string) => void;
+}) {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ clips: clipsMessages }} onError={() => {}}>
+      <ClipCard
+        clip={CLIP}
+        index={0}
+        active
+        playing={props.playing}
+        paused={props.paused}
+        nearby
+        sizeBytes={1_900_000}
+        onPlay={props.onPlay ?? vi.fn()}
+        onTogglePause={props.onTogglePause}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
 afterEach(cleanup);
 
 describe("tap anywhere on the poster", () => {
@@ -77,9 +100,27 @@ describe("tap anywhere on the poster", () => {
     expect(screen.getByRole("button", { name: "Play clip" })).toBeInTheDocument();
   });
 
-  it("removes the tap area while the clip plays", () => {
-    renderCard(true);
+  it("keeps the tap area while the clip plays, and it pauses instead of playing", async () => {
+    const user = userEvent.setup();
+    const onPlay = vi.fn();
+    const onTogglePause = vi.fn();
+    renderCardWith({ playing: true, onPlay, onTogglePause });
 
-    expect(screen.queryByTestId("clip-poster-tap")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("clip-poster-tap"));
+
+    expect(onTogglePause).toHaveBeenCalledWith("c1");
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("clip-play-button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("clip-pause-button")).toBeInTheDocument();
+  });
+
+  it("shows the play button again while paused and a tap resumes", async () => {
+    const user = userEvent.setup();
+    const onTogglePause = vi.fn();
+    renderCardWith({ playing: true, paused: true, onTogglePause });
+
+    await user.click(screen.getByTestId("clip-play-button"));
+
+    expect(onTogglePause).toHaveBeenCalledWith("c1");
   });
 });

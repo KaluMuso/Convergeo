@@ -26,6 +26,7 @@ import {
   preferredRendition,
   preloadMode,
   readStoredDataSaver,
+  WATCH_STARTED_KEY,
 } from "./playback-policy";
 import { formatBytes, pickRendition } from "./size";
 
@@ -98,6 +99,7 @@ function renderFeed(items: Clip[] = [clip("c1"), clip("c2"), clip("c3")]) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   setReducedMotion(false);
   setConnection(undefined);
   vi.stubGlobal(
@@ -435,5 +437,81 @@ describe("i18n completeness", () => {
     ]) {
       expect(clipsMessages).toHaveProperty(section);
     }
+  });
+});
+
+// --- Tap once, then flow; pause; loop; session data counter -----------------
+describe("tap once then flow, pause, loop and the data counter", () => {
+  it("loops the playing clip and does not take pointer events, so swipes reach the feed", async () => {
+    const user = userEvent.setup();
+    renderFeed([clip("c1")]);
+
+    await user.click(screen.getByTestId("clip-play-button"));
+
+    const video = await screen.findByTestId("clips-video");
+    expect(video).toHaveAttribute("loop");
+    expect(video.className).toContain("pointer-events-none");
+    expect(video).not.toHaveAttribute("controls");
+  });
+
+  it("marks the visit as watching after the first tap, and not before", async () => {
+    const user = userEvent.setup();
+    renderFeed([clip("c1")]);
+    expect(window.sessionStorage.getItem(WATCH_STARTED_KEY)).toBeNull();
+
+    await user.click(screen.getByTestId("clip-play-button"));
+
+    expect(window.sessionStorage.getItem(WATCH_STARTED_KEY)).toBe("1");
+  });
+
+  it("autoplays from the start on any connection once the visit has a tap in it", async () => {
+    window.sessionStorage.setItem(WATCH_STARTED_KEY, "1");
+    setConnection({ type: "cellular" });
+
+    renderFeed([clip("c1")]);
+
+    await waitFor(() => expect(document.querySelectorAll("video")).toHaveLength(1));
+  });
+
+  it("does not flow when the browser asks to save data", async () => {
+    window.sessionStorage.setItem(WATCH_STARTED_KEY, "1");
+    setConnection({ type: "cellular", saveData: true });
+
+    renderFeed([clip("c1")]);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("clips-data-saver-toggle")).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(document.querySelectorAll("video")).toHaveLength(0);
+  });
+
+  it("a tap on a playing clip pauses it, keeps the source, and a second tap resumes", async () => {
+    const user = userEvent.setup();
+    renderFeed([clip("c1")]);
+    await user.click(screen.getByTestId("clip-play-button"));
+    const video = await screen.findByTestId("clips-video");
+    const src = video.getAttribute("src");
+    const pause = vi.fn();
+    Object.defineProperty(video, "pause", { configurable: true, value: pause });
+
+    await user.click(screen.getByTestId("clip-poster-tap"));
+
+    await waitFor(() => expect(pause).toHaveBeenCalled());
+    expect(screen.getByTestId("clips-video").getAttribute("src")).toBe(src);
+    expect(screen.getByTestId("clip-play-button")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("clip-play-button"));
+
+    await waitFor(() => expect(screen.queryByTestId("clip-play-button")).not.toBeInTheDocument());
+  });
+
+  it("shows the session data counter once a clip with a known size has started", async () => {
+    const user = userEvent.setup();
+    renderFeed([clip("c1")]);
+    expect(screen.queryByTestId("clips-session-usage")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("clip-play-button"));
+
+    expect(await screen.findByTestId("clips-session-usage")).toHaveTextContent("About");
   });
 });
