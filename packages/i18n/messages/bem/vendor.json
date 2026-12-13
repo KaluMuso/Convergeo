@@ -64,7 +64,7 @@
       "primaryCta": "⚠ Book a visit",
       "secondaryCta": "⚠ Lolesheni commissions",
       "existingSellerCta": "Mwalishita kale? Isuleni vendor portal",
-      "freeTierNote": "⚠ Listing is free. In your first month you can have up to 30 products. After that, up to 20 can be on sale at once on the free plan. You can start once we have checked your ID."
+      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20."
     },
     "valueProps": {
       "heading": "Inshila shitano sha kukula",
@@ -136,7 +136,7 @@
         "t1": {
           "badge": "T1 · Seller",
           "title": "⚠ Start selling",
-          "description": "⚠ A photo of your NRC and a photo of your face. You can have up to 30 products. Each of your first 5 orders can be up to K500."
+          "description": "⚠ NRC photo + selfie. 30 products in your first month, then 20; first 5 orders capped at K500 each."
         },
         "t2": {
           "badge": "T2 · Verified business",
@@ -165,7 +165,7 @@
       "items": {
         "fees": {
           "question": "⚠ Are there monthly fees?",
-          "answer": "⚠ No. Listing is free. In your first month you can have up to 30 products. After that, up to 20 can be on sale at once on the free plan. You pay our fee only when you make a sale."
+          "answer": "⚠ No. Convergeo is free to list at launch. You pay a commission only when you sell. You can list 30 products in your first month, then 20."
         },
         "payout": {
           "question": "When do I get paid?",

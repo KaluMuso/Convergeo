@@ -62,7 +62,8 @@
       "headlineEmphasis": "Payez seulement quand vous vendez.",
       "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
       "secondaryCta": "Voir les commissions",
-      "existingSellerCta": "Already selling? Open vendor portal"
+      "existingSellerCta": "Already selling? Open vendor portal",
+      "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20."
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -127,7 +128,8 @@
       "intro": "Aucune annonce non vérifiée n'est publiée. Commencez au niveau T1 et évoluez à mesure que vous grandissez.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Vendeur"
+          "badge": "T1 · Vendeur",
+          "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune."
         },
         "t2": {
           "badge": "T2 · Entreprise vérifiée",
@@ -153,7 +155,8 @@
       "heading": "Questions fréquentes",
       "items": {
         "fees": {
-          "question": "Y a-t-il des frais mensuels ?"
+          "question": "Y a-t-il des frais mensuels ?",
+          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez publier 30 produits le premier mois, puis 20."
         },
         "payout": {
           "question": "Quand suis-je payé ?"
