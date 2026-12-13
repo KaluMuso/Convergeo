@@ -66,6 +66,14 @@ class _Query:
         self.filters = (self.filters or []) + [("in", column, values)]
         return self
 
+    def neq(self, column: str, value: Any) -> _Query:
+        self.filters = (self.filters or []) + [("neq", column, value)]
+        return self
+
+    @property
+    def not_(self) -> _NotQuery:
+        return _NotQuery(self)
+
     def order(self, column: str, *, desc: bool = False) -> _Query:
         self.order_by = (column, desc)
         return self
@@ -99,6 +107,14 @@ class _Query:
                     clauses.append(f"{column} = '{value}'")
                 else:
                     clauses.append(f"{column} = {value}")
+            elif op == "neq":
+                if isinstance(value, str):
+                    clauses.append(f"{column} <> '{value}'")
+                else:
+                    clauses.append(f"{column} <> {value}")
+            elif op == "not_in" and isinstance(value, list):
+                quoted = ", ".join(f"'{item}'" for item in value)
+                clauses.append(f"{column} NOT IN ({quoted})")
             elif op == "in" and isinstance(value, list):
                 quoted = ", ".join(f"'{item}'" for item in value)
                 clauses.append(f"{column} IN ({quoted})")
@@ -173,6 +189,16 @@ class _Query:
                 }
             )
         return rows
+
+
+class _NotQuery:
+    def __init__(self, query: _Query) -> None:
+        self._query = query
+
+    def in_(self, column: str, values: list[str]) -> _Query:
+        q = self._query
+        q.filters = (q.filters or []) + [("not_in", column, values)]
+        return q
 
 
 class _PgClient:
