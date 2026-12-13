@@ -64,7 +64,7 @@
     "loadErrorBody": "Vérifiez votre connexion, puis touchez Réessayer. Vos articles sont conservés.",
     "loadErrorRetry": "Réessayer",
     "multiSellerNote": "Vos articles viennent de vendeurs différents. Vous choisissez livraison ou retrait pour chacun.",
-    "escrowTeaser": "Payer à l'arrivée (paiement à la livraison) : en espèces au livreur. Le paiement vous dit si votre commande y a droit.",
+    "escrowTeaser": "Payez avec Mobile Money MTN ou Airtel ou par carte : nous détenons l'argent jusqu'à confirmation de livraison, puis le vendeur est payé.",
     "stockUnavailableNotice": "Un article est épuisé. Vérifiez votre panier avant de continuer.",
     "summaryHeading": "Récapitulatif",
     "sellerIndex": "Vendeur {index} sur {total}",

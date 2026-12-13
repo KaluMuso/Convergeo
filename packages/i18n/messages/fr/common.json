@@ -120,7 +120,7 @@
   },
   "paymentTrust": {
     "footerSeal": "Payez en espèces à l'arrivée de votre commande",
-    "footerPaymentNote": "Paiement à la livraison · Paiement en ligne bientôt disponible"
+    "footerPaymentNote": "Mobile Money et cartes en séquestre jusqu'à confirmation de livraison"
   },
   "codTrust": {
     "line": "Vous payez à la livraison → Nous livrons → Vous confirmez"

@@ -176,14 +176,16 @@ function ComparisonValueExtras({
       {deliveryFee ? <p className="m-0">{deliveryFee}</p> : null}
       {listing.valueChips && listing.valueChips.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-          {listing.valueChips.map((chip) => (
-            <li
-              key={chip}
-              className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text"
-            >
-              {chipLabel(chip)}
-            </li>
-          ))}
+          {listing.valueChips
+            .filter((chip) => chip !== "cod")
+            .map((chip) => (
+              <li
+                key={chip}
+                className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text"
+              >
+                {chipLabel(chip)}
+              </li>
+            ))}
         </ul>
       ) : null}
     </div>

@@ -101,7 +101,6 @@ export type BuyBoxProps = {
   compareHref?: string | null;
   compareLabel?: string;
   deliveryFeeNgwee?: number | null;
-  codCapNgwee?: number;
   wishlistSlot?: ReactNode;
   /** Colour/size picker, rendered above pickup + quantity. */
   variantSlot?: ReactNode;
@@ -186,7 +185,6 @@ export function BuyBox({
   variantSlot,
   compareAtNgwee,
   deliveryFeeNgwee,
-  codCapNgwee = 50_000,
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
@@ -340,7 +338,6 @@ export function BuyBox({
   const itemSubtotalNgwee = listing.priceNgwee * activeQty;
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
-  const codEligible = listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
   return (
     <section
@@ -416,7 +413,6 @@ export function BuyBox({
         </dl>
         <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
           {t("pdp.value.totalPay.momo")}
-          {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
         </p>
       </div>
 

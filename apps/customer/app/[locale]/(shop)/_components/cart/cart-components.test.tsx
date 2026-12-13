@@ -353,8 +353,8 @@ describe("cart presentation i18n", () => {
     expect(checkoutMessages.cart.loadErrorTitle).toBeTruthy();
     expect(checkoutMessages.cart.loadErrorRetry).toBeTruthy();
     expect(checkoutMessages.cart.multiSellerNote.toLowerCase()).toContain("different");
-    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).toContain("cash on delivery");
-    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).not.toContain("holds");
+    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).toMatch(/mobile money|escrow|hold/);
+    expect(checkoutMessages.cart.escrowTeaser.toLowerCase()).not.toContain("cash on delivery");
     expect(checkoutMessages.cart.summaryHeading).toBeTruthy();
   });
 });

@@ -57,12 +57,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money and card payments held in escrow, Lusaka delivery, nationwide pickup.",
       "title": "Sanga Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "Cash on delivery · Delivery ya Lusaka · Pickup nationwide"
+      "message": "⚠ Mobile Money & card escrow · Lusaka delivery · Pickup nationwide"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -97,7 +97,7 @@
     },
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
-      "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
+      "escrow": "⚠ You pay → Held by Convergeo → Released",
       "fulfillment": "Delivery ya Lusaka nangu pickup nationwide ilyo listing yaisa",
       "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
@@ -141,7 +141,7 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
+      "escrow": "⚠ Mobile Money & cards held in escrow",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Easy returns"
@@ -291,7 +291,7 @@
     },
     "trust": {
       "delivery": "Delivery yaisa ku seller uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and card payments are held by Convergeo until you confirm delivery.",
       "pickup": "Pickup yaisa ku seller uyu",
       "preferredSeller": "Seller preferred — {name}",
       "returns": "Returns no refunds",

@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "About Convergeo",
-      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with mobile money, card, or cash on delivery."
+      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — Mobile Money and card payments held in escrow."
     },
     "hero": {
       "eyebrow": "About us",
       "headline": "Zambia's marketplace, built for trust",
-      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments and cash on delivery where offered."
+      "subhead": "Convergeo brings products, services and events into one place — with escrow on Mobile Money and card payments."
     },
     "mission": {
       "heading": "Our mission",
@@ -17,11 +17,11 @@
       "heading": "What we stand for",
       "trust": {
         "title": "Trust first",
-        "body": "Online payments are held by Convergeo until you confirm delivery. Cash on delivery stays available on eligible orders."
+        "body": "Mobile Money and card payments are held by Convergeo until you confirm delivery."
       },
       "local": {
         "title": "Built for Zambia",
-        "body": "Cash on delivery, landmark addressing, Lusaka delivery and nationwide pickup, priced in Kwacha."
+        "body": "Landmark addressing, Lusaka delivery and nationwide pickup, priced in Kwacha."
       },
       "fast": {
         "title": "Fast on any network",
@@ -35,7 +35,7 @@
     "howItWorks": {
       "heading": "How Convergeo works",
       "step1": "Discover products, services and events from sellers across Zambia.",
-      "step2": "Pay with MTN or Airtel mobile money, card, or cash on delivery when your order qualifies.",
+      "step2": "Pay with MTN or Airtel Mobile Money or card at checkout.",
       "step3": "Your order is delivered or ready for pickup.",
       "step4": "We step in if anything goes wrong."
     },
@@ -124,7 +124,7 @@
       "relatedHeading": "Related articles",
       "notHelpful": "Still need help?",
       "contactCta": "Contact support",
-      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery. Cash on delivery for orders under K500."
+      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery."
     },
     "cta": {
       "heading": "Didn't find your answer?",
