@@ -9555,6 +9555,7 @@ export type Database = {
           tpin: string | null
           tpin_verified_at: string | null
           trial_ends_at: string
+          trial_started_at: string | null
           updated_at: string
         }
         Insert: {
@@ -9571,6 +9572,7 @@ export type Database = {
           tpin?: string | null
           tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -9587,6 +9589,7 @@ export type Database = {
           tpin?: string | null
           tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Relationships: [

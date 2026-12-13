@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from typing import Annotated, Literal, Protocol
 
@@ -8,6 +9,7 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.checkout import _ensure_session_active, _extract_data, _fetch_checkout_group
+from app.services.coupons.store import flag_enabled
 from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
@@ -15,6 +17,8 @@ from app.services.payments.network import network_for_msisdn, rail_matches_numbe
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/checkout",
@@ -25,6 +29,12 @@ router = APIRouter(
 ALLOWED_MOMO_RAILS = frozenset({"mtn", "airtel"})
 DEFAULT_COD_CAP_NGEWEE = 50_000
 PAYER_NUMBER_PATTERN = re.compile(r"^\+260[79]\d{8}$")
+# Pilot-only (King, 11 Dec 2026, decision A): while SMS is off, COD is also offered to a
+# signed-in account that typed a contact phone at checkout. Default OFF; turn it OFF again
+# when SMS is live and the verified-phone rule (3 Dec) applies on its own.
+COD_UNVERIFIED_PHONE_FLAG = "cod_unverified_contact_phone"
+# Stores the typed number on the checkout group (see routers/checkout.py).
+UNVERIFIED_CONTACT_PHONE_FLAG = "checkout_unverified_contact_phone"
 
 PaymentMethod = Literal["momo", "card", "cod"]
 MomoRail = Literal["mtn", "airtel"]
@@ -280,11 +290,45 @@ def has_verified_phone(service: ServiceRoleClient, user_id: str) -> bool:
     return lookup_confirmed_phone(service, user_id=user_id) is not None
 
 
+def has_typed_contact_phone(service: ServiceRoleClient, session_id: str, user_id: str) -> bool:
+    """True when this checkout holds a valid typed (unverified) Zambian contact number."""
+    try:
+        response = (
+            service.client.table("checkout_groups")
+            .select("contact_phone")
+            .eq("id", session_id)
+            .eq("customer_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.warning("typed contact phone lookup failed; treating as absent", exc_info=True)
+        return False
+    row = _extract_data(response)
+    phone = row.get("contact_phone") if isinstance(row, dict) else None
+    return isinstance(phone, str) and PAYER_NUMBER_PATTERN.match(phone) is not None
+
+
+def cod_phone_ok(service: ServiceRoleClient, *, session_id: str, user_id: str) -> bool:
+    """COD phone rule: SMS-verified phone, or (pilot flag on) a typed contact phone."""
+    if has_verified_phone(service, user_id):
+        return True
+    # Both flags: the contact-phone flag is what lets a typed number be stored, so turning it
+    # off must also stop an already-stored number from keeping COD alive.
+    return (
+        flag_enabled(service, COD_UNVERIFIED_PHONE_FLAG)
+        and flag_enabled(service, UNVERIFIED_CONTACT_PHONE_FLAG)
+        and has_typed_contact_phone(service, session_id, user_id)
+    )
+
+
 def require_verified_phone_for_cod(
-    service: ServiceRoleClient, *, method: str, user_id: str
+    service: ServiceRoleClient, *, method: str, user_id: str, session_id: str
 ) -> None:
-    """Cash on delivery needs a phone the customer proved they hold."""
-    if method == "cod" and not has_verified_phone(service, user_id):
+    """COD needs a verified phone, or (pilot flags on) a typed contact phone."""
+    if method != "cod":
+        return
+    if not cod_phone_ok(service, session_id=session_id, user_id=user_id):
         raise AppError(
             code="checkout.cod_requires_verified_phone",
             message="Cash on delivery needs a verified phone number",
@@ -324,8 +368,13 @@ async def get_payment_options(
         and not _is_gift_checkout(service, session_id)
         and not _session_has_tickets(service, session_id)
     )
-    # Pilot: an unverified contact phone is fine for prepaid orders, never for COD.
-    phone_ok = has_verified_phone(service, current_user.id) if cod_otherwise_eligible else True
+    # Pilot: an unverified contact phone is fine for prepaid; COD needs a verified phone, or
+    # a typed one while the cod_unverified_contact_phone flag is on (decision A, 11 Dec).
+    phone_ok = (
+        cod_phone_ok(service, session_id=session_id, user_id=current_user.id)
+        if cod_otherwise_eligible
+        else True
+    )
     cod_eligible = cod_otherwise_eligible and phone_ok
 
     return PaymentOptionsResponse(
@@ -354,7 +403,9 @@ async def validate_payment_method(
     cod_cap = _load_cod_cap_ngwee(service)
     if body.method == "cod":
         _reject_cod_for_coupon_or_gift(service, body.session_id, group)
-        require_verified_phone_for_cod(service, method=body.method, user_id=current_user.id)
+        require_verified_phone_for_cod(
+            service, method=body.method, user_id=current_user.id, session_id=body.session_id
+        )
 
     has_tickets = _session_has_tickets(service, body.session_id)
     if has_tickets:

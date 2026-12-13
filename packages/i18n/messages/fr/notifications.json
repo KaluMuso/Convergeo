@@ -152,10 +152,7 @@
       "body": "<p>Merci pour votre commande.</p><p><strong>Commande :</strong> {order_id}</p><p><strong>Total :</strong> K{amount}</p>"
     },
     "kyc": {
-      "approved": {
-        "subject": "Votre vérification vendeur Convergeo est approuvée",
-        "body": "<p>Bonne nouvelle — votre vérification d'identité vendeur est approuvée.</p><p>Vous pouvez désormais publier des annonces et recevoir des versements sur Convergeo.</p>"
-      },
+      "approved": {},
       "rejected": {
         "subject": "Votre vérification vendeur Convergeo nécessite votre attention",
         "body": "<p>Nous n'avons pas pu approuver votre vérification vendeur.</p><p><strong>Motif :</strong> {reason}</p><p>Veuillez soumettre à nouveau vos documents depuis l'application vendeur.</p>"
@@ -245,13 +242,11 @@
       "order_placed": "Nouvelle commande {ref}. Confirmez-la pour commencer.",
       "order_delivered": "La commande {ref} a été livrée.",
       "kyc_submitted": "Nous avons reçu vos documents de vérification. Nous les examinerons bientôt.",
-      "kyc_approved": "Votre boutique est vérifiée. Vous pouvez maintenant recevoir des paiements.",
       "kyc_rejected": "Votre vérification nécessite des modifications. Ouvrez-la pour en savoir plus.",
       "rfq_received": "Un client vous a demandé un devis.",
       "job_matched": "Une nouvelle mission correspond à vos services.",
       "dispute_opened": "Un client a ouvert un litige sur la commande {ref}. Merci de répondre.",
       "vendor_weekly_digest": "Votre semaine : {orders} commandes, {sales} de ventes, {followers} nouveaux abonnés.",
-      "payout_sent": "Votre versement est en route vers votre numéro mobile money.",
       "payout_failed": "Votre versement n'a pas pu être envoyé. Vérifiez votre numéro de versement.",
       "quote_accepted": "Un client a accepté votre devis. Ouvrez-le pour démarrer le travail.",
       "extras_quoted": "Nous vous avons envoyé un devis pour {name}.",

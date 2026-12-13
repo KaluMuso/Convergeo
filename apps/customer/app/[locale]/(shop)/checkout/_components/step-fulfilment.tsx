@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { useCartStore } from "../../_components/cart/cart-store";
+import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
 import { classifyPlaceOrderError, placeOrder } from "../_lib/place-order";
 
 import { CheckoutEmptyCart } from "./checkout-empty-cart";
@@ -356,6 +357,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       savePhone: messages.contact.savePhone,
       saveFailed: messages.contact.saveFailed,
       phoneTaken: messages.contact.phoneTaken,
+      phoneMismatch: messages.contact.phoneMismatch,
       needContactPhone: messages.contact.needContactPhone,
       contactOnlyNote: messages.contact.contactOnlyNote,
       saveContactPhone: messages.contact.saveContactPhone,
@@ -543,6 +545,10 @@ function IdentityCheckoutShell({
   const [paymentSelection, setPaymentSelection] = useState<ValidatedPayment | null>(null);
   const [paymentOptions, setPaymentOptions] = useState<PaymentOptions | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [contactCapture, setContactCapture] = useState<{
+    fieldError: string;
+    unverifiedAllowed: boolean;
+  } | null>(null);
   const [initializing, setInitializing] = useState(false);
   // Formatted COD cap when this total can be paid no way at all (over the COD
   // cap while online payments are off) — said up front, not at the payment step.
@@ -561,6 +567,7 @@ function IdentityCheckoutShell({
       started.current = true;
       setInitializing(true);
       setErrorMessage(null);
+      setContactCapture(null);
       try {
         const client = createApiClient({
           baseUrl: getApiBaseUrl(),
@@ -577,7 +584,11 @@ function IdentityCheckoutShell({
         // Pilot: a contact number for calls comes back verified:false and is only
         // accepted when the buyer just gave one (the server gates it behind a flag).
         if (contact.verified !== true && !(unverifiedPhone && !session?.user.phone)) {
-          throw new Error("checkout.contact_unverified");
+          setContactCapture({
+            fieldError: labels.contact.needContactPhone ?? labels.contact.needPhone,
+            unverifiedAllowed: true,
+          });
+          return;
         }
         const response = await client.request<CheckoutSession>("/checkout/session", {
           method: "POST",
@@ -622,13 +633,21 @@ function IdentityCheckoutShell({
             router.push(`${cartPath}?notice=stock_unavailable`);
             return;
           }
+          const fieldError = contactFieldMessageFromApiError(error, labels.contact);
+          if (fieldError) {
+            setContactCapture({
+              fieldError,
+              unverifiedAllowed: error.details.unverified_allowed === true,
+            });
+            return;
+          }
         }
         setErrorMessage(labels.error);
       } finally {
         if (isCurrent()) setInitializing(false);
       }
     },
-    [cartPath, labels.error, router, isCurrent, session?.user.phone],
+    [cartPath, labels.contact, labels.error, router, isCurrent, session?.user.phone],
   );
 
   // Empty cart before a checkout session exists: never show the contact form for
@@ -659,6 +678,9 @@ function IdentityCheckoutShell({
     if (step === 0 && !session.user?.phone) {
       return;
     }
+    if (contactCapture) {
+      return;
+    }
     void initSession(session.access_token);
   }, [
     session,
@@ -670,6 +692,7 @@ function IdentityCheckoutShell({
     initSession,
     step,
     cartIsEmpty,
+    contactCapture,
   ]);
 
   const checkoutSessionId = checkoutSession?.session_id ?? null;
@@ -701,6 +724,7 @@ function IdentityCheckoutShell({
   }, [accessToken, checkoutSessionId, isCurrent, locale]);
 
   const handleContactComplete = async (unverifiedPhone?: string) => {
+    setContactCapture(null);
     let nextToken: string | undefined;
     try {
       nextToken = (await getReadyCustomerSession())?.access_token;
@@ -811,11 +835,18 @@ function IdentityCheckoutShell({
         </div>
       ) : null}
 
-      {step === 0 && !checkoutSession && !authError && !errorMessage && !session?.user.phone ? (
+      {step === 0 &&
+      !checkoutSession &&
+      !authError &&
+      !errorMessage &&
+      (!session?.user.phone || contactCapture) ? (
         <StepContact
           labels={labels.contact}
           onComplete={(unverifiedPhone) => void handleContactComplete(unverifiedPhone)}
           showIntro={false}
+          forcePhoneEntry={Boolean(contactCapture)}
+          initialFieldError={contactCapture?.fieldError ?? null}
+          initialUnverifiedAllowed={contactCapture?.unverifiedAllowed ?? false}
         />
       ) : null}
 

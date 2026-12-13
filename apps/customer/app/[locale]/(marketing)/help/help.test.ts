@@ -109,4 +109,11 @@ describe("payment help copy (live MoMo + escrow)", () => {
       expect(article.body, article.slug).not.toMatch(/Convergeo Online Services/i);
     }
   });
+
+  it("help CTA offers no WhatsApp while WhatsApp is not live", async () => {
+    const { default: marketing } = await import("../../../../../../packages/i18n/messages/en/marketing.json");
+    const cta = (marketing as { help: { cta: Record<string, string> } }).help.cta;
+    expect(cta.whatsapp).toBeUndefined();
+    expect(cta.phone).toContain("+260761359005");
+  });
 });

@@ -68,9 +68,15 @@ body {
   }
 }
 
-/* Shop main: gentle enter + section rhythm */
+/* Shop main: gentle enter after hydration (skipped on SSR first paint) */
 .shop-main {
-  animation: page-in var(--dur-slow) var(--ease-out) both;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.motion-ready .shop-main {
+    animation: page-in var(--dur) var(--ease-out) both;
+  }
 }
 
 /* Block-flow stacks only; flex/grid parents space sections with their own gap. */
@@ -326,4 +332,73 @@ body {
 
 :root:not([data-theme="dark"]) .v-brand-accent {
   --accent: var(--brand-accent);
+}
+
+/* ── Customer motion layer (C-U11) ──────────────────────────────────────────
+   Entrance utilities stay static on the server HTML; `motion-ready` on <html>
+   (set post-paint in locale layout) enables them on the client. Durations cap
+   at --dur (200ms). Skeleton shimmer uses transform (not background-position). */
+
+@media (prefers-reduced-motion: no-preference) {
+  html.motion-ready .motion-rise,
+  html.motion-ready .motion-rise-slow,
+  html.motion-ready .motion-fade,
+  html.motion-ready .motion-stagger > *,
+  html.motion-ready .animate-page-in {
+    animation-duration: var(--dur);
+    animation-timing-function: var(--ease-out);
+  }
+
+  html.motion-ready .motion-rise,
+  html.motion-ready .motion-rise-slow,
+  html.motion-ready .motion-stagger > *,
+  html.motion-ready .animate-page-in {
+    animation-name: page-in;
+    animation-fill-mode: both;
+  }
+
+  html.motion-ready .motion-fade {
+    animation-name: v-fade-in;
+    animation-timing-function: var(--ease-std);
+    animation-fill-mode: both;
+  }
+}
+
+@keyframes v-shimmer-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+[data-testid="skeleton"] {
+  animation: none !important;
+  background: var(--bg-2) !important;
+  overflow: hidden;
+  position: relative;
+}
+
+[data-testid="skeleton"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--surface) 88%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: v-shimmer-slide 1.4s var(--ease-std) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="skeleton"]::after {
+    animation: none;
+    opacity: 0;
+  }
 }
