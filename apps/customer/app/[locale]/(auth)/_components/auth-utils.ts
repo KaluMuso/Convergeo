@@ -23,9 +23,11 @@ export type ParsedAuthError = {
 
 /**
  * Reduce any entry style (0971234567, 971234567, +260971234567, 260 97 123 4567)
- * to the 9 national digits. A national mobile number starts with 7 or 9, so a
+ * to the national digits (9 when valid). A national mobile number starts with 7 or 9, so a
  * leading 0 (trunk prefix) or 260 (country code) is never part of the number.
  */
+const MAX_TYPED_DIGITS = 15;
+
 export function normalizeNationalNumber(value: string): string {
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("260")) {
@@ -34,7 +36,9 @@ export function normalizeNationalNumber(value: string): string {
   if (digits.startsWith("0")) {
     digits = digits.slice(1);
   }
-  return digits.slice(0, 9);
+  // Never cut a long entry down to something valid: a pasted extra digit must
+  // fail validation (and show the "looks wrong" error), not become another number.
+  return digits.slice(0, MAX_TYPED_DIGITS);
 }
 
 export function formatE164(countryCode: string, nationalNumber: string): string {

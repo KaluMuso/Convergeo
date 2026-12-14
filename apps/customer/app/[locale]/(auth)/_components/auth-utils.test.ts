@@ -75,6 +75,13 @@ describe("auth-utils", () => {
     expect(isValidZambianMobile("09611111")).toBe(false);
   });
 
+  it("never truncates a too-long entry into a valid number", () => {
+    for (const typed of ["09611111112", "+2609611111112", "9611111112"]) {
+      expect(isValidZambianMobile(typed)).toBe(false);
+    }
+    expect(normalizeNationalNumber("9611111112")).toBe("9611111112");
+  });
+
   it("validates Zambian mobile prefixes", () => {
     expect(isValidZambianMobile("971234567")).toBe(true);
     expect(isValidZambianMobile("771234567")).toBe(true);
