@@ -8,7 +8,10 @@ import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Radio } from "@vergeo/ui/src/radio";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import {
   DEFAULT_COUNTRY_CODE,
@@ -70,6 +73,8 @@ export type PaymentStepLabels = {
   apiErrors?: ApiErrorMessages;
   /** UX pass 4 — plain-language COD explainer. Templates use {amount} / {cap} / {total}. */
   codGuide?: PaymentCodGuideLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type PaymentCodGuideLabels = {
@@ -134,6 +139,7 @@ type StepPaymentProps = {
   labels: PaymentStepLabels;
   onComplete: (payment: ValidatedPayment, options: PaymentOptions) => void | Promise<void>;
   preset?: PresetPayment;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 function MethodOption({ selected, children }: { selected: boolean; children: ReactNode }) {
@@ -183,9 +189,11 @@ export function StepPayment({
   labels,
   onComplete,
   preset,
+  pilotMaxOrderNgwee = null,
 }: StepPaymentProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const groupLabelId = useId();
+  const pilotCapNoticeId = useId();
   const [options, setOptions] = useState<PaymentOptions | null>(preset?.options ?? null);
   const [method, setMethodState] = useState<PaymentMethod>(() =>
     preset
@@ -220,6 +228,16 @@ export function StepPayment({
     : railMismatch
       ? (labels.railMismatch ?? labels.railRejected)
       : null;
+
+  const overPilotCap = useMemo(
+    () => (options ? isOverPilotOrderCap(options.total_ngwee, pilotMaxOrderNgwee) : false),
+    [options, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
 
   useEffect(() => {
     if (preset) {
@@ -654,6 +672,10 @@ export function StepPayment({
         <span ref={errorRef} className="sr-only" aria-hidden="true" />
       ) : null}
 
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+      ) : null}
+
       {nothingOffered ? (
         <p
           role="alert"
@@ -666,10 +688,12 @@ export function StepPayment({
         <Button
           type="button"
           size="lg"
-          className="w-full"
+          className="w-full min-h-11"
           loading={loading}
           loadingLabel={labels.loading}
-          disabled={loading || (method === "momo" && networkProblem !== null)}
+          disabled={loading || overPilotCap || (method === "momo" && networkProblem !== null)}
+          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+          data-testid="checkout-payment-continue"
           onClick={() => {
             void handleSubmit();
           }}

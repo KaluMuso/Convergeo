@@ -20,7 +20,15 @@ describe("parseStorefrontConfig", () => {
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
+      pilotMaxOrderNgwee: null,
     });
+  });
+
+  it("reads the pilot per-checkout cap when set", () => {
+    expect(parseStorefrontConfig({ pilot_max_order_ngwee: 100_000 }).pilotMaxOrderNgwee).toBe(
+      100_000,
+    );
+    expect(parseStorefrontConfig({ pilot_max_order_ngwee: 0 }).pilotMaxOrderNgwee).toBeNull();
   });
 
   it("reads growth flags only when explicitly true", () => {

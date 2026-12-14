@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import {
   customerAuth,
   getReadyCustomerSession,
@@ -152,6 +153,8 @@ export type FulfilmentStepLabels = {
   guide?: FulfilmentGuideLabels;
   /** Area picker + Home/Work (area-pair pricing) — optional for older fixtures. */
   area?: AreaPickerLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type FulfilmentGuideLabels = {
@@ -393,6 +396,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       error: messages.fulfilment.error,
       guide: messages.fulfilment.guide,
       area: messages.fulfilment.area,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     payment: {
       title: messages.payment.title,
@@ -431,6 +435,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       error: messages.payment.error,
       paymentsDisabled: messages.payment.paymentsDisabled,
       codGuide: messages.payment.codGuide,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     review: {
       title: messages.review.title,
@@ -476,6 +481,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       ticketLine: messages.review.ticketLine,
       platformFee: messages.review.platformFee,
       discount: messages.review.discount,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     extras: messages.extras,
     countdown: {
@@ -557,6 +563,7 @@ function IdentityCheckoutShell({
     unverifiedAllowed: boolean;
   } | null>(null);
   const [initializing, setInitializing] = useState(false);
+  const [pilotMaxOrderNgwee, setPilotMaxOrderNgwee] = useState<number | null>(null);
   // Formatted COD cap when this total can be paid no way at all (over the COD
   // cap while online payments are off) — said up front, not at the payment step.
   const [overCodCap, setOverCodCap] = useState<string | null>(null);
@@ -567,6 +574,16 @@ function IdentityCheckoutShell({
   );
 
   const cartPath = `/${locale}/cart`;
+
+  useEffect(() => {
+    let active = true;
+    void fetchStorefrontConfigClient().then((config) => {
+      if (active) setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   /**
    * Starting a checkout abandons the buyer's other pending checkouts (second tab,
@@ -899,6 +916,7 @@ function IdentityCheckoutShell({
           countdownLabels={labels.countdown}
           reservationExpiredMessage={labels.reservationExpired}
           cartPath={cartPath}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           onSessionLost={recoverReplacedSession}
           onComplete={(totals) => {
             if (!isCurrent()) return;
@@ -914,6 +932,7 @@ function IdentityCheckoutShell({
           sessionId={checkoutSession.session_id}
           accessToken={session.access_token}
           labels={labels.payment}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           onComplete={(payment, options) => {
             if (!isCurrent()) return;
             setPaymentSelection(payment);
@@ -939,6 +958,7 @@ function IdentityCheckoutShell({
             landmark: fulfilmentTotals.landmark ?? null,
           }}
           labels={labels.review}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           extras={
             labels.extras ? (
               <CheckoutExtras
