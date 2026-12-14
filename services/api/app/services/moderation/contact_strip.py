@@ -36,9 +36,11 @@ _LINK_RE = re.compile(
 # such as ``example.com`` / ``shop.co.zm/page``. Bare domains only match a known
 # TLD so ordinary prose ("3.5mm", "e.g.", "Mr.Banda") is never masked. The path
 # tail is consumed greedily; trailing sentence punctuation is trimmed after.
+# Short TLDs that double as everyday words or sentence glue ("ok.so", "new.To",
+# "see.me", "pay.co") are deliberately left out: without a scheme or ``www.`` they
+# would mask ordinary typos-without-a-space. ``co.zm`` / ``com.zm`` still match via ``zm``.
 _TLDS = (
-    "com|net|org|info|biz|io|co|me|app|dev|xyz|online|site|shop|store|link|ly|gl|tv|cc|"
-    "club|live|top|vip|africa|zm|za|zw|ke|ng|tz|uk|us|eu|ai|gg|to|so|ws|page|website|space"
+    "com|net|org|info|biz|io|dev|xyz|online|shop|store|club|africa|zm|za|zw|ke|ng|tz|eu|gg|website"
 )
 _URL_RE = re.compile(
     rf"(?:(?:https?|ftp)://|www\.)[^\s<>\"']+"
@@ -121,7 +123,7 @@ def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
-def strip_contacts(text: str | None) -> StripResult:
+def strip_contacts(text: str | None, notice: str = NOTICE_TOKEN) -> StripResult:
     """Strip contact info from ``text``, replacing each hit with the notice token.
 
     Returns cleaned text, the raw stripped spans (for moderation logging), and
@@ -150,7 +152,7 @@ def strip_contacts(text: str | None) -> StripResult:
     cursor = 0
     for start, end in merged:
         parts.append(text[cursor:start])
-        parts.append(NOTICE_TOKEN)
+        parts.append(notice)
         cursor = end
     parts.append(text[cursor:])
 

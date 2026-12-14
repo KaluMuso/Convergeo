@@ -43,6 +43,9 @@ MAX_SAVED_SEARCHES = 20
 MAX_LISTING_ALERTS = 100
 AUTO_HIDE_FLAGS = 3
 QUESTION_MAX_CHARS = 500
+ANSWER_MAX_CHARS = 1000
+# Neutral placeholder for public Q&A text (stored once, shown to every reader).
+QA_NOTICE = "[contact or link removed]"
 logger = logging.getLogger(__name__)
 ALLOWED_FILTER_KEYS = frozenset(
     {"category_path", "min_price", "max_price", "condition", "min_rating", "sort", "kind"}
@@ -629,7 +632,7 @@ def ask_question(
     product_id = _active_product_id(supabase.client, slug)
     # Public text: phone numbers, e-mails and links never reach the page, and a
     # new question stays "pending" until a vendor or admin approves or answers it.
-    masked = strip_contacts(body.body.strip()).clean_text.strip()[:QUESTION_MAX_CHARS]
+    masked = strip_contacts(body.body.strip(), QA_NOTICE).clean_text.strip()[:QUESTION_MAX_CHARS]
     created = _rows(
         supabase.client.table("product_questions")
         .insert(
@@ -734,7 +737,7 @@ def answer_question(
     if question[0].get("status") == "pending" and role == "customer":
         # Unchecked questions are invisible; only the seller or an admin may answer one.
         raise AppError(code="not_found", message="Question not found", http_status=404)
-    masked = strip_contacts(body.body.strip()).clean_text.strip()
+    masked = strip_contacts(body.body.strip(), QA_NOTICE).clean_text.strip()[:ANSWER_MAX_CHARS]
     created = _rows(
         supabase.client.table("product_answers")
         .insert(
@@ -752,9 +755,13 @@ def answer_question(
         raise AppError(code="internal_error", message="Could not post answer", http_status=500)
     if question[0].get("status") == "pending":
         # Answering is approving: the question goes live together with the answer.
-        supabase.client.table("product_questions").update({"status": "published"}).eq(
-            "id", question_id
-        ).execute()
+        _transition_pending_question(
+            supabase.client,
+            question_id=question_id,
+            to_status="published",
+            actor_id=user.id,
+            action="qa.question.publish_on_answer",
+        )
     return AnswerOut(id=str(created[0]["id"]), body=str(created[0]["body"]), author_role=role)
 
 
@@ -788,10 +795,108 @@ def review_question(
         supabase.client, user.id, str(question[0]["product_id"])
     ):
         raise AppError(code="not_found", message="Question not found", http_status=404)
-    supabase.client.table("product_questions").update({"status": body.status}).eq(
-        "id", question_id
-    ).execute()
+    if body.status == "hidden" and not is_admin:
+        # A product can have several sellers; only an admin may hide a customer's question.
+        raise AppError(
+            code="forbidden", message="Only an admin can hide a question", http_status=403
+        )
+    if not _transition_pending_question(
+        supabase.client,
+        question_id=question_id,
+        to_status=body.status,
+        actor_id=user.id,
+        action="qa.question.review",
+    ):
+        raise AppError(code="conflict", message="Question was already reviewed", http_status=409)
     return {"id": question_id, "status": body.status}
+
+
+def _transition_pending_question(
+    client: Any, *, question_id: str, to_status: str, actor_id: str, action: str
+) -> bool:
+    """Move a question out of ``pending`` exactly once; audit it. False if already moved."""
+    changed = _rows(
+        client.table("product_questions")
+        .update({"status": to_status})
+        .eq("id", question_id)
+        .eq("status", "pending")
+        .execute()
+    )
+    if not changed:
+        return False
+    client.table("audit_log").insert(
+        {
+            "actor": actor_id,
+            "action": action,
+            "entity_type": "product_questions",
+            "entity_id": question_id,
+            "before": {"status": "pending"},
+            "after": {"status": to_status},
+        }
+    ).execute()
+    return True
+
+
+class PendingQuestionOut(BaseModel):
+    id: str
+    body: str
+    product_id: str
+    product_slug: str | None = None
+    created_at: str | None = None
+
+
+@router.get("/vendor/product-questions", response_model=list[PendingQuestionOut])
+def list_pending_questions_for_vendor(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 50,
+) -> list[PendingQuestionOut]:
+    """Pending questions on products the signed-in seller actively lists."""
+    vendors = _rows(
+        supabase.client.table("vendors")
+        .select("id")
+        .eq("owner_user_id", user.id)
+        .eq("status", "active")
+        .execute()
+    )
+    vendor_ids = [str(row["id"]) for row in vendors]
+    if not vendor_ids:
+        return []
+    listings = _rows(
+        supabase.client.table("vendor_listings")
+        .select("product_id")
+        .in_("vendor_id", vendor_ids)
+        .eq("status", "active")
+        .execute()
+    )
+    product_ids = sorted({str(row["product_id"]) for row in listings if row.get("product_id")})
+    if not product_ids:
+        return []
+    questions = _rows(
+        supabase.client.table("product_questions")
+        .select("id, product_id, body, created_at")
+        .in_("product_id", product_ids)
+        .eq("status", "pending")
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    slugs = {
+        str(row["id"]): row.get("slug")
+        for row in _rows(
+            supabase.client.table("products").select("id, slug").in_("id", product_ids).execute()
+        )
+    }
+    return [
+        PendingQuestionOut(
+            id=str(row["id"]),
+            body=str(row["body"]),
+            product_id=str(row["product_id"]),
+            product_slug=slugs.get(str(row["product_id"])),
+            created_at=row.get("created_at"),
+        )
+        for row in questions
+    ]
 
 
 @router.post("/qa/{kind}/{item_id}/flag", status_code=204)
@@ -808,7 +913,7 @@ def flag_qa(
     rows = _rows(
         supabase.client.table(table).select("id, flag_count, status").eq("id", item_id).execute()
     )
-    if not rows:
+    if not rows or rows[0].get("status") == "pending":
         raise AppError(code="not_found", message="Item not found", http_status=404)
     count = int(rows[0].get("flag_count") or 0) + 1
     fields: dict[str, Any] = {"flag_count": count}

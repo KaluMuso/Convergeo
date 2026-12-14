@@ -274,5 +274,13 @@ def test_links_and_bare_domains_are_masked(text: str) -> None:
 
 def test_link_mask_keeps_trailing_punctuation_and_prose() -> None:
     assert strip_contacts("visit example.com.").clean_text == f"visit {NOTICE_TOKEN}."
-    for prose in ("It is 3.5mm, e.g. Mr.Banda said", "Price K970. Great.Value item", "v2.0 build"):
+    for prose in (
+        "new.So how much is it",
+        'He said "ok.so" and left',
+        "wait.to see",
+        "see.me later",
+        "It is 3.5mm, e.g. Mr.Banda said",
+        "Price K970. Great.Value item",
+        "v2.0 build",
+    ):
         assert strip_contacts(prose).clean_text == prose
