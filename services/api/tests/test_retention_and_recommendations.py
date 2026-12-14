@@ -854,4 +854,5 @@ def test_failed_audit_leaves_question_pending(
     ok = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "published"})
     assert ok.status_code == 200, ok.text
     assert fake.table("product_questions").rows[0]["status"] == "published"
-    assert len([r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]) == 1
+    reviews = [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
+    assert len(reviews) == 1
