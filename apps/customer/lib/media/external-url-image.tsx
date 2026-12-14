@@ -4,6 +4,7 @@ type ExternalUrlImageProps = {
   className?: string;
   width?: number;
   height?: number;
+  priority?: boolean;
 };
 
 /** Absolute logo/cover URLs — lazy native img (not CSS background-image). */
@@ -13,6 +14,7 @@ export function ExternalUrlImage({
   className,
   width = 112,
   height = 112,
+  priority = false,
 }: ExternalUrlImageProps) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- arbitrary vendor URLs; Cloudinary uses CloudinaryImageStatic.
@@ -21,7 +23,8 @@ export function ExternalUrlImage({
       alt={alt}
       width={width}
       height={height}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       className={className}
     />
