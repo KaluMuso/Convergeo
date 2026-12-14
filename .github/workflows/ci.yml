@@ -1661,6 +1661,9 @@ jobs:
           POSTGRES_DB: postgres
         ports:
           - 54322:5432
+          # test_order_creation.py's `db` fixture (reused by the cart-hold and
+          # checkout-reentry files) connects to 127.0.0.1:5432 and recreates its own DB.
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s
@@ -1893,6 +1896,48 @@ jobs:
           if len(cases) < MIN_CASES:
               sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
           print(f"OK: {len(cases)} WhatsApp opt-in guard cases passed (0 skipped).")
+          PY
+
+      - name: Cart hold release + checkout reentry (real Postgres, each isolated)
+        # #1550: a cart edit frees the buyer's own unordered hold, never another buyer's,
+        # never a group that has orders/payments (incl. the two-connection prepaid race).
+        # The python shards have no database and skip these, so this is the one place they
+        # execute. Own schema reset and process per file, like the steps above.
+        run: |
+          for f in test_cart_hold_release_real_db test_checkout_session_reentry; do
+            echo "::group::$f"
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+              -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+            uv run pytest "tests/$f.py" -q --junit-xml="$f.xml"
+            echo "::endgroup::"
+          done
+
+      - name: Prove the cart hold release tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = {
+              "test_cart_hold_release_real_db.xml": 6,
+              "test_checkout_session_reentry.xml": 11,
+          }
+          for report, minimum in MIN_CASES.items():
+              try:
+                  cases = list(ET.parse(report).getroot().iter("testcase"))
+              except (OSError, ET.ParseError) as error:
+                  sys.exit(f"FAIL: {report} missing or unreadable: {error}")
+              bad = [
+                  case.get("name")
+                  for case in cases
+                  if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+              ]
+              if bad:
+                  sys.exit(f"FAIL: {report} skipped/failed/errored: {sorted(bad)}")
+              if len(cases) < minimum:
+                  sys.exit(f"FAIL: {report} ran {len(cases)} cases, expected at least {minimum}")
+              print(f"OK: {report} {len(cases)} cases passed (0 skipped).")
           PY
 
       - name: Cart idempotency DB contract (16 PostgreSQL cases and 4 URI guards)
