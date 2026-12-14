@@ -24,6 +24,8 @@ export type OrderNextStepKey =
 export type OrderGuidanceInput = {
   status: string;
   fulfilment: string;
+  /** When given, lets the guide tell "shop hands over" from "courier dispatch carries it". */
+  available_actions?: readonly string[];
 };
 
 /** Steps where the vendor has to do something now. */
@@ -35,7 +37,11 @@ export const VENDOR_ACTION_STEPS: ReadonlySet<OrderNextStepKey> = new Set([
   "awaitRider",
 ]);
 
-export function orderNextStep({ status, fulfilment }: OrderGuidanceInput): OrderNextStepKey {
+export function orderNextStep({
+  status,
+  fulfilment,
+  available_actions,
+}: OrderGuidanceInput): OrderNextStepKey {
   const pickup = fulfilment === "pickup";
   switch (status) {
     case "placed":
@@ -47,7 +53,13 @@ export function orderNextStep({ status, fulfilment }: OrderGuidanceInput): Order
     case "ready":
       // A delivery order in `ready` (event ready_for_collection) waits for the RIDER, not
       // for a buyer at the counter; the shop still has to hand over and mark it sent.
-      return pickup ? "awaitCollection" : "awaitRider";
+      if (pickup) {
+        return "awaitCollection";
+      }
+      // Courier dispatch hides `ship` from the shop: nothing for the shop to do then.
+      return available_actions && !available_actions.includes("ship")
+        ? "awaitDelivery"
+        : "awaitRider";
     case "shipped":
       return "awaitDelivery";
     case "delivered":
