@@ -35,6 +35,8 @@ export function CartUnavailableRecovery({
         .join(" ")}
       data-testid="cart-unavailable-recovery"
       role="region"
+      aria-live="polite"
+      aria-busy={removing}
       aria-labelledby="cart-unavailable-recovery-title"
     >
       <p
@@ -56,7 +58,7 @@ export function CartUnavailableRecovery({
               data-testid={`cart-unavailable-conflict-${listingId}`}
               data-cart-highlighted="true"
             >
-              {labels.conflictLine.replace("{id}", listingId.slice(0, 8))}
+              {labels.conflictLineLabel}
             </li>
           ))}
         </ul>

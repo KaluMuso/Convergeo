@@ -16,6 +16,7 @@ from tests.test_checkout import CUSTOMER_ID, VALID_TOKEN, VENDOR_A, _make_client
 async def _as_customer(_request: object) -> CurrentUser:
     return CurrentUser(id=CUSTOMER_ID, roles=frozenset({"customer"}), token=VALID_TOKEN)
 
+
 CART_ID = str(uuid.uuid4())
 
 
@@ -26,11 +27,14 @@ def _mutable_cart_client(cart_id: str, rows: list[dict[str, Any]]) -> MagicMock:
     def table_side_effect(name: str) -> MagicMock:
         table = MagicMock()
         if name == "carts":
-            table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(
+            chain = table.select.return_value.eq.return_value.eq.return_value.limit.return_value
+            chain.execute.return_value = MagicMock(
                 data=[{"id": cart_id, "user_id": CUSTOMER_ID, "status": "active"}]
             )
         elif name == "cart_items":
-            table.select.return_value.eq.return_value.execute.return_value = MagicMock(data=list(rows))
+            table.select.return_value.eq.return_value.execute.return_value = MagicMock(
+                data=list(rows)
+            )
             delete_chain = MagicMock()
 
             def eq(field: str, value: str) -> MagicMock:
