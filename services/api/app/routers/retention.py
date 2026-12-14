@@ -765,19 +765,31 @@ def answer_question(
         # Unchecked questions are invisible; only the seller or an admin may answer one.
         raise AppError(code="not_found", message="Question not found", http_status=404)
     masked = strip_contacts(body.body.strip(), QA_NOTICE).clean_text.strip()[:ANSWER_MAX_CHARS]
+    # Retry-safe: if an earlier attempt stored this exact answer but failed before the
+    # question went live, reuse it instead of inserting a duplicate.
     created = _rows(
         supabase.client.table("product_answers")
-        .insert(
-            {
-                "question_id": question_id,
-                "author_user_id": user.id,
-                "author_role": role,
-                "vendor_id": vendor_id,
-                "body": masked,
-            }
-        )
+        .select("id, body, author_role")
+        .eq("question_id", question_id)
+        .eq("author_user_id", user.id)
+        .eq("body", masked)
+        .limit(1)
         .execute()
     )
+    if not created:
+        created = _rows(
+            supabase.client.table("product_answers")
+            .insert(
+                {
+                    "question_id": question_id,
+                    "author_user_id": user.id,
+                    "author_role": role,
+                    "vendor_id": vendor_id,
+                    "body": masked,
+                }
+            )
+            .execute()
+        )
     if not created:
         raise AppError(code="internal_error", message="Could not post answer", http_status=500)
     if question[0].get("status") == "pending":
