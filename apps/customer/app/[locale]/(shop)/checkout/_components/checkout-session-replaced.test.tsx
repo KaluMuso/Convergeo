@@ -155,3 +155,21 @@ describe("checkout session replaced while its timer still shows time left", () =
     expect(calls.sessions).toBe(2);
   });
 });
+
+describe("screen-reader announcement of the reservation timeout", () => {
+  it("says nothing about time running out while the timer is still running", async () => {
+    render(<CheckoutShell locale="en" labels={labelsFor(enMessages)} />);
+    await screen.findByText("Kalingalinga Fabrics");
+    expect(screen.queryByText(enMessages.checkout.reservationExpired)).toBeNull();
+    const live = document.querySelector('[aria-live="assertive"]');
+    expect(live).not.toBeNull();
+    expect(live).toHaveTextContent("");
+  });
+
+  it("announces it once the time has actually run out", async () => {
+    calls.expiresInMs = 1_500;
+    render(<CheckoutShell locale="en" labels={labelsFor(enMessages)} />);
+    await screen.findByText("Kalingalinga Fabrics");
+    expect(await screen.findByText(enMessages.checkout.reservationExpired, {}, { timeout: 4_000 })).toBeInTheDocument();
+  });
+});

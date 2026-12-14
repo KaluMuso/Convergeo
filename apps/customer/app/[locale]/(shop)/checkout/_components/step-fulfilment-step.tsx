@@ -126,7 +126,10 @@ export function StepFulfilment({
     groups?: FulfilmentGroupResult[];
   } | null>(null);
 
+  // Screen readers hear "time ran out" only once it actually has.
+  const [timedOut, setTimedOut] = useState(false);
   const handleExpired = useCallback(() => {
+    setTimedOut(true);
     router.push(`${cartPath}?notice=reservation_expired`);
   }, [cartPath, router]);
 
@@ -493,7 +496,7 @@ export function StepFulfilment({
       </Button>
 
       <p className="sr-only" aria-live="assertive">
-        {reservationExpiredMessage}
+        {timedOut ? reservationExpiredMessage : ""}
       </p>
     </div>
   );
