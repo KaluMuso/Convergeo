@@ -180,7 +180,6 @@ def compute_takings_ngwee(
 def _event_counts_as_takings(
     event: dict[str, Any],
     order_row: dict[str, Any] | None,
-    paid_checkout_ids: set[str],
 ) -> bool:
     """Is this status event the moment the order's money counts as collected?"""
     if order_row is None or str(order_row.get("status")) == "cancelled":
@@ -188,8 +187,10 @@ def _event_counts_as_takings(
     to_status = str(event.get("to_status"))
     if bool(order_row.get("cod")):
         return to_status == "delivered"
-    group = str(order_row.get("checkout_group_id") or "")
-    return to_status == "confirmed" and group in paid_checkout_ids
+    # A prepaid order can only be confirmed once its payment succeeded (PAY-01 in the
+    # order state machine), so the confirmation itself is the paid moment. Looking the
+    # payment up here would drop orders that already moved on to shipped/completed.
+    return to_status == "confirmed"
 
 
 def _load_vendor_orders(service_client: _ServiceRoleClient, vendor_id: str) -> list[dict[str, Any]]:
@@ -455,9 +456,7 @@ def _build_dashboard(
     takings_events = [
         event
         for event in confirm_events
-        if _event_counts_as_takings(
-            event, rows_by_id.get(str(event["order_id"])), paid_checkout_ids
-        )
+        if _event_counts_as_takings(event, rows_by_id.get(str(event["order_id"])))
     ]
     confirmed_today_ids = {str(event["order_id"]) for event in takings_events}
     items_by_order = _load_items_by_order(

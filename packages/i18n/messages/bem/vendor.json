@@ -1286,6 +1286,10 @@
           "title": "On the way with the rider",
           "body": "Nothing to do now. The rider delivers it and we confirm the delivery with the customer."
         },
+        "awaitDeliveryCode": {
+          "title": "On the way with the rider",
+          "body": "Nothing to do now. The customer gives the rider a code to confirm delivery."
+        },
         "awaitConfirmation": {
           "title": "Delivered",
           "body": "The customer has a short time to report a problem. After that the order completes on its own."

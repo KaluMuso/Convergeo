@@ -39,6 +39,29 @@ describe("order guidance", () => {
     expect(within(card).getByTestId("vendor-dispatch-cutoff")).toBeInTheDocument();
   });
 
+  it("does not promise a handover code on a shipped delivery while courier dispatch is off", () => {
+    wrap(
+      <OrderNextStepCard
+        locale="en"
+        order={{ status: "shipped", fulfilment: "delivery", cod: true, paid: false }}
+      />,
+    );
+    const card = screen.getByTestId("vendor-order-next-step");
+    expect(within(card).getByText(/we confirm the delivery with the customer/)).toBeInTheDocument();
+    expect(card.textContent ?? "").not.toMatch(/code/i);
+  });
+
+  it("mentions the handover code only when courier dispatch is on", () => {
+    wrap(
+      <OrderNextStepCard
+        locale="en"
+        courierDispatchEnabled
+        order={{ status: "shipped", fulfilment: "delivery", cod: true, paid: false }}
+      />,
+    );
+    expect(screen.getByText(/gives the rider a code to confirm delivery/)).toBeInTheDocument();
+  });
+
   it("links pickup handover to the Scan page", () => {
     wrap(
       <OrderNextStepCard

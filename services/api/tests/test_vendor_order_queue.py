@@ -651,15 +651,17 @@ def test_customers_paid_ignores_cancelled_order_confirmed_earlier_today(
     assert takings == 12_000
 
 
-def test_customers_paid_ignores_prepaid_order_without_a_successful_payment(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("status", ["confirmed", "processing", "ready", "shipped", "completed"])
+def test_customers_paid_keeps_counting_a_paid_prepaid_order_as_it_moves_on(
+    monkeypatch: pytest.MonkeyPatch, status: str
 ) -> None:
+    """Accept, pack and ship in one sitting must not drop the order from today's total."""
     takings = _takings_with(
         monkeypatch,
         order_id=CASH_ORDER_ID,
-        status="confirmed",
+        status=status,
         cod=False,
         events=["confirmed"],
-        checkout_group_id="c9999999-9999-9999-9999-999999999999",
+        checkout_group_id=CHECKOUT_CONFIRMED_ID,
     )
-    assert takings == 12_000
+    assert takings == 12_000 + 18_000
