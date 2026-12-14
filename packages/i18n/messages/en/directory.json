@@ -8,11 +8,13 @@
     "viewProfile": "View store",
     "viewShop": "View shop",
     "pilotBanner": "Mobile Money · Cash on delivery up to {codCap} · Lusaka delivery",
+    "pilotBannerNoCap": "Mobile Money · Cash on delivery · Lusaka delivery",
     "becomeVendor": "Open your shop",
     "recruit": {
       "title": "Sell on Convergeo",
       "body": "No monthly fee. Reach buyers across Zambia with Mobile Money checkout and cash on delivery where offered.",
-      "payout": "Paid within 24 hours once your balance reaches {threshold}."
+      "payout": "Paid within 24 hours once your balance reaches {threshold}.",
+      "payoutNoThreshold": "Paid within 24 hours once you are eligible for payout."
     },
     "heroPitch": "List your business, reach customers across Zambia, and get paid securely."
   },

@@ -1,23 +1,20 @@
 import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
-/**
- * Display defaults mirror `platform_config` seeds and API fallbacks
- * (`cod_cap_ngwee`, `payout_threshold_ngwee`). Used when no authenticated
- * config surface is available to the customer app.
- */
-export const SHOPS_PILOT_DISPLAY_DEFAULTS = {
-  codCapNgwee: 50_000,
-  payoutThresholdNgwee: 30_000,
-} as const;
+import { absoluteApiUrl } from "./api-base-url";
 
 export type ShopsPilotDisplay = {
   showPilotBanner: boolean;
-  codCapNgwee: number;
-  payoutThresholdNgwee: number;
+  codCapNgwee: number | null;
+  payoutThresholdNgwee: number | null;
 };
 
-async function readFeatureFlag(flag: string): Promise<boolean | null> {
+function nonNegativeInt(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+/** Missing `feature_flags` row or read error => OFF (same as vendor feature flags). */
+async function readFeatureFlag(flag: string): Promise<boolean> {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(cookieStore);
@@ -26,21 +23,49 @@ async function readFeatureFlag(flag: string): Promise<boolean | null> {
       .select("enabled")
       .eq("flag", flag)
       .maybeSingle();
-    if (data === null || data === undefined) {
-      return null;
-    }
-    return Boolean(data.enabled);
+    return data?.enabled === true;
   } catch {
-    return null;
+    return false;
   }
 }
 
-/** Pilot shops strip: flag `shops_pilot_banner` (missing row => show). */
+type PublicPilotAmountsPayload = {
+  cod_cap_ngwee?: unknown;
+  payout_threshold_ngwee?: unknown;
+};
+
+/** Best-effort read from existing public config surfaces (no hard-coded K amounts). */
+async function fetchPublicPilotAmounts(): Promise<{
+  codCapNgwee: number | null;
+  payoutThresholdNgwee: number | null;
+}> {
+  const url = absoluteApiUrl("/public/config/storefront");
+  if (!url) {
+    return { codCapNgwee: null, payoutThresholdNgwee: null };
+  }
+  try {
+    const response = await fetch(url, { next: { revalidate: 60 } });
+    if (!response.ok) {
+      return { codCapNgwee: null, payoutThresholdNgwee: null };
+    }
+    const payload = (await response.json()) as PublicPilotAmountsPayload;
+    return {
+      codCapNgwee: nonNegativeInt(payload.cod_cap_ngwee),
+      payoutThresholdNgwee: nonNegativeInt(payload.payout_threshold_ngwee),
+    };
+  } catch {
+    return { codCapNgwee: null, payoutThresholdNgwee: null };
+  }
+}
+
+/** Pilot shops strip: flag `shops_pilot_banner` (missing row => OFF). */
 export async function fetchShopsPilotDisplay(): Promise<ShopsPilotDisplay> {
-  const flag = await readFeatureFlag("shops_pilot_banner");
+  const [showPilotBanner, amounts] = await Promise.all([
+    readFeatureFlag("shops_pilot_banner"),
+    fetchPublicPilotAmounts(),
+  ]);
   return {
-    showPilotBanner: flag === null ? true : flag,
-    codCapNgwee: SHOPS_PILOT_DISPLAY_DEFAULTS.codCapNgwee,
-    payoutThresholdNgwee: SHOPS_PILOT_DISPLAY_DEFAULTS.payoutThresholdNgwee,
+    showPilotBanner,
+    ...amounts,
   };
 }

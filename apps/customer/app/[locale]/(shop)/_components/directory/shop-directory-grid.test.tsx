@@ -40,7 +40,7 @@ describe("ShopDirectoryGrid", () => {
       />,
     );
 
-    expect(screen.getByRole("link", { name: "Demo Shop" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Demo Shop. View shop" }).getAttribute("href")).toBe(
       "/en/v/demo-shop",
     );
     expect(screen.getByText("New shop")).toBeInTheDocument();

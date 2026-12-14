@@ -60,6 +60,15 @@ export function FilterBar({
   const [preferred, setPreferred] = useState(initialBadges.includes("preferred"));
   const [verified, setVerified] = useState(initialBadges.includes("verified"));
 
+  const initialBadgesKey = initialBadges.join(",");
+  useEffect(() => {
+    setQuery(initialQuery);
+    setCategory(initialCategory);
+    setLocation(initialLocation);
+    setPreferred(initialBadges.includes("preferred"));
+    setVerified(initialBadges.includes("verified"));
+  }, [initialQuery, initialCategory, initialLocation, initialBadgesKey]);
+
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
       const params = new URLSearchParams(searchParams.toString());

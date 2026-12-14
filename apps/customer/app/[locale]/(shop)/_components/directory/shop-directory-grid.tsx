@@ -50,32 +50,41 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
           ? labels.formatNear(vendor.landmark)
           : labels.defaultLocation;
         const lazyCover = index > 1;
+        const cardLabel = `${vendor.displayName}. ${labels.viewShop}`;
 
         return (
           <Link
             key={vendor.id}
             href={`/${locale}/v/${vendor.slug}`}
             className="group min-w-0 rounded-xl border border-border bg-surface no-underline shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:shadow-focusRing"
-            aria-label={vendor.displayName}
+            aria-label={cardLabel}
           >
             <article className="flex h-full flex-col overflow-hidden rounded-xl">
-              <div className="relative aspect-[21/9] w-full overflow-hidden">
-                {vendor.coverUrl ? (
-                  <VendorCoverImage
-                    coverUrl={vendor.coverUrl}
-                    alt={vendor.displayName}
-                    priority={!lazyCover}
-                    sizes="(max-width: 360px) 100vw, (max-width: 720px) 50vw, 320px"
-                  />
-                ) : (
-                  <div aria-hidden className={`h-full w-full ${COVER_BAND}`} />
-                )}
+              <div className="relative">
+                <div className="aspect-[21/9] w-full overflow-hidden">
+                  {vendor.coverUrl ? (
+                    <VendorCoverImage
+                      coverUrl={vendor.coverUrl}
+                      alt=""
+                      priority={!lazyCover}
+                      sizes="(max-width: 360px) 100vw, (max-width: 720px) 50vw, 320px"
+                    />
+                  ) : (
+                    <div aria-hidden className={`h-full w-full ${COVER_BAND}`} />
+                  )}
+                </div>
                 <div
-                  className="absolute -bottom-7 left-3 flex h-[3.5rem] w-[3.5rem] items-center justify-center overflow-hidden rounded-full border-[3px] border-surface bg-surface shadow-sm sm:h-16 sm:w-16"
+                  className="pointer-events-none absolute bottom-0 left-3 z-10 flex h-[3.5rem] w-[3.5rem] translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[3px] border-surface bg-surface shadow-sm sm:h-16 sm:w-16"
                   aria-hidden
                 >
                   {vendor.logoUrl ? (
-                    <VendorLogoImage logoUrl={vendor.logoUrl} alt="" contain />
+                    <VendorLogoImage
+                      logoUrl={vendor.logoUrl}
+                      alt=""
+                      contain
+                      priority={!lazyCover}
+                      sizes="80px"
+                    />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center bg-primary-tint font-display text-lg font-bold text-primary-deep">
                       {vendorInitials(vendor.displayName)}
@@ -110,7 +119,10 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
                     <span className="text-xs font-medium text-accent-deep">{labels.preferred}</span>
                   ) : null}
                 </div>
-                <span className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-pill border border-primary bg-primary-tint px-4 text-sm font-semibold text-primary-deep group-hover:bg-primary group-hover:text-[var(--primary-btn-fg)]">
+                <span
+                  aria-hidden
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-pill border border-primary bg-primary-tint px-4 text-sm font-semibold text-primary-deep group-hover:bg-primary group-hover:text-[var(--primary-btn-fg)]"
+                >
                   {labels.viewShop}
                 </span>
               </div>

@@ -198,9 +198,15 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
   };
   const total = directory.total;
   const platformShopCount =
-    platformTotalResult.kind === "ok" ? platformTotalResult.data.total : total;
-  const showFilters = platformShopCount >= MIN_SHOPS_FOR_FILTERS;
-  const showRecruitCard = platformShopCount < MIN_SHOPS_FOR_FILTERS;
+    platformTotalResult.kind === "ok" ? platformTotalResult.data.total : null;
+  const showFilters =
+    platformTotalResult.kind === "unavailable"
+      ? true
+      : (platformShopCount ?? 0) >= MIN_SHOPS_FOR_FILTERS;
+  const showRecruitCard =
+    platformTotalResult.kind === "ok" &&
+    platformShopCount !== null &&
+    platformShopCount < MIN_SHOPS_FOR_FILTERS;
 
   const categoryLabels = {
     electronics: t("filters.categories.electronics"),
@@ -222,10 +228,22 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
     label: formatFacetLabel(facet.value, facet.count),
   }));
 
-  const codCapLabel = formatK(pilotDisplay.codCapNgwee, { locale: `${locale}-ZM` });
-  const payoutThresholdLabel = formatK(pilotDisplay.payoutThresholdNgwee, {
-    locale: `${locale}-ZM`,
-  });
+  const codCapLabel =
+    pilotDisplay.codCapNgwee !== null
+      ? formatK(pilotDisplay.codCapNgwee, { locale: `${locale}-ZM` })
+      : null;
+  const payoutThresholdLabel =
+    pilotDisplay.payoutThresholdNgwee !== null
+      ? formatK(pilotDisplay.payoutThresholdNgwee, { locale: `${locale}-ZM` })
+      : null;
+  const pilotBannerText =
+    codCapLabel !== null
+      ? t("index.pilotBanner", { codCap: codCapLabel })
+      : t("index.pilotBannerNoCap");
+  const recruitPayoutText =
+    payoutThresholdLabel !== null
+      ? t("index.recruit.payout", { threshold: payoutThresholdLabel })
+      : t("index.recruit.payoutNoThreshold");
 
   return (
     <CustomerRouteShell className="flex flex-col gap-4">
@@ -242,16 +260,14 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
         }
       />
 
-      {pilotDisplay.showPilotBanner ? (
-        <ShopsPilotBanner text={t("index.pilotBanner", { codCap: codCapLabel })} />
-      ) : null}
+      {pilotDisplay.showPilotBanner ? <ShopsPilotBanner text={pilotBannerText} /> : null}
 
       {showRecruitCard ? (
         <ShopsRecruitCard
           locale={locale}
           title={t("index.recruit.title")}
           body={t("index.recruit.body")}
-          feeNote={t("index.recruit.payout", { threshold: payoutThresholdLabel })}
+          feeNote={recruitPayoutText}
           cta={t("index.becomeVendor")}
         />
       ) : null}
