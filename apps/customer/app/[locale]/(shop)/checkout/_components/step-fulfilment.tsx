@@ -527,6 +527,9 @@ function IdentityCheckoutShell({
   const retrying = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
+  // The contact number typed for calls (pilot, unverified), kept so a recovered
+  // checkout does not ask for it again.
+  const typedContactPhone = useRef<string | undefined>(undefined);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -588,8 +591,10 @@ function IdentityCheckoutShell({
   }, [checkoutSession, isCurrent]);
 
   const initSession = useCallback(
-    async (accessToken: string, unverifiedPhone?: string) => {
+    async (accessToken: string, typedPhone?: string) => {
       if (!isCurrent() || started.current) return;
+      if (typedPhone) typedContactPhone.current = typedPhone;
+      const unverifiedPhone = typedPhone ?? typedContactPhone.current;
       started.current = true;
       setInitializing(true);
       setErrorMessage(null);
