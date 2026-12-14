@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   PACK_MAX_CSV_ROWS,
   PACK_TEMPLATE_COLUMNS,
-  augmentPackTemplateCsv,
   buildPackTemplateCsv,
   parsePackCsvText,
 } from "./parse-pack-csv";
@@ -28,12 +27,6 @@ describe("parsePackCsvText", () => {
     }
     const result = parsePackCsvText(lines.join("\n"));
     expect(result).toEqual({ ok: false, errorKey: "rowLimit" });
-  });
-});
-
-describe("augmentPackTemplateCsv", () => {
-  it("appends photo_public_ids when missing", () => {
-    expect(augmentPackTemplateCsv("sku,title\na,b")).toBe("sku,title,photo_public_ids\na,b");
   });
 });
 

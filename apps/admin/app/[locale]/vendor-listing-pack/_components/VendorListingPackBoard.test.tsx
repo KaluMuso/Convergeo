@@ -297,6 +297,7 @@ describe("VendorListingPackBoard", () => {
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(revokeUrl).toHaveBeenCalledWith("blob:template");
     expect(host.textContent).not.toContain("errors.template");
+    expect(host.querySelector('[data-testid="vendor-pack-flow-error"]')).toBeNull();
 
     fetchSpy.mockRestore();
     clickSpy.mockRestore();

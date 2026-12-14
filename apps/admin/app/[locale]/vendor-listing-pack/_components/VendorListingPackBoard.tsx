@@ -280,7 +280,7 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
           <p className="text-sm text-text-2">{t("csv.selected", { name: selectedFile.name })}</p>
         ) : null}
         {parseErrorKey ? (
-          <p className="text-sm text-danger" data-testid="vendor-pack-parse-error">
+          <p className="text-sm text-danger" role="alert" data-testid="vendor-pack-parse-error">
             {t(`errors.parse.${parseErrorKey}`)}
           </p>
         ) : null}
@@ -294,7 +294,7 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
           {previewing ? t("preview.running") : t("preview.button")}
         </button>
         {flowError ? (
-          <p className="text-sm text-danger" data-testid="vendor-pack-flow-error">
+          <p className="text-sm text-danger" role="alert" data-testid="vendor-pack-flow-error">
             {flowError}
           </p>
         ) : null}
@@ -303,7 +303,11 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
       {preview ? (
         <section className="space-y-3" data-testid="vendor-pack-preview-panel">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-text">
+            <p
+              className="text-sm font-medium text-text"
+              role="status"
+              data-testid="vendor-pack-preview-summary"
+            >
               {t("preview.summary", {
                 ok: preview.ok,
                 total: preview.total,
@@ -325,7 +329,11 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
 
       {applyResult ? (
         <section className="space-y-3" data-testid="vendor-pack-result-panel">
-          <p className="text-sm font-medium text-text">
+          <p
+            className="text-sm font-medium text-text"
+            role="status"
+            data-testid="vendor-pack-result-summary"
+          >
             {t("result.summary", {
               ok: applyResult.ok,
               rejected: applyResult.rejected,

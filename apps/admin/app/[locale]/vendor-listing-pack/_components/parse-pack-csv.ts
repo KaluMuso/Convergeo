@@ -126,19 +126,6 @@ export function parsePackCsvText(csvText: string): ParsePackCsvResult {
   return { ok: true, rows };
 }
 
-/** Append `photo_public_ids` to a server template when the column is missing. */
-export function augmentPackTemplateCsv(csv: string): string {
-  const firstBreak = csv.indexOf("\n");
-  if (firstBreak < 0) {
-    return `${csv},photo_public_ids`;
-  }
-  const header = csv.slice(0, firstBreak);
-  if (header.split(",").some((cell) => cell.trim() === "photo_public_ids")) {
-    return csv;
-  }
-  return `${header},photo_public_ids${csv.slice(firstBreak)}`;
-}
-
 /**
  * Columns of the vendor listing CSV (mirrors `ALL_COLUMNS` in the API's csv_import.py,
  * minus `vendor_id`, which the pack sets from the chosen vendor) plus `photo_public_ids`.

@@ -5,8 +5,6 @@ import { createApiClient } from "@vergeo/config";
 import { getBrowserAccessToken } from "../../../../lib/access-token";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
 
-// TODO(pack-api): Paths and shapes match PR #1419 (`admin_vendor_pack.py`) until merged to master.
-
 export const packApi = createApiClient({
   baseUrl: getApiBaseUrl(),
   getToken: getBrowserAccessToken,
@@ -21,7 +19,7 @@ export type PackRowResult = {
   photos_attached?: number;
 };
 
-/** TODO(pack-api): `VendorPackResponse` from PR #1419. */
+/** Response of the admin listing-pack endpoints (`admin_vendor_pack.py`). */
 export type VendorPackResponse = {
   vendor_id: string;
   applied: boolean;
