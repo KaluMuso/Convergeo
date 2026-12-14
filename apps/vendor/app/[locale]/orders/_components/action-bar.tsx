@@ -368,6 +368,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
 
   const loadOrder = useCallback(async () => {
     setLoading(true);
+    setCourierEnabled(false);
     try {
       const detail = await ordersClient.getOrder(orderId);
       setOrder(detail);
@@ -378,7 +379,8 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           .getDelivery(orderId)
           .then((delivery) => {
             setCourier(delivery.dispatch);
-            setCourierEnabled(delivery.enabled);
+            // Only an order with its own dispatch gets a buyer handover code.
+            setCourierEnabled(delivery.enabled && delivery.dispatch !== null);
           })
           .catch(() => {
             setCourier(null);
