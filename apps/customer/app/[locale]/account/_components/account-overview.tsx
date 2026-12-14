@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 
-import { usePilotHideConfig } from "../../../../lib/pilot-hide-context";
 import { useLocalWishlistSlugs } from "../../(shop)/_components/plp/use-local-wishlist";
 import { useRecentlyViewed } from "../../(shop)/_components/recently-viewed/use-recently-viewed";
+import { usePilotHideConfig } from "../../../../lib/pilot-hide-context";
 
 import { VendorPortalHubCard } from "./vendor-portal-hub-card";
 

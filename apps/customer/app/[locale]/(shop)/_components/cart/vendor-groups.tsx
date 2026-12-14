@@ -11,8 +11,8 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";

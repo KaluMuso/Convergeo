@@ -106,6 +106,12 @@ def test_missing_row_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     assert any(record.msg == "pilot_hide_flag_row_missing_default_on" for record in caplog.records)
 
 
+def test_explicit_enabled_true_returns_true() -> None:
+    store = Store()
+    _set_flag(store, WISHLIST_FLAG, enabled=True)
+    assert pilot_hide_enabled(store, WISHLIST_FLAG) is True  # type: ignore[arg-type]
+
+
 def test_explicit_off_returns_false_and_require_raises() -> None:
     store = Store()
     _set_flag(store, ASK_VERGEO_FLAG, enabled=False)
@@ -260,3 +266,49 @@ def test_public_pilot_hide_config_defaults_on_when_flags_missing(
     client, _store = api_client
     body = client.get("/public/config/pilot-hide").json()
     assert all(body[name] is True for name in PILOT_HIDE_FLAGS)
+
+
+def test_build_feed_page_omits_ad_slot_sections_when_include_ads_false(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime
+
+    from app.services.home_feed.models import FeedSectionOut
+    from app.services.home_feed.resolver import build_feed_page
+
+    catalog_sections = [
+        {"section_type": "category", "id": "cat-1", "position": 0},
+        {"section_type": "ad_slot", "id": "ad-1", "position": 1},
+        {"section_type": "category", "id": "cat-2", "position": 2},
+    ]
+
+    def _resolve(_ctx: object, row: dict[str, object], **_k: object) -> FeedSectionOut:
+        section_type = row["section_type"]
+        assert isinstance(section_type, str)
+        return FeedSectionOut(
+            id=str(row["id"]),
+            key=str(row["id"]),
+            section_type=section_type,  # type: ignore[arg-type]
+            layout="grid",
+        )
+
+    monkeypatch.setattr(
+        "app.services.home_feed.resolver.load_sections_cached",
+        lambda _client: catalog_sections,
+    )
+    monkeypatch.setattr(
+        "app.services.home_feed.resolver.section_is_live",
+        lambda _row, **_k: True,
+    )
+    monkeypatch.setattr(
+        "app.services.home_feed.resolver.load_live_placements",
+        lambda *_a, **_k: [],
+    )
+    monkeypatch.setattr("app.services.home_feed.resolver.resolve_section", _resolve)
+
+    now = datetime.now(UTC)
+    without_ads = build_feed_page(None, cursor=None, page_size=4, now=now, include_ads=False)
+    with_ads = build_feed_page(None, cursor=None, page_size=4, now=now, include_ads=True)
+
+    assert not any(section.section_type == "ad_slot" for section in without_ads.sections)
+    assert any(section.section_type == "ad_slot" for section in with_ads.sections)

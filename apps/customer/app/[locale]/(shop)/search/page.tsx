@@ -438,7 +438,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
           title={t("title")}
           subtitle={query ? t("results.forQuery", { query }) : undefined}
           actions={
-            query ? (
+            query && pilotHide.askVergeo ? (
               <SaveSearchButton
                 locale={locale}
                 query={query}

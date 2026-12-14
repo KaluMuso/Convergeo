@@ -652,7 +652,11 @@ def build_feed_page(
     placements: list[dict[str, Any]] = []
     if include_ads:
         try:
-            placements = load_live_placements(client, now=reference, placement_types=placement_types)
+            placements = load_live_placements(
+                client,
+                now=reference,
+                placement_types=placement_types,
+            )
         except Exception:
             logger.warning("home_feed_placements_failed", exc_info=True)
             placements = []

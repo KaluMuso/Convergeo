@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_PILOT_HIDE_CONFIG,
-  parsePilotHideConfig,
-  resetPilotHideConfigCacheForTests,
-} from "./pilot-hide-config";
+import { DEFAULT_PILOT_HIDE_CONFIG, parsePilotHideConfig } from "./pilot-hide-config";
 
 describe("parsePilotHideConfig", () => {
   it("defaults fail-open when payload is invalid", () => {
@@ -31,8 +27,8 @@ describe("parsePilotHideConfig", () => {
     });
   });
 
-  it("clears client cache for tests", () => {
-    resetPilotHideConfigCacheForTests();
-    expect(true).toBe(true);
+  it("treats explicit enabled true as on", () => {
+    expect(parsePilotHideConfig({ wishlist: true, ask_vergeo: true }).wishlist).toBe(true);
+    expect(parsePilotHideConfig({ wishlist: true, ask_vergeo: true }).askVergeo).toBe(true);
   });
 });

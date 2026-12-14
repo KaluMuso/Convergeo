@@ -41,15 +41,15 @@ Keep ON (not in your list, needed): `checkout_unverified_contact_phone`, `shared
 
 All seed **enabled=true** — prod unchanged until King flips one **OFF** in admin.
 
-| Flag                 | What it hides when OFF                                     |
-| -------------------- | ---------------------------------------------------------- |
-| `ask_vergeo`         | Ask Vergeo API, FAB, `/ask`, bottom-nav Ask                |
-| `ads_flash_deals`    | `GET /deals`, flash_deal home merch slots                  |
-| `wishlist`           | `GET/PUT /account/wishlist`, wishlist nav + page           |
-| `vendor_imports`     | CSV import + sourcing import-request API; vendor import UI |
-| `business_buyers`    | `GET/POST /business/*`, account Business tab               |
-| `vendor_collections` | `GET/POST /vendor/collections/*`                           |
-| `vendor_bulk_price`  | `POST /vendor/listings/bulk-price/*`                       |
+| Flag                 | What it hides when OFF                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ask_vergeo`         | Ask Vergeo API, FAB, `/ask`, bottom-nav Ask; search **Save search**; PDP **Notify me** (back-in-stock)     |
+| `ads_flash_deals`    | `GET /deals`, flash_deal home merch slots; **home-feed `ad_slot` sections** (merch placements on the feed) |
+| `wishlist`           | `GET/PUT /account/wishlist`, wishlist nav + page                                                           |
+| `vendor_imports`     | CSV import + sourcing import-request API; vendor import UI                                                 |
+| `business_buyers`    | `GET/POST /business/*`, account Business tab                                                               |
+| `vendor_collections` | `GET/POST /vendor/collections/*`                                                                           |
+| `vendor_bulk_price`  | `POST /vendor/listings/bulk-price/*`                                                                       |
 
 API: missing row or read error ⇒ feature stays **ON** (logged). Web reads `GET /public/config/pilot-hide` (fail-open).
 

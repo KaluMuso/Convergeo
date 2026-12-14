@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
-
 import { VendorPage } from "../../_components/vendor-page";
 
 import { ImportFlow } from "./_components/import-flow";

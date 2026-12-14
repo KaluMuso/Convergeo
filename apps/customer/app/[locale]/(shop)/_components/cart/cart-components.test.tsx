@@ -7,6 +7,8 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
+import { DEFAULT_PILOT_HIDE_CONFIG } from "../../../../../lib/pilot-hide-config";
+import { PilotHideProvider } from "../../../../../lib/pilot-hide-context";
 
 import { CartUnavailableRecovery } from "./cart-unavailable-recovery";
 import { ChangeNotices } from "./change-notices";
@@ -186,6 +188,24 @@ describe("ChangeNotices", () => {
 });
 
 describe("VendorGroups", () => {
+  it("keeps cart lines but hides save-for-later when wishlist pilot-hide is off", () => {
+    render(
+      <PilotHideProvider value={{ ...DEFAULT_PILOT_HIDE_CONFIG, wishlist: false }}>
+        <VendorGroups
+          groups={[belowThresholdGroup]}
+          noticesByListingId={{}}
+          labels={vendorLabels}
+          lineLabels={lineLabels}
+          onQtyChange={vi.fn().mockResolvedValue(undefined)}
+          onRemove={vi.fn().mockResolvedValue(undefined)}
+        />
+      </PilotHideProvider>,
+    );
+
+    expect(screen.getByText("Sample phone")).toBeInTheDocument();
+    expect(screen.queryByTestId("cart-save-for-later-listing-1")).not.toBeInTheDocument();
+  });
+
   it("renders free-delivery progress nudge below threshold", () => {
     render(
       <VendorGroups

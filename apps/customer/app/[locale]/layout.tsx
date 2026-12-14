@@ -19,8 +19,8 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 
-import { PilotHideProvider } from "../../lib/pilot-hide-context";
 import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
+import { PilotHideProvider } from "../../lib/pilot-hide-context";
 import { defaultSocialImages } from "../../lib/seo/social-image";
 import { SentryInit } from "../sentry-init";
 
