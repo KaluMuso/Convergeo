@@ -14,7 +14,7 @@ export function defaultSocialImages(locale: string) {
       url: `/${locale}/opengraph-image`,
       width: SOCIAL_IMAGE_WIDTH,
       height: SOCIAL_IMAGE_HEIGHT,
-      alt: "Vergeo5",
+      alt: "Convergeo",
     },
   ];
 }

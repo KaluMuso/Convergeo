@@ -36,14 +36,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
-REFUSAL_TEXT = "I couldn't find that on Vergeo5."
+REFUSAL_TEXT = "I couldn't find that on Convergeo."
 REFUSAL_MESSAGE_KEY = "ai.answer.not_found"
 RATE_LIMIT_MESSAGE_KEY = "ai.answer.rate_limited"
 
 # Friendly notes for the no-AI fallback (ranked search results + FAQ matches).
 FALLBACK_AI_UNAVAILABLE_KEY = "ai.fallback.aiUnavailable"
 FALLBACK_AI_PAUSED_KEY = "ai.fallback.aiPaused"
-FALLBACK_TEXT = "Here are the closest matches on Vergeo5."
+FALLBACK_TEXT = "Here are the closest matches on Convergeo."
 
 # Quota / kill-switch errors degrade to the fallback instead of an error banner.
 _DEGRADE_TO_FALLBACK_CODES = frozenset(

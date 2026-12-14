@@ -1,0 +1,265 @@
+{
+  "name": "Ops P2 daily digest (usage, spend, listings)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Daily 08:00 P2 digest. Emails ONLY when a threshold is crossed or a source could not be read: Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings down 10% day over day. All reads are read-only.",
+        "height": 160,
+        "width": 520
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -200]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "daily-8",
+      "name": "Daily 08:00 Lusaka",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.API_URL}}/internal/n8n/reports/ops-money",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_N8N_TOKEN}}"
+            }
+          ]
+        }
+      },
+      "id": "fetch-ops-money",
+      "name": "Fetch Ops Money",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [220, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal N8N"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.cloudinary.com/v1_1/{{$env.CLOUDINARY_CLOUD_NAME}}/usage",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth"
+      },
+      "id": "cloudinary-usage",
+      "name": "Cloudinary Usage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [440, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Cloudinary usage (read-only)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.supabase.com/v1/projects/{{$env.OPS_SUPABASE_PROJECT_REF}}/database/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"select pg_database_size(current_database()) as db_bytes, coalesce((select sum((metadata->>'size')::bigint) from storage.objects),0) as storage_bytes\" }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "supabase-usage",
+      "name": "Supabase Usage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [660, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Management (read-only)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://openrouter.ai/api/v1/key",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "id": "openrouter-usage",
+      "name": "OpenRouter Usage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [880, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "OpenRouter (usage read)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst lines = [], unread = [];\nfunction pct(a, b) { return b > 0 ? Math.round(1000 * a / b) / 10 : null; }\nconst money = ($('Fetch Ops Money').first() || { json: {} }).json || {};\nconst cl = ($('Cloudinary Usage').first() || { json: {} }).json || {};\nconst sq = ($('Supabase Usage').first() || { json: {} }).json || {};\nconst orr = ($('OpenRouter Usage').first() || { json: {} }).json || {};\n// Cloudinary 70%\nconst credits = cl.credits || {};\nlet clPct = typeof credits.used_percent === 'number' ? credits.used_percent : (credits.limit ? pct(credits.usage, credits.limit) : null);\nif (clPct === null && cl.storage && cl.storage.used_percent !== undefined) clPct = Number(cl.storage.used_percent);\nif (clPct === null || isNaN(clPct)) unread.push('Cloudinary usage'); else if (clPct >= 70) lines.push('Cloudinary is at ' + clPct + '% of its plan (limit 70%).');\n// Supabase 80%\nconst row = Array.isArray(sq) ? sq[0] : (sq.result && sq.result[0]) || (Array.isArray(sq.body) ? sq.body[0] : null) || (Array.isArray(sq.data) ? sq.data[0] : null);\nconst dbLimit = Number($env.OPS_SUPABASE_DB_LIMIT_BYTES || 0), stLimit = Number($env.OPS_SUPABASE_STORAGE_LIMIT_BYTES || 0);\nif (!row || !dbLimit) unread.push('Supabase size (needs OPS_SUPABASE_DB_LIMIT_BYTES)');\nelse {\n  const dbP = pct(Number(row.db_bytes), dbLimit);\n  if (dbP >= 80) lines.push('Supabase database is at ' + dbP + '% of its limit (limit 80%).');\n  const stP = stLimit ? pct(Number(row.storage_bytes || 0), stLimit) : null;\n  if (stP !== null && stP >= 80) lines.push('Supabase storage is at ' + stP + '% of its limit (limit 80%).');\n}\n// Spend > $50 (estimate: fixed monthly costs from env + OpenRouter month-to-date)\nconst od = orr.data || {};\nif (typeof od.usage_monthly !== 'number') unread.push('OpenRouter spend');\nelse {\n  const total = Number($env.OPS_FIXED_MONTHLY_USD || 0) + od.usage_monthly;\n  if (total > 50) lines.push('Estimated monthly spend is $' + total.toFixed(2) + ' (fixed $' + Number($env.OPS_FIXED_MONTHLY_USD || 0).toFixed(2) + ' + OpenRouter $' + od.usage_monthly.toFixed(2) + '). Budget ceiling is $50.');\n}\n// In-stock listings -10% day over day\nconst listings = money.in_stock_listings;\nif (typeof listings !== 'number') unread.push('in-stock listings');\nelse {\n  const prev = sd.listings;\n  if (prev && prev.value > 0 && now - prev.at < 36 * 3600 * 1000 && listings <= prev.value * 0.9) {\n    lines.push('In-stock listings fell from ' + prev.value + ' to ' + listings + ' since yesterday (more than 10%).');\n  }\n  sd.listings = { value: listings, at: now };\n}\nif (!lines.length && !unread.length) return [];\nconst text = (lines.length ? lines.join('\\n') : 'No thresholds crossed.') + (unread.length ? '\\n\\nCould not read: ' + unread.join(', ') + '.' : '');\nreturn [{ json: { severity: 'P2', category: 'daily_ops_digest', key: 'p2-digest', kind: 'open', summary: text, at: new Date(now).toISOString() } }];\n"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-operators",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1320, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Daily 08:00 Lusaka": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ops Money",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ops Money": {
+      "main": [
+        [
+          {
+            "node": "Cloudinary Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cloudinary Usage": {
+      "main": [
+        [
+          {
+            "node": "Supabase Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Usage": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Usage": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "ops-p2-digest-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

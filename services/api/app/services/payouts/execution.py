@@ -283,7 +283,7 @@ async def _send_lenco_payout(
                 phone=profile.phone,
                 operator=cast(PayoutOperator, profile.operator),
                 country="zm",
-                narration=f"Vergeo5 vendor payout {lenco_reference}",
+                narration=f"Convergeo vendor payout {lenco_reference}",
             )
         )
 
@@ -296,7 +296,7 @@ async def _send_lenco_payout(
                 account_number=profile.account_number,
                 bank_id=profile.bank_id,
                 country="zm",
-                narration=f"Vergeo5 vendor payout {lenco_reference}",
+                narration=f"Convergeo vendor payout {lenco_reference}",
             )
         )
 

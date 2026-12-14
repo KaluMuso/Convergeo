@@ -5,7 +5,7 @@ import { ShareLinkButton } from "../../../_components/share-link-button";
 export type WhatsAppShareProps = {
   /** Native share title (usually the listing name). */
   title: string;
-  /** Body line shown in share text, e.g. "Samsung A15, from K2,450 on Vergeo5". */
+  /** Body line shown in share text, e.g. "Samsung A15, from K2,450 on Convergeo". */
   line: string;
   url: string;
   label: string;

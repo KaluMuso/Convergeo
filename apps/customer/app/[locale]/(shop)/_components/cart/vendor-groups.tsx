@@ -140,7 +140,7 @@ export function VendorGroups({
               ) : null}
               {group.delivery_eligible ? (
                 <p
-                  className="text-sm font-medium text-success"
+                  className="inline-flex rounded-pill border border-success bg-success/10 px-2.5 py-0.5 text-sm font-medium text-text"
                   data-testid="cart-free-delivery-unlocked"
                 >
                   {labels.freeDeliveryUnlocked}
@@ -712,22 +712,24 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
               {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
             </span>
           </div>
-          <ol
-            aria-label={labels.escrowTeaser}
-            data-testid="cart-escrow-ladder"
-            className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
-          >
-            {labels.escrowSteps.map((step, index) => (
-              <li key={index} className="flex items-center gap-2">
-                {index > 0 ? (
-                  <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
-                ) : null}
-                <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
-                  {step}
-                </span>
-              </li>
-            ))}
-          </ol>
+          {cart.online_payments_open === false ? null : (
+            <ol
+              aria-label={labels.escrowTeaser}
+              data-testid="cart-escrow-ladder"
+              className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
+            >
+              {labels.escrowSteps.map((step, index) => (
+                <li key={index} className="flex items-center gap-2">
+                  {index > 0 ? (
+                    <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
+                  ) : null}
+                  <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
+                    {step}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
           <Button
             variant="primary"
             size="lg"

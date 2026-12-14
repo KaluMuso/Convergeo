@@ -17,9 +17,11 @@ import NotFound from "./not-found";
 // jest-dom) exists elsewhere in apps/admin, so this renders to a static HTML
 // string with react-dom/server instead of adding that dependency for one test.
 vi.mock("@vergeo/i18n", () => ({
-  loadNamespace: vi.fn(async (_locale: string, namespace: string) =>
-    namespace === "nav" ? { shop: { home: "Home" } } : {},
-  ),
+  loadNamespace: vi.fn(async (_locale: string, namespace: string) => {
+    if (namespace === "nav") return { shop: { home: "Home" } };
+    if (namespace === "admin") return { app: { name: "Convergeo Admin" } };
+    return {};
+  }),
   DEFAULT_LOCALE: "en",
 }));
 
@@ -41,7 +43,7 @@ vi.mock("next-intl/server", () => ({
     if (namespace === "nav") {
       throw new Error("MISSING_MESSAGE: nav (en) — nav is not in the ambient request messages");
     }
-    return (key: string) => (key === "app.name" ? "Vergeo5 Admin" : key);
+    return (key: string) => (key === "app.name" ? "Convergeo Admin" : key);
   }),
 }));
 
@@ -53,7 +55,7 @@ describe("admin not-found page", () => {
   it('renders without calling getTranslations("nav")', async () => {
     const html = renderToStaticMarkup(await NotFound());
 
-    expect(html).toContain("Vergeo5 Admin");
+    expect(html).toContain("Convergeo Admin");
     expect(html).toContain("Home");
   });
 

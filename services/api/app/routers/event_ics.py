@@ -20,7 +20,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 # DTEND now comes from each instance's effective end time (EventInstanceResponse
 # already coalesces a null ends_at to starts_at + the shared default duration).
-ICS_PRODID = "-//Vergeo5//Events//EN"
+ICS_PRODID = "-//Convergeo//Events//EN"
 _MAX_ICS_LINE_OCTETS = 75
 
 

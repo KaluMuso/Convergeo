@@ -230,6 +230,7 @@ def _seed_provider(
             "phone": phone,
             "locale": locale,
             "notif_prefs": notif_prefs if notif_prefs is not None else {},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
         }
     )
 
@@ -384,6 +385,7 @@ async def test_rfq_thread_notification_dispatches_to_counterparty(
             "phone": CUSTOMER_PHONE,
             "locale": "en",
             "notif_prefs": {},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
         }
     )
     thread = {
@@ -577,7 +579,13 @@ async def test_service_quote_accepted_outbox_is_dispatchable() -> None:
     fake = _FakeSupabase()
     # The provider (vendor owner) is the recipient of the accepted-quote notice.
     fake.table("profiles").rows.append(
-        {"id": OWNER_A_ID, "phone": PHONE_A, "locale": "en", "notif_prefs": {}}
+        {
+            "id": OWNER_A_ID,
+            "phone": PHONE_A,
+            "locale": "en",
+            "notif_prefs": {},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+        }
     )
 
     # The exact outbox contract accept_quote() commits (template id == event id, the

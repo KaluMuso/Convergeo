@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
@@ -28,6 +28,8 @@ export type DoorPaymentLabels = {
   noAttemptsLeft: string;
   paid: string;
   cash: (amount: string) => string;
+  /** Shared plain-language API error sentences (common.apiErrors). */
+  apiErrors?: ApiErrorMessages;
   errors: {
     invalidPhone: string;
     operatorUnsupported: string;
@@ -46,9 +48,14 @@ type DoorPaymentBlockProps = {
 const POLL_MS = 5_000;
 const MAX_POLLS = 24; // ~2 minutes, the prompt's lifetime
 
-function errorMessage(error: unknown, labels: DoorPaymentLabels["errors"]): string {
+function errorMessage(
+  error: unknown,
+  labels: DoorPaymentLabels["errors"],
+  apiErrors: ApiErrorMessages,
+): string {
+  const shared = apiErrorSentence(error, apiErrors);
   if (!(error instanceof ApiError)) {
-    return labels.generic;
+    return shared ?? labels.generic;
   }
   switch (error.code) {
     case "door_payment_invalid_phone":
@@ -59,7 +66,7 @@ function errorMessage(error: unknown, labels: DoorPaymentLabels["errors"]): stri
     case "door_payment_in_flight":
       return labels.inFlight;
     default:
-      return labels.generic;
+      return shared ?? labels.generic;
   }
 }
 
@@ -114,11 +121,11 @@ export function DoorPaymentBlock({ orderId, accessToken, initial, labels }: Door
       );
       setPolls(0);
     } catch (caught) {
-      setError(errorMessage(caught, labels.errors));
+      setError(errorMessage(caught, labels.errors, labels.apiErrors ?? {}));
     } finally {
       setBusy(null);
     }
-  }, [apply, busy, call, labels.errors, orderId, phone, showPhone]);
+  }, [apply, busy, call, labels.apiErrors, labels.errors, orderId, phone, showPhone]);
 
   const poll = useCallback(async () => {
     setBusy((current) => current ?? "poll");

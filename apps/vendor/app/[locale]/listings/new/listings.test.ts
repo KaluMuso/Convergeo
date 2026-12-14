@@ -309,7 +309,16 @@ function quickLabels() {
     submitError: vendorMessages.listings.errors.submitFailed,
     standaloneRequired: vendorMessages.listings.errors.standalone_required,
     required: vendorMessages.listings.errors.required,
+    moreDetails: vendorMessages.listings.quickList.moreDetails,
   };
+}
+function openQuickListMoreDetails() {
+  const details = screen.getByTestId("listing-more-details");
+  if (!details.hasAttribute("open")) {
+    const summary = details.querySelector("summary");
+    if (!summary) throw new Error("Missing More details summary");
+    fireEvent.click(summary);
+  }
 }
 function mountQuick(
   client = makeClient(),
@@ -342,6 +351,7 @@ async function fillDraft(productClass: "D" | "E", viaRadio = false) {
         : vendorMessages.listings.fields.classE;
     fireEvent.click(screen.getByRole("radio", { name: label }));
   } else {
+    openQuickListMoreDetails();
     fireEvent.change(input(vendorMessages.listings.fields.productClassLabel), {
       target: { value: productClass },
     });
@@ -359,6 +369,7 @@ async function fillDraft(productClass: "D" | "E", viaRadio = false) {
   fireEvent.change(input(vendorMessages.listings.fields.priceLabel), {
     target: { value: "1,234.56" },
   });
+  openQuickListMoreDetails();
   if (productClass === "D") {
     fireEvent.change(input(vendorMessages.listings.fields.conditionLabel), {
       target: { value: "used" },

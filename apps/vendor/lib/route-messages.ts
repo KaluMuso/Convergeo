@@ -58,6 +58,7 @@ export const ROUTE_SPEC = {
     events: true,
   },
   settings: { vendor: ["settings"] },
+  sticker: { vendor: ["sticker", "profile"] },
   source: { vendor: ["source"] },
 } as const satisfies Record<string, MessageSpec>;
 

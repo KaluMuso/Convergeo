@@ -2,7 +2,7 @@
 
 This is the single audited list behind ``docs/ops/notification-inventory.md``. While SMS
 and WhatsApp are off, a message reaches its recipient only through **email** (Resend,
-branded Vergeo5) and the **in-app bell**; the tests in ``tests/test_notification_inventory.py``
+branded Convergeo) and the **in-app bell**; the tests in ``tests/test_notification_inventory.py``
 fail when a template is enqueued anywhere in the API without an entry here, or when an
 entry lacks email copy / an in-app writer.
 

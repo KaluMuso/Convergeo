@@ -441,7 +441,11 @@ export function BuyBox({
       ) : null}
 
       <p
-        className={`text-sm font-medium ${listing.inStock ? "text-success" : "text-danger"}`}
+        className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
+          listing.inStock
+            ? "border-success bg-success/10 text-text"
+            : "border-danger bg-danger/10 text-text"
+        }`}
         data-testid="pdp-stock-state"
       >
         {stockLabel}
