@@ -36,7 +36,6 @@ vi.mock("./pack-api", async (importOriginal) => {
     searchPackVendors: mocks.searchVendors,
     previewVendorListingPack: mocks.preview,
     applyVendorListingPack: mocks.apply,
-    downloadListingTemplateCsv: vi.fn(async () => "sku,title\n"),
   };
 });
 
@@ -277,5 +276,29 @@ describe("VendorListingPackBoard", () => {
         rows: [{ row: 1, sku: "A", ok: true, errors: [] }],
       });
     });
+  });
+
+  it("downloads the template without calling the API (vendor-only endpoint 403s for admins)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const createUrl = vi.fn(() => "blob:template");
+    const revokeUrl = vi.fn();
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revokeUrl });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    const host = await mount();
+    const button = host.querySelector<HTMLButtonElement>('[data-testid="vendor-pack-template"]');
+    expect(button).not.toBeNull();
+    await act(async () => {
+      button?.click();
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeUrl).toHaveBeenCalledWith("blob:template");
+    expect(host.textContent).not.toContain("errors.template");
+
+    fetchSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

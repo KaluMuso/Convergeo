@@ -138,3 +138,69 @@ export function augmentPackTemplateCsv(csv: string): string {
   }
   return `${header},photo_public_ids${csv.slice(firstBreak)}`;
 }
+
+/**
+ * Columns of the vendor listing CSV (mirrors `ALL_COLUMNS` in the API's csv_import.py,
+ * minus `vendor_id`, which the pack sets from the chosen vendor) plus `photo_public_ids`.
+ * Built in the browser: the API's `/listings/import/template` is vendor-only, so an
+ * admin session gets a 403 from it.
+ */
+export const PACK_TEMPLATE_COLUMNS = [
+  "condition",
+  "min_steps",
+  "moq",
+  "price_ngwee",
+  "price_tiers",
+  "product_id",
+  "return_window_hours",
+  "returnable",
+  "sale_unit",
+  "sku",
+  "status",
+  "stock_mode",
+  "stock_qty",
+  "title",
+  "unit_step_milli",
+  "wholesale",
+  "photo_public_ids",
+] as const;
+
+const PACK_TEMPLATE_SAMPLE_ROWS: readonly Record<string, string>[] = [
+  {
+    sku: "TOM-001",
+    title: "Fresh tomatoes per kg",
+    sale_unit: "kg",
+    unit_step_milli: "1000",
+    min_steps: "1",
+    price_ngwee: "2500",
+    stock_mode: "tracked",
+    stock_qty: "50",
+    condition: "new",
+    wholesale: "false",
+    moq: "1",
+    status: "draft",
+    photo_public_ids: "staging/example-photo-1;staging/example-photo-2",
+  },
+  {
+    sku: "RICE-10KG",
+    title: "White rice 10kg bag",
+    price_ngwee: "18500",
+    stock_mode: "tracked",
+    stock_qty: "20",
+    condition: "new",
+    status: "draft",
+  },
+];
+
+function csvCell(value: string): string {
+  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/** Build the pack template CSV locally (header plus two sample rows). */
+export function buildPackTemplateCsv(): string {
+  const lines = [PACK_TEMPLATE_COLUMNS.join(",")];
+  for (const row of PACK_TEMPLATE_SAMPLE_ROWS) {
+    lines.push(PACK_TEMPLATE_COLUMNS.map((column) => csvCell(row[column] ?? "")).join(","));
+  }
+  return `${lines.join("\n")}\n`;
+}

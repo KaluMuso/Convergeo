@@ -13,7 +13,6 @@ import { ConfirmApplyModal } from "./ConfirmApplyModal";
 import {
   applyVendorListingPack,
   cloudinaryFolderPrefixHint,
-  downloadListingTemplateCsv,
   isLiveListingBlocked,
   isPackVendorSelectable,
   loadPendingKycPackVendors,
@@ -23,7 +22,7 @@ import {
   type VendorPackResponse,
 } from "./pack-api";
 import { buildVendorDraftsHref } from "./pack-vendor-link";
-import { augmentPackTemplateCsv, parsePackCsvText } from "./parse-pack-csv";
+import { buildPackTemplateCsv, parsePackCsvText } from "./parse-pack-csv";
 
 type VendorListingPackBoardProps = {
   locale: string;
@@ -106,11 +105,11 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
     [resetPreviewState],
   );
 
-  const onDownloadTemplate = useCallback(async () => {
+  const onDownloadTemplate = useCallback(() => {
     setTemplateBusy(true);
     setFlowError(null);
     try {
-      const csv = augmentPackTemplateCsv(await downloadListingTemplateCsv());
+      const csv = buildPackTemplateCsv();
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       try {
@@ -262,7 +261,7 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
           className="min-h-11 rounded-md border border-border bg-bg px-4 text-sm font-medium text-text"
           disabled={templateBusy}
           data-testid="vendor-pack-template"
-          onClick={() => void onDownloadTemplate()}
+          onClick={onDownloadTemplate}
         >
           {templateBusy ? t("csv.templateDownloading") : t("csv.templateDownload")}
         </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { createApiClient } from "@vergeo/config";
 
 import { getBrowserAccessToken } from "../../../../lib/access-token";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
@@ -75,20 +75,6 @@ export function isLiveListingBlocked(errors: readonly string[]): boolean {
 
 export function cloudinaryFolderPrefixHint(): string {
   return process.env.NEXT_PUBLIC_CLOUDINARY_FOLDER_PREFIX?.trim().replace(/\/+$/, "") || "staging";
-}
-
-export async function downloadListingTemplateCsv(): Promise<string> {
-  const baseUrl = getApiBaseUrl().replace(/\/$/, "");
-  const token = await getBrowserAccessToken();
-  const headers = new Headers({ Accept: "text/csv" });
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const response = await fetch(`${baseUrl}/listings/import/template`, { headers });
-  if (!response.ok) {
-    throw new ApiError("template_failed", "Template request failed", { status: response.status });
-  }
-  return response.text();
 }
 
 async function postPack(
