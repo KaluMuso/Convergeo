@@ -214,6 +214,7 @@ jobs:
         working-directory: e2e
         run: |
           npm ci
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           npx playwright install --with-deps chromium
 
       - name: Run certification orchestrator
