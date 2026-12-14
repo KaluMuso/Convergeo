@@ -146,6 +146,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       cancelled: t("timeline.explain.cancelled"),
       refunded: t("timeline.explain.refunded"),
     },
+    paymentPending: {
+      label: t("list.paymentPending"),
+      explain: t("list.paymentPendingHint"),
+    },
     now: t("timeline.now"),
   };
   const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
@@ -205,7 +209,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ? t("detail.fulfilmentPickup")
             : t("detail.fulfilmentDelivery")}
           {" · "}
-          {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
+          {order.payment_mode === "cod"
+            ? t("list.paymentCod")
+            : order.paid
+              ? t("list.paymentPrepaid")
+              : t("list.paymentPending")}
         </p>
         {(order.discount_ngwee ?? 0) > 0 ? (
           <OrderYouSavedLine
@@ -231,7 +239,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <OrderTimeline
             timeline={order.timeline}
             labels={timelineLabels}
+            locale={locale}
             paymentMode={order.payment_mode}
+            paid={order.paid}
           />
         </div>
 
@@ -239,6 +249,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
               delivery={courierDelivery}
+              locale={locale}
               labels={{
                 title: t("courier.title"),
                 courier: t("courier.courier"),
@@ -302,6 +313,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? null : (
           <div className="min-w-0 order-6">
             <DispatchTimeline
+              locale={locale}
               fulfilment={order.fulfilment}
               status={order.status}
               courier={dispatchDetails.courier}

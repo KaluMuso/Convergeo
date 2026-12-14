@@ -163,7 +163,7 @@ export function CartLineItem({
           {onSaveForLater ? (
             <button
               type="button"
-              className="min-h-11 px-2 text-sm text-text-2 underline-offset-2 hover:underline"
+              className="min-h-11 min-w-11 px-2 text-sm text-text-2 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
               aria-label={labels.saveForLaterLabel.replace("{title}", title)}
               data-testid={`cart-save-for-later-${item.listing_id}`}
               onClick={() => void onSaveForLater(item.listing_id)}
@@ -173,7 +173,7 @@ export function CartLineItem({
           ) : null}
           <button
             type="button"
-            className="min-h-11 px-2 text-sm text-danger"
+            className="min-h-11 min-w-11 rounded border border-danger bg-danger/10 px-2 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={labels.removeLabel.replace("{title}", title)}
             data-testid={`cart-remove-${item.listing_id}`}
             onClick={() => void onRemove(item.listing_id)}

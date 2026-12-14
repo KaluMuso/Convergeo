@@ -39,7 +39,12 @@ const DEFAULT_HOURS = {
   sun: { open: "09:00", close: "13:00", closed: true },
 };
 
-export function ProfileEditor() {
+type ProfileEditorProps = {
+  /** Flag `shop_sticker_qr` (resolved server-side); false hides the sticker link. */
+  showSticker?: boolean;
+};
+
+export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const params = useParams<{ locale: string }>();
@@ -280,6 +285,15 @@ export function ProfileEditor() {
         ) : (
           <p className="text-xs text-text-3">{t("profile.actions.viewStorefrontUnavailable")}</p>
         )}
+        {showSticker && storefrontUrl && profile.status === "active" ? (
+          <Link
+            href={`/${locale}/sticker`}
+            data-testid="profile-print-sticker"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+          >
+            {t("profile.actions.printSticker")}
+          </Link>
+        ) : null}
       </header>
 
       <VendorFormLayout

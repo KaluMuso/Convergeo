@@ -743,3 +743,56 @@ class TestCancelUnansweredJob:
         )
         response = jobs_client.post(self.PATH, json={"limit": 1}, headers=_auth_headers())
         assert response.status_code == 503
+
+    @pytest.mark.parametrize("verdict", ["collected", "unverified"])
+    def test_collected_or_unverified_attempts_are_never_cancelled_by_the_job(
+        self, jobs_client: TestClient, monkeypatch: pytest.MonkeyPatch, verdict: str
+    ) -> None:
+        """Real cancel function, Lenco says collected / cannot be asked: zero writes, skipped."""
+        from types import SimpleNamespace
+
+        from app.services.db import SqlResult
+        from app.services.payments import unanswered
+        from app.services.payments.base import ProviderOutcome
+
+        writes: list[str] = []
+        monkeypatch.setattr(
+            "app.routers.internal_order_jobs.run_sql_script",
+            lambda _script: SqlResult(ok=True, rows=["g1"], error=None),
+        )
+        monkeypatch.setattr(
+            unanswered, "_waiting_attempts", lambda _s, _g: [_old_attempt("ord-ref")]
+        )
+        monkeypatch.setattr(
+            unanswered, "apply_payment_status", lambda *_a, **_k: writes.append("payment")
+        )
+        monkeypatch.setattr(unanswered, "transition_order", lambda **_k: writes.append("order"))
+
+        async def query_status(_request: object) -> object:
+            if verdict == "unverified":
+                return SimpleNamespace(outcome=None, requested_reference="ord-ref")
+            return SimpleNamespace(
+                outcome=ProviderOutcome.SUCCESSFUL, requested_reference="ord-ref"
+            )
+
+        monkeypatch.setattr(
+            "app.services.payments.registry.get",
+            lambda _p: SimpleNamespace(query_status=query_status),
+        )
+        monkeypatch.setattr("app.deps.get_supabase_client", lambda: iter([object()]))
+        response = jobs_client.post(self.PATH, json={"limit": 10}, headers=_auth_headers())
+        assert response.status_code == 200
+        body = response.json()
+        assert body["cancelled"] == 0
+        assert body["skipped"] == 1
+        assert writes == []
+
+
+def _old_attempt(reference: str) -> object:
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.payments.unanswered import _Attempt
+
+    return _Attempt(
+        "5730852a-9f85-482f-8d82-d8a3833d84ea", reference, datetime.now(UTC) - timedelta(hours=2)
+    )

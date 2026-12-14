@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 const labels = {
-  appName: "Vergeo5",
+  appName: "Convergeo",
   skipToContent: "Skip to content",
   navAriaLabel: "Shop navigation",
   desktopAriaLabel: "Primary navigation",
@@ -84,7 +84,7 @@ const labels = {
   categoriesLoading: "Loading…",
   categoriesEmpty: "Empty",
   viewAllCategories: "View all",
-  featuredTitle: "New on Vergeo5",
+  featuredTitle: "New on Convergeo",
   featuredPromo: "Compare sellers online.",
   featuredPromoCta: "Search marketplace",
   megaMenu: TEST_LABELS,
@@ -166,9 +166,10 @@ describe("ShopHeader", () => {
     expect(screen.getAllByTestId("header-theme-toggle")[0]).toHaveAccessibleName(/Theme: /);
   });
 
-  it("uses the shared glass bar surface", () => {
+  it("uses the shared solid black chrome surface (no glass)", () => {
     render(<ShopHeader locale="en" labels={labels} />);
-    expect(screen.getByTestId("shop-header")).toHaveClass("v-glass", "v-glass--bar");
+    expect(screen.getByTestId("shop-header")).toHaveClass("v-chrome", "v-chrome--top");
+    expect(screen.getByTestId("shop-header")).not.toHaveClass("v-glass");
   });
 
   it("matches the approved desktop chrome structure snapshot", () => {

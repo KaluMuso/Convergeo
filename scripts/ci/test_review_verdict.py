@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import unittest
 
-from review_verdict import APPROVED, CHANGES, approval_is_stale, evaluate
+from review_verdict import (
+    APPROVED,
+    CHANGES,
+    GATE_CHANGE,
+    approval_is_stale,
+    evaluate,
+    touches_gate,
+)
 
 
 class EvaluateTests(unittest.TestCase):
@@ -31,6 +38,29 @@ class EvaluateTests(unittest.TestCase):
         self.assertFalse(evaluate({"qa-1", "post-pilot"})[0])
 
 
+class GateChangeTests(unittest.TestCase):
+    def test_gate_edit_without_label_fails_even_when_approved(self) -> None:
+        ok, msg = evaluate({APPROVED}, gate_changed=True)
+        self.assertFalse(ok)
+        self.assertIn(GATE_CHANGE, msg)
+
+    def test_gate_edit_with_king_label_and_approval_passes(self) -> None:
+        self.assertTrue(evaluate({APPROVED, GATE_CHANGE}, gate_changed=True)[0])
+
+    def test_king_label_alone_does_not_pass(self) -> None:
+        self.assertFalse(evaluate({GATE_CHANGE}, gate_changed=True)[0])
+
+    def test_non_gate_change_is_unaffected(self) -> None:
+        self.assertTrue(evaluate({APPROVED}, gate_changed=False)[0])
+
+    def test_touches_gate_paths(self) -> None:
+        self.assertTrue(touches_gate([".github/workflows/review-verdict.yml"]))
+        self.assertTrue(touches_gate(["scripts/ci/review_verdict.py"]))
+        self.assertTrue(touches_gate(["scripts/ci/review_verdict_helpers.py"]))
+        self.assertTrue(touches_gate(["scripts/ci/test_review_verdict.py"]) is False)
+        self.assertFalse(touches_gate([".github/workflows/ci.yml", "apps/x.ts"]))
+
+
 class StaleApprovalTests(unittest.TestCase):
     RUN = "2026-12-10T10:00:00Z"
 
@@ -53,7 +83,7 @@ class MainFlowTests(unittest.TestCase):
 
     RUN_STARTED = "2026-12-10T10:00:00Z"
 
-    def _run(self, labels: str, labeled_at: str, action: str = "synchronize"):
+    def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = ""):
         import io
         import os
         from contextlib import redirect_stdout
@@ -70,6 +100,8 @@ class MainFlowTests(unittest.TestCase):
                 return labels
             if joined.endswith("/events") or "/events" in joined:
                 return labeled_at
+            if "/pulls/" in joined and joined.endswith("/files") or "/pulls/7/files" in joined:
+                return files
             if "/actions/runs/" in joined:
                 return '{"run_started_at": "%s"}' % self.RUN_STARTED
             return ""  # DELETE label
@@ -100,4 +132,25 @@ class MainFlowTests(unittest.TestCase):
 
     def test_changes_requested_still_fails_after_a_fresh_approval(self) -> None:
         rc, _ = self._run("review-approved\nchanges-requested", "2026-12-10T10:00:03Z")
+        self.assertEqual(rc, 1)
+
+    def test_pr_editing_the_gate_fails_without_king_label(self) -> None:
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z",
+                          files=".github/workflows/review-verdict.yml")
+        self.assertEqual(rc, 1)
+
+    def test_pr_editing_the_gate_passes_with_king_label_and_approval(self) -> None:
+        rc, _ = self._run("review-approved\ngate-change-king", "2026-12-10T10:00:03Z",
+                          files="scripts/ci/review_verdict.py")
+        self.assertEqual(rc, 0)
+
+    def test_renaming_the_gate_script_is_caught_via_previous_filename(self) -> None:
+        # the jq output lists both the new name and previous_filename
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z",
+                          files="scripts/ci/other.py\nscripts/ci/review_verdict.py")
+        self.assertEqual(rc, 1)
+
+    def test_truncated_file_listing_fails_closed(self) -> None:
+        many = "\n".join(f"apps/f{i}.ts" for i in range(3000))
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z", files=many)
         self.assertEqual(rc, 1)

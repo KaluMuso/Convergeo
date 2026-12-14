@@ -198,6 +198,8 @@ export function HomeHeroCarousel({
       slideOf: (current: number, total: number) =>
         slideOfTemplate.replace("{current}", String(current)).replace("{total}", String(total)),
       ariaLabel: t("home.hero.carousel.ariaLabel"),
+      pause: t("home.hero.carousel.pause"),
+      resume: t("home.hero.carousel.resume"),
     }),
     [t, slideOfTemplate],
   );
@@ -207,6 +209,7 @@ export function HomeHeroCarousel({
       slides={slides}
       labels={labels}
       headingId="home-hero-heading"
+      permanentHeading={t("home.hero.fallbackTitle")}
       className="motion-rise relative bg-panel"
     />
   );

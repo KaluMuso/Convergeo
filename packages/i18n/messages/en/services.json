@@ -46,7 +46,7 @@
   },
   "detail": {
     "metaTitle": "{title} — Services",
-    "metaDescription": "{title} in {area}. View portfolio and request a quote on Vergeo5.",
+    "metaDescription": "{title} in {area}. View portfolio and request a quote on Convergeo.",
     "about": "About this service",
     "whatsIncluded": "What's included",
     "includeMarker": "✓",
@@ -92,7 +92,7 @@
       "heading": "How it works",
       "step1": "Request a quote and describe what you need",
       "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
+      "step3": "Pay safely through Convergeo",
       "escrow": "Your payment is held until the job is done."
     },
     "providerCard": {
@@ -204,7 +204,7 @@
         "delivery": "Delivery time must be a whole number of days from 1 to 90.",
         "revisions": "Revisions must be a whole number from 0 to 10.",
         "includes": "Use at most 8 items of up to 120 characters each.",
-        "prohibited": "This package mentions something that isn't allowed on Vergeo5.",
+        "prohibited": "This package mentions something that isn't allowed on Convergeo.",
         "rateLimited": "Too many changes at once. Wait a minute and try again.",
         "saveFailed": "Could not save the package.",
         "archiveFailed": "Could not remove the package.",
@@ -298,7 +298,7 @@
     "back": "← Back to jobs",
     "empty": "No active quotes yet — providers usually respond within a day.",
     "unknownProvider": "Provider",
-    "preferredBadge": "Vergeo5 Preferred",
+    "preferredBadge": "Convergeo Preferred",
     "rating": "{rating}★ ({count, plural, one {# review} other {# reviews}})",
     "validUntil": "Valid until {date}",
     "status": {
@@ -332,7 +332,7 @@
     "totalLabel": "Total job value",
     "depositLabel": "Deposit due now",
     "balanceLabel": "Balance on completion",
-    "escrowNote": "Your deposit is held safely by Vergeo5 and only released to the provider once the work is confirmed.",
+    "escrowNote": "Your deposit is held safely by Convergeo and only released to the provider once the work is confirmed.",
     "confirmCta": "Pay deposit of {amount}",
     "payCta": "Accept and pay",
     "submitting": "Setting up your deposit…",

@@ -2,6 +2,7 @@
 
 import { Button } from "@vergeo/ui/src/button";
 import { Checkbox } from "@vergeo/ui/src/checkbox";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
@@ -47,10 +48,7 @@ type FacetPanelProps = {
   onApplied?: () => void;
 };
 
-function facetCount(
-  buckets: { value: string; count: number }[],
-  value: string,
-): number {
+function facetCount(buckets: { value: string; count: number }[], value: string): number {
   return buckets.find((bucket) => bucket.value === value)?.count ?? 0;
 }
 
@@ -87,20 +85,17 @@ export function FacetPanel({
     [onApplied, pathname, router, sortParam, startTransition],
   );
 
-  const toggleValue = useCallback(
-    (key: "condition" | "availability", value: string) => {
-      setState((current) => {
-        const selected = new Set(current[key]);
-        if (selected.has(value)) {
-          selected.delete(value);
-        } else {
-          selected.add(value);
-        }
-        return { ...current, [key]: [...selected] };
-      });
-    },
-    [],
-  );
+  const toggleValue = useCallback((key: "condition" | "availability", value: string) => {
+    setState((current) => {
+      const selected = new Set(current[key]);
+      if (selected.has(value)) {
+        selected.delete(value);
+      } else {
+        selected.add(value);
+      }
+      return { ...current, [key]: [...selected] };
+    });
+  }, []);
 
   const radiusLabel = useMemo(() => {
     const km = state.radiusKm ?? "10";
@@ -110,7 +105,8 @@ export function FacetPanel({
   return (
     <aside
       className={[
-        "flex flex-col gap-4 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 lg:sticky lg:top-20 lg:self-start",
+        chromeClass("sheet"),
+        "flex flex-col gap-4 rounded-[var(--r-lg)] border border-[var(--border)] p-4 lg:sticky lg:top-20 lg:self-start",
         className,
       ]
         .filter(Boolean)
@@ -118,14 +114,10 @@ export function FacetPanel({
       aria-label={labels.heading}
       data-testid="plp-facet-panel"
     >
-      <h2 className="text-[var(--fs-h3)] font-semibold text-[var(--text)]">
-        {labels.heading}
-      </h2>
+      <h2 className="text-[var(--fs-h3)] font-semibold text-[var(--text)]">{labels.heading}</h2>
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-          {labels.price}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.price}</legend>
         <div className="grid grid-cols-2 gap-2">
           <Input
             type="number"
@@ -159,9 +151,7 @@ export function FacetPanel({
       </fieldset>
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-          {labels.condition}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.condition}</legend>
         <Checkbox
           checked={state.condition.includes("new")}
           onChange={() => toggleValue("condition", "new")}
@@ -196,9 +186,7 @@ export function FacetPanel({
       </fieldset>
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-          {labels.rating}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.rating}</legend>
         <Checkbox
           checked={state.minRating === "4"}
           onChange={() =>
@@ -222,9 +210,7 @@ export function FacetPanel({
       </fieldset>
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-          {labels.location}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.location}</legend>
         <Input
           type="number"
           inputMode="decimal"
@@ -249,11 +235,7 @@ export function FacetPanel({
           loading={isPending}
           loadingLabel={labels.apply}
           onClick={() => {
-            if (
-              state.radiusKm &&
-              (!state.lat || !state.lng) &&
-              navigator.geolocation
-            ) {
+            if (state.radiusKm && (!state.lat || !state.lng) && navigator.geolocation) {
               navigator.geolocation.getCurrentPosition(
                 (position) => {
                   const withLocation: PlpFilterState = {

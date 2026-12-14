@@ -38,7 +38,7 @@
   },
   "detail": {
     "metaTitle": "{title} — 服务",
-    "metaDescription": "{area} 的 {title}。在 Vergeo5 上查看作品集并请求报价。",
+    "metaDescription": "{area} 的 {title}。在 Convergeo 上查看作品集并请求报价。",
     "about": "关于此服务",
     "whatsIncluded": "包含内容",
     "includeMarker": "✓",
@@ -61,7 +61,7 @@
       "heading": "How it works",
       "step1": "Request a quote and describe what you need",
       "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
+      "step3": "Pay safely through Convergeo",
       "escrow": "Your payment is held until the job is done."
     },
     "providerCard": {
@@ -167,7 +167,7 @@
         "delivery": "交付时间必须是 1 到 90 之间的整数天。",
         "revisions": "修改次数必须是 0 到 10 之间的整数。",
         "includes": "最多 8 项，每项不超过 120 个字符。",
-        "prohibited": "该套餐包含 Vergeo5 不允许的内容。",
+        "prohibited": "该套餐包含 Convergeo 不允许的内容。",
         "rateLimited": "修改过于频繁。请稍等一分钟后再试。",
         "saveFailed": "无法保存套餐。",
         "archiveFailed": "无法移除套餐。",
@@ -261,7 +261,7 @@
     "back": "← 返回需求",
     "empty": "暂无有效报价——服务商通常在一天内响应。",
     "unknownProvider": "服务商",
-    "preferredBadge": "Vergeo5 优选",
+    "preferredBadge": "Convergeo 优选",
     "rating": "{rating}★ ({count, plural, one {# 条评价} other {# 条评价}})",
     "validUntil": "有效期至 {date}",
     "status": {
@@ -294,7 +294,7 @@
     "totalLabel": "需求总价值",
     "depositLabel": "现在应付定金",
     "balanceLabel": "完成后余款",
-    "escrowNote": "您的定金由 Vergeo5 安全保管，只有在工作确认后才会放款给服务商。",
+    "escrowNote": "您的定金由 Convergeo 安全保管，只有在工作确认后才会放款给服务商。",
     "confirmCta": "支付 {amount} 定金",
     "submitting": "正在设置您的定金…",
     "cancel": "暂不",

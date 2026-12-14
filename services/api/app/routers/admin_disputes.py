@@ -560,6 +560,9 @@ async def get_dispute_detail(
     )
 
 
+_MONEY_STOP_CODES = frozenset({"dispute_release_not_posted", "dispute_release_already_posted"})
+
+
 @disputes_router.post("/{dispute_id}/decide", response_model=DecideDisputeResponse)
 async def decide_dispute(
     dispute_id: UUID,
@@ -583,17 +586,36 @@ async def decide_dispute(
     }
 
     resolve_decision = _map_admin_decision(body.decision)
-    record = resolve(
-        service_client,
-        dispute_id=str(dispute_id),
-        admin_user_id=current_user.id,
-        decision=resolve_decision,
-        admin_decision=body.note.strip(),
-        customer_momo=body.customer_momo,
-        customer_rail=body.customer_rail,
-        partial_refund_ngwee=body.partial_refund_ngwee,
-        refund_idempotency_key=body.refund_idempotency_key,
-    )
+    try:
+        record = resolve(
+            service_client,
+            dispute_id=str(dispute_id),
+            admin_user_id=current_user.id,
+            decision=resolve_decision,
+            admin_decision=body.note.strip(),
+            customer_momo=body.customer_momo,
+            customer_rail=body.customer_rail,
+            partial_refund_ngwee=body.partial_refund_ngwee,
+            refund_idempotency_key=body.refund_idempotency_key,
+        )
+    except AppError as exc:
+        if exc.code in _MONEY_STOP_CODES:
+            # The admin's decision was stopped before it could complete: keep a record.
+            recorder.record(
+                action="admin.disputes.decide_blocked",
+                entity_type="dispute",
+                entity_id=dispute_id,
+                before=before,
+                after={
+                    "dispute": {
+                        "id": str(dispute_id),
+                        "decision": body.decision,
+                        "blocked": exc.code,
+                    }
+                },
+                reason=body.note,
+            )
+        raise
 
     after = {
         "dispute": {

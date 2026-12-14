@@ -104,7 +104,7 @@ const labels = {
   loadErrorRetry: cartMessages.loadErrorRetry,
   multiSellerNote: cartMessages.multiSellerNote,
   escrowTeaser: cartMessages.escrowTeaser,
-  escrowSteps: ["You pay", "Held by Vergeo5", "Released"],
+  escrowSteps: ["You pay", "Held by Convergeo", "Released"],
   stockUnavailableNotice: cartMessages.stockUnavailableNotice,
   checkoutEmptyNotice: checkoutMessages.checkout.emptyCart as string,
   reservationExpiredNotice: "Your reservation expired — items were returned to your cart.",
@@ -213,6 +213,23 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   searchQuery = "";
+});
+
+describe("cart held-payment ladder (pilot cash on delivery)", () => {
+  it("shows the ladder while online payment is open", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: true };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.getByTestId("cart-escrow-ladder")).toBeInTheDocument();
+  });
+
+  it("hides the ladder when online payment is closed", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: false };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.queryByTestId("cart-escrow-ladder")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-checkout-cta")).toBeInTheDocument();
+  });
 });
 
 describe("cart page surface contract", () => {

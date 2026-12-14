@@ -6,10 +6,12 @@ name: Review verdict
 #   A push drops `review-approved`, so each new head needs a fresh verdict.
 # Docs: docs/ops/review-verdict-check.md
 #
-# pull_request_target on purpose: the workflow and script always come from the base
-# branch, so a PR cannot edit its own gate. Nothing from the PR is checked out or run.
+# `pull_request` (not pull_request_target): GitHub restricts pull_request_target on public
+# repositories by default (run annotation, startup_failure on every run). The gate script is
+# still taken from the BASE branch (see checkout below), and the script fails any PR that
+# edits this workflow or scripts/ci/review_verdict* unless it carries `gate-change-king`.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review, converted_to_draft]
 
 permissions:
@@ -30,7 +32,7 @@ jobs:
       - name: Checkout base branch (gate script only)
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: scripts/ci
           persist-credentials: false
 

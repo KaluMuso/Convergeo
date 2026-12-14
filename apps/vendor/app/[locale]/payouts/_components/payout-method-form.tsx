@@ -12,18 +12,22 @@ import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_l
 import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
 
+type PayoutRail = "mtn" | "airtel" | "zamtel";
+
 type PayoutMethodFormProps = {
   locale: string;
+  /** From `feature_flags.payout_zamtel_enabled` (missing row = false). */
+  payoutZamtelEnabled: boolean;
 };
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
+export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFormProps) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [msisdn, setMsisdn] = useState("");
-  const [rail, setRail] = useState<"mtn" | "airtel" | "zamtel">("mtn");
+  const [rail, setRail] = useState<PayoutRail>("mtn");
   const [otp, setOtp] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
@@ -33,7 +37,13 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
   const [current, setCurrent] = useState<PayoutBalances | null>(null);
 
   const detectedNetwork = detectZambiaNetwork(msisdn);
-  const networkMismatch = detectedNetwork !== null && detectedNetwork !== rail;
+  const zamtelBlocked = !payoutZamtelEnabled && detectedNetwork === "zamtel";
+  const railMismatch =
+    detectedNetwork !== null && detectedNetwork !== "zamtel" && detectedNetwork !== rail;
+  const networkMismatch = zamtelBlocked || railMismatch;
+
+  const savedZamtelReadOnly =
+    !payoutZamtelEnabled && current?.payout_rail === "zamtel" && Boolean(current.payout_msisdn);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
@@ -90,8 +100,12 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (networkMismatch) {
-      setError(t("payouts.errors.networkMismatch"));
+    if (networkMismatch || (!payoutZamtelEnabled && rail === "zamtel")) {
+      setError(
+        zamtelBlocked || rail === "zamtel"
+          ? t("payouts.errors.zamtelUnavailable")
+          : t("payouts.errors.networkMismatch"),
+      );
       return;
     }
     setSubmitting(true);
@@ -150,7 +164,19 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         <p className="text-sm text-text-2">{t("payouts.method.intro")}</p>
       </header>
 
-      {current?.payout_msisdn ? (
+      {savedZamtelReadOnly && current?.payout_msisdn ? (
+        <div
+          className="rounded-lg border border-border bg-surface-2 p-4 text-sm"
+          data-testid="payout-saved-zamtel-readonly"
+        >
+          <p className="font-medium text-text">
+            {t("payouts.method.savedZamtelReadOnly", {
+              last4: current.payout_msisdn.slice(-4),
+            })}
+          </p>
+          <p className="mt-1 text-text-2">{t("payouts.method.savedZamtelNote")}</p>
+        </div>
+      ) : current?.payout_msisdn ? (
         <p className="text-sm text-text-2" data-testid="payout-saved-number">
           {t("payouts.savedNumber", { last4: current.payout_msisdn.slice(-4) })}
         </p>
@@ -189,9 +215,8 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
             onChange={(event) => {
               const next = event.target.value;
               setMsisdn(next);
-              // The number decides the network (096/076 MTN, 097/077 Airtel, 095 Zamtel).
               const network = detectZambiaNetwork(next);
-              if (network) {
+              if (network && (network !== "zamtel" || payoutZamtelEnabled)) {
                 setRail(network);
               }
             }}
@@ -202,17 +227,22 @@ export function PayoutMethodForm({ locale }: PayoutMethodFormProps) {
         <FormField label={t("payouts.method.railLabel")} id="payout-rail">
           <Select
             value={rail}
-            onChange={(event) => setRail(event.target.value as "mtn" | "airtel" | "zamtel")}
+            onChange={(event) => setRail(event.target.value as PayoutRail)}
+            data-testid="payout-rail-select"
           >
             <option value="mtn">{t("payouts.method.rails.mtn")}</option>
             <option value="airtel">{t("payouts.method.rails.airtel")}</option>
-            <option value="zamtel">{t("payouts.method.rails.zamtel")}</option>
+            {payoutZamtelEnabled ? (
+              <option value="zamtel">{t("payouts.method.rails.zamtel")}</option>
+            ) : null}
           </Select>
         </FormField>
 
         {networkMismatch ? (
           <p role="alert" className="text-sm text-danger" data-testid="payout-network-mismatch">
-            {t("payouts.errors.networkMismatch")}
+            {zamtelBlocked
+              ? t("payouts.errors.zamtelUnavailable")
+              : t("payouts.errors.networkMismatch")}
           </p>
         ) : null}
 

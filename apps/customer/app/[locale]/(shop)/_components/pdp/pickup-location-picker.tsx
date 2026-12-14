@@ -48,7 +48,11 @@ export function PickupLocationPicker({
 
   if (loadError) {
     return (
-      <p className="text-sm text-danger" role="alert" data-testid="pdp-pickup-location-load-error">
+      <p
+        className="rounded border border-danger/30 bg-danger/10 px-2.5 py-1 text-sm font-medium text-danger"
+        role="alert"
+        data-testid="pdp-pickup-location-load-error"
+      >
         {labels.loadError}
       </p>
     );

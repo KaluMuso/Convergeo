@@ -2,7 +2,7 @@
 
 Platform-disintermediation guard: before a quote is accepted, buyers and
 providers must not exchange direct contact details (phone, WhatsApp, email)
-so the transaction stays inside Vergeo5 escrow. This util detects Zambian
+so the transaction stays inside Convergeo escrow. This util detects Zambian
 phone patterns (incl. spaced/dotted/spelled evasion), WhatsApp/`wa.me`
 links and emails, replaces each hit with a server-side notice token, and
 returns the stripped originals for moderation logging.
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 # Server-side token — the counterparty never sees the raw contact span.
 # Kept out of services.json (owned by M11-P04 this wave); this constant is the
 # single source for the placeholder used in cleaned quote messages.
-NOTICE_TOKEN = "[contact hidden — keep chat on Vergeo5]"
+NOTICE_TOKEN = "[contact hidden — keep chat on Convergeo]"
 
 # Email addresses.
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")

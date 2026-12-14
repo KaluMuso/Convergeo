@@ -410,7 +410,7 @@ def test_gsm7_truncation_appends_link() -> None:
 
 
 def test_gsm7_short_message_not_truncated() -> None:
-    body = "Your Vergeo5 order is ready."
+    body = "Your Convergeo order is ready."
     truncated, was_truncated = truncate_gsm7(body, link="https://vergeo5.com/o/x")
     assert was_truncated is False
     assert truncated == body
@@ -517,9 +517,7 @@ async def test_email_adapter_tag_values_are_resend_safe_for_every_template() -> 
         return httpx.Response(200, json={"id": "email-1"})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    adapter = ResendEmailAdapter(
-        api_key="re_test", client=client
-    )
+    adapter = ResendEmailAdapter(api_key="re_test", client=client)
     for template in EMAIL_TEMPLATES:
         message = OutboxMessage(
             id=f"msg-{template}",
@@ -694,6 +692,7 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
         "phone": "+260970000000",
         "locale": "en",
         "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
     }
     whatsapp_row = enqueue_outbox_row(
         store,
@@ -726,7 +725,11 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
     assert sms["template"] == "order_confirmed"
     assert sms["status"] == "pending"
     assert sms["payload"]["order_reference"] == "ord-9"
-    assert sms["payload"]["phone"] == "+260970000000"  # recipient contact carried over
+    # Contact details are re-resolved from the profile when the SMS row is sent, so the
+    # fallback row keeps only the enqueue-time payload (recipient_id), never the phone.
+    assert sms["payload"]["recipient_id"] == "user-9"
+    assert "phone" not in sms["payload"]
+    assert "+260970000000" not in str(sms["payload"])
     assert "fallback" in sms["payload"]  # audit trail attached
 
     # A second tick delivers the SMS fallback row via the (noop) SMS adapter.
@@ -753,7 +756,7 @@ def test_render_sms_body_covers_lifecycle_templates() -> None:
     for template in SMS_TEMPLATES:
         body = render_sms_body(template, payload)
         assert body is not None
-        assert body.startswith("Vergeo5")
+        assert body.startswith("Convergeo")
     assert "ord-77" in (render_sms_body("order_confirmed", payload) or "")
     assert "K1500.00" in (render_sms_body("payment_received", payload) or "")
     assert render_sms_body("unknown_template", payload) is None
@@ -793,7 +796,7 @@ def test_service_quote_accepted_renders_on_sms_and_email_fallback() -> None:
     # SMS/email use ngwee_to_major_str (no thousands grouping); WhatsApp uses formatK.
     sms_body = render_sms_body("service_quote_accepted", payload)
     assert sms_body is not None
-    assert sms_body.startswith("Vergeo5")
+    assert sms_body.startswith("Convergeo")
     assert "K1250.00" in sms_body  # deposit
     assert "K2500.00" in sms_body  # total
 
