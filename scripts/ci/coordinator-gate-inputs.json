@@ -33,7 +33,9 @@
     "mounted listing editor inventory isolation saves price twice without restoring the loaded stock10 after availability becomes7",
     "mounted listing editor inventory isolation blocks an invalid tier instead of silently dropping it",
     "mounts preview/apply and displays the server's preserved-stock outcome",
-    "shows a localized template failure instead of reporting success"
+    "shows a localized template failure instead of reporting success",
+    "pooled stock location note (#1258) tells the vendor when they have no shop location",
+    "pooled stock location note (#1258) stays quiet when a location exists or the API does not say"
   ],
   "ui_files": [
     "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx",
@@ -652,7 +654,8 @@
     "20261212020000_drop_rb_a4_merge_snapshot.sql": "3674baf3e63e13f182d8ca537ef04053a0b4fbe7d94bd374ad3fd4551843f36b",
     "20261212030000_lock_vendor_private_columns_from_browser_roles.sql": "3641dddd9586ba23de0b2e45a83d7b638f08e7a92e7d7e2f465ee306b5529c07",
     "20261212170000_cod_unverified_contact_phone_flag.sql": "3fd7fe34c1c200e45c43bb45a569ce8b9695db846a477488603b417a7b15b936",
-    "20261212180000_lock_vendor_location_phone_from_browser_roles.sql": "3762843f013a0c1c564ce9f94654d206a6f9162c3f1e2dda197fc205857eed6d"
+    "20261212180000_trial_starts_at_shop_approval.sql": "003f67c0e35e24cf7fc305f5761201856713af4f4e0acefe53db8fb2601f8f4a",
+    "20261212190000_lock_vendor_location_phone_from_browser_roles.sql": "3762843f013a0c1c564ce9f94654d206a6f9162c3f1e2dda197fc205857eed6d"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -668,7 +671,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "d1176780d239dd2af975071a59c46db8fd2bff452e067497e48f0f3e3cc4b552",
+    "scripts/ci/run_financial_real_stack.py": "25298e49eaaff58f5d50b724743c106592d032f06dc5665b7693cb86be5a05a3",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",
