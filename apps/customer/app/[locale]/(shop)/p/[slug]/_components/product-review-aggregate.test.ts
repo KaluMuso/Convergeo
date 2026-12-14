@@ -1,26 +1,32 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  coalesceProductReviewAggregate,
   productAggregateRatingForJsonLd,
+  productReviewAggregateFromList,
 } from "./product-review-aggregate";
 
-describe("coalesceProductReviewAggregate", () => {
-  it("falls back to product reviews_summary when the review fetch is empty", () => {
+describe("productReviewAggregateFromList", () => {
+  it("never shows a count when the review list is empty", () => {
     expect(
-      coalesceProductReviewAggregate(
-        { rating_avg: null, rating_count: 0 },
-        { rating_avg: 3, rating_count: 1 },
-      ),
-    ).toEqual({ rating_avg: 3, rating_count: 1 });
+      productReviewAggregateFromList([], { rating_avg: 3, rating_count: 1 }),
+    ).toEqual({ rating_avg: null, rating_count: 0 });
   });
 
-  it("prefers the live review payload when both have counts", () => {
+  it("uses API aggregate when it matches the list length", () => {
     expect(
-      coalesceProductReviewAggregate(
-        { rating_avg: 4.5, rating_count: 2 },
-        { rating_avg: 3, rating_count: 1 },
+      productReviewAggregateFromList(
+        [{ rating: 3 }, { rating: 5 }],
+        { rating_avg: 4, rating_count: 2 },
       ),
+    ).toEqual({ rating_avg: 4, rating_count: 2 });
+  });
+
+  it("derives average from items when aggregate disagrees", () => {
+    expect(
+      productReviewAggregateFromList([{ rating: 4 }, { rating: 5 }], {
+        rating_avg: 3,
+        rating_count: 1,
+      }),
     ).toEqual({ rating_avg: 4.5, rating_count: 2 });
   });
 });

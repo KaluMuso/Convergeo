@@ -781,7 +781,6 @@ class TestListProductReviewsAggregate:
 
     def test_aggregate_authoritative_from_review_aggregates_table(self) -> None:
         fake = FakeSupabaseClient()
-        _seed_order_context(fake)
         fake.tables["review_aggregates"].rows.append(
             {
                 "entity_kind": "product",
@@ -789,18 +788,6 @@ class TestListProductReviewsAggregate:
                 "rating_count": 1,
                 "rating_sum": 3,
                 "rating_bayes": 3.5,
-            }
-        )
-        fake.tables["reviews"].rows.append(
-            {
-                "id": REVIEW_ID,
-                "order_item_id": ORDER_ITEM_ID,
-                "rating": 3,
-                "body": "Okay",
-                "photos": [],
-                "status": "published",
-                "created_at": "2026-12-14T00:00:00Z",
-                "updated_at": "2026-12-14T00:00:00Z",
             }
         )
         client = _make_client(user_id=CUSTOMER_ID, fake=fake)
@@ -811,8 +798,7 @@ class TestListProductReviewsAggregate:
         payload = response.json()
         assert payload["rating_count"] == 1
         assert payload["rating_avg"] == 3.0
-        assert len(payload["items"]) == 1
-        assert payload["items"][0]["rating"] == 3
+        assert payload["items"] == []
 
 
 class TestVendorReplyItemTitle:

@@ -175,6 +175,7 @@ class FakeSupabaseStore:
         self.listing_images: list[dict[str, Any]] = []
         self.order_item_products: list[dict[str, Any]] = []
         self.reviews: list[dict[str, Any]] = []
+        self.review_aggregates: list[dict[str, Any]] = []
 
     def table(self, name: str) -> FakeQuery:
         return FakeQuery(self, name)
@@ -344,6 +345,48 @@ class TestProductDetailStates:
         vendor = response.json()["listings"][0]["vendor"]
         assert vendor["rating_avg"] is None
         assert vendor["rating_count"] == 0
+
+    def test_product_reviews_summary_from_review_aggregates_only(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        store.products = [_product_row()]
+        store.vendor_listings = [_listing_row(listing_id=LISTING_IN_STOCK)]
+        store.review_aggregates = [
+            {
+                "entity_kind": "product",
+                "entity_id": PRODUCT_ID,
+                "rating_count": 2,
+                "rating_sum": 9,
+            }
+        ]
+
+        response = client.get("/products/itel-a70")
+
+        assert response.status_code == 200
+        summary = response.json()["reviews_summary"]
+        assert summary["rating_count"] == 2
+        assert summary["rating_avg"] == 4.5
+
+    def test_vendor_rating_from_review_aggregates_without_live_reviews(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        store.products = [_product_row()]
+        store.vendor_listings = [_listing_row(listing_id=LISTING_IN_STOCK)]
+        store.review_aggregates = [
+            {
+                "entity_kind": "vendor",
+                "entity_id": VENDOR_ID,
+                "rating_count": 1,
+                "rating_sum": 4,
+            }
+        ]
+
+        response = client.get("/products/itel-a70")
+
+        assert response.status_code == 200
+        vendor = response.json()["listings"][0]["vendor"]
+        assert vendor["rating_count"] == 1
+        assert vendor["rating_avg"] == 4.0
 
     def test_quick_list_without_canonical_spec(
         self, client: TestClient, store: FakeSupabaseStore

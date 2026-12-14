@@ -1,10 +1,10 @@
 /**
  * Product JSON-LD AggregateRating helpers.
  *
- * Authoritative source: ``review_aggregates`` for the product (exposed on
- * GET /products/:slug as `reviews_summary` and on GET /reviews?product_id= as
- * `rating_avg` / `rating_count`) — arithmetic mean over the full published set.
- * Never use a UI page sample size as reviewCount.
+ * Authoritative source: published review rows returned by GET /reviews?product_id=
+ * (plus matching ``rating_avg`` / ``rating_count`` on that same payload). The list is
+ * the source of truth for the PDP header chip — never show ``reviews_summary`` from
+ * GET /products when the review list is empty (stale aggregate guard).
  */
 
 export type ProductReviewAggregate = {
@@ -17,29 +17,38 @@ export type JsonLdAggregateRating = {
   reviewCount: number;
 };
 
+export type ProductReviewsSummary = ProductReviewAggregate;
+
+/**
+ * Derive the PDP rating chip from the fetched review list. When the list is empty we
+ * emit zero reviews even if a stale aggregate or product summary still shows a count.
+ */
+export function productReviewAggregateFromList(
+  items: ReadonlyArray<{ rating: number }>,
+  fromReviews: ProductReviewAggregate | null | undefined,
+): ProductReviewAggregate {
+  if (items.length === 0) {
+    return { rating_avg: null, rating_count: 0 };
+  }
+  if (
+    fromReviews &&
+    fromReviews.rating_count > 0 &&
+    fromReviews.rating_count === items.length &&
+    fromReviews.rating_avg != null
+  ) {
+    return fromReviews;
+  }
+  const sum = items.reduce((total, row) => total + row.rating, 0);
+  return {
+    rating_avg: Math.round((sum / items.length) * 10) / 10,
+    rating_count: items.length,
+  };
+}
+
 /**
  * Emit schema.org AggregateRating only when genuine values exist:
  * count > 0 and rating in [1, 5].
  */
-/** Prefer live review payload; fall back to product ``reviews_summary`` from the API. */
-export function coalesceProductReviewAggregate(
-  fromReviews: ProductReviewAggregate | null | undefined,
-  fromProduct: ProductReviewsSummary | null | undefined,
-): ProductReviewAggregate {
-  if (fromReviews && fromReviews.rating_count > 0) {
-    return fromReviews;
-  }
-  if (fromProduct && fromProduct.rating_count > 0) {
-    return {
-      rating_avg: fromProduct.rating_avg,
-      rating_count: fromProduct.rating_count,
-    };
-  }
-  return fromReviews ?? { rating_avg: null, rating_count: 0 };
-}
-
-export type ProductReviewsSummary = ProductReviewAggregate;
-
 export function productAggregateRatingForJsonLd(
   aggregate: ProductReviewAggregate | null | undefined,
 ): JsonLdAggregateRating | null {

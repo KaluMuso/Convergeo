@@ -13,6 +13,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.customer_cache.revalidate import revalidate_product_reviews
 from app.services.db_chunk import chunked_in_query
 from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from app.services.notifications.dedupe import enqueue_outbox_row
@@ -710,8 +711,11 @@ async def submit_review(
         )
 
     enriched = dict(row)
-    enriched["product_id"] = context.get("product_id")
+    product_id = context.get("product_id")
+    enriched["product_id"] = product_id
     enriched["listing_id"] = context.get("listing_id")
+    if product_id:
+        revalidate_product_reviews(str(product_id))
     return _to_review_response(enriched, item_title=context.get("title"))
 
 

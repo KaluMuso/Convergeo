@@ -46,15 +46,19 @@ import {
   type ProductListing,
 } from "../../_components/pdp/pdp-interactive-body";
 import { PdpRatingChip } from "../../_components/pdp/pdp-rating-chip";
-import { ReviewsSkeleton } from "../../_components/pdp/reviews-skeleton";
 import { groupSpecRows } from "../../_components/pdp/spec-groups";
 import { specRowsFromJson } from "../../_components/pdp/specs-table";
 
 import {
-  coalesceProductReviewAggregate,
   productAggregateRatingForJsonLd,
+  productReviewAggregateFromList,
   type ProductReviewAggregate,
 } from "./_components/product-review-aggregate";
+import {
+  PRODUCT_REVIEWS_LIST_CACHE_TAG,
+  PRODUCT_REVIEWS_REVALIDATE_SECONDS,
+  productReviewsCacheTag,
+} from "../../../../../lib/product-reviews-cache";
 
 import type { ReviewRow, ReviewsSectionLabels } from "./_components/reviews-section";
 import type { ComparisonListing } from "../../_components/pdp/comparison";
@@ -181,8 +185,8 @@ async function fetchProductReviews(productId: string): Promise<{
     }
     const response = await fetch(url, {
       next: {
-        revalidate: 60,
-        tags: ["reviews", `reviews:${productId}`],
+        revalidate: PRODUCT_REVIEWS_REVALIDATE_SECONDS,
+        tags: [PRODUCT_REVIEWS_LIST_CACHE_TAG, productReviewsCacheTag(productId)],
       },
     });
 
@@ -216,27 +220,23 @@ async function fetchProductReviews(productId: string): Promise<{
  * so this is isolated in a Suspense boundary — the review fetch streams in instead
  * of blocking the document's TTFB. Fails silent: the section is omitted on error.
  */
-async function ReviewsPanel({
+function ReviewsPanel({
   locale,
-  productId,
+  reviews,
   cloudName,
   labels,
   hideHeading = false,
 }: {
   locale: string;
-  productId: string;
+  reviews: ReviewRow[];
   cloudName?: string;
   labels: ReviewsSectionLabels;
   hideHeading?: boolean;
 }) {
-  const payload = await fetchProductReviews(productId);
-  if (!payload) {
-    return null;
-  }
   return (
     <ReviewsSection
       locale={locale}
-      reviews={payload.items}
+      reviews={reviews}
       cloudName={cloudName}
       labels={labels}
       hideHeading={hideHeading}
@@ -561,8 +561,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   const images = galleryImages(product, selectedListing, product.name);
   // Authoritative product aggregate from GET /reviews (rating_avg / rating_count),
   // not a limited UI sample — same pattern as vendor LocalBusiness JSON-LD.
+  const reviewItems = reviewsForSeo?.items ?? [];
   const reviewAggregate = productAggregateRatingForJsonLd(
-    coalesceProductReviewAggregate(reviewsForSeo?.aggregate, product.reviews_summary),
+    productReviewAggregateFromList(reviewItems, reviewsForSeo?.aggregate),
   );
   const productJsonLdInput = {
     name: product.name,
@@ -611,13 +612,12 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   const overviewParagraphs = descriptionParagraphs(product.description);
 
   const reviewsPanel = (
-    <Suspense fallback={<ReviewsSkeleton />}>
-      <ReviewsPanel
-        locale={locale}
-        productId={product.id}
-        cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
-        hideHeading
-        labels={{
+    <ReviewsPanel
+      locale={locale}
+      reviews={reviewItems}
+      cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
+      hideHeading
+      labels={{
           heading: t("reviews.heading"),
           empty: t("reviews.empty"),
           writeCta: t("reviews.writeCta"),
@@ -656,8 +656,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             ],
           },
         }}
-      />
-    </Suspense>
+    />
   );
 
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
