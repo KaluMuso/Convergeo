@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import pathlib
+import re
 import unittest
 
 from review_verdict import (
     APPROVED,
     CHANGES,
     GATE_CHANGE,
+    STAGING_PUSHED,
     approval_is_stale,
     evaluate,
     touches_gate,
+    touches_migrations,
 )
 
 
@@ -154,3 +158,40 @@ class MainFlowTests(unittest.TestCase):
         many = "\n".join(f"apps/f{i}.ts" for i in range(3000))
         rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z", files=many)
         self.assertEqual(rc, 1)
+
+
+class MigrationGateTests(unittest.TestCase):
+    def test_migration_without_label_fails_even_when_approved(self) -> None:
+        ok, msg = evaluate({APPROVED}, migrations_changed=True)
+        self.assertFalse(ok)
+        self.assertIn(STAGING_PUSHED, msg)
+
+    def test_migration_with_label_and_approval_passes(self) -> None:
+        self.assertTrue(evaluate({APPROVED, STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_staging_pushed_alone_is_not_an_approval(self) -> None:
+        self.assertFalse(evaluate({STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_label_not_needed_without_migrations(self) -> None:
+        self.assertTrue(evaluate({APPROVED})[0])
+
+    def test_changes_requested_still_wins(self) -> None:
+        self.assertFalse(evaluate({CHANGES, APPROVED, STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_draft_with_label_still_fails(self) -> None:
+        self.assertFalse(
+            evaluate({APPROVED, STAGING_PUSHED}, draft=True, migrations_changed=True)[0]
+        )
+
+    def test_touches_migrations(self) -> None:
+        self.assertTrue(touches_migrations(["supabase/migrations/2026_x.sql"]))
+        self.assertTrue(touches_migrations(["a.md", "supabase/migrations/sub/y.sql"]))
+        self.assertFalse(touches_migrations(["docs/supabase/migrations/x.md", "supabase/seed.sql"]))
+        self.assertFalse(touches_migrations([]))
+
+    def test_workflow_reruns_when_label_added_or_removed(self) -> None:
+        wf = pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/review-verdict.yml"
+        types = re.search(r"types:\s*\[([^\]]*)\]", wf.read_text())
+        self.assertIsNotNone(types)
+        listed = {t.strip() for t in types.group(1).split(",")}
+        self.assertTrue({"labeled", "unlabeled"} <= listed)

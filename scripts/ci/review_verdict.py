@@ -13,6 +13,11 @@ Rules (see docs/ops/review-verdict-check.md):
     ``scripts/ci/review_verdict*``) FAILS unless it carries ``gate-change-king``
     (only King applies that label).
 
+  * A PR that touches ``supabase/migrations/`` FAILS unless it carries ``staging-pushed``
+    (King adds it after his staging ``supabase db push``). Adding or removing the label
+    re-runs the check (the workflow listens to ``labeled``/``unlabeled``). The label is not
+    dropped on a push, so King must remove it if the migration changes after his push.
+
 Only the standard library and the ``gh`` CLI are used. The workflow uses ``pull_request``
 (GitHub restricts ``pull_request_target`` on public repositories) and checks out the BASE
 branch's ``scripts/ci`` so the rules run from base, never from the PR's copy.
@@ -28,6 +33,8 @@ import sys
 APPROVED = "review-approved"
 CHANGES = "changes-requested"
 GATE_CHANGE = "gate-change-king"
+STAGING_PUSHED = "staging-pushed"
+MIGRATION_PREFIX = "supabase/migrations/"
 GATE_PATHS = (".github/workflows/review-verdict.yml",)
 GATE_PREFIXES = ("scripts/ci/review_verdict",)
 
@@ -37,8 +44,16 @@ def touches_gate(files: list[str]) -> bool:
     return any(f in GATE_PATHS or f.startswith(GATE_PREFIXES) for f in files)
 
 
+def touches_migrations(files: list[str]) -> bool:
+    """True when any changed file (incl. rename sources) is under supabase/migrations/."""
+    return any(f.startswith(MIGRATION_PREFIX) for f in files)
+
+
 def evaluate(
-    labels: set[str], draft: bool = False, gate_changed: bool = False
+    labels: set[str],
+    draft: bool = False,
+    gate_changed: bool = False,
+    migrations_changed: bool = False,
 ) -> tuple[bool, str]:
     """Return (passes, message) for the labels currently on a PR."""
     if CHANGES in labels:
@@ -47,6 +62,11 @@ def evaluate(
         return False, (
             "This PR changes the Review verdict gate itself: it needs the "
             f"'{GATE_CHANGE}' label (King only)."
+        )
+    if migrations_changed and STAGING_PUSHED not in labels:
+        return False, (
+            f"This PR touches {MIGRATION_PREFIX}: it needs the '{STAGING_PUSHED}' label, "
+            "which King adds after pushing the migration to staging."
         )
     if draft:
         return False, "Draft PR: mark it ready for review before it can get a verdict."
@@ -90,6 +110,7 @@ def _changed_files(repo: str, number: str) -> list[str]:
     if len(files) >= MAX_LISTED_FILES:
         # The listing may be truncated: treat as touching the gate (needs King's label).
         files.append(GATE_PATHS[0])
+        files.append(MIGRATION_PREFIX + "<truncated listing>")
     return files
 
 
@@ -127,7 +148,8 @@ def main() -> int:
                 print(f"::warning::could not remove '{APPROVED}' ({exc.stderr.strip()}); "
                       "treating the approval as stale for this run.")
 
-    ok, message = evaluate(labels, draft, touches_gate(_changed_files(repo, number)))
+    files = _changed_files(repo, number)
+    ok, message = evaluate(labels, draft, touches_gate(files), touches_migrations(files))
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

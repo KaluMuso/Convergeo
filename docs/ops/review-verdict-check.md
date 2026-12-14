@@ -17,6 +17,15 @@ it after re-reviewing. The check re-runs on `opened`, `reopened`, `synchronize`,
 Files: `.github/workflows/review-verdict.yml`, `scripts/ci/review_verdict.py`,
 `scripts/ci/test_review_verdict.py` (the workflow runs the unit tests first).
 
+## Migration gate: `staging-pushed`
+
+A PR that changes anything under `supabase/migrations/` (renames included) **fails** until it
+carries the label `staging-pushed`, which only King adds after pushing that migration to
+staging (`supabase db push`). It is checked after `changes-requested` and the gate-change rule,
+and in addition to `review-approved` (the label alone never passes). Adding or removing the
+label re-runs the check. A push does not drop `staging-pushed`: remove it yourself if the
+migration changes after the staging push.
+
 ## How reviewer threads set the verdict
 
 Run these as the reviewer (a Claude GitHub App or King's token; labels added by the
