@@ -38,12 +38,23 @@ const labels = {
     strip,
   },
   explain: orders.timeline.explain,
+  paymentPending: { label: orders.list.paymentPending, explain: orders.list.paymentPendingHint },
   now: orders.timeline.now,
 };
 
-function renderTimeline(timeline: TimelineStep[], paymentMode: "cod" | "prepaid" = "prepaid") {
+function renderTimeline(
+  timeline: TimelineStep[],
+  paymentMode: "cod" | "prepaid" = "prepaid",
+  paid = true,
+) {
   return render(
-    <OrderTimeline labels={labels} locale="en" paymentMode={paymentMode} timeline={timeline} />,
+    <OrderTimeline
+      labels={labels}
+      locale="en"
+      paymentMode={paymentMode}
+      paid={paid}
+      timeline={timeline}
+    />,
   );
 }
 
@@ -122,5 +133,30 @@ describe("OrderTimeline escrow trust strip", () => {
     );
     expect(screen.queryByTestId("order-escrow-strip")).not.toBeInTheDocument();
     expect(screen.getByText(orders.escrow.cod)).toBeInTheDocument();
+  });
+});
+
+describe("OrderTimeline for a prepaid order that is not paid yet", () => {
+  const unpaid = [
+    step("placed", "completed", "none"),
+    step("payment_held", "current", "held"),
+    step("confirmed", "upcoming", "none"),
+  ];
+
+  it("never says 'You paid' and shows no escrow strip", () => {
+    renderTimeline(unpaid, "prepaid", false);
+    expect(screen.queryByText(orders.timeline.paymentHeld)).not.toBeInTheDocument();
+    expect(screen.queryByText(strip.paid)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("order-escrow-strip")).not.toBeInTheDocument();
+    expect(screen.getByText(orders.list.paymentPending)).toBeInTheDocument();
+    expect(screen.getByTestId("order-timeline-explain-payment_held")).toHaveTextContent(
+      orders.list.paymentPendingHint,
+    );
+  });
+
+  it("still says 'You paid' and shows the strip once payment is confirmed", () => {
+    renderTimeline(unpaid, "prepaid", true);
+    expect(screen.getByText(orders.timeline.paymentHeld)).toBeInTheDocument();
+    expect(screen.getByTestId("order-escrow-strip")).toBeInTheDocument();
   });
 });

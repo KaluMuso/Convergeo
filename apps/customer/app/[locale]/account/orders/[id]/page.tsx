@@ -146,6 +146,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       cancelled: t("timeline.explain.cancelled"),
       refunded: t("timeline.explain.refunded"),
     },
+    paymentPending: {
+      label: t("list.paymentPending"),
+      explain: t("list.paymentPendingHint"),
+    },
     now: t("timeline.now"),
   };
   const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
@@ -205,7 +209,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ? t("detail.fulfilmentPickup")
             : t("detail.fulfilmentDelivery")}
           {" · "}
-          {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
+          {order.payment_mode === "cod"
+            ? t("list.paymentCod")
+            : order.paid
+              ? t("list.paymentPrepaid")
+              : t("list.paymentPending")}
         </p>
         {(order.discount_ngwee ?? 0) > 0 ? (
           <OrderYouSavedLine
@@ -233,6 +241,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             labels={timelineLabels}
             locale={locale}
             paymentMode={order.payment_mode}
+            paid={order.paid}
           />
         </div>
 
