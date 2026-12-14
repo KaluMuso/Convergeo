@@ -16,19 +16,14 @@ type ProductQuestionsProps = {
 };
 
 /** Public Q&A (GET/POST /products/{slug}/questions). Questions are moderated before showing. */
-export function ProductQuestions({
-  productSlug,
-  locale,
-}: ProductQuestionsProps) {
+export function ProductQuestions({ productSlug, locale }: ProductQuestionsProps) {
   const t = useTranslations("catalog.qa");
   const inputId = useId();
-  const [questions, setQuestions] = useState<
-    ProductQuestion[] | null | undefined | "disabled"
-  >(undefined);
-  const [draft, setDraft] = useState("");
-  const [state, setState] = useState<"idle" | "busy" | "sent" | "short">(
-    "idle",
+  const [questions, setQuestions] = useState<ProductQuestion[] | null | undefined | "disabled">(
+    undefined,
   );
+  const [draft, setDraft] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "short">("idle");
 
   useEffect(() => {
     let active = true;
@@ -71,10 +66,7 @@ export function ProductQuestions({
       className="flex flex-col gap-3"
       data-testid="pdp-qa"
     >
-      <h2
-        id={`${inputId}-title`}
-        className="m-0 font-display text-h3 font-bold text-text"
-      >
+      <h2 id={`${inputId}-title`} className="m-0 font-display text-h3 font-bold text-text">
         {t("title")}
       </h2>
       {questions === null ? (
