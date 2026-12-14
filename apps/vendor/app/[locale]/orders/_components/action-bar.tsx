@@ -12,6 +12,7 @@ import { VendorErrorState } from "../../_components/async-state";
 import { OrderDetailSkeleton } from "../../_components/vendor-skeletons";
 import { formatOrderCode } from "../../_lib/order-code";
 import { Badge, Button, FormField, Input, PriceBlock } from "../../listings/new/_lib/ui";
+import { cashToCollectNgwee } from "../_lib/order-guidance";
 
 import {
   CourierStatusCard,
@@ -350,8 +351,11 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
   const ordersClient = useMemo(() => createOrdersClient(getToken), [getToken]);
 
   const statusLabel = useCallback(
-    (status: string) => {
-      const key = `orders.status.${status}` as const;
+    (status: string, fulfilment?: string) => {
+      const key =
+        status === "ready" && fulfilment === "delivery"
+          ? ("orders.status.readyForRider" as const)
+          : (`orders.status.${status}` as const);
       try {
         return t(key);
       } catch {
@@ -415,7 +419,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
             ? "packed"
             : response.event === "ship"
               ? "shipped"
-              : "ready"
+              : response.event === "ready_for_collection"
+                ? "readyForRider"
+                : "ready"
     }` as const;
     setSuccess(t(successKey));
     notify.success(t(successKey));
@@ -456,6 +462,8 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       ? t("orders.payment.paid")
       : t("orders.payment.unpaid");
 
+  const cashDueNgwee = cashToCollectNgwee(order);
+
   const fulfilmentLabel =
     order.fulfilment === "pickup" ? t("orders.fulfilment.pickup") : t("orders.fulfilment.delivery");
 
@@ -471,7 +479,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
             data-testid="vendor-order-status"
             data-status={order.status}
           >
-            {statusLabel(order.status)}
+            {statusLabel(order.status, order.fulfilment)}
           </h1>
           <Badge variant="public" label={fulfilmentLabel} />
         </div>
@@ -492,10 +500,28 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>
         <p className="text-sm font-medium text-text">{paymentLabel}</p>
-        <OrderPaymentExplainer cod={order.cod} paid={order.paid} customerPhone={order.customer_phone} />
-        {order.delivery_fee_ngwee > 0 ? (
+        <OrderPaymentExplainer
+          cod={order.cod}
+          paid={order.paid}
+          customerPhone={order.customer_phone}
+        />
+        {order.cod ? (
+          // The rider (or the shop at its counter) collects items + delivery fee, so lead with
+          // that total; the fee alone looked like the amount due.
+          <div className="flex flex-col gap-1" data-testid="vendor-order-cash-to-collect">
+            <p className="text-xs text-text-2">{t("orders.payment.cashToCollect")}</p>
+            <p className="text-xl font-semibold text-text">
+              <PriceBlock ngwee={cashDueNgwee} />
+            </p>
+            {order.delivery_fee_ngwee > 0 ? (
+              <p className="text-xs text-text-2">
+                {t("orders.payment.includesFee")}: <PriceBlock ngwee={order.delivery_fee_ngwee} />
+              </p>
+            ) : null}
+          </div>
+        ) : order.delivery_fee_ngwee > 0 ? (
           <p className="text-sm text-text-2">
-            <PriceBlock ngwee={order.delivery_fee_ngwee} />
+            {t("orders.payment.deliveryFee")}: <PriceBlock ngwee={order.delivery_fee_ngwee} />
           </p>
         ) : null}
       </section>
@@ -546,7 +572,10 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         )}
       </section>
 
-      <OrderStatusTimeline order={order} statusLabel={statusLabel} />
+      <OrderStatusTimeline
+        order={order}
+        statusLabel={(status) => statusLabel(status, order.fulfilment)}
+      />
 
       <OrderActionBar
         orderId={orderId}

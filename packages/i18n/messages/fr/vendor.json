@@ -1116,7 +1116,8 @@
       "shipped": "Envoyée",
       "delivered": "Livrée",
       "completed": "Terminée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "readyForRider": "Prêt pour le livreur"
     },
     "fulfilment": {
       "delivery": "Livraison",
@@ -1126,7 +1127,10 @@
       "heading": "Paiement",
       "cod": "Paiement à la livraison — l'acheteur paie à l'arrivée",
       "paid": "Payée — en séquestre jusqu'à la livraison",
-      "unpaid": "Pas encore payée"
+      "unpaid": "Pas encore payée",
+      "cashToCollect": "Espèces à encaisser auprès de l'acheteur",
+      "includesFee": "Frais de livraison inclus",
+      "deliveryFee": "Frais de livraison"
     },
     "items": {
       "heading": "Articles",
@@ -1173,7 +1177,8 @@
         "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
-        "ready_for_pickup": "Le client est invité à venir la retirer chez vous."
+        "ready_for_pickup": "Le client est invité à venir la retirer chez vous.",
+        "ready_for_collection": "Le client est informé que la commande est prête pour le livreur. Remettez ensuite le colis au livreur."
       }
     },
     "success": {
@@ -1181,7 +1186,8 @@
       "rejected": "Commande refusée. L'acheteur est prévenu.",
       "packed": "En préparation.",
       "shipped": "Marquée comme envoyée.",
-      "ready": "Prête pour le retrait."
+      "ready": "Prête pour le retrait.",
+      "readyForRider": "Marqué prêt pour le livreur."
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir cette commande. Tirez vers le bas pour réessayer.",
@@ -1258,6 +1264,10 @@
         "unknown": {
           "title": "Vérifiez cette commande",
           "body": "Actualisez pour voir le dernier statut."
+        },
+        "awaitRider": {
+          "title": "Remettez le colis au livreur",
+          "body": "Il est emballé et attend. Quand le livreur le récupère, touchez Marquer comme envoyé et ajoutez le nom ou le téléphone du livreur."
         }
       }
     }
@@ -1474,7 +1484,8 @@
       "awaitDelivery": "Avec le coursier",
       "awaitConfirmation": "Livrée — en attente du client",
       "done": "Terminée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "awaitRider": "Ensuite : remettre au livreur"
     },
     "cutoff": {
       "before": "Limite d'expédition 14 h · encore {time}",

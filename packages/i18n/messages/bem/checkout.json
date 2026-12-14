@@ -330,7 +330,8 @@
         "helpBody": "Tumineni na namba ya order ilyo order tailatumwa.",
         "contactCta": "Tumineni support",
         "continueShopping": "Konkeni ukushita"
-      }
+      },
+      "neutralTitle": "⚠ Order yenu"
     },
     "reservationExpired": "Reservation yenu yafwile — ifintu fyabwelela mu cart yenu.",
     "review": {

@@ -330,7 +330,8 @@
         "helpBody": "Tilankhuleni ndi nambala ya order order isanatumizidwe.",
         "contactCta": "Lankhulani ndi support",
         "continueShopping": "Pitirizani kugula"
-      }
+      },
+      "neutralTitle": "⚠ Order yanu"
     },
     "reservationExpired": "Reservation yanu yatha — zinthu zabwerera ku cart yanu.",
     "review": {
