@@ -1467,7 +1467,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "⚠ Product Q&A"
     },
     "stats": {
       "live": "Live today",
@@ -2483,6 +2484,38 @@
       "alreadyQuoted": "You already have an active quote on this job."
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "⚠ Product questions — Convergeo Vendor",
+      "description": "Approve and answer buyer questions on your listed products."
+    },
+    "title": "Product questions",
+    "intro": "Buyers asked about products you sell. Approve a question to show it publicly, or answer to publish it with your reply.",
+    "loading": "Loading questions…",
+    "empty": "No questions waiting",
+    "results": "{count, plural, one {# question waiting} other {# questions waiting}}",
+    "card": {
+      "productLink": "View product",
+      "productUnknown": "Product",
+      "answerLabel": "Your answer"
+    },
+    "actions": {
+      "approve": "Approve",
+      "approving": "Approving…",
+      "publishAnswer": "Publish answer",
+      "submitting": "Saving…"
+    },
+    "status": {
+      "approved": "Question approved.",
+      "answered": "Answer published."
+    },
+    "errors": {
+      "loadTitle": "Could not load questions",
+      "loadFailed": "Check your connection and try again.",
+      "actionFailed": "That did not work. Try again.",
+      "alreadyHandled": "This question was already handled. Refreshing the list."
+    }
+  },
   "reviews": {
     "meta": {
       "title": "⚠ Customer reviews — Convergeo Vendor",
@@ -2629,6 +2662,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "⚠ Product Q&A",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Ma-draft a WhatsApp",
@@ -3388,6 +3422,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "⚠ Asked {date}"
     }
   },
   "source": {

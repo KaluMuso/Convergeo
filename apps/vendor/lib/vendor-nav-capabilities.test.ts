@@ -26,6 +26,7 @@ function allVisible(): VendorNavCapabilities {
     jobs: true,
     clips: true,
     reviews: true,
+    questions: true,
     profile: true,
     payouts: true,
     disputes: true,

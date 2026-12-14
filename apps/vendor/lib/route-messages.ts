@@ -49,6 +49,7 @@ export const ROUTE_SPEC = {
   profile: { vendor: ["profile", ...IMAGES] },
   returns: { vendor: ["returns"] },
   reviews: { vendor: ["reviews", "requests"] },
+  questions: { vendor: ["productQuestions", "requests"] },
   rfq: { vendor: ["rfq", "requests"] },
   scan: { vendor: ["scan"] },
   // service-form reads vendor.listings.fields.priceInvalid for its price validation.
