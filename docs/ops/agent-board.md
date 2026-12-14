@@ -7,12 +7,14 @@ GitHub is the source of truth. This file says who is doing what; PRs carry the w
 ## Rules
 
 1. **Claim before you start.** Edit your row to `in progress — <agent>` in the same PR or commit as your first change. One agent per row.
-2. **One task means one branch and one PR.** Use the branch named in the task, or `cursor/<name>`, `grok/<name>` or `claude/<name>`.
+2. **One task means one branch and one PR** (see rule 8 for batching). Use the branch named in the task, or `cursor/<name>`, `grok/<name>` or `claude/<name>`.
 3. **Nobody but King merges to `master`.** Claude merges feature PRs into `release/*` after review. Agents never merge.
 4. **Hands off without Claude's review:** `supabase/migrations/`, `scripts/ci/`, `.github/workflows/`, payments (Lenco), auth, RLS, money code. Propose the change in a PR and flag it on the board.
 5. **No secrets** in code, prompts, PRs or chat. Agents never get production keys (Supabase service role, Lenco, Vercel, server).
 6. **No force-push, no branch deletion, no `git stash` without a unique tag.**
-7. **When done:** set your row to `ready for review`, add one line of notes, and post the PR link in Slack.
+7. **When done:** mark the PR **ready for review** (not draft), set your row to `ready for review`, add one line of notes, and post the PR link in Slack.
+8. **Batch low-risk fixes; never batch risky areas.** Combine related **copy**, **i18n**, **a11y**, and **tap-target** work into **one PR per area** (for example all customer-cart copy tweaks, or one vendor onboarding a11y pass) instead of many tiny PRs — this cuts CI load. Agents still respect **exclusive file ownership** (no two active agents edit the same file). **Always keep separate PRs** for money, auth, RLS, `supabase/migrations/`, payments, and CI/workflow changes (rule 4).
+9. **Draft-first.** Open the PR as a **draft** while iterating; pull-request CI skips expensive jobs until you mark **Ready for review** (see `docs/ops/ci-speed.md`). The **Review verdict** required check passes only with `review-approved` on a non-draft PR (`docs/ops/review-verdict-check.md`).
 
 ## Status values
 

@@ -97,6 +97,31 @@ MONEY = re.compile(
     r")"
 )
 
+# Unit-test-only files (ported from draft #1274). Production code, fixtures,
+# DB-backed/real-stack suites and tests/rls are deliberately NOT here: they feed
+# the heavy gates. A test-only change cannot alter the shipped bundle, the
+# migration ledger or the real-stack money path, so perf, typegen and real-stack
+# are skipped on the PR and still run on master.
+TEST_ONLY = re.compile(
+    r"^(?:"
+    r"services/api/tests/test_(?!.*(?:_db|real_stack|rls))[^/]*\.py"
+    r"|(?:apps|packages)/.*(?:\.(?:test|spec)\.tsx?|/__tests__/[^/]+\.tsx?)"
+    r")$"
+)
+
+# API tests that read frontend/workspace files (fixtures, registry JSON, generated
+# types, install manifests). A frontend-only PR skips the Python API shards unless
+# it touches one of these.
+API_READS_FRONTEND = re.compile(
+    r"^(?:apps/customer/(?:package\.json|next\.config)|apps/admin/lib/roles-api)"
+)
+
+# Safe-to-skip sets. Python shards are skipped only when EVERY changed file is an
+# app source file (packages/, e2e/, root manifests and unknown paths are read by
+# API tests); JS is skipped only when EVERY changed file is under services/api/.
+APPS_ONLY = re.compile(r"^apps/")
+API_ONLY = re.compile(r"^services/api/")
+
 COORDINATOR_REVIEW_PREFIX = "codex/coordinator-ci-review-"
 
 OUTPUTS = (
@@ -167,11 +192,20 @@ def classify(
     )
     run_heavy = backend and (to_master or money)
     run_perf = web and (to_master or money)
+    run_js = True
+    run_python = True
+    if bool(files) and all(TEST_ONLY.match(path) for path in files) and not money:
+        run_typegen = run_heavy = run_perf = False
+    if not money:
+        if all(APPS_ONLY.match(f) and not API_READS_FRONTEND.match(f) for f in files):
+            run_python = False
+        if all(API_ONLY.match(f) for f in files):
+            run_js = False
 
     return {
         "docs_only": False,
-        "run_js": True,
-        "run_python": True,
+        "run_js": run_js,
+        "run_python": run_python,
         "run_security": True,
         "run_db_light": run_db_light,
         "run_typegen": run_typegen,

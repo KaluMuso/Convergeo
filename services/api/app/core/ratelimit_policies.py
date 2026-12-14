@@ -146,6 +146,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /cart/items/{listing_id}": CART_WRITE,
     "DELETE /merch/slots/{slot_id}": ADMIN_WRITE,
     # Admin-governed home feed + advertising (admin sub-router, un-prefixed keys).
+    "POST /admin/vendors/{vendor_id}/listing-pack": ADMIN_WRITE,
+    "POST /admin/vendors/{vendor_id}/listing-pack/preview": ADMIN_WRITE,
     "POST /home-feed/sections": ADMIN_WRITE,
     "PATCH /home-feed/sections/{section_id}": ADMIN_WRITE,
     "DELETE /home-feed/sections/{section_id}": ADMIN_WRITE,
@@ -259,6 +261,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /account/event-team/accept": SENSITIVE_WRITE,
     "PUT /account/wishlist": STANDARD_WRITE,
     "POST /admin/ai-spend/reset-kill-switch": ADMIN_WRITE,
+    "POST /config/vendor-commission-overrides": SENSITIVE_WRITE,
+    "POST /config/vendor-commission-overrides/{override_id}/revoke": SENSITIVE_WRITE,
     "POST /admin/business/{buyer_id}/reject": ADMIN_WRITE,
     "POST /admin/business/{buyer_id}/verify": ADMIN_WRITE,
     "POST /admin/echo": ADMIN_WRITE,

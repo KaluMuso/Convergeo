@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as payoutsAvailability from "../../../lib/payouts-availability";
 import { buildKycChecklist } from "../onboarding/_lib/kyc-checklist";
 import {
+  cashToCollectNgwee,
   isBoundByDispatchCutoff,
   needsVendorAction,
   orderNextStep,
@@ -54,6 +55,7 @@ describe("orderNextStep", () => {
     ["processing", "delivery", "handToRider"],
     ["processing", "pickup", "readyForPickup"],
     ["ready", "pickup", "awaitCollection"],
+    ["ready", "delivery", "awaitRider"],
     ["shipped", "delivery", "awaitDelivery"],
     ["delivered", "pickup", "awaitConfirmation"],
     ["completed", "delivery", "done"],
@@ -389,4 +391,30 @@ describe("KYC review copy only promises what the system does", () => {
       expect(messages.home.tasks.items.kycPending.body).not.toMatch(/WhatsApp/);
     },
   );
+});
+
+describe("ready delivery order under courier dispatch", () => {
+  it("shows no shop action when ship is not available, and the shop step when it is", () => {
+    const base = { status: "ready", fulfilment: "delivery" };
+    expect(orderNextStep({ ...base, available_actions: [] })).toBe("awaitDelivery");
+    expect(needsVendorAction({ ...base, available_actions: [] })).toBe(false);
+    expect(orderNextStep({ ...base, available_actions: ["ship"] })).toBe("awaitRider");
+    expect(isBoundByDispatchCutoff({ ...base, available_actions: ["ship"] })).toBe(true);
+  });
+});
+
+describe("cashToCollectNgwee", () => {
+  it("is items plus delivery fee, not the fee alone (K150 + K30 = K180)", () => {
+    expect(
+      cashToCollectNgwee({
+        items: [{ unit_price_ngwee: 7500, qty: 2 }],
+        delivery_fee_ngwee: 3000,
+      }),
+    ).toBe(18000);
+  });
+  it("is just the items when there is no delivery fee", () => {
+    expect(
+      cashToCollectNgwee({ items: [{ unit_price_ngwee: 5000, qty: 1 }], delivery_fee_ngwee: 0 }),
+    ).toBe(5000);
+  });
 });

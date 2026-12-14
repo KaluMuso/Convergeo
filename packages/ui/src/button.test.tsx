@@ -50,12 +50,53 @@ describe("Button", () => {
       </Button>,
     );
 
-    const button = screen.getByRole("button", { name: "loading.action" });
+    const button = screen.getByRole("button");
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAccessibleName("loading.action");
 
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("renders the onPanel variant with the panel class", () => {
+    render(
+      <Button variant="onPanel" loadingLabel="loading.action">
+        action.sell
+      </Button>,
+    );
+    expect(screen.getByRole("button")).toHaveClass("v-btn-on-panel");
+  });
+
+  it("does not submit its form while loading", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" loading loadingLabel="loading.action">
+          action.submit
+        </Button>
+      </form>,
+    );
+    const button = screen.getByRole("button");
+    button.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    await user.click(button);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps keyboard focus when it becomes loading", () => {
+    const { rerender } = render(<Button loadingLabel="loading.action">action.submit</Button>);
+    const button = screen.getByRole("button");
+    button.focus();
+    rerender(
+      <Button loading loadingLabel="loading.action">
+        action.submit
+      </Button>,
+    );
+    expect(button).toHaveFocus();
   });
 
   it("is keyboard operable with Enter and Space", async () => {

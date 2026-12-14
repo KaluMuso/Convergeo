@@ -6,6 +6,7 @@ import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import Link from "next/link";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { bookAVisitPath } from "../../../../lib/book-a-visit";
 import { fetchJson } from "../../../../lib/fetch-json";
 import { ExternalUrlImage } from "../../../../lib/media/external-url-image";
 
@@ -456,8 +457,8 @@ export function HomeSellCta({ locale, t }: HomeSellCtaProps) {
         <p className="text-body text-panel-muted">{t("home.sellCta.body")}</p>
       </div>
       <LinkButton
-        href={`/${locale}/sell`}
-        variant="primary"
+        href={bookAVisitPath(locale)}
+        variant="onPanel"
         className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
         LinkComponent={Link}
       >
