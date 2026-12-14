@@ -2,11 +2,18 @@
   "index": {
     "title": "Shops",
     "subtitle": "Discover sellers and businesses across Zambia",
-    "results": "{count, plural, one {# business} other {# businesses}}",
-    "searchPlaceholder": "Search businesses",
-    "searchLabel": "Search directory",
+    "results": "{count, plural, one {# shop} other {# shops}}",
+    "searchPlaceholder": "Search shops",
+    "searchLabel": "Search shops",
     "viewProfile": "View store",
+    "viewShop": "View shop",
+    "pilotBanner": "Mobile Money · Cash on delivery up to {codCap} · Lusaka delivery",
     "becomeVendor": "Open your shop",
+    "recruit": {
+      "title": "Sell on Convergeo",
+      "body": "No monthly fee. Reach buyers across Zambia with Mobile Money checkout and cash on delivery where offered.",
+      "payout": "Paid within 24 hours once your balance reaches {threshold}."
+    },
     "heroPitch": "List your business, reach customers across Zambia, and get paid securely."
   },
   "filters": {
@@ -18,7 +25,6 @@
     "allLocations": "All locations",
     "preferred": "Preferred shop",
     "verified": "Verified",
-    "apply": "Apply filters",
     "clear": "Clear filters",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +39,9 @@
     "reviews": "Reviews",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "No reviews yet",
+    "newShop": "New shop",
+    "foundingShop": "Founding shop",
+    "nearLandmark": "Lusaka · near {landmark}",
     "verifiedSince": "Verified since {year}",
     "preferredBadge": "Preferred",
     "verifiedBadge": "Verified",
