@@ -299,6 +299,8 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeClient:
     monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.core.auth.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.routers.retention.build_catalog_candidates", lambda _c: POOL)
+    # The migration seeds the flag OFF and King turns it on; Q&A tests run with it ON.
+    client.table("feature_flags").rows.append({"flag": "product_questions", "enabled": True})
     return client
 
 
@@ -632,14 +634,17 @@ def test_product_questions_flag_off_hides_and_refuses(
     http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     qid, headers = _seed_pending_question(http, fake, monkeypatch, "Is this unlocked for all SIMs?")
-    fake.table("feature_flags").rows.append({"flag": "product_questions", "enabled": False})
+    fake.table("feature_flags").rows[0]["enabled"] = False
     assert http.get("/products/phone-x/questions").status_code == 404
     refused = http.post(
         "/products/phone-x/questions", headers=headers, json={"body": "Another question?"}
     )
     assert refused.status_code == 404
     assert len(fake.table("product_questions").rows) == 1
-    fake.table("feature_flags").rows[0]["enabled"] = True
+    # Fails closed: a missing flag row is OFF too.
+    fake.table("feature_flags").rows.clear()
+    assert http.get("/products/phone-x/questions").status_code == 404
+    fake.table("feature_flags").rows.append({"flag": "product_questions", "enabled": True})
     assert http.get("/products/phone-x/questions").status_code == 200
 
 

@@ -548,7 +548,7 @@ class AnswerIn(BaseModel):
 
 
 def _questions_enabled(client: Any) -> bool:
-    """``product_questions`` flag: default ON; only an explicit OFF row switches Q&A off."""
+    """``product_questions`` flag: fails closed (missing row or read error = OFF)."""
     try:
         rows = _rows(
             client.table("feature_flags")
@@ -557,8 +557,9 @@ def _questions_enabled(client: Any) -> bool:
             .execute()
         )
     except Exception:
-        return True
-    return not (rows and rows[0].get("enabled") is False)
+        logger.warning("product_questions flag read failed; treating as OFF", exc_info=True)
+        return False
+    return bool(rows and rows[0].get("enabled") is True)
 
 
 def _require_questions_enabled(client: Any) -> None:
