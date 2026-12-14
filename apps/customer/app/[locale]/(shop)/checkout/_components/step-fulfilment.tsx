@@ -582,9 +582,13 @@ function IdentityCheckoutShell({
 
   useEffect(() => {
     let active = true;
-    void fetchStorefrontConfigClient().then((config) => {
-      if (active) setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
-    });
+    void fetchStorefrontConfigClient()
+      .then((config) => {
+        if (active) setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
+      })
+      .catch(() => {
+        // Fail open — the API still enforces at place-order.
+      });
     return () => {
       active = false;
     };

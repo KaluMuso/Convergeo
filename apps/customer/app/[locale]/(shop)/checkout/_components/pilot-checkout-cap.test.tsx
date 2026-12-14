@@ -8,10 +8,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
 
+import { StepFulfilment } from "./step-fulfilment-step";
+import { StepPayment } from "./step-payment";
 import { StepReview } from "./step-review";
 
-import type { CheckoutSession } from "./step-fulfilment";
+import type { CheckoutSession, FulfilmentStepLabels } from "./step-fulfilment";
 import type { PaymentOptions } from "./step-payment";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 const session = {
   session_id: "sess-1",
@@ -118,6 +124,130 @@ function renderReview(
 
 afterEach(() => {
   cleanup();
+});
+
+const fulfilmentCatalogue = checkoutMessages.checkout.fulfilment;
+const fulfilmentLabels = {
+  ...fulfilmentCatalogue,
+  area: undefined,
+  loading: checkoutMessages.checkout.loading,
+  error: checkoutMessages.checkout.error,
+  zoneFee: (amount: string) => fulfilmentCatalogue.zoneFee.replace("{amount}", amount),
+  zoneLabel: (zone: string) => fulfilmentCatalogue.zoneLabel.replace("{zone}", zone),
+  pickupAt: (landmark: string) => fulfilmentCatalogue.pickupAt.replace("{landmark}", landmark),
+  pickupHours: (hours: string) => fulfilmentCatalogue.pickupHours.replace("{hours}", hours),
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
+} satisfies FulfilmentStepLabels;
+
+const countdownLabels = {
+  ...checkoutMessages.checkout.countdown,
+  ariaLive: (time: string) => checkoutMessages.checkout.countdown.ariaLive.replace("{time}", time),
+};
+
+const baseGroup = session.vendor_groups[0]!;
+const baseLine = baseGroup.items[0]!;
+
+const pickupOnlySession: CheckoutSession = {
+  ...session,
+  subtotal_ngwee: 103_000,
+  vendor_groups: [
+    {
+      ...baseGroup,
+      subtotal_ngwee: 103_000,
+      delivery_eligible: false,
+      pickup_location: null,
+      items: [
+        {
+          ...baseLine,
+          unit_price_ngwee: 103_000,
+          line_total_ngwee: 103_000,
+        },
+      ],
+    },
+  ],
+};
+
+const paymentLabels = {
+  ...checkoutMessages.checkout.payment,
+  codIneligible: (cap: string) =>
+    checkoutMessages.checkout.payment.codIneligible.replace("{cap}", cap),
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
+};
+
+function renderFulfilment(checkoutSession: CheckoutSession, pilotMaxOrderNgwee: number | null) {
+  return render(
+    <StepFulfilment
+      locale="en"
+      session={checkoutSession}
+      accessToken="token"
+      labels={fulfilmentLabels}
+      countdownLabels={countdownLabels}
+      reservationExpiredMessage={checkoutMessages.checkout.reservationExpired}
+      cartPath="/en/cart"
+      pilotMaxOrderNgwee={pilotMaxOrderNgwee}
+    />,
+  );
+}
+
+function renderPayment(totals: PaymentOptions, pilotMaxOrderNgwee: number | null) {
+  return render(
+    <StepPayment
+      locale="en"
+      sessionId="sess-1"
+      accessToken="token"
+      labels={paymentLabels}
+      onComplete={vi.fn()}
+      preset={{ options: totals, methods: ["momo", "card"] }}
+      pilotMaxOrderNgwee={pilotMaxOrderNgwee}
+    />,
+  );
+}
+
+describe("checkout fulfilment pilot order cap", () => {
+  it("disables continue when the payable total exceeds the cap", () => {
+    renderFulfilment(pickupOnlySession, 100_000);
+    expect(screen.getByTestId("pilot-order-cap-notice")).toBeInTheDocument();
+    expect(screen.getByTestId("checkout-fulfilment-continue")).toBeDisabled();
+  });
+
+  it("allows continue at exactly the cap", () => {
+    renderFulfilment(
+      {
+        ...pickupOnlySession,
+        subtotal_ngwee: 100_000,
+        vendor_groups: [
+          {
+            ...pickupOnlySession.vendor_groups[0]!,
+            subtotal_ngwee: 100_000,
+            items: [
+              {
+                ...pickupOnlySession.vendor_groups[0]!.items[0]!,
+                unit_price_ngwee: 100_000,
+                line_total_ngwee: 100_000,
+              },
+            ],
+          },
+        ],
+      },
+      100_000,
+    );
+    expect(screen.queryByTestId("pilot-order-cap-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("checkout-fulfilment-continue")).not.toBeDisabled();
+  });
+});
+
+describe("checkout payment pilot order cap", () => {
+  it("disables continue when total including delivery exceeds the cap", () => {
+    renderPayment(totalsOverCap, 100_000);
+    expect(screen.getByTestId("pilot-order-cap-notice")).toBeInTheDocument();
+    expect(screen.getByTestId("checkout-payment-continue")).toBeDisabled();
+  });
+
+  it("allows continue at exactly the cap", () => {
+    renderPayment(totalsAtCap, 100_000);
+    expect(screen.queryByTestId("pilot-order-cap-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("checkout-payment-continue")).not.toBeDisabled();
+  });
 });
 
 describe("checkout review pilot order cap", () => {

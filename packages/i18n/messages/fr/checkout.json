@@ -73,6 +73,7 @@
     "unavailableConflictLine": "Article indisponible ({id}…)",
     "unavailableInactiveLine": "Plus disponible",
     "summaryHeading": "Récapitulatif",
+    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "Vendeur {index} sur {total}",
     "mergeRecoveryTitle": "Vérifiez votre panier",
     "mergeRecoveryBody": "Vous avez ajouté des articles avant de vous connecter. Rien n'a été retiré. Choisissez ce que vous gardez.",

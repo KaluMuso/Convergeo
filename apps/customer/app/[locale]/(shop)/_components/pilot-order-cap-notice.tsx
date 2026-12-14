@@ -13,7 +13,6 @@ export function PilotOrderCapNotice({ message, id = PILOT_ORDER_CAP_NOTICE_ID }:
     <p
       id={id}
       role="alert"
-      aria-live="polite"
       className="rounded border border-warning/40 bg-warning/10 p-3 text-sm text-text"
       data-testid="pilot-order-cap-notice"
     >

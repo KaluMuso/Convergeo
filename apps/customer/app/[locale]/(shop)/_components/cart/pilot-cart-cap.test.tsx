@@ -28,6 +28,8 @@ vi.mock("../../../../../lib/customer-session", async (importOriginal) => {
   };
 });
 
+const storefrontCap = vi.hoisted(() => ({ pilotMaxOrderNgwee: 100_000 as number | null }));
+
 vi.mock("../../../../../lib/storefront-config", () => ({
   fetchStorefrontConfigClient: vi.fn(() =>
     Promise.resolve({
@@ -38,7 +40,7 @@ vi.mock("../../../../../lib/storefront-config", () => ({
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
-      pilotMaxOrderNgwee: 100_000,
+      pilotMaxOrderNgwee: storefrontCap.pilotMaxOrderNgwee,
     }),
   ),
 }));
@@ -160,7 +162,7 @@ const labels = {
     outOfStock: cartMessages.noticeOutOfStock,
     qtyReduced: cartMessages.noticeQtyReduced,
   },
-  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
+  pilotOrderLimitTemplate: checkoutMessages.cart.pilotOrderLimit,
 } as const;
 
 const checkoutNamespaceMessages = {
@@ -178,20 +180,51 @@ function renderCart() {
 
 afterEach(() => {
   cleanup();
+  storefrontCap.pilotMaxOrderNgwee = 100_000;
 });
 
 describe("cart pilot order cap", () => {
   it("disables checkout and shows the pilot limit when over the cap", async () => {
+    storefrontCap.pilotMaxOrderNgwee = 100_000;
     storeState.cart = cart;
     renderCart();
     const notice = await screen.findByTestId("pilot-order-cap-notice");
     expect(notice).toHaveTextContent(
-      checkoutMessages.checkout.payment.pilotOrderLimit.replace("{limit}", "K1,000.00").trim(),
+      checkoutMessages.cart.pilotOrderLimit.replace("{limit}", "K1,000.00").trim(),
     );
     expect(screen.getByTestId("cart-checkout-cta")).toBeDisabled();
     expect(screen.getByTestId("cart-checkout-cta")).toHaveAttribute(
       "aria-describedby",
       expect.stringMatching(/.+/),
     );
+  });
+
+  it("allows checkout at exactly the cap", async () => {
+    storefrontCap.pilotMaxOrderNgwee = 100_000;
+    storeState.cart = {
+      ...cart,
+      subtotal_ngwee: 100_000,
+      vendor_groups: [
+        {
+          ...group,
+          subtotal_ngwee: 100_000,
+          items: [{ ...line, line_total_ngwee: 100_000, unit_price_ngwee: 100_000 }],
+        },
+      ],
+      items: [{ ...line, line_total_ngwee: 100_000, unit_price_ngwee: 100_000 }],
+    };
+    renderCart();
+    await screen.findByTestId("cart-checkout-cta");
+    expect(screen.queryByTestId("pilot-order-cap-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-checkout-cta")).not.toBeDisabled();
+  });
+
+  it("does not block when the cap is missing", async () => {
+    storefrontCap.pilotMaxOrderNgwee = null;
+    storeState.cart = cart;
+    renderCart();
+    await screen.findByTestId("cart-checkout-cta");
+    expect(screen.queryByTestId("pilot-order-cap-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-checkout-cta")).not.toBeDisabled();
   });
 });
