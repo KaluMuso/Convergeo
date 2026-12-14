@@ -91,10 +91,12 @@ async def test_blocked_send_logs_only_last_three_digits(
 ) -> None:
     monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
     adapter = AllowlistAdapter(NoopAdapter(), load_allowlist())
+    message = _msg("whatsapp", to="+260971715270")
     with caplog.at_level("WARNING"):
-        await adapter.send(_msg("whatsapp", to="+260971715270"))
+        await adapter.send(message)
     record = next(r for r in caplog.records if "blocked" in r.getMessage())
     assert record.channel == "whatsapp"  # type: ignore[attr-defined]
+    assert record.dedupe_key == message.dedupe_key  # type: ignore[attr-defined]
     assert record.recipient_tail == "270"  # type: ignore[attr-defined]
     assert "971715" not in caplog.text
 
@@ -117,3 +119,30 @@ def test_prod_with_allowlist_set_is_not_wrapped(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("ENV", "production")
     monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
     assert not any(isinstance(a, AllowlistAdapter) for a in build_adapters().values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw", ["a;b", ";", ",", " , ;"])
+async def test_malformed_allowlist_blocks_everything(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", raw)
+    assert load_allowlist() == frozenset()
+    inner = NoopAdapter()
+    adapter = AllowlistAdapter(inner, load_allowlist())
+    assert not (await adapter.send(_msg("whatsapp", to="+260761359005"))).success
+    assert not (await adapter.send(_msg("email", email="king@example.com"))).success
+    assert inner.sent == []
+
+
+@pytest.mark.asyncio
+async def test_email_with_both_email_and_to_needs_both_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "a@example.com,b@example.com")
+    inner = NoopAdapter()
+    adapter = AllowlistAdapter(inner, load_allowlist())
+    assert (await adapter.send(_msg("email", email="a@example.com", to="b@example.com"))).success
+    blocked = await adapter.send(_msg("email", email="a@example.com", to="c@example.com"))
+    assert not blocked.success
+    assert len(inner.sent) == 1
