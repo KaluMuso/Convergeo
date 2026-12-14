@@ -2,7 +2,8 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { LOCALES, formatK, loadNamespace, type Locale } from "@vergeo/i18n";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createTranslator, type AbstractIntlMessages } from "next-intl";
+import { setRequestLocale } from "next-intl/server";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { fetchJson } from "../../../../lib/fetch-json";
@@ -119,7 +120,17 @@ export default async function SharedClipPage({ params }: PageProps) {
     notFound();
   }
 
-  const t = await getTranslations("clips");
+  // The "clips" namespace is not in the request-level messages (the feed passes it
+  // to its own client provider), so server `getTranslations("clips")` rendered
+  // raw keys like "feed.byVendor". Build the translator from the namespace itself.
+  const translate = createTranslator({
+    locale,
+    messages: {
+      clips: (await loadNamespace(locale as Locale, "clips")) as AbstractIntlMessages,
+    },
+    namespace: "clips",
+  });
+  const t = translate as unknown as (key: string, values?: Record<string, string>) => string;
   const vendor = clip.vendor.display_name ?? "";
   // Prefer the small rendition: a shared link is the least-consented context
   // there is, so the cheaper file is the honest default.

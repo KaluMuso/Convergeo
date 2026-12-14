@@ -240,13 +240,14 @@ export function ClipsFeed({
     }
     const allowed = mayAutoplay({
       connection,
-      // The switch itself, not the busy-mode pause: that one is passed as a hard
-      // stop below so it also ends tap-once-flow.
       dataSaverOn,
       prefersReducedMotion,
       inView: true,
       watchStartedThisVisit: watchStarted,
-      autoplayHeld: saveDataHeld || isPaused(busyMode, "clips_autoplay"),
+      // Data saver ON also stops the flow: a visitor who sees "data saver on"
+      // must not have clips start on their own. (Wi-Fi + saver off autoplays; a
+      // tap this visit then lets the next clip flow on any connection.)
+      autoplayHeld: dataSaverOn || saveDataHeld || isPaused(busyMode, "clips_autoplay"),
     });
     if (allowed) {
       setPlayingId(inViewId);

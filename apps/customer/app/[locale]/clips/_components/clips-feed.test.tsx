@@ -464,7 +464,20 @@ describe("tap once then flow, pause, loop and the data counter", () => {
     expect(window.sessionStorage.getItem(WATCH_STARTED_KEY)).toBe("1");
   });
 
-  it("autoplays from the start on any connection once the visit has a tap in it", async () => {
+  it("does not flow while data saver is on, even after a tap this visit", async () => {
+    window.sessionStorage.setItem(WATCH_STARTED_KEY, "1");
+    setConnection({ type: "cellular" });
+
+    renderFeed([clip("c1")]);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("clips-data-saver-toggle")).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(document.querySelectorAll("video")).toHaveLength(0);
+  });
+
+  it("autoplays from the start on any connection once the visit has a tap in it and saver is off", async () => {
+    window.localStorage.setItem(DATA_SAVER_KEY, "off");
     window.sessionStorage.setItem(WATCH_STARTED_KEY, "1");
     setConnection({ type: "cellular" });
 
