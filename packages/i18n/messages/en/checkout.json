@@ -372,7 +372,8 @@
         "helpBody": "Contact us with your order number before it is sent out.",
         "contactCta": "Contact us",
         "continueShopping": "Continue shopping"
-      }
+      },
+      "neutralTitle": "Your order"
     },
     "ussd": {
       "title": "Check your phone",
