@@ -212,7 +212,7 @@ jobs:
             --password "${STAGING_SUPABASE_DB_PASSWORD}"
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: READ-ONLY live ledger capture + schema-convergence preflight
         env:
@@ -391,7 +391,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Fail deploy when staging DB lags repository migrations (#1091)
         env:
@@ -1000,7 +1000,9 @@ jobs:
       - name: Install Chromium (stable-hostname cart probe)
         if: ${{ needs.prove-vercel-preview.result == 'success' && vars.CUSTOMER_STAGING_STABLE_HOSTNAME != '' }}
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium
 
       - name: Guest-cart SameSite proof on the stable Customer hostname
         if: ${{ needs.prove-vercel-preview.result == 'success' && vars.CUSTOMER_STAGING_STABLE_HOSTNAME != '' }}
