@@ -691,12 +691,13 @@ def _placed_timeline(*, cod: bool, paid: bool, status: str = "placed") -> list[T
     )
 
 
-def test_timeline_cash_order_placed_is_done_and_seller_confirmation_is_next() -> None:
+def test_timeline_cash_order_placed_is_done_and_seller_has_not_confirmed() -> None:
     states = _step_states(_placed_timeline(cod=True, paid=False))
     assert states["placed"] == "completed"
     assert states["payment_cod"] == "completed"
-    assert states["confirmed"] == "current"
-    assert "current" not in {states[key] for key in ("placed", "payment_cod")}
+    # The seller has not said yes: "confirmed" must not claim to be live.
+    assert states["confirmed"] == "upcoming"
+    assert "current" not in states.values()
 
 
 def test_timeline_unpaid_prepaid_order_waits_on_payment_not_on_placed() -> None:
@@ -706,11 +707,13 @@ def test_timeline_unpaid_prepaid_order_waits_on_payment_not_on_placed() -> None:
     assert states["confirmed"] == "upcoming"
 
 
-def test_timeline_paid_prepaid_placed_order_waits_on_seller() -> None:
-    states = _step_states(_placed_timeline(cod=False, paid=True))
-    assert states["placed"] == "completed"
-    assert states["payment_held"] == "completed"
-    assert states["confirmed"] == "current"
+def test_timeline_paid_prepaid_placed_order_differs_from_confirmed() -> None:
+    placed = _step_states(_placed_timeline(cod=False, paid=True))
+    assert placed["placed"] == "completed"
+    assert placed["payment_held"] == "completed"
+    assert placed["confirmed"] == "upcoming"
+    confirmed = _step_states(_placed_timeline(cod=False, paid=True, status="confirmed"))
+    assert confirmed["confirmed"] == "current"
 
 
 def test_timeline_cancelled_before_confirmation_keeps_placed_done() -> None:

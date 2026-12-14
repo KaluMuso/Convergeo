@@ -30,7 +30,8 @@ export function normalizeNationalNumber(value: string): string {
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("260")) {
     digits = digits.slice(3);
-  } else if (digits.startsWith("0")) {
+  }
+  if (digits.startsWith("0")) {
     digits = digits.slice(1);
   }
   return digits.slice(0, 9);
