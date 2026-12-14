@@ -1,0 +1,150 @@
+{
+  "feed": {
+    "title": "Real life on Convergeo",
+    "metaDescription": "Short clips from shoppers — how products look in real life. Not shoppable.",
+    "loading": "Loading clips…",
+    "empty": {
+      "title": "No clips yet",
+      "body": "When shoppers share approved clips, they will appear here."
+    },
+    "error": {
+      "title": "Could not load clips",
+      "retry": "Try again"
+    },
+    "loadMore": "Load more",
+    "dataSaver": "Data saver",
+    "dataSaverOn": "On — posters first, tap to play",
+    "dataSaverOff": "Off — Wi‑Fi only autoplay",
+    "skipToContent": "Skip to clips",
+    "report": "Report clip",
+    "brandMark": "Convergeo",
+    "play": "Play clip",
+    "playing": "Playing",
+    "sizeChip": "About {size}"
+  },
+  "report": {
+    "title": "Report this clip",
+    "body": "Tell us what is wrong. Reports are reviewed within 24 hours.",
+    "reasonLabel": "Reason",
+    "detailsLabel": "Details (optional)",
+    "detailsPlaceholder": "Anything else we should know",
+    "submit": "Send report",
+    "cancel": "Cancel",
+    "submitting": "Sending…",
+    "done": "Thanks — we will review this clip.",
+    "duplicate": "You already reported this clip.",
+    "error": "Could not send report. Try again.",
+    "reasons": {
+      "spam": "Spam or misleading",
+      "harassment": "Harassment or hate",
+      "nudity": "Sexual or inappropriate",
+      "violence": "Violence or dangerous acts",
+      "minor": "Looks like a child",
+      "other": "Something else"
+    }
+  },
+  "mine": {
+    "title": "My clips",
+    "intro": "Share a short video of how something looks in real life. Convergeo reviews every clip before it goes public. No links, prices or carts.",
+    "shareCta": "Share a clip",
+    "feedCta": "Browse real-life clips",
+    "loading": "Loading your clips…",
+    "empty": {
+      "title": "No clips yet",
+      "body": "Share a clip from your phone — it can take a little while to transcode and review."
+    },
+    "error": {
+      "title": "Could not load your clips",
+      "retry": "Try again"
+    },
+    "quota": {
+      "label": "{remaining} of {cap} clips left this rolling week",
+      "exhausted": "You have used all {cap} clips for this week. You can share again when older clips fall outside the {days}-day window."
+    },
+    "withdraw": "Withdraw",
+    "withdrawing": "Withdrawing…",
+    "withdrawConfirm": "Withdraw this clip? It will not be reviewed.",
+    "withdrawError": "Could not withdraw. Try again.",
+    "status": {
+      "draft": "Draft",
+      "screening": "Checking",
+      "pending": "In review",
+      "published": "Approved",
+      "rejected": "Not approved",
+      "taken_down": "Removed"
+    },
+    "rejection": "Reason: {reason}",
+    "durationSeconds": "{seconds} s",
+    "nav": "My clips"
+  },
+  "share": {
+    "title": "Share a clip",
+    "back": "Back to my clips",
+    "loading": "Checking eligibility…",
+    "ineligibleTitle": "Before you share",
+    "ineligibleBody": "Complete the steps below, then come back to share a clip.",
+    "continue": "Continue",
+    "guidelines": {
+      "title": "Clip guidelines",
+      "body": "Clips show how something looks in real life. Keep it respectful, no personal data, no children without consent, no selling pitches.",
+      "version": "Guidelines version {version}",
+      "adultLabel": "I am 18 or older",
+      "acceptLabel": "I agree to the Convergeo clip guidelines",
+      "submit": "Agree and continue",
+      "submitting": "Saving…"
+    },
+    "upload": {
+      "title": "Add your video",
+      "limitsTitle": "Limits",
+      "limitDuration": "Up to 30 seconds",
+      "limitSize": "Up to 30 MB",
+      "limitFormats": "MP4, MOV or WebM",
+      "dataCost": "Uploading uses mobile data. Pick Wi‑Fi when you can.",
+      "chooseFile": "Choose a video",
+      "record": "Record a video",
+      "cameraDenied": "Camera not available",
+      "cameraDeniedBody": "Use Choose a video to pick one from your gallery.",
+      "usePicker": "Choose a video",
+      "selected": "Selected {name} ({size})",
+      "captionLabel": "Caption (optional)",
+      "captionPlaceholder": "What are we seeing? (150 characters max)",
+      "preview": "Preview",
+      "submit": "Submit for review",
+      "submitting": "Creating upload…",
+      "uploading": "Uploading… {percent}%",
+      "doneTitle": "Submitted for review",
+      "doneBody": "We will email you when your clip is approved or if we need changes.",
+      "viewMine": "View my clips",
+      "retry": "Retry upload"
+    },
+    "errors": {
+      "notVideo": "Choose a video file.",
+      "tooLarge": "This file is too large ({size}). Max is 30 MB.",
+      "tooLong": "This video is longer than 30 seconds.",
+      "weeklyCap": "You have used your clip limit for this week.",
+      "paused": "Clip uploads are paused for now. Try again later.",
+      "rateLimited": "Too many attempts. Wait a moment and try again.",
+      "uploadFailed": "Upload failed. You can retry without picking the file again.",
+      "consentRequired": "Accept the guidelines before uploading.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "eligibility": {
+    "checks": {
+      "signed_in": "Signed in to Convergeo",
+      "phone_verified": "Phone number verified",
+      "account_age": "Account at least 7 days old",
+      "consent_current": "Clip guidelines accepted",
+      "not_suspended": "Clips access in good standing",
+      "feature_enabled": "Clips available on Convergeo"
+    },
+    "action": {
+      "signed_in": "Sign in",
+      "phone_verified": "Verify phone",
+      "account_age": "Check back later",
+      "consent_current": "Review guidelines",
+      "not_suspended": "Contact support",
+      "feature_enabled": "Back to shop"
+    }
+  }
+}
