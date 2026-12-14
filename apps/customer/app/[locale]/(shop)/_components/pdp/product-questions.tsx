@@ -23,7 +23,7 @@ export function ProductQuestions({
   const t = useTranslations("catalog.qa");
   const inputId = useId();
   const [questions, setQuestions] = useState<
-    ProductQuestion[] | null | undefined
+    ProductQuestion[] | null | undefined | "disabled"
   >(undefined);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "short">(
@@ -62,6 +62,8 @@ export function ProductQuestions({
     setDraft("");
     setState("sent");
   };
+
+  if (questions === "disabled") return null;
 
   return (
     <section

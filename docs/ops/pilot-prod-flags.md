@@ -28,6 +28,11 @@ Keep ON (not in your list, needed): `checkout_unverified_contact_phone`, `shared
 | Promo/vendor coupons | `coupons` | off |
 | Also off: `services_live`, `bundles`, `business_offers`, `gift_orders`, `birthday_greetings`, `wallet`, `paid_tiers`, `clips`, `clips_comments`, `social_contacts`, `abandoned_cart`, `public_launch`, `shop_sticker_qr`, `zamtel_collections`, `whatsapp_opt_in_required` | | off |
 
+## B2. New flag, seeded OFF by migration 20261214180000 (PR #1556)
+| Area | Flag | Prod |
+|---|---|---|
+| Public product questions (new questions wait for the shop or an admin to approve; masked) | `product_questions` | OFF when the migration lands. Fails closed: a missing row or a read error also means OFF. King turns it ON after the migration push and the staging check |
+
 ## C. No flag exists, cannot be turned off from admin today
 | Area | How it is controlled now |
 |---|---|

@@ -4,8 +4,9 @@ Platform-disintermediation guard: before a quote is accepted, buyers and
 providers must not exchange direct contact details (phone, WhatsApp, email)
 so the transaction stays inside Convergeo escrow. This util detects Zambian
 phone patterns (incl. spaced/dotted/spelled evasion), WhatsApp/`wa.me`
-links and emails, replaces each hit with a server-side notice token, and
-returns the stripped originals for moderation logging.
+links, emails, web links and bare domains (``example.com``), replaces each hit
+with a server-side notice token, and returns the stripped originals for
+moderation logging.
 
 Prices such as ``K970`` / ``ZMW 1,200`` / ``50000 kwacha`` must survive —
 the phone matcher only fires on Zambian-mobile-shaped digit runs and never
@@ -22,6 +23,9 @@ from dataclasses import dataclass
 # single source for the placeholder used in cleaned quote messages.
 NOTICE_TOKEN = "[contact hidden — keep chat on Convergeo]"
 
+# Placeholder for public text (Q&A, reviews, replies): stored once, shown to every reader.
+PUBLIC_NOTICE = "[contact or link removed]"
+
 # Email addresses.
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
@@ -30,6 +34,27 @@ _LINK_RE = re.compile(
     r"(?:https?://)?(?:wa\.me|(?:chat\.|api\.)?whatsapp\.com)/\S+",
     re.IGNORECASE,
 )
+
+# Any web link: scheme URLs (http, https, ftp), ``www.`` hosts, and bare domains
+# such as ``example.com`` / ``shop.co.zm/page``. Bare domains only match a known
+# TLD so ordinary prose ("3.5mm", "e.g.", "Mr.Banda") is never masked. The path
+# tail is consumed greedily; trailing sentence punctuation is trimmed after.
+# Short TLDs that double as everyday words or sentence glue ("ok.so", "new.To",
+# "see.me", "pay.co") are deliberately left out: without a scheme or ``www.`` they
+# would mask ordinary typos-without-a-space. ``co.zm`` / ``com.zm`` still match via ``zm``.
+_TLDS = (
+    "com|net|org|info|biz|io|dev|xyz|online|shop|store|club|africa|zm|za|zw|ke|ng|tz|eu|gg|website"
+)
+_BARE_HOST = r"(?<![A-Za-z0-9@._%+\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+"
+_URL_RE = re.compile(
+    r"(?:(?:https?|ftp)://|www\.)[^\s<>\"']+"
+    # A "/" path makes it unmistakably a link (bit.ly/x, t.me/shop): any 2+ letter TLD.
+    rf"|{_BARE_HOST}[A-Za-z]{{2,}}\b/[^\s<>\"']*"
+    # No path: only the curated list, so "ok.so" / "new.To" stay readable.
+    rf"|{_BARE_HOST}(?:{_TLDS})\b",
+    re.IGNORECASE,
+)
+_URL_TRAILING_PUNCT = ".,;:!?)]}'\""
 
 # Spelled-out digit runs (evasion), e.g. "zero nine seven one two three ...".
 # Requires >= 6 consecutive number-words so ordinary prose ("one or two") is safe.
@@ -104,7 +129,7 @@ def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
-def strip_contacts(text: str | None) -> StripResult:
+def strip_contacts(text: str | None, notice: str = NOTICE_TOKEN) -> StripResult:
     """Strip contact info from ``text``, replacing each hit with the notice token.
 
     Returns cleaned text, the raw stripped spans (for moderation logging), and
@@ -117,6 +142,10 @@ def strip_contacts(text: str | None) -> StripResult:
     spans: list[tuple[int, int]] = []
     for regex in (_EMAIL_RE, _LINK_RE, _SPELLED_RE):
         spans.extend((m.start(), m.end()) for m in regex.finditer(text))
+    for match in _URL_RE.finditer(text):
+        end = match.start() + len(match.group().rstrip(_URL_TRAILING_PUNCT))
+        if end > match.start():
+            spans.append((match.start(), end))
     spans.extend(_phone_spans(text))
 
     if not spans:
@@ -129,7 +158,7 @@ def strip_contacts(text: str | None) -> StripResult:
     cursor = 0
     for start, end in merged:
         parts.append(text[cursor:start])
-        parts.append(NOTICE_TOKEN)
+        parts.append(notice)
         cursor = end
     parts.append(text[cursor:])
 
