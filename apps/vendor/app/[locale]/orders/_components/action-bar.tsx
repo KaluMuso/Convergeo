@@ -346,6 +346,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [courier, setCourier] = useState<VendorCourierDispatch | null>(null);
+  const [courierEnabled, setCourierEnabled] = useState(false);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ordersClient = useMemo(() => createOrdersClient(getToken), [getToken]);
@@ -367,6 +368,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
 
   const loadOrder = useCallback(async () => {
     setLoading(true);
+    setCourierEnabled(false);
     try {
       const detail = await ordersClient.getOrder(orderId);
       setOrder(detail);
@@ -375,8 +377,15 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         // Courier dispatch v1 — optional; never blocks the order view.
         ordersClient
           .getDelivery(orderId)
-          .then((delivery) => setCourier(delivery.dispatch))
-          .catch(() => setCourier(null));
+          .then((delivery) => {
+            setCourier(delivery.dispatch);
+            // Only an order with its own dispatch gets a buyer handover code.
+            setCourierEnabled(delivery.enabled && delivery.dispatch !== null);
+          })
+          .catch(() => {
+            setCourier(null);
+            setCourierEnabled(false);
+          });
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
@@ -495,7 +504,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
       ) : null}
 
-      <OrderNextStepCard locale={locale} order={order} />
+      <OrderNextStepCard locale={locale} order={order} courierDispatchEnabled={courierEnabled} />
 
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>

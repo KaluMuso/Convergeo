@@ -242,7 +242,7 @@ const metric = (results, url, id) =>
   );
 
 // Explicit expected policy: changing thresholds or aggregation requires a reviewed test change.
-test("all five existing URL policies, mobile profile and three-run contract remain unchanged", () => {
+test("all six URL policies, mobile profile and three-run contract remain unchanged", () => {
   assert.equal(config.ci.collect.numberOfRuns, 3);
   assert.deepEqual(
     config.ci.collect.url.map((u) => new URL(u).pathname),
@@ -252,6 +252,7 @@ test("all five existing URL policies, mobile profile and three-run contract rema
       "/en/p/smartphone-x1",
       "/en/search",
       "/en/checkout",
+      "/en/cart",
     ],
   );
   assert.deepEqual(config.ci.collect.settings, {
@@ -275,7 +276,7 @@ test("all five existing URL policies, mobile profile and three-run contract rema
   });
   for (const url of config.ci.collect.url) {
     const checkout = url.endsWith("checkout"),
-      search = url.endsWith("search");
+      search = url.endsWith("search") || url.endsWith("cart");
     const rows = config.ci.assert.assertMatrix.filter((r) =>
       new RegExp(r.matchingUrlPattern).test(url),
     );
@@ -300,7 +301,7 @@ test("all five existing URL policies, mobile profile and three-run contract rema
       ],
     });
   }
-  assert.equal(evaluateAssertions(config, allReports()).length, 25);
+  assert.equal(evaluateAssertions(config, allReports()).length, 30);
 });
 
 for (const url of config.ci.collect.url) {
@@ -507,10 +508,10 @@ for (const scenario of [
       assert.match(summary.nodeVersion, /^v\d+\./);
       if (["pass", "warn", "notice", "threshold"].includes(scenario)) {
         assert.deepEqual(summary.browserVersions, ["155.0.8059.39"]);
-        assert.equal(calls, 15);
-        assert.equal(manifest.length, 15);
-        assert.equal(manifest.filter((r) => r.isRepresentativeRun).length, 5);
-        assert.equal(new Set(manifest.map((r) => r.jsonPath)).size, 15);
+        assert.equal(calls, 18);
+        assert.equal(manifest.length, 18);
+        assert.equal(manifest.filter((r) => r.isRepresentativeRun).length, 6);
+        assert.equal(new Set(manifest.map((r) => r.jsonPath)).size, 18);
         for (const row of manifest) {
           assert.ok(
             (await readFile(row.htmlPath, "utf8")).startsWith("<!doctype"),
@@ -530,9 +531,9 @@ for (const scenario of [
           ["warn"],
         );
       if (scenario === "threshold")
-        assert.equal(assertions.filter((a) => a.level === "error").length, 5);
+        assert.equal(assertions.filter((a) => a.level === "error").length, 6);
       if (scenario === "notice") {
-        assert.equal(summary.warnings.length, 15);
+        assert.equal(summary.warnings.length, 18);
         assert.deepEqual(summary.warnings[0], {
           url: config.ci.collect.url[0],
           run: 1,
@@ -596,7 +597,7 @@ test("one NO_NAVSTART trace retry retains evidence and all valid budget samples"
       },
     });
     assert.equal(result.exitCode, 0);
-    assert.equal(calls, 16);
+    assert.equal(calls, 19);
     assert.equal(contexts[0].run, contexts[1].run);
     assert.notEqual(contexts[0].diagnosticsPath, contexts[1].diagnosticsPath);
     const output = join(dir, ".lighthouseci");
@@ -616,12 +617,12 @@ test("one NO_NAVSTART trace retry retains evidence and all valid budget samples"
       await readFile(summary.collectionRetries[0].htmlPath, "utf8"),
       /trace fixture/,
     );
-    assert.equal(manifest.length, 15);
-    assert.equal(new Set(manifest.map((entry) => entry.jsonPath)).size, 15);
+    assert.equal(manifest.length, 18);
+    assert.equal(new Set(manifest.map((entry) => entry.jsonPath)).size, 18);
     assert.ok(manifest.every((entry) => entry.summary.performance !== null));
     assert.equal(
       JSON.parse(await readFile(join(output, "content-readiness.json"))).length,
-      15,
+      18,
     );
   } finally {
     if (previous === undefined) delete process.env.CI_PERF_HARNESS;
@@ -696,7 +697,7 @@ test("a recovered trace still fails the original performance budget", async () =
       },
     });
     assert.equal(result.exitCode, 1);
-    assert.equal(calls, 16);
+    assert.equal(calls, 19);
     const output = join(dir, ".lighthouseci");
     const summary = JSON.parse(
       await readFile(join(output, "run-summary.json")),
@@ -707,10 +708,10 @@ test("a recovered trace still fails the original performance budget", async () =
     );
     assert.deepEqual(summary.errors, []);
     assert.equal(summary.collectionRetries.length, 1);
-    assert.equal(manifest.length, 15);
+    assert.equal(manifest.length, 18);
     assert.equal(
       assertions.filter((assertion) => assertion.level === "error").length,
-      5,
+      6,
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -840,7 +841,7 @@ for (const ready of [true, false]) {
         },
       });
       assert.equal(result.exitCode, ready ? 0 : 1);
-      assert.equal(calls, ready ? 15 : 1);
+      assert.equal(calls, ready ? 18 : 1);
       const output = join(dir, ".lighthouseci");
       const readiness = JSON.parse(
         await readFile(join(output, "content-readiness.json")),

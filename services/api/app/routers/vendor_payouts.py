@@ -573,6 +573,13 @@ async def change_payout_method(
     )
 
     normalized_msisdn = _normalize_msisdn(body.payout_msisdn)
+    if re.fullmatch(r"0\d{9}", normalized_msisdn) is None:
+        raise AppError(
+            code="invalid_msisdn",
+            message="Enter the Mobile Money number as 10 digits, for example 0971234567",
+            http_status=422,
+            details={"field": "payout_msisdn"},
+        )
     if body.payout_rail not in PAYOUT_RAILS:
         raise AppError(
             code="invalid_rail",
