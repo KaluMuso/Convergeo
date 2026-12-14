@@ -33,6 +33,9 @@ import type { PaymentOptions, PaymentStepLabels, ValidatedPayment } from "./step
 import type { ReviewPayment, ReviewStepLabels } from "./step-review";
 import type { FulfilmentMode, LeadTimePhrases, SaleUnit } from "../../_components/sale-quantity";
 
+/** A reservation error with more than this left on the timer is a replaced session, not a timeout. */
+const REPLACED_SESSION_MIN_REMAINING_MS = 30_000;
+
 /** Lazy — step 3 is only reached after contact + fulfilment; keeps /checkout first-load JS in budget. */
 const StepPayment = dynamic(() => import("./step-payment").then((mod) => mod.StepPayment), {
   ssr: false,
@@ -524,6 +527,9 @@ function IdentityCheckoutShell({
   const retrying = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
+  // The contact number typed for calls (pilot, unverified), kept so a recovered
+  // checkout does not ask for it again.
+  const typedContactPhone = useRef<string | undefined>(undefined);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -562,9 +568,33 @@ function IdentityCheckoutShell({
 
   const cartPath = `/${locale}/cart`;
 
+  /**
+   * Starting a checkout abandons the buyer's other pending checkouts (second tab,
+   * second device, a remounted page). The abandoned one still counts down, then
+   * fails with "reservation expired" while its timer shows time left. When that
+   * happens with time remaining, start a fresh checkout here instead of telling
+   * the buyer their time ran out. Once per mount, so it cannot loop.
+   */
+  const recoveredOnce = useRef(false);
+  const recoverReplacedSession = useCallback((): boolean => {
+    if (recoveredOnce.current || !checkoutSession || !isCurrent()) return false;
+    const remainingMs = new Date(checkoutSession.expires_at).getTime() - Date.now();
+    if (!(remainingMs > REPLACED_SESSION_MIN_REMAINING_MS)) return false;
+    recoveredOnce.current = true;
+    started.current = false;
+    setCheckoutSession(null);
+    setFulfilmentTotals(null);
+    setPaymentSelection(null);
+    setPaymentOptions(null);
+    setStep(0);
+    return true;
+  }, [checkoutSession, isCurrent]);
+
   const initSession = useCallback(
-    async (accessToken: string, unverifiedPhone?: string) => {
+    async (accessToken: string, typedPhone?: string) => {
       if (!isCurrent() || started.current) return;
+      if (typedPhone) typedContactPhone.current = typedPhone;
+      const unverifiedPhone = typedPhone ?? typedContactPhone.current;
       started.current = true;
       setInitializing(true);
       setErrorMessage(null);
@@ -869,6 +899,7 @@ function IdentityCheckoutShell({
           countdownLabels={labels.countdown}
           reservationExpiredMessage={labels.reservationExpired}
           cartPath={cartPath}
+          onSessionLost={recoverReplacedSession}
           onComplete={(totals) => {
             if (!isCurrent()) return;
             setFulfilmentTotals(totals);
@@ -954,6 +985,7 @@ function IdentityCheckoutShell({
             } catch (error) {
               const failure = classifyPlaceOrderError(error);
               if (failure.kind === "return_to_cart") {
+                if (failure.notice === "reservation_expired" && recoverReplacedSession()) return;
                 // The hold lapsed or the cart moved on: only a fresh checkout can
                 // succeed, so explain it on the cart instead of looping here.
                 if (isCurrent()) router.push(`${cartPath}?notice=${failure.notice}`);
