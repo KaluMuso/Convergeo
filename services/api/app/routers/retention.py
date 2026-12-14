@@ -30,7 +30,8 @@ from app.routers.catalog import (
     build_catalog_candidates,
     catalog_item_from_candidate,
 )
-from app.services.moderation.contact_strip import strip_contacts
+from app.services.db_chunk import chunked_in_query
+from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
@@ -44,8 +45,7 @@ MAX_LISTING_ALERTS = 100
 AUTO_HIDE_FLAGS = 3
 QUESTION_MAX_CHARS = 500
 ANSWER_MAX_CHARS = 1000
-# Neutral placeholder for public Q&A text (stored once, shown to every reader).
-QA_NOTICE = "[contact or link removed]"
+QA_NOTICE = PUBLIC_NOTICE
 logger = logging.getLogger(__name__)
 ALLOWED_FILTER_KEYS = frozenset(
     {"category_path", "min_price", "max_price", "condition", "min_rating", "sort", "kind"}
@@ -547,6 +547,27 @@ class AnswerIn(BaseModel):
     body: str = Field(min_length=2, max_length=1000)
 
 
+def _questions_enabled(client: Any) -> bool:
+    """``product_questions`` flag: default ON; only an explicit OFF row switches Q&A off."""
+    try:
+        rows = _rows(
+            client.table("feature_flags")
+            .select("enabled")
+            .eq("flag", "product_questions")
+            .execute()
+        )
+    except Exception:
+        return True
+    return not (rows and rows[0].get("enabled") is False)
+
+
+def _require_questions_enabled(client: Any) -> None:
+    if not _questions_enabled(client):
+        raise AppError(
+            code="feature_disabled", message="Product questions are off", http_status=404
+        )
+
+
 def _active_product_id(client: Any, slug: str) -> str:
     rows = _rows(
         client.table("products").select("id").eq("slug", slug).eq("status", "active").execute()
@@ -562,6 +583,7 @@ def list_questions(
     supabase: Annotated[Any, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> list[QuestionOut]:
+    _require_questions_enabled(supabase.client)
     product_id = _active_product_id(supabase.client, slug)
     questions = _rows(
         supabase.client.table("product_questions")
@@ -629,6 +651,7 @@ def ask_question(
     supabase: Annotated[Any, Depends(get_supabase_client)],
 ) -> QuestionOut:
     _limit(supabase.client, SENSITIVE_WRITE, user.id)
+    _require_questions_enabled(supabase.client)
     product_id = _active_product_id(supabase.client, slug)
     # Public text: phone numbers, e-mails and links never reach the page, and a
     # new question stays "pending" until a vendor or admin approves or answers it.
@@ -670,10 +693,10 @@ def _notify_vendors_of_question(client: Any, *, product_id: str, question_id: st
         for vendor_id in sorted(vendor_ids):
             enqueue_outbox_row(
                 client,
-                event_type="enquiry-opened",
+                event_type="product-question-asked",
                 entity_id=f"pq:{question_id}:{vendor_id}",
                 channel="email",
-                template="enquiry_opened",
+                template="product_question_asked",
                 payload={
                     "vendor_id": vendor_id,
                     "product_id": product_id,
@@ -760,6 +783,7 @@ def answer_question(
             question_id=question_id,
             to_status="published",
             actor_id=user.id,
+            actor_roles=frozenset(user.roles),
             action="qa.question.publish_on_answer",
         )
     return AnswerOut(id=str(created[0]["id"]), body=str(created[0]["body"]), author_role=role)
@@ -805,6 +829,7 @@ def review_question(
         question_id=question_id,
         to_status=body.status,
         actor_id=user.id,
+        actor_roles=frozenset(user.roles),
         action="qa.question.review",
     ):
         raise AppError(code="conflict", message="Question was already reviewed", http_status=409)
@@ -812,7 +837,13 @@ def review_question(
 
 
 def _transition_pending_question(
-    client: Any, *, question_id: str, to_status: str, actor_id: str, action: str
+    client: Any,
+    *,
+    question_id: str,
+    to_status: str,
+    actor_id: str,
+    actor_roles: frozenset[str],
+    action: str,
 ) -> bool:
     """Move a question out of ``pending`` exactly once; audit it. False if already moved."""
     changed = _rows(
@@ -827,6 +858,7 @@ def _transition_pending_question(
     client.table("audit_log").insert(
         {
             "actor": actor_id,
+            "actor_roles": sorted(actor_roles),
             "action": action,
             "entity_type": "product_questions",
             "entity_id": question_id,
@@ -872,19 +904,28 @@ def list_pending_questions_for_vendor(
     product_ids = sorted({str(row["product_id"]) for row in listings if row.get("product_id")})
     if not product_ids:
         return []
-    questions = _rows(
-        supabase.client.table("product_questions")
-        .select("id, product_id, body, created_at")
-        .in_("product_id", product_ids)
-        .eq("status", "pending")
-        .order("created_at", desc=True)
-        .limit(limit)
-        .execute()
+    questions = chunked_in_query(
+        product_ids,
+        run=lambda chunk: (
+            supabase.client.table("product_questions")
+            .select("id, product_id, body, created_at")
+            .in_("product_id", chunk)
+            .eq("status", "pending")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        ),
     )
+    questions.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
+    questions = questions[:limit]
+    wanted = sorted({str(row["product_id"]) for row in questions})
     slugs = {
         str(row["id"]): row.get("slug")
-        for row in _rows(
-            supabase.client.table("products").select("id, slug").in_("id", product_ids).execute()
+        for row in chunked_in_query(
+            wanted,
+            run=lambda chunk: (
+                supabase.client.table("products").select("id, slug").in_("id", chunk).execute()
+            ),
         )
     }
     return [

@@ -263,6 +263,12 @@ class TestEvasionThreshold:
         "www.my-shop.co.zm/phones",
         "WWW.Example.COM",
         "buy at my-shop.zm/p/1.",
+        "join bit.ly/x today",
+        "map goo.gl/maps/x",
+        "chat t.me/shop",
+        "page fb.me/x",
+        "see linktr.ee/shop",
+        "visit myshop.co/abc",
     ],
 )
 def test_links_and_bare_domains_are_masked(text: str) -> None:

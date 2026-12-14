@@ -530,7 +530,7 @@ def test_new_question_notifies_vendor_once_without_the_text(
         http, fake, monkeypatch, "Is this unlocked for all SIMs?"
     )
     [outbox] = fake.table("notification_outbox").rows
-    assert outbox["template"] == "enquiry_opened" and outbox["channel"] == "email"
+    assert outbox["template"] == "product_question_asked" and outbox["channel"] == "email"
     assert outbox["payload"]["vendor_id"] == "vendor-1"
     assert outbox["payload"]["question_id"] == qid
     assert "unlocked" not in str(outbox["payload"])
@@ -582,6 +582,21 @@ def test_vendor_can_approve_or_hide_but_other_users_cannot(
     assert http.get("/products/phone-x/questions").json()[0]["id"] == qid
 
 
+def test_product_questions_flag_off_hides_and_refuses(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, headers = _seed_pending_question(http, fake, monkeypatch, "Is this unlocked for all SIMs?")
+    fake.table("feature_flags").rows.append({"flag": "product_questions", "enabled": False})
+    assert http.get("/products/phone-x/questions").status_code == 404
+    refused = http.post(
+        "/products/phone-x/questions", headers=headers, json={"body": "Another question?"}
+    )
+    assert refused.status_code == 404
+    assert len(fake.table("product_questions").rows) == 1
+    fake.table("feature_flags").rows[0]["enabled"] = True
+    assert http.get("/products/phone-x/questions").status_code == 200
+
+
 def test_review_guards_and_audit(
     http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -617,6 +632,7 @@ def test_review_guards_and_audit(
     assert again.status_code in (404, 409)
     audit = [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
     assert len(audit) == 1 and audit[0]["after"] == {"status": "published"}
+    assert audit[0]["actor_roles"] == ["vendor"]
 
 
 def test_admin_can_hide_pending_question(

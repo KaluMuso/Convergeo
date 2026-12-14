@@ -20,3 +20,10 @@ alter table public.product_questions
 
 create index if not exists product_questions_pending_idx
   on public.product_questions (product_id, created_at desc) where status = 'pending';
+
+-- Pilot switch (King, 14 Dec 2026): OFF hides the Q&A box and refuses new questions.
+-- Default ON. Reversible: delete from public.feature_flags where flag = 'product_questions';
+insert into public.feature_flags (flag, enabled, description) values
+  ('product_questions', true,
+   'Public product questions on product pages (new questions wait for the shop or an admin to approve). OFF = the question box is hidden and no new questions are accepted.')
+on conflict (flag) do nothing;

@@ -23,6 +23,9 @@ from dataclasses import dataclass
 # single source for the placeholder used in cleaned quote messages.
 NOTICE_TOKEN = "[contact hidden — keep chat on Convergeo]"
 
+# Placeholder for public text (Q&A, reviews, replies): stored once, shown to every reader.
+PUBLIC_NOTICE = "[contact or link removed]"
+
 # Email addresses.
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
@@ -42,10 +45,13 @@ _LINK_RE = re.compile(
 _TLDS = (
     "com|net|org|info|biz|io|dev|xyz|online|shop|store|club|africa|zm|za|zw|ke|ng|tz|eu|gg|website"
 )
+_BARE_HOST = r"(?<![A-Za-z0-9@._%+\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+"
 _URL_RE = re.compile(
-    rf"(?:(?:https?|ftp)://|www\.)[^\s<>\"']+"
-    rf"|(?<![A-Za-z0-9@._%+\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{{0,61}}[A-Za-z0-9])?\.)+"
-    rf"(?:{_TLDS})\b(?:/[^\s<>\"']*)?",
+    r"(?:(?:https?|ftp)://|www\.)[^\s<>\"']+"
+    # A "/" path makes it unmistakably a link (bit.ly/x, t.me/shop): any 2+ letter TLD.
+    rf"|{_BARE_HOST}[A-Za-z]{{2,}}\b/[^\s<>\"']*"
+    # No path: only the curated list, so "ok.so" / "new.To" stay readable.
+    rf"|{_BARE_HOST}(?:{_TLDS})\b",
     re.IGNORECASE,
 )
 _URL_TRAILING_PUNCT = ".,;:!?)]}'\""
