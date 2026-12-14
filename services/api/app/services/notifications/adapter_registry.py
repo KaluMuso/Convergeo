@@ -13,6 +13,7 @@ is explicitly truthy — production WhatsApp/SMS/email must not fire from stagin
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 
 from app.core.env_guards import outbound_suppressed
@@ -26,6 +27,7 @@ from app.services.notifications.adapters.base import (
 from app.services.notifications.adapters.email import build_email_adapter
 from app.services.notifications.adapters.sms import build_sms_adapter
 from app.services.notifications.adapters.whatsapp import WhatsAppAdapter
+from app.services.notifications.staging_allowlist import wrap_with_allowlist
 
 logger = logging.getLogger(__name__)
 
@@ -74,4 +76,7 @@ def build_adapters() -> dict[str, ChannelAdapter]:
         logger.error("Email adapter not configured (RESEND_API_KEY); email sends will retry")
         adapters["email"] = UnconfiguredAdapter("email", retryable=True)
 
+    if os.environ.get("ENV", "").strip().lower() == "staging":
+        # Outbound is on for staging: only allowlisted recipients may receive anything.
+        return wrap_with_allowlist(adapters)
     return adapters
