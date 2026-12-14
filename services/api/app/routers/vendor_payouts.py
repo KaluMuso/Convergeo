@@ -64,7 +64,7 @@ class PayoutBalances(StrictModel):
     # Payout policy (platform_config): auto-payout once released balance reaches the
     # threshold; the vendor-borne transfer fee is deducted from each payout (0 when the
     # platform absorbs it). UI: "K{released} of K{threshold} until your next payout".
-    payout_threshold_ngwee: int = 15_000
+    payout_threshold_ngwee: int = 30_000
     payout_fee_ngwee: int = 0
 
 

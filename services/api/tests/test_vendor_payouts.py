@@ -313,7 +313,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
     assert balances.escrow_held_ngwee == 250_000
     assert balances.released_available_ngwee == 125_000
     assert balances.paid_out_ngwee == 75_000
-    assert balances.payout_threshold_ngwee == 15_000
+    assert balances.payout_threshold_ngwee == 30_000
     assert balances.payout_fee_ngwee == 850
     assert balances.payouts_blocked is False
     assert balances.released_available_ngwee == 125_000
