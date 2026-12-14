@@ -178,6 +178,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "⚠ That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
       "saveContactPhone": "Save number and continue",
@@ -214,9 +215,9 @@
         "tip2": "Lembeni area ne street, ne cimo icingalanga geti lyenu, nga ni colour yalyo.",
         "tip3": "Shalikeni foni yenu ili on. Rider kuti amutumina pa namba yenu pa kumusanga.",
         "landmarkRequired": "Lembeni landmark ne area pa kuti rider amusange.",
-        "cutoffTitle": "Tumeni order ilyo 14:00 tailafika, mukapokelela lelo",
-        "cutoffBefore": "Nga mwatuma order pa ntanshi ya 14:00 (inshita ya Lusaka), ifintu ifili mu stock fikesa mu Lusaka lelo, seller nga asuminisha.",
-        "cutoffAfter": "Ninshita ya pa numa ya 14:00 mu Lusaka, e ico ifili mu stock fikesa mailo, seller nga asuminisha.",
+        "cutoffTitle": "⚠ When will it arrive?",
+        "cutoffBefore": "⚠ Lusaka delivery. If the shop confirms your order before 14:00, it leaves the shop today. Most orders arrive the next day.",
+        "cutoffAfter": "⚠ The shop confirmed after 14:00, so your order leaves the shop tomorrow. Most orders arrive the day after.",
         "cutoffMadeToOrder": "Ifintu ifipangwa pa order fitumwa ilyo fyapwa — moneni inshita ya cila cintu.",
         "promiseToday": "Delivery lelo, {start}–{end}",
         "promiseTomorrow": "Delivery mailo, {start}–{end}",
@@ -290,7 +291,8 @@
       "codNeedsVerifiedPhone": "Cash on delivery ifwaya inambala ya foni iyakumanishiwa. Lipileni na Mobile Money nangu card, nangu mwisenda ku shopu.",
       "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "pending": {
       "cancelledBody": "Mwakana mobile money prompt. Mungawesha limbi nangu saleni payment method yambi pa checkout.",
@@ -328,7 +330,8 @@
         "helpBody": "Tumineni na namba ya order ilyo order tailatumwa.",
         "contactCta": "Tumineni support",
         "continueShopping": "Konkeni ukushita"
-      }
+      },
+      "neutralTitle": "⚠ Order yenu"
     },
     "reservationExpired": "Reservation yenu yafwile — ifintu fyabwelela mu cart yenu.",
     "review": {

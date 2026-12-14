@@ -47,7 +47,7 @@ export function Switch({
         <span
           aria-hidden="true"
           className={cx(
-            "block h-7 w-12 rounded-pill border border-border bg-bg-2",
+            "block h-7 w-12 rounded-pill border border-border-input bg-bg-2",
             "transition-[background-color,border-color] duration-fast ease-std",
             "motion-reduce:transition-none",
             "peer-focus-visible:shadow-focusRing",

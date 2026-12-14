@@ -58,6 +58,22 @@ describe("order guidance", () => {
     wrap(<OrderPaymentExplainer cod paid={false} />);
     expect(screen.getByText(/pays the rider in cash/)).toBeInTheDocument();
     expect(screen.getByText(/Convergeo settles the order money with you/)).toBeInTheDocument();
+    expect(screen.getByTestId("vendor-order-cod-call-first")).toHaveTextContent(
+      /call the customer's number/,
+    );
+  });
+
+  it("shows the customer's number on cash orders only when one is given", () => {
+    wrap(<OrderPaymentExplainer cod paid={false} customerPhone="+260971234567" />);
+    expect(screen.getByTestId("vendor-order-cod-customer-phone")).toHaveAttribute(
+      "href",
+      "tel:+260971234567",
+    );
+  });
+
+  it("never shows a phone on a prepaid order", () => {
+    wrap(<OrderPaymentExplainer cod={false} paid customerPhone="+260971234567" />);
+    expect(screen.queryByTestId("vendor-order-cod-customer-phone")).not.toBeInTheDocument();
   });
 
   it("renders the full lifecycle with the current step marked", () => {
@@ -76,5 +92,54 @@ describe("order guidance", () => {
     expect(items[2]).toHaveAttribute("aria-current", "step");
     expect(items[2]).toHaveAttribute("data-step-status", "processing");
     expect(items[5]).toHaveAttribute("data-step-state", "upcoming");
+  });
+  it("a delivery order marked ready for the rider waits for the rider, not a buyer", () => {
+    wrap(
+      <OrderNextStepCard
+        locale="en"
+        order={{ status: "ready", fulfilment: "delivery", cod: true, paid: false }}
+      />,
+    );
+    const card = screen.getByTestId("vendor-order-next-step");
+    expect(card).toHaveAttribute("data-step", "awaitRider");
+    expect(within(card).getByText("Hand the parcel to the rider")).toBeInTheDocument();
+    expect(card.textContent ?? "").not.toMatch(/customer|QR|PIN|pickup|scan/i);
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows the ready step and marks earlier steps done on a ready delivery order", () => {
+    wrap(
+      <OrderStatusTimeline
+        order={{
+          status: "ready",
+          fulfilment: "delivery",
+          timeline: [{ to_status: "ready", note: null, created_at: "2026-11-13T09:00:00Z" }],
+        }}
+        statusLabel={(status) => status}
+      />,
+    );
+    const items = within(screen.getByTestId("vendor-order-timeline")).getAllByRole("listitem");
+    expect(items).toHaveLength(7);
+    // `placed` has no timeline event but is behind the current step, so it is done.
+    expect(items[0]).toHaveAttribute("data-step-state", "done");
+    expect(items[3]).toHaveAttribute("data-step-status", "ready");
+    expect(items[3]).toHaveAttribute("aria-current", "step");
+    expect(items[4]).toHaveAttribute("data-step-state", "upcoming");
+  });
+
+  it("every vendor action has a help line and a fulfilment-aware ready label", () => {
+    const orders = vendorMessages.orders;
+    for (const action of [
+      "confirm",
+      "reject",
+      "pack",
+      "ship",
+      "ready_for_pickup",
+      "ready_for_collection",
+    ]) {
+      expect(orders.actions.after).toHaveProperty(action);
+    }
+    expect(orders.status.readyForRider).toBeTruthy();
+    expect(orders.success.readyForRider).toBeTruthy();
   });
 });
