@@ -60,9 +60,9 @@ Embed JSON-LD `<script type="application/ld+json">` in `order_confirmed`, `order
 
 ## 5. Later (tracked as post-pilot issues)
 
-Weekly personalised picks (separate marketing opt-in + one-click unsubscribe, `List-Unsubscribe` + `List-Unsubscribe-Post`); back-in-stock and price-drop alerts; DMARC to `p=quarantine`, then BIMI.
+Weekly personalised picks (separate marketing opt-in + one-click unsubscribe, `List-Unsubscribe` + `List-Unsubscribe-Post`); back-in-stock and price-drop alerts; DMARC to `p=quarantine` once reports confirm alignment, then BIMI.
 
-DMARC record (King, in Cloudflare DNS): host `_dmarc.vergeo5.com`, TXT `v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@vergeo5.com; adkim=s; aspf=s`. Check the current record first and keep any existing `rua`; confirm Resend DKIM/SPF align (mail.vergeo5.com sends are aligned in strict mode only if the From domain matches, so use `adkim=r; aspf=r` if reports show failures). BIMI later needs `p=quarantine` or stricter, an SVG logo, and usually a VMC certificate.
+DMARC record (King applies this himself in Cloudflare DNS, only after DMARC reports confirm that Resend and the Gmail "send as" address both align; until then keep `p=none`): host `_dmarc.vergeo5.com`, TXT `v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@vergeo5.com; adkim=s; aspf=s`. Check the current record first and keep any existing `rua`; confirm Resend DKIM/SPF align (mail.vergeo5.com sends are aligned in strict mode only if the From domain matches, so use `adkim=r; aspf=r` if reports show failures). BIMI later needs `p=quarantine` or stricter, an SVG logo, and usually a VMC certificate.
 
 ## Build split (small PRs, in order)
 
@@ -78,4 +78,4 @@ DMARC record (King, in Cloudflare DNS): host `_dmarc.vergeo5.com`, TXT `v=DMARC1
 
 - Nothing in B1-B5 reaches production before the pilot go/no-go (Thu 17 Dec 18:00 Lusaka) has passed; merge them one PR at a time after the 18 Dec pilot start, with a prod smoke between merges. Only a King-approved pre-pilot exception (for example the receipt email split) moves earlier.
 - Each PR is checked before it merges: no money, migration or flag change; email copy says email or in-app, never WhatsApp, until WhatsApp is live; every template renders under 100KB and at 360px.
-- B6 (Google Email Markup registration, DMARC `p=quarantine`) only happens after the rich emails are live and the DMARC reports show Resend and the Gmail "send as" address both pass.
+- B6 (Google Email Markup registration, then DMARC `p=quarantine` applied by King) only happens after the rich emails are live and the DMARC reports show Resend and the Gmail "send as" address both pass.
