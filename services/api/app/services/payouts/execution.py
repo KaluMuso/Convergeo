@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from dataclasses import dataclass
@@ -40,6 +41,8 @@ from app.services.payouts.resolve_check import (
     notify_payout_held,
     run_resolve_name_check,
 )
+
+logger = logging.getLogger(__name__)
 
 MOMO_RAILS = frozenset({"mtn", "airtel", "zamtel"})
 BANK_SETTLEMENT_HOURS = (24, 36)
@@ -203,6 +206,10 @@ def assert_payout_destination_supported(
 
     if profile.rail == "zamtel" or profile.operator == "zamtel" or is_zamtel_number(profile.phone):
         if not flag_enabled(service_client.client, ZAMTEL_PAYOUT_FLAG):
+            logger.warning(
+                "payout refused: Zamtel destination while payout_zamtel_enabled is off",
+                extra={"vendor_id": profile.vendor_id, "rail": profile.rail},
+            )
             raise AppError(
                 code="payout.zamtel_unavailable",
                 message="Zamtel payouts are not available yet",

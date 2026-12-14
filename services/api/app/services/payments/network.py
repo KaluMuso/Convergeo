@@ -45,6 +45,8 @@ _ZAMTEL_PREFIXES = frozenset({"95", "55", "75"})
 
 def _national_prefix(value: str) -> str:
     digits = "".join(ch for ch in value if ch.isdigit())
+    if digits.startswith("00"):  # international dial prefix: 00260..., 0260... after a typo
+        digits = digits[2:]
     if digits.startswith("260"):
         digits = digits[3:]
     elif digits.startswith("0"):

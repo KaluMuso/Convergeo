@@ -383,12 +383,6 @@ async def retry_payout_row(
                 if exc.code == "payout_method_held":
                     return "skipped"
                 raise
-            try:
-                assert_payout_destination_supported(service_client, profile)
-            except AppError as exc:
-                if exc.code == "payout.zamtel_unavailable":
-                    return "skipped"
-                raise
         if _destination_changed_since_check(snapshot, profile):
             # Nothing was sent: keep never_sent, stay held, and require a fresh
             # name check (cancel and recreate the payout) before any send.
@@ -412,6 +406,14 @@ async def retry_payout_row(
                 actor_id=SYSTEM_ACTOR_ID,
             )
             return "manual"
+        if not _is_customer_refund(snapshot):
+            # After the destination-changed check so that manual alert still fires first.
+            try:
+                assert_payout_destination_supported(service_client, profile)
+            except AppError as exc:
+                if exc.code == "payout.zamtel_unavailable":
+                    return "skipped"
+                raise
         claimed = _claim_first_dispatch(
             service_client,
             payout_row=payout_row,

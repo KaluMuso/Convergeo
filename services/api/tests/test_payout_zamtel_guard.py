@@ -144,3 +144,77 @@ async def test_zamtel_allowed_through_guard_when_flag_on(
     _flag(fake_client, True)
     profile = load_vendor_payout_profile(service_client, VENDOR_ID)
     assert_payout_destination_supported(service_client, profile)  # no raise
+
+
+def _never_sent_row(phone: str, operator: str) -> dict[str, Any]:
+    return {
+        "id": "99999999-9999-9999-9999-999999999999",
+        "vendor_id": VENDOR_ID,
+        "amount_ngwee": 30_000,
+        "rail": operator,
+        "lenco_reference": "pay-zamtel-guard",
+        "status": "pending",
+        "resolve_snapshot": {
+            "matched": True,
+            "phone": phone,
+            "operator": operator,
+            "rail": operator,
+            "legal_name": "Jane Phiri",
+            "account_number": None,
+            "bank_id": None,
+            "dispatch": {"state": "never_sent"},
+        },
+    }
+
+
+@pytest.mark.parametrize("variant", ["kyc", "payout_msisdn"])
+async def test_retry_never_sent_zamtel_row_skipped_when_flag_off(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    variant: str,
+) -> None:
+    from app.services.payouts.retry import retry_payout_row
+
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    if variant == "kyc":
+        _set_kyc_phone(fake_client, "0951111111", "zamtel")
+        row = _never_sent_row("0951111111", "zamtel")
+    else:
+        fake_client.tables["vendors"].rows[0].update(
+            {"payout_msisdn": "0951111111", "payout_rail": "mtn"}
+        )
+        row = _never_sent_row("0951111111", "mtn")
+    momo = AsyncMock()
+    before = dict(row)
+    outcome = await retry_payout_row(
+        service_client,
+        row,
+        query_transfer_status=AsyncMock(),
+        initiate_momo_payout=momo,
+        initiate_bank_payout=AsyncMock(),
+    )
+    assert outcome == "skipped"
+    momo.assert_not_called()
+    assert row == before
+
+
+async def test_retry_zamtel_flag_on_passes_the_guard(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.services.payouts.execution import assert_payout_destination_supported
+    from app.services.payouts.resolve_check import load_vendor_payout_profile
+
+    _set_kyc_phone(fake_client, "0951111111", "zamtel")
+    _flag(fake_client, True)
+    assert_payout_destination_supported(
+        service_client, load_vendor_payout_profile(service_client, VENDOR_ID)
+    )
+
+
+@pytest.mark.parametrize("phone", ["00260951111111", "+260 95 1111111", "260951111111"])
+async def test_zamtel_prefix_detected_in_international_styles(phone: str) -> None:
+    from app.services.payments.network import is_zamtel_number
+
+    assert is_zamtel_number(phone)
