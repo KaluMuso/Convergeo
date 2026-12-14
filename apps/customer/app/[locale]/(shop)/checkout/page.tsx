@@ -213,6 +213,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       invalidPayer: t("checkout.payment.invalidPayer"),
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
+      codOpenOrderLimit: t("checkout.payment.codOpenOrderLimit"),
       railRejected: t("checkout.payment.railRejected"),
       railMismatch: t("checkout.payment.railMismatch"),
       railZamtel: t("checkout.payment.railZamtel"),

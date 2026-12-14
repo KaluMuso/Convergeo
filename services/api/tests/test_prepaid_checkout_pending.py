@@ -81,6 +81,7 @@ def _place(method: str, *, idempotency_key: str = "client-key-1") -> str:
         patch.object(create_mod, "_load_vendor_owner_ids", return_value={}),
         patch.object(create_mod, "_load_product_names", return_value={}),
         patch.object(create_mod, "_load_orders_for_group", return_value=()),
+        patch.object(create_mod, "enforce_one_open_cod_order", return_value=None),
     ):
         create_orders_atomic(
             client=client,
@@ -137,6 +138,9 @@ def test_cod_order_creation_still_completes_checkout_and_clears_cart() -> None:
     assert "SET status = 'completed'" in update
     assert "idempotency_key = 'cod-key'" in update
     assert "DELETE FROM public.cart_items" in script
+    # One open cash order per account: the guard runs inside the transaction.
+    assert "pg_advisory_xact_lock" in script
+    assert "pg_advisory_xact_lock" not in _place("momo")
 
 
 def test_in_transaction_lock_rejects_a_pending_group_that_already_has_orders() -> None:

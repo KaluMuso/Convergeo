@@ -421,6 +421,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       invalidPayer: messages.payment.invalidPayer,
       railRequired: messages.payment.railRequired,
       codRejected: messages.payment.codRejected,
+      codOpenOrderLimit: messages.payment.codOpenOrderLimit,
       railRejected: messages.payment.railRejected,
       railMismatch: messages.payment.railMismatch,
       railZamtel: messages.payment.railZamtel,
@@ -972,7 +973,9 @@ function IdentityCheckoutShell({
               throw new Error(
                 failure.kind === "cod_ineligible"
                   ? labels.payment.codRejected
-                  : labels.review.placeOrderUnavailable,
+                  : failure.kind === "cod_open_order"
+                    ? (labels.payment.codOpenOrderLimit ?? labels.payment.codRejected)
+                    : labels.review.placeOrderUnavailable,
               );
             }
             if (paymentSelection.method === "cod") {

@@ -157,6 +157,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
       "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
       "saveContactPhone": "Enregistrer le numéro et continuer",
@@ -274,7 +275,8 @@
       "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "Vérifiez votre commande",

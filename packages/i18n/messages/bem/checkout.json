@@ -291,7 +291,8 @@
       "codNeedsVerifiedPhone": "Cash on delivery ifwaya inambala ya foni iyakumanishiwa. Lipileni na Mobile Money nangu card, nangu mwisenda ku shopu.",
       "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "pending": {
       "cancelledBody": "Mwakana mobile money prompt. Mungawesha limbi nangu saleni payment method yambi pa checkout.",

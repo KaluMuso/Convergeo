@@ -20,7 +20,7 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   return {
     title: t("cart.title"),
     loading: t("cart.loading"),
-    trust: t("payment.escrowExplainer"),
+    trust: t("checkout.payment.escrowExplainer"),
     emptyTrust: {
       escrow: t("cart.emptyTrustEscrow"),
       delivery: t("cart.emptyTrustDelivery"),
