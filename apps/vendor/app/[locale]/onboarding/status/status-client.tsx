@@ -12,6 +12,10 @@ import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
 import { KycChecklistCard } from "../_components/kyc-checklist";
 import { resolveHonestStatusVariant, StatusScreen } from "../_components/status-screen";
 import { createKycClient } from "../_lib/kyc-client";
+import {
+  needsVendorRoleRefresh,
+  refreshSessionForVendorRole,
+} from "../_lib/vendor-session-refresh";
 
 import type { KycApplication } from "../_lib/types";
 
@@ -67,6 +71,19 @@ export function StatusPageClient({ locale }: StatusPageClientProps) {
     }
     void load();
   }, [load, session, sessionLoading, reloadKey]);
+
+  const approvedNow =
+    application !== null && resolveHonestStatusVariant(application) === "approved";
+  const staleRole = needsVendorRoleRefresh(session, approvedNow);
+
+  // Approved but the token predates the vendor role: refresh once so the shop opens now, not
+  // when the old token expires (up to an hour).
+  useEffect(() => {
+    if (!staleRole) {
+      return;
+    }
+    void refreshSessionForVendorRole(session?.user?.id ?? "unknown");
+  }, [staleRole, session?.user?.id, session?.access_token]);
 
   if (sessionLoading || loading) {
     return (

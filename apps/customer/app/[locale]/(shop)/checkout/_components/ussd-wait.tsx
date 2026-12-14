@@ -30,6 +30,8 @@ export type PaymentStatusPayload = {
 
 export type PendingLabels = {
   pageTitle: string;
+  /** Heading before the payment kind (cash vs phone) is known, and in the error state. */
+  neutralTitle: string;
   loading: string;
   error: string;
   pollAria: string;
@@ -476,7 +478,7 @@ export function PendingPaymentShell({
   if (sessionLoading || (!statusPayload && !loadError)) {
     return (
       <div className="space-y-4" aria-live="polite">
-        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.neutralTitle}</h1>
         <div className="flex items-center gap-3">
           <Spinner label={labels.loading} />
           <p className="font-body text-sm text-text-3">{labels.loading}</p>
@@ -488,7 +490,7 @@ export function PendingPaymentShell({
   if (loadError) {
     return (
       <div className="space-y-4" data-testid="payment-status-error">
-        <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.neutralTitle}</h1>
         <p role="alert" className="font-body text-sm text-danger">
           {loadError}
         </p>

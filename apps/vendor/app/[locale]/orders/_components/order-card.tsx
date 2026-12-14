@@ -78,7 +78,10 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
   const action = primaryCardAction(order.available_actions);
 
   const statusLabel = (() => {
-    const key = `orders.status.${order.status}` as const;
+    const key =
+      order.status === "ready" && order.fulfilment === "delivery"
+        ? ("orders.status.readyForRider" as const)
+        : (`orders.status.${order.status}` as const);
     try {
       return t(key);
     } catch {

@@ -135,4 +135,33 @@ describe("AdminShell auth route transitions", () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(returnedButton);
   });
+
+  it("hides the theme toggle below lg", async () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await renderRoute("/en");
+    const slot = container.querySelector('[data-testid="admin-theme-toggle-slot"]');
+    expect(slot?.classList.contains("hidden")).toBe(true);
+    expect(slot?.classList.contains("lg:inline-flex")).toBe(true);
+  });
+});
+
+describe("AdminShell solid chrome", () => {
+  it("renders header, sidebar and menu sheet with the solid chrome classes (no glass)", async () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await renderRoute("/en");
+    const header = container.querySelector("header");
+    expect(header?.className).toContain("v-chrome v-chrome--top");
+    const aside = container.querySelector(".v-chrome--side");
+    expect(aside).not.toBeNull();
+    const menuButton = container.querySelector<HTMLButtonElement>("button[aria-controls]");
+    await act(async () => menuButton?.click());
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.matches(".v-chrome") || dialog?.querySelector(".v-chrome")).toBeTruthy();
+    expect(container.innerHTML).not.toContain("v-glass");
+  });
 });

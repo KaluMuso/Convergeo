@@ -20,6 +20,8 @@ export type ClipListing = {
   listing_id: string;
   title: string | null;
   price_ngwee: number;
+  /** Catalog product slug; present when the listing is attached to a product. */
+  product_slug?: string | null;
 };
 
 export type Clip = {

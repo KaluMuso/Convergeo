@@ -2,7 +2,7 @@
  * Plain-language "what happens next" for a vendor order.
  *
  * Mirrors the API order state machine (services/api/app/services/orders/state.py):
- *   delivery: placed → confirmed → processing → shipped → delivered → completed
+ *   delivery: placed → confirmed → processing → (ready) → shipped → delivered → completed
  *   pickup:   placed → confirmed → processing → ready → delivered → completed
  * Any non-terminal status may go to cancelled. This module only decides which
  * explanation to show — the server stays the authority on available actions.
@@ -13,8 +13,8 @@ export type OrderNextStepKey =
   | "pack"
   | "handToRider"
   | "readyForPickup"
-  | "awaitRiderPickup"
   | "awaitCollection"
+  | "awaitRider"
   | "awaitDelivery"
   | "awaitConfirmation"
   | "done"
@@ -24,6 +24,8 @@ export type OrderNextStepKey =
 export type OrderGuidanceInput = {
   status: string;
   fulfilment: string;
+  /** When given, lets the guide tell "shop hands over" from "courier dispatch carries it". */
+  available_actions?: readonly string[];
 };
 
 /** Steps where the vendor has to do something now. */
@@ -32,9 +34,14 @@ export const VENDOR_ACTION_STEPS: ReadonlySet<OrderNextStepKey> = new Set([
   "pack",
   "handToRider",
   "readyForPickup",
+  "awaitRider",
 ]);
 
-export function orderNextStep({ status, fulfilment }: OrderGuidanceInput): OrderNextStepKey {
+export function orderNextStep({
+  status,
+  fulfilment,
+  available_actions,
+}: OrderGuidanceInput): OrderNextStepKey {
   const pickup = fulfilment === "pickup";
   switch (status) {
     case "placed":
@@ -44,7 +51,15 @@ export function orderNextStep({ status, fulfilment }: OrderGuidanceInput): Order
     case "processing":
       return pickup ? "readyForPickup" : "handToRider";
     case "ready":
-      return pickup ? "awaitCollection" : "awaitRiderPickup";
+      // A delivery order in `ready` (event ready_for_collection) waits for the RIDER, not
+      // for a buyer at the counter; the shop still has to hand over and mark it sent.
+      if (pickup) {
+        return "awaitCollection";
+      }
+      // Courier dispatch hides `ship` from the shop: nothing for the shop to do then.
+      return available_actions && !available_actions.includes("ship")
+        ? "awaitDelivery"
+        : "awaitRider";
     case "shipped":
       return "awaitDelivery";
     case "delivered":
@@ -68,7 +83,7 @@ export function isBoundByDispatchCutoff(input: OrderGuidanceInput): boolean {
     return false;
   }
   const step = orderNextStep(input);
-  return step === "confirm" || step === "pack" || step === "handToRider";
+  return step === "confirm" || step === "pack" || step === "handToRider" || step === "awaitRider";
 }
 
 export type TimelineStepState = "done" | "current" | "upcoming";
@@ -87,10 +102,23 @@ export type OrderTimelineStep = {
 };
 
 const DELIVERY_PATH = ["placed", "confirmed", "processing", "shipped", "delivered", "completed"];
+// Delivery orders the shop marked "ready for the rider" pass through `ready` before `shipped`.
+const DELIVERY_READY_PATH = [
+  "placed",
+  "confirmed",
+  "processing",
+  "ready",
+  "shipped",
+  "delivered",
+  "completed",
+];
 const PICKUP_PATH = ["placed", "confirmed", "processing", "ready", "delivered", "completed"];
 
-export function orderStatusPath(fulfilment: string): string[] {
-  return fulfilment === "pickup" ? PICKUP_PATH : DELIVERY_PATH;
+export function orderStatusPath(fulfilment: string, includeReady = false): string[] {
+  if (fulfilment === "pickup") {
+    return PICKUP_PATH;
+  }
+  return includeReady ? DELIVERY_READY_PATH : DELIVERY_PATH;
 }
 
 /**
@@ -105,7 +133,10 @@ export function orderTimelineSteps(
   for (const event of order.timeline) {
     latestByStatus.set(event.to_status, event);
   }
-  const path = orderStatusPath(order.fulfilment);
+  const path = orderStatusPath(
+    order.fulfilment,
+    order.status === "ready" || latestByStatus.has("ready"),
+  );
 
   if (order.status === "cancelled") {
     const reached = path.filter((status) => status === "placed" || latestByStatus.has(status));
@@ -140,4 +171,18 @@ export function orderTimelineSteps(
     }
     return { status, state, at: event?.created_at ?? null, note: event?.note ?? null };
   });
+}
+
+/**
+ * What the rider (or the shop, at its counter) collects in cash: the items plus the delivery
+ * fee. Showing the fee alone made a K180 order look like it was due K30.
+ */
+export function cashToCollectNgwee(order: {
+  items: { unit_price_ngwee: number; qty: number }[];
+  delivery_fee_ngwee: number;
+}): number {
+  return (
+    order.items.reduce((sum, item) => sum + item.unit_price_ngwee * item.qty, 0) +
+    order.delivery_fee_ngwee
+  );
 }

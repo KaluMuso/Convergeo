@@ -63,7 +63,6 @@
     "ariaLabel": "Chilankhulo, contact, ndi social links",
     "socialAria": "Social media",
     "facebookAria": "⚠ Convergeo pa Facebook",
-    "twitterAria": "⚠ Convergeo pa X",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
@@ -138,7 +137,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {
