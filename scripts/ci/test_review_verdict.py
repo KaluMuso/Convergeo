@@ -88,7 +88,8 @@ class MainFlowTests(unittest.TestCase):
 
     RUN_STARTED = "2026-12-10T10:00:00Z"
 
-    def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = ""):
+    def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = "",
+             head_date: str = ""):
         import io
         import os
         from contextlib import redirect_stdout
@@ -104,7 +105,9 @@ class MainFlowTests(unittest.TestCase):
             if "/labels" in joined and "-X" not in args:
                 return labels
             if joined.endswith("/events") or "/events" in joined:
-                return labeled_at if "\t" in labeled_at else f"{labeled_at}\tKaluMuso"
+                return labeled_at if "\t" in labeled_at else f"{labeled_at}\t166307644\t"
+            if "/commits/" in joined:
+                return head_date
             if "/pulls/" in joined and joined.endswith("/files") or "/pulls/7/files" in joined:
                 return files
             if "/actions/runs/" in joined:
@@ -112,7 +115,8 @@ class MainFlowTests(unittest.TestCase):
             return ""  # DELETE label
 
         env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": action,
-               "PR_DRAFT": "false", "RUN_ID": "99"}
+               "PR_DRAFT": "false", "RUN_ID": "99",
+               "PR_HEAD_SHA": "abc" if head_date else ""}
         with mock.patch.object(rv, "_gh", fake_gh), mock.patch.dict(os.environ, env), \
                 redirect_stdout(io.StringIO()):
             rc = rv.main()
@@ -174,6 +178,28 @@ class MainFlowTests(unittest.TestCase):
                                 files="docs/x.md")
         self.assertEqual((rc, deleted), (0, False))
 
+    def test_staging_pushed_via_app_is_ignored(self) -> None:
+        rc, _ = self._run("review-approved\nstaging-pushed",
+                          "2026-12-10T10:00:03Z\t166307644\tclaude",
+                          files="supabase/migrations/1.sql", action="labeled")
+        self.assertEqual(rc, 1)
+
+    def test_stale_label_is_dropped_on_any_action_by_head_commit_date(self) -> None:
+        # a cancelled synchronize run must not leave an approval for an older head
+        rc, deleted = self._run("review-approved", "2026-12-10T09:00:00Z",
+                                action="labeled", head_date="2026-12-10T09:59:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_label_after_head_commit_is_kept_on_any_action(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z",
+                                action="labeled", head_date="2026-12-10T09:59:00Z")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_push_drops_stale_gate_change_label_on_gate_pr(self) -> None:
+        rc, deleted = self._run("review-approved\ngate-change-king", "2026-12-10T09:30:00Z",
+                                files="scripts/ci/review_verdict.py")
+        self.assertEqual((rc, deleted), (1, True))
+
     def test_renaming_the_gate_script_is_caught_via_previous_filename(self) -> None:
         # the jq output lists both the new name and previous_filename
         rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z",
@@ -221,15 +247,22 @@ class MigrationGateTests(unittest.TestCase):
         self.assertFalse(touches_migrations(["apps/x/supabase/config.toml"]))
 
     def test_only_king_label_actor_counts(self) -> None:
-        self.assertTrue(last_actor_is_king([("2026-12-14T10:00:00Z", "KaluMuso")]))
-        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "someone-else")]))
+        self.assertTrue(last_actor_is_king([("2026-12-14T10:00:00Z", "166307644", "")]))
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "999", "")]))
         self.assertFalse(last_actor_is_king([]))
         # the most recent event decides
         self.assertFalse(
             last_actor_is_king(
-                [("2026-12-14T10:00:00Z", "KaluMuso"), ("2026-12-14T11:00:00Z", "bot")]
+                [("2026-12-14T10:00:00Z", "166307644", ""), ("2026-12-14T11:00:00Z", "999", "")]
             )
         )
+
+    def test_github_app_event_is_not_king_even_with_king_actor_id(self) -> None:
+        # labels added by Claude sessions: actor is King, performed via the "claude" app
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "166307644", "claude")]))
+
+    def test_login_lookalike_is_not_enough(self) -> None:
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "KaluMuso", "")]))
 
     # The gate job sparse-checks-out scripts/ci only, so the workflow file is absent there;
     # this test runs in full checkouts (local, services/api CI) and skips in the gate job.

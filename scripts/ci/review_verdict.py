@@ -20,7 +20,12 @@ Rules (see docs/ops/review-verdict-check.md):
     way it drops ``review-approved`` (when the PR touches those files), so each new head
     needs a fresh staging push.
   * ``staging-pushed`` and ``gate-change-king`` only count when the latest ``labeled``
-    event for them was made by ``KaluMuso``; otherwise they are ignored (fail closed).
+    event for them has actor id King's and no GitHub App (``performed_via_github_app``);
+    otherwise they are ignored (fail closed).
+  * ``review-approved``, ``staging-pushed`` (migration PRs) and ``gate-change-king`` (gate
+    PRs) are stale when applied before the head commit's date, on EVERY event (so a
+    cancelled ``synchronize`` run cannot leave a stale label), and on ``synchronize`` also
+    when applied before that run started.
 
 Only the standard library and the ``gh`` CLI are used. The workflow uses ``pull_request``
 (GitHub restricts ``pull_request_target`` on public repositories) and checks out the BASE
@@ -41,8 +46,12 @@ STAGING_PUSHED = "staging-pushed"
 MIGRATION_PREFIX = "supabase/migrations/"
 # Other files that change the database and so also need a staging push first.
 MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
-# Only this account may apply the King-only labels (checked on the label event's actor).
-KING_LOGIN = "KaluMuso"
+# Only King may apply the King-only labels. Checked on the latest ``labeled`` event: the
+# actor's numeric id must be King's AND the event must not be performed via a GitHub App
+# (labels added by Claude sessions show actor KaluMuso with performed_via_github_app "claude").
+# Residual risk: a personal token of King's still looks like King; the real cure is a
+# dedicated machine account for automation.
+KING_ID = "166307644"
 KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
 GATE_PATHS = (".github/workflows/review-verdict.yml",)
 GATE_PREFIXES = ("scripts/ci/review_verdict",)
@@ -74,8 +83,9 @@ def evaluate(
         )
     if migrations_changed and STAGING_PUSHED not in labels:
         return False, (
-            f"This PR touches {MIGRATION_PREFIX}: it needs the '{STAGING_PUSHED}' label, "
-            "which King adds after pushing the migration to staging."
+            f"This PR touches database files ({MIGRATION_PREFIX}, "
+            f"{', '.join(MIGRATION_PATHS)}): it needs the '{STAGING_PUSHED}' label, "
+            "which King adds after pushing to staging."
         )
     if draft:
         return False, "Draft PR: mark it ready for review before it can get a verdict."
@@ -123,18 +133,23 @@ def _changed_files(repo: str, number: str) -> list[str]:
     return files
 
 
-def _label_events(repo: str, number: str, label: str) -> list[tuple[str, str]]:
-    """(created_at, actor login) of every ``labeled`` event for ``label``, oldest first."""
+def _label_events(repo: str, number: str, label: str) -> list[tuple[str, str, str]]:
+    """(created_at, actor id, app slug) of every ``labeled`` event for ``label``, in API order
+    (chronological, oldest first); the last one is the most recent."""
     out = _gh(
         "api",
         "--paginate",
         f"repos/{repo}/issues/{number}/events",
         "--jq",
         f'.[]|select(.event=="labeled" and .label.name=="{label}")'
-        '|[.created_at, (.actor.login // "")]|@tsv',
+        '|[.created_at, ((.actor.id // "")|tostring), (.performed_via_github_app.slug // "")]|@tsv',
     )
-    rows = [line.split("\t") for line in out.splitlines() if line]
-    return sorted((r[0], r[1] if len(r) > 1 else "") for r in rows)
+    events = []
+    for line in out.splitlines():
+        if line:
+            parts = line.split("\t") + ["", ""]
+            events.append((parts[0], parts[1], parts[2]))
+    return events
 
 
 def _label_labeled_at(repo: str, number: str, label: str) -> str | None:
@@ -142,9 +157,23 @@ def _label_labeled_at(repo: str, number: str, label: str) -> str | None:
     return events[-1][0] if events else None
 
 
-def last_actor_is_king(events: list[tuple[str, str]]) -> bool:
-    """True when the most recent ``labeled`` event was made by King (no event: fail closed)."""
-    return bool(events) and events[-1][1] == KING_LOGIN
+def last_actor_is_king(events: list[tuple[str, str, str]]) -> bool:
+    """True when the latest ``labeled`` event is King's own (id match, no GitHub App).
+
+    No event, a different actor, or any GitHub App (e.g. Claude sessions) fails closed.
+    """
+    if not events:
+        return False
+    _, actor_id, app_slug = events[-1]
+    return actor_id == KING_ID and not app_slug
+
+
+def _head_commit_date(repo: str, sha: str) -> str | None:
+    """Committer date (ISO-8601 UTC) of the PR head commit, or None when unknown."""
+    if not sha:
+        return None
+    out = _gh("api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.committer.date")
+    return out or None
 
 
 def _drop_label(repo: str, number: str, label: str, labels: set[str], why: str) -> None:
@@ -167,25 +196,34 @@ def main() -> int:
     files = _changed_files(repo, number)
     migrations = touches_migrations(files)
 
-    # King-only labels count only when King applied them.
+    # King-only labels count only when King himself (not an App, not another account) applied them.
     for label in KING_ONLY_LABELS:
         if label in labels and not last_actor_is_king(_label_events(repo, number, label)):
             labels.discard(label)
-            print(f"::warning::'{label}' ignored: not applied by {KING_LOGIN}.")
+            print(f"::warning::'{label}' ignored: not applied by King directly.")
 
-    if action == "synchronize":
-        stale_candidates = [APPROVED] + ([STAGING_PUSHED] if migrations else [])
-        if any(label in labels for label in stale_candidates):
+    # Labels that vouch for a specific head go stale when that head changes. Checked on EVERY
+    # event (not only synchronize) so a cancelled synchronize run cannot leave a stale label.
+    candidates = [APPROVED]
+    if migrations:
+        candidates.append(STAGING_PUSHED)
+    if touches_gate(files):
+        candidates.append(GATE_CHANGE)
+    present = [label for label in candidates if label in labels]
+    if present:
+        head_date = _head_commit_date(repo, os.environ.get("PR_HEAD_SHA", ""))
+        run_started = None
+        if action == "synchronize":
             run_started = json.loads(
                 _gh("api", f"repos/{repo}/actions/runs/{os.environ['RUN_ID']}")
             )["run_started_at"]
-            for label in stale_candidates:
-                if label in labels and approval_is_stale(
-                    _label_labeled_at(repo, number, label), run_started
-                ):
-                    _drop_label(repo, number, label, labels, "New push")
+        thresholds = [t for t in (head_date, run_started) if t]
+        for label in present:
+            labeled_at = _label_labeled_at(repo, number, label)
+            if any(approval_is_stale(labeled_at, t) for t in thresholds):
+                _drop_label(repo, number, label, labels, "New head")
 
-    ok, message = evaluate(labels, draft, touches_gate(files), touches_migrations(files))
+    ok, message = evaluate(labels, draft, touches_gate(files), migrations)
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
