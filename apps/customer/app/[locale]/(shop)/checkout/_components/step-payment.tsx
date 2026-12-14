@@ -152,6 +152,30 @@ function MethodOption({ selected, children }: { selected: boolean; children: Rea
   );
 }
 
+/**
+ * The buyer's last explicit choice survives a checkout restart (reload, sign-in
+ * remount, a fresh checkout session). Without it every restart fell back to
+ * Mobile Money, so a cash pick could silently become an online payment.
+ */
+export const PAYMENT_METHOD_STORAGE_KEY = "convergeo.checkout.paymentMethod";
+
+export function readStoredPaymentMethod(): PaymentMethod | null {
+  try {
+    const value = window.sessionStorage.getItem(PAYMENT_METHOD_STORAGE_KEY);
+    return value === "momo" || value === "card" || value === "cod" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storePaymentMethod(method: PaymentMethod) {
+  try {
+    window.sessionStorage.setItem(PAYMENT_METHOD_STORAGE_KEY, method);
+  } catch {
+    // Storage blocked: the choice just does not survive a restart.
+  }
+}
+
 export function StepPayment({
   locale,
   sessionId,
@@ -163,9 +187,17 @@ export function StepPayment({
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const groupLabelId = useId();
   const [options, setOptions] = useState<PaymentOptions | null>(preset?.options ?? null);
-  const [method, setMethod] = useState<PaymentMethod>(
-    preset && !preset.methods.includes("momo") ? "card" : "momo",
+  const [method, setMethodState] = useState<PaymentMethod>(() =>
+    preset
+      ? !preset.methods.includes("momo")
+        ? "card"
+        : "momo"
+      : (readStoredPaymentMethod() ?? "momo"),
   );
+  const setMethod = (next: PaymentMethod) => {
+    setMethodState(next);
+    storePaymentMethod(next);
+  };
   const [rail, setRail] = useState<MomoRail>("mtn");
   const [nationalNumber, setNationalNumber] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -209,10 +241,10 @@ export function StepPayment({
           if (available) {
             const first = available[0];
             if (first && !available.includes(method)) {
-              setMethod(first);
+              setMethodState(first);
             }
           } else if (!response.cod_eligible && method === "cod") {
-            setMethod("momo");
+            setMethodState("momo");
           }
         }
       } catch {
