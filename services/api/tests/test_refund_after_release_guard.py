@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from app.errors import AppError
 from app.services.escrow.release_accounting import OrderReleaseLedgerSummary
-from app.services.refunds.execute import RefundPhase, execute_refund
+from app.services.refunds.execute import RefundExecutionResult, RefundPhase, execute_refund
 from tests.test_refund_execute import (
     CALLER_KEY,
     CUSTOMER_MOMO,
@@ -43,7 +43,7 @@ def _run(
     ledger: IdempotentPostTransaction,
     released: bool = True,
     **kwargs: object,
-):
+) -> RefundExecutionResult:
     with (
         patch("app.services.refunds.execute.post_transaction", ledger),
         patch(
