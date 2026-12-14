@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "Sell to your customers",
-          "description": "New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. We pay to your Mobile Money once your balance reaches K150."
+          "description": "New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
         }
       }
     },
@@ -158,7 +158,7 @@
     "payout": {
       "heading": "Payouts to Mobile Money",
       "promise": "Customers pay with Mobile Money, card, or cash on delivery.",
-      "body": "We hold the buyer's money until they get the order. Then it goes to your balance. We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+      "body": "We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+          "answer": "Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -1583,7 +1583,7 @@
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "Money from an order is added here after the buyer gets it. We pay to your Mobile Money once your balance reaches K150."
+      "ledgerNote": "Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
     },
     "hold": {
       "noticeTitle": "Money sending paused for 24 hours",
@@ -1680,7 +1680,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout."
+    "feeNote": "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -3379,7 +3379,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts to your Mobile Money",
-        "body": "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
+        "body": "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {
