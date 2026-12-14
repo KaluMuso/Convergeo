@@ -177,6 +177,21 @@ def compute_takings_ngwee(
     return total
 
 
+def _event_counts_as_takings(
+    event: dict[str, Any],
+    order_row: dict[str, Any] | None,
+    paid_checkout_ids: set[str],
+) -> bool:
+    """Is this status event the moment the order's money counts as collected?"""
+    if order_row is None or str(order_row.get("status")) == "cancelled":
+        return False
+    to_status = str(event.get("to_status"))
+    if bool(order_row.get("cod")):
+        return to_status == "delivered"
+    group = str(order_row.get("checkout_group_id") or "")
+    return to_status == "confirmed" and group in paid_checkout_ids
+
+
 def _load_vendor_orders(service_client: _ServiceRoleClient, vendor_id: str) -> list[dict[str, Any]]:
     response = (
         service_client.client.table("orders")
@@ -259,8 +274,9 @@ def _load_confirm_events(
     order_ids: list[str],
     *,
     window: tuple[datetime, datetime] | None = None,
+    to_statuses: tuple[str, ...] = ("confirmed",),
 ) -> list[dict[str, Any]]:
-    """Confirm events for the given orders, optionally only inside [start, end).
+    """Status events (default: confirmations) for the given orders, optionally inside [start, end).
 
     The dashboard only needs today's confirmations, so it passes the Lusaka day window;
     without it every confirm event the vendor ever had is read (and silently truncated
@@ -270,17 +286,20 @@ def _load_confirm_events(
         return []
 
     def fetch(chunk: list[str]) -> list[dict[str, Any]]:
-        query = (
-            service_client.client.table("order_events")
-            .select("order_id, created_at, to_status")
-            .in_("order_id", chunk)
-            .eq("to_status", "confirmed")
-        )
-        if window is not None:
-            query = query.gte("created_at", window[0].isoformat()).lt(
-                "created_at", window[1].isoformat()
+        rows: list[dict[str, Any]] = []
+        for to_status in to_statuses:
+            query = (
+                service_client.client.table("order_events")
+                .select("order_id, created_at, to_status")
+                .in_("order_id", chunk)
+                .eq("to_status", to_status)
             )
-        return _rows(query.order("created_at", desc=False).execute())
+            if window is not None:
+                query = query.gte("created_at", window[0].isoformat()).lt(
+                    "created_at", window[1].isoformat()
+                )
+            rows.extend(_rows(query.order("created_at", desc=False).execute()))
+        return rows
 
     return sorted(_fetch_in_chunks(order_ids, fetch), key=lambda row: str(row["created_at"]))
 
@@ -404,7 +423,11 @@ def _build_dashboard(
     with ThreadPoolExecutor(max_workers=2) as pool:
         paid_future = pool.submit(_paid_checkout_group_ids, service_client, payment_group_ids)
         confirm_future = pool.submit(
-            _load_confirm_events, service_client, order_ids, window=(day_start, day_end)
+            _load_confirm_events,
+            service_client,
+            order_ids,
+            window=(day_start, day_end),
+            to_statuses=("confirmed", "delivered"),
         )
         paid_checkout_ids = paid_future.result()
         confirm_events = confirm_future.result()
@@ -426,11 +449,20 @@ def _build_dashboard(
     shown_ids = [item.id for item in needs_action[:DASHBOARD_NEEDS_ACTION_LIMIT]]
 
     # Line items are only needed for the cards shown and the orders confirmed today.
-    confirmed_today_ids = {str(event["order_id"]) for event in confirm_events}
+    rows_by_id = {str(row["id"]): row for row in order_rows}
+    # "Customers paid" is money actually in: a prepaid order counts from its confirmation,
+    # a cash order only once delivery (cash collected) is recorded; cancelled never counts.
+    takings_events = [
+        event
+        for event in confirm_events
+        if _event_counts_as_takings(
+            event, rows_by_id.get(str(event["order_id"])), paid_checkout_ids
+        )
+    ]
+    confirmed_today_ids = {str(event["order_id"]) for event in takings_events}
     items_by_order = _load_items_by_order(
         service_client, sorted(set(shown_ids) | confirmed_today_ids)
     )
-    rows_by_id = {str(row["id"]): row for row in order_rows}
 
     def _full_item(order_id: str) -> OrderQueueItem:
         return _build_queue_item(
@@ -443,7 +475,7 @@ def _build_dashboard(
 
     order_totals = {order_id: _full_item(order_id).total_ngwee for order_id in confirmed_today_ids}
     takings = compute_takings_ngwee(
-        confirmed_events=confirm_events,
+        confirmed_events=takings_events,
         order_totals=order_totals,
         day_start_utc=day_start,
         day_end_utc=day_end,

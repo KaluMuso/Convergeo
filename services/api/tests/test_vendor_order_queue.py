@@ -561,3 +561,105 @@ def test_queue_chunks_large_in_lists_and_keeps_every_order(
     # 253 ids -> 3 chunks, none over 100 ids (URL length stays bounded).
     assert sorted(fake.tables["order_items"].in_calls) == [53, 100, 100]
     assert max(fake.tables["order_items"].in_calls) <= 100
+
+
+def _add_order(
+    fake: FakeSupabaseClient,
+    *,
+    order_id: str,
+    status: str,
+    cod: bool,
+    events: list[str],
+    checkout_group_id: str | None = None,
+) -> None:
+    fake.tables["orders"].rows.append(
+        {
+            "id": order_id,
+            "vendor_id": VENDOR_A_ID,
+            "status": status,
+            "fulfilment": "delivery",
+            "delivery_fee_ngwee": 3_000,
+            "created_at": "2026-07-10T09:00:00+00:00",
+            "cod": cod,
+            "checkout_group_id": checkout_group_id,
+        }
+    )
+    fake.tables["order_items"].rows.append(
+        {
+            "order_id": order_id,
+            "qty": 1,
+            "unit_price_ngwee": 15_000,
+            "title_snapshot": "Dress",
+        }
+    )
+    for to_status in events:
+        fake.tables["order_events"].rows.append(
+            {
+                "order_id": order_id,
+                "to_status": to_status,
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+        )
+
+
+def _takings_with(monkeypatch: pytest.MonkeyPatch, **order: Any) -> int:
+    app = _build_queue_app(monkeypatch)
+    _add_order(_fake_of(app), **order)
+    with TestClient(app) as client:
+        response = client.get("/vendor/orders/dashboard", headers=_auth_headers())
+    assert response.status_code == 200
+    return int(response.json()["takings_ngwee"])
+
+
+CASH_ORDER_ID = "99999999-9999-9999-9999-999999999991"
+
+
+def test_customers_paid_ignores_cash_order_until_cash_is_collected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A confirmed K180 cash order is not paid yet: only the seeded K120 prepaid order counts."""
+    takings = _takings_with(
+        monkeypatch, order_id=CASH_ORDER_ID, status="shipped", cod=True, events=["confirmed"]
+    )
+    assert takings == 12_000
+
+
+def test_customers_paid_counts_cash_order_once_delivery_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    takings = _takings_with(
+        monkeypatch,
+        order_id=CASH_ORDER_ID,
+        status="completed",
+        cod=True,
+        events=["confirmed", "delivered"],
+    )
+    assert takings == 12_000 + 18_000
+
+
+def test_customers_paid_ignores_cancelled_order_confirmed_earlier_today(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The K360 bug: a cancelled cash order confirmed this morning was still summed."""
+    takings = _takings_with(
+        monkeypatch,
+        order_id=CASH_ORDER_ID,
+        status="cancelled",
+        cod=True,
+        events=["confirmed", "cancelled"],
+    )
+    assert takings == 12_000
+
+
+def test_customers_paid_ignores_prepaid_order_without_a_successful_payment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    takings = _takings_with(
+        monkeypatch,
+        order_id=CASH_ORDER_ID,
+        status="confirmed",
+        cod=False,
+        events=["confirmed"],
+        checkout_group_id="c9999999-9999-9999-9999-999999999999",
+    )
+    assert takings == 12_000
