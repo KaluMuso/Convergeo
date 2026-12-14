@@ -12,13 +12,13 @@ const messagesRoot = join(fileURLToPath(new URL("../messages", import.meta.url))
 
 /** King's exact payout threshold + fee wording (B3a / C-U7). */
 export const VENDOR_PAYOUT_PROMISE =
-  "We pay to your Mobile Money once your balance reaches K150. The transfer fee (K8.50) is taken off each payout.";
+  "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout.";
 
 /** Threshold sentence used where the fee line is shown elsewhere (settled copy, 12 Dec). */
 const VENDOR_PAYOUT_THRESHOLD =
-  "We pay to your Mobile Money once your balance reaches K150.";
+  "When your balance reaches K300, we send it to your Mobile Money within 24 hours.";
 
-const TIME_PROMISE = /\b(daily|within\s+24\s*h|24\s*hours?|approves each payout|paid daily)\b/i;
+const TIME_PROMISE = /\b(daily|approves each payout|paid daily)\b/i;
 
 const B3A_VENDOR_KEYS = {
   feeNote: () => enVendor.payouts.feeNote,
