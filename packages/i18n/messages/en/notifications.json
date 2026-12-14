@@ -297,6 +297,8 @@
       "clip_rejected": "Your video clip was not approved.",
       "clip_taken_down": "One of your video clips was taken down.",
       "enquiry_opened": "A customer asked you a question.",
+      "product_question_asked": "A customer asked a question about one of your products.",
+      "review_received": "You have a new review on your shop.",
       "intake_approved": "Your product submission was approved.",
       "intake_changes_requested": "Your product submission needs changes.",
       "intake_rejected": "Your product submission was not accepted.",
