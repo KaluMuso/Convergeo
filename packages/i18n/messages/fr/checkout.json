@@ -371,7 +371,8 @@
         "helpBody": "Contactez-nous avec votre numéro de commande avant l'envoi.",
         "contactCta": "Nous contacter",
         "continueShopping": "Continuer les achats"
-      }
+      },
+      "neutralTitle": "Votre commande"
     },
     "ussd": {
       "title": "Vérifiez votre téléphone",
