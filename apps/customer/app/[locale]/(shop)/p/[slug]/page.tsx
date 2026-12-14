@@ -53,6 +53,7 @@ import { specRowsFromJson } from "../../_components/pdp/specs-table";
 import {
   coalesceProductReviewAggregate,
   productAggregateRatingForJsonLd,
+  type ProductReviewAggregate,
 } from "./_components/product-review-aggregate";
 
 import type { ReviewRow, ReviewsSectionLabels } from "./_components/reviews-section";
