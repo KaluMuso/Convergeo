@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Protocol
@@ -13,10 +14,14 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.db_chunk import chunked_in_query
+from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
+from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.reviews.public_ratings import arithmetic_public_rating, load_public_ratings
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -345,6 +350,31 @@ def _load_vendor_for_review(
     return vendor
 
 
+def _mask_public_text(text: str | None, limit: int = 4000) -> str | None:
+    """Phone numbers, e-mails and links never appear in public review text."""
+    if text is None:
+        return None
+    return strip_contacts(text, PUBLIC_NOTICE).clean_text.strip()[:limit]
+
+
+def _notify_vendor_review_received(
+    service_client: _ServiceRoleClient, *, order_item_id: str, review_id: str
+) -> None:
+    """Outbox row (email + in-app) for the seller. Never raises, never carries the text."""
+    try:
+        vendor = _load_vendor_for_review(service_client, order_item_id)
+        enqueue_outbox_row(
+            service_client.client,
+            event_type="review-received",
+            entity_id=review_id,
+            channel="email",
+            template="review_received",
+            payload={"vendor_id": str(vendor["id"]), "review_id": review_id},
+        )
+    except Exception:
+        logger.warning("review notification failed", exc_info=True)
+
+
 def _is_unique_violation(exc: Exception) -> bool:
     message = str(exc).lower()
     return "duplicate" in message or "unique" in message or "reviews_order_item_id_key" in message
@@ -606,7 +636,7 @@ async def submit_review(
 
     payload = {
         "rating": body.rating,
-        "body": body.body,
+        "body": _mask_public_text(body.body),
         "photos": photos,
         "status": "published",
     }
@@ -675,6 +705,9 @@ async def submit_review(
                 http_status=500,
             )
         row = inserted[0]
+        _notify_vendor_review_received(
+            service_client, order_item_id=body.order_item_id, review_id=str(row["id"])
+        )
 
     enriched = dict(row)
     enriched["product_id"] = context.get("product_id")
@@ -715,7 +748,7 @@ def submit_vendor_reply(
             )
 
     update_payload = {
-        "vendor_reply": body.reply,
+        "vendor_reply": _mask_public_text(body.reply) or "",
         "vendor_reply_at": _iso(now),
     }
     update_response = (
