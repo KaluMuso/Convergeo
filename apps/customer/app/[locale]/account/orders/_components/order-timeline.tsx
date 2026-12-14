@@ -216,7 +216,7 @@ export function OrderTimeline({
                         : explainLabel(step.step_key, labels)}
                     </p>
                   ) : null}
-                  {escrow && !hideEscrowLine && !showPending ? (
+                  {escrow && !hideEscrowLine && !unpaidPrepaid ? (
                     <p className="text-xs text-text-2">{escrow}</p>
                   ) : null}
                   {step.occurred_at ? (

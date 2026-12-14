@@ -157,7 +157,7 @@ function MethodOption({ selected, children }: { selected: boolean; children: Rea
  * remount, a fresh checkout session). Without it every restart fell back to
  * Mobile Money, so a cash pick could silently become an online payment.
  */
-export const PAYMENT_METHOD_STORAGE_KEY = "convergeo.checkout.paymentMethod";
+export const PAYMENT_METHOD_STORAGE_KEY = "vergeo5:checkout-payment-method:v1";
 
 export function readStoredPaymentMethod(): PaymentMethod | null {
   try {
@@ -196,7 +196,8 @@ export function StepPayment({
   );
   const setMethod = (next: PaymentMethod) => {
     setMethodState(next);
-    storePaymentMethod(next);
+    // The pay-later (preset) flow must not overwrite the single-checkout choice.
+    if (!preset) storePaymentMethod(next);
   };
   const [rail, setRail] = useState<MomoRail>("mtn");
   const [nationalNumber, setNationalNumber] = useState("");
