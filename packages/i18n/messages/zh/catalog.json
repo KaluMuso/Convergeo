@@ -399,7 +399,7 @@
       "delivery": "该卖家支持配送",
       "pickup": "该卖家支持自提",
       "returns": "退货与退款",
-      "escrow": "符合条件的订单可货到付款。线上支付即将推出。"
+      "escrow": "Mobile Money 与银行卡由 Convergeo 托管，直至您确认收货。"
     },
     "condition": {
       "new": "全新",
@@ -461,6 +461,11 @@
     "about": {
       "seeMore": "See more",
       "seeLess": "See less"
+    },
+    "value": {
+      "totalPay": {
+        "codSuffix": ""
+      }
     }
   },
   "returnableBadge": {
