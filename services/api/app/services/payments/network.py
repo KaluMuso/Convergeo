@@ -23,12 +23,7 @@ _PREFIX_TO_NETWORK: dict[str, Network] = {
 
 def network_for_msisdn(value: str) -> Network | None:
     """Network for a number in any entry style, or None when the prefix is unknown."""
-    digits = "".join(ch for ch in value if ch.isdigit())
-    if digits.startswith("260"):
-        digits = digits[3:]
-    elif digits.startswith("0"):
-        digits = digits[1:]
-    return _PREFIX_TO_NETWORK.get(digits[:2])
+    return _PREFIX_TO_NETWORK.get(_national_prefix(value))
 
 
 def rail_matches_number(value: str, rail: str) -> bool:
@@ -44,11 +39,10 @@ _ZAMTEL_PREFIXES = frozenset({"95", "55", "75"})
 
 
 def _national_prefix(value: str) -> str:
-    digits = "".join(ch for ch in value if ch.isdigit())
+    """First two digits of the national number for 0..., 260..., 00260..., 0260... styles."""
+    digits = "".join(ch for ch in value if ch.isdigit()).lstrip("0")
     if digits.startswith("260"):
         digits = digits[3:]
-    elif digits.startswith("0"):
-        digits = digits[1:]
     return digits[:2]
 
 

@@ -1196,6 +1196,25 @@ def add_cart_item(
     )
 
 
+def _free_own_checkout_holds(owner: CartOwner) -> None:
+    """Release the signed-in buyer's own unordered checkout holds (#1550).
+
+    A cart edit (remove, lower qty, save for later) makes any open checkout
+    session stale. Without this its stock hold lingered until TTL and showed
+    "Out of stock" in the same buyer's cart. Only this buyer's pending, never
+    ordered and unpaid sessions are touched; best effort, the sweeper still
+    reclaims at TTL.
+    """
+    if not owner.user_id:
+        return
+    try:
+        from app.routers.checkout import _supersede_own_pending_sessions
+
+        _supersede_own_pending_sessions(owner.user_id)
+    except Exception:
+        logger.warning("cart.free_own_holds_failed", exc_info=True)
+
+
 @router.patch("/items/{listing_id}", response_model=CartResponse)
 def update_cart_item(
     listing_id: str,
@@ -1296,6 +1315,7 @@ def update_cart_item(
             details={"listing_id": listing_id},
         )
 
+    _free_own_checkout_holds(owner)
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)
     return _cart_response(
@@ -1337,6 +1357,7 @@ def remove_cart_item(
             details={"listing_id": listing_id},
         )
 
+    _free_own_checkout_holds(owner)
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)
     return _cart_response(
@@ -1432,6 +1453,7 @@ def save_cart_item_for_later(
     client.table("cart_items").delete().eq("cart_id", cart_id).eq(
         "listing_id", listing_id
     ).execute()
+    _free_own_checkout_holds(owner)
 
     product_id: str | None = None
     product_slug: str | None = None

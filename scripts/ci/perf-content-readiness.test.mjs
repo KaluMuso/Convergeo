@@ -71,7 +71,10 @@ const payload = {
 test("qualifies exact product and category, actual seller/price and loaded local fixture", () => {
   assert.equal(qualifyContent(url, snapshot, payload).passed, true);
   const category = "http://localhost:3000/en/c/electronics";
-  assert.equal(qualifyContent(category, { ...snapshot, url: category }, payload).passed, true);
+  assert.equal(
+    qualifyContent(category, { ...snapshot, url: category }, payload).passed,
+    true,
+  );
 });
 for (const [name, change] of [
   [
@@ -191,23 +194,39 @@ test("home requires the exact fixture and hero; other policy pages require their
     ).passed,
     true,
   );
-  for (const path of ["/en/search", "/en/checkout"]) {
+  for (const path of ["/en/search", "/en/checkout", "/en/cart"]) {
     const requested = `http://localhost:3000${path}`;
     const page = {
       ...snapshot,
       url: requested,
-      heading: path.endsWith("search") ? "Search" : "Checkout",
+      heading: path.endsWith("search")
+        ? "Search"
+        : path.endsWith("cart")
+          ? "Your cart"
+          : "Checkout",
       searchReady: true,
       checkoutReady: true,
+      cartReady: true,
     };
     assert.equal(qualifyContent(requested, page, {}).passed, true);
-    assert.equal(qualifyContent(requested, { ...page, unavailable: true }, {}).passed, false);
     assert.equal(
-      qualifyContent(requested, { ...page, searchReady: false, checkoutReady: false }, {}).passed,
+      qualifyContent(requested, { ...page, unavailable: true }, {}).passed,
       false,
     );
     assert.equal(
-      qualifyContent(requested, { ...page, heading: "Something went wrong" }, {}).passed,
+      qualifyContent(
+        requested,
+        { ...page, searchReady: false, checkoutReady: false, cartReady: false },
+        {},
+      ).passed,
+      false,
+    );
+    assert.equal(
+      qualifyContent(
+        requested,
+        { ...page, heading: "Something went wrong" },
+        {},
+      ).passed,
       false,
     );
   }
@@ -221,17 +240,22 @@ test("mobile srcset CSS width can be small when the actual selected fixture has 
   assert.equal(qualifyContent(url, mobile, payload).passed, false);
 });
 for (const flag of ["errorBoundary", "skeleton"]) {
-  test(`all five policy pages refuse ${flag}, including otherwise healthy fixture content`, () => {
+  test(`all six policy pages refuse ${flag}, including otherwise healthy fixture content`, () => {
     for (const path of [
       "/en",
       "/en/c/electronics",
       "/en/p/smartphone-x1",
       "/en/search",
       "/en/checkout",
+      "/en/cart",
     ]) {
       const requested = `http://localhost:3000${path}`;
       assert.equal(
-        qualifyContent(requested, { ...snapshot, url: requested, [flag]: true }, payload).passed,
+        qualifyContent(
+          requested,
+          { ...snapshot, url: requested, [flag]: true },
+          payload,
+        ).passed,
         false,
       );
     }
@@ -259,7 +283,8 @@ test("home refuses blank, missing hero, wrong seller and unloaded fixture media"
     },
   ])
     assert.equal(
-      qualifyContent(home, { ...snapshot, url: home, ...change }, payload).passed,
+      qualifyContent(home, { ...snapshot, url: home, ...change }, payload)
+        .passed,
       false,
     );
 });
@@ -273,7 +298,9 @@ test("inspects the exact retained measurement page, with no navigation or replac
           images: [snapshot.images[0].src],
           homeHeroImages: [snapshot.homeHeroImages[0].src],
         });
-      return [snapshot, { images: [720], homeHeroImages: [1200] }, payload][calls++];
+      return [snapshot, { images: [720], homeHeroImages: [1200] }, payload][
+        calls++
+      ];
     },
   };
   assert.equal((await inspectMeasuredContent(url, page)).passed, true);
@@ -284,7 +311,10 @@ test("inspects the exact retained measurement page, with no navigation or replac
   assert.equal(observed.observed.price_matches, true);
   assert.equal(observed.observed.seller_matches, true);
   assert.equal(observed.observed.images[0].owned_fixture, true);
-  assert.equal(JSON.stringify(observed).includes(fixtureIdentity.vendor), false);
+  assert.equal(
+    JSON.stringify(observed).includes(fixtureIdentity.vendor),
+    false,
+  );
   assert.equal(JSON.stringify(observed).includes("http://localhost"), false);
   assert.equal((await inspectMeasuredContent(url, undefined)).passed, false);
   page.url = () => "http://localhost:3000/other";
@@ -317,12 +347,17 @@ test("failed category checks retain bounded exact-field diagnostics without rela
 });
 test("owned variants match immutable manifest hashes and genuine WebP file signatures", async () => {
   const folder = new URL("../../apps/customer/ci-fixtures/", import.meta.url);
-  const manifest = JSON.parse(await readFile(new URL("manifest.json", folder), "utf8"));
+  const manifest = JSON.parse(
+    await readFile(new URL("manifest.json", folder), "utf8"),
+  );
   for (const [name, entry] of Object.entries(manifest.assets)) {
     const bytes = await readFile(new URL(name, folder));
     assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
     assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), entry.sha256);
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      entry.sha256,
+    );
     assert.equal(bytes.length, entry.bytes);
   }
 });

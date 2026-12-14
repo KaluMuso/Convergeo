@@ -11823,6 +11823,16 @@ export type Database = {
         Args: { p_rating_count: number; p_rating_sum: number }
         Returns: number
       }
+      review_pending_product_question: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_actor_roles: string[]
+          p_question_id: string
+          p_to_status: string
+        }
+        Returns: boolean
+      }
       search_apply_boost: {
         Args: { p_base_score: number; p_boost_signals: Json }
         Returns: number

@@ -67,6 +67,12 @@ type StepFulfilmentProps = {
   countdownLabels: CountdownLabels;
   reservationExpiredMessage: string;
   cartPath: string;
+  /**
+   * Called when the server says the reservation is gone. Returns true when the
+   * shell recovered by starting a fresh checkout (the session was replaced while
+   * its timer still had time left), so the buyer is not sent to the cart.
+   */
+  onSessionLost?: () => boolean;
   onComplete?: (totals: FulfilmentTotals) => void;
 };
 
@@ -95,6 +101,7 @@ export function StepFulfilment({
   countdownLabels,
   reservationExpiredMessage,
   cartPath,
+  onSessionLost,
   onComplete,
 }: StepFulfilmentProps) {
   const router = useRouter();
@@ -119,7 +126,10 @@ export function StepFulfilment({
     groups?: FulfilmentGroupResult[];
   } | null>(null);
 
+  // Screen readers hear "time ran out" only once it actually has.
+  const [timedOut, setTimedOut] = useState(false);
   const handleExpired = useCallback(() => {
+    setTimedOut(true);
     router.push(`${cartPath}?notice=reservation_expired`);
   }, [cartPath, router]);
 
@@ -223,6 +233,7 @@ export function StepFulfilment({
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === "checkout.reservation_expired") {
+          if (onSessionLost?.()) return;
           router.push(`${cartPath}?notice=reservation_expired`);
           return;
         }
@@ -485,7 +496,7 @@ export function StepFulfilment({
       </Button>
 
       <p className="sr-only" aria-live="assertive">
-        {reservationExpiredMessage}
+        {timedOut ? reservationExpiredMessage : ""}
       </p>
     </div>
   );

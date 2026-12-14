@@ -136,6 +136,7 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     + "; covered by tests/rls/test_free_booking_transition_authz_db.py",
     ("POST", "/products/{slug}/questions"): _NO_DB,
     ("POST", "/questions/{question_id}/answers"): _NO_DB,
+    ("POST", "/questions/{question_id}/review"): _NO_DB,
     ("POST", "/returns/{return_id}/respond"): _NO_DB,
     ("POST", "/services/{service_id}/book"): _STATE,
     ("POST", "/services/{service_id}/request-free"): _NO_DB,

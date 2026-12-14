@@ -1271,6 +1271,10 @@
         },
         "awaitDelivery": {
           "title": "En route avec le coursier",
+          "body": "Rien à faire. Le coursier livre la commande et nous confirmons la livraison avec le client."
+        },
+        "awaitDeliveryCode": {
+          "title": "En route avec le coursier",
           "body": "Rien à faire. Le client donne un code au coursier pour confirmer la livraison."
         },
         "awaitConfirmation": {
