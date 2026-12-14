@@ -23,9 +23,12 @@ Rules (see docs/ops/review-verdict-check.md):
     event for them has actor id King's and no GitHub App (``performed_via_github_app``);
     otherwise they are ignored (fail closed).
   * ``review-approved``, ``staging-pushed`` (migration PRs) and ``gate-change-king`` (gate
-    PRs) are stale when applied before the head commit's date, on EVERY event (so a
-    cancelled ``synchronize`` run cannot leave a stale label), and on ``synchronize`` also
-    when applied before that run started.
+    PRs) are stale when applied before the moment the head first existed, on EVERY event (so
+    a cancelled ``synchronize`` run cannot leave a stale label). That moment is
+    max(head commit date, earliest PR run of this workflow for the head SHA, latest
+    force-push event, this run's start on ``synchronize``). The commit date can be
+    back-dated, so the run record and force-push event back it up; if the commit date or the
+    run record is unknown, the labels are treated as stale (fail closed).
 
 Only the standard library and the ``gh`` CLI are used. The workflow uses ``pull_request``
 (GitHub restricts ``pull_request_target`` on public repositories) and checks out the BASE
@@ -168,12 +171,52 @@ def last_actor_is_king(events: list[tuple[str, str, str]]) -> bool:
     return actor_id == KING_ID and not app_slug
 
 
+def head_threshold(
+    commit_date: str | None,
+    first_run_at: str | None,
+    force_pushed_at: str | None,
+    run_started_at: str | None,
+) -> str | None:
+    """Moment the current head first existed: labels applied before it are stale.
+
+    max(head commit's committer date, earliest PR workflow run for this head SHA, latest
+    ``head_ref_force_pushed`` event, this run's start on ``synchronize``). The committer date
+    alone can be back-dated, so it is only one input. Returns None (= treat every label as
+    stale) when the commit date or the run record is unknown: fail closed.
+    """
+    if not commit_date or not first_run_at:
+        return None
+    return max(t for t in (commit_date, first_run_at, force_pushed_at, run_started_at) if t)
+
+
 def _head_commit_date(repo: str, sha: str) -> str | None:
-    """Committer date (ISO-8601 UTC) of the PR head commit, or None when unknown."""
     if not sha:
         return None
     out = _gh("api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.committer.date")
     return out or None
+
+
+def _first_run_at(repo: str, sha: str) -> str | None:
+    """created_at of the earliest ``pull_request`` run of this workflow for the head SHA."""
+    if not sha:
+        return None
+    out = _gh(
+        "api", "--paginate",
+        f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100",
+        "--jq", f'.workflow_runs[]|select(.path==".github/workflows/review-verdict.yml")'
+        "|.created_at",
+    )
+    times = [line for line in out.splitlines() if line]
+    return min(times) if times else None
+
+
+def _last_force_push_at(repo: str, number: str) -> str | None:
+    out = _gh(
+        "api", "--paginate", f"repos/{repo}/issues/{number}/timeline?per_page=100",
+        "--jq", '.[]|select(.event=="head_ref_force_pushed")|.created_at',
+    )
+    times = [line for line in out.splitlines() if line]
+    return max(times) if times else None
 
 
 def _drop_label(repo: str, number: str, label: str, labels: set[str], why: str) -> None:
@@ -211,16 +254,22 @@ def main() -> int:
         candidates.append(GATE_CHANGE)
     present = [label for label in candidates if label in labels]
     if present:
-        head_date = _head_commit_date(repo, os.environ.get("PR_HEAD_SHA", ""))
+        sha = os.environ.get("PR_HEAD_SHA", "")
         run_started = None
         if action == "synchronize":
             run_started = json.loads(
                 _gh("api", f"repos/{repo}/actions/runs/{os.environ['RUN_ID']}")
             )["run_started_at"]
-        thresholds = [t for t in (head_date, run_started) if t]
+        threshold = head_threshold(
+            _head_commit_date(repo, sha),
+            _first_run_at(repo, sha),
+            _last_force_push_at(repo, number),
+            run_started,
+        )
         for label in present:
-            labeled_at = _label_labeled_at(repo, number, label)
-            if any(approval_is_stale(labeled_at, t) for t in thresholds):
+            if threshold is None or approval_is_stale(
+                _label_labeled_at(repo, number, label), threshold
+            ):
                 _drop_label(repo, number, label, labels, "New head")
 
     ok, message = evaluate(labels, draft, touches_gate(files), migrations)

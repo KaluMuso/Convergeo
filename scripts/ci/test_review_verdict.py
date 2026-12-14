@@ -13,6 +13,7 @@ from review_verdict import (
     STAGING_PUSHED,
     approval_is_stale,
     evaluate,
+    head_threshold,
     last_actor_is_king,
     touches_gate,
     touches_migrations,
@@ -89,7 +90,8 @@ class MainFlowTests(unittest.TestCase):
     RUN_STARTED = "2026-12-10T10:00:00Z"
 
     def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = "",
-             head_date: str = ""):
+             head_date: str = "2026-12-10T09:00:00Z", first_run: str = "2026-12-10T09:00:01Z",
+             force_pushed: str = "", head_sha: str = "abc"):
         import io
         import os
         from contextlib import redirect_stdout
@@ -108,6 +110,10 @@ class MainFlowTests(unittest.TestCase):
                 return labeled_at if "\t" in labeled_at else f"{labeled_at}\t166307644\t"
             if "/commits/" in joined:
                 return head_date
+            if "head_sha=" in joined:
+                return first_run
+            if "/timeline" in joined:
+                return force_pushed
             if "/pulls/" in joined and joined.endswith("/files") or "/pulls/7/files" in joined:
                 return files
             if "/actions/runs/" in joined:
@@ -116,7 +122,7 @@ class MainFlowTests(unittest.TestCase):
 
         env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": action,
                "PR_DRAFT": "false", "RUN_ID": "99",
-               "PR_HEAD_SHA": "abc" if head_date else ""}
+               "PR_HEAD_SHA": head_sha}
         with mock.patch.object(rv, "_gh", fake_gh), mock.patch.dict(os.environ, env), \
                 redirect_stdout(io.StringIO()):
             rc = rv.main()
@@ -199,6 +205,38 @@ class MainFlowTests(unittest.TestCase):
         rc, deleted = self._run("review-approved\ngate-change-king", "2026-12-10T09:30:00Z",
                                 files="scripts/ci/review_verdict.py")
         self.assertEqual((rc, deleted), (1, True))
+
+    def test_backdated_commit_but_run_started_after_label_is_stale(self) -> None:
+        # commit date predates the label, but the first run for this SHA started after it
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_date="2026-12-10T09:00:00Z", first_run="2026-12-10T10:05:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_no_run_for_head_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                first_run="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_empty_head_sha_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_sha="", head_date="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_empty_commit_lookup_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_date="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_force_push_after_label_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                force_pushed="2026-12-10T10:30:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_head_threshold_is_the_max_and_fails_closed(self) -> None:
+        self.assertEqual(head_threshold("2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z",
+                                        "2026-01-02T00:00:00Z", None), "2026-01-03T00:00:00Z")
+        self.assertIsNone(head_threshold("", "2026-01-03T00:00:00Z", None, None))
+        self.assertIsNone(head_threshold("2026-01-01T00:00:00Z", None, None, None))
 
     def test_renaming_the_gate_script_is_caught_via_previous_filename(self) -> None:
         # the jq output lists both the new name and previous_filename

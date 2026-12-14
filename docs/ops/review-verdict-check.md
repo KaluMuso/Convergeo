@@ -34,9 +34,13 @@ Residual risk: a personal token of King's still looks like King; the real cure i
 dedicated machine account for automation.
 
 Stale labels: `review-approved`, `staging-pushed` (migration PRs) and `gate-change-king`
-(gate PRs) are dropped when applied before the head commit's date, on **every** event (so a
-cancelled `synchronize` run cannot leave a stale label), and on `synchronize` also when
-applied before that run started. The workflow no longer cancels in-progress runs.
+(gate PRs) are dropped when applied before the moment the head first existed, on **every**
+event (so a cancelled `synchronize` run cannot leave a stale label). That moment is the max of
+the head commit's committer date, the earliest `pull_request` run of this workflow for the head
+SHA, the latest force-push event, and (on `synchronize`) this run's start. The committer date
+can be back-dated, so the run record and force-push event back it up. If the commit date or the
+run record is unknown (empty `PR_HEAD_SHA`, failed lookup, no run), labels are treated as
+stale. The workflow no longer cancels in-progress runs.
 
 ## How reviewer threads set the verdict
 
