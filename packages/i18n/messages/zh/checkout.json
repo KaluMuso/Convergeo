@@ -163,6 +163,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "请添加电话号码，以便卖家或骑手就取货或送货联系您。",
       "contactOnlyNote": "我们仅使用此号码就本订单与您联系。退款将退回到您付款时使用的 Mobile Money 号码。",
       "saveContactPhone": "保存号码并继续",
@@ -280,7 +281,8 @@
       "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "确认您的订单",

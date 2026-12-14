@@ -122,7 +122,7 @@ class CoordinatorControls(unittest.TestCase):
         self.assertEqual(len(contract["f3"]), 7)
         self.assertEqual(len(contract["db"]), 26)
         self.assertEqual(len(contract["review_db"]), 18)
-        self.assertEqual(len(contract["ui"]), 6)
+        self.assertEqual(len(contract["ui"]), 8)
         self.assertEqual(len(contract["normal"]), 338)
         self.assertEqual(len(contract["migrations"]), 232)
         self.assertEqual(sum(map(len, financial.financial_identities().values())), 891)
