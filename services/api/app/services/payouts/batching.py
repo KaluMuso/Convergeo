@@ -98,7 +98,7 @@ async def run_payout_batch(
     limit: int = 50,
 ) -> tuple[BatchStats, list[PayoutExecutionResult]]:
     # King policy (7 Dec): batch/auto-queue only pays balances >= the platform_config
-    # threshold (K150), never below; explicit vendor_ids (manual) keep min_ngwee.
+    # threshold (K300), never below; explicit vendor_ids (manual) keep min_ngwee.
     policy = load_payout_policy(service_client.client)
     if vendor_ids is None:
         min_ngwee = max(min_ngwee, policy.threshold_ngwee)

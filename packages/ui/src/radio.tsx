@@ -26,7 +26,7 @@ export function Radio({ label, className, disabled, id, ...rest }: RadioProps) {
         type="radio"
         disabled={disabled}
         className={cx(
-          "size-5 min-h-5 min-w-5 shrink-0 appearance-none rounded-full border border-border bg-surface",
+          "size-5 min-h-5 min-w-5 shrink-0 appearance-none rounded-full border border-border-input bg-surface",
           "transition-[background-color,border-color,box-shadow] duration-fast ease-std",
           "motion-reduce:transition-none",
           "focus-visible:outline-none focus-visible:shadow-focusRing",
