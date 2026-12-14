@@ -157,6 +157,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
       "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
       "saveContactPhone": "Enregistrer le numéro et continuer",
@@ -193,9 +194,6 @@
         "tip2": "Ajoutez votre quartier et votre rue, et un repère pour votre portail, comme sa couleur.",
         "tip3": "Gardez votre téléphone allumé. Le livreur peut appeler votre numéro pour vous trouver.",
         "landmarkRequired": "Ajoutez un repère et un quartier pour que le livreur puisse vous trouver.",
-        "cutoffTitle": "Commandez avant 14 h, livré aujourd'hui",
-        "cutoffBefore": "Commandez avant 14 h (heure de Lusaka) : les articles en stock partent en général aujourd'hui, après l'accord du vendeur.",
-        "cutoffAfter": "Il est plus de 14 h à Lusaka : les articles en stock partent en général demain, après l'accord du vendeur.",
         "cutoffMadeToOrder": "Les articles faits sur mesure partent quand ils sont prêts. Chaque article indique le nombre de jours.",
         "promiseToday": "Livraison aujourd'hui, {start}–{end}",
         "promiseTomorrow": "Livraison demain, {start}–{end}",
@@ -277,7 +275,8 @@
       "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "Vérifiez votre commande",
@@ -366,7 +365,8 @@
         "helpBody": "Contactez-nous avec votre numéro de commande avant l'envoi.",
         "contactCta": "Nous contacter",
         "continueShopping": "Continuer les achats"
-      }
+      },
+      "neutralTitle": "Votre commande"
     },
     "ussd": {
       "title": "Vérifiez votre téléphone",

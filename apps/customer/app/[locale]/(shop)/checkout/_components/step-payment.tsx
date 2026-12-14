@@ -60,6 +60,8 @@ export type PaymentStepLabels = {
   /** Zamtel numbers cannot pay at checkout yet. */
   railZamtel?: string;
   codRejected: string;
+  /** Pilot: one open cash on delivery order per account. */
+  codOpenOrderLimit?: string;
   railRejected: string;
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */
@@ -150,6 +152,30 @@ function MethodOption({ selected, children }: { selected: boolean; children: Rea
   );
 }
 
+/**
+ * The buyer's last explicit choice survives a checkout restart (reload, sign-in
+ * remount, a fresh checkout session). Without it every restart fell back to
+ * Mobile Money, so a cash pick could silently become an online payment.
+ */
+export const PAYMENT_METHOD_STORAGE_KEY = "vergeo5:checkout-payment-method:v1";
+
+export function readStoredPaymentMethod(): PaymentMethod | null {
+  try {
+    const value = window.sessionStorage.getItem(PAYMENT_METHOD_STORAGE_KEY);
+    return value === "momo" || value === "card" || value === "cod" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storePaymentMethod(method: PaymentMethod) {
+  try {
+    window.sessionStorage.setItem(PAYMENT_METHOD_STORAGE_KEY, method);
+  } catch {
+    // Storage blocked: the choice just does not survive a restart.
+  }
+}
+
 export function StepPayment({
   locale,
   sessionId,
@@ -161,9 +187,18 @@ export function StepPayment({
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const groupLabelId = useId();
   const [options, setOptions] = useState<PaymentOptions | null>(preset?.options ?? null);
-  const [method, setMethod] = useState<PaymentMethod>(
-    preset && !preset.methods.includes("momo") ? "card" : "momo",
+  const [method, setMethodState] = useState<PaymentMethod>(() =>
+    preset
+      ? !preset.methods.includes("momo")
+        ? "card"
+        : "momo"
+      : (readStoredPaymentMethod() ?? "momo"),
   );
+  const setMethod = (next: PaymentMethod) => {
+    setMethodState(next);
+    // The pay-later (preset) flow must not overwrite the single-checkout choice.
+    if (!preset) storePaymentMethod(next);
+  };
   const [rail, setRail] = useState<MomoRail>("mtn");
   const [nationalNumber, setNationalNumber] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -207,10 +242,10 @@ export function StepPayment({
           if (available) {
             const first = available[0];
             if (first && !available.includes(method)) {
-              setMethod(first);
+              setMethodState(first);
             }
           } else if (!response.cod_eligible && method === "cod") {
-            setMethod("momo");
+            setMethodState("momo");
           }
         }
       } catch {
@@ -320,6 +355,10 @@ export function StepPayment({
       if (error instanceof ApiError) {
         if (error.code === "checkout.cod_ineligible") {
           setErrorMessage(labels.codRejected);
+          return;
+        }
+        if (error.code === "checkout.cod_open_order_limit") {
+          setErrorMessage(labels.codOpenOrderLimit ?? labels.codRejected);
           return;
         }
         if (error.code === "checkout.rail_not_allowed") {

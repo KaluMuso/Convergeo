@@ -1,26 +1,19 @@
 "use client";
 
+import { slaTone } from "@vergeo/ui/src/sla-tone";
+import { StatusChip } from "@vergeo/ui/src/status-chip";
 import { useTranslations } from "next-intl";
 
 import type { SlaBadge } from "./api";
 
 type DisputeSlaBadgeProps = {
-  badge: SlaBadge;
+  badge: SlaBadge | string;
 };
 
-const BADGE_STYLES: Record<SlaBadge, string> = {
-  on_track: "border-success bg-success/10 text-success",
-  due_soon: "border-warning bg-warning/10 text-warning",
-  overdue: "border-danger bg-danger/10 text-danger",
-};
+const KNOWN_BADGES = new Set<SlaBadge>(["on_track", "due_soon", "overdue"]);
 
 export function DisputeSlaBadge({ badge }: DisputeSlaBadgeProps) {
   const t = useTranslations("admin.disputes.queue.sla");
-  return (
-    <span
-      className={`inline-flex min-h-8 items-center rounded-full border px-2.5 text-xs font-medium ${BADGE_STYLES[badge]}`}
-    >
-      {t(badge)}
-    </span>
-  );
+  const label = KNOWN_BADGES.has(badge as SlaBadge) ? t(badge as SlaBadge) : t("unknown");
+  return <StatusChip tone={slaTone(badge)} label={label} />;
 }

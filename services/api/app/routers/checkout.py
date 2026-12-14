@@ -1051,6 +1051,17 @@ def _gift_outs(pricing: OfferPricing | None, vendor_id: str) -> list[OfferGiftOu
 def _fetch_checkout_group(
     service: ServiceRoleClient, session_id: str, customer_id: str
 ) -> dict[str, Any]:
+    try:
+        uuid.UUID(session_id)
+    except (ValueError, AttributeError, TypeError):
+        # A malformed id (e.g. the string "null" from a client that lost its session)
+        # would hit the uuid column and surface as a PostgREST 500.
+        raise AppError(
+            code="checkout.session_not_found",
+            message="Checkout session not found",
+            http_status=404,
+            details={"session_id": None},
+        ) from None
     response = (
         service.client.table("checkout_groups")
         .select("*")

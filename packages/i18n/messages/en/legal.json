@@ -6,7 +6,7 @@
     "legalHeading": "Legal",
     "helpHeading": "Help",
     "sellHeading": "Sell on Convergeo",
-    "paymentNote": "Mobile Money (MTN or Airtel) · Card",
+    "paymentNote": "Mobile Money (MTN and Airtel)",
     "copyright": "© {year} {appName}. All rights reserved.",
     "links": {
       "terms": "Terms of service",
@@ -15,7 +15,8 @@
       "vendorAgreement": "Vendor agreement",
       "help": "Help centre",
       "contact": "Contact us",
-      "sell": "Start selling"
+      "sell": "Start selling",
+      "bookAVisit": "Book a visit"
     }
   },
   "terms": {
@@ -178,7 +179,7 @@
       },
       "payouts": {
         "heading": "Payouts & settlement",
-        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). Once your released balance reaches K150, we queue a payout of the full balance to your verified payout number. Smaller balances carry over until they reach K150. The transfer fee our payment provider, Lenco, charges for each payout (currently K8.50) is deducted from the payout and shown on your dashboard, in your payout message and in your payout history, for example: Payout K150.00 − Transfer fee K8.50 = K141.50 sent. When you leave Convergeo, we pay out any balance above the transfer fee. During the pilot, our team approves each payout before it is sent. Convergeo pays the fee for customer refunds. Refunds owed after release are deducted from your next payout."
+        "body": "Funds are released from escrow when the customer confirms delivery or after 48 hours auto-confirm following delivered status (7-day fallback after shipping). When your released balance reaches K300, we send the full balance to your verified payout number within 24 hours. Smaller balances carry over until they reach K300. The transfer fee our payment provider, Lenco, charges for each payout (currently K8.50) is deducted from the payout and shown on your dashboard, in your payout message and in your payout history, for example: Payout K300.00 − Transfer fee K8.50 = K291.50 sent. When you leave Convergeo, we pay out any balance above the transfer fee. During the pilot, our team approves each payout before it is sent. Convergeo pays the fee for customer refunds. Refunds owed after release are deducted from your next payout."
       },
       "listing": {
         "heading": "Listing standards",
