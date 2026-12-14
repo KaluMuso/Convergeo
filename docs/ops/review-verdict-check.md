@@ -19,12 +19,16 @@ Files: `.github/workflows/review-verdict.yml`, `scripts/ci/review_verdict.py`,
 
 ## Migration gate: `staging-pushed`
 
-A PR that changes anything under `supabase/migrations/` (renames included) **fails** until it
-carries the label `staging-pushed`, which only King adds after pushing that migration to
-staging (`supabase db push`). It is checked after `changes-requested` and the gate-change rule,
-and in addition to `review-approved` (the label alone never passes). Adding or removing the
-label re-runs the check. A push does not drop `staging-pushed`: remove it yourself if the
-migration changes after the staging push.
+A PR that changes anything under `supabase/migrations/` (renames included), or
+`supabase/config.toml` / `supabase/seed.sql`, **fails** until it carries the label
+`staging-pushed`, which only King adds after pushing it to staging (`supabase db push`).
+It is checked after `changes-requested` and the gate-change rule, and in addition to
+`review-approved` (the label alone never passes). Adding or removing the label re-runs the
+check. A push drops `staging-pushed` (like a stale `review-approved`) when the PR touches
+those files, so each new head needs a fresh staging push.
+
+`staging-pushed` and `gate-change-king` only count when the latest `labeled` event for them
+was made by `KaluMuso`; a label applied by anyone else is ignored.
 
 ## How reviewer threads set the verdict
 

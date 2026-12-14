@@ -13,10 +13,14 @@ Rules (see docs/ops/review-verdict-check.md):
     ``scripts/ci/review_verdict*``) FAILS unless it carries ``gate-change-king``
     (only King applies that label).
 
-  * A PR that touches ``supabase/migrations/`` FAILS unless it carries ``staging-pushed``
-    (King adds it after his staging ``supabase db push``). Adding or removing the label
-    re-runs the check (the workflow listens to ``labeled``/``unlabeled``). The label is not
-    dropped on a push, so King must remove it if the migration changes after his push.
+  * A PR that touches ``supabase/migrations/`` (or ``supabase/config.toml`` /
+    ``supabase/seed.sql``) FAILS unless it carries ``staging-pushed`` (King adds it after
+    his staging ``supabase db push``). Adding or removing the label re-runs the check (the
+    workflow listens to ``labeled``/``unlabeled``). A push drops ``staging-pushed`` the same
+    way it drops ``review-approved`` (when the PR touches those files), so each new head
+    needs a fresh staging push.
+  * ``staging-pushed`` and ``gate-change-king`` only count when the latest ``labeled``
+    event for them was made by ``KaluMuso``; otherwise they are ignored (fail closed).
 
 Only the standard library and the ``gh`` CLI are used. The workflow uses ``pull_request``
 (GitHub restricts ``pull_request_target`` on public repositories) and checks out the BASE
@@ -35,6 +39,11 @@ CHANGES = "changes-requested"
 GATE_CHANGE = "gate-change-king"
 STAGING_PUSHED = "staging-pushed"
 MIGRATION_PREFIX = "supabase/migrations/"
+# Other files that change the database and so also need a staging push first.
+MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
+# Only this account may apply the King-only labels (checked on the label event's actor).
+KING_LOGIN = "KaluMuso"
+KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
 GATE_PATHS = (".github/workflows/review-verdict.yml",)
 GATE_PREFIXES = ("scripts/ci/review_verdict",)
 
@@ -45,8 +54,8 @@ def touches_gate(files: list[str]) -> bool:
 
 
 def touches_migrations(files: list[str]) -> bool:
-    """True when any changed file (incl. rename sources) is under supabase/migrations/."""
-    return any(f.startswith(MIGRATION_PREFIX) for f in files)
+    """True when any changed file (incl. rename sources) changes the database schema/config."""
+    return any(f.startswith(MIGRATION_PREFIX) or f in MIGRATION_PATHS for f in files)
 
 
 def evaluate(
@@ -114,16 +123,38 @@ def _changed_files(repo: str, number: str) -> list[str]:
     return files
 
 
-def _approval_labeled_at(repo: str, number: str) -> str | None:
+def _label_events(repo: str, number: str, label: str) -> list[tuple[str, str]]:
+    """(created_at, actor login) of every ``labeled`` event for ``label``, oldest first."""
     out = _gh(
         "api",
         "--paginate",
         f"repos/{repo}/issues/{number}/events",
         "--jq",
-        f'.[]|select(.event=="labeled" and .label.name=="{APPROVED}")|.created_at',
+        f'.[]|select(.event=="labeled" and .label.name=="{label}")'
+        '|[.created_at, (.actor.login // "")]|@tsv',
     )
-    times = [line for line in out.splitlines() if line]
-    return max(times) if times else None
+    rows = [line.split("\t") for line in out.splitlines() if line]
+    return sorted((r[0], r[1] if len(r) > 1 else "") for r in rows)
+
+
+def _label_labeled_at(repo: str, number: str, label: str) -> str | None:
+    events = _label_events(repo, number, label)
+    return events[-1][0] if events else None
+
+
+def last_actor_is_king(events: list[tuple[str, str]]) -> bool:
+    """True when the most recent ``labeled`` event was made by King (no event: fail closed)."""
+    return bool(events) and events[-1][1] == KING_LOGIN
+
+
+def _drop_label(repo: str, number: str, label: str, labels: set[str], why: str) -> None:
+    try:
+        _gh("api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+        print(f"{why}: dropped '{label}'.")
+    except subprocess.CalledProcessError as exc:  # read-only token (e.g. Dependabot)
+        print(f"::warning::could not remove '{label}' ({exc.stderr.strip()}); "
+              "treating it as stale for this run.")
+    labels.discard(label)
 
 
 def main() -> int:
@@ -133,22 +164,27 @@ def main() -> int:
     draft = os.environ.get("PR_DRAFT", "false").lower() == "true"
 
     labels = _labels(repo, number)
-
-    if action == "synchronize" and APPROVED in labels:
-        run_started = json.loads(
-            _gh("api", f"repos/{repo}/actions/runs/{os.environ['RUN_ID']}")
-        )["run_started_at"]
-        if approval_is_stale(_approval_labeled_at(repo, number), run_started):
-            try:
-                _gh("api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{APPROVED}")
-                labels.discard(APPROVED)
-                print(f"New push: dropped '{APPROVED}'; the new head needs a fresh verdict.")
-            except subprocess.CalledProcessError as exc:  # read-only token (e.g. Dependabot)
-                labels.discard(APPROVED)
-                print(f"::warning::could not remove '{APPROVED}' ({exc.stderr.strip()}); "
-                      "treating the approval as stale for this run.")
-
     files = _changed_files(repo, number)
+    migrations = touches_migrations(files)
+
+    # King-only labels count only when King applied them.
+    for label in KING_ONLY_LABELS:
+        if label in labels and not last_actor_is_king(_label_events(repo, number, label)):
+            labels.discard(label)
+            print(f"::warning::'{label}' ignored: not applied by {KING_LOGIN}.")
+
+    if action == "synchronize":
+        stale_candidates = [APPROVED] + ([STAGING_PUSHED] if migrations else [])
+        if any(label in labels for label in stale_candidates):
+            run_started = json.loads(
+                _gh("api", f"repos/{repo}/actions/runs/{os.environ['RUN_ID']}")
+            )["run_started_at"]
+            for label in stale_candidates:
+                if label in labels and approval_is_stale(
+                    _label_labeled_at(repo, number, label), run_started
+                ):
+                    _drop_label(repo, number, label, labels, "New push")
+
     ok, message = evaluate(labels, draft, touches_gate(files), touches_migrations(files))
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
