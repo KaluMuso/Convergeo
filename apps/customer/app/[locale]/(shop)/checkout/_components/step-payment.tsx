@@ -10,9 +10,6 @@ import { Radio } from "@vergeo/ui/src/radio";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
-import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
-
 import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
@@ -20,6 +17,8 @@ import {
   normalizeNationalNumber,
 } from "../../../(auth)/_components/auth-utils";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { PaymentRailChoice } from "./payment-rail-choice";
 

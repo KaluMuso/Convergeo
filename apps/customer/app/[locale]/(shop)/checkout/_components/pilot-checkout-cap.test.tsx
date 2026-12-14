@@ -18,6 +18,7 @@ const session = {
   expires_at: new Date(Date.now() + 600_000).toISOString(),
   reservation_ttl_min: 15,
   subtotal_ngwee: 98_000,
+  contact_skipped: false,
   vendor_groups: [
     {
       vendor_id: "v1",
@@ -85,8 +86,8 @@ const reviewLabels = {
   nextMomo: checkoutMessages.checkout.review.nextMomo,
   nextCard: checkoutMessages.checkout.review.nextCard,
   nextCod: checkoutMessages.checkout.review.nextCod,
-  saleUnits: checkoutMessages.checkout.review.saleUnits,
-  madeToOrderLeadTime: checkoutMessages.checkout.review.madeToOrderLeadTime,
+  saleUnits: checkoutMessages.cart.saleUnits,
+  madeToOrderLeadTime: checkoutMessages.cart.madeToOrderLeadTime,
   pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
 };
 

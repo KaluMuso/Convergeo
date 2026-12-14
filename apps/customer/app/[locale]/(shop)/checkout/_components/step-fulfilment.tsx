@@ -10,12 +10,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import {
   customerAuth,
   getReadyCustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
 import {
   buildCartUnavailableHighlightParam,
@@ -242,6 +242,7 @@ export type CheckoutShellLabels = {
   };
   payment: Omit<PaymentStepLabels, "codIneligible"> & {
     codIneligibleTemplate: string;
+    pilotOrderLimit: string;
   };
   review: {
     title: string;

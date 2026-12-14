@@ -10,8 +10,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
-import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 import {
   type AddressType,
   type DeliveryPromise,
@@ -19,6 +17,8 @@ import {
   deliveryPromise,
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
 import { ReservationCountdown } from "./reservation-countdown";

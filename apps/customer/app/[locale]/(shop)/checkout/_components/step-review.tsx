@@ -5,13 +5,12 @@ import { Button } from "@vergeo/ui/src/button";
 import { Checkbox } from "@vergeo/ui/src/checkbox";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
-import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
-
 import { isConsentCurrent, saveDeliveryConsent } from "../../../../../lib/delivery-consent";
 import { estimateReadyDate, formatEstimateDate } from "../../../../../lib/delivery-estimate";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
 import { VariantLineLabel } from "../../_components/cart/variant-line-label";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 import {
   formatListingQuantity,
   formatMadeToOrderLeadTime,
