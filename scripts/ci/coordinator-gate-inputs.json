@@ -33,7 +33,9 @@
     "mounted listing editor inventory isolation saves price twice without restoring the loaded stock10 after availability becomes7",
     "mounted listing editor inventory isolation blocks an invalid tier instead of silently dropping it",
     "mounts preview/apply and displays the server's preserved-stock outcome",
-    "shows a localized template failure instead of reporting success"
+    "shows a localized template failure instead of reporting success",
+    "pooled stock location note (#1258) tells the vendor when they have no shop location",
+    "pooled stock location note (#1258) stays quiet when a location exists or the API does not say"
   ],
   "ui_files": [
     "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx",

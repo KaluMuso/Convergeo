@@ -1116,7 +1116,8 @@
       "shipped": "已发出",
       "delivered": "已送达",
       "completed": "已完成",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "readyForRider": "待骑手取货"
     },
     "fulfilment": {
       "delivery": "配送",
@@ -1126,7 +1127,10 @@
       "heading": "付款",
       "cod": "货到付款 — 买家收货时付款",
       "paid": "已付款 — 送达前由平台托管",
-      "unpaid": "尚未付款"
+      "unpaid": "尚未付款",
+      "cashToCollect": "需向买家收取的现金",
+      "includesFee": "含配送费",
+      "deliveryFee": "配送费"
     },
     "items": {
       "heading": "商品",
@@ -1173,7 +1177,8 @@
         "reject": "订单将被取消并告知顾客原因。如需退款由 Convergeo 处理。",
         "pack": "顾客会看到您正在准备订单。",
         "ship": "骑手取件后点击此处，并填写骑手姓名或电话。",
-        "ready_for_pickup": "系统会通知顾客到您店里取货。"
+        "ready_for_pickup": "系统会通知顾客到您店里取货。",
+        "ready_for_collection": "已通知客户订单已备好待骑手取货。接下来请把包裹交给骑手。"
       }
     },
     "success": {
@@ -1181,7 +1186,8 @@
       "rejected": "已拒单，买家已收到通知。",
       "packed": "正在打包。",
       "shipped": "已标记为已发出。",
-      "ready": "可供买家取货。"
+      "ready": "可供买家取货。",
+      "readyForRider": "已标记为待骑手取货。"
     },
     "errors": {
       "loadFailed": "无法打开此订单。下拉重试。",
@@ -1258,6 +1264,10 @@
         "unknown": {
           "title": "请查看此订单",
           "body": "刷新以查看最新状态。"
+        },
+        "awaitRider": {
+          "title": "把包裹交给骑手",
+          "body": "包裹已备好等待取货。骑手取走后,点击“标记为已发出”,并填写骑手姓名或电话。"
         }
       }
     }
@@ -1474,7 +1484,8 @@
       "awaitDelivery": "骑手配送中",
       "awaitConfirmation": "已送达——等待顾客确认",
       "done": "已完成",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "awaitRider": "下一步:交给骑手"
     },
     "cutoff": {
       "before": "发货截止 14:00 · 还剩 {time}",
