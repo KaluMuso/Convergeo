@@ -19,7 +19,7 @@ from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.reviews.public_ratings import arithmetic_public_rating, load_public_ratings
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import Field
 
 logger = logging.getLogger(__name__)
@@ -618,6 +618,7 @@ def list_vendor_reviews(
 async def submit_review(
     body: SubmitReviewRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ReviewResponse:
@@ -715,7 +716,7 @@ async def submit_review(
     enriched["product_id"] = product_id
     enriched["listing_id"] = context.get("listing_id")
     if product_id:
-        revalidate_product_reviews(str(product_id))
+        background_tasks.add_task(revalidate_product_reviews, str(product_id))
     return _to_review_response(enriched, item_title=context.get("title"))
 
 

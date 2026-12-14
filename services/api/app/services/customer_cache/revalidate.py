@@ -11,7 +11,7 @@ from app.settings import get_settings
 logger = logging.getLogger(__name__)
 
 
-def revalidate_customer_cache(*, tags: list[str], paths: list[str] | None = None) -> None:
+async def revalidate_customer_cache(*, tags: list[str], paths: list[str] | None = None) -> None:
     settings = get_settings()
     url = settings.customer_revalidate_url.strip()
     secret = settings.customer_revalidate_secret.strip()
@@ -23,12 +23,12 @@ def revalidate_customer_cache(*, tags: list[str], paths: list[str] | None = None
         payload["paths"] = paths
 
     try:
-        response = httpx.post(
-            url,
-            json=payload,
-            headers={"x-revalidate-secret": secret},
-            timeout=5.0,
-        )
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(
+                url,
+                json=payload,
+                headers={"x-revalidate-secret": secret},
+            )
         if response.status_code >= 400:
             logger.warning(
                 "customer_revalidate_failed",
@@ -38,7 +38,7 @@ def revalidate_customer_cache(*, tags: list[str], paths: list[str] | None = None
         logger.warning("customer_revalidate_error", extra={"tags": tags}, exc_info=True)
 
 
-def revalidate_product_reviews(product_id: str, *, product_slug: str | None = None) -> None:
+async def revalidate_product_reviews(product_id: str, *, product_slug: str | None = None) -> None:
     from app.services.customer_cache.review_tags import product_reviews_cache_tag
 
     tags = [product_reviews_cache_tag(product_id), "reviews"]
@@ -47,4 +47,4 @@ def revalidate_product_reviews(product_id: str, *, product_slug: str | None = No
 
         tags.append(product_cache_tag(product_slug))
         tags.append("products")
-    revalidate_customer_cache(tags=tags)
+    await revalidate_customer_cache(tags=tags)

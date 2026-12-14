@@ -46,6 +46,7 @@ import {
   type ProductListing,
 } from "../../_components/pdp/pdp-interactive-body";
 import { PdpRatingChip } from "../../_components/pdp/pdp-rating-chip";
+import { ReviewsSkeleton } from "../../_components/pdp/reviews-skeleton";
 import { groupSpecRows } from "../../_components/pdp/spec-groups";
 import { specRowsFromJson } from "../../_components/pdp/specs-table";
 
@@ -220,28 +221,108 @@ async function fetchProductReviews(productId: string): Promise<{
  * so this is isolated in a Suspense boundary — the review fetch streams in instead
  * of blocking the document's TTFB. Fails silent: the section is omitted on error.
  */
-function ReviewsPanel({
+async function ReviewsPanel({
   locale,
-  reviews,
+  productId,
   cloudName,
   labels,
   hideHeading = false,
 }: {
   locale: string;
-  reviews: ReviewRow[];
+  productId: string;
   cloudName?: string;
   labels: ReviewsSectionLabels;
   hideHeading?: boolean;
 }) {
+  const payload = await fetchProductReviews(productId);
+  if (!payload) {
+    return null;
+  }
   return (
     <ReviewsSection
       locale={locale}
-      reviews={reviews}
+      reviews={payload.items}
       cloudName={cloudName}
       labels={labels}
       hideHeading={hideHeading}
     />
   );
+}
+
+async function PdpReviewRatingHeader({
+  locale,
+  productId,
+  productSlug,
+  t,
+}: {
+  locale: string;
+  productId: string;
+  productSlug: string;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
+  const payload = await fetchProductReviews(productId);
+  if (!payload) {
+    return null;
+  }
+  const reviewAggregate = productAggregateRatingForJsonLd(
+    productReviewAggregateFromList(payload.items, payload.aggregate),
+  );
+  if (!reviewAggregate) {
+    return null;
+  }
+  const photoReviewCount = payload.items.filter((row) => row.photos.length > 0).length;
+  return (
+    <PdpRatingChip
+      locale={locale}
+      productSlug={productSlug}
+      ratingAvg={reviewAggregate.ratingValue}
+      ratingCount={reviewAggregate.reviewCount}
+      photoReviewCount={photoReviewCount}
+      starsAriaLabel={t("pdp.value.rating.starsAria", {
+        rating: reviewAggregate.ratingValue,
+      })}
+      ratingSummary={t("pdp.value.rating.summary", {
+        rating: reviewAggregate.ratingValue,
+        count: reviewAggregate.reviewCount,
+      })}
+      photoReviewsLink={t("pdp.value.rating.photoReviews", {
+        count: photoReviewCount,
+      })}
+    />
+  );
+}
+
+async function PdpProductJsonLd({
+  product,
+  locale,
+  productId,
+}: {
+  product: ProductDetail;
+  locale: string;
+  productId: string;
+}) {
+  const payload = await fetchProductReviews(productId);
+  const reviewAggregate = productAggregateRatingForJsonLd(
+    productReviewAggregateFromList(payload?.items ?? [], payload?.aggregate),
+  );
+  const productJsonLdInput = {
+    name: product.name,
+    slug: product.slug,
+    locale,
+    brand: product.brand,
+    description: product.description?.trim() || undefined,
+    imageUrls: productImageUrls(product),
+    offers: product.listings.map((listing) => ({
+      priceNgwee: listing.price_ngwee,
+      inStock: listing.in_stock,
+      sellerName: listing.vendor.display_name,
+    })),
+    aggregateRating: reviewAggregate,
+  };
+  const productJsonLd = canBuildProductJsonLd(productJsonLdInput)
+    ? buildProductJsonLd(productJsonLdInput)
+    : null;
+  return productJsonLd ? <JsonLdScript data={productJsonLd} /> : null;
 }
 
 /** Below the fold and already streamed: split from the PDP entry chunk. */
@@ -549,39 +630,13 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   }
 
   const product = result.data;
-  const [comparison, reviewsForSeo] = await Promise.all([
-    fetchComparison(slug),
-    fetchProductReviews(product.id),
-  ]);
+  const comparison = await fetchComparison(slug);
   const selectedListing = selectListing(product.listings, listingId);
   // W8 "Bundle & save": offers of the listing being bought (flag `bundles`).
   const offerListingId = selectedListing?.id ?? product.listings[0]?.id ?? null;
   const singleVendor = product.listing_count === 1;
   const specRows = specRowsFromJson(product.spec);
   const images = galleryImages(product, selectedListing, product.name);
-  // Authoritative product aggregate from GET /reviews (rating_avg / rating_count),
-  // not a limited UI sample — same pattern as vendor LocalBusiness JSON-LD.
-  const reviewItems = reviewsForSeo?.items ?? [];
-  const reviewAggregate = productAggregateRatingForJsonLd(
-    productReviewAggregateFromList(reviewItems, reviewsForSeo?.aggregate),
-  );
-  const productJsonLdInput = {
-    name: product.name,
-    slug: product.slug,
-    locale,
-    brand: product.brand,
-    description: product.description?.trim() || undefined,
-    imageUrls: productImageUrls(product),
-    offers: product.listings.map((listing) => ({
-      priceNgwee: listing.price_ngwee,
-      inStock: listing.in_stock,
-      sellerName: listing.vendor.display_name,
-    })),
-    aggregateRating: reviewAggregate,
-  };
-  const productJsonLd = canBuildProductJsonLd(productJsonLdInput)
-    ? buildProductJsonLd(productJsonLdInput)
-    : null;
   const productCategory =
     categoriesResult.ok && categoriesResult.categories.length > 0
       ? categoriesResult.categories.find((category) => category.id === product.category_id)
@@ -608,16 +663,16 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   const comparisonListings = toComparisonListings(comparison, product);
   const comparisonCodCapNgwee = comparison?.cod_cap_ngwee ?? 50_000;
   const comparisonCodChipsEnabled = comparison?.cod_chips_enabled !== false;
-  const photoReviewCount = reviewsForSeo?.items.filter((row) => row.photos.length > 0).length ?? 0;
   const overviewParagraphs = descriptionParagraphs(product.description);
 
   const reviewsPanel = (
-    <ReviewsPanel
-      locale={locale}
-      reviews={reviewItems}
-      cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
-      hideHeading
-      labels={{
+    <Suspense fallback={<ReviewsSkeleton />}>
+      <ReviewsPanel
+        locale={locale}
+        productId={product.id}
+        cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
+        hideHeading
+        labels={{
           heading: t("reviews.heading"),
           empty: t("reviews.empty"),
           writeCta: t("reviews.writeCta"),
@@ -656,7 +711,8 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             ],
           },
         }}
-    />
+      />
+    </Suspense>
   );
 
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -684,25 +740,14 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
       <h1 className="m-0 font-display text-2xl font-bold leading-tight text-text lg:text-[1.75rem]">
         {product.name}
       </h1>
-      {reviewAggregate ? (
-        <PdpRatingChip
+      <Suspense fallback={null}>
+        <PdpReviewRatingHeader
           locale={locale}
+          productId={product.id}
           productSlug={product.slug}
-          ratingAvg={reviewAggregate.ratingValue}
-          ratingCount={reviewAggregate.reviewCount}
-          photoReviewCount={photoReviewCount}
-          starsAriaLabel={t("pdp.value.rating.starsAria", {
-            rating: reviewAggregate.ratingValue,
-          })}
-          ratingSummary={t("pdp.value.rating.summary", {
-            rating: reviewAggregate.ratingValue,
-            count: reviewAggregate.reviewCount,
-          })}
-          photoReviewsLink={t("pdp.value.rating.photoReviews", {
-            count: photoReviewCount,
-          })}
+          t={t}
         />
-      ) : null}
+      </Suspense>
       {product.listing_count > 0 ? (
         <p className="text-sm text-text-2" data-testid="pdp-seller-count">
           {t("pdp.sellerCount", { count: product.listing_count })}
@@ -726,7 +771,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
       id="pdp-top"
       className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4"
     >
-      {productJsonLd ? <JsonLdScript data={productJsonLd} /> : null}
+      <Suspense fallback={null}>
+        <PdpProductJsonLd product={product} locale={locale} productId={product.id} />
+      </Suspense>
       <JsonLdScript data={breadcrumbJsonLd} />
       <LazyProductViewTracker
         productId={product.id}

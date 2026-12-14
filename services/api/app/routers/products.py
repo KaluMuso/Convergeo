@@ -254,6 +254,7 @@ def _aggregate_vendor_ratings(
     client: Any,
     vendor_ids: list[str],
 ) -> dict[str, tuple[float | None, int]]:
+    """Vendor stars on PDP come from ``review_aggregates`` only — no live reviews join fallback."""
     if not vendor_ids:
         return {}
 

@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { revalidatePath, revalidateTag } from "next/cache";
 
 import type { NextRequest } from "next/server";
@@ -8,6 +10,15 @@ type RevalidateBody = {
   tags?: string[];
   paths?: string[];
 };
+
+function secretsMatch(provided: string, expected: string): boolean {
+  const left = Buffer.from(provided);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
 
 /**
  * On-demand ISR bust for tagged fetches (reviews, products, etc.).
@@ -20,7 +31,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   const provided = request.headers.get("x-revalidate-secret")?.trim();
-  if (!provided || provided !== expected) {
+  if (!provided || !secretsMatch(provided, expected)) {
     return Response.json({ error: { code: "unauthorized" } }, { status: 401 });
   }
 
