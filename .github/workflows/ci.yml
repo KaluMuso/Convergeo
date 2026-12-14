@@ -1661,9 +1661,6 @@ jobs:
           POSTGRES_DB: postgres
         ports:
           - 54322:5432
-          # test_order_creation.py's `db` fixture (reused by the cart-hold and
-          # checkout-reentry files) connects to 127.0.0.1:5432 and recreates its own DB.
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s
@@ -1908,7 +1905,10 @@ jobs:
             echo "::group::$f"
             psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
               -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
-            uv run pytest "tests/$f.py" -q --junit-xml="$f.xml"
+            # test_order_creation.py's `db` fixture (reused here) uses an
+            # ORDER_TEST_DB_URL database as-is, so migrate it first.
+            uv run python -c "import os; from tests.rls.conftest import PgConn, apply_migrations; apply_migrations(PgConn(os.environ['SUPABASE_DB_URL']))"
+            ORDER_TEST_DB_URL="$SUPABASE_DB_URL" uv run pytest "tests/$f.py" -q --junit-xml="$f.xml"
             echo "::endgroup::"
           done
 
