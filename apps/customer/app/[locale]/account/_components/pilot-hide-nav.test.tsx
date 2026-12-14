@@ -1,5 +1,14 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/en/account",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 import { AccountNav } from "./account-nav";
 
