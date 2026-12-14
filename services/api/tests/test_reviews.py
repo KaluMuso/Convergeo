@@ -155,9 +155,8 @@ class FakeQuery:
             if "updated_at" not in row:
                 row["updated_at"] = row["created_at"]
             for existing in self._parent.rows:
-                if (
-                    self._parent.name == "reviews"
-                    and existing.get("order_item_id") == row.get("order_item_id")
+                if self._parent.name == "reviews" and existing.get("order_item_id") == row.get(
+                    "order_item_id"
                 ):
                     raise RuntimeError(
                         'duplicate key value violates unique constraint "reviews_order_item_id_key"'
@@ -807,3 +806,60 @@ class TestListProductReviewsAggregate:
 
         assert response.status_code == 200
         assert response.json() == {"items": [], "rating_avg": None, "rating_count": 0}
+
+
+class TestPublicTextMasking:
+    def test_review_body_is_masked_and_vendor_notified(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake, status="delivered")
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+
+        response = client.post(
+            "/reviews",
+            json=_review_payload(body="Great! Call 0971234567 or see example.com/deal"),
+        )
+
+        assert response.status_code == 200, response.text
+        stored = fake.tables["reviews"].rows[0]["body"]
+        assert "0971234567" not in stored and "example.com" not in stored
+        assert "0971234567" not in response.json()["body"]
+        [outbox] = fake.tables["notification_outbox"].rows
+        assert outbox["template"] == "review_received"
+        assert outbox["payload"]["vendor_id"] == VENDOR_ID
+        assert "Great" not in str(outbox["payload"])
+
+    def test_editing_a_review_does_not_notify_again(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake, status="delivered")
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+        assert client.post("/reviews", json=_review_payload()).status_code == 200
+        assert client.post("/reviews", json=_review_payload(body="Still great")).status_code == 200
+        assert len(fake.tables["notification_outbox"].rows) == 1
+
+    def test_vendor_reply_is_masked(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 4,
+                "body": "Good",
+                "photos": [],
+                "status": "published",
+                "vendor_reply": None,
+                "vendor_reply_at": None,
+                "created_at": datetime.now(tz=UTC).isoformat(),
+                "updated_at": datetime.now(tz=UTC).isoformat(),
+            }
+        )
+        client = _make_client(user_id=VENDOR_OWNER_ID, fake=fake, roles=frozenset({"vendor"}))
+
+        response = client.post(
+            f"/reviews/{REVIEW_ID}/reply",
+            json={"reply": "Thanks, WhatsApp +260971234567 or visit my-shop.co.zm"},
+        )
+
+        assert response.status_code == 200, response.text
+        reply = response.json()["vendor_reply"]
+        assert "971234567" not in reply and "my-shop" not in reply

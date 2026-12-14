@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
 
+import { CartUnavailableRecovery } from "./cart-unavailable-recovery";
 import { ChangeNotices } from "./change-notices";
 import { vendorGroupLabel } from "./mini-cart-drawer";
 import { MiniCartEmptyState } from "./mini-cart-drawer-view";
@@ -118,6 +119,32 @@ describe("checkout.cart i18n", () => {
     expect(checkoutMessages.cart.deliveryScopeNote.toLowerCase()).toMatch(/zone|pickup/);
     expect(checkoutMessages.cart.freeDeliveryUnlocked.toLowerCase()).toContain("qualifies");
     expect(checkoutMessages.cart.deliveryEligible.toLowerCase()).toContain("checkout");
+  });
+});
+
+describe("CartUnavailableRecovery", () => {
+  it("removes only unavailable lines when the CTA is tapped", async () => {
+    const user = userEvent.setup();
+    const onRemoveAll = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CartUnavailableRecovery
+        labels={{
+          title: checkoutMessages.cart.unavailableRecoveryTitle,
+          body: checkoutMessages.cart.unavailableRecoveryBody,
+          removeCta: checkoutMessages.cart.removeUnavailableCta,
+          removingCta: checkoutMessages.cart.removingUnavailableCta,
+          conflictLine: checkoutMessages.cart.unavailableConflictLine,
+          conflictLineLabel: checkoutMessages.cart.unavailableInactiveLine,
+        }}
+        conflictOnlyIds={["listing-ghost"]}
+        removing={false}
+        onRemoveAll={onRemoveAll}
+      />,
+    );
+
+    await user.click(screen.getByTestId("cart-remove-unavailable-cta"));
+    expect(onRemoveAll).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("cart-unavailable-conflict-listing-ghost")).toBeInTheDocument();
   });
 });
 

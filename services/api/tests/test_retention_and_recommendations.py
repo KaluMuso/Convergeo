@@ -244,15 +244,63 @@ def test_catalog_sorts_verified_bundle_best_price_asc() -> None:
 # ---------------------------------------------------------------------------
 
 
+class _QaFakeClient(FakeClient):
+    """FakeClient that models ``review_pending_product_question`` (one transaction)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_audit = False
+
+    def rpc(self, name: str, params: dict[str, Any]) -> Any:
+        if name != "review_pending_product_question":
+            return super().rpc(name, params)
+        client = self
+
+        class _Call:
+            def execute(self) -> MagicMock:
+                client.rpc_calls.append((name, params))
+                rows = client.table("product_questions").rows
+                row = next(
+                    (
+                        r
+                        for r in rows
+                        if r["id"] == params["p_question_id"] and r.get("status") == "pending"
+                    ),
+                    None,
+                )
+                if row is None:
+                    return MagicMock(data=False)
+                if client.fail_audit:
+                    # The audit insert fails: the whole function rolls back, status untouched.
+                    raise RuntimeError("audit insert failed")
+                row["status"] = params["p_to_status"]
+                client.table("audit_log").rows.append(
+                    {
+                        "actor": params["p_actor"],
+                        "actor_roles": params["p_actor_roles"],
+                        "action": params["p_action"],
+                        "entity_type": "product_questions",
+                        "entity_id": params["p_question_id"],
+                        "before": {"status": "pending"},
+                        "after": {"status": params["p_to_status"]},
+                    }
+                )
+                return MagicMock(data=True)
+
+        return _Call()
+
+
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeClient:
-    client = FakeClient()
+    client = _QaFakeClient()
     wrapper = MagicMock()
     wrapper.client = client
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.core.auth.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.routers.retention.build_catalog_candidates", lambda _c: POOL)
+    # The migration seeds the flag OFF and King turns it on; Q&A tests run with it ON.
+    client.table("feature_flags").rows.append({"flag": "product_questions", "enabled": True})
     return client
 
 
@@ -282,6 +330,8 @@ def _login(monkeypatch: pytest.MonkeyPatch, user_id: str, roles: frozenset[str])
         ("GET", "/me/follows/feed"),
         ("POST", "/products/phone-x/questions"),
         ("POST", f"/questions/{LISTING_ID}/answers"),
+        ("POST", f"/questions/{LISTING_ID}/review"),
+        ("GET", "/vendor/product-questions"),
         ("POST", f"/qa/questions/{LISTING_ID}/flag"),
     ],
 )
@@ -295,6 +345,7 @@ def test_retention_routes_require_auth(http: TestClient, method: str, path: str)
         ("GET", "/admin/flash-deals"),
         ("POST", "/admin/flash-deals"),
         ("POST", f"/admin/qa/questions/{LISTING_ID}/moderate"),
+        ("GET", "/admin/qa/questions"),
     ],
 )
 def test_admin_retention_routes_deny_customer(
@@ -461,7 +512,7 @@ def test_qa_flow_vendor_answer_and_auto_hide(
     )
     assert asked.status_code == 201, asked.text
     qid = asked.json()["id"]
-    fake.table("product_questions").rows[0]["status"] = "published"
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
 
     vendor_user = "00000000-0000-0000-0000-0000000e0001"
     fake.table("vendors").rows.append(
@@ -477,6 +528,8 @@ def test_qa_flow_vendor_answer_and_auto_hide(
     assert answered.status_code == 201, answered.text
     assert answered.json()["author_role"] == "vendor"
     fake.table("product_answers").rows[0]["status"] = "published"
+    # Answering a pending question approves it.
+    assert fake.table("product_questions").rows[0]["status"] == "published"
 
     public = http.get("/products/phone-x/questions").json()
     assert public[0]["answers"][0]["vendor_name"] == "Shop"
@@ -485,6 +538,194 @@ def test_qa_flow_vendor_answer_and_auto_hide(
         assert http.post(f"/qa/questions/{qid}/flag", headers=headers).status_code == 204
     assert fake.table("product_questions").rows[0]["status"] == "hidden"
     assert http.get("/products/phone-x/questions").json() == []
+
+
+def _seed_pending_question(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch, text: str
+) -> tuple[str, dict[str, str]]:
+    fake.table("products").rows.append({"id": "prod-1", "slug": "phone-x", "status": "active"})
+    fake.table("vendors").rows.append(
+        {"id": "vendor-1", "owner_user_id": VENDOR_USER, "status": "active", "display_name": "Shop"}
+    )
+    fake.table("vendor_listings").rows.append(
+        {"id": "l1", "vendor_id": "vendor-1", "product_id": "prod-1", "status": "active"}
+    )
+    headers = _login(monkeypatch, CUSTOMER_ID, frozenset({"customer"}))
+    asked = http.post("/products/phone-x/questions", headers=headers, json={"body": text})
+    assert asked.status_code == 201, asked.text
+    return asked.json()["id"], headers
+
+
+VENDOR_USER = "00000000-0000-0000-0000-0000000e0001"
+
+
+def test_new_question_is_pending_masked_and_hidden_from_public(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _qid, _headers = _seed_pending_question(
+        http, fake, monkeypatch, "Call me on 0971234567 or see example.com for more"
+    )
+    row = fake.table("product_questions").rows[0]
+    assert row["status"] == "pending"
+    assert "0971234567" not in row["body"] and "example.com" not in row["body"]
+    assert http.get("/products/phone-x/questions").json() == []
+
+
+def test_new_question_notifies_vendor_once_without_the_text(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, _headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    [outbox] = fake.table("notification_outbox").rows
+    assert outbox["template"] == "product_question_asked" and outbox["channel"] == "email"
+    assert outbox["payload"]["vendor_id"] == "vendor-1"
+    assert outbox["payload"]["question_id"] == qid
+    assert "unlocked" not in str(outbox["payload"])
+
+
+def test_customer_cannot_answer_a_pending_question(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, headers = _seed_pending_question(http, fake, monkeypatch, "Is this unlocked for all SIMs?")
+    res = http.post(f"/questions/{qid}/answers", headers=headers, json={"body": "Yes it is"})
+    assert res.status_code == 404
+    assert fake.table("product_answers").rows == []
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+
+
+def test_vendor_answer_is_masked_and_publishes_question(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, _headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    vendor_headers = _login(monkeypatch, VENDOR_USER, frozenset({"vendor"}))
+    res = http.post(
+        f"/questions/{qid}/answers",
+        headers=vendor_headers,
+        json={"body": "Yes. WhatsApp 0971234567 or shop.co.zm/phone"},
+    )
+    assert res.status_code == 201, res.text
+    assert "0971234567" not in fake.table("product_answers").rows[0]["body"]
+    assert "shop.co.zm" not in fake.table("product_answers").rows[0]["body"]
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+
+
+def test_vendor_can_approve_or_hide_but_other_users_cannot(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, customer_headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    denied = http.post(
+        f"/questions/{qid}/review", headers=customer_headers, json={"status": "published"}
+    )
+    assert denied.status_code == 404
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+    vendor_headers = _login(monkeypatch, VENDOR_USER, frozenset({"vendor"}))
+    ok = http.post(f"/questions/{qid}/review", headers=vendor_headers, json={"status": "published"})
+    assert ok.status_code == 200, ok.text
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+    assert http.get("/products/phone-x/questions").json()[0]["id"] == qid
+
+
+def test_product_questions_flag_off_hides_and_refuses(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, headers = _seed_pending_question(http, fake, monkeypatch, "Is this unlocked for all SIMs?")
+    fake.table("feature_flags").rows[0]["enabled"] = False
+    assert http.get("/products/phone-x/questions").status_code == 404
+    refused = http.post(
+        "/products/phone-x/questions", headers=headers, json={"body": "Another question?"}
+    )
+    assert refused.status_code == 404
+    assert len(fake.table("product_questions").rows) == 1
+    # Fails closed: a missing flag row is OFF too.
+    fake.table("feature_flags").rows.clear()
+    assert http.get("/products/phone-x/questions").status_code == 404
+    fake.table("feature_flags").rows.append({"flag": "product_questions", "enabled": True})
+    assert http.get("/products/phone-x/questions").status_code == 200
+
+
+def test_review_guards_and_audit(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, customer_headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    other = _login(monkeypatch, "00000000-0000-0000-0000-0000000e0002", frozenset({"vendor"}))
+    # Vendor with no listing on the product.
+    assert (
+        http.post(
+            f"/questions/{qid}/review", headers=other, json={"status": "published"}
+        ).status_code
+        == 404
+    )
+    # Extra field is rejected.
+    vendor = _login(monkeypatch, VENDOR_USER, frozenset({"vendor"}))
+    bad = http.post(
+        f"/questions/{qid}/review", headers=vendor, json={"status": "published", "x": 1}
+    )
+    assert bad.status_code == 422
+    # A vendor may not hide.
+    hide = http.post(f"/questions/{qid}/review", headers=vendor, json={"status": "hidden"})
+    assert hide.status_code == 403
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+    # Suspended vendor cannot approve.
+    fake.table("vendors").rows[0]["status"] = "suspended"
+    sus = http.post(f"/questions/{qid}/review", headers=vendor, json={"status": "published"})
+    assert sus.status_code == 404
+    fake.table("vendors").rows[0]["status"] = "active"
+    ok = http.post(f"/questions/{qid}/review", headers=vendor, json={"status": "published"})
+    assert ok.status_code == 200, ok.text
+    again = http.post(f"/questions/{qid}/review", headers=vendor, json={"status": "published"})
+    assert again.status_code in (404, 409)
+    audit = [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
+    assert len(audit) == 1 and audit[0]["after"] == {"status": "published"}
+    assert audit[0]["actor_roles"] == ["vendor"]
+
+
+def test_admin_can_hide_pending_question(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, _ = _seed_pending_question(http, fake, monkeypatch, "Is this unlocked for all SIMs?")
+    admin = _login(monkeypatch, "00000000-0000-0000-0000-0000000a0001", frozenset({"admin"}))
+    res = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "hidden"})
+    assert res.status_code == 200, res.text
+    assert fake.table("product_questions").rows[0]["status"] == "hidden"
+
+
+def test_pending_questions_are_listed_for_vendor_and_admin_only_for_the_right_people(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, customer_headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    vendor = _login(monkeypatch, VENDOR_USER, frozenset({"vendor"}))
+    listed = http.get("/vendor/product-questions", headers=vendor).json()
+    assert [q["id"] for q in listed] == [qid]
+    other = _login(monkeypatch, "00000000-0000-0000-0000-0000000e0002", frozenset({"vendor"}))
+    assert http.get("/vendor/product-questions", headers=other).json() == []
+    assert http.get("/admin/qa/questions", headers=customer_headers).status_code in (401, 403)
+    admin = _login(monkeypatch, "00000000-0000-0000-0000-0000000a0001", frozenset({"admin"}))
+    queue = http.get("/admin/qa/questions", headers=admin)
+    assert queue.status_code == 200, queue.text
+    assert [q["id"] for q in queue.json()] == [qid]
+
+
+def test_pending_question_cannot_be_flagged_and_answers_stay_within_limit(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    qid, customer_headers = _seed_pending_question(
+        http, fake, monkeypatch, "Is this unlocked for all SIMs?"
+    )
+    assert http.post(f"/qa/questions/{qid}/flag", headers=customer_headers).status_code == 404
+    vendor = _login(monkeypatch, VENDOR_USER, frozenset({"vendor"}))
+    long_answer = ("Yes " * 240) + " call 0971234567 " + ("ok " * 30)
+    res = http.post(f"/questions/{qid}/answers", headers=vendor, json={"body": long_answer[:1000]})
+    assert res.status_code == 201, res.text
+    assert len(fake.table("product_answers").rows[0]["body"]) <= 1000
 
 
 # ---------------------------------------------------------------------------
@@ -600,3 +841,23 @@ def test_tick_saved_search_respects_frequency() -> None:
     run_saved_search_alerts(client, now=NOW, result=result)
     assert result.saved_search_enqueued == 1
     assert client.table("notification_outbox").rows[0]["payload"]["saved_search_id"] == "due"
+
+
+def test_failed_audit_leaves_question_pending(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """King's safeguard: a question leaves 'pending' only together with its audit row."""
+    qid, _ = _seed_pending_question(http, fake, monkeypatch, "Does it ship to Ndola?")
+    assert isinstance(fake, _QaFakeClient)
+    fake.fail_audit = True
+    admin = _login(monkeypatch, "00000000-0000-0000-0000-0000000a0001", frozenset({"admin"}))
+    res = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "published"})
+    assert res.status_code >= 500
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+    assert not [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
+    fake.fail_audit = False
+    ok = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "published"})
+    assert ok.status_code == 200, ok.text
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+    reviews = [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
+    assert len(reviews) == 1
