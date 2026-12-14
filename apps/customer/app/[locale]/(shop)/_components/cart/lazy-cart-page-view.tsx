@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
 
@@ -18,6 +18,8 @@ const earlyLoad: Promise<ComponentType<CartViewProps>> | null =
 type Props = {
   locale: string;
   labels: CartPageLabels;
+  /** Server-rendered first paint (skeleton + trust list); kept out of the client bundle. */
+  fallback?: ReactNode;
 };
 
 /**
@@ -25,7 +27,7 @@ type Props = {
  * the route keeps a server-painted title and escrow line (page shell) for LCP. Client-only
  * view: the server and first client render both show the skeleton.
  */
-export function LazyCartPageView({ locale, labels }: Props) {
+export function LazyCartPageView({ locale, labels, fallback }: Props) {
   const [View, setView] = useState<ComponentType<CartViewProps> | null>(null);
 
   useEffect(() => {
@@ -38,6 +40,6 @@ export function LazyCartPageView({ locale, labels }: Props) {
     };
   }, []);
 
-  if (!View) return <CartPageSkeleton omitTitle />;
+  if (!View) return <>{fallback ?? <CartPageSkeleton omitTitle />}</>;
   return <View locale={locale} labels={labels} omitPageHeader />;
 }
