@@ -56,6 +56,7 @@ function renderCard() {
 beforeEach(() => {
   push.mockReset();
   setClipLike.mockReset();
+  window.localStorage.clear();
 });
 
 afterEach(cleanup);
@@ -82,6 +83,46 @@ describe("like a clip", () => {
     );
     expect(screen.getByTestId("clip-like-count")).toHaveTextContent("5 likes");
     expect(screen.getByTestId("clip-like-button")).toHaveAccessibleName("Remove like");
+  });
+
+  it("remembers the like after a reload, even when the cached feed still says 4", async () => {
+    setClipLike.mockResolvedValue({ clip_id: "c1", liked: true, like_count: 5 });
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByTestId("clip-like-button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("clip-like-button")).toHaveAttribute("aria-pressed", "true"),
+    );
+    cleanup();
+
+    renderCard();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("clip-like-button")).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(screen.getByTestId("clip-like-count")).toHaveTextContent("5 likes");
+  });
+
+  it("forgets a like that was removed", async () => {
+    setClipLike
+      .mockResolvedValueOnce({ clip_id: "c1", liked: true, like_count: 5 })
+      .mockResolvedValueOnce({ clip_id: "c1", liked: false, like_count: 4 });
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByTestId("clip-like-button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("clip-like-button")).toHaveAttribute("aria-pressed", "true"),
+    );
+    await user.click(screen.getByTestId("clip-like-button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("clip-like-button")).toHaveAttribute("aria-pressed", "false"),
+    );
+    cleanup();
+
+    renderCard();
+
+    expect(screen.getByTestId("clip-like-button")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("clip-like-count")).toHaveTextContent("4 likes");
   });
 
   it("goes back to the old state when the like fails", async () => {

@@ -117,11 +117,11 @@ describe("follow the shop from a clip", () => {
     expect(screen.getByTestId("vendor-follow")).toHaveTextContent("Following");
   });
 
-  it("does not check follows for clips more than one swipe away", () => {
+  it("shows Follow on every clip, even one more than a swipe away", () => {
+    isFollowingVendor.mockResolvedValue(false);
     renderCard(false);
 
-    expect(screen.queryByTestId("vendor-follow")).not.toBeInTheDocument();
-    expect(isFollowingVendor).not.toHaveBeenCalled();
+    expect(screen.getByTestId("vendor-follow")).toBeInTheDocument();
   });
 
   it("shows the shop name as plain text when the shop has no page", () => {

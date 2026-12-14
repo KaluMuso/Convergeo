@@ -163,9 +163,10 @@ export function ClipCard({
         {/* The shop line works like the creator line on Reels or Kuaishou: the
             name opens the shop, and Follow sits beside it (pilot decision,
             12 Dec 2026). The follow button reuses the store page's own one, so
-            there is one follow, one sign-in redirect and one API. It mounts only
-            for cards one swipe away, so a long feed does not fire one follow
-            check per clip. */}
+            there is one follow, one sign-in redirect and one API. Every card has
+            it: the follow list is read once and shared for a minute, so extra
+            buttons cost no extra requests, and a clip no longer lacks Follow when
+            the swipe position lags. */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           {clip.vendor.slug ? (
             <Link
@@ -181,7 +182,7 @@ export function ClipCard({
               {t("feed.byVendor", { vendor: vendorName })}
             </p>
           )}
-          {nearby && clip.vendor.vendor_id ? (
+          {clip.vendor.vendor_id ? (
             <FollowVendorButton
               vendorId={clip.vendor.vendor_id}
               locale={locale}
