@@ -442,6 +442,23 @@ def build_customer_timeline(
             )
         )
 
+    # The order exists, so "Placed" is always done; it is never the live step. What
+    # the buyer waits for next is payment (prepaid, unpaid) or the seller to confirm.
+    by_key = {step.step_key: step for step in steps}
+    placed_step = by_key.get("placed")
+    if placed_step is not None and placed_step.state == "current":
+        placed_step.state = "completed"
+        if status == "placed":
+            payment_step = by_key.get(_payment_step_key(cod=cod))
+            confirmed_step = by_key.get("confirmed")
+            if (
+                payment_step is not None
+                and payment_step.state == "completed"
+                and confirmed_step is not None
+                and confirmed_step.state == "upcoming"
+            ):
+                confirmed_step.state = "current"
+
     if status == "cancelled":
         steps.append(
             TimelineStepOut(
