@@ -12,6 +12,9 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.db_chunk import chunked_in_query
+from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.reviews.public_ratings import arithmetic_public_rating, load_public_ratings
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
@@ -283,6 +286,21 @@ def _load_review_row(service_client: _ServiceRoleClient, review_id: str) -> dict
     return row
 
 
+def _resolve_item_title(service_client: _ServiceRoleClient, order_item_id: str) -> str | None:
+    response = (
+        service_client.client.table("order_items")
+        .select("id, title_snapshot")
+        .eq("id", order_item_id)
+        .maybe_single()
+        .execute()
+    )
+    row = _single_row(response)
+    if row is None:
+        return None
+    resolved = resolve_missing_titles(service_client.client, [row])
+    return display_title(row, resolved)
+
+
 def _load_vendor_for_review(
     service_client: _ServiceRoleClient,
     order_item_id: str,
@@ -379,6 +397,10 @@ def list_product_reviews(
     count (same pattern as vendor ``reviews_summary`` / service-reviews). The
     endpoint is unpaginated — count is not a page-sample size.
     """
+    product_rating = load_public_ratings(
+        service_client.client, "product", [product_id]
+    ).get(product_id, arithmetic_public_rating(0, 0))
+
     links = _rows(
         service_client.client.table("order_item_products")
         .select("order_item_id")
@@ -387,20 +409,34 @@ def list_product_reviews(
     )
     order_item_ids = [str(row["order_item_id"]) for row in links if row.get("order_item_id")]
     if not order_item_ids:
-        return ProductReviewsResponse(items=[], rating_avg=None, rating_count=0)
+        return ProductReviewsResponse(
+            items=[],
+            rating_avg=product_rating.rating_avg,
+            rating_count=product_rating.rating_count,
+        )
 
-    reviews = _rows(
-        service_client.client.table("reviews")
-        .select(REVIEW_SELECT_COLUMNS)
-        .in_("order_item_id", order_item_ids)
-        .eq("status", "published")
-        .order("created_at", desc=True)
-        .execute()
+    reviews = chunked_in_query(
+        order_item_ids,
+        run=lambda chunk: (
+            service_client.client.table("reviews")
+            .select(REVIEW_SELECT_COLUMNS)
+            .in_("order_item_id", chunk)
+            .eq("status", "published")
+            .order("created_at", desc=True)
+            .execute()
+        ),
     )
+    reviews = sorted(reviews, key=lambda row: str(row.get("created_at") or ""), reverse=True)
     items = [_to_review_response(row) for row in reviews]
-    count = len(items)
-    rating_avg = round(sum(item.rating for item in items) / count, 1) if count else None
-    return ProductReviewsResponse(items=items, rating_avg=rating_avg, rating_count=count)
+
+    if product_rating.rating_count > 0:
+        rating_avg = product_rating.rating_avg
+        rating_count = product_rating.rating_count
+    else:
+        count = len(items)
+        rating_avg = round(sum(item.rating for item in items) / count, 1) if count else None
+        rating_count = count
+    return ProductReviewsResponse(items=items, rating_avg=rating_avg, rating_count=rating_count)
 
 
 @router.get("/order/{order_id}", response_model=list[OrderReviewItem])
@@ -518,15 +554,20 @@ def list_vendor_reviews(
         .execute()
     )
 
-    item_titles: dict[str, str] = {}
+    item_rows: list[dict[str, Any]] = []
     if reviews:
-        item_rows = _rows(
-            service_client.client.table("order_items")
-            .select("id, title_snapshot")
-            .in_("id", [str(row["order_item_id"]) for row in reviews])
-            .execute()
+        review_item_ids = [str(row["order_item_id"]) for row in reviews]
+        item_rows = chunked_in_query(
+            review_item_ids,
+            run=lambda chunk: (
+                service_client.client.table("order_items")
+                .select("id, title_snapshot")
+                .in_("id", chunk)
+                .execute()
+            ),
         )
-        item_titles = {str(row["id"]): str(row.get("title_snapshot") or "") for row in item_rows}
+    resolved_titles = resolve_missing_titles(service_client.client, item_rows)
+    item_row_by_id = {str(row["id"]): row for row in item_rows if row.get("id")}
 
     link_by_item = {str(row["order_item_id"]): row for row in links}
     output: list[ReviewResponse] = []
@@ -536,7 +577,9 @@ def list_vendor_reviews(
         enriched = dict(row)
         enriched["listing_id"] = link.get("listing_id")
         enriched["product_id"] = link.get("product_id")
-        output.append(_to_review_response(enriched, item_title=item_titles.get(item_id)))
+        item_row = item_row_by_id.get(item_id, {})
+        item_title = display_title(item_row, resolved_titles) if item_row else None
+        output.append(_to_review_response(enriched, item_title=item_title))
     return output
 
 
@@ -685,4 +728,6 @@ def submit_vendor_reply(
             message="Failed to save vendor reply",
             http_status=500,
         )
-    return _to_review_response(updated_rows[0])
+    order_item_id = str(updated_rows[0]["order_item_id"])
+    item_title = _resolve_item_title(service_client, order_item_id)
+    return _to_review_response(updated_rows[0], item_title=item_title)

@@ -51,8 +51,8 @@ import { groupSpecRows } from "../../_components/pdp/spec-groups";
 import { specRowsFromJson } from "../../_components/pdp/specs-table";
 
 import {
+  coalesceProductReviewAggregate,
   productAggregateRatingForJsonLd,
-  type ProductReviewAggregate,
 } from "./_components/product-review-aggregate";
 
 import type { ReviewRow, ReviewsSectionLabels } from "./_components/reviews-section";
@@ -180,7 +180,7 @@ async function fetchProductReviews(productId: string): Promise<{
     }
     const response = await fetch(url, {
       next: {
-        revalidate,
+        revalidate: 60,
         tags: ["reviews", `reviews:${productId}`],
       },
     });
@@ -560,7 +560,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   const images = galleryImages(product, selectedListing, product.name);
   // Authoritative product aggregate from GET /reviews (rating_avg / rating_count),
   // not a limited UI sample — same pattern as vendor LocalBusiness JSON-LD.
-  const reviewAggregate = productAggregateRatingForJsonLd(reviewsForSeo?.aggregate);
+  const reviewAggregate = productAggregateRatingForJsonLd(
+    coalesceProductReviewAggregate(reviewsForSeo?.aggregate, product.reviews_summary),
+  );
   const productJsonLdInput = {
     name: product.name,
     slug: product.slug,

@@ -219,6 +219,7 @@ class FakeSupabaseClient:
             "order_items",
             "order_item_products",
             "reviews",
+            "review_aggregates",
             "vendors",
             "vendor_listings",
         ):
@@ -778,3 +779,70 @@ class TestListProductReviewsAggregate:
 
         assert response.status_code == 200
         assert response.json() == {"items": [], "rating_avg": None, "rating_count": 0}
+
+    def test_aggregate_authoritative_from_review_aggregates_table(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        fake.tables["review_aggregates"].rows.append(
+            {
+                "entity_kind": "product",
+                "entity_id": PRODUCT_ID,
+                "rating_count": 1,
+                "rating_sum": 3,
+                "rating_bayes": 3.5,
+            }
+        )
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 3,
+                "body": "Okay",
+                "photos": [],
+                "status": "published",
+                "created_at": "2026-12-14T00:00:00Z",
+                "updated_at": "2026-12-14T00:00:00Z",
+            }
+        )
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+
+        response = client.get(f"/reviews?product_id={PRODUCT_ID}")
+
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["rating_count"] == 1
+        assert payload["rating_avg"] == 3.0
+        assert len(payload["items"]) == 1
+        assert payload["items"][0]["rating"] == 3
+
+
+class TestVendorReplyItemTitle:
+    def test_reply_preserves_item_title(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        fake.tables["order_items"].rows[0]["title_snapshot"] = "Duet earbuds"
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 3,
+                "body": "Fine",
+                "photos": [],
+                "status": "published",
+                "created_at": datetime.now(tz=UTC).isoformat(),
+                "updated_at": datetime.now(tz=UTC).isoformat(),
+            }
+        )
+        client = _make_client(
+            user_id=VENDOR_OWNER_ID,
+            fake=fake,
+            roles=frozenset({"vendor"}),
+        )
+
+        response = client.post(
+            f"/reviews/{REVIEW_ID}/reply",
+            json={"reply": "Thanks for your feedback"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["item_title"] == "Duet earbuds"

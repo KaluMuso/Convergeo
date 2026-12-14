@@ -1,10 +1,10 @@
 /**
  * Product JSON-LD AggregateRating helpers.
  *
- * Authoritative source: GET /reviews?product_id= → ProductReviewsResponse
- * (`rating_avg`, `rating_count`) — arithmetic mean over the full published set
- * (unpaginated), matching the vendor-page `reviews_summary` pattern. Never use
- * a UI page sample size as reviewCount.
+ * Authoritative source: ``review_aggregates`` for the product (exposed on
+ * GET /products/:slug as `reviews_summary` and on GET /reviews?product_id= as
+ * `rating_avg` / `rating_count`) — arithmetic mean over the full published set.
+ * Never use a UI page sample size as reviewCount.
  */
 
 export type ProductReviewAggregate = {
@@ -21,6 +21,25 @@ export type JsonLdAggregateRating = {
  * Emit schema.org AggregateRating only when genuine values exist:
  * count > 0 and rating in [1, 5].
  */
+/** Prefer live review payload; fall back to product ``reviews_summary`` from the API. */
+export function coalesceProductReviewAggregate(
+  fromReviews: ProductReviewAggregate | null | undefined,
+  fromProduct: ProductReviewsSummary | null | undefined,
+): ProductReviewAggregate {
+  if (fromReviews && fromReviews.rating_count > 0) {
+    return fromReviews;
+  }
+  if (fromProduct && fromProduct.rating_count > 0) {
+    return {
+      rating_avg: fromProduct.rating_avg,
+      rating_count: fromProduct.rating_count,
+    };
+  }
+  return fromReviews ?? { rating_avg: null, rating_count: 0 };
+}
+
+export type ProductReviewsSummary = ProductReviewAggregate;
+
 export function productAggregateRatingForJsonLd(
   aggregate: ProductReviewAggregate | null | undefined,
 ): JsonLdAggregateRating | null {
