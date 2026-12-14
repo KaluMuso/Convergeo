@@ -44,9 +44,12 @@ def _owner(user_id: str | None = USER) -> cart_router.CartOwner:
 @pytest.fixture
 def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     seen: list[str] = []
-    monkeypatch.setattr(
-        checkout_router, "_supersede_own_pending_sessions", lambda uid: seen.append(uid) or 1
-    )
+
+    def fake_supersede(uid: str) -> int:
+        seen.append(uid)
+        return 1
+
+    monkeypatch.setattr(checkout_router, "_supersede_own_pending_sessions", fake_supersede)
     monkeypatch.setattr(cart_router, "_db_client_for_owner", lambda *a, **k: _Client())
     monkeypatch.setattr(cart_router, "service_db_client", lambda: _Client())
     monkeypatch.setattr(cart_router, "_extract_bearer_token", lambda r: None)
