@@ -2064,7 +2064,7 @@ def test_batch_candidate_query_failure_is_loud(service_client: FakeServiceClient
         list_vendors_with_released_balance(service_client)
 
 
-# ---- King payout policy (7 Dec): K150 threshold, Lenco fee deducted from payout ----
+# ---- King payout policy (7 Dec): K300 threshold, Lenco fee deducted from payout ----
 
 
 def _set_policy(fake_client: FakeSupabaseClient, **values: Any) -> None:
@@ -2251,7 +2251,7 @@ async def test_batch_uses_threshold_and_does_not_pay_when_auto_off(
             initiate_bank_payout=AsyncMock(),
         )
 
-    assert listed["min_ngwee"] == 15_000
+    assert listed["min_ngwee"] == 30_000
     assert stats.awaiting_approval == 1
     assert stats.payouts_attempted == 0
     assert results == []
@@ -2296,7 +2296,7 @@ async def test_batch_pays_full_balance_when_auto_on_and_config_overrides_thresho
 def test_policy_defaults_and_invalid_values_fall_back() -> None:
     from app.services.payouts.policy import PayoutPolicy, parse_policy
 
-    assert parse_policy([]) == PayoutPolicy(15_000, 850, "vendor", False)
+    assert parse_policy([]) == PayoutPolicy(30_000, 850, "vendor", False)
     bad = parse_policy(
         [
             {"key": "payout_threshold_ngwee", "value": -5},
@@ -2305,7 +2305,7 @@ def test_policy_defaults_and_invalid_values_fall_back() -> None:
             {"key": "payout_auto_enabled", "value": "maybe"},
         ]
     )
-    assert bad == PayoutPolicy(15_000, 850, "vendor", False)
+    assert bad == PayoutPolicy(30_000, 850, "vendor", False)
     ok = parse_policy(
         [
             {"key": "payout_fee_bearer", "value": "platform"},
