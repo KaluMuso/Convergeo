@@ -26,15 +26,22 @@ from app.services.listings.bulk_price import (
     BulkPriceRow,
     build_bulk_price_rows,
 )
+from app.services.pilot_hide import VENDOR_BULK_PRICE_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends
 from pydantic import Field, model_validator
 
 logger = logging.getLogger(__name__)
 
+def _require_vendor_bulk_price(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, VENDOR_BULK_PRICE_FLAG)
+
+
 router = APIRouter(
     prefix="/vendor/listings/bulk-price",
     tags=["vendor-listings"],
-    dependencies=[Depends(enforce_registered_policy)],
+    dependencies=[Depends(enforce_registered_policy), Depends(_require_vendor_bulk_price)],
 )
 
 AdjustmentKind = Literal["delta_ngwee", "percent_bps"]

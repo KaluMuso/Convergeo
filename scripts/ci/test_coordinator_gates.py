@@ -124,7 +124,7 @@ class CoordinatorControls(unittest.TestCase):
         self.assertEqual(len(contract["review_db"]), 18)
         self.assertEqual(len(contract["ui"]), 8)
         self.assertEqual(len(contract["normal"]), 338)
-        self.assertEqual(len(contract["migrations"]), 233)
+        self.assertEqual(len(contract["migrations"]), 234)
         self.assertEqual(sum(map(len, financial.financial_identities().values())), 891)
 
     def test_local_host_rejected_before_resource_allocation(self) -> None:

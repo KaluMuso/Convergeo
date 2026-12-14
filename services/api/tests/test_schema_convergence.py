@@ -234,6 +234,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Trial clock starts at shop approval (additive, documented down).
     "20261212180000",
     "20261212190000",
+    "20261214200000",
 ]
 
 
@@ -277,7 +278,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 233
+    assert len(sql_files) == len(migrations) == 234
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,

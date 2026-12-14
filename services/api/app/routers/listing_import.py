@@ -12,6 +12,7 @@ from app.services.branches.context import scope_owner_vendor_query
 from app.services.kyc.caps import VendorCapLimits, get_vendor_cap_limits
 from app.services.kyc.eligibility import resolve_vendor_eligibility
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.pilot_hide import VENDOR_IMPORTS_FLAG, require_pilot_hide
 from app.services.listings.csv_import import (
     MAX_CSV_ROWS,
     ImportPreview,
@@ -26,10 +27,16 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import Field
 
+def _require_vendor_imports(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, VENDOR_IMPORTS_FLAG)
+
+
 router = APIRouter(
     prefix="/listings",
     tags=["listing-import"],
-    dependencies=[Depends(enforce_registered_policy)],
+    dependencies=[Depends(enforce_registered_policy), Depends(_require_vendor_imports)],
 )
 
 

@@ -19,6 +19,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 
+import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
 import { defaultSocialImages } from "../../lib/seo/social-image";
 import { SentryInit } from "../sentry-init";
 
@@ -130,6 +131,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   }
 
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
   const baseMessages = await getMessages();
   const legalMessages = await loadNamespace(locale as Locale, "legal");
   // `legal` is server-rendered only (footer links) — strip it from the client
@@ -283,6 +285,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
               <LazyFloatingActions
                 locale={locale}
                 labels={fabLabels}
+                showAskVergeo={pilotHide.askVergeo}
                 footer={
                   <Footer
                     appName={appName}

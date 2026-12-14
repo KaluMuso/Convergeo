@@ -11,6 +11,8 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services import busy_mode
+from app.services.pilot_hide import ASK_VERGEO_FLAG, require_pilot_hide
+from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.analytics.search_log import log_ask_query
 from app.services.ask.answer_log import log_and_audit
 from app.services.ask.cache import cache_lookup, cache_write, normalize_query
@@ -34,7 +36,17 @@ from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/ask", tags=["ask"])
+def _require_ask_vergeo_flag(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, ASK_VERGEO_FLAG)
+
+
+router = APIRouter(
+    prefix="/ask",
+    tags=["ask"],
+    dependencies=[Depends(_require_ask_vergeo_flag)],
+)
 
 REFUSAL_TEXT = "I couldn't find that on Convergeo."
 REFUSAL_MESSAGE_KEY = "ai.answer.not_found"

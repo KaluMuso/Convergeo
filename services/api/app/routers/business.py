@@ -12,10 +12,21 @@ from app.services.business.access import (
     resolve_business_eligibility,
 )
 from app.services.business.store import upsert_application
+from app.services.pilot_hide import BUSINESS_BUYERS_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-router = APIRouter(prefix="/business", tags=["business"])
+def _require_business_buyers(
+    service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service, BUSINESS_BUYERS_FLAG)
+
+
+router = APIRouter(
+    prefix="/business",
+    tags=["business"],
+    dependencies=[Depends(_require_business_buyers)],
+)
 
 
 class BusinessApplyRequest(BaseModel):

@@ -28,18 +28,20 @@ Keep ON (not in your list, needed): `checkout_unverified_contact_phone`, `shared
 | Promo/vendor coupons | `coupons` | off |
 | Also off: `services_live`, `bundles`, `business_offers`, `gift_orders`, `birthday_greetings`, `wallet`, `paid_tiers`, `clips`, `clips_comments`, `social_contacts`, `abandoned_cart`, `public_launch`, `shop_sticker_qr`, `zamtel_collections`, `whatsapp_opt_in_required` | | off |
 
-## C. No flag exists, cannot be turned off from admin today
-| Area | How it is controlled now |
-|---|---|
-| Ask Vergeo AI | No on/off flag. Daily quotas (guest 3, free 10, premium 100) and a monthly cap `ai_monthly_cap_usd` = 15 in platform_config. Setting the cap to 0 should trip the built-in kill switch (`ai_quota_kill_switch`); NOT tested |
-| Ads / flash deals | No flag. Admin-created content only; none shows unless an admin creates one |
-| Wishlist / saved searches | Always on, no flag |
-| Imports (import requests) | Always on, no flag |
-| Business buyers | Always on, no flag (needs a user to apply) |
-| Storefront collections | Always on, no flag |
-| Bulk price changes | Always on, no flag |
+## C. Pilot-hide flags (migration `20261214200000_pilot_hide_feature_flags.sql`)
+All seed **enabled=true** — prod unchanged until King flips one **OFF** in admin.
 
-To hide section C properly needs a small code PR adding flags. Not started; waiting for your word.
+| Flag | What it hides when OFF |
+|---|---|
+| `ask_vergeo` | Ask Vergeo API, FAB, `/ask`, bottom-nav Ask |
+| `ads_flash_deals` | `GET /deals`, flash_deal home merch slots |
+| `wishlist` | `GET/PUT /account/wishlist`, wishlist nav + page |
+| `vendor_imports` | CSV import + sourcing import-request API; vendor import UI |
+| `business_buyers` | `GET/POST /business/*`, account Business tab |
+| `vendor_collections` | `GET/POST /vendor/collections/*` |
+| `vendor_bulk_price` | `POST /vendor/listings/bulk-price/*` |
+
+API: missing row or read error ⇒ feature stays **ON** (logged). Web reads `GET /public/config/pilot-hide` (fail-open).
 
 ## D. Other differences
 - `cod_unverified_contact_phone`: off on prod (on in staging). Flip only after Tuesday's deploy + a passing staging cash order.

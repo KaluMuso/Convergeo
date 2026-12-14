@@ -24,6 +24,8 @@ from app.core.ratelimit_policies import (
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.pilot_hide import ADS_FLASH_DEALS_FLAG, require_pilot_hide
 from app.routers.catalog import (
     CatalogListingItem,
     build_catalog_candidates,
@@ -491,9 +493,10 @@ def _limit_public_read(client: Any, ip: str) -> None:
 def list_deals(
     request: Request,
     response: Response,
-    supabase: Annotated[Any, Depends(get_supabase_client)],
+    supabase: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=48)] = 24,
 ) -> DealsOut:
+    require_pilot_hide(supabase, ADS_FLASH_DEALS_FLAG)
     now = datetime.now(UTC)
     ip = get_client_ip(request)
     # The limiter RPC is independent of the deals read: overlap the round trips.

@@ -4,7 +4,10 @@ import {
   NextIntlClientProvider,
   type AbstractIntlMessages,
 } from "next-intl";
+import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
+
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 
 import { AskThread } from "../_components/ask/ask-thread";
 
@@ -75,6 +78,10 @@ export default async function AskPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   const { q } = await searchParams;
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
+  if (!pilotHide.askVergeo) {
+    notFound();
+  }
 
   const messages = await getAiMessages(locale);
 

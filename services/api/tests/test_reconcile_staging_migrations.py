@@ -222,6 +222,7 @@ PENDING_REPAIR_VERSIONS = {
     # Trial clock starts at shop approval (additive, documented down).
     "20261212180000",
     "20261212190000",
+    "20261214200000",
 }
 
 

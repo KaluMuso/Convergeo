@@ -28,6 +28,7 @@ from app.services.coupons.store import (
 )
 from app.services.logistics.delivery_pricing import DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
 from app.services.pilot_gate import events_live, services_live
+from app.services.pilot_hide import pilot_hide_public_config
 from fastapi import APIRouter, Depends, Response
 from pydantic import Field
 
@@ -225,6 +226,29 @@ class PublicBusyModeResponse(StrictModel):
     level: int = Field(ge=busy_mode.MIN_LEVEL, le=busy_mode.MAX_LEVEL)
     #: Customer-app features to hide at this level (see ``busy_mode.Feature``).
     paused_features: list[str]
+
+
+PUBLIC_PILOT_HIDE_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=60"
+
+
+class PublicPilotHideResponse(StrictModel):
+    wishlist: bool = True
+    vendor_imports: bool = True
+    business_buyers: bool = True
+    vendor_collections: bool = True
+    vendor_bulk_price: bool = True
+    ads_flash_deals: bool = True
+    ask_vergeo: bool = True
+
+
+@router.get("/pilot-hide", response_model=PublicPilotHideResponse)
+def get_public_pilot_hide(
+    response: Response,
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> PublicPilotHideResponse:
+    """Booleans for customer/vendor UI to hide non-pilot surfaces. Fail-open on the server when a row is missing."""
+    response.headers["Cache-Control"] = PUBLIC_PILOT_HIDE_CACHE_CONTROL
+    return PublicPilotHideResponse(**pilot_hide_public_config(service_client))
 
 
 @router.get("/busy-mode", response_model=PublicBusyModeResponse)

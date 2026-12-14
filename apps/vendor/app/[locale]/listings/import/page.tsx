@@ -1,5 +1,8 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
+
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 
 import { VendorPage } from "../../_components/vendor-page";
 
@@ -31,6 +34,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ListingsImportPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
+  if (!pilotHide.vendorImports) {
+    notFound();
+  }
 
   return (
     <VendorPage width="form">

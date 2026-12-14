@@ -8,6 +8,7 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
 from app.deps import SupabaseServiceClient, get_supabase_client
 from app.errors import AppError
+from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
@@ -639,7 +640,9 @@ class RecentlyViewedPostRequest(BaseModel):
 @router.get("/wishlist", response_model=WishlistResponse)
 def get_wishlist(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
+    require_pilot_hide(service, WISHLIST_FLAG)
     client = _user_client(current_user)
     response = (
         client.table("user_wishlist")
@@ -672,8 +675,10 @@ def get_wishlist(
 def put_wishlist(
     body: WishlistPutRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
     """Replace wishlist with the provided product id set (deduped, order preserved)."""
+    require_pilot_hide(service, WISHLIST_FLAG)
     client = _user_client(current_user)
     seen: set[str] = set()
     product_ids: list[str] = []
