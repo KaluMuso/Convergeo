@@ -9,6 +9,7 @@ An empty or missing list blocks everything (fail closed). Production is never wr
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -19,6 +20,8 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
+
+logger = logging.getLogger(__name__)
 
 ALLOWLIST_ENV = "STAGING_OUTBOUND_ALLOWLIST"
 
@@ -55,6 +58,15 @@ class AllowlistAdapter:
     async def send(self, message: OutboxMessage) -> SendResult:
         recipients = [_normalize(r) for r in _recipients(message)]
         if not recipients or any(r not in self.allowed for r in recipients):
+            # Log only the last 3 characters of the recipient, never the full contact.
+            logger.warning(
+                "staging allowlist blocked send",
+                extra={
+                    "channel": message.channel,
+                    "dedupe_key": message.dedupe_key,
+                    "recipient_tail": (recipients[0][-3:] if recipients else ""),
+                },
+            )
             return SendResult(
                 success=False,
                 failure_kind=FailureKind.PERMANENT,

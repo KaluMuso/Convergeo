@@ -60,3 +60,60 @@ def test_registry_wraps_on_staging_only(monkeypatch: pytest.MonkeyPatch) -> None
     assert all(isinstance(a, AllowlistAdapter) for a in build_adapters().values())
     monkeypatch.setenv("ENV", "production")
     assert not any(isinstance(a, AllowlistAdapter) for a in build_adapters().values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "recipient",
+    ["+260971715270", "+2607613590051", "1260761359005", "a;b", "", "+260761359006"],
+)
+async def test_non_listed_or_malformed_recipients_blocked(
+    monkeypatch: pytest.MonkeyPatch, recipient: str
+) -> None:
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
+    inner = NoopAdapter()
+    adapter = AllowlistAdapter(inner, load_allowlist())
+    assert not (await adapter.send(_msg("whatsapp", to=recipient))).success
+    assert inner.sent == []
+
+
+@pytest.mark.asyncio
+async def test_spaces_and_dashes_in_recipient_and_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", " +260 761-359-005 , ")
+    inner = NoopAdapter()
+    adapter = AllowlistAdapter(inner, load_allowlist())
+    assert (await adapter.send(_msg("sms", phone="+260-761 359005"))).success
+
+
+@pytest.mark.asyncio
+async def test_blocked_send_logs_only_last_three_digits(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
+    adapter = AllowlistAdapter(NoopAdapter(), load_allowlist())
+    with caplog.at_level("WARNING"):
+        await adapter.send(_msg("whatsapp", to="+260971715270"))
+    record = next(r for r in caplog.records if "blocked" in r.getMessage())
+    assert record.channel == "whatsapp"  # type: ignore[attr-defined]
+    assert record.recipient_tail == "270"  # type: ignore[attr-defined]
+    assert "971715" not in caplog.text
+
+
+def test_registry_not_wrapped_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ENV", raising=False)
+    assert not any(isinstance(a, AllowlistAdapter) for a in build_adapters().values())
+
+
+def test_staging_without_allow_outbound_is_noop_not_wrapped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.delenv("STAGING_ALLOW_OUTBOUND", raising=False)
+    adapters = build_adapters()
+    assert all(isinstance(a, NoopAdapter) for a in adapters.values())
+
+
+def test_prod_with_allowlist_set_is_not_wrapped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
+    assert not any(isinstance(a, AllowlistAdapter) for a in build_adapters().values())
