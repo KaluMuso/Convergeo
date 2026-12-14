@@ -1,4 +1,5 @@
-import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
+import { getApiBaseUrl } from "./api-base-url";
+import { absoluteApiUrl } from "./api-route-probe";
 
 export type PilotHideConfig = {
   wishlist: boolean;

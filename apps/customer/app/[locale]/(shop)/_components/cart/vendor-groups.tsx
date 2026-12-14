@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 
@@ -467,6 +468,7 @@ function CartLoadError({
 }
 
 function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
+  const { wishlist: wishlistEnabled } = usePilotHideConfig();
   const { cart, notices, loading, loadError } = useCartStore();
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -727,7 +729,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
             highlightedListingIds={highlightListingIds}
             onQtyChange={handleQtyChange}
             onRemove={handleRemove}
-            onSaveForLater={handleSaveForLater}
+            onSaveForLater={wishlistEnabled ? handleSaveForLater : undefined}
             freeDeliveryThresholdNgwee={freeDeliveryThresholdNgwee}
           />
         ) : null}

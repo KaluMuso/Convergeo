@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
-from typing import Any
+from typing import Any, Literal
 from unittest.mock import MagicMock
 
 import pytest
+from app.core.auth import CurrentUser, get_current_user
+from app.deps import get_supabase_client
+from app.errors import AppError
 from app.main import create_app
 from app.services.pilot_hide import (
     ADS_FLASH_DEALS_FLAG,
@@ -20,12 +24,16 @@ from app.services.pilot_hide import (
     pilot_hide_enabled,
     require_pilot_hide,
 )
-from app.errors import AppError
 from fastapi.testclient import TestClient
+
+CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
+VENDOR_ID = "22222222-2222-2222-2222-222222222222"
+CUSTOMER = CurrentUser(id=CUSTOMER_ID, roles=frozenset({"customer"}), token="cust")
+VENDOR = CurrentUser(id=VENDOR_ID, roles=frozenset({"vendor"}), token="vendor")
 
 
 class FakeQuery:
-    def __init__(self, parent: "FakeTable") -> None:
+    def __init__(self, parent: FakeTable) -> None:
         self._parent = parent
         self._eq: list[tuple[str, Any]] = []
         self._maybe_single = False
@@ -91,6 +99,13 @@ def test_missing_or_unreadable_row_defaults_on() -> None:
     assert pilot_hide_enabled(broken, WISHLIST_FLAG) is True  # type: ignore[arg-type]
 
 
+def test_missing_row_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    store = Store()
+    with caplog.at_level(logging.INFO):
+        assert pilot_hide_enabled(store, WISHLIST_FLAG) is True  # type: ignore[arg-type]
+    assert any(record.msg == "pilot_hide_flag_row_missing_default_on" for record in caplog.records)
+
+
 def test_explicit_off_returns_false_and_require_raises() -> None:
     store = Store()
     _set_flag(store, ASK_VERGEO_FLAG, enabled=False)
@@ -110,11 +125,43 @@ def api_client() -> Generator[tuple[TestClient, Store], None, None]:
     def _override() -> Store:
         return store
 
-    from app.deps import get_supabase_client
-
     app.dependency_overrides[get_supabase_client] = _override
     yield TestClient(app, raise_server_exceptions=False), store
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def customer_client(
+    api_client: tuple[TestClient, Store],
+) -> Generator[tuple[TestClient, Store], None, None]:
+    client, store = api_client
+    client.app.dependency_overrides[get_current_user] = lambda: CUSTOMER
+    yield client, store
+    client.app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.fixture
+def vendor_client(
+    api_client: tuple[TestClient, Store],
+) -> Generator[tuple[TestClient, Store], None, None]:
+    client, store = api_client
+    client.app.dependency_overrides[get_current_user] = lambda: VENDOR
+    yield client, store
+    client.app.dependency_overrides.pop(get_current_user, None)
+
+
+def _request(
+    client: TestClient,
+    method: Literal["GET", "PUT", "POST"],
+    path: str,
+    *,
+    json: dict[str, Any] | None = None,
+) -> Any:
+    if method == "GET":
+        return client.get(path, headers={"Authorization": "Bearer x"})
+    if method == "PUT":
+        return client.put(path, headers={"Authorization": "Bearer x"}, json=json or {})
+    return client.post(path, headers={"Authorization": "Bearer x"}, json=json or {})
 
 
 @pytest.mark.parametrize(
@@ -130,6 +177,61 @@ def test_public_endpoints_return_feature_disabled_when_flag_off(
     client, store = api_client
     _set_flag(store, flag, enabled=False)
     response = client.get(path)
+    assert response.status_code == 404, response.text
+    assert response.json()["error"]["code"] == "feature_disabled"
+
+
+@pytest.mark.parametrize(
+    ("flag", "method", "path", "json_body"),
+    [
+        (WISHLIST_FLAG, "GET", "/account/wishlist", None),
+        (WISHLIST_FLAG, "PUT", "/account/wishlist", {"product_ids": []}),
+        (BUSINESS_BUYERS_FLAG, "GET", "/business/status", None),
+        (ASK_VERGEO_FLAG, "GET", "/me/saved-searches", None),
+        (ASK_VERGEO_FLAG, "GET", "/me/listing-alerts", None),
+    ],
+)
+def test_customer_gated_routes_feature_disabled_when_off(
+    customer_client: tuple[TestClient, Store],
+    flag: str,
+    method: Literal["GET", "PUT", "POST"],
+    path: str,
+    json_body: dict[str, Any] | None,
+) -> None:
+    client, store = customer_client
+    _set_flag(store, flag, enabled=False)
+    response = _request(client, method, path, json=json_body)
+    assert response.status_code == 404, response.text
+    assert response.json()["error"]["code"] == "feature_disabled"
+
+
+@pytest.mark.parametrize(
+    ("flag", "method", "path"),
+    [
+        (VENDOR_IMPORTS_FLAG, "GET", "/listings/import/template"),
+        (VENDOR_COLLECTIONS_FLAG, "GET", "/vendor/collections"),
+        (VENDOR_BULK_PRICE_FLAG, "POST", "/vendor/listings/bulk-price/preview"),
+        (VENDOR_IMPORTS_FLAG, "GET", "/vendor/sourcing/import-requests"),
+    ],
+)
+def test_vendor_gated_routes_feature_disabled_when_off(
+    vendor_client: tuple[TestClient, Store],
+    flag: str,
+    method: Literal["GET", "PUT", "POST"],
+    path: str,
+) -> None:
+    client, store = vendor_client
+    _set_flag(store, flag, enabled=False)
+    body = (
+        {
+            "listing_ids": ["00000000-0000-4000-8000-000000000001"],
+            "adjustment_kind": "delta_ngwee",
+            "adjustment_value": 100,
+        }
+        if path.endswith("/preview")
+        else None
+    )
+    response = _request(client, method, path, json=body)
     assert response.status_code == 404, response.text
     assert response.json()["error"]["code"] == "feature_disabled"
 
@@ -152,7 +254,9 @@ def test_public_pilot_hide_config_reflects_flags(api_client: tuple[TestClient, S
     assert body["ask_vergeo"] is True
 
 
-def test_flag_on_allows_public_config_defaults(api_client: tuple[TestClient, Store]) -> None:
+def test_public_pilot_hide_config_defaults_on_when_flags_missing(
+    api_client: tuple[TestClient, Store],
+) -> None:
     client, _store = api_client
     body = client.get("/public/config/pilot-hide").json()
     assert all(body[name] is True for name in PILOT_HIDE_FLAGS)

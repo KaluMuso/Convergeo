@@ -30,6 +30,7 @@ from app.services.home_feed.stream import (
     build_stream_page,
 )
 from app.services.offers.badges import listing_badges
+from app.services.pilot_hide import ADS_FLASH_DEALS_FLAG, pilot_hide_enabled
 from app.settings import get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -192,6 +193,7 @@ async def home_feed(
                 pass
 
     def _build() -> HomeFeedPage:
+        include_ads = pilot_hide_enabled(supabase, ADS_FLASH_DEALS_FLAG)
         built = build_feed_page(
             supabase.client,
             cursor=cursor,
@@ -199,6 +201,7 @@ async def home_feed(
             locale=safe_locale,
             user_id=user_id,
             now=datetime.now(UTC),
+            include_ads=include_ads,
         )
         _attach_offer_badges(
             supabase.client,

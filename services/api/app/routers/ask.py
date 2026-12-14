@@ -11,8 +11,6 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services import busy_mode
-from app.services.pilot_hide import ASK_VERGEO_FLAG, require_pilot_hide
-from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.analytics.search_log import log_ask_query
 from app.services.ask.answer_log import log_and_audit
 from app.services.ask.cache import cache_lookup, cache_write, normalize_query
@@ -30,6 +28,8 @@ from app.services.ask.intents import (
 from app.services.ask.prompt import build_prompt, call_answer_model
 from app.services.ask.retrieve import top_k
 from app.services.ask.spend import tokens_to_usd_micros
+from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.pilot_hide import ASK_VERGEO_FLAG, require_pilot_hide
 from app.settings import get_settings
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import Field

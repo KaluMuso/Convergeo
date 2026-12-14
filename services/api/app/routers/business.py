@@ -16,6 +16,7 @@ from app.services.pilot_hide import BUSINESS_BUYERS_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+
 def _require_business_buyers(
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> None:

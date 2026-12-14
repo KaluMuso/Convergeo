@@ -3,8 +3,8 @@ import { IconAccount, IconAsk, IconHome, IconOrders, IconSearch } from "@vergeo/
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LazyCheckoutMessages } from "../_components/lazy-checkout-messages";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";

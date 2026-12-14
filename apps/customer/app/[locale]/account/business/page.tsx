@@ -2,9 +2,8 @@ import { LOCALES, type Locale } from "@vergeo/i18n";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
-import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
-
 import { buildPageMetadata } from "../../../../lib/page-title";
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { getAccountAccessToken, getAccountTranslator } from "../_components/account-server";
 
 import { createBusinessApiClient, type BusinessStatus } from "./_components/business-api";

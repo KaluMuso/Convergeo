@@ -633,6 +633,7 @@ def build_feed_page(
     user_id: str | None = None,
     now: datetime | None = None,
     candidate_loader: Callable[[Any], list[CatalogCandidate]] | None = None,
+    include_ads: bool = True,
 ) -> HomeFeedPage:
     reference = now or datetime.now(UTC)
     offset = decode_cursor(cursor)
@@ -643,15 +644,18 @@ def build_feed_page(
         row
         for row in load_sections_cached(client)
         if section_is_live(row, now=reference, signed_in=signed_in)
+        and (include_ads or row.get("section_type") != "ad_slot")
     ]
     placement_types: frozenset[str] | None = None
     if offset > 0:
         placement_types = frozenset({"feed_slot"})
-    try:
-        placements = load_live_placements(client, now=reference, placement_types=placement_types)
-    except Exception:
-        logger.warning("home_feed_placements_failed", exc_info=True)
-        placements = []
+    placements: list[dict[str, Any]] = []
+    if include_ads:
+        try:
+            placements = load_live_placements(client, now=reference, placement_types=placement_types)
+        except Exception:
+            logger.warning("home_feed_placements_failed", exc_info=True)
+            placements = []
     feed_ads = [row for row in placements if row.get("placement_type") == "feed_slot"]
 
     # Global ad-slot ordinal so assignment is stable across pages.

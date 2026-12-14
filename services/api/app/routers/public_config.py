@@ -246,7 +246,10 @@ def get_public_pilot_hide(
     response: Response,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PublicPilotHideResponse:
-    """Booleans for customer/vendor UI to hide non-pilot surfaces. Fail-open on the server when a row is missing."""
+    """Booleans for customer/vendor UI to hide non-pilot surfaces.
+
+    Fail-open on the server when a row is missing.
+    """
     response.headers["Cache-Control"] = PUBLIC_PILOT_HIDE_CACHE_CONTROL
     return PublicPilotHideResponse(**pilot_hide_public_config(service_client))
 

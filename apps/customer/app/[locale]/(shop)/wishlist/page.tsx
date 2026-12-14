@@ -1,12 +1,12 @@
 import { createServerClient } from "@vergeo/auth/server-client";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
-import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { buildPageMetadata } from "../../../../lib/page-title";
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { BackToTop } from "../_components/back-to-top";
 
 import { SavedItemsPanel } from "./_components/saved-items-panel";

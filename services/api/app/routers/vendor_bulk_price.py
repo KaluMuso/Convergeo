@@ -32,6 +32,7 @@ from pydantic import Field, model_validator
 
 logger = logging.getLogger(__name__)
 
+
 def _require_vendor_bulk_price(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> None:
@@ -41,7 +42,7 @@ def _require_vendor_bulk_price(
 router = APIRouter(
     prefix="/vendor/listings/bulk-price",
     tags=["vendor-listings"],
-    dependencies=[Depends(enforce_registered_policy), Depends(_require_vendor_bulk_price)],
+    dependencies=[Depends(_require_vendor_bulk_price), Depends(enforce_registered_policy)],
 )
 
 AdjustmentKind = Literal["delta_ngwee", "percent_bps"]

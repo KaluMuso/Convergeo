@@ -7,8 +7,8 @@ import re
 import secrets
 import uuid
 from dataclasses import dataclass
-from types import SimpleNamespace
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Annotated, Any, Literal
 
 import jwt
@@ -67,7 +67,7 @@ from app.services.listings.variants import (
 )
 from app.services.offers.apply import OfferPricing, price_line_views, price_unified
 from app.services.payments.gate import payments_enabled
-from app.services.pilot_hide import WISHLIST_FLAG, pilot_hide_enabled
+from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
@@ -1452,14 +1452,12 @@ def save_cart_item_for_later(
             details={"listing_id": listing_id},
         )
 
-    client.table("cart_items").delete().eq("cart_id", cart_id).eq(
-        "listing_id", listing_id
-    ).execute()
-    _free_own_checkout_holds(owner)
-
     product_id: str | None = None
     product_slug: str | None = None
     service = service_db_client()
+    wishlist_svc = SimpleNamespace(client=service)
+    require_pilot_hide(wishlist_svc, WISHLIST_FLAG)
+
     listing_response = (
         service.table("vendor_listings")
         .select("product_id, products(id, slug)")
@@ -1477,8 +1475,12 @@ def save_cart_item_for_later(
         elif row.get("product_id"):
             product_id = str(row["product_id"])
 
-    wishlist_svc = SimpleNamespace(client=service)
-    if owner.user_id and product_id and pilot_hide_enabled(wishlist_svc, WISHLIST_FLAG):
+    client.table("cart_items").delete().eq("cart_id", cart_id).eq(
+        "listing_id", listing_id
+    ).execute()
+    _free_own_checkout_holds(owner)
+
+    if owner.user_id and product_id:
         service.table("user_wishlist").upsert(
             {
                 "user_id": owner.user_id,

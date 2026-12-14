@@ -64,6 +64,7 @@ def pilot_hide_enabled(service_client: ServiceRoleClient, flag: str) -> bool:
         return True
     data = getattr(response, "data", None)
     if data is None:
+        logger.info("pilot_hide_flag_row_missing_default_on", extra={"flag": flag})
         return True
     if isinstance(data, list):
         data = data[0] if data else None

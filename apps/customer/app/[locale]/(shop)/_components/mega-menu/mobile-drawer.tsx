@@ -26,6 +26,7 @@ export type MobileDrawerProps = {
   labels: MegaMenuLabels;
   onClose: () => void;
   loadCategories?: () => Promise<NavCategory[]>;
+  showFlashDeals?: boolean;
 };
 
 const rowClass =
@@ -61,6 +62,7 @@ export default function MobileDrawer({
   labels,
   onClose,
   loadCategories,
+  showFlashDeals = true,
 }: MobileDrawerProps) {
   const pathname = usePathname();
   const firstPathRef = useRef(pathname);
@@ -239,11 +241,13 @@ export default function MobileDrawer({
                       <li>{deptRow(model.events)}</li>
                     </>
                   ) : null}
-                  <li>
-                    <Link href={`/${locale}/deals`} onClick={onClose} className={rowClass}>
-                      {labels.deals}
-                    </Link>
-                  </li>
+                  {showFlashDeals ? (
+                    <li>
+                      <Link href={`/${locale}/deals`} onClick={onClose} className={rowClass}>
+                        {labels.deals}
+                      </Link>
+                    </li>
+                  ) : null}
                   <li>
                     <Link href={`/${locale}/sell`} onClick={onClose} className={rowClass}>
                       {labels.sell}
