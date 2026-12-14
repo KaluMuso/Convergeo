@@ -14,6 +14,7 @@ from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
 from app.services.payments.network import network_for_msisdn, rail_matches_number
+from app.services.pilot_limits import enforce_one_open_cod_order
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
@@ -405,6 +406,11 @@ async def validate_payment_method(
         _reject_cod_for_coupon_or_gift(service, body.session_id, group)
         require_verified_phone_for_cod(
             service, method=body.method, user_id=current_user.id, session_id=body.session_id
+        )
+        # Pilot: one open cash order per account. Refuse here so the buyer is told before
+        # the review step; order creation re-checks it inside the transaction.
+        enforce_one_open_cod_order(
+            service.client, customer_id=current_user.id, checkout_group_id=body.session_id
         )
 
     has_tickets = _session_has_tickets(service, body.session_id)

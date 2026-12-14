@@ -49,7 +49,7 @@ function delivery(overrides: Partial<CourierDelivery> = {}): CourierDelivery {
 
 describe("CourierDeliveryBlock", () => {
   it("renders the courier status timeline in chronological order", () => {
-    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} />);
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
     const timeline = screen.getByRole("list", { name: "Courier delivery" });
     const items = within(timeline).getAllByRole("listitem");
     expect(items.map((item) => item.querySelector("p")?.textContent)).toEqual([
@@ -62,18 +62,24 @@ describe("CourierDeliveryBlock", () => {
   });
 
   it("shows the handover code while the courier is on the way", () => {
-    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} />);
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
     expect(screen.getByLabelText("Handover code 004211")).toHaveTextContent("004211");
     expect(screen.getByText("Your handover code")).toBeInTheDocument();
   });
 
   it("shows the COD amount via formatK from integer ngwee", () => {
-    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} />);
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
     expect(screen.getByText("Pay the rider K1,050.50 in cash")).toBeInTheDocument();
   });
 
   it("hides the COD line for prepaid deliveries", () => {
-    render(<CourierDeliveryBlock delivery={delivery({ cod_amount_ngwee: 0 })} labels={labels} />);
+    render(
+      <CourierDeliveryBlock
+        delivery={delivery({ cod_amount_ngwee: 0 })}
+        labels={labels}
+        locale="en"
+      />,
+    );
     expect(screen.queryByText(/Pay the rider/)).not.toBeInTheDocument();
   });
 
@@ -88,6 +94,7 @@ describe("CourierDeliveryBlock", () => {
           ],
         })}
         labels={labels}
+        locale="en"
       />,
     );
     expect(screen.queryByTestId("handover-code")).not.toBeInTheDocument();
@@ -101,6 +108,7 @@ describe("CourierDeliveryBlock", () => {
       <CourierDeliveryBlock
         delivery={delivery({ status: "failed", handover_code: null })}
         labels={labels}
+        locale="en"
       />,
     );
     expect(screen.getByText("We will arrange another delivery.")).toBeInTheDocument();

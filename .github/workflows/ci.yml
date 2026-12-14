@@ -1071,7 +1071,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Replay migrations (Dockerless pre-flight)
         run: bash scripts/ci/migration-replay.sh
@@ -1210,7 +1210,7 @@ jobs:
           version: 2.109.1
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Warm pinned PostgreSQL / Supabase images
         run: bash scripts/ci/warm-ci-docker-images.sh
@@ -1383,7 +1383,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Replay migrations
         working-directory: ${{ github.workspace }}
@@ -1468,7 +1468,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
@@ -1526,7 +1526,7 @@ jobs:
           ref: ${{ env.QUALIFICATION_SHA }}
           fetch-depth: 0
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -1596,7 +1596,7 @@ jobs:
           ref: ${{ env.QUALIFICATION_SHA }}
           fetch-depth: 0
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -1683,7 +1683,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
@@ -2042,7 +2042,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
