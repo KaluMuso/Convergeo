@@ -4,8 +4,9 @@ Platform-disintermediation guard: before a quote is accepted, buyers and
 providers must not exchange direct contact details (phone, WhatsApp, email)
 so the transaction stays inside Convergeo escrow. This util detects Zambian
 phone patterns (incl. spaced/dotted/spelled evasion), WhatsApp/`wa.me`
-links and emails, replaces each hit with a server-side notice token, and
-returns the stripped originals for moderation logging.
+links, emails, web links and bare domains (``example.com``), replaces each hit
+with a server-side notice token, and returns the stripped originals for
+moderation logging.
 
 Prices such as ``K970`` / ``ZMW 1,200`` / ``50000 kwacha`` must survive —
 the phone matcher only fires on Zambian-mobile-shaped digit runs and never
@@ -30,6 +31,22 @@ _LINK_RE = re.compile(
     r"(?:https?://)?(?:wa\.me|(?:chat\.|api\.)?whatsapp\.com)/\S+",
     re.IGNORECASE,
 )
+
+# Any web link: scheme URLs (http, https, ftp), ``www.`` hosts, and bare domains
+# such as ``example.com`` / ``shop.co.zm/page``. Bare domains only match a known
+# TLD so ordinary prose ("3.5mm", "e.g.", "Mr.Banda") is never masked. The path
+# tail is consumed greedily; trailing sentence punctuation is trimmed after.
+_TLDS = (
+    "com|net|org|info|biz|io|co|me|app|dev|xyz|online|site|shop|store|link|ly|gl|tv|cc|"
+    "club|live|top|vip|africa|zm|za|zw|ke|ng|tz|uk|us|eu|ai|gg|to|so|ws|page|website|space"
+)
+_URL_RE = re.compile(
+    rf"(?:(?:https?|ftp)://|www\.)[^\s<>\"']+"
+    rf"|(?<![A-Za-z0-9@._%+\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{{0,61}}[A-Za-z0-9])?\.)+"
+    rf"(?:{_TLDS})\b(?:/[^\s<>\"']*)?",
+    re.IGNORECASE,
+)
+_URL_TRAILING_PUNCT = ".,;:!?)]}'\""
 
 # Spelled-out digit runs (evasion), e.g. "zero nine seven one two three ...".
 # Requires >= 6 consecutive number-words so ordinary prose ("one or two") is safe.
@@ -117,6 +134,10 @@ def strip_contacts(text: str | None) -> StripResult:
     spans: list[tuple[int, int]] = []
     for regex in (_EMAIL_RE, _LINK_RE, _SPELLED_RE):
         spans.extend((m.start(), m.end()) for m in regex.finditer(text))
+    for match in _URL_RE.finditer(text):
+        end = match.start() + len(match.group().rstrip(_URL_TRAILING_PUNCT))
+        if end > match.start():
+            spans.append((match.start(), end))
     spans.extend(_phone_spans(text))
 
     if not spans:

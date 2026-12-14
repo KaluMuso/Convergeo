@@ -394,6 +394,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
+    "POST /questions/{question_id}/review": SENSITIVE_WRITE,
     "POST /qa/{kind}/{item_id}/flag": SENSITIVE_WRITE,
     # Admin flash deals + Q&A moderation (admin sub-router, un-prefixed keys).
     "POST /flash-deals": ADMIN_WRITE,

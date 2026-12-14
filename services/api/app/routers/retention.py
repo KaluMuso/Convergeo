@@ -8,6 +8,7 @@ follows are ``vendor_follows``.
 
 from __future__ import annotations
 
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,8 @@ from app.routers.catalog import (
     build_catalog_candidates,
     catalog_item_from_candidate,
 )
+from app.services.moderation.contact_strip import strip_contacts
+from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
@@ -39,6 +42,8 @@ UNIQUE_VIOLATION = "23505"
 MAX_SAVED_SEARCHES = 20
 MAX_LISTING_ALERTS = 100
 AUTO_HIDE_FLAGS = 3
+QUESTION_MAX_CHARS = 500
+logger = logging.getLogger(__name__)
 ALLOWED_FILTER_KEYS = frozenset(
     {"category_path", "min_price", "max_price", "condition", "min_rating", "sort", "kind"}
 )
@@ -622,14 +627,60 @@ def ask_question(
 ) -> QuestionOut:
     _limit(supabase.client, SENSITIVE_WRITE, user.id)
     product_id = _active_product_id(supabase.client, slug)
+    # Public text: phone numbers, e-mails and links never reach the page, and a
+    # new question stays "pending" until a vendor or admin approves or answers it.
+    masked = strip_contacts(body.body.strip()).clean_text.strip()[:QUESTION_MAX_CHARS]
     created = _rows(
         supabase.client.table("product_questions")
-        .insert({"product_id": product_id, "asker_user_id": user.id, "body": body.body.strip()})
+        .insert(
+            {
+                "product_id": product_id,
+                "asker_user_id": user.id,
+                "body": masked,
+                "status": "pending",
+            }
+        )
         .execute()
     )
     if not created:
         raise AppError(code="internal_error", message="Could not post question", http_status=500)
-    return QuestionOut(id=str(created[0]["id"]), body=str(created[0]["body"]))
+    question_id = str(created[0]["id"])
+    _notify_vendors_of_question(supabase.client, product_id=product_id, question_id=question_id)
+    return QuestionOut(id=question_id, body=str(created[0]["body"]))
+
+
+def _notify_vendors_of_question(client: Any, *, product_id: str, question_id: str) -> None:
+    """Outbox row (email + in-app via the dispatcher) for each vendor selling the product.
+
+    The question text never rides the notification; the vendor reads it in the app.
+    Never raises: a notification failure must not lose the customer's question.
+    """
+    try:
+        listings = _rows(
+            client.table("vendor_listings")
+            .select("vendor_id")
+            .eq("product_id", product_id)
+            .eq("status", "active")
+            .execute()
+        )
+        vendor_ids = {str(row["vendor_id"]) for row in listings if row.get("vendor_id")}
+        for vendor_id in sorted(vendor_ids):
+            enqueue_outbox_row(
+                client,
+                event_type="enquiry-opened",
+                entity_id=f"pq:{question_id}:{vendor_id}",
+                channel="email",
+                template="enquiry_opened",
+                payload={
+                    "vendor_id": vendor_id,
+                    "product_id": product_id,
+                    "question_id": question_id,
+                    "subject_kind": "product_question",
+                    "subject_id": question_id,
+                },
+            )
+    except Exception:
+        logger.warning("product question notification failed", exc_info=True)
 
 
 def _vendor_for_product(client: Any, user_id: str, product_id: str) -> str | None:
@@ -668,7 +719,7 @@ def answer_question(
         supabase.client.table("product_questions")
         .select("id, product_id, status")
         .eq("id", question_id)
-        .eq("status", "published")
+        .in_("status", ["published", "pending"])
         .execute()
     )
     if not question:
@@ -680,6 +731,10 @@ def answer_question(
         role = "admin"
     else:
         role = "customer"
+    if question[0].get("status") == "pending" and role == "customer":
+        # Unchecked questions are invisible; only the seller or an admin may answer one.
+        raise AppError(code="not_found", message="Question not found", http_status=404)
+    masked = strip_contacts(body.body.strip()).clean_text.strip()
     created = _rows(
         supabase.client.table("product_answers")
         .insert(
@@ -688,14 +743,55 @@ def answer_question(
                 "author_user_id": user.id,
                 "author_role": role,
                 "vendor_id": vendor_id,
-                "body": body.body.strip(),
+                "body": masked,
             }
         )
         .execute()
     )
     if not created:
         raise AppError(code="internal_error", message="Could not post answer", http_status=500)
+    if question[0].get("status") == "pending":
+        # Answering is approving: the question goes live together with the answer.
+        supabase.client.table("product_questions").update({"status": "published"}).eq(
+            "id", question_id
+        ).execute()
     return AnswerOut(id=str(created[0]["id"]), body=str(created[0]["body"]), author_role=role)
+
+
+class QuestionReviewIn(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    status: Literal["published", "hidden"]
+
+
+@router.post("/questions/{question_id}/review", status_code=200)
+def review_question(
+    question_id: str,
+    body: QuestionReviewIn,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, str]:
+    """Seller (or admin) approves or hides a still-pending question on their product."""
+    _limit(supabase.client, SENSITIVE_WRITE, user.id)
+    _uuid(question_id, "Question")
+    question = _rows(
+        supabase.client.table("product_questions")
+        .select("id, product_id, status")
+        .eq("id", question_id)
+        .eq("status", "pending")
+        .execute()
+    )
+    if not question:
+        raise AppError(code="not_found", message="Question not found", http_status=404)
+    is_admin = bool(user.roles.intersection({"admin", "superadmin"}))
+    if not is_admin and not _vendor_for_product(
+        supabase.client, user.id, str(question[0]["product_id"])
+    ):
+        raise AppError(code="not_found", message="Question not found", http_status=404)
+    supabase.client.table("product_questions").update({"status": body.status}).eq(
+        "id", question_id
+    ).execute()
+    return {"id": question_id, "status": body.status}
 
 
 @router.post("/qa/{kind}/{item_id}/flag", status_code=204)
