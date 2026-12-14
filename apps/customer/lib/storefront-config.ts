@@ -1,4 +1,5 @@
 import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
+import { pilotOrderCapNgwee } from "./pilot-order-cap";
 
 /**
  * Read-only storefront display thresholds from `GET /public/config/storefront`
@@ -8,6 +9,8 @@ import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
  */
 export type StorefrontConfig = {
   freeDeliveryThresholdNgwee: number | null;
+  /** Per-checkout pilot cap; null when unset or off. */
+  pilotMaxOrderNgwee: number | null;
   lowStockThreshold: number | null;
   /** Growth feature flags (default OFF; the API enforces them again). */
   coupons: boolean;
@@ -20,6 +23,7 @@ export type StorefrontConfig = {
 
 export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   freeDeliveryThresholdNgwee: null,
+  pilotMaxOrderNgwee: null,
   lowStockThreshold: null,
   coupons: false,
   giftOrders: false,
@@ -41,6 +45,7 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
   return {
     // 0 would divide by zero in the progress bar and means "no threshold".
     freeDeliveryThresholdNgwee: threshold !== null && threshold > 0 ? threshold : null,
+    pilotMaxOrderNgwee: pilotOrderCapNgwee(record.pilot_max_order_ngwee),
     lowStockThreshold: nonNegativeInt(record.low_stock_threshold),
     coupons: record.coupons_enabled === true,
     giftOrders: record.gift_orders_enabled === true,

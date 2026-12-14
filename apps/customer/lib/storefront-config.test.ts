@@ -14,6 +14,7 @@ describe("parseStorefrontConfig", () => {
       parseStorefrontConfig({ free_delivery_threshold_ngwee: 35_000, low_stock_threshold: 3 }),
     ).toEqual({
       freeDeliveryThresholdNgwee: 35_000,
+      pilotMaxOrderNgwee: null,
       lowStockThreshold: 3,
       coupons: false,
       giftOrders: false,

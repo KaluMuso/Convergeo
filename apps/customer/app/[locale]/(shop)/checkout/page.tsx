@@ -314,6 +314,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
     retry: t("checkout.retry"),
     backToCart: t("checkout.backToCart"),
     overCodCapTemplate: t.raw("checkout.overCodCap") as string,
+    pilotOrderLimitTemplate: String(t.raw("checkout.payment.pilotOrderLimit")),
   };
 }
 

@@ -10,6 +10,10 @@ import { estimateReadyDate, formatEstimateDate } from "../../../../../lib/delive
 import { CodTrustLine } from "../../../_components/cod-trust-line";
 import { VariantLineLabel } from "../../_components/cart/variant-line-label";
 import {
+  PilotOrderLimitAlert,
+  usePilotOrderLimitUi,
+} from "../../_components/pilot-order-limit-alert";
+import {
   formatListingQuantity,
   formatMadeToOrderLeadTime,
   type LeadTimePhrases,
@@ -22,6 +26,7 @@ import type { CheckoutSession, FulfilmentGroupResult } from "./step-fulfilment";
 import type { PaymentMethod, MomoRail, PaymentOptions } from "./step-payment";
 
 import { cartLineTitle } from "@/lib/cart-line-title";
+import { usePilotOrderCapNgwee } from "@/lib/use-pilot-order-cap";
 
 export type ReviewStepLabels = {
   /** Translated fallback when a line has no resolvable title (never the listing id). */
@@ -117,6 +122,7 @@ type StepReviewProps = {
   onPlaceOrder?: () => void | Promise<void>;
   /** Coupon / gift disclosures, rendered just above the totals. */
   extras?: ReactNode;
+  pilotOrderLimitTemplate?: string;
 };
 
 function lineTitle(
@@ -135,6 +141,7 @@ export function StepReview({
   fulfilment,
   onPlaceOrder,
   extras,
+  pilotOrderLimitTemplate = "",
 }: StepReviewProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const submittingRef = useRef(false);
@@ -154,6 +161,13 @@ export function StepReview({
     totals.total_ngwee - totals.subtotal_ngwee - totals.delivery_fee_ngwee,
   );
   const placeOrderAvailable = typeof onPlaceOrder === "function";
+  const pilotCapNgwee = usePilotOrderCapNgwee();
+  const pilotLimit = usePilotOrderLimitUi({
+    locale,
+    totalNgwee: totals.total_ngwee,
+    capNgwee: pilotCapNgwee,
+    messageTemplate: pilotOrderLimitTemplate,
+  });
 
   const paymentLabel = (() => {
     if (payment.method === "cod") {
@@ -530,14 +544,19 @@ export function StepReview({
         {loading ? labels.placingOrder : ""}
       </p>
 
+      {pilotLimit.message && pilotLimit.alertId ? (
+        <PilotOrderLimitAlert id={pilotLimit.alertId} message={pilotLimit.message} />
+      ) : null}
+
       <Button
         type="button"
         size="lg"
         className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.placingOrder}
-        disabled={!consent || loading || !placeOrderAvailable}
+        disabled={!consent || loading || !placeOrderAvailable || pilotLimit.blocked}
         aria-busy={loading}
+        aria-describedby={pilotLimit.alertId}
         data-testid="checkout-place-order"
         onClick={() => {
           void handleSubmit();

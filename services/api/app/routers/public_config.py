@@ -28,6 +28,7 @@ from app.services.coupons.store import (
 )
 from app.services.logistics.delivery_pricing import DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
 from app.services.pilot_gate import events_live, services_live
+from app.services.pilot_limits import ORDER_KEY
 from fastapi import APIRouter, Depends, Response
 from pydantic import Field
 
@@ -128,6 +129,8 @@ class PublicStorefrontConfigResponse(StrictModel):
     #: Retail basket at/above which delivery is free automatically (< 500 kg).
     auto_free_delivery_threshold_ngwee: int = Field(ge=0)
     low_stock_threshold: int = Field(ge=0)
+    #: Per-checkout spending cap during the pilot; omitted/null when not configured.
+    pilot_max_order_ngwee: int | None = Field(default=None, ge=1)
     #: Growth features (default OFF). The API enforces each flag again on every call.
     coupons_enabled: bool = False
     gift_orders_enabled: bool = False
@@ -135,6 +138,27 @@ class PublicStorefrontConfigResponse(StrictModel):
     # Pilot gate: services and events are "coming soon" until these flags are ON.
     services_live: bool = False
     events_live: bool = False
+
+
+def _read_optional_positive_config_int(client: Any, key: str) -> int | None:
+    response = (
+        client.table("platform_config").select("value").eq("key", key).maybe_single().execute()
+    )
+    data = getattr(response, "data", None) if response is not None else None
+    if not isinstance(data, dict):
+        return None
+    value = data.get("value")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, str):
+        try:
+            parsed = int(value.strip())
+        except ValueError:
+            return None
+        return parsed if parsed > 0 else None
+    return None
 
 
 def _read_config_int(client: Any, key: str, default: int) -> int:
@@ -171,6 +195,7 @@ def get_public_storefront_config(
         low_stock_threshold=_read_config_int(
             client, LOW_STOCK_THRESHOLD_KEY, DEFAULT_LOW_STOCK_THRESHOLD
         ),
+        pilot_max_order_ngwee=_read_optional_positive_config_int(client, ORDER_KEY),
         coupons_enabled=flag_enabled(service_client, COUPONS_FLAG),
         gift_orders_enabled=flag_enabled(service_client, GIFT_ORDERS_FLAG),
         birthday_greetings_enabled=flag_enabled(service_client, BIRTHDAY_FLAG),

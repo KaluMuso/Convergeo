@@ -63,6 +63,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
     checkoutEmptyNotice: t("checkout.emptyCart"),
     reservationExpiredNotice: t("checkout.reservationExpired"),
     summaryHeading: t("cart.summaryHeading"),
+    pilotOrderLimitTemplate: raw("checkout.payment.pilotOrderLimit"),
     offerSavings: t("cart.offerSavings"),
     tickets: {
       typeProducts: t("cart.types.products"),

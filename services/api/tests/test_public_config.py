@@ -243,6 +243,7 @@ def test_storefront_config_returns_platform_config_values(
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "pilot_max_order_ngwee": None,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
 
@@ -259,6 +260,13 @@ def test_storefront_config_defaults_match_server_enforcement(
     assert body["free_delivery_threshold_ngwee"] == 0
     assert body["auto_free_delivery_threshold_ngwee"] == DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
     assert body["low_stock_threshold"] == _DEFAULT_LOW_STOCK_THRESHOLD
+    assert body["pilot_max_order_ngwee"] is None
+
+
+def test_storefront_config_exposes_pilot_order_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _storefront_client(monkeypatch, {"pilot_max_order_ngwee": 100_000})
+    body = client.get("/public/config/storefront").json()
+    assert body["pilot_max_order_ngwee"] == 100_000
 
 
 def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -276,4 +284,5 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "pilot_max_order_ngwee": None,
     }

@@ -17,6 +17,10 @@ import {
   deliveryPromise,
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
+import {
+  PilotOrderLimitAlert,
+  usePilotOrderLimitUi,
+} from "../../_components/pilot-order-limit-alert";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
 import { ReservationCountdown } from "./reservation-countdown";
@@ -32,6 +36,7 @@ import type {
 } from "./step-fulfilment";
 
 import { formatPickupHours } from "@/lib/pickup-hours";
+import { usePilotOrderCapNgwee } from "@/lib/use-pilot-order-cap";
 
 type ApiPromise = {
   day: DeliveryPromise["day"];
@@ -74,6 +79,7 @@ type StepFulfilmentProps = {
    */
   onSessionLost?: () => boolean;
   onComplete?: (totals: FulfilmentTotals) => void;
+  pilotOrderLimitTemplate?: string;
 };
 
 /** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
@@ -98,6 +104,7 @@ export function StepFulfilment({
   session,
   accessToken,
   labels,
+  pilotOrderLimitTemplate = "",
   countdownLabels,
   reservationExpiredMessage,
   cartPath,
@@ -251,6 +258,13 @@ export function StepFulfilment({
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
+  const pilotCapNgwee = usePilotOrderCapNgwee();
+  const pilotLimit = usePilotOrderLimitUi({
+    locale,
+    totalNgwee: displayTotal,
+    capNgwee: pilotCapNgwee,
+    messageTemplate: pilotOrderLimitTemplate,
+  });
   const guide = labels.guide;
   const deliverySelected = choices.some((choice) => choice.fulfilment === "delivery");
   const hasMadeToOrder = session.vendor_groups.some((group) =>
@@ -482,12 +496,18 @@ export function StepFulfilment({
         </p>
       ) : null}
 
+      {pilotLimit.message && pilotLimit.alertId ? (
+        <PilotOrderLimitAlert id={pilotLimit.alertId} message={pilotLimit.message} />
+      ) : null}
+
       <Button
         type="button"
         size="lg"
-        className="w-full"
+        className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.loading}
+        disabled={loading || pilotLimit.blocked}
+        aria-describedby={pilotLimit.alertId}
         onClick={() => {
           void handleSubmit();
         }}

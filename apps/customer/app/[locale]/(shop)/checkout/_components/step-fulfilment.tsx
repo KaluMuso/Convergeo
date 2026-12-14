@@ -292,6 +292,8 @@ export type CheckoutShellLabels = {
   backToCart: string;
   /** `{cap}` — shown at checkout start when no payment method can take this total. */
   overCodCapTemplate?: string;
+  /** ICU `{limit}` — early pilot per-checkout cap (checkout.payment.pilotOrderLimit). */
+  pilotOrderLimitTemplate?: string;
   /** Coupon + gift disclosures (only rendered when their flags are on). */
   extras?: CheckoutExtrasLabels;
 };
@@ -322,6 +324,7 @@ type ResolvedCheckoutLabels = {
   retry: string;
   backToCart: string;
   overCodCap: ((cap: string) => string) | null;
+  pilotOrderLimitTemplate: string;
   extras?: CheckoutExtrasLabels;
 };
 
@@ -494,6 +497,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
     overCodCap: messages.overCodCapTemplate
       ? (cap) => fillTemplate(messages.overCodCapTemplate ?? "", { cap })
       : null,
+    pilotOrderLimitTemplate: messages.pilotOrderLimitTemplate ?? "",
   };
 }
 
@@ -896,6 +900,7 @@ function IdentityCheckoutShell({
           session={checkoutSession}
           accessToken={session.access_token}
           labels={labels.fulfilment}
+          pilotOrderLimitTemplate={labels.pilotOrderLimitTemplate}
           countdownLabels={labels.countdown}
           reservationExpiredMessage={labels.reservationExpired}
           cartPath={cartPath}
@@ -914,6 +919,7 @@ function IdentityCheckoutShell({
           sessionId={checkoutSession.session_id}
           accessToken={session.access_token}
           labels={labels.payment}
+          pilotOrderLimitTemplate={labels.pilotOrderLimitTemplate}
           onComplete={(payment, options) => {
             if (!isCurrent()) return;
             setPaymentSelection(payment);
@@ -939,6 +945,7 @@ function IdentityCheckoutShell({
             landmark: fulfilmentTotals.landmark ?? null,
           }}
           labels={labels.review}
+          pilotOrderLimitTemplate={labels.pilotOrderLimitTemplate}
           extras={
             labels.extras ? (
               <CheckoutExtras

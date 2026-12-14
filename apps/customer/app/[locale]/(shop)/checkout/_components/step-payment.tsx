@@ -17,8 +17,14 @@ import {
   normalizeNationalNumber,
 } from "../../../(auth)/_components/auth-utils";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
+import {
+  PilotOrderLimitAlert,
+  usePilotOrderLimitUi,
+} from "../../_components/pilot-order-limit-alert";
 
 import { PaymentRailChoice } from "./payment-rail-choice";
+
+import { usePilotOrderCapNgwee } from "@/lib/use-pilot-order-cap";
 
 export type PaymentMethod = "momo" | "card" | "cod";
 export type MomoRail = "mtn" | "airtel";
@@ -134,6 +140,7 @@ type StepPaymentProps = {
   labels: PaymentStepLabels;
   onComplete: (payment: ValidatedPayment, options: PaymentOptions) => void | Promise<void>;
   preset?: PresetPayment;
+  pilotOrderLimitTemplate?: string;
 };
 
 function MethodOption({ selected, children }: { selected: boolean; children: ReactNode }) {
@@ -183,6 +190,7 @@ export function StepPayment({
   labels,
   onComplete,
   preset,
+  pilotOrderLimitTemplate = "",
 }: StepPaymentProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const groupLabelId = useId();
@@ -220,6 +228,13 @@ export function StepPayment({
     : railMismatch
       ? (labels.railMismatch ?? labels.railRejected)
       : null;
+  const pilotCapNgwee = usePilotOrderCapNgwee();
+  const pilotLimit = usePilotOrderLimitUi({
+    locale,
+    totalNgwee: options?.total_ngwee ?? 0,
+    capNgwee: pilotCapNgwee,
+    messageTemplate: pilotOrderLimitTemplate,
+  });
 
   useEffect(() => {
     if (preset) {
@@ -663,19 +678,27 @@ export function StepPayment({
           {labels.paymentsDisabled}
         </p>
       ) : (
-        <Button
-          type="button"
-          size="lg"
-          className="w-full"
-          loading={loading}
-          loadingLabel={labels.loading}
-          disabled={loading || (method === "momo" && networkProblem !== null)}
-          onClick={() => {
-            void handleSubmit();
-          }}
-        >
-          {preset?.continueLabel ?? labels.continue}
-        </Button>
+        <>
+          {pilotLimit.message && pilotLimit.alertId ? (
+            <PilotOrderLimitAlert id={pilotLimit.alertId} message={pilotLimit.message} />
+          ) : null}
+          <Button
+            type="button"
+            size="lg"
+            className="w-full min-h-11"
+            loading={loading}
+            loadingLabel={labels.loading}
+            disabled={
+              loading || pilotLimit.blocked || (method === "momo" && networkProblem !== null)
+            }
+            aria-describedby={pilotLimit.alertId}
+            onClick={() => {
+              void handleSubmit();
+            }}
+          >
+            {preset?.continueLabel ?? labels.continue}
+          </Button>
+        </>
       )}
     </div>
   );

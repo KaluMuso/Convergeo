@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
+import { PilotOrderLimitAlert, usePilotOrderLimitUi } from "../pilot-order-limit-alert";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
 import { ChangeNotices, type ChangeNoticeLabels } from "./change-notices";
@@ -34,6 +35,7 @@ import {
 } from "./mini-cart-drawer";
 
 import { cartLineTitle } from "@/lib/cart-line-title";
+import { usePilotOrderCapNgwee } from "@/lib/use-pilot-order-cap";
 
 export type VendorGroupLabels = {
   vendorGroup: string;
@@ -363,6 +365,8 @@ export type CartPageLabels = {
   summaryHeading: string;
   /** W8: "You save" row in the order summary when an offer applied. */
   offerSavings?: string;
+  /** ICU `{limit}` (checkout.payment.pilotOrderLimit). */
+  pilotOrderLimitTemplate?: string;
   /** Unified cart: line-type captions and the event-ticket group. */
   tickets?: TicketGroupLabels;
   vendor: VendorGroupLabels;
@@ -459,6 +463,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
   const reservationNotice = searchParams.get("notice") === "reservation_expired";
   const checkoutEmptyNotice = searchParams.get("notice") === "checkout_empty";
   const [freeDeliveryThresholdNgwee, setFreeDeliveryThresholdNgwee] = useState<number | null>(null);
+  const pilotCapNgwee = usePilotOrderCapNgwee();
 
   useEffect(() => {
     void refresh();
@@ -534,15 +539,26 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
 
   const multiSeller = (cart?.vendor_groups.length ?? 0) > 1;
 
+  const cartMerchandiseTotalNgwee = cart ? cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0) : 0;
+  const pilotLimit = usePilotOrderLimitUi({
+    locale,
+    totalNgwee: cartMerchandiseTotalNgwee,
+    capNgwee: pilotCapNgwee,
+    messageTemplate: labels.pilotOrderLimitTemplate ?? "",
+  });
+
   const checkoutDisabled = useMemo(() => {
     if (!cart || itemCount === 0) {
+      return true;
+    }
+    if (pilotLimit.blocked) {
       return true;
     }
     return (
       notices.some((notice) => notice.kind === "out_of_stock") ||
       (cart.unavailable_ticket_line_ids?.length ?? 0) > 0
     );
-  }, [cart, itemCount, notices]);
+  }, [cart, itemCount, notices, pilotLimit.blocked]);
 
   if (loading && !cart) {
     return (
@@ -735,13 +751,21 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
               ))}
             </ol>
           )}
+          {pilotLimit.message && pilotLimit.alertId ? (
+            <PilotOrderLimitAlert
+              id={pilotLimit.alertId}
+              message={pilotLimit.message}
+              politeness="assertive"
+            />
+          ) : null}
           <Button
             variant="primary"
             size="lg"
-            className="w-full"
+            className="w-full min-h-11"
             loading={false}
             loadingLabel={labels.checkoutCta}
             disabled={checkoutDisabled}
+            aria-describedby={pilotLimit.alertId}
             data-testid="cart-checkout-cta"
             onClick={() => {
               window.location.href = `/${locale}/checkout`;
