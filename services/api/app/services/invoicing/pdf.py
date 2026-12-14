@@ -31,6 +31,7 @@ _LUSAKA = timedelta(hours=2)  # Africa/Lusaka is UTC+2, no DST
 # Fixed footer band — body must stay above this y so disclaimer / escrow never overlap it.
 _FOOTER_TOP = _MARGIN + 40.0
 _ROW = 13.0
+_PAGE_ROOM = A4[1] - _MARGIN - _FOOTER_TOP - 40.0
 
 # King 9 Dec (zra-go): until we fiscalise through ZRA Smart Invoice, NO customer document is
 # titled "Invoice" or "Tax invoice". Every series renders as a receipt; the seller issues the
@@ -150,10 +151,12 @@ class _Layout:
     canvas: Canvas
     y: float
     number: str
+    platform: Mapping[str, Any]
 
     def ensure(self, need: float, on_continue: Callable[[_Layout], None]) -> None:
         if self.y - need >= _FOOTER_TOP:
             return
+        _draw_footer(self.canvas, self.platform)
         self.canvas.showPage()
         self.y = A4[1] - _MARGIN
         on_continue(self)
@@ -188,7 +191,7 @@ def render_invoice_pdf(
     canvas.setTitle(f"{title} {number}")
     canvas.setAuthor("Convergeo")
     top = A4[1] - _MARGIN
-    layout = _Layout(canvas=canvas, y=top, number=number)
+    layout = _Layout(canvas=canvas, y=top, number=number, platform=platform)
 
     # Header: Convergeo mark + name (left), shop logo (right), shop name leads the page.
     layout.y -= 36
@@ -246,8 +249,13 @@ def render_invoice_pdf(
     for item in raw_lines:
         wrapped = _wrap(canvas, str(item.get("description", "")), "Helvetica", 9, 280)
         block_h = _ROW * len(wrapped)
-        layout.ensure(block_h + 2, lambda layout: layout.continuation_header())
+        # A row taller than one page cannot be kept together: break it per wrapped line.
+        keep_together = block_h + 2 <= _PAGE_ROOM
+        if keep_together:
+            layout.ensure(block_h + 2, lambda layout: layout.continuation_header())
         for index, text in enumerate(wrapped):
+            if not keep_together:
+                layout.ensure(_ROW + 2, lambda layout: layout.continuation_header())
             layout.y -= _ROW
             canvas.drawString(_MARGIN, layout.y, text)
             if index == 0:
@@ -260,9 +268,23 @@ def render_invoice_pdf(
     layout.y -= 6
     canvas.line(_MARGIN, layout.y, _RIGHT, layout.y)
 
-    # Totals (VAT line stays; flag off => "not charged").
+    # Totals (VAT line stays; flag off => "not charged") and the payment block are kept
+    # together on one page; a continuation page that has no items gets no table header.
     totals_need = 58.0 if vat_on else 45.0
-    layout.ensure(totals_need, lambda layout: layout.continuation_header())
+    payment_lines = 30.0
+    if payment.get("rail"):
+        payment_lines += _ROW
+    if payment.get("reference"):
+        payment_lines += _ROW
+    if payment.get("paid_at"):
+        payment_lines += _ROW
+    if series.startswith("RCT"):
+        payment_lines += _ROW * len(
+            _wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN)
+        )
+    layout.ensure(totals_need + payment_lines, lambda layout: None)
+    canvas.setFont("Helvetica", 10)
+
     layout.y -= 15
     canvas.drawRightString(_RIGHT - 90, layout.y, "Subtotal:")
     canvas.drawRightString(_RIGHT, layout.y, format_k(int(snapshot.get("subtotal_ngwee", 0))))
@@ -279,19 +301,6 @@ def render_invoice_pdf(
     canvas.drawRightString(_RIGHT, layout.y, format_k(int(snapshot.get("total_ngwee", 0))))
 
     # Payment block.
-    payment_lines = 30.0
-    if payment.get("rail"):
-        payment_lines += _ROW
-    if payment.get("reference"):
-        payment_lines += _ROW
-    if payment.get("paid_at"):
-        payment_lines += _ROW
-    if series.startswith("RCT"):
-        payment_lines += _ROW * len(
-            _wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN)
-        )
-    layout.ensure(payment_lines, lambda layout: layout.continuation_header())
-
     layout.y -= 30
     canvas.setFont("Helvetica-Bold", 9)
     canvas.drawString(_MARGIN, layout.y, "Payment")

@@ -479,9 +479,6 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
   return (
     <div className="flex flex-col gap-5 pb-8">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-          {t("orders.title")}
-        </p>
         <h1 className="text-lg font-semibold text-text" data-testid="vendor-order-heading">
           {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
         </h1>
