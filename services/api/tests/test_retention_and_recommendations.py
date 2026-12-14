@@ -244,9 +244,55 @@ def test_catalog_sorts_verified_bundle_best_price_asc() -> None:
 # ---------------------------------------------------------------------------
 
 
+class _QaFakeClient(FakeClient):
+    """FakeClient that models ``review_pending_product_question`` (one transaction)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_audit = False
+
+    def rpc(self, name: str, params: dict[str, Any]) -> Any:
+        if name != "review_pending_product_question":
+            return super().rpc(name, params)
+        client = self
+
+        class _Call:
+            def execute(self) -> MagicMock:
+                client.rpc_calls.append((name, params))
+                rows = client.table("product_questions").rows
+                row = next(
+                    (
+                        r
+                        for r in rows
+                        if r["id"] == params["p_question_id"] and r.get("status") == "pending"
+                    ),
+                    None,
+                )
+                if row is None:
+                    return MagicMock(data=False)
+                if client.fail_audit:
+                    # The audit insert fails: the whole function rolls back, status untouched.
+                    raise RuntimeError("audit insert failed")
+                row["status"] = params["p_to_status"]
+                client.table("audit_log").rows.append(
+                    {
+                        "actor": params["p_actor"],
+                        "actor_roles": params["p_actor_roles"],
+                        "action": params["p_action"],
+                        "entity_type": "product_questions",
+                        "entity_id": params["p_question_id"],
+                        "before": {"status": "pending"},
+                        "after": {"status": params["p_to_status"]},
+                    }
+                )
+                return MagicMock(data=True)
+
+        return _Call()
+
+
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeClient:
-    client = FakeClient()
+    client = _QaFakeClient()
     wrapper = MagicMock()
     wrapper.client = client
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: wrapper)
@@ -790,3 +836,22 @@ def test_tick_saved_search_respects_frequency() -> None:
     run_saved_search_alerts(client, now=NOW, result=result)
     assert result.saved_search_enqueued == 1
     assert client.table("notification_outbox").rows[0]["payload"]["saved_search_id"] == "due"
+
+
+def test_failed_audit_leaves_question_pending(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """King's safeguard: a question leaves 'pending' only together with its audit row."""
+    qid, _ = _seed_pending_question(http, fake, monkeypatch, "Does it ship to Ndola?")
+    assert isinstance(fake, _QaFakeClient)
+    fake.fail_audit = True
+    admin = _login(monkeypatch, "00000000-0000-0000-0000-0000000a0001", frozenset({"admin"}))
+    res = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "published"})
+    assert res.status_code >= 500
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+    assert not [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
+    fake.fail_audit = False
+    ok = http.post(f"/questions/{qid}/review", headers=admin, json={"status": "published"})
+    assert ok.status_code == 200, ok.text
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+    assert len([r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]) == 1

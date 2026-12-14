@@ -138,6 +138,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "PATCH /admin/products/canonical/{product_id}",
             "PATCH /admin/products/canonical/{product_id}/status",
             "POST /admin/products/merge",
+            "GET /admin/qa/questions",
             "POST /admin/qa/{kind}/{item_id}/moderate",
             "PUT /admin/products/{product_id}/relations",
         }
@@ -344,6 +345,7 @@ MODERATOR_ROUTES: frozenset[str] = frozenset(
         "POST /admin/intake/{session_id}/attach-canonical",
         "POST /admin/intake/{session_id}/reject",
         "POST /admin/intake/{session_id}/request-changes",
+        "GET /admin/qa/questions",
         "POST /admin/qa/{kind}/{item_id}/moderate",
         "PUT /admin/products/{product_id}/relations",
     }

@@ -656,7 +656,7 @@
     "20261212170000_cod_unverified_contact_phone_flag.sql": "3fd7fe34c1c200e45c43bb45a569ce8b9695db846a477488603b417a7b15b936",
     "20261212180000_trial_starts_at_shop_approval.sql": "003f67c0e35e24cf7fc305f5761201856713af4f4e0acefe53db8fb2601f8f4a",
     "20261212190000_lock_vendor_location_phone_from_browser_roles.sql": "3762843f013a0c1c564ce9f94654d206a6f9162c3f1e2dda197fc205857eed6d",
-    "20261214180000_product_questions_pending_status.sql": "af7b1a22615ae170bd0bd3e2cddf946d951fa820e4c289ae63a54763ffe2b197"
+    "20261214180000_product_questions_pending_status.sql": "96ff6cdcce7cc28eeb622f6948beb6961b6278bb07f218287f3d65c775f98a0e"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -690,7 +690,7 @@
     "services/api/tests/rls/test_launch_table_access.py": "67904985726b87e0605b084f21cae223e448b81a34bab8dffef7bbd3dca1510f",
     "services/api/tests/rls/test_matrix.py": "d2d41345d07118b0b86251ca2a4072f43a83804d313a66b6d759033ada6b02f4",
     "services/api/tests/rls/test_no_untested_tables.py": "0b98732ac77e83dbcb94db6b968d2cd7c30da6c8b91f882134f311d27d3abaa1",
-    "services/api/tests/rls/test_privileged_function_grants.py": "0988a0af7c1620fdd8dd555e8f685ef65b894d55314b25066fa1aec0a0f10d4c",
+    "services/api/tests/rls/test_privileged_function_grants.py": "8e8a114fc710f48f29d3972ab362994a27b293377f72a4100d074a8c3a047936",
     "services/api/tests/rls/test_review_reply_guard.py": "ce37dc42cb7b037a79cdf39afe6738c36ae3ed8f5b906d0a36104a5bb5503cad",
     "services/api/tests/test_cart.py": "5bdab414ca935c672565027e99dfc150b9389c657cef9246ee276438ebd4c66f",
     "services/api/tests/test_cart_merge_price_consent.py": "7659159287cd731f4ab64fdfafd06b121d89398ef96966aa00b24cbbe9cec7ca",

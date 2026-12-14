@@ -845,28 +845,23 @@ def _transition_pending_question(
     actor_roles: frozenset[str],
     action: str,
 ) -> bool:
-    """Move a question out of ``pending`` exactly once; audit it. False if already moved."""
-    changed = _rows(
-        client.table("product_questions")
-        .update({"status": to_status})
-        .eq("id", question_id)
-        .eq("status", "pending")
-        .execute()
-    )
-    if not changed:
-        return False
-    client.table("audit_log").insert(
+    """Move a question out of ``pending`` exactly once, audited in the same transaction.
+
+    The ``review_pending_product_question`` function does the guarded update and the audit
+    insert together, so a failed audit write leaves the question pending (the error
+    propagates). False if the question was no longer pending.
+    """
+    result = client.rpc(
+        "review_pending_product_question",
         {
-            "actor": actor_id,
-            "actor_roles": sorted(actor_roles),
-            "action": action,
-            "entity_type": "product_questions",
-            "entity_id": question_id,
-            "before": {"status": "pending"},
-            "after": {"status": to_status},
-        }
+            "p_question_id": question_id,
+            "p_to_status": to_status,
+            "p_actor": actor_id,
+            "p_actor_roles": sorted(actor_roles),
+            "p_action": action,
+        },
     ).execute()
-    return True
+    return getattr(result, "data", None) is True
 
 
 class PendingQuestionOut(BaseModel):
