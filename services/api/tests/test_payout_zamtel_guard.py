@@ -162,9 +162,21 @@ def _never_sent_row(phone: str, operator: str) -> dict[str, Any]:
             "legal_name": "Jane Phiri",
             "account_number": None,
             "bank_id": None,
+            "retry_attempts": 0,
             "dispatch": {"state": "never_sent"},
         },
     }
+
+
+def _seed_zamtel_destination(fake: FakeSupabaseClient, variant: str) -> dict[str, Any]:
+    if variant == "kyc":
+        _set_kyc_phone(fake, "0951111111", "zamtel")
+        row = _never_sent_row("0951111111", "zamtel")
+    else:
+        fake.tables["vendors"].rows[0].update({"payout_msisdn": "0951111111", "payout_rail": "mtn"})
+        row = _never_sent_row("0951111111", "mtn")
+    fake.tables["payouts"].rows.append(row)
+    return row
 
 
 @pytest.mark.parametrize("variant", ["kyc", "payout_msisdn"])
@@ -177,44 +189,91 @@ async def test_retry_never_sent_zamtel_row_skipped_when_flag_off(
     from app.services.payouts.retry import retry_payout_row
 
     monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
-    if variant == "kyc":
-        _set_kyc_phone(fake_client, "0951111111", "zamtel")
-        row = _never_sent_row("0951111111", "zamtel")
-    else:
-        fake_client.tables["vendors"].rows[0].update(
-            {"payout_msisdn": "0951111111", "payout_rail": "mtn"}
-        )
-        row = _never_sent_row("0951111111", "mtn")
+    row = _seed_zamtel_destination(fake_client, variant)
+    _flag(fake_client, False)  # explicit off row, not a failed flag read
     momo = AsyncMock()
-    before = dict(row)
     outcome = await retry_payout_row(
         service_client,
-        row,
+        dict(row),
         query_transfer_status=AsyncMock(),
         initiate_momo_payout=momo,
         initiate_bank_payout=AsyncMock(),
     )
     assert outcome == "skipped"
     momo.assert_not_called()
-    assert row == before
+    stored = fake_client.tables["payouts"].rows[0]  # the fake DB row, not the local dict
+    assert stored["status"] == "pending"
+    assert stored["resolve_snapshot"]["dispatch"] == {"state": "never_sent"}
 
 
-async def test_retry_zamtel_flag_on_passes_the_guard(
+async def test_retry_zamtel_flag_on_claims_and_sends(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.payouts.retry import retry_payout_row
+
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = _seed_zamtel_destination(fake_client, "kyc")
+    _flag(fake_client, True)
+    momo = AsyncMock(side_effect=RuntimeError("send reached"))
+    try:
+        await retry_payout_row(
+            service_client,
+            dict(row),
+            query_transfer_status=AsyncMock(),
+            initiate_momo_payout=momo,
+            initiate_bank_payout=AsyncMock(),
+        )
+    except Exception:  # the send is stubbed to fail; only the claim/send attempt matters
+        pass
+    stored = fake_client.tables["payouts"].rows[0]
+    assert stored["resolve_snapshot"]["dispatch"]["state"] != "never_sent"
+    momo.assert_called()
+
+
+@pytest.mark.parametrize(
+    "phone",
+    ["00260951111111", "0260951111111", "+260 95 1111111", "260951111111", "0951111111"],
+)
+def test_zamtel_prefix_detected_in_every_entry_style(phone: str) -> None:
+    from app.services.payments.network import is_zamtel_number, network_for_msisdn
+
+    assert is_zamtel_number(phone)
+    assert network_for_msisdn(phone) in {"zamtel", None}
+
+
+def test_refusal_log_carries_vendor_id_and_rail(
     service_client: FakeServiceClient,
     fake_client: FakeSupabaseClient,
 ) -> None:
+    import json
+    import logging
+
+    from app.logging import JsonFormatter
     from app.services.payouts.execution import assert_payout_destination_supported
     from app.services.payouts.resolve_check import load_vendor_payout_profile
 
     _set_kyc_phone(fake_client, "0951111111", "zamtel")
-    _flag(fake_client, True)
-    assert_payout_destination_supported(
-        service_client, load_vendor_payout_profile(service_client, VENDOR_ID)
-    )
+    _flag(fake_client, False)
+    records: list[logging.LogRecord] = []
 
+    class _Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
 
-@pytest.mark.parametrize("phone", ["00260951111111", "+260 95 1111111", "260951111111"])
-async def test_zamtel_prefix_detected_in_international_styles(phone: str) -> None:
-    from app.services.payments.network import is_zamtel_number
-
-    assert is_zamtel_number(phone)
+    target = logging.getLogger("app.services.payouts.execution")
+    handler = _Capture()
+    target.addHandler(handler)
+    try:
+        with pytest.raises(AppError):
+            assert_payout_destination_supported(
+                service_client, load_vendor_payout_profile(service_client, VENDOR_ID)
+            )
+    finally:
+        target.removeHandler(handler)
+    assert records
+    payload = json.loads(JsonFormatter().format(records[0]))
+    assert payload["vendor_id"] == VENDOR_ID
+    assert payload["rail"] == "zamtel"
+    assert "0951111111" not in json.dumps(payload)
