@@ -329,7 +329,9 @@ def test_a_listing_without_a_title_override_shows_the_product_name_and_slug(
     api: TestClient, store: Store
 ) -> None:
     """A pinned product with no name, linking to a 404, was a real staging failure."""
-    store.rows("products").append({"id": "p1", "name": "Clear phone case", "slug": "clear-phone-case"})
+    store.rows("products").append(
+        {"id": "p1", "name": "Clear phone case", "slug": "clear-phone-case"}
+    )
     listing = store.rows("vendor_listings")[0]
     listing["title_override"] = None
     listing["product_id"] = "p1"
