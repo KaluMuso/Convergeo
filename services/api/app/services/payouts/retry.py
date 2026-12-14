@@ -24,6 +24,7 @@ from app.services.payouts.execution import (
     _settlement_expectation,
     _update_payout_row,
     _vendor_payout_method_fields,
+    assert_payout_destination_supported,
     assert_payout_method_not_held,
     lenco_account_id,
 )
@@ -380,6 +381,12 @@ async def retry_payout_row(
                 assert_payout_method_not_held(service_client, str(payout_row["vendor_id"]))
             except AppError as exc:
                 if exc.code == "payout_method_held":
+                    return "skipped"
+                raise
+            try:
+                assert_payout_destination_supported(service_client, profile)
+            except AppError as exc:
+                if exc.code == "payout.zamtel_unavailable":
                     return "skipped"
                 raise
         if _destination_changed_since_check(snapshot, profile):

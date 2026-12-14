@@ -185,6 +185,32 @@ def _apply_vendor_payout_destination(
     )
 
 
+ZAMTEL_PAYOUT_FLAG = "payout_zamtel_enabled"
+
+
+def assert_payout_destination_supported(
+    service_client: ServiceRoleClient,
+    profile: VendorPayoutProfile,
+) -> None:
+    """Refuse a Zamtel vendor payout destination while payout_zamtel_enabled is off.
+
+    Covers the KYC-profile fallback too (not only vendors.payout_msisdn): any 095/055/075
+    prefix counts as Zamtel whatever rail was declared. Fails closed (missing flag row or
+    read error means off). Raised before any payout row, Lenco call or ledger entry.
+    """
+    from app.services.payments.network import is_zamtel_number
+    from app.services.vendor_plans.resolver import flag_enabled
+
+    if profile.rail == "zamtel" or profile.operator == "zamtel" or is_zamtel_number(profile.phone):
+        if not flag_enabled(service_client.client, ZAMTEL_PAYOUT_FLAG):
+            raise AppError(
+                code="payout.zamtel_unavailable",
+                message="Zamtel payouts are not available yet",
+                http_status=409,
+                details={"message_key": "vendor.payouts.errors.zamtelUnavailable"},
+            )
+
+
 def _insert_payout_row(
     service_client: ServiceRoleClient,
     *,
@@ -358,6 +384,7 @@ async def execute_vendor_payout(
         load_vendor_payout_profile(service_client, vendor_id),
         method_fields,
     )
+    assert_payout_destination_supported(service_client, profile)
     snapshot_pre = compute_amount_and_eligibility(
         service_client,
         vendor_id=vendor_id,
