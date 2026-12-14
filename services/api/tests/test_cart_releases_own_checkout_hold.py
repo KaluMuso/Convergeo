@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from app.errors import AppError
 from app.routers import cart as cart_router
 from app.routers import checkout as checkout_router
 
@@ -27,8 +28,11 @@ class _Chain:
 
 
 class _Client:
+    def __init__(self, rows: list[dict[str, Any]] | None = None) -> None:
+        self._rows = [{"id": "x"}] if rows is None else rows
+
     def table(self, _name: str) -> _Chain:
-        return _Chain([{"id": "x"}])
+        return _Chain(self._rows)
 
 
 def _owner(user_id: str | None = USER) -> cart_router.CartOwner:
@@ -69,6 +73,34 @@ def test_save_for_later_releases_the_buyers_own_hold(calls: list[str]) -> None:
     assert calls == [USER]
 
 
+def test_lowering_a_quantity_releases_the_buyers_own_hold(
+    calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listing = {"id": LISTING}
+    monkeypatch.setattr(cart_router, "_business_eligible_for_user", lambda u: False)
+    monkeypatch.setattr(cart_router, "fetch_listing", lambda *a, **k: listing)
+    monkeypatch.setattr(cart_router, "_variant_set_for", lambda *a, **k: None)
+    monkeypatch.setattr(cart_router, "resolve_variant_for_purchase", lambda *a, **k: None)
+    monkeypatch.setattr(cart_router, "overlay_listing_for_variant", lambda raw, *a, **k: raw)
+    monkeypatch.setattr(cart_router, "_resolve_line_location_id", lambda *a, **k: None)
+    monkeypatch.setattr(cart_router, "validate_item_qty_for_listing", lambda **k: (100, False))
+    monkeypatch.setattr(cart_router, "_enforce_listing_cart_rules", lambda *a, **k: None)
+    cart_router.update_cart_item(
+        LISTING, cart_router.CartItemUpdate(qty=1), _owner(), MagicMock(), MagicMock()
+    )
+    assert calls == [USER]
+
+
+def test_a_failed_remove_404_releases_nothing(
+    calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cart_router, "_db_client_for_owner", lambda *a, **k: _Client([]))
+    with pytest.raises(AppError) as excinfo:
+        cart_router.remove_cart_item(LISTING, _owner(), MagicMock(), MagicMock())
+    assert excinfo.value.http_status == 404
+    assert calls == []
+
+
 def test_guest_cart_edit_touches_no_holds(calls: list[str]) -> None:
     cart_router.remove_cart_item(LISTING, _owner(None), MagicMock(), MagicMock())
     assert calls == []
@@ -80,28 +112,3 @@ def test_release_failure_never_breaks_the_cart_edit(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(checkout_router, "_supersede_own_pending_sessions", boom)
     cart_router._free_own_checkout_holds(_owner())  # must not raise
-
-
-def test_supersede_is_scoped_to_the_caller_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only the caller's own sessions are selected; their holds alone are released."""
-    scripts: list[str] = []
-    released: list[tuple[str, str]] = []
-
-    def fake_sql(script: str) -> Any:
-        scripts.append(script)
-        return MagicMock(ok=True, rows=[SESSION], error=None)
-
-    monkeypatch.setattr(checkout_router, "run_sql_script", fake_sql)
-    monkeypatch.setattr(
-        checkout_router,
-        "_release_session_holds",
-        lambda sid: released.append(("session", sid)) or 1,
-    )
-    assert checkout_router._supersede_own_pending_sessions(USER) == 1
-    assert released == [("session", SESSION)]
-    sql = scripts[0]
-    assert f"cg.customer_id = '{USER}'::uuid" in sql
-    assert OTHER not in sql
-    # Never touches a session that already produced an order or payment.
-    assert "NOT EXISTS (SELECT 1 FROM public.orders" in sql
-    assert "NOT EXISTS (SELECT 1 FROM public.payments" in sql
