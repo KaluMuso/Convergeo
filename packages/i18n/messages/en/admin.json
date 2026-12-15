@@ -126,7 +126,9 @@
       "vendorPlansTitle": "Vendor plans",
       "vendorPlansBody": "Plan prices, listing and photo limits, and per-vendor overrides.",
       "busyModeTitle": "Busy mode",
-      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes."
+      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes.",
+      "platformTpinTitle": "Convergeo TPIN",
+      "platformTpinBody": "Turnover Tax number printed on receipts and invoices."
     }
   },
   "translations": {
@@ -208,7 +210,8 @@
       "flags": "Feature flags",
       "categories": "Category tree",
       "vendorPlans": "Vendor plans",
-      "busyMode": "Busy mode"
+      "busyMode": "Busy mode",
+      "platformTpin": "Convergeo TPIN"
     },
     "common": {
       "save": "Save changes",
@@ -314,6 +317,20 @@
       "level3Body": "Also pauses Ask Vergeo, the personalised home feed (everyone gets the cached feed) and search typeahead.",
       "level4": "4 · Protect",
       "level4Body": "Also pauses the Clips feed. Keeps database connections free for orders."
+    },
+    "platformTpin": {
+      "title": "Convergeo TPIN",
+      "subtitle": "Convergeo's own Turnover Tax number. It prints in the footer of new receipts and invoices. VAT stays off. Documents already issued keep what they printed. Every change is audit-logged.",
+      "current": "Current TPIN",
+      "notSet": "Not set",
+      "label": "TPIN (10 digits)",
+      "reasonLabel": "Reason for the change",
+      "reasonHint": "Kept in the audit log.",
+      "save": "Save TPIN",
+      "saving": "Saving…",
+      "clear": "Clear TPIN",
+      "invalid": "Enter exactly 10 digits.",
+      "reasonRequired": "Add a short reason (at least 3 characters)."
     },
     "flags": {
       "title": "Feature flags",
