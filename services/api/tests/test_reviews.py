@@ -218,6 +218,7 @@ class FakeSupabaseClient:
             "order_items",
             "order_item_products",
             "reviews",
+            "review_aggregates",
             "vendors",
             "vendor_listings",
         ):
@@ -388,6 +389,24 @@ class TestVerifiedPurchaseGate:
         assert payload["verified_purchase"] is True
         assert payload["status"] == "published"
         assert len(fake.tables["reviews"].rows) == 1
+
+    def test_delivered_purchaser_submit_schedules_isr_bust(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        scheduled: list[str] = []
+
+        async def track(product_id: str, *, product_slug: str | None = None) -> None:
+            scheduled.append(product_id)
+
+        monkeypatch.setattr("app.routers.reviews.revalidate_product_reviews", track)
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake, status="delivered")
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+
+        response = client.post("/reviews", json=_review_payload())
+
+        assert response.status_code == 200
+        assert scheduled == [PRODUCT_ID]
 
 
 class TestOnePerItem:
@@ -806,6 +825,73 @@ class TestListProductReviewsAggregate:
 
         assert response.status_code == 200
         assert response.json() == {"items": [], "rating_avg": None, "rating_count": 0}
+
+    def test_aggregate_authoritative_from_review_aggregates_table(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 5,
+                "body": "Fine",
+                "photos": [],
+                "status": "published",
+                "created_at": "2026-07-20T00:00:00Z",
+                "updated_at": "2026-07-20T00:00:00Z",
+            }
+        )
+        fake.tables["review_aggregates"].rows.append(
+            {
+                "entity_kind": "product",
+                "entity_id": PRODUCT_ID,
+                "rating_count": 2,
+                "rating_sum": 9,
+                "rating_bayes": 4.2,
+            }
+        )
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+
+        response = client.get(f"/reviews?product_id={PRODUCT_ID}")
+
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["rating_count"] == 2
+        assert payload["rating_avg"] == 4.5
+        assert len(payload["items"]) == 1
+        assert payload["items"][0]["rating"] == 5
+
+
+class TestVendorReplyItemTitle:
+    def test_reply_preserves_item_title(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        fake.tables["order_items"].rows[0]["title_snapshot"] = "Duet earbuds"
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 3,
+                "body": "Fine",
+                "photos": [],
+                "status": "published",
+                "created_at": datetime.now(tz=UTC).isoformat(),
+                "updated_at": datetime.now(tz=UTC).isoformat(),
+            }
+        )
+        client = _make_client(
+            user_id=VENDOR_OWNER_ID,
+            fake=fake,
+            roles=frozenset({"vendor"}),
+        )
+
+        response = client.post(
+            f"/reviews/{REVIEW_ID}/reply",
+            json={"reply": "Thanks for your feedback"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["item_title"] == "Duet earbuds"
 
 
 class TestPublicTextMasking:

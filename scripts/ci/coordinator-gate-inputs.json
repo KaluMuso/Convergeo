@@ -702,7 +702,7 @@
     "services/api/tests/test_job_completion.py": "470285d45073399ef70ca0bd8a89b7c1876b92e83825d1782b6874de48a7b502",
     "services/api/tests/test_kyc_state.py": "d21615ea47e9b11b9c5ff9f857462d5e1fda75a806d0d92e5383bebe2f4c83ff",
     "services/api/tests/test_listing_below_median.py": "9f7e814f2c4c58f088f6f41ade21790edeede53b32e928e7801ad48db3d08796",
-    "services/api/tests/test_listing_create.py": "f35948e2fd024b19e34a4b191b9aec427cf3a727aeaf52a7c9f443c018cba604",
+    "services/api/tests/test_listing_create.py": "ea59506da24a92277bf93f622b08349769e05b3469117d88c2b7a06796d358b5",
     "services/api/tests/test_listing_manage.py": "52690d9f7b60f78b47c06748250c897aacb2ef459a32b1d3b92a0c51cc2a6b14",
     "services/api/tests/test_listing_pricing.py": "4fd1cff67152052fa9e49f84a69f8011ad058e568affe22cbd03bd87a81bd5ce",
     "services/api/tests/test_location_stock.py": "9695617bfcb9813bd788aaa3b12bf9806895fe5c43ab4cafde8c83332f7d64e8",
