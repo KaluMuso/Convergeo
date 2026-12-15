@@ -1,5 +1,6 @@
 import { createApiClient } from "@vergeo/config";
 
+import { vendorTag } from "../../../../../lib/cache/isr-tags";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 export type VendorProfilePayload = Record<string, unknown>;
 export type VendorFetchResult =
@@ -19,7 +20,7 @@ export async function fetchVendorProfile(slug: string): Promise<VendorFetchResul
   if (!url) return { kind: "unavailable" };
   try {
     const response = await fetch(url, {
-      next: { revalidate: 3600, tags: [`vendor:${slug}`, "directory"] },
+      next: { revalidate: 3600, tags: [vendorTag(slug), "directory"] },
       redirect: "manual",
     });
     if (response.status === 301 || response.status === 302 || response.status === 308) {

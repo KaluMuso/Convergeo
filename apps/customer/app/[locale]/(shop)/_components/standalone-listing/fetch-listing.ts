@@ -1,3 +1,4 @@
+import { listingTag } from "../../../../../lib/cache/isr-tags";
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 
 import type { ListingCondition } from "../pdp/condition-badge";
@@ -43,12 +44,10 @@ export type StandaloneListing = {
 };
 
 export type StandaloneListingFetchResult =
-  | { kind: "listing"; data: StandaloneListing }
-  | { kind: "not_found" }
-  | { kind: "unavailable" };
+  { kind: "listing"; data: StandaloneListing } | { kind: "not_found" } | { kind: "unavailable" };
 
 export function standaloneListingCacheTag(id: string): string {
-  return `listing:${id}`;
+  return listingTag(id);
 }
 
 /**

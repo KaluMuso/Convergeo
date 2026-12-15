@@ -1,13 +1,12 @@
 import { createApiClient } from "@vergeo/config";
 
+import { productTag } from "../../../../../lib/cache/isr-tags";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 
 import type { SaleUnit } from "../sale-quantity";
 import type { ListingCondition } from "./condition-badge";
 
 export const PRODUCT_REVALIDATE_SECONDS = 300;
-export const PRODUCT_CACHE_TAG_PREFIX = "product:";
-
 export type ProductImage = {
   public_id: string;
   position: number;
@@ -92,8 +91,9 @@ export type ProductFetchResult =
   | { kind: "not_found" }
   | { kind: "unavailable" };
 
-export function productCacheTag(slug: string): string {
-  return `${PRODUCT_CACHE_TAG_PREFIX}${slug}`;
+/** ISR tag for PDP fetches (`p/[slug]`). Producer also invalidates `product:{uuid}`. */
+export function productCacheTag(canonicalIdOrSlug: string): string {
+  return productTag(canonicalIdOrSlug);
 }
 
 function parseRedirectSlug(location: string, currentSlug: string): string | null {
