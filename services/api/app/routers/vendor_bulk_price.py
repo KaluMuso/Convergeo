@@ -19,6 +19,7 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_listings_manage import _load_vendor_for_owner, _trigger_cart_revalidation
+from app.services.cache.isr_revalidate import enqueue_listing_isr_refresh_best_effort
 from app.schemas.base import StrictModel
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.bulk_price import (
@@ -355,6 +356,10 @@ async def apply_bulk_price(
                 affected_carts += summary.affected_carts
             except Exception:
                 logger.warning("bulk_price_cart_revalidation_failed", exc_info=True)
+            try:
+                enqueue_listing_isr_refresh_best_effort(service_client, row.listing_id)
+            except Exception:
+                logger.warning("bulk_price_isr_revalidate_failed", exc_info=True)
     return BulkPriceApplyResponse(
         batch_id=str(data["batch_id"]),
         operation_id=body.operation_id,
