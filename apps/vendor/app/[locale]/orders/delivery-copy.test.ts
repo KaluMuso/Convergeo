@@ -6,7 +6,6 @@ import fr from "../../../../../packages/i18n/messages/fr/vendor.json";
 import nya from "../../../../../packages/i18n/messages/nya/vendor.json";
 import zh from "../../../../../packages/i18n/messages/zh/vendor.json";
 
-
 function awaitDeliveryBody(messages: unknown): string {
   const root = messages as Record<string, unknown>;
   const stack: unknown[] = [root];

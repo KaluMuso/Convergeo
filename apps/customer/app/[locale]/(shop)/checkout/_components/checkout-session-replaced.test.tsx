@@ -126,7 +126,9 @@ describe("checkout session replaced while its timer still shows time left", () =
     fireEvent.click(screen.getByRole("button", { name: enMessages.checkout.fulfilment.continue }));
 
     await waitFor(() => expect(calls.sessions).toBe(2));
-    expect(calls.push).not.toHaveBeenCalledWith(expect.stringContaining("notice=reservation_expired"));
+    expect(calls.push).not.toHaveBeenCalledWith(
+      expect.stringContaining("notice=reservation_expired"),
+    );
   });
 
   it("still sends the buyer to the cart when the time really ran out", async () => {
@@ -170,6 +172,8 @@ describe("screen-reader announcement of the reservation timeout", () => {
     calls.expiresInMs = 1_500;
     render(<CheckoutShell locale="en" labels={labelsFor(enMessages)} />);
     await screen.findByText("Kalingalinga Fabrics");
-    expect(await screen.findByText(enMessages.checkout.reservationExpired, {}, { timeout: 4_000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText(enMessages.checkout.reservationExpired, {}, { timeout: 4_000 }),
+    ).toBeInTheDocument();
   });
 });

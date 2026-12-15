@@ -6,7 +6,7 @@ import frCommon from "../../../packages/i18n/messages/fr/common.json";
 import nyaCommon from "../../../packages/i18n/messages/nya/common.json";
 
 type StripInput = Parameters<typeof stripEnglishPlaceholdersInTree>[0];
-const strip = <T,>(tree: T): T =>
+const strip = <T>(tree: T): T =>
   stripEnglishPlaceholdersInTree(tree as unknown as StripInput) as unknown as T;
 
 export type ErrorPageCopy = (typeof enCommon)["errorPage"];

@@ -149,6 +149,10 @@ export function OrderActionBar({
   const [expandedAction, setExpandedAction] = useState<"reject" | "ship" | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
+  const [fieldError, setFieldError] = useState<{
+    field: "reject" | "ship";
+    message: string;
+  } | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ordersClient = useMemo(() => createOrdersClient(getToken), [getToken]);
@@ -162,6 +166,7 @@ export function OrderActionBar({
       return;
     }
     setPendingAction(action);
+    setFieldError(null);
     try {
       let response: OrderActionResponse;
       switch (action) {
@@ -170,7 +175,10 @@ export function OrderActionBar({
           break;
         case "reject":
           if (!rejectReason.trim()) {
-            onError(t("orders.errors.reasonRequired"));
+            setFieldError({
+              field: "reject",
+              message: t("orders.errors.reasonRequired"),
+            });
             return;
           }
           response = await ordersClient.reject(orderId, rejectReason.trim());
@@ -180,7 +188,10 @@ export function OrderActionBar({
           break;
         case "ship":
           if (!trackingNote.trim()) {
-            onError(t("orders.errors.trackingRequired"));
+            setFieldError({
+              field: "ship",
+              message: t("orders.errors.trackingRequired"),
+            });
             return;
           }
           response = await ordersClient.ship(orderId, trackingNote.trim());
@@ -197,18 +208,19 @@ export function OrderActionBar({
       setTrackingNote("");
       onActionComplete(response);
     } catch (error) {
+      let message = t("orders.errors.actionFailed");
       if (error instanceof ApiError) {
         if (error.code === "order_invalid_transition") {
-          onError(t("orders.errors.invalidTransition"));
+          message = t("orders.errors.invalidTransition");
         } else if (error.status === 403) {
-          onError(t("orders.errors.forbidden"));
-        } else {
-          onError(t("orders.errors.actionFailed"));
+          message = t("orders.errors.forbidden");
         }
-      } else {
-        onError(t("orders.errors.actionFailed"));
       }
-      notify.error(t("orders.errors.actionFailed"));
+      onError(message);
+      // The pop-up only repeats the generic text; skip it when a specific reason is shown.
+      if (message === t("orders.errors.actionFailed")) {
+        notify.error(message);
+      }
     } finally {
       setPendingAction(null);
     }
@@ -233,7 +245,11 @@ export function OrderActionBar({
       {expandedAction === "reject" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
           <p className="text-sm text-text-2">{t("orders.actions.rejectPrompt")}</p>
-          <FormField label={t("orders.actions.rejectLabel")} id="reject-reason">
+          <FormField
+            label={t("orders.actions.rejectLabel")}
+            id="reject-reason"
+            errorMessage={fieldError?.field === "reject" ? fieldError.message : undefined}
+          >
             <Input
               value={rejectReason}
               onChange={(event) => setRejectReason(event.target.value)}
@@ -267,7 +283,11 @@ export function OrderActionBar({
       {expandedAction === "ship" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
           <p className="text-sm text-text-2">{t("orders.actions.shipPrompt")}</p>
-          <FormField label={t("orders.actions.shipLabel")} id="tracking-note">
+          <FormField
+            label={t("orders.actions.shipLabel")}
+            id="tracking-note"
+            errorMessage={fieldError?.field === "ship" ? fieldError.message : undefined}
+          >
             <Input
               value={trackingNote}
               onChange={(event) => setTrackingNote(event.target.value)}
@@ -314,7 +334,11 @@ export function OrderActionBar({
               <Button
                 type="button"
                 variant={isDestructive ? "secondary" : "primary"}
-                className="min-h-12 w-full text-base"
+                className={
+                  isDestructive
+                    ? "min-h-12 w-full border-danger text-base text-danger"
+                    : "min-h-12 w-full text-base"
+                }
                 loading={pendingAction === action}
                 loadingLabel={t(ACTION_PENDING_KEYS[action])}
                 disabled={pendingAction !== null && pendingAction !== action}
@@ -478,6 +502,13 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
 
   return (
     <div className="flex flex-col gap-5 pb-8">
+      <Link
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+        href={`/${locale}/orders`}
+        data-testid="vendor-order-back"
+      >
+        {t("orders.back")}
+      </Link>
       <header className="flex flex-col gap-2">
         <h1 className="text-lg font-semibold text-text" data-testid="vendor-order-heading">
           {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
@@ -492,12 +523,16 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         </div>
       </header>
 
-      {success ? (
-        <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">{success}</p>
-      ) : null}
-      {error ? (
-        <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
-      ) : null}
+      <div aria-live="polite" role="status">
+        {success ? (
+          <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">{success}</p>
+        ) : null}
+      </div>
+      <div aria-live="assertive" role="alert">
+        {error ? (
+          <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
+        ) : null}
+      </div>
 
       <OrderNextStepCard locale={locale} order={order} courierDispatchEnabled={courierEnabled} />
 
