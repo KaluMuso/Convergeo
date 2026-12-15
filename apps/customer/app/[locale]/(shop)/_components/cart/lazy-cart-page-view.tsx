@@ -6,7 +6,12 @@ import { CartPageSkeleton } from "./cart-page-skeleton";
 
 import type { CartPageLabels } from "./vendor-groups";
 
-type CartViewProps = { locale: string; labels: CartPageLabels; omitPageHeader?: boolean };
+type CartViewProps = {
+  locale: string;
+  labels: CartPageLabels;
+  omitPageHeader?: boolean;
+  wishlistEnabled?: boolean;
+};
 
 const loadCartView = () => import("./vendor-groups").then((mod) => mod.CartPageView);
 
@@ -18,6 +23,7 @@ const earlyLoad: Promise<ComponentType<CartViewProps>> | null =
 type Props = {
   locale: string;
   labels: CartPageLabels;
+  wishlistEnabled?: boolean;
   /** Server-rendered first paint (skeleton + trust list); kept out of the client bundle. */
   fallback?: ReactNode;
 };
@@ -27,7 +33,7 @@ type Props = {
  * the route keeps a server-painted title and escrow line (page shell) for LCP. Client-only
  * view: the server and first client render both show the skeleton.
  */
-export function LazyCartPageView({ locale, labels, fallback }: Props) {
+export function LazyCartPageView({ locale, labels, wishlistEnabled = true, fallback }: Props) {
   const [View, setView] = useState<ComponentType<CartViewProps> | null>(null);
 
   useEffect(() => {
@@ -41,5 +47,5 @@ export function LazyCartPageView({ locale, labels, fallback }: Props) {
   }, []);
 
   if (!View) return <>{fallback ?? <CartPageSkeleton omitTitle />}</>;
-  return <View locale={locale} labels={labels} omitPageHeader />;
+  return <View locale={locale} labels={labels} omitPageHeader wishlistEnabled={wishlistEnabled} />;
 }

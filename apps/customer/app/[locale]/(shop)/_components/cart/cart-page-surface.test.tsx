@@ -153,6 +153,7 @@ const labels = {
     outOfStock: cartMessages.noticeOutOfStock,
     qtyReduced: cartMessages.noticeQtyReduced,
   },
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
   miniCart: {
     title: cartMessages.title,
     close: cartMessages.miniCartClose,

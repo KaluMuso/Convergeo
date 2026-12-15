@@ -7,8 +7,6 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
-import { DEFAULT_PILOT_HIDE_CONFIG } from "../../../../../lib/pilot-hide-config";
-import { PilotHideProvider } from "../../../../../lib/pilot-hide-context";
 
 import { CartUnavailableRecovery } from "./cart-unavailable-recovery";
 import { ChangeNotices } from "./change-notices";
@@ -190,17 +188,16 @@ describe("ChangeNotices", () => {
 describe("VendorGroups", () => {
   it("keeps cart lines but hides save-for-later when wishlist pilot-hide is off", () => {
     render(
-      <PilotHideProvider value={{ ...DEFAULT_PILOT_HIDE_CONFIG, wishlist: false }}>
-        <VendorGroups
-          groups={[belowThresholdGroup]}
-          noticesByListingId={{}}
-          labels={vendorLabels}
-          lineLabels={lineLabels}
-          onQtyChange={vi.fn().mockResolvedValue(undefined)}
-          onRemove={vi.fn().mockResolvedValue(undefined)}
-          onSaveForLater={vi.fn().mockResolvedValue(undefined)}
-        />
-      </PilotHideProvider>,
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled={false}
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
     );
 
     expect(screen.getByText("Sample phone")).toBeInTheDocument();
@@ -209,17 +206,16 @@ describe("VendorGroups", () => {
 
   it("shows save-for-later when wishlist is on and a handler is provided", () => {
     render(
-      <PilotHideProvider value={DEFAULT_PILOT_HIDE_CONFIG}>
-        <VendorGroups
-          groups={[belowThresholdGroup]}
-          noticesByListingId={{}}
-          labels={vendorLabels}
-          lineLabels={lineLabels}
-          onQtyChange={vi.fn().mockResolvedValue(undefined)}
-          onRemove={vi.fn().mockResolvedValue(undefined)}
-          onSaveForLater={vi.fn().mockResolvedValue(undefined)}
-        />
-      </PilotHideProvider>,
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
     );
 
     expect(screen.getByTestId("cart-save-for-later-listing-1")).toBeInTheDocument();

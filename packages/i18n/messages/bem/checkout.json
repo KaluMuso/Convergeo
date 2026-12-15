@@ -48,6 +48,7 @@
     "unavailableConflictLine": "⚠ Unavailable item ({id}…)",
     "unavailableInactiveLine": "⚠ No longer available",
     "summaryHeading": "Summary ya order",
+    "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "Ushitisha {index} wa {total}",
     "mergeRecoveryTitle": "Loleni cart yenu ilyo tamwatwalilila",
     "mergeRecoveryBody": "Guest cart na account cart tafilingana. Takuli icafumishiwa. Saleni inshila yakulungamishamo ifintu.",

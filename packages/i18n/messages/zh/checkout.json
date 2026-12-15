@@ -73,6 +73,7 @@
     "unavailableConflictLine": "不可购买 ({id}…)",
     "unavailableInactiveLine": "已不再发售",
     "summaryHeading": "订单摘要",
+    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "卖家 {index}/{total}",
     "mergeRecoveryTitle": "请检查购物车",
     "mergeRecoveryBody": "您登录前加入过商品。没有删除任何东西。请在下面选择保留哪些。",
