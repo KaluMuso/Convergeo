@@ -2,7 +2,7 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { VendorSignupShell } from "../../onboarding/_components/vendor-signup-shell";
+import { AuthSignupShell } from "../../../../../customer/app/[locale]/(auth)/_components/login-shell";
 import { VendorAuthChrome } from "../_components/vendor-auth-chrome";
 
 type PageProps = {
@@ -31,79 +31,64 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
   const baseMessages = await getMessages();
   const authMessages = await loadNamespace(locale as Locale, "auth");
   const commonMessages = await loadNamespace(locale as Locale, "common");
-  const vendorMessages = await loadNamespace(locale as Locale, "vendor");
   const messages = {
     ...baseMessages,
     auth: authMessages,
     common: commonMessages,
-    vendor: vendorMessages,
   } as AbstractIntlMessages;
 
   const tCommon = createTranslator({ locale, messages, namespace: "common" });
-  const tAuth = createTranslator({ locale, messages, namespace: "auth" });
-  const tVendor = createTranslator({ locale, messages, namespace: "vendor" });
-  const throttled = String(tAuth.raw("errors.throttled"));
+  const t = createTranslator({ locale, messages, namespace: "auth" });
+  const throttled = String(t.raw("errors.throttled"));
 
   const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
 
-  const confirmation = {
-    title: tVendor("onboarding.signup.emailConfirmation.title"),
-    body: tVendor("onboarding.signup.emailConfirmation.body"),
-    sentTo: tVendor("onboarding.signup.emailConfirmation.sentTo"),
-    resend: tVendor("onboarding.signup.emailConfirmation.resend"),
-    resendIn: tVendor("onboarding.signup.emailConfirmation.resendIn"),
-    resendLoading: tVendor("onboarding.signup.emailConfirmation.resendLoading"),
-    wrongEmail: tVendor("onboarding.signup.emailConfirmation.wrongEmail"),
-    resendFailed: tVendor("onboarding.signup.emailConfirmation.resendFailed"),
-    throttled: tVendor("onboarding.signup.emailConfirmation.throttled"),
-    generic: tVendor("onboarding.signup.emailConfirmation.generic"),
-  };
-
   const labels = {
-    title: tAuth("signup.vendorTitle"),
-    subtitle: tAuth("signup.vendorSubtitle"),
+    title: t("signup.vendorTitle"),
+    subtitle: t("signup.vendorSubtitle"),
     phone: {
-      countryCode: tAuth("login.countryCode"),
-      nationalNumber: tAuth("login.nationalNumber"),
-      phoneLabel: tAuth("signup.phoneLabel"),
-      phoneHelp: tAuth("signup.phoneHelp"),
-      phonePlaceholder: tAuth("login.phonePlaceholder"),
-      submit: tAuth("signup.submit"),
-      loading: tAuth("loading.submit"),
-      required: tAuth("errors.required"),
-      invalidPhone: tAuth("errors.invalidPhone"),
-      sendFailed: tAuth("errors.sendFailed"),
+      countryCode: t("login.countryCode"),
+      nationalNumber: t("login.nationalNumber"),
+      phoneLabel: t("signup.phoneLabel"),
+      phoneHelp: t("signup.phoneHelp"),
+      phonePlaceholder: t("login.phonePlaceholder"),
+      submit: t("signup.submit"),
+      loading: t("loading.submit"),
+      required: t("errors.required"),
+      invalidPhone: t("errors.invalidPhone"),
+      sendFailed: t("errors.sendFailed"),
       throttled,
     },
     email: {
-      emailLabel: tAuth("email.emailLabel"),
-      passwordLabel: tAuth("email.passwordLabel"),
-      submit: tAuth("email.submitSignup"),
-      loading: tAuth("loading.submit"),
-      required: tAuth("errors.required"),
-      invalidEmail: tAuth("errors.invalidEmail"),
-      invalidPassword: tAuth("errors.invalidPassword"),
-      generic: tAuth("errors.generic"),
+      emailLabel: t("email.emailLabel"),
+      passwordLabel: t("email.passwordLabel"),
+      submit: t("email.submitSignup"),
+      loading: t("loading.submit"),
+      required: t("errors.required"),
+      invalidEmail: t("errors.invalidEmail"),
+      invalidPassword: t("errors.invalidPassword"),
+      generic: t("errors.generic"),
       throttled,
-      invalidCredentials: tAuth("errors.invalidCredentials"),
-      emailNotConfirmed: tAuth("errors.emailNotConfirmed"),
-      alreadyRegistered: tAuth("errors.alreadyRegistered"),
-      confirmation,
+      invalidCredentials: t("errors.invalidCredentials"),
+      emailNotConfirmed: t("errors.emailNotConfirmed"),
+      alreadyRegistered: t("errors.alreadyRegistered"),
+      signupConfirmation: t("signup.emailConfirmation"),
     },
-    divider: tAuth("signup.divider"),
-    emailToggle: tAuth("signup.emailToggle"),
-    phoneToggle: tAuth("signup.phoneToggle"),
-    google: tAuth("signup.google"),
-    googleLoading: tAuth("google.loading"),
-    loginPrompt: tAuth("signup.hasAccount"),
-    loginLink: tAuth("signup.loginLink"),
-    genericError: tAuth("errors.generic"),
+    divider: t("signup.divider"),
+    emailToggle: t("signup.emailToggle"),
+    phoneToggle: t("signup.phoneToggle"),
+    google: t("signup.google"),
+    googleLoading: t("google.loading"),
+    loginPrompt: t("signup.hasAccount"),
+    loginLink: t("signup.loginLink"),
+    genericError: t("errors.generic"),
   };
 
   return (
     <VendorAuthChrome appName={tCommon("app.name")}>
-      <VendorSignupShell
+      <AuthSignupShell
         locale={locale}
+        portal="vendor"
         labels={labels}
         defaultNextPath={`/${locale}/onboarding`}
         nextParam={next}

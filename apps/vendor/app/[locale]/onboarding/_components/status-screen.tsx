@@ -49,7 +49,7 @@ type StatusScreenProps = {
   rejectionReason?: string | null;
   labels: {
     heading: string;
-    pending: { title: string; body: string; footnote: string };
+    pending: { title: string; body: string; cta: string };
     approved: { title: string; body: string; cta: string; t2Link: string };
     rejected: {
       title: string;
@@ -72,12 +72,11 @@ export function StatusScreen({
   variant,
   rejectionReason,
   labels,
-  dashboardHref: _dashboardHref,
+  dashboardHref,
   listingsHref,
   resubmitHref,
   checklist,
 }: StatusScreenProps) {
-  void _dashboardHref;
   const copy =
     variant === "approved"
       ? labels.approved
@@ -87,16 +86,15 @@ export function StatusScreen({
           ? labels.resubmit
           : labels.pending;
 
-  const primaryHref = variant === "approved" ? listingsHref : resubmitHref;
+  const primaryHref =
+    variant === "approved" ? listingsHref : variant === "rejected" ? resubmitHref : dashboardHref;
 
   const primaryCta =
     variant === "approved"
       ? labels.approved.cta
       : variant === "rejected"
         ? labels.rejected.resubmitCta
-        : variant === "resubmit"
-          ? labels.resubmit.submit
-          : labels.pending.footnote;
+        : labels.pending.cta;
 
   return (
     <VendorPage width="form">
@@ -121,18 +119,12 @@ export function StatusScreen({
 
         {checklist}
 
-        {variant === "pending" ? (
-          <p className="mt-auto text-sm text-text-2">{labels.pending.footnote}</p>
-        ) : null}
-
-        {variant === "approved" || variant === "rejected" || variant === "resubmit" ? (
-          <a
-            href={primaryHref}
-            className="mt-auto inline-flex h-11 min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:shadow-focusRing"
-          >
-            {primaryCta}
-          </a>
-        ) : null}
+        <a
+          href={primaryHref}
+          className="mt-auto inline-flex h-11 min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
+          {primaryCta}
+        </a>
 
         {variant === "approved" ? (
           <div className="rounded border border-dashed border-border p-3 text-sm">

@@ -22,8 +22,6 @@ type KycDocsStepProps = {
   onLegalNameChange: (value: string) => void;
   onNrcUploaded: (path: string) => void;
   onSelfieUploaded: (path: string) => void;
-  onNrcCleared?: () => void;
-  onSelfieCleared?: () => void;
   onContinue: () => void;
   onUpload: (docType: KycDocType, file: File) => Promise<string>;
   labels: {
@@ -52,7 +50,6 @@ type KycDocsStepProps = {
     imageEncodeFailed: string;
     imageBlurry: string;
     uploadFailed: string;
-    retryPhoto: string;
     uploaded: string;
     nrcDone: string;
     selfieDone: string;
@@ -78,17 +75,12 @@ export function KycDocsStep({
   onLegalNameChange,
   onNrcUploaded,
   onSelfieUploaded,
-  onNrcCleared,
-  onSelfieCleared,
   onContinue,
   onUpload,
   labels,
 }: KycDocsStepProps) {
   const [uploading, setUploading] = useState<KycDocType | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [nrcCaptureKey, setNrcCaptureKey] = useState(0);
-  const [selfieCaptureKey, setSelfieCaptureKey] = useState(0);
-  const [failedDocType, setFailedDocType] = useState<KycDocType | null>(null);
 
   const needsNrc = !rejectedDocs || rejectedDocs.includes("nrc");
   const needsSelfie = !rejectedDocs || rejectedDocs.includes("selfie");
@@ -108,16 +100,6 @@ export function KycDocsStep({
     !legalNameError &&
     !uploading;
 
-  const resetCapture = (docType: KycDocType) => {
-    if (docType === "nrc") {
-      onNrcCleared?.();
-      setNrcCaptureKey((value) => value + 1);
-    } else {
-      onSelfieCleared?.();
-      setSelfieCaptureKey((value) => value + 1);
-    }
-  };
-
   const handleUpload = async (docType: KycDocType, file: File) => {
     setUploadError(null);
     setUploading(docType);
@@ -130,8 +112,6 @@ export function KycDocsStep({
       }
     } catch {
       setUploadError(labels.uploadFailed);
-      setFailedDocType(docType);
-      resetCapture(docType);
     } finally {
       setUploading(null);
     }
@@ -163,7 +143,6 @@ export function KycDocsStep({
             </div>
           ) : null}
           <DocCapture
-            key={nrcCaptureKey}
             label={labels.nrcLabel}
             helpText={labels.nrcHelp}
             captureLabel={labels.capture}
@@ -196,7 +175,6 @@ export function KycDocsStep({
             </div>
           ) : null}
           <DocCapture
-            key={selfieCaptureKey}
             label={labels.selfieLabel}
             helpText={labels.selfieHelp}
             captureLabel={labels.capture}
@@ -248,25 +226,7 @@ export function KycDocsStep({
         />
       </FormField>
 
-      {uploadError ? (
-        <div className="flex flex-col gap-2 rounded bg-danger/10 px-3 py-2" role="alert">
-          <p className="text-sm text-danger">{uploadError}</p>
-          <button
-            type="button"
-            className="min-h-11 self-start text-sm font-medium text-primary underline"
-            onClick={() => {
-              if (!failedDocType || uploading) {
-                return;
-              }
-              setUploadError(null);
-              resetCapture(failedDocType);
-              setFailedDocType(null);
-            }}
-          >
-            {labels.retryPhoto}
-          </button>
-        </div>
-      ) : null}
+      {uploadError ? <p className="text-sm text-danger">{uploadError}</p> : null}
 
       <Button
         type="submit"
