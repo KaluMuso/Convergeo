@@ -324,6 +324,35 @@ def _review_payload(**overrides: Any) -> dict[str, Any]:
     return payload
 
 
+class TestListOrderReviewItems:
+    def test_includes_existing_review_body_for_edit(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_order_context(fake)
+        created_at = datetime.now(tz=UTC).isoformat()
+        fake.tables["reviews"].rows.append(
+            {
+                "id": REVIEW_ID,
+                "order_item_id": ORDER_ITEM_ID,
+                "rating": 4,
+                "body": "Solid build quality",
+                "photos": [],
+                "status": "published",
+                "created_at": created_at,
+                "updated_at": created_at,
+            }
+        )
+        client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+
+        response = client.get(f"/reviews/order/{ORDER_ID}")
+
+        assert response.status_code == 200
+        rows = response.json()
+        assert len(rows) == 1
+        assert rows[0]["body"] == "Solid build quality"
+        assert rows[0]["rating"] == 4
+        assert rows[0]["can_edit"] is True
+
+
 class TestVerifiedPurchaseGate:
     def test_non_purchaser_cannot_submit(self) -> None:
         fake = FakeSupabaseClient()
