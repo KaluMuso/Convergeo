@@ -22,6 +22,11 @@ import { Suspense } from "react";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { contactVendorCapabilityAvailable } from "../../../../../lib/enquiries-capability";
+import {
+  PRODUCT_REVIEWS_LIST_CACHE_TAG,
+  PRODUCT_REVIEWS_REVALIDATE_SECONDS,
+  productReviewsCacheTag,
+} from "../../../../../lib/product-reviews-cache";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import { fetchCategoriesResult } from "../../_components/merch-data";
@@ -55,11 +60,6 @@ import {
   productReviewAggregateFromList,
   type ProductReviewAggregate,
 } from "./_components/product-review-aggregate";
-import {
-  PRODUCT_REVIEWS_LIST_CACHE_TAG,
-  PRODUCT_REVIEWS_REVALIDATE_SECONDS,
-  productReviewsCacheTag,
-} from "../../../../../lib/product-reviews-cache";
 
 import type { ReviewRow, ReviewsSectionLabels } from "./_components/reviews-section";
 import type { ComparisonListing } from "../../_components/pdp/comparison";

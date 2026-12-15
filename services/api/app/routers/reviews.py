@@ -89,6 +89,7 @@ class OrderReviewItem(StrictModel):
     title: str
     review_id: str | None = None
     rating: int | None = None
+    body: str | None = None
     can_review: bool
     can_edit: bool = False
 
@@ -511,7 +512,7 @@ async def list_order_review_items(
     item_ids = [str(item["id"]) for item in items]
     existing = _rows(
         service_client.client.table("reviews")
-        .select("id, order_item_id, rating, created_at")
+        .select("id, order_item_id, rating, body, created_at")
         .in_("order_item_id", item_ids)
         .execute()
     )
@@ -533,6 +534,7 @@ async def list_order_review_items(
                 title=str(item.get("title_snapshot") or ""),
                 review_id=str(review["id"]) if review else None,
                 rating=int(review["rating"]) if review else None,
+                body=str(review["body"]) if review and review.get("body") is not None else None,
                 can_review=reviewable and review is None,
                 can_edit=can_edit,
             )
