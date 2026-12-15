@@ -833,7 +833,7 @@ class TestListProductReviewsAggregate:
             {
                 "id": REVIEW_ID,
                 "order_item_id": ORDER_ITEM_ID,
-                "rating": 3,
+                "rating": 5,
                 "body": "Fine",
                 "photos": [],
                 "status": "published",
@@ -845,9 +845,9 @@ class TestListProductReviewsAggregate:
             {
                 "entity_kind": "product",
                 "entity_id": PRODUCT_ID,
-                "rating_count": 1,
-                "rating_sum": 3,
-                "rating_bayes": 3.5,
+                "rating_count": 2,
+                "rating_sum": 9,
+                "rating_bayes": 4.2,
             }
         )
         client = _make_client(user_id=CUSTOMER_ID, fake=fake)
@@ -856,10 +856,10 @@ class TestListProductReviewsAggregate:
 
         assert response.status_code == 200
         payload = response.json()
-        assert payload["rating_count"] == 1
-        assert payload["rating_avg"] == 3.0
+        assert payload["rating_count"] == 2
+        assert payload["rating_avg"] == 4.5
         assert len(payload["items"]) == 1
-        assert payload["items"][0]["rating"] == 3
+        assert payload["items"][0]["rating"] == 5
 
 
 class TestVendorReplyItemTitle:

@@ -7,17 +7,18 @@ import {
 
 describe("productReviewAggregateFromList", () => {
   it("never shows a count when the review list is empty", () => {
-    expect(
-      productReviewAggregateFromList([], { rating_avg: 3, rating_count: 1 }),
-    ).toEqual({ rating_avg: null, rating_count: 0 });
+    expect(productReviewAggregateFromList([], { rating_avg: 3, rating_count: 1 })).toEqual({
+      rating_avg: null,
+      rating_count: 0,
+    });
   });
 
   it("uses API aggregate when it matches the list length", () => {
     expect(
-      productReviewAggregateFromList(
-        [{ rating: 3 }, { rating: 5 }],
-        { rating_avg: 4, rating_count: 2 },
-      ),
+      productReviewAggregateFromList([{ rating: 3 }, { rating: 5 }], {
+        rating_avg: 4,
+        rating_count: 2,
+      }),
     ).toEqual({ rating_avg: 4, rating_count: 2 });
   });
 
