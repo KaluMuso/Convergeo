@@ -128,6 +128,8 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     queueClient,
     (data) => {
       setDashboard(data);
+      setError(null);
+      setOffline(false);
       writeQueueCache({
         saved_at: new Date().toISOString(),
         dashboard: data,
