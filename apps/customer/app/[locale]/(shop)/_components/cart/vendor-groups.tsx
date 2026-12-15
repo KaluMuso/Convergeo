@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   checkoutTotalNgwee,
   isOverPilotOrderCap,
@@ -877,8 +878,11 @@ export function CartPageView({
   locale,
   labels,
   omitPageHeader,
-  wishlistEnabled = true,
+  wishlistEnabled: wishlistEnabledProp,
 }: CartPageViewProps) {
+  // Resolved once in the root layout; reading it here keeps /cart free of extra server awaits.
+  const pilotHide = usePilotHideConfig();
+  const wishlistEnabled = wishlistEnabledProp ?? pilotHide.wishlist;
   // Match CartHost: reconcile identity before the first refresh so we do not
   // paint from a fast guest read and then stall until the lazy mini-cart chunk
   // enables the identity barrier (staging showed ~8s on /cart).

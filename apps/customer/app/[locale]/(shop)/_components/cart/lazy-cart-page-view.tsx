@@ -33,7 +33,7 @@ type Props = {
  * the route keeps a server-painted title and escrow line (page shell) for LCP. Client-only
  * view: the server and first client render both show the skeleton.
  */
-export function LazyCartPageView({ locale, labels, wishlistEnabled = true, fallback }: Props) {
+export function LazyCartPageView({ locale, labels, wishlistEnabled, fallback }: Props) {
   const [View, setView] = useState<ComponentType<CartViewProps> | null>(null);
 
   useEffect(() => {
