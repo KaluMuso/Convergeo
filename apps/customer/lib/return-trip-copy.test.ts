@@ -28,4 +28,13 @@ describe("return trip is paid by Convergeo in the pilot", () => {
     expect(legal).not.toMatch(/return shipping is charged to the vendor/i);
     expect(legal).toMatch(/Convergeo pays the return shipping/);
   });
+
+  it("the faulty-or-wrong help article agrees", () => {
+    const article = readFileSync(
+      resolve(__dirname, "../content/help/returns-faulty-or-wrong.mdx"),
+      "utf8",
+    );
+    expect(article).not.toMatch(/charged to the vendor/i);
+    expect(article).toMatch(/Convergeo pays the return shipping/);
+  });
 });
