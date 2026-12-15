@@ -1,4 +1,6 @@
-import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
+import { cache } from "react";
+
+import { absoluteApiUrl } from "./api-base-url";
 
 /** Booleans from ``GET /public/config/pilot-hide`` — fail-open (all true) when unreachable. */
 export type PilotHideConfig = {
@@ -37,7 +39,7 @@ export function parsePilotHideConfig(payload: unknown): PilotHideConfig {
   };
 }
 
-export async function fetchPilotHideConfig(): Promise<PilotHideConfig> {
+export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => {
   const url = absoluteApiUrl("/public/config/pilot-hide");
   if (!url) {
     return DEFAULT_PILOT_HIDE_CONFIG;
@@ -54,37 +56,4 @@ export async function fetchPilotHideConfig(): Promise<PilotHideConfig> {
   } catch {
     return DEFAULT_PILOT_HIDE_CONFIG;
   }
-}
-
-let clientCache: Promise<PilotHideConfig> | null = null;
-
-export function fetchPilotHideConfigClient(): Promise<PilotHideConfig> {
-  if (clientCache) {
-    return clientCache;
-  }
-  const base = getApiBaseUrl();
-  if (!base) {
-    return Promise.resolve(DEFAULT_PILOT_HIDE_CONFIG);
-  }
-  const timeoutSignal =
-    typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(5_000) : undefined;
-  const pending = fetch(`${base.replace(/\/$/, "")}/public/config/pilot-hide`, {
-    ...(timeoutSignal ? { signal: timeoutSignal } : {}),
-  })
-    .then(async (response) =>
-      response.ok ? parsePilotHideConfig(await response.json()) : DEFAULT_PILOT_HIDE_CONFIG,
-    )
-    .catch(() => DEFAULT_PILOT_HIDE_CONFIG)
-    .then((config) => {
-      if (config === DEFAULT_PILOT_HIDE_CONFIG) {
-        clientCache = null;
-      }
-      return config;
-    });
-  clientCache = pending;
-  return pending;
-}
-
-export function resetPilotHideConfigCacheForTests(): void {
-  clientCache = null;
-}
+});

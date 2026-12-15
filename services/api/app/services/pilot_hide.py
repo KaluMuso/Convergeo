@@ -70,7 +70,7 @@ def pilot_hide_enabled(service_client: ServiceRoleClient, flag: str) -> bool:
         data = data[0] if data else None
     if not isinstance(data, dict):
         return True
-    return bool(data.get("enabled", False))
+    return bool(data.get("enabled", True))
 
 
 def require_pilot_hide(service_client: ServiceRoleClient, flag: str) -> None:

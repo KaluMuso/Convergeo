@@ -113,6 +113,13 @@ def test_explicit_enabled_true_returns_true() -> None:
     assert pilot_hide_enabled(store, WISHLIST_FLAG) is True
 
 
+def test_row_without_enabled_key_defaults_on() -> None:
+    store = Store()
+    table = store.client.tables.setdefault("feature_flags", FakeTable())
+    table.rows.append({"flag": WISHLIST_FLAG})
+    assert pilot_hide_enabled(store, WISHLIST_FLAG) is True
+
+
 def test_explicit_off_returns_false_and_require_raises() -> None:
     store = Store()
     _set_flag(store, ASK_VERGEO_FLAG, enabled=False)

@@ -100,6 +100,8 @@ export function VendorGroups({
   onSaveForLater,
   freeDeliveryThresholdNgwee = null,
 }: VendorGroupsProps) {
+  const { wishlist: wishlistEnabled } = usePilotHideConfig();
+  const saveForLaterHandler = wishlistEnabled ? onSaveForLater : undefined;
   const threshold =
     typeof freeDeliveryThresholdNgwee === "number" && freeDeliveryThresholdNgwee > 0
       ? freeDeliveryThresholdNgwee
@@ -209,7 +211,7 @@ export function VendorGroups({
                   highlighted={highlightedListingIds?.has(item.listing_id)}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
-                  onSaveForLater={onSaveForLater}
+                  onSaveForLater={saveForLaterHandler}
                 />
               ))}
               {labels.offerGift
