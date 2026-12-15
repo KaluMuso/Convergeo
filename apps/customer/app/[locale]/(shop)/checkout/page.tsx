@@ -229,6 +229,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         overCap: t.raw("checkout.payment.codGuide.overCap") as string,
         editCart: t("checkout.payment.codGuide.editCart"),
       },
+      pilotOrderLimit: String(t.raw("checkout.payment.pilotOrderLimit")),
     },
     review: {
       title: t("checkout.review.title"),
