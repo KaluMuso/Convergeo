@@ -664,9 +664,9 @@
   "missing_historical_patch": "96509bebfa39233b7b4ea17fa885ae0cda78dffe9cc4665f8ceb903ae65c3e75",
   "approval": "NEW_PROPOSAL_REQUIRES_INDEPENDENT_REVIEW",
   "source_sha256": {
-    "apps/vendor/app/[locale]/listings/[id]/edit/_components/listing-edit-form.stock.test.tsx": "d0c720be66c0ff73f68aca7f38c9a8fa1ca1e476105e93f2e005387d1adfc788",
-    "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx": "c214b3e9f1094dc2a9ad55fd2d7c4ed7c2bfb0d38a5a58c150860fde0fbf180b",
-    "apps/vendor/app/[locale]/listings/import/_components/import-flow.stock.test.tsx": "a9878c1a622a99d8a4dce41f2b44c4bdbed84e13cbbbf2558118a4f31b513795",
+    "apps/vendor/app/[locale]/listings/[id]/edit/_components/listing-edit-form.stock.test.tsx": "dbdbc6bb54e0a3700f112bb1c4a18da649fbb41e1cda1584dd53ff50ee559c90",
+    "apps/vendor/app/[locale]/listings/[id]/edit/_components/stock-editor.test.tsx": "d68bbb62935aae5e58694706dd90cc4b3449208cb55bd71ba7189b1386910ea2",
+    "apps/vendor/app/[locale]/listings/import/_components/import-flow.stock.test.tsx": "048afba1e60905dd81a0bb804eabf8a0424a7c53aa39ec4952b5b0981122ff42",
     "docs/ops/lenco/f2-required-nodes.txt": "2e12601cec119caf1e952187bf86238e487aa3f09732c0c2bad258e561fb5cc3",
     "scripts/ci/apply_service_adoption.py": "2ac01a2976982888928f437cfaa1024b041cb4011641a19e88daafbf63e18e6a",
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
