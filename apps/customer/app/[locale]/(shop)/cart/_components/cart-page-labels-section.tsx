@@ -1,4 +1,4 @@
-import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
+import { fetchPilotHideConfig } from "../../../../../lib/pilot-hide-config";
 import { CartEmptyTrustList } from "../../_components/cart/cart-empty-trust-list";
 import { CartPageSkeleton } from "../../_components/cart/cart-page-skeleton";
 import { LazyCartPageView } from "../../_components/cart/lazy-cart-page-view";
