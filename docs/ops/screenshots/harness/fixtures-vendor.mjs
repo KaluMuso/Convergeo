@@ -423,6 +423,12 @@ export const vendorFixtures = [
   // Anonymous server-side nav probes: 200 means "router registered".
   ["GET", "/rfq", { items: [] }],
   ["GET", "/jobs", { items: [] }],
+  ["GET", "/returns/vendor", []],
+  ["GET", "/reviews/vendor", []],
+  ["GET", "/disputes/vendor/mine", []],
+  ["GET", "/provider/jobs", { items: [] }],
+  ["GET", "/vendor/services", { items: [] }],
+  ["GET", "/vendor/offers", { items: [], max_discount_pct: 50, max_active_offers: 5 }],
   ["GET", "/vendor/pickup/verify", { detail: "Method Not Allowed" }],
 
   ["GET", "/me/notifications/unseen-count", { unseen: 2 }],
