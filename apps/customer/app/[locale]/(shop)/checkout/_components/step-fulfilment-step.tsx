@@ -7,7 +7,7 @@ import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Radio } from "@vergeo/ui/src/radio";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -17,6 +17,8 @@ import {
   deliveryPromise,
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
 import { ReservationCountdown } from "./reservation-countdown";
@@ -74,6 +76,7 @@ type StepFulfilmentProps = {
    */
   onSessionLost?: () => boolean;
   onComplete?: (totals: FulfilmentTotals) => void;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 /** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
@@ -103,8 +106,10 @@ export function StepFulfilment({
   cartPath,
   onSessionLost,
   onComplete,
+  pilotMaxOrderNgwee = null,
 }: StepFulfilmentProps) {
   const router = useRouter();
+  const pilotCapNoticeId = useId();
   const [landmark, setLandmark] = useState("");
   const [areaSlug, setAreaSlug] = useState<string | null>(null);
   const [addressType, setAddressType] = useState<AddressType>("home");
@@ -229,6 +234,9 @@ export function StepFulfilment({
         landmark: deliveryNeeded ? landmark.trim() : null,
       };
       setTotals(nextTotals);
+      if (isOverPilotOrderCap(nextTotals.total_ngwee, pilotMaxOrderNgwee)) {
+        return;
+      }
       onComplete?.(nextTotals);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -251,6 +259,15 @@ export function StepFulfilment({
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
+  const overPilotCap = useMemo(
+    () => isOverPilotOrderCap(displayTotal, pilotMaxOrderNgwee),
+    [displayTotal, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
   const guide = labels.guide;
   const deliverySelected = choices.some((choice) => choice.fulfilment === "delivery");
   const hasMadeToOrder = session.vendor_groups.some((group) =>
@@ -482,12 +499,19 @@ export function StepFulfilment({
         </p>
       ) : null}
 
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+      ) : null}
+
       <Button
         type="button"
         size="lg"
-        className="w-full"
+        className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.loading}
+        disabled={loading || overPilotCap}
+        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+        data-testid="checkout-fulfilment-continue"
         onClick={() => {
           void handleSubmit();
         }}

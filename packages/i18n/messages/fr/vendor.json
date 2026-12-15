@@ -1452,7 +1452,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "Questions produits"
     },
     "stats": {
       "live": "Live today",
@@ -2443,6 +2444,38 @@
       "alreadyQuoted": "Vous avez déjà un devis actif sur cette mission."
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "Questions produits — Convergeo Vendeur",
+      "description": "Approuvez et répondez aux questions des acheteurs sur vos produits."
+    },
+    "title": "Questions produits",
+    "intro": "Les acheteurs ont posé des questions sur vos produits. Approuvez une question pour l'afficher publiquement, ou répondez pour la publier avec votre réponse.",
+    "loading": "Chargement des questions…",
+    "empty": "Aucune question en attente",
+    "results": "{count, plural, one {# question en attente} other {# questions en attente}}",
+    "card": {
+      "productLink": "Voir le produit",
+      "productUnknown": "Produit",
+      "answerLabel": "Votre réponse"
+    },
+    "actions": {
+      "approve": "Approuver",
+      "approving": "Approbation…",
+      "publishAnswer": "Publier la réponse",
+      "submitting": "Enregistrement…"
+    },
+    "status": {
+      "approved": "Question approuvée.",
+      "answered": "Réponse publiée."
+    },
+    "errors": {
+      "loadTitle": "Impossible de charger les questions",
+      "loadFailed": "Vérifiez votre connexion et réessayez.",
+      "actionFailed": "Échec de l'action. Réessayez.",
+      "alreadyHandled": "Cette question a déjà été traitée. Actualisation de la liste."
+    }
+  },
   "reviews": {
     "meta": {
       "title": "Avis clients — Convergeo Vendeur",
@@ -2589,6 +2622,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "Questions produits",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Products from WhatsApp",
@@ -3306,6 +3340,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "Posée le {date}"
     }
   },
   "source": {

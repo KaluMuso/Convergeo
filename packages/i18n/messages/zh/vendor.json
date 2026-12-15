@@ -1452,7 +1452,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "商品问答"
     },
     "stats": {
       "live": "Live today",
@@ -2443,6 +2444,38 @@
       "alreadyQuoted": "您已对此任务提交了有效报价。"
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "商品问答 — Convergeo 商家",
+      "description": "审核并回复买家对您在售商品的提问。"
+    },
+    "title": "商品问答",
+    "intro": "买家对您销售的商品发起了提问。批准问题可公开发布，或直接回复以一并发布您的答案。",
+    "loading": "正在加载问题…",
+    "empty": "暂无待处理问题",
+    "results": "{count, plural, other {有 # 个待处理问题}}",
+    "card": {
+      "productLink": "查看商品",
+      "productUnknown": "商品",
+      "answerLabel": "您的回复"
+    },
+    "actions": {
+      "approve": "批准",
+      "approving": "正在批准…",
+      "publishAnswer": "发布回复",
+      "submitting": "正在保存…"
+    },
+    "status": {
+      "approved": "问题已批准。",
+      "answered": "回复已发布。"
+    },
+    "errors": {
+      "loadTitle": "无法加载问题",
+      "loadFailed": "请检查网络后重试。",
+      "actionFailed": "操作失败，请重试。",
+      "alreadyHandled": "该问题已处理，正在刷新列表。"
+    }
+  },
   "reviews": {
     "meta": {
       "title": "客户评价 — Convergeo 商家",
@@ -2589,6 +2622,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "商品问答",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Products from WhatsApp",
@@ -3302,6 +3336,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "提问于 {date}"
     }
   },
   "source": {

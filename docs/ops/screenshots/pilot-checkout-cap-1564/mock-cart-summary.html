@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=360, initial-scale=1" />
+    <title>Cart summary — pilot cap mock</title>
+    <style>
+      :root {
+        --bg: #f4f4f5;
+        --surface: #ffffff;
+        --text: #18181b;
+        --text-2: #52525b;
+        --primary: #0b5d45;
+        --primary-btn-fg: #ffffff;
+        --warning: #b7791f;
+        --border: #e4e4e7;
+        --muted: #f4f4f5;
+      }
+      html[data-theme="dark"] {
+        --bg: #09090b;
+        --surface: #18181b;
+        --text: #fafafa;
+        --text-2: #a1a1aa;
+        --primary: #2dd4a0;
+        --primary-btn-fg: #052e21;
+        --warning: #b7791f;
+        --border: #3f3f46;
+        --muted: #27272a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        padding: 16px;
+        width: 360px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 12px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.875rem;
+        margin-bottom: 8px;
+      }
+      .row strong {
+        font-size: 1rem;
+      }
+      .muted {
+        color: var(--text-2);
+      }
+      .alert {
+        display: none;
+        margin: 12px 0;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+        background: color-mix(in srgb, var(--warning) 10%, transparent);
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      html[data-variant="after"] .alert {
+        display: block;
+      }
+      button {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 12px;
+        border: 0;
+        border-radius: 999px;
+        font-size: 1rem;
+        font-weight: 600;
+        background: var(--primary);
+        color: var(--primary-btn-fg);
+      }
+      html[data-variant="after"] button {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .item {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .thumb {
+        width: 64px;
+        height: 64px;
+        border-radius: 8px;
+        background: var(--muted);
+        flex-shrink: 0;
+      }
+      .item-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      .item-price {
+        font-size: 0.875rem;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Cart</h1>
+    <div class="item">
+      <div class="thumb" aria-hidden="true"></div>
+      <div>
+        <p class="item-title">Wireless earbuds</p>
+        <p class="item-price muted">Qty 1 · K1,050.00</p>
+      </div>
+    </div>
+    <div class="card" aria-labelledby="summary-heading">
+      <h2 id="summary-heading" style="font-size: 1rem; margin: 0 0 12px">Order summary</h2>
+      <div class="row">
+        <span class="muted">Subtotal</span>
+        <span>K1,050.00</span>
+      </div>
+      <div class="row">
+        <span class="muted">Platform fee</span>
+        <span>K0.00</span>
+      </div>
+      <div class="row">
+        <strong>Total</strong>
+        <strong>K1,050.00</strong>
+      </div>
+      <p class="alert" role="alert">
+        A single order can be at most K1,000.00 during our pilot. Please reduce your cart.
+      </p>
+      <button type="button">Checkout</button>
+    </div>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      document.documentElement.dataset.variant = params.get("variant") === "before" ? "before" : "after";
+      document.documentElement.dataset.theme = params.get("theme") === "dark" ? "dark" : "light";
+    </script>
+  </body>
+</html>

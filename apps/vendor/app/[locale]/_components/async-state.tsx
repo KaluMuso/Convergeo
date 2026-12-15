@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 type VendorErrorStateProps = {
   title: string;
   body?: string;
-  retryLabel: string;
+  retryLabel?: string;
   onRetry?: () => void;
   action?: ReactNode;
   "data-testid"?: string;

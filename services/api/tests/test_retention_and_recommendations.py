@@ -861,3 +861,22 @@ def test_failed_audit_leaves_question_pending(
     assert fake.table("product_questions").rows[0]["status"] == "published"
     reviews = [r for r in fake.table("audit_log").rows if r["action"] == "qa.question.review"]
     assert len(reviews) == 1
+
+
+def test_answer_retry_after_failed_audit_does_not_double_insert(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """First attempt stores the answer but the audited publish fails; the retry reuses it."""
+    qid, _ = _seed_pending_question(http, fake, monkeypatch, "Does it come with a charger?")
+    assert isinstance(fake, _QaFakeClient)
+    admin = _login(monkeypatch, "00000000-0000-0000-0000-0000000a0001", frozenset({"admin"}))
+    fake.fail_audit = True
+    first = http.post(f"/questions/{qid}/answers", headers=admin, json={"body": "Yes, it does."})
+    assert first.status_code >= 500
+    assert fake.table("product_questions").rows[0]["status"] == "pending"
+    assert len(fake.table("product_answers").rows) == 1
+    fake.fail_audit = False
+    retry = http.post(f"/questions/{qid}/answers", headers=admin, json={"body": "Yes, it does."})
+    assert retry.status_code in (200, 201), retry.text
+    assert len(fake.table("product_answers").rows) == 1
+    assert fake.table("product_questions").rows[0]["status"] == "published"
