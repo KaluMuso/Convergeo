@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import vendorMessages from "../../../../../../packages/i18n/messages/en/vendor.json";
+
+import { OrderDetailView } from "./action-bar";
+
+const ORDER_UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const SHORT_CODE = "AAAAAAAA";
+
+const { request } = vi.hoisted(() => ({
+  request: vi.fn(),
+}));
+
+vi.mock("@vergeo/auth/use-session", () => ({
+  useSession: () => ({
+    session: { access_token: "test-token", user: { id: "vendor-1" } },
+    loading: false,
+  }),
+}));
+
+vi.mock("@vergeo/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vergeo/config")>();
+  return {
+    ...actual,
+    createApiClient: () => ({ request }),
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+function wrap(node: React.ReactNode) {
+  return render(
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ vendor: vendorMessages, common: { "common.retry": "Retry" } }}
+      timeZone="Africa/Lusaka"
+    >
+      {node}
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("OrderDetailView heading", () => {
+  it("shows the short order code in the page heading, not the full UUID", async () => {
+    request.mockImplementation(async (path: string) => {
+      if (path === `/vendor/orders/${ORDER_UUID}`) {
+        return {
+          id: ORDER_UUID,
+          status: "placed",
+          fulfilment: "delivery",
+          cod: false,
+          paid: true,
+          delivery_fee_ngwee: 0,
+          created_at: "2026-07-10T10:00:00Z",
+          customer_id: "cust-1",
+          items: [],
+          timeline: [],
+          available_actions: ["confirm"],
+        };
+      }
+      throw new Error(`unexpected ${path}`);
+    });
+
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
+
+    const heading = await screen.findByTestId("vendor-order-heading");
+    expect(heading).toHaveTextContent(`Order ${SHORT_CODE}`);
+    expect(heading).not.toHaveTextContent(ORDER_UUID);
+    expect(screen.queryByText(ORDER_UUID)).not.toBeInTheDocument();
+  });
+
+  it("keeps status on a separate badge row", async () => {
+    request.mockResolvedValue({
+      id: ORDER_UUID,
+      status: "placed",
+      fulfilment: "pickup",
+      cod: true,
+      paid: false,
+      delivery_fee_ngwee: 0,
+      created_at: "2026-07-10T10:00:00Z",
+      customer_id: "cust-1",
+      items: [],
+      timeline: [],
+      available_actions: ["confirm"],
+    });
+
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("vendor-order-status")).toHaveAttribute("data-status", "placed");
+    });
+    expect(screen.getByTestId("vendor-order-status")).toHaveTextContent("Placed");
+  });
+});
