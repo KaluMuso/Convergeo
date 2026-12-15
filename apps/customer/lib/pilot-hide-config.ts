@@ -47,7 +47,7 @@ export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => 
   try {
     const response = await fetch(url, {
       next: { revalidate: 60 },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(1_500),
     });
     if (!response.ok) {
       return DEFAULT_PILOT_HIDE_CONFIG;

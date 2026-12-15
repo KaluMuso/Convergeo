@@ -36,6 +36,7 @@ from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
+
 def _require_ask_vergeo_flag(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> None:
