@@ -85,9 +85,7 @@ export function fetchStorefrontConfigClient(): Promise<StorefrontConfig> {
   if (!base) {
     return Promise.resolve(EMPTY_STOREFRONT_CONFIG);
   }
-  const pending = fetch(`${base.replace(/\/$/, "")}/public/config/storefront`, {
-    signal: AbortSignal.timeout(5_000),
-  })
+  const pending = fetch(`${base.replace(/\/$/, "")}/public/config/storefront`)
     .then(async (response) =>
       response.ok ? parseStorefrontConfig(await response.json()) : EMPTY_STOREFRONT_CONFIG,
     )

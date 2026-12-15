@@ -44,6 +44,11 @@ export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => 
   if (!url) {
     return DEFAULT_PILOT_HIDE_CONFIG;
   }
+  // The isolated CI perf harness only proxies an allowlist of API paths; do not
+  // block page renders on an upstream it does not serve.
+  if (process.env.CI_PERF_HARNESS === "1") {
+    return DEFAULT_PILOT_HIDE_CONFIG;
+  }
   try {
     const response = await fetch(url, {
       next: { revalidate: 60 },
