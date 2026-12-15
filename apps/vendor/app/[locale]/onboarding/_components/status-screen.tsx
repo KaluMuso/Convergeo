@@ -37,11 +37,7 @@ export function resolveHonestStatusVariant(
   const base = resolveStatusVariant(input.kyc_status);
   if (
     base === "approved" &&
-    !hasAuditableKycRecord({
-      ...input,
-      kyc_tier: null,
-      kyc_record_status: null,
-    })
+    !hasAuditableKycRecord({ ...input, kyc_tier: null, kyc_record_status: null })
   ) {
     return "pending";
   }

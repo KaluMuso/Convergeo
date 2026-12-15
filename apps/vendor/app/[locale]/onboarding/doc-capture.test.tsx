@@ -63,10 +63,7 @@ function fakeStream() {
     });
     return track;
   });
-  return {
-    stream: { getTracks: () => tracks } as unknown as MediaStream,
-    tracks,
-  };
+  return { stream: { getTracks: () => tracks } as unknown as MediaStream, tracks };
 }
 function expectStopped(fake: ReturnType<typeof fakeStream>, times = 1) {
   for (const track of fake.tracks) {
@@ -148,11 +145,7 @@ describe("normal document capture and existing controls", () => {
     const view = render(<DocCapture {...props} facingMode="user" />);
     await start();
     expect(acquire).toHaveBeenCalledWith({
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      },
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     });
     expect(video(view).srcObject).toBe(fake.stream);
@@ -444,9 +437,7 @@ describe("photo upload fallback", () => {
   it("rejects files larger than the KYC limit", async () => {
     const prepare = vi.spyOn(kycImage, "prepareKycImageFile");
     const huge = new File(["x"], "big.jpg", { type: "image/jpeg" });
-    Object.defineProperty(huge, "size", {
-      value: kycImage.MAX_KYC_DOC_BYTES + 1,
-    });
+    Object.defineProperty(huge, "size", { value: kycImage.MAX_KYC_DOC_BYTES + 1 });
     render(<DocCapture {...props} />);
     await pickFile(huge);
     expect(prepare).not.toHaveBeenCalled();
