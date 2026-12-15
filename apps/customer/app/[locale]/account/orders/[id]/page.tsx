@@ -283,7 +283,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               initial={doorPayment}
               labels={{
                 title: t("doorPay.title"),
-                intro: (amount) => t("doorPay.intro", { amount }),
+                intro: t.raw("doorPay.intro") as string,
                 waitingRider: t("doorPay.waitingRider"),
                 payNow: t("doorPay.payNow"),
                 sending: t("doorPay.sending"),
@@ -294,10 +294,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 checkStatus: t("doorPay.checkStatus"),
                 checking: t("doorPay.checking"),
                 failed: t("doorPay.failed"),
-                attemptsLeft: (count) => t("doorPay.attemptsLeft", { count }),
+                attemptsLeftOne: t.raw("doorPay.attemptsLeftOne") as string,
+                attemptsLeftOther: t.raw("doorPay.attemptsLeftOther") as string,
                 noAttemptsLeft: t("doorPay.noAttemptsLeft"),
                 paid: t("doorPay.paid"),
-                cash: (amount) => t("doorPay.cash", { amount }),
+                cash: t.raw("doorPay.cash") as string,
                 apiErrors: apiErrorMessages((key) => commonT(key as never)),
                 errors: {
                   invalidPhone: t("doorPay.errors.invalidPhone"),
