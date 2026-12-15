@@ -9,10 +9,16 @@ import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
+import {
+  checkoutTotalNgwee,
+  isOverPilotOrderCap,
+  pilotOrderLimitMessage,
+} from "../../../../../lib/pilot-order-cap";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
+import { PilotOrderCapNotice } from "../pilot-order-cap-notice";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
 import {
@@ -384,6 +390,8 @@ export type CartPageLabels = {
   vendor: VendorGroupLabels;
   line: CartLineItemLabels;
   notices: ChangeNoticeLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate: string;
   /** Mini-cart drawer only; omit on the full cart page to shrink the RSC payload. */
   miniCart?: MiniCartLabels;
 };
@@ -480,6 +488,8 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     [searchParams],
   );
   const [freeDeliveryThresholdNgwee, setFreeDeliveryThresholdNgwee] = useState<number | null>(null);
+  const [pilotMaxOrderNgwee, setPilotMaxOrderNgwee] = useState<number | null>(null);
+  const pilotCapNoticeId = useId();
 
   useEffect(() => {
     void refresh();
@@ -490,6 +500,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     void fetchStorefrontConfigClient().then((config) => {
       if (active) {
         setFreeDeliveryThresholdNgwee(config.freeDeliveryThresholdNgwee);
+        setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
       }
     });
     return () => {
@@ -555,6 +566,26 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
 
   const multiSeller = (cart?.vendor_groups.length ?? 0) > 1;
 
+  const cartPayableNgwee = useMemo(() => {
+    if (!cart) return 0;
+    return checkoutTotalNgwee({
+      subtotalNgwee: cart.subtotal_ngwee,
+      platformFeeNgwee: cart.platform_fee_ngwee ?? 0,
+    });
+  }, [cart]);
+
+  const overPilotOrderCap = useMemo(
+    () => isOverPilotOrderCap(cartPayableNgwee, pilotMaxOrderNgwee),
+    [cartPayableNgwee, pilotMaxOrderNgwee],
+  );
+
+  const pilotCapMessage = useMemo(() => {
+    if (!overPilotOrderCap || pilotMaxOrderNgwee === null) {
+      return null;
+    }
+    return pilotOrderLimitMessage(labels.pilotOrderLimitTemplate, pilotMaxOrderNgwee);
+  }, [overPilotOrderCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
+
   const unavailableListingIds = useMemo(
     () => collectUnavailableListingIds({ cart, notices }),
     [cart, notices],
@@ -574,8 +605,12 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     if (!cart || itemCount === 0) {
       return true;
     }
-    return unavailableListingIds.length > 0 || (cart.unavailable_ticket_line_ids?.length ?? 0) > 0;
-  }, [cart, itemCount, unavailableListingIds]);
+    return (
+      overPilotOrderCap ||
+      unavailableListingIds.length > 0 ||
+      (cart.unavailable_ticket_line_ids?.length ?? 0) > 0
+    );
+  }, [cart, itemCount, overPilotOrderCap, unavailableListingIds]);
 
   const handleRemoveUnavailable = useCallback(async () => {
     if (unavailableListingIds.length === 0) {
@@ -803,13 +838,17 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
               ))}
             </ol>
           )}
+          {pilotCapMessage ? (
+            <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+          ) : null}
           <Button
             variant="primary"
             size="lg"
-            className="w-full"
+            className="w-full min-h-11"
             loading={false}
             loadingLabel={labels.checkoutCta}
             disabled={checkoutDisabled}
+            aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
             data-testid="cart-checkout-cta"
             onClick={() => {
               window.location.href = `/${locale}/checkout`;
