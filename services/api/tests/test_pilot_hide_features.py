@@ -24,6 +24,7 @@ from app.services.pilot_hide import (
     pilot_hide_enabled,
     require_pilot_hide,
 )
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
@@ -93,67 +94,63 @@ def _set_flag(store: Store, flag: str, *, enabled: bool) -> None:
 def test_missing_or_unreadable_row_defaults_on() -> None:
     store = Store()
     for flag in PILOT_HIDE_FLAGS:
-        assert pilot_hide_enabled(store, flag) is True  # type: ignore[arg-type]
+        assert pilot_hide_enabled(store, flag) is True
     broken = Store()
     broken.client.table = MagicMock(side_effect=RuntimeError("db down"))  # type: ignore[method-assign]
-    assert pilot_hide_enabled(broken, WISHLIST_FLAG) is True  # type: ignore[arg-type]
+    assert pilot_hide_enabled(broken, WISHLIST_FLAG) is True
 
 
 def test_missing_row_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     store = Store()
     with caplog.at_level(logging.INFO):
-        assert pilot_hide_enabled(store, WISHLIST_FLAG) is True  # type: ignore[arg-type]
+        assert pilot_hide_enabled(store, WISHLIST_FLAG) is True
     assert any(record.msg == "pilot_hide_flag_row_missing_default_on" for record in caplog.records)
 
 
 def test_explicit_enabled_true_returns_true() -> None:
     store = Store()
     _set_flag(store, WISHLIST_FLAG, enabled=True)
-    assert pilot_hide_enabled(store, WISHLIST_FLAG) is True  # type: ignore[arg-type]
+    assert pilot_hide_enabled(store, WISHLIST_FLAG) is True
 
 
 def test_explicit_off_returns_false_and_require_raises() -> None:
     store = Store()
     _set_flag(store, ASK_VERGEO_FLAG, enabled=False)
-    assert pilot_hide_enabled(store, ASK_VERGEO_FLAG) is False  # type: ignore[arg-type]
+    assert pilot_hide_enabled(store, ASK_VERGEO_FLAG) is False
     with pytest.raises(AppError) as exc:
-        require_pilot_hide(store, ASK_VERGEO_FLAG)  # type: ignore[arg-type]
+        require_pilot_hide(store, ASK_VERGEO_FLAG)
     assert exc.value.code == "feature_disabled"
     assert exc.value.http_status == 404
     assert exc.value.details.get("message_key") == "common.featureUnavailable"
 
 
 @pytest.fixture
-def api_client() -> Generator[tuple[TestClient, Store], None, None]:
+def api_client() -> Generator[tuple[TestClient, Store, FastAPI], None, None]:
     store = Store()
     app = create_app()
-
-    def _override() -> Store:
-        return store
-
-    app.dependency_overrides[get_supabase_client] = _override
-    yield TestClient(app, raise_server_exceptions=False), store
+    app.dependency_overrides[get_supabase_client] = lambda: store
+    yield TestClient(app, raise_server_exceptions=False), store, app
     app.dependency_overrides.clear()
 
 
 @pytest.fixture
 def customer_client(
-    api_client: tuple[TestClient, Store],
+    api_client: tuple[TestClient, Store, FastAPI],
 ) -> Generator[tuple[TestClient, Store], None, None]:
-    client, store = api_client
-    client.app.dependency_overrides[get_current_user] = lambda: CUSTOMER
+    client, store, app = api_client
+    app.dependency_overrides[get_current_user] = lambda: CUSTOMER
     yield client, store
-    client.app.dependency_overrides.pop(get_current_user, None)
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 @pytest.fixture
 def vendor_client(
-    api_client: tuple[TestClient, Store],
+    api_client: tuple[TestClient, Store, FastAPI],
 ) -> Generator[tuple[TestClient, Store], None, None]:
-    client, store = api_client
-    client.app.dependency_overrides[get_current_user] = lambda: VENDOR
+    client, store, app = api_client
+    app.dependency_overrides[get_current_user] = lambda: VENDOR
     yield client, store
-    client.app.dependency_overrides.pop(get_current_user, None)
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 def _request(
@@ -178,9 +175,9 @@ def _request(
     ],
 )
 def test_public_endpoints_return_feature_disabled_when_flag_off(
-    api_client: tuple[TestClient, Store], flag: str, path: str
+    api_client: tuple[TestClient, Store, FastAPI], flag: str, path: str
 ) -> None:
-    client, store = api_client
+    client, store, _app = api_client
     _set_flag(store, flag, enabled=False)
     response = client.get(path)
     assert response.status_code == 404, response.text
@@ -247,12 +244,14 @@ def test_require_blocks_each_flag_when_off(flag: str) -> None:
     store = Store()
     _set_flag(store, flag, enabled=False)
     with pytest.raises(AppError) as exc:
-        require_pilot_hide(store, flag)  # type: ignore[arg-type]
+        require_pilot_hide(store, flag)
     assert exc.value.code == "feature_disabled"
 
 
-def test_public_pilot_hide_config_reflects_flags(api_client: tuple[TestClient, Store]) -> None:
-    client, store = api_client
+def test_public_pilot_hide_config_reflects_flags(
+    api_client: tuple[TestClient, Store, FastAPI],
+) -> None:
+    client, store, _app = api_client
     _set_flag(store, WISHLIST_FLAG, enabled=False)
     _set_flag(store, ASK_VERGEO_FLAG, enabled=True)
     body = client.get("/public/config/pilot-hide").json()
@@ -261,9 +260,9 @@ def test_public_pilot_hide_config_reflects_flags(api_client: tuple[TestClient, S
 
 
 def test_public_pilot_hide_config_defaults_on_when_flags_missing(
-    api_client: tuple[TestClient, Store],
+    api_client: tuple[TestClient, Store, FastAPI],
 ) -> None:
-    client, _store = api_client
+    client, _store, _app = api_client
     body = client.get("/public/config/pilot-hide").json()
     assert all(body[name] is True for name in PILOT_HIDE_FLAGS)
 

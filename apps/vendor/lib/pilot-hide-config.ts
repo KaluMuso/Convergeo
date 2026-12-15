@@ -66,7 +66,11 @@ export function fetchPilotHideConfigClient(): Promise<PilotHideConfig> {
   if (!base) {
     return Promise.resolve(DEFAULT_PILOT_HIDE_CONFIG);
   }
-  const pending = fetch(`${base.replace(/\/$/, "")}/public/config/pilot-hide`)
+  const timeoutSignal =
+    typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(5_000) : undefined;
+  const pending = fetch(`${base.replace(/\/$/, "")}/public/config/pilot-hide`, {
+    ...(timeoutSignal ? { signal: timeoutSignal } : {}),
+  })
     .then(async (response) =>
       response.ok ? parsePilotHideConfig(await response.json()) : DEFAULT_PILOT_HIDE_CONFIG,
     )
