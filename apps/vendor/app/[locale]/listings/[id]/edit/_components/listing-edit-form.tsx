@@ -16,7 +16,6 @@ import { ImageManager, type ListingImageRecord } from "../../../_components/imag
 import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
-import type { FulfilmentOption } from "../../../new/_lib/types";
 import { VariantsEditor } from "../../../_components/variants-editor";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
@@ -40,6 +39,8 @@ import { createManageClient, type ListingSummary, type PriceTier } from "../_lib
 import { isValidZmwDecimal, ngweeToZmwInput, zmwDecimalToNgwee } from "../_lib/money";
 
 import { StockEditor } from "./stock-editor";
+
+import type { FulfilmentOption } from "../../../new/_lib/types";
 
 type ListingEditFormProps = {
   locale: string;
