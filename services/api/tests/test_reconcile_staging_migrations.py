@@ -224,6 +224,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261212190000",
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000",
+    "20261214200000",
 }
 
 

@@ -77,6 +77,8 @@ type VendorGroupsProps = {
   onQtyChange: (listingId: string, qty: number) => Promise<void>;
   onRemove: (listingId: string) => Promise<void>;
   onSaveForLater?: (listingId: string) => Promise<void>;
+  /** Off when ``wishlist`` pilot-hide flag is disabled (server-resolved on /cart). */
+  wishlistEnabled?: boolean;
   /**
    * Free-delivery threshold from the public config API. `null`/undefined when
    * unavailable — the threshold copy and progress bar are then hidden (no invented value).
@@ -103,8 +105,10 @@ export function VendorGroups({
   onQtyChange,
   onRemove,
   onSaveForLater,
+  wishlistEnabled = true,
   freeDeliveryThresholdNgwee = null,
 }: VendorGroupsProps) {
+  const saveForLaterHandler = wishlistEnabled ? onSaveForLater : undefined;
   const threshold =
     typeof freeDeliveryThresholdNgwee === "number" && freeDeliveryThresholdNgwee > 0
       ? freeDeliveryThresholdNgwee
@@ -214,7 +218,7 @@ export function VendorGroups({
                   highlighted={highlightedListingIds?.has(item.listing_id)}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
-                  onSaveForLater={onSaveForLater}
+                  onSaveForLater={saveForLaterHandler}
                 />
               ))}
               {labels.offerGift
@@ -406,6 +410,7 @@ type CartPageViewProps = {
   labels: CartPageLabels;
   /** When set, the route shell renders the title for earlier LCP paint. */
   omitPageHeader?: boolean;
+  wishlistEnabled?: boolean;
 };
 
 export function CartEmptyState({
@@ -474,7 +479,12 @@ function CartLoadError({
   );
 }
 
-function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
+function CartPageBody({
+  locale,
+  labels,
+  omitPageHeader = false,
+  wishlistEnabled = true,
+}: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -762,7 +772,8 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
             highlightedListingIds={highlightListingIds}
             onQtyChange={handleQtyChange}
             onRemove={handleRemove}
-            onSaveForLater={handleSaveForLater}
+            onSaveForLater={wishlistEnabled ? handleSaveForLater : undefined}
+            wishlistEnabled={wishlistEnabled}
             freeDeliveryThresholdNgwee={freeDeliveryThresholdNgwee}
           />
         ) : null}
@@ -862,7 +873,12 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
   );
 }
 
-export function CartPageView({ locale, labels, omitPageHeader }: CartPageViewProps) {
+export function CartPageView({
+  locale,
+  labels,
+  omitPageHeader,
+  wishlistEnabled = true,
+}: CartPageViewProps) {
   // Match CartHost: reconcile identity before the first refresh so we do not
   // paint from a fast guest read and then stall until the lazy mini-cart chunk
   // enables the identity barrier (staging showed ~8s on /cart).
@@ -885,7 +901,12 @@ export function CartPageView({ locale, labels, omitPageHeader }: CartPageViewPro
        * future state. Do not move it onto a state-specific element.
        */}
       <div data-testid="cart-page">
-        <CartPageBody locale={locale} labels={labels} omitPageHeader={omitPageHeader} />
+        <CartPageBody
+          locale={locale}
+          labels={labels}
+          omitPageHeader={omitPageHeader}
+          wishlistEnabled={wishlistEnabled}
+        />
       </div>
     </CartProvider>
   );

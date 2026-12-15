@@ -27,18 +27,16 @@ export type ZeroResultsProps = {
   query: string;
   locale: string;
   labels: ZeroResultsLabels;
+  showAskVergeo?: boolean;
 };
 
-export function ZeroResults({ query, locale, labels }: ZeroResultsProps) {
+export function ZeroResults({ query, locale, labels, showAskVergeo = true }: ZeroResultsProps) {
   return (
     <div className="space-y-6" data-testid="search-zero-results">
       <div className="rounded-lg border border-border bg-surface p-4 text-center">
         <p className="font-medium text-text">{labels.title}</p>
         {labels.body ? (
-          <p
-            className="mt-1 text-sm text-text-2"
-            data-testid="search-zero-results-body"
-          >
+          <p className="mt-1 text-sm text-text-2" data-testid="search-zero-results-body">
             {labels.body}
           </p>
         ) : null}
@@ -56,10 +54,7 @@ export function ZeroResults({ query, locale, labels }: ZeroResultsProps) {
       </div>
 
       <section aria-labelledby="search-suggestion-terms">
-        <h2
-          id="search-suggestion-terms"
-          className="mb-2 text-sm font-semibold text-text"
-        >
+        <h2 id="search-suggestion-terms" className="mb-2 text-sm font-semibold text-text">
           {labels.suggestionsTitle}
         </h2>
         <ul className="flex flex-wrap gap-2">
@@ -80,10 +75,7 @@ export function ZeroResults({ query, locale, labels }: ZeroResultsProps) {
 
       {labels.categories.length > 0 ? (
         <section aria-labelledby="search-category-suggestions">
-          <h2
-            id="search-category-suggestions"
-            className="mb-2 text-sm font-semibold text-text"
-          >
+          <h2 id="search-category-suggestions" className="mb-2 text-sm font-semibold text-text">
             {labels.categoriesTitle}
           </h2>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -103,29 +95,28 @@ export function ZeroResults({ query, locale, labels }: ZeroResultsProps) {
         </section>
       ) : null}
 
-      <section
-        aria-labelledby="ask-vergeo-title"
-        className="rounded-lg border border-dashed border-border bg-bg-2 p-4"
-      >
-        <h2
-          id="ask-vergeo-title"
-          className="mb-1 font-display text-h3 text-display-ink"
+      {showAskVergeo ? (
+        <section
+          aria-labelledby="ask-vergeo-title"
+          className="rounded-lg border border-dashed border-border bg-bg-2 p-4"
         >
-          {labels.askVergeoTitle}
-        </h2>
-        <p className="mb-3 text-sm text-text-2">{labels.askVergeoTeaser}</p>
-        <LinkButton
-          id="ask-vergeo-slot"
-          data-testid="ask-vergeo-slot"
-          href={`/${locale}/ask?q=${encodeURIComponent(query)}`}
-          aria-label={labels.askVergeoSlotLabel}
-          variant="secondary"
-          className="min-h-24 w-full text-center text-sm font-medium text-primary hover:border-primary"
-          LinkComponent={Link}
-        >
-          {labels.askVergeoTitle}
-        </LinkButton>
-      </section>
+          <h2 id="ask-vergeo-title" className="mb-1 font-display text-h3 text-display-ink">
+            {labels.askVergeoTitle}
+          </h2>
+          <p className="mb-3 text-sm text-text-2">{labels.askVergeoTeaser}</p>
+          <LinkButton
+            id="ask-vergeo-slot"
+            data-testid="ask-vergeo-slot"
+            href={`/${locale}/ask?q=${encodeURIComponent(query)}`}
+            aria-label={labels.askVergeoSlotLabel}
+            variant="secondary"
+            className="min-h-24 w-full text-center text-sm font-medium text-primary hover:border-primary"
+            LinkComponent={Link}
+          >
+            {labels.askVergeoTitle}
+          </LinkButton>
+        </section>
+      ) : null}
     </div>
   );
 }

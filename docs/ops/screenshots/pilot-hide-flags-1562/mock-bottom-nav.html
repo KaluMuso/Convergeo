@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=360, initial-scale=1" />
+    <title>Bottom nav — pilot hide mock</title>
+    <style>
+      :root {
+        --bg: #f4f4f5;
+        --surface: #fff;
+        --text: #18181b;
+        --text-2: #71717a;
+        --primary: #0b5d45;
+        --border: #e4e4e7;
+      }
+      html[data-theme="dark"] {
+        --bg: #09090b;
+        --surface: #18181b;
+        --text: #fafafa;
+        --text-2: #a1a1aa;
+        --primary: #2dd4a0;
+        --border: #3f3f46;
+      }
+      body {
+        margin: 0;
+        width: 360px;
+        min-height: 720px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, sans-serif;
+      }
+      .page {
+        padding: 16px;
+        padding-bottom: 96px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 8px;
+      }
+      p {
+        color: var(--text-2);
+        font-size: 0.875rem;
+        line-height: 1.4;
+      }
+      nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        height: 64px;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        padding-bottom: env(safe-area-inset-bottom, 0);
+      }
+      .tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.65rem;
+        color: var(--text-2);
+        min-width: 56px;
+      }
+      .tab.active {
+        color: var(--primary);
+        font-weight: 600;
+      }
+      .icon {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: currentColor;
+        opacity: 0.35;
+      }
+      .tab.active .icon {
+        opacity: 1;
+      }
+      html[data-variant="after"] .tab.ask {
+        display: none;
+      }
+      .fab {
+        position: fixed;
+        right: 16px;
+        bottom: 76px;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: var(--primary);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 0.7rem;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+      }
+      html[data-variant="after"] .fab {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>Home</h1>
+      <p>Before: Ask is visible in the tab bar and FAB. After: pilot-hide `ask_vergeo` OFF removes both.</p>
+    </div>
+    <div class="fab" aria-hidden="true">Ask</div>
+    <nav aria-label="Primary">
+      <div class="tab active"><span class="icon"></span>Home</div>
+      <div class="tab"><span class="icon"></span>Search</div>
+      <div class="tab ask"><span class="icon"></span>Ask</div>
+      <div class="tab"><span class="icon"></span>Cart</div>
+      <div class="tab"><span class="icon"></span>Account</div>
+    </nav>
+    <script>
+      const p = new URLSearchParams(location.search);
+      document.documentElement.dataset.variant = p.get("variant") === "after" ? "after" : "before";
+      document.documentElement.dataset.theme = p.get("theme") === "dark" ? "dark" : "light";
+    </script>
+  </body>
+</html>
