@@ -115,3 +115,28 @@ it("asks for confirmation before deleting a listing", async () => {
   await user.click(screen.getByTestId("listing-delete-confirm-confirm"));
   await waitFor(() => expect(mocks.client.deleteListing).toHaveBeenCalledWith("listing"));
 });
+
+it("keeps stored fulfilment options the form does not offer when saving", async () => {
+  mocks.client.getListing.mockResolvedValue({
+    ...listing,
+    fulfilment_options: ["pickup_nationwide", "lusaka_delivery"],
+  });
+  render(<ListingEditForm locale="en" listingId="listing" />);
+  await screen.findByRole("button", { name: "listings.manage.edit.save" });
+  fireEvent.click(screen.getByRole("button", { name: "listings.manage.edit.save" }));
+  await waitFor(() => expect(mocks.client.updateListing).toHaveBeenCalled());
+  const body = mocks.client.updateListing.mock.calls[0]?.[1] as { fulfilment_options: string[] };
+  expect(new Set(body.fulfilment_options)).toEqual(
+    new Set(["lusaka_delivery", "pickup_nationwide"]),
+  );
+});
+
+it("does not drop a shop-pickup-only listing's option while pickup is hidden", async () => {
+  mocks.client.getListing.mockResolvedValue({ ...listing, fulfilment_options: ["pickup_shop"] });
+  render(<ListingEditForm locale="en" listingId="listing" />);
+  await screen.findByRole("button", { name: "listings.manage.edit.save" });
+  fireEvent.click(screen.getByRole("button", { name: "listings.manage.edit.save" }));
+  await waitFor(() => expect(mocks.client.updateListing).toHaveBeenCalled());
+  const body = mocks.client.updateListing.mock.calls[0]?.[1] as { fulfilment_options: string[] };
+  expect(body.fulfilment_options).toContain("pickup_shop");
+});

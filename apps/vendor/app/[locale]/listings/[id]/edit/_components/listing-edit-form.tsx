@@ -16,6 +16,7 @@ import { ImageManager, type ListingImageRecord } from "../../../_components/imag
 import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
+import type { FulfilmentOption } from "../../../new/_lib/types";
 import { VariantsEditor } from "../../../_components/variants-editor";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
@@ -68,6 +69,9 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [listing, setListing] = useState<ListingSummary | null>(null);
   const [fieldValues, setFieldValues] = useState<ListingFieldValues | null>(null);
   const [returnable, setReturnable] = useState(false);
+  // Stored fulfilment options this form does not offer (shop pickup while the pilot flag is off,
+  // nationwide pickup always). Saving must not silently drop them.
+  const [hiddenFulfilment, setHiddenFulfilment] = useState<FulfilmentOption[]>([]);
   const [returnWindowHours, setReturnWindowHours] = useState("");
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [weightGrams, setWeightGrams] = useState("");
@@ -143,6 +147,11 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           moq: String(row.moq),
         });
         setReturnable(row.returnable);
+        setHiddenFulfilment(
+          (row.fulfilment_options ?? []).filter(
+            (option) => !(listingFormFulfilmentOptions() as readonly string[]).includes(option),
+          ),
+        );
         setFreeDelivery(row.free_delivery === true);
         setWeightGrams(row.weight_grams == null ? "" : String(row.weight_grams));
         setReturnWindowHours(
@@ -271,7 +280,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         condition: fieldValues.condition,
         defect_notes: parsed.defectNotes,
         condition_detail: parsed.conditionDetail,
-        fulfilment_options: fieldValues.fulfilmentOptions,
+        fulfilment_options: [...new Set([...fieldValues.fulfilmentOptions, ...hiddenFulfilment])],
         fulfilment_mode: fieldValues.fulfilmentMode,
         lead_time_days: parsed.leadTimeDays,
         vendor_capacity_per_week: parsed.vendorCapacityPerWeek,
