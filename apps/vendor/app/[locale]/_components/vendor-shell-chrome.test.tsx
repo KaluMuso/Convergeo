@@ -36,6 +36,7 @@ const capabilities = {
   jobs: false,
   clips: false,
   reviews: true,
+  questions: true,
   profile: true,
   payouts: false,
   disputes: true,
