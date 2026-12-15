@@ -575,11 +575,8 @@ def test_admin_sets_and_changes_platform_tpin_with_audit(
     assert second.json() == {"tpin": "2002003004"}
     got = config_client.get("/admin/config/platform-tpin", headers=_admin_headers())
     assert got.json() == {"tpin": "2002003004"}
-    audits = [
-        r
-        for r in config_store.audit_rows
-        if r.get("action") == "config.platform_tpin.update"  # type: ignore[attr-defined]
-    ]
+    audit_rows = config_store.audit_rows  # type: ignore[attr-defined]
+    audits = [r for r in audit_rows if r.get("action") == "config.platform_tpin.update"]
     assert len(audits) == 2
     assert audits[1]["before"]["tpin"] == "1002003004"
     assert audits[1]["after"]["tpin"] == "2002003004"
