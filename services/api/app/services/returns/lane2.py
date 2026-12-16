@@ -10,7 +10,12 @@ from typing import Any, Literal, Protocol, cast
 from app.errors import AppError
 from app.services.payouts.gate import assert_customer_refund_allowed
 from app.services.refunds.config import load_restocking_fee_bps
-from app.services.refunds.execute import RefundExecutionResult, execute_refund
+from app.services.refunds.execute import (
+    RefundExecutionResult,
+    _cod_cash_collected,
+    _order_is_cod,
+    execute_refund,
+)
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
@@ -64,7 +69,7 @@ class Lane2ReturnRecord:
     order_id: str
     order_item_id: str
     fee_breakdown: dict[str, int]
-    refund: RefundExecutionResult
+    refund: RefundExecutionResult | None
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -189,7 +194,7 @@ def _load_order(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee")
+        .select("id, customer_id, delivery_fee_ngwee, cod")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -301,6 +306,69 @@ def check_eligibility(
     return Lane2Eligibility(eligible=True, return_window_hours=window_hours)
 
 
+def _create_cod_return_for_hand_refund(
+    service_client: ServiceRoleClient,
+    *,
+    order_id: str,
+    order_item_id: str,
+    item_ngwee: int,
+) -> Lane2ReturnRecord:
+    """Change-of-mind return on a cash order: item price only, refunded by hand.
+
+    Pilot rule: the delivery fee is not refunded when the buyer changed their mind, and
+    the shop pays K0 for the return trip. No refund row, ledger leg, payout or Lenco
+    call: the return waits in ``awaiting_hand_refund`` for an admin to record the
+    refund sent by hand (``hand_refund.py``).
+    """
+    if item_ngwee <= 0:
+        raise AppError("refund_amount_zero", "Computed refund amount is zero", 422)
+    if not _cod_cash_collected(order_id):
+        raise AppError(
+            "cod_not_collected",
+            "The cash for this order has not been confirmed as collected yet",
+            409,
+            {"order_id": order_id},
+        )
+    existing = (
+        service_client.client.table("returns")
+        .select("id, status")
+        .eq("order_item_id", order_item_id)
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
+        .limit(1)
+        .execute()
+    )
+    if _rows(existing):
+        raise AppError("validation_error", "A return is already in progress for this item", 409)
+    breakdown = {
+        "item_ngwee": item_ngwee,
+        "delivery_ngwee": 0,
+        "total_ngwee": item_ngwee,
+    }
+    inserted = _single_row(
+        service_client.client.table("returns")
+        .insert(
+            {
+                "id": str(uuid.uuid4()),
+                "order_item_id": order_item_id,
+                "lane": 2,
+                "evidence_paths": [],
+                "fee_breakdown": breakdown,
+                "status": "awaiting_hand_refund",
+            }
+        )
+        .execute()
+    )
+    if inserted is None or not inserted.get("id"):
+        raise AppError("return_create_failed", "Could not create the return", 500)
+    return Lane2ReturnRecord(
+        return_id=str(inserted["id"]),
+        order_id=order_id,
+        order_item_id=order_item_id,
+        fee_breakdown=breakdown,
+        refund=None,
+    )
+
+
 def create_lane2_return(
     service_client: ServiceRoleClient,
     *,
@@ -345,6 +413,13 @@ def create_lane2_return(
         raise AppError("not_found", "Order item not found", 404)
 
     item_ngwee = _item_ngwee(order_item)
+    if _order_is_cod(order):
+        return _create_cod_return_for_hand_refund(
+            service_client,
+            order_id=order_id,
+            order_item_id=order_item_id,
+            item_ngwee=item_ngwee,
+        )
     outbound_delivery = _prorated_outbound_delivery(
         service_client,
         order_id=order_id,

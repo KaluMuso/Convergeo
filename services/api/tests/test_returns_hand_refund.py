@@ -352,3 +352,106 @@ def test_new_return_for_an_item_already_parked_or_refunded_is_refused(status: st
 
     assert caught.value.http_status in {409, 422}
     assert len(fake.tables["returns"].rows) == 1
+
+
+# --- change-of-mind (lane 2) on a cash order: item price only, by hand -----------------
+
+
+def _lane2_cod(monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient) -> None:
+    from app.services.returns import lane2
+
+    monkeypatch.setattr(
+        lane2, "check_eligibility", lambda *_a, **_k: lane2.Lane2Eligibility(eligible=True)
+    )
+    monkeypatch.setattr(
+        lane2,
+        "_load_order_item_context",
+        lambda *_a, **_k: fake.tables["order_items"].rows[0],
+    )
+    monkeypatch.setattr(lane2, "_load_order", lambda *_a, **_k: fake.tables["orders"].rows[0])
+
+
+def _create_lane2(fake: FakeSupabaseClient) -> Any:
+    from app.services.returns import lane2
+
+    return lane2.create_lane2_return(
+        _FakeServiceWrapper(fake),
+        order_item_id=ORDER_ITEM_A_ID,
+        customer_id="11111111-1111-1111-1111-111111111111",
+        unused_declared=True,
+    )
+
+
+@patch("app.services.returns.lane2.execute_refund")
+def test_changed_mind_on_cash_order_refunds_item_only_by_hand(
+    mock_execute_refund: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.services.returns.lane2._cod_cash_collected", lambda _o: True)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    fake.tables["returns"].rows.clear()
+    _lane2_cod(monkeypatch, fake)
+
+    record = _create_lane2(fake)
+
+    mock_execute_refund.assert_not_called()
+    row = fake.tables["returns"].rows[0]
+    assert row["status"] == "awaiting_hand_refund"
+    assert row["lane"] == 2
+    # Item price only (100_000); the 5_000 delivery fee is NOT refunded.
+    assert row["fee_breakdown"]["total_ngwee"] == 100_000
+    assert row["fee_breakdown"]["delivery_ngwee"] == 0
+    assert record.refund is None
+
+
+def test_changed_mind_on_cash_order_needs_collected_cash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.services.returns.lane2._cod_cash_collected", lambda _o: False)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    fake.tables["returns"].rows.clear()
+    _lane2_cod(monkeypatch, fake)
+
+    with pytest.raises(AppError) as caught:
+        _create_lane2(fake)
+
+    assert caught.value.code == "cod_not_collected"
+    assert fake.tables["returns"].rows == []
+
+
+def test_changed_mind_on_cash_order_cannot_double_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.services.returns.lane2._cod_cash_collected", lambda _o: True)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    _lane2_cod(monkeypatch, fake)
+
+    with pytest.raises(AppError) as caught:
+        _create_lane2(fake)
+
+    assert caught.value.http_status == 409
+    assert len(fake.tables["returns"].rows) == 1
+
+
+def test_buyer_sees_own_return_status_and_not_someone_elses() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    mine = lane1_service.list_customer_returns_for_order(
+        _FakeServiceWrapper(fake),
+        order_id=ORDER_A_ID,
+        customer_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert [(r["status"], r["refund_ngwee"]) for r in mine] == [
+        ("awaiting_hand_refund", REFUND_CAP)
+    ]
+    with pytest.raises(AppError) as caught:
+        lane1_service.list_customer_returns_for_order(
+            _FakeServiceWrapper(fake),
+            order_id=ORDER_A_ID,
+            customer_id="22222222-2222-2222-2222-222222222222",
+        )
+    assert caught.value.http_status == 404

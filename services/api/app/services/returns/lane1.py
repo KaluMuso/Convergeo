@@ -896,3 +896,36 @@ def list_vendor_pending_returns(
         )
     pending.sort(key=lambda row: str(row.get("created_at", "")), reverse=True)
     return pending
+
+
+def list_customer_returns_for_order(
+    service_client: ServiceRoleClient, *, order_id: str, customer_id: str
+) -> list[dict[str, Any]]:
+    """Returns on one order for its owner. 404 (same as missing) for anyone else."""
+    order = _load_order_row(service_client, order_id)
+    if str(order.get("customer_id")) != customer_id:
+        raise AppError(code="not_found", message="Order not found", http_status=404)
+    items = _rows(
+        service_client.client.table("order_items").select("id").eq("order_id", order_id).execute()
+    )
+    item_ids = {str(row["id"]) for row in items}
+    out: list[dict[str, Any]] = []
+    if not item_ids:
+        return []
+    returns = (
+        service_client.client.table("returns").select("*").in_("order_item_id", sorted(item_ids))
+    )
+    for ret in _rows(returns.execute()):
+        breakdown = ret.get("fee_breakdown")
+        total = breakdown.get("total_ngwee") if isinstance(breakdown, dict) else None
+        out.append(
+            {
+                "id": str(ret["id"]),
+                "order_item_id": str(ret["order_item_id"]),
+                "lane": int(ret.get("lane") or 0),
+                "status": str(ret.get("status")),
+                "refund_ngwee": total if isinstance(total, int) else 0,
+                "hand_refund_date": ret.get("hand_refund_date"),
+            }
+        )
+    return out
