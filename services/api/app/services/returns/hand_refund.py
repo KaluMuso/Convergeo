@@ -16,6 +16,7 @@ from app.errors import AppError
 from app.services.ledger.engine import LedgerError, ensure_vendor_ledger_accounts, post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.refunds.execute import _cod_cash_collected
+from app.services.returns import hand_refund_policy as policy
 from app.services.returns.lane1 import (
     HAND_REFUND_PENDING_STATUS,
     ServiceRoleClient,
@@ -24,6 +25,7 @@ from app.services.returns.lane1 import (
     _load_return_row,
     _rows,
     _single_row,
+    shop_funded_delivery_ngwee,
 )
 
 MAX_REFERENCE_LEN = 120
@@ -173,6 +175,7 @@ def record_hand_refund(
     order_id, vendor_id, vendor_net, commission, delivery = _split_refund(
         service_client, return_row=return_row
     )
+    shop_credit = _shop_delivery_credit(service_client, return_row=return_row, order_id=order_id)
     if vendor_net + commission + delivery != cap:
         raise AppError(
             code="hand_refund_breakdown_mismatch",
@@ -230,6 +233,7 @@ def record_hand_refund(
             vendor_net_ngwee=vendor_net,
             commission_ngwee=commission,
             delivery_ngwee=delivery,
+            shop_delivery_credit_ngwee=shop_credit,
         )
     except LedgerError as exc:
         _release_claim(service_client, return_id)
@@ -258,6 +262,24 @@ def record_hand_refund(
         row = rows[0]
     row = {**row, "_ledger_transaction_id": posted.id}
     return before, row
+
+
+def _shop_delivery_credit(
+    service_client: ServiceRoleClient, *, return_row: dict[str, Any], order_id: str
+) -> int:
+    """Delivery charge given back to the shop on a shop-fault return (pilot rule).
+
+    Only a shop-fault (lane 1) return that holds the order's delivery claim gets it, so it
+    happens once per order; change of mind never does. The rule lives in
+    ``hand_refund_policy``.
+    """
+    if not policy.SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY:
+        return 0
+    if int(return_row.get("lane") or 0) != 1:
+        return 0
+    if str(return_row.get("delivery_refund_order_id") or "") != order_id:
+        return 0
+    return shop_funded_delivery_ngwee(_load_order_row(service_client, order_id))
 
 
 def _release_claim(service_client: ServiceRoleClient, return_id: str) -> None:

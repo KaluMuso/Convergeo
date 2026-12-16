@@ -29,6 +29,7 @@ from app.services.refunds.execute import (
 )
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
+from app.services.returns import hand_refund_policy as policy
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +144,10 @@ def _delivery_already_refunded(
 def _load_order_row(service_client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, vendor_id, delivery_fee_ngwee, status, cod")
+        .select(
+            "id, customer_id, vendor_id, delivery_fee_ngwee, status, cod, "
+            "delivery_funding, delivery_funded_ngwee, fulfilment"
+        )
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -611,6 +615,14 @@ def _is_unique_violation(exc: Exception) -> bool:
     return "returns_delivery_once_per_order_uidx" in str(exc)
 
 
+def shop_funded_delivery_ngwee(order: dict[str, Any]) -> int:
+    """Delivery charge the shop carried for a free-delivery order (0 when it paid none)."""
+    if order.get("delivery_funding") != "vendor" or order.get("fulfilment") != "delivery":
+        return 0
+    funded = order.get("delivery_funded_ngwee")
+    return funded if isinstance(funded, int) and funded > 0 else 0
+
+
 def _accept_cod_return_for_hand_refund(
     service_client: ServiceRoleClient,
     *,
@@ -628,7 +640,10 @@ def _accept_cod_return_for_hand_refund(
     # already holds it, this one parks with the item price only. Race-safe: the database,
     # not a read, decides.
     breakdown = _load_return_row(service_client, return_id).get("fee_breakdown")
-    claims_delivery = isinstance(breakdown, dict) and int(breakdown.get("delivery_ngwee") or 0) > 0
+    paid_delivery = isinstance(breakdown, dict) and int(breakdown.get("delivery_ngwee") or 0) > 0
+    claims_delivery = paid_delivery or (
+        shop_funded_delivery_ngwee(order) > 0 and policy.SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY
+    )
     try:
         updated = _cas_update_return_status(
             service_client,

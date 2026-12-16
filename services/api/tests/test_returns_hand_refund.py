@@ -868,3 +868,107 @@ def test_unrelated_unique_violation_is_not_treated_as_a_lost_delivery_claim() ->
     assert lane1_service._is_unique_violation(
         RuntimeError('violates unique constraint "returns_delivery_once_per_order_uidx"')
     )
+
+
+# ---- shop-funded free delivery (King, 16 Dec) ----
+
+
+def _seed_free_delivery(fake: FakeSupabaseClient, *, lane: int, claimed: bool) -> None:
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    order = fake.tables["orders"].rows[0]
+    order.update(
+        {"delivery_funding": "vendor", "delivery_funded_ngwee": 5_000, "fulfilment": "delivery"}
+    )
+    stored = fake.tables["returns"].rows[0]
+    stored["lane"] = lane
+    stored["fee_breakdown"] = {"item_ngwee": 100_000, "delivery_ngwee": 0, "total_ngwee": 100_000}
+    if claimed:
+        stored["delivery_refund_order_id"] = ORDER_A_ID
+
+
+def test_shop_fault_on_free_delivery_gives_the_shop_its_delivery_charge_back(
+    ledger: _Ledger,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=1, claimed=True)
+
+    _record(fake, amount_ngwee=100_000)
+
+    legs = _legs_by_account(ledger.posts[0])
+    # Shop takes back 90k but gets its 5k delivery charge returned: net 85k. Convergeo
+    # absorbs commission 10k + the 5k delivery. Cash out is the item price only.
+    assert legs == {
+        "vendor_payable": 85_000,
+        "commission_revenue": 10_000,
+        "delivery_revenue": 5_000,
+        "platform_cash": -100_000,
+    }
+    assert sum(legs.values()) == 0
+
+
+def test_change_of_mind_on_free_delivery_does_not_reverse_the_delivery_charge(
+    ledger: _Ledger,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=2, claimed=False)
+
+    _record(fake, amount_ngwee=100_000)
+
+    assert _legs_by_account(ledger.posts[0]) == {
+        "vendor_payable": 90_000,
+        "commission_revenue": 10_000,
+        "platform_cash": -100_000,
+    }
+
+
+def test_free_delivery_charge_is_returned_once_per_order(ledger: _Ledger) -> None:
+    """Only the return holding the order's delivery claim gets the credit."""
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=1, claimed=False)  # lost the claim to a sibling
+
+    _record(fake, amount_ngwee=100_000)
+
+    assert _legs_by_account(ledger.posts[0])["vendor_payable"] == 90_000
+
+
+def test_the_reversal_is_one_switch_in_the_policy_module(
+    ledger: _Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.returns import hand_refund_policy
+
+    monkeypatch.setattr(hand_refund_policy, "SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY", False)
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=1, claimed=True)
+
+    _record(fake, amount_ngwee=100_000)
+
+    assert _legs_by_account(ledger.posts[0])["vendor_payable"] == 90_000
+
+
+def test_accepting_a_free_delivery_return_claims_the_orders_delivery() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    fake.tables["orders"].rows[0].update(
+        {"delivery_funding": "vendor", "delivery_funded_ngwee": 5_000, "fulfilment": "delivery"}
+    )
+    fake.tables["returns"].rows[0]["fee_breakdown"] = {
+        "item_ngwee": 100_000,
+        "delivery_ngwee": 0,
+        "total_ngwee": 100_000,
+    }
+
+    _accept(fake)
+
+    assert fake.tables["returns"].rows[0]["delivery_refund_order_id"] == ORDER_A_ID
+
+
+def test_hand_refund_template_credit_stays_balanced() -> None:
+    from app.services.ledger.templates import hand_refund
+
+    result = hand_refund(
+        vendor_id="v",
+        vendor_net_ngwee=90_000,
+        commission_ngwee=10_000,
+        shop_delivery_credit_ngwee=5_000,
+    )
+    assert sum(leg.amount_ngwee for leg in result.legs) == 0

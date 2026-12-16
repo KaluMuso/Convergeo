@@ -328,6 +328,7 @@ def hand_refund(
     vendor_net_ngwee: int,
     commission_ngwee: int,
     delivery_ngwee: int = 0,
+    shop_delivery_credit_ngwee: int = 0,
 ) -> TemplateResult:
     """Refund sent by hand (Mobile Money from the business number) on a cash order.
 
@@ -340,21 +341,28 @@ def hand_refund(
     Debit commission_revenue (+commission) — Convergeo absorbs its commission.
     Debit delivery_revenue (+delivery) — shop-fault returns only; the shop pays K0.
     Credit platform_cash (−total) — the refund the business sent.
+
+    ``shop_delivery_credit_ngwee`` (shop-fault returns on an order whose free delivery the
+    shop funded): gives the shop back the delivery charge it carried, so it pays K0 for
+    delivery. Credit vendor_payable (−credit), debit delivery_revenue (+credit); no cash
+    moves because the buyer paid no delivery fee.
     """
     net = parse_ngwee(vendor_net_ngwee)
     commission = parse_ngwee(commission_ngwee)
     delivery = 0 if delivery_ngwee == 0 else parse_ngwee(delivery_ngwee)
+    credit = 0 if shop_delivery_credit_ngwee == 0 else parse_ngwee(shop_delivery_credit_ngwee)
     total = net + commission + delivery
     if total <= 0:
         msg = "hand refund must be positive"
         raise ValueError(msg)
     legs: list[PostingLeg] = []
-    if net > 0:
-        legs.append(PostingLeg(AccountRef("vendor_payable", vendor_id), net))
+    # One leg per account (a credit nets against the net earning taken back).
+    if net - credit != 0:
+        legs.append(PostingLeg(AccountRef("vendor_payable", vendor_id), net - credit))
     if commission > 0:
         legs.append(PostingLeg(AccountRef("commission_revenue"), commission))
-    if delivery > 0:
-        legs.append(PostingLeg(AccountRef("delivery_revenue"), delivery))
+    if delivery + credit > 0:
+        legs.append(PostingLeg(AccountRef("delivery_revenue"), delivery + credit))
     legs.append(PostingLeg(AccountRef("platform_cash"), -total))
     result = tuple(legs)
     _assert_balanced(result)
