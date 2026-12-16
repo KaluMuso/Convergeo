@@ -31,7 +31,7 @@ describe("ServiceInfoBar", () => {
     );
     const bar = screen.getByTestId("service-info-bar");
     expect(bar).toHaveTextContent(/Lusaka delivery/i);
-    expect(bar).toHaveTextContent(/MoMo|COD/i);
+    expect(bar).toHaveTextContent(/Cash on delivery up to K500/i);
     expect(bar).not.toHaveTextContent(/coming soon/i);
   });
 });
