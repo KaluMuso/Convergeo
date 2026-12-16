@@ -12,7 +12,9 @@ import {
   validateListingImageFile,
 } from "../_lib/listing-image-validate";
 import { NormalizeError, normalizeListingImage } from "../_lib/normalize-listing-image";
+import { createAiMediaClient } from "../new/_lib/ai-media-client";
 
+import { IllustrationPanel } from "./illustration-panel";
 import { ListingPhotoGuidance } from "./listing-photo-guidance";
 
 export const MAX_LISTING_IMAGES = 8;
@@ -290,6 +292,8 @@ export function ImageManager({
       }),
     [getToken],
   );
+
+  const aiMediaClient = useMemo(() => createAiMediaClient(getToken), [getToken]);
 
   useEffect(() => {
     setLocalImages(sortByPosition(images));
@@ -670,6 +674,25 @@ export function ImageManager({
           ))}
         </ul>
       ) : null}
+
+      <IllustrationPanel
+        client={aiMediaClient}
+        listingId={listingId}
+        canAdd={
+          localImages.some((image) => image.position === 1) &&
+          localImages.length < MAX_LISTING_IMAGES
+        }
+        onAccepted={(accepted) =>
+          syncImages([
+            ...localImages,
+            {
+              id: accepted.image_id,
+              cloudinary_public_id: accepted.public_id,
+              position: accepted.position,
+            },
+          ])
+        }
+      />
 
       {minimumImages > 0 && localImages.length <= minimumImages ? (
         <p role="note">{t("listings.images.minimum_required", { count: minimumImages })}</p>

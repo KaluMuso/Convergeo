@@ -245,6 +245,7 @@
       "rolloverZoom": "Pitilizani pa cithunzi ukuti mwalishe",
       "tapToExpand": "Koseni ukufungula",
       "openLightbox": "Funguleni ifithunzi ifyakwata",
+      "illustrationLabel": "⚠ Illustration, not the actual product",
       "thumbAria": "Picture {current} ya {total}",
       "moreImages": "{count, plural, one {picture # iyinshi} other {amapictures # ayinshi}}"
     },

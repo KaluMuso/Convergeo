@@ -326,6 +326,7 @@
       "rolloverZoom": "Roll over image to zoom in",
       "tapToExpand": "Tap to expand",
       "openLightbox": "Open full-screen image viewer",
+      "illustrationLabel": "插图，非实物",
       "thumbAria": "Image {current} of {total}",
       "moreImages": "{count, plural, one {# more image} other {# more images}}"
     },
