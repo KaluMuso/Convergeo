@@ -149,6 +149,22 @@ def _extract_error_fields(body: Any) -> tuple[int | None, int | None, str | None
     return parsed_code, parsed_subcode, parsed_message
 
 
+def _extract_message_id(response: httpx.Response) -> str | None:
+    """Pull the ``wamid`` from a Cloud API send response (``messages[0].id``)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    messages = body.get("messages")
+    if isinstance(messages, list) and messages and isinstance(messages[0], dict):
+        value = messages[0].get("id")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 @dataclass
 class WhatsAppAdapter:
     """Send outbox messages via the official WhatsApp Cloud API."""
@@ -205,7 +221,10 @@ class WhatsAppAdapter:
                         "dedupe_key": message.dedupe_key,
                     },
                 )
-                return SendResult(success=True)
+                return SendResult(
+                    success=True,
+                    provider_message_id=_extract_message_id(response),
+                )
 
             error_code, error_subcode, error_message = _extract_error_fields(response.json())
             failure_kind = classify_whatsapp_error(

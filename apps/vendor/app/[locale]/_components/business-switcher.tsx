@@ -67,7 +67,7 @@ export function BusinessSwitcher({ locale }: BusinessSwitcherProps) {
         <label className="flex min-w-0 items-center gap-1 text-sm">
           <span className="sr-only">{t("switcher.label")}</span>
           <select
-            className="h-9 max-w-[11rem] truncate rounded border border-border bg-surface px-2 text-sm text-text sm:max-w-[16rem]"
+            className="min-h-11 max-w-[11rem] truncate rounded border border-border bg-surface px-2 text-sm text-text sm:max-w-[16rem]"
             value={value}
             onChange={(event) => onChange(event.target.value)}
           >
@@ -90,7 +90,7 @@ export function BusinessSwitcher({ locale }: BusinessSwitcherProps) {
       ) : null}
       <Link
         href={`/${locale}/businesses`}
-        className="inline-flex min-h-9 items-center rounded px-2 text-sm font-medium text-primary no-underline hover:bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing"
+        className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-primary no-underline hover:bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing"
       >
         {t("switcher.manage")}
       </Link>

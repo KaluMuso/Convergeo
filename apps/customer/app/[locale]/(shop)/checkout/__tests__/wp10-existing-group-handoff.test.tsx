@@ -46,6 +46,21 @@ vi.mock("../../../../../lib/api-base-url", () => ({
   getApiBaseUrl: () => mocks.apiOrigin,
 }));
 
+vi.mock("../../../../../lib/storefront-config", () => ({
+  fetchStorefrontConfigClient: vi.fn(() =>
+    Promise.resolve({
+      freeDeliveryThresholdNgwee: null,
+      lowStockThreshold: null,
+      coupons: false,
+      giftOrders: false,
+      birthdays: false,
+      servicesLive: false,
+      eventsLive: false,
+      pilotMaxOrderNgwee: null,
+    }),
+  ),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mocks.push,

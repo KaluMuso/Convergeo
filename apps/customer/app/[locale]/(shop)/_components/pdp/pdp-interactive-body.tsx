@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { estimateDelivery, formatDeliveryEstimate } from "../../../../../lib/delivery-estimate";
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
@@ -222,6 +223,7 @@ export function PdpInteractiveBody({
   relatedLabels,
 }: PdpInteractiveBodyProps) {
   const t = useTranslations("catalog");
+  const { askVergeo } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
   const [stickyAtcVisible, setStickyAtcVisible] = useState(false);
@@ -457,11 +459,13 @@ export function PdpInteractiveBody({
               />
             }
           />
-          <PriceDropAlert
-            listingId={selectedListing.id}
-            locale={locale}
-            currentPriceNgwee={buyBoxListing.priceNgwee}
-          />
+          {askVergeo ? (
+            <PriceDropAlert
+              listingId={selectedListing.id}
+              locale={locale}
+              currentPriceNgwee={buyBoxListing.priceNgwee}
+            />
+          ) : null}
           {selectedListing.productClass === "E" ? (
             <RequestQuoteButton
               locale={locale}

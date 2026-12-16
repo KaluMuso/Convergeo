@@ -95,8 +95,12 @@ describe("VariantsEditor", () => {
     );
     await screen.findByTestId("variants-matrix");
     fireEvent.click(screen.getByTestId("variants-add-group"));
-    fireEvent.change(screen.getByTestId("variants-group-name-1"), { target: { value: "Size" } });
-    fireEvent.change(screen.getByTestId("variants-value-1-0"), { target: { value: "M" } });
+    fireEvent.change(screen.getByTestId("variants-group-name-1"), {
+      target: { value: "Size" },
+    });
+    fireEvent.change(screen.getByTestId("variants-value-1-0"), {
+      target: { value: "M" },
+    });
     expect(api.getVariants).toHaveBeenCalledTimes(1);
     const nextClient = {
       getVariants: vi.fn().mockResolvedValue(existing),
@@ -119,11 +123,19 @@ describe("VariantsEditor", () => {
     const api = renderEditor();
     await screen.findByTestId("variants-matrix");
     fireEvent.click(screen.getByTestId("variants-add-group"));
-    fireEvent.change(screen.getByTestId("variants-group-name-1"), { target: { value: "Size" } });
-    fireEvent.change(screen.getByTestId("variants-value-1-0"), { target: { value: "M" } });
+    fireEvent.change(screen.getByTestId("variants-group-name-1"), {
+      target: { value: "Size" },
+    });
+    fireEvent.change(screen.getByTestId("variants-value-1-0"), {
+      target: { value: "M" },
+    });
     await waitFor(() => expect(screen.getByTestId("variants-row-1")).toHaveTextContent("Blue / M"));
-    fireEvent.change(screen.getByTestId("variants-stock-0"), { target: { value: "3" } });
-    fireEvent.change(screen.getByTestId("variants-stock-1"), { target: { value: "5" } });
+    fireEvent.change(screen.getByTestId("variants-stock-0"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByTestId("variants-stock-1"), {
+      target: { value: "5" },
+    });
     fireEvent.click(screen.getByTestId("variants-save"));
 
     await waitFor(() => expect(api.replaceVariants).toHaveBeenCalledTimes(1));
@@ -138,7 +150,10 @@ describe("VariantsEditor", () => {
       stock_qty: 3,
       price_ngwee: null,
     });
-    expect(payload.variants[1]).toMatchObject({ options: ["Blue", "M"], price_ngwee: null });
+    expect(payload.variants[1]).toMatchObject({
+      options: ["Blue", "M"],
+      price_ngwee: null,
+    });
   });
 
   it("surfaces variants.invalid reasons with a specific message", async () => {
@@ -153,8 +168,12 @@ describe("VariantsEditor", () => {
     };
     renderEditor(api);
     await screen.findByTestId("variants-matrix");
-    fireEvent.change(screen.getByTestId("variants-stock-0"), { target: { value: "2" } });
-    fireEvent.change(screen.getByTestId("variants-stock-1"), { target: { value: "3" } });
+    fireEvent.change(screen.getByTestId("variants-stock-0"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(screen.getByTestId("variants-stock-1"), {
+      target: { value: "3" },
+    });
     fireEvent.click(screen.getByTestId("variants-save"));
     await waitFor(() =>
       expect(screen.getByTestId("variants-status")).toHaveTextContent(
@@ -182,8 +201,12 @@ describe("VariantsEditor", () => {
     };
     renderEditor(api);
     await screen.findByTestId("variants-matrix");
-    fireEvent.change(screen.getByTestId("variants-stock-0"), { target: { value: "2" } });
-    fireEvent.change(screen.getByTestId("variants-stock-1"), { target: { value: "3" } });
+    fireEvent.change(screen.getByTestId("variants-stock-0"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(screen.getByTestId("variants-stock-1"), {
+      target: { value: "3" },
+    });
     fireEvent.click(screen.getByTestId("variants-save"));
     await waitFor(() =>
       expect(screen.getByTestId("variants-status")).toHaveTextContent(

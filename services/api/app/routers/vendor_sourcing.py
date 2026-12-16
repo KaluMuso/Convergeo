@@ -25,6 +25,7 @@ from app.services.kyc.caps import _load_vendor_for_owner
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.moderation.prohibited import screen_listing
+from app.services.pilot_hide import VENDOR_IMPORTS_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 
@@ -668,6 +669,7 @@ def create_import_request(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ImportRequestOut:
+    require_pilot_hide(service_client, VENDOR_IMPORTS_FLAG)
     client: Any = service_client.client
     allowed, retry_after = bump_rate_counter(
         scope=IMPORT_DAILY_LIMIT.scope,
@@ -713,6 +715,7 @@ def list_import_requests(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> list[ImportRequestOut]:
+    require_pilot_hide(service_client, VENDOR_IMPORTS_FLAG)
     client: Any = service_client.client
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     rows = rows_of(
@@ -733,6 +736,7 @@ def cancel_import_request(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ImportRequestOut:
+    require_pilot_hide(service_client, VENDOR_IMPORTS_FLAG)
     client: Any = service_client.client
     _limit(client, current_user.id)
     vendor = _load_vendor_for_owner(service_client, current_user.id)

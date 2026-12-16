@@ -7,8 +7,6 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { buildWhatsappLink } from "../contact/_components/config";
-
 import { HelpSearch } from "./_components/help-search";
 import { buildSearchIndex } from "./_lib/content";
 
@@ -64,11 +62,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+// King, 11 Dec 2026: pilot support number is +260761359005 (call-only), hours Mon–Sat 08:00–18:00.
+const SUPPORT_PHONE = "+260761359005";
+
 export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const whatsappHref = buildWhatsappLink();
   const index = buildSearchIndex();
   const clientMessages = await loadMarketing(locale);
 
@@ -89,19 +89,15 @@ export default async function HelpPage({ params }: PageProps) {
         <h2 className="font-display text-h2 text-display-ink">{t("cta.heading")}</h2>
         <p className="text-body text-text-2">{t("cta.body")}</p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          {whatsappHref ? (
-            <a
-              className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface"
-              href={whatsappHref}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {t("cta.whatsapp")}
-            </a>
-          ) : null}
           <LinkButton href={`/${locale}/contact`} variant="secondary" LinkComponent={Link}>
             {t("cta.contact")}
           </LinkButton>
+          <a
+            className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-body font-medium text-text"
+            href={`tel:${SUPPORT_PHONE}`}
+          >
+            {t("cta.phone")}
+          </a>
         </div>
       </section>
     </main>

@@ -122,9 +122,12 @@ class FakeSupabaseClient:
             "platform_config": FakeTable(),
             "orders": FakeTable(),
             "kyc_records": FakeTable(),
+            "review_aggregates": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
+        if name not in self.tables:
+            self.tables[name] = FakeTable()
         return self.tables[name]
 
 

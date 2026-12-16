@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   flagQueries: 0,
   user: { id: "user-1" } as { id: string } | null,
   vendorId: "vendor-1" as string | null,
+  vendorLookupColumn: null as string | null,
+  vendorLookupUserId: null as string | null,
+  vendorLookupThrows: false,
   allowlist: JSON.stringify(["vendor-1"]) as unknown,
 }));
 
@@ -29,9 +32,18 @@ vi.mock("@vergeo/auth/server-client", () => ({
       if (table === "vendors") {
         return {
           select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: mocks.vendorId ? { id: mocks.vendorId } : null }),
-            }),
+            eq: (column: string, userId: string) => {
+              mocks.vendorLookupColumn = column;
+              mocks.vendorLookupUserId = userId;
+              return {
+                maybeSingle: async () => {
+                  if (mocks.vendorLookupThrows) {
+                    throw new Error("vendor lookup failed");
+                  }
+                  return { data: mocks.vendorId ? { id: mocks.vendorId } : null };
+                },
+              };
+            },
           }),
         };
       }
@@ -50,6 +62,7 @@ import {
   isClipsRouteAccessible,
   isCouponsRouteAccessible,
   isIntakeRouteAccessible,
+  isShopStickerRouteAccessible,
   resetCapabilityFlagCache,
 } from "./route-capabilities";
 
@@ -66,6 +79,9 @@ beforeEach(() => {
   ];
   mocks.user = { id: "user-1" };
   mocks.vendorId = "vendor-1";
+  mocks.vendorLookupColumn = null;
+  mocks.vendorLookupUserId = null;
+  mocks.vendorLookupThrows = false;
   mocks.allowlist = JSON.stringify(["vendor-1"]);
 });
 
@@ -106,6 +122,38 @@ describe("route capability flags", () => {
   });
 });
 
+describe("resolveVendorIdForUser (via intake route)", () => {
+  beforeEach(() => {
+    mocks.flagRows = [{ flag: "waha_vendor_intake", enabled: true }];
+    resetCapabilityFlagCache();
+  });
+
+  it("queries vendors by owner_user_id for the signed-in user", async () => {
+    await isIntakeRouteAccessible();
+    expect(mocks.vendorLookupColumn).toBe("owner_user_id");
+    expect(mocks.vendorLookupUserId).toBe("user-1");
+  });
+
+  it("opens intake when the vendor is on the allowlist", async () => {
+    expect(await isIntakeRouteAccessible()).toBe(true);
+  });
+
+  it("closes intake when the vendor is not on the allowlist", async () => {
+    mocks.vendorId = "vendor-not-listed";
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("closes intake when the vendor row is missing", async () => {
+    mocks.vendorId = null;
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("fails closed when the vendor lookup throws", async () => {
+    mocks.vendorLookupThrows = true;
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+});
+
 describe("intake access", () => {
   it("stays per-vendor even though the flag is cached", async () => {
     expect(await isIntakeRouteAccessible()).toBe(true);
@@ -126,5 +174,28 @@ describe("intake access", () => {
     mocks.vendorId = "vendor-1";
     mocks.allowlist = "[]";
     expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+});
+
+describe("shop sticker flag (shop_sticker_qr)", () => {
+  it("is off when the flag row does not exist", async () => {
+    mocks.flagRows = [{ flag: "clips", enabled: true }];
+    expect(await isShopStickerRouteAccessible()).toBe(false);
+  });
+
+  it("is off when the row exists but is disabled", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: false }];
+    expect(await isShopStickerRouteAccessible()).toBe(false);
+  });
+
+  it("is on only when the row is enabled", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: true }];
+    expect(await isShopStickerRouteAccessible()).toBe(true);
+  });
+
+  it("fails closed on a query error", async () => {
+    mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: true }];
+    mocks.flagError = new Error("boom");
+    expect(await isShopStickerRouteAccessible()).toBe(false);
   });
 });
