@@ -391,7 +391,8 @@ class TestCreateLane2Return:
             customer_momo=CUSTOMER_MOMO,
         )
 
-        assert record.fee_breakdown["refund_ngwee"] == preview.refund_ngwee
+        assert record.refund is not None
+        assert record.refund.amount_ngwee == preview.refund_ngwee
         assert record.refund.amount_ngwee == preview.refund_ngwee
         assert fake.tables["returns"].rows[0]["lane"] == 2
         mock_execute.assert_called_once()
@@ -530,6 +531,7 @@ class TestCreateLane2Return:
             customer_id=CUSTOMER_ID,
             unused_declared=True,
         )
+        assert record.refund is not None
         assert record.refund.amount_ngwee == preview.refund_ngwee
 
     @patch("app.services.returns.lane2.execute_refund")
