@@ -22,6 +22,7 @@ from app.services.ledger.templates import TEMPLATE_REGISTRY, AccountRef, LedgerT
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import (
+    _cod_cash_collected,
     _order_is_cod,
     ensure_refund_allowed,
     execute_refund,
@@ -333,7 +334,7 @@ def create_lane1_return(
         service_client.client.table("returns")
         .select("id, status")
         .eq("order_item_id", order_item_id)
-        .in_("status", ["requested", "approved"])
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
         .limit(1)
         .execute()
     )
@@ -667,6 +668,15 @@ def vendor_accept_lane1_return(
     # automatic payout can run. Park the return for a refund sent by hand; the
     # Mobile Money / card guards below are untouched for every other order.
     if not resuming and _order_is_cod(order):
+        # Same rule as execute_refund: never refund a cash order whose cash the
+        # platform has not booked as collected.
+        if not _cod_cash_collected(order_id):
+            raise AppError(
+                code="cod_not_collected",
+                message="The cash for this order has not been confirmed as collected yet",
+                http_status=409,
+                details={"order_id": order_id},
+            )
         return _accept_cod_return_for_hand_refund(
             service_client, return_id=return_id, item=item, order=order
         )

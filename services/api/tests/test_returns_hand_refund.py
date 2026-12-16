@@ -43,6 +43,11 @@ def _ledger_prereqs_noop(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _cash_collected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.returns.lane1._cod_cash_collected", lambda _order_id: True)
+
+
+@pytest.fixture(autouse=True)
 def _payouts_off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PAYOUTS_ENABLED", raising=False)
 
@@ -313,3 +318,37 @@ def test_admin_endpoint_refuses_a_non_admin() -> None:
     assert response.status_code in {401, 403}
     recorder.record.assert_not_called()
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def test_cod_accept_refused_when_cash_was_never_collected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.services.returns.lane1._cod_cash_collected", lambda _order_id: False)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+
+    with pytest.raises(AppError) as caught:
+        _accept(fake)
+
+    assert caught.value.code == "cod_not_collected"
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
+@pytest.mark.parametrize("status", ["awaiting_hand_refund", "completed"])
+def test_new_return_for_an_item_already_parked_or_refunded_is_refused(status: str) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status=status)
+    fake.tables["returns"].rows[0]["fee_breakdown"] = {}
+
+    with pytest.raises(AppError) as caught:
+        lane1_service.create_lane1_return(
+            _FakeServiceWrapper(fake),
+            customer_id="11111111-1111-1111-1111-111111111111",
+            order_item_id=ORDER_ITEM_A_ID,
+            evidence_paths=[
+                f"orders/11111111-1111-1111-1111-111111111111/{ORDER_A_ID}/evidence-1.jpg"
+            ],
+        )
+
+    assert caught.value.http_status in {409, 422}
+    assert len(fake.tables["returns"].rows) == 1
