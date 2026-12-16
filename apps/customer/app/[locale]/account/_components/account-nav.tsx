@@ -33,6 +33,8 @@ type AccountNavProps = {
   showPeople?: boolean;
   /** Off when ``loyalty_points`` is disabled — the rewards route intentionally 404s. */
   showRewards?: boolean;
+  showSaved?: boolean;
+  showBusiness?: boolean;
 };
 
 type NavItem = {
@@ -84,6 +86,8 @@ export function AccountNav({
   labels,
   showPeople = false,
   showRewards = false,
+  showSaved = true,
+  showBusiness = true,
 }: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
   const fromReturns = useSearchParams()?.get("from") === "returns";
@@ -162,6 +166,12 @@ export function AccountNav({
         >
           {NAV_ITEMS.map((item) => {
             if (item.key === "rewards" && !showRewards) {
+              return null;
+            }
+            if (item.key === "saved" && !showSaved) {
+              return null;
+            }
+            if (item.key === "business" && !showBusiness) {
               return null;
             }
             if (item.key === "people" && (!showPeople || !labels.people)) {

@@ -10,6 +10,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../lib/api-base-url";
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowseDiscoveryChips } from "../_components/browse-discovery-chips";
 import { fetchCategoriesResult, type CategoryRow } from "../_components/merch-data";
@@ -205,6 +206,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
   }
 
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
   const baseMessages = await getMessages();
   const [searchMessages, catalogMessages, navMessages] = await Promise.all([
     loadNamespace(locale as Locale, "search"),
@@ -436,7 +438,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
           title={t("title")}
           subtitle={query ? t("results.forQuery", { query }) : undefined}
           actions={
-            query ? (
+            query && pilotHide.askVergeo ? (
               <SaveSearchButton
                 locale={locale}
                 query={query}
@@ -513,6 +515,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
         <ZeroResults
           query={view.query}
           locale={locale}
+          showAskVergeo={pilotHide.askVergeo}
           labels={{
             title: t("noResults.title", { query: view.query }),
             body: t("noResults.body"),

@@ -10,6 +10,7 @@ import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
 import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
 import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
@@ -41,9 +42,10 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   setRequestLocale(locale);
   await requireAuthenticatedAccount(locale);
-  const [showPeople, showRewards] = await Promise.all([
+  const [showPeople, showRewards, pilotHide] = await Promise.all([
     socialContactsEnabled(),
     loyaltyPointsEnabled(),
+    fetchPilotHideConfig(),
   ]);
 
   const baseMessages = await getMessages();
@@ -79,12 +81,16 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
       label: tNav("shop.browse"),
       href: `/${locale}/search`,
     },
-    {
-      key: "ask",
-      icon: <IconAsk />,
-      label: tNav("shop.ask"),
-      href: `/${locale}/ask`,
-    },
+    ...(pilotHide.askVergeo
+      ? [
+          {
+            key: "ask",
+            icon: <IconAsk />,
+            label: tNav("shop.ask"),
+            href: `/${locale}/ask`,
+          },
+        ]
+      : []),
     {
       key: "orders",
       icon: <IconOrders />,
@@ -123,6 +129,8 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
             locale={locale}
             showPeople={showPeople}
             showRewards={showRewards}
+            showSaved={pilotHide.wishlist}
+            showBusiness={pilotHide.businessBuyers}
             labels={{
               ariaLabel: t("title"),
               overview: t("nav.overview"),

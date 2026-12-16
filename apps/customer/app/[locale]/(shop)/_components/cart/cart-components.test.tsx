@@ -186,6 +186,41 @@ describe("ChangeNotices", () => {
 });
 
 describe("VendorGroups", () => {
+  it("keeps cart lines but hides save-for-later when wishlist pilot-hide is off", () => {
+    render(
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled={false}
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText("Sample phone")).toBeInTheDocument();
+    expect(screen.queryByTestId("cart-save-for-later-listing-1")).not.toBeInTheDocument();
+  });
+
+  it("shows save-for-later when wishlist is on and a handler is provided", () => {
+    render(
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByTestId("cart-save-for-later-listing-1")).toBeInTheDocument();
+  });
+
   it("renders free-delivery progress nudge below threshold", () => {
     render(
       <VendorGroups
