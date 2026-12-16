@@ -8,6 +8,7 @@ import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
 
 import { adminClipsApi, type ClipAnalytics } from "./api";
 import { formatUsdMicros, spendPercent } from "./cost";
+import { CustomerClipCostRow } from "./CustomerClipCostRow";
 
 /**
  * M17-P08 — the cost and conversion dashboard.
@@ -20,7 +21,11 @@ import { formatUsdMicros, spendPercent } from "./cost";
  * `docs/ops/clip-cost-runbook.md`. It is shown only when the guard has actually
  * tripped — a permanently visible "turn the safety off" button is an invitation.
  */
-export function ClipAnalyticsPanel() {
+export function ClipAnalyticsPanel({
+  customerClipsEnabled = false,
+}: {
+  customerClipsEnabled?: boolean;
+}) {
   const t = useTranslations("admin.clips.analytics");
   const tRoot = useTranslations("admin.clips");
   const [data, setData] = useState<ClipAnalytics | null>(null);
@@ -124,6 +129,8 @@ export function ClipAnalyticsPanel() {
           </p>
         )}
       </div>
+
+      <CustomerClipCostRow enabled={customerClipsEnabled} />
 
       <div className="flex flex-col gap-2 rounded-2 border border-border bg-surface p-4">
         <h2 className="text-sm font-medium text-text">{t("funnelTitle")}</h2>
