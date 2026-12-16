@@ -59,8 +59,8 @@ class ProductionIdentityTests(unittest.TestCase):
                 self.request(ref=ref)
 
     def test_other_refs_refused(self) -> None:
-        for ref in ("refs/heads/release/pilot", "refs/heads/release/pilot-", "refs/heads/release/other-1",
-                    "refs/heads/release/pilot-1/x", "refs/heads/release/pilot-1/../master",
+        for ref in ("refs/heads/release/pilot", "refs/heads/release/pilot-",
+                    "refs/heads/release/other-1", "refs/heads/release/pilot-1/x", "refs/heads/release/pilot-1/../master",
                     "refs/heads/xrelease/pilot-1", "refs/heads/claude/foo", "refs/heads/staging",
                     "refs/tags/release/pilot-1", "refs/pull/1/merge", "release/pilot-1", "",
                     "refs/heads/release/pilot-1\n"):
@@ -204,7 +204,8 @@ class ReleaseImageWorkflowTests(unittest.TestCase):
         self.assertIn("release/pilot-", bind["run"])
 
     def test_master_job_stays_master_only(self) -> None:
-        self.assertEqual(self.workflow["jobs"]["build-push"]["if"], "github.ref == 'refs/heads/master'")
+        master_job = self.workflow["jobs"]["build-push"]
+        self.assertEqual(master_job["if"], "github.ref == 'refs/heads/master'")
 
 
 class ProductionWorkflowContractTests(unittest.TestCase):
