@@ -379,6 +379,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Sankhani {group}",
+      "selected": "Mwasankha: {value}",
       "soldOut": "{value} (zatha)",
       "unavailable": "{value} (sizikupezeka ndi zomwe mwasankha)",
       "required": "Sankhani {options} kuti muonjezere ku cart",

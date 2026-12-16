@@ -379,6 +379,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Saleni {group}",
+      "selected": "Mwasala: {value}",
       "soldOut": "{value} (fyapwa)",
       "unavailable": "{value} (tacilipo na fyo mwasala)",
       "required": "Saleni {options} pa kuti mulonge ici mu cart",
