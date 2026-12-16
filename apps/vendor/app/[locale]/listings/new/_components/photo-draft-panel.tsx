@@ -127,7 +127,11 @@ export function PhotoDraftPanel({
         capture="environment"
         className="sr-only"
         data-testid="photo-draft-input"
-        onChange={(event) => void pick(event.target.files?.[0])}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = ""; // allow picking the same photo again after a failure
+          void pick(file);
+        }}
       />
       <Button
         type="button"

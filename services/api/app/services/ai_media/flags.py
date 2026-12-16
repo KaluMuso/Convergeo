@@ -30,9 +30,11 @@ def _flag_row(client: Any, flag: str) -> bool:
     return bool(isinstance(data, dict) and data.get("enabled"))
 
 
-def is_feature_on(client: Any, flag: str) -> bool:
+def is_feature_on(client: Any, flag: str, *, master_on: bool | None = None) -> bool:
     """True only when the feature flag AND the master AI switch are both on."""
-    return _flag_row(client, flag) and is_admin_ai_enabled(client)
+    if not _flag_row(client, flag):
+        return False
+    return is_admin_ai_enabled(client) if master_on is None else master_on
 
 
 def assert_feature_on(client: Any, flag: str) -> None:
@@ -47,4 +49,5 @@ def assert_feature_on(client: Any, flag: str) -> None:
 
 
 def enabled_features(client: Any) -> dict[str, bool]:
-    return {flag: is_feature_on(client, flag) for flag in ALL_FLAGS}
+    master = is_admin_ai_enabled(client)  # read once, not per flag
+    return {flag: master and _flag_row(client, flag) for flag in ALL_FLAGS}

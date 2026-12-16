@@ -33,6 +33,7 @@ URL = "/vendor/ai-media/photo-listing"
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.setenv("CLOUDINARY_URL", "cloudinary://key:secret@democloud")
     orig = Query.execute
 
@@ -225,3 +226,69 @@ def test_exactly_one_source_required(
     assert client.post(URL, headers=AUTH, json={}).status_code == 422
     both = {"image_id": IMAGE_ID, "cloudinary_public_id": "x"}
     assert client.post(URL, headers=AUTH, json=both).status_code == 422
+
+
+def test_flag_read_error_means_off_and_no_quota_used(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    monkeypatch.setattr(flags, "_flag_row", lambda c, f: False)
+    mock = _vision(monkeypatch)
+    assert client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID}).status_code == 404
+    mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "suffix", ["%2e%2e/x", "a/./b", "a//b", "a?x=1", "a#b", "a\\b", "../x", "a b"]
+)
+def test_odd_public_ids_rejected(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch, suffix: str
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    mock = _vision(monkeypatch)
+    pid = f"listings/{VENDOR_ID}/{suffix}"
+    assert client.post(URL, headers=AUTH, json={"cloudinary_public_id": pid}).status_code == 404
+    mock.assert_not_called()
+
+
+def test_missing_api_key_does_not_burn_quota(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    store.rate_allowed = False  # would 429 if quota were consumed first
+    res = client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID})
+    assert res.status_code == 503
+
+
+def test_contact_details_in_output_are_dropped(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    _vision(
+        monkeypatch,
+        {
+            "name": "Bottle",
+            "brand": "call +260 971 715 270",
+            "spec": {"Shop": "www.example.com", "Capacity": "20L"},
+        },
+    )
+    data = client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID}).json()
+    assert data["brand"] == "" and data["spec"] == {"Capacity": "20L"}
+
+
+def test_charged_empty_choices_still_counted(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    monkeypatch.setattr(
+        "app.services.ai_media.vision.call_openrouter_vision",
+        AsyncMock(side_effect=OpenRouterBadReply("no choices", tokens=500, model="m")),
+    )
+    assert client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID}).status_code == 502
+    assert store.text_spend[0]["total_usd_micros"] > 0

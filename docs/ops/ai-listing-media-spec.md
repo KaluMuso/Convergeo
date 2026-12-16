@@ -78,3 +78,5 @@ It also needs the master switch `admin_ai_assist` ON and `OPENROUTER_API_KEY` in
 Check: vendor app > Add a listing > "Add a new product" shows "Fill details from a photo"; `GET /admin/ai-media/costs` lists the flag as true.
 Off again: set `enabled = false`; the button disappears and the endpoint answers 404 at once. Spend shows in the admin AI cost log under action `ai_photo_listing`.
 Each call counts against the $10/mo text budget and the $15/mo overall ceiling, and against the vendor's 20 calls/day.
+
+Notes for King's decision: (1) the planned Cloudinary credit cap for PR 2 is `ai_media_monthly_cloudinary_credits`, default 3 of the 25 free credits (coordinator OK'd the default; you still decide before any flag goes on). (2) The photo URL sent to the model is an unsigned Cloudinary delivery URL (`c_limit,w_768`); if the Cloudinary account has "strict transformations" on, add that transformation to the allowed list or the call fails.

@@ -44,7 +44,7 @@ async def call_openrouter_vision(
     tokens = int(usage.get("total_tokens") or 0)
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        raise RuntimeError("OpenRouter returned no choices")
+        raise OpenRouterBadReply("OpenRouter returned no choices", tokens=tokens, model=model)
     message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
     content = message.get("content") if isinstance(message, dict) else None
     parsed = _extract_json(content) if isinstance(content, str) else None
