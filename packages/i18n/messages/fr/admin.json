@@ -2252,6 +2252,14 @@
       "title": "Enregistrer le remboursement manuel",
       "summary": "Enregistrez que vous avez déjà envoyé {amount} à {momo} par Mobile Money. Cela ne peut pas être enregistré deux fois.",
       "confirm": "Enregistrer le remboursement"
+    },
+    "cancel": {
+      "button": "Annuler ce remboursement",
+      "title": "Annuler le remboursement manuel",
+      "summary": "À utiliser si l'article n'est jamais revenu ou si le remboursement n'est plus dû. Le retour est clos, rien n'est payé et les gains de la boutique sur cette commande sont libérés.",
+      "reason": "Motif (obligatoire)",
+      "confirm": "Annuler le remboursement",
+      "failure": "Impossible d'annuler ce remboursement. Réessayez."
     }
   }
 }

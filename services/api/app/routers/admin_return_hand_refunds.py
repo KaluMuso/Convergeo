@@ -111,4 +111,39 @@ async def record_hand_refund(
     )
 
 
+class CancelHandRefundRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class CancelHandRefundResponse(BaseModel):
+    id: str
+    status: str
+
+
+@return_hand_refunds_router.post(
+    "/{return_id}/cancel-hand-refund", response_model=CancelHandRefundResponse
+)
+async def cancel_hand_refund(
+    return_id: UUID,
+    body: CancelHandRefundRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> CancelHandRefundResponse:
+    before, row = hand_refund_service.cancel_hand_refund(
+        service_client, return_id=str(return_id), reason=body.reason
+    )
+    recorder.record(
+        action="admin.returns.hand_refund_cancelled",
+        entity_type="return",
+        entity_id=return_id,
+        before=before,
+        after={"id": str(row["id"]), "status": str(row["status"])},
+        reason=body.reason.strip(),
+    )
+    return CancelHandRefundResponse(id=str(row["id"]), status=str(row["status"]))
+
+
 admin_router.include_router(return_hand_refunds_router)

@@ -40,6 +40,9 @@ export function HandRefundCard({ item, onRecorded }: HandRefundCardProps) {
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const amountNgwee = kwachaToNgwee(amount);
 
@@ -81,6 +84,21 @@ export function HandRefundCard({ item, onRecorded }: HandRefundCardProps) {
     } catch (err) {
       // Show the server's own reason (payouts off, no paying number, already recorded...).
       setServerError(err instanceof ApiError && err.message ? err.message : t("form.failure"));
+      return false;
+    }
+  };
+
+  const cancel = async (): Promise<boolean> => {
+    setCancelError(null);
+    try {
+      await handRefundsApi.request(`/admin/returns/${item.id}/cancel-hand-refund`, {
+        method: "POST",
+        body: JSON.stringify({ reason: cancelReason.trim() }),
+      });
+      onRecorded(item.id);
+      return true;
+    } catch (err) {
+      setCancelError(err instanceof ApiError && err.message ? err.message : t("cancel.failure"));
       return false;
     }
   };
@@ -165,6 +183,41 @@ export function HandRefundCard({ item, onRecorded }: HandRefundCardProps) {
           {t("form.review")}
         </button>
       </form>
+
+      <button
+        type="button"
+        data-testid={`hand-refund-cancel-${item.id}`}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border px-4 text-sm text-text"
+        onClick={() => {
+          setCancelError(null);
+          setCancelling(true);
+        }}
+      >
+        {t("cancel.button")}
+      </button>
+
+      <ConfirmModal
+        open={cancelling}
+        title={t("cancel.title")}
+        summary={t("cancel.summary")}
+        confirmLabel={t("cancel.confirm")}
+        destructive
+        canConfirm={cancelReason.trim().length > 0}
+        onConfirm={cancel}
+        onClose={() => setCancelling(false)}
+        error={cancelError}
+        data-testid={`hand-refund-cancel-confirm-${item.id}`}
+      >
+        <label className="block space-y-1 text-sm">
+          <span>{t("cancel.reason")}</span>
+          <input
+            className={fieldClass}
+            maxLength={500}
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+          />
+        </label>
+      </ConfirmModal>
 
       <ConfirmModal
         open={confirming}

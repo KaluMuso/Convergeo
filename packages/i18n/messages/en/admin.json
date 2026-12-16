@@ -3486,6 +3486,14 @@
       "title": "Record hand refund",
       "summary": "Record that you already sent {amount} to {momo} by Mobile Money. This cannot be recorded twice.",
       "confirm": "Record refund"
+    },
+    "cancel": {
+      "button": "Cancel this refund",
+      "title": "Cancel hand refund",
+      "summary": "Use this when the item never came back or the refund is no longer owed. The return is closed, nothing is paid, and the shop's earnings on this order are released.",
+      "reason": "Reason (required)",
+      "confirm": "Cancel refund",
+      "failure": "Could not cancel this refund. Try again."
     }
   }
 }

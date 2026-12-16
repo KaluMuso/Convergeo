@@ -165,4 +165,29 @@ describe("HandRefundBoard", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("form.amountTooHigh");
     expect(request).toHaveBeenCalledTimes(1);
   });
+
+  it("cancels a refund through the cancel endpoint and removes the card", async () => {
+    request.mockImplementation((path: string) =>
+      path === "/admin/returns/hand-refunds"
+        ? Promise.resolve([ROW])
+        : Promise.resolve({ id: "r1", status: "rejected" }),
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<HandRefundBoard />);
+    });
+    await act(async () =>
+      (host.querySelector('[data-testid="hand-refund-cancel-r1"]') as HTMLElement).click(),
+    );
+    await act(async () =>
+      (host.querySelector('[data-testid="confirm-yes"]') as HTMLElement).click(),
+    );
+
+    const [path, init] = request.mock.calls[1] as [string, { method: string }];
+    expect(path).toBe("/admin/returns/r1/cancel-hand-refund");
+    expect(init.method).toBe("POST");
+    expect(host.querySelector('[data-testid="hand-refund-r1"]')).toBeNull();
+  });
 });

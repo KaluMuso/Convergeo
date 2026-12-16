@@ -64,6 +64,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/orders/{order_id}/intervene",
             "POST /admin/refunds/execute",
             "POST /admin/returns/{return_id}/hand-refund",
+            "POST /admin/returns/{return_id}/cancel-hand-refund",
         }
     ),
     "support.manage": frozenset(
@@ -494,6 +495,7 @@ MONEY_MUTATIONS: frozenset[str] = frozenset(
         "POST /admin/orders/{order_id}/cod/refuse-collection",
         "POST /admin/disputes/{dispute_id}/decide",
         "POST /admin/returns/{return_id}/hand-refund",
+        "POST /admin/returns/{return_id}/cancel-hand-refund",
     }
 )
 # Platform money/config controls stay with the unrestricted roles only.

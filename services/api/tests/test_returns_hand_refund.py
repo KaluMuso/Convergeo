@@ -670,3 +670,155 @@ def test_freeze_sql_covers_every_open_status_and_fails_closed(
     )
     with pytest.raises(LedgerError):
         return_freeze.frozen_by_open_returns_ngwee(VENDOR_ID)
+
+
+# ---- delivery fee refunded once per order, and admin cancel ----
+
+
+def test_accept_claims_the_orders_delivery_fee() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+
+    _accept(fake)
+
+    row = fake.tables["returns"].rows[0]
+    assert row["delivery_refund_order_id"] == ORDER_A_ID
+    assert row["fee_breakdown"]["delivery_ngwee"] == 5_000
+
+
+def test_lost_delivery_claim_race_falls_back_to_item_only() -> None:
+    """Another return took the delivery claim between our read and write: the unique index
+    rejects ours, and the return parks with the item price only (never delivery twice)."""
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    real = lane1_service._cas_update_return_status
+    calls: list[dict[str, Any] | None] = []
+
+    def racing(*args: Any, **kwargs: Any) -> Any:
+        calls.append(kwargs.get("extra"))
+        extra = kwargs.get("extra") or {}
+        if "delivery_refund_order_id" in extra:
+            raise RuntimeError(
+                "duplicate key value violates unique constraint "
+                '"returns_delivery_once_per_order_uidx" (23505)'
+            )
+        return real(*args, **kwargs)
+
+    with patch.object(lane1_service, "_cas_update_return_status", racing):
+        result = _accept(fake)
+
+    assert result["status"] == "awaiting_hand_refund"
+    row = fake.tables["returns"].rows[0]
+    assert row["fee_breakdown"]["delivery_ngwee"] == 0
+    assert row["fee_breakdown"]["total_ngwee"] == 100_000
+    assert row.get("delivery_refund_order_id") is None
+    assert len(calls) == 2
+
+
+def test_other_database_errors_are_not_swallowed_as_a_lost_race() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+
+    def boom(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("connection reset")
+
+    with patch.object(lane1_service, "_cas_update_return_status", boom):
+        with pytest.raises(RuntimeError):
+            _accept(fake)
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
+def test_cancel_hand_refund_rejects_return_and_releases_the_delivery_claim() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    fake.tables["returns"].rows[0]["delivery_refund_order_id"] = ORDER_A_ID
+
+    before, row = hand_refund_service.cancel_hand_refund(
+        _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="Item never came back"
+    )
+
+    assert before["status"] == "awaiting_hand_refund"
+    assert row["status"] == "rejected"
+    stored = fake.tables["returns"].rows[0]
+    assert stored["status"] == "rejected"
+    assert stored["delivery_refund_order_id"] is None
+    assert hand_refund_service.list_awaiting_hand_refunds(_FakeServiceWrapper(fake)) == []
+
+
+@pytest.mark.parametrize("status", ["requested", "approved", "rejected", "completed"])
+def test_cancel_hand_refund_only_from_awaiting_status(status: str) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status=status)
+
+    with pytest.raises(AppError) as caught:
+        hand_refund_service.cancel_hand_refund(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="x"
+        )
+
+    assert caught.value.code == "return_not_awaiting_hand_refund"
+    assert fake.tables["returns"].rows[0]["status"] == status
+
+
+def test_cancel_twice_and_record_after_cancel_are_refused(ledger: _Ledger) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    hand_refund_service.cancel_hand_refund(
+        _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="x"
+    )
+
+    with pytest.raises(AppError):
+        hand_refund_service.cancel_hand_refund(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="again"
+        )
+    with pytest.raises(AppError):
+        _record(fake)
+    assert ledger.posts == []
+
+
+def test_cancel_needs_a_reason() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        hand_refund_service.cancel_hand_refund(
+            _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="   "
+        )
+
+    assert caught.value.http_status == 422
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def test_cancelled_return_no_longer_freezes_the_order() -> None:
+    from app.services.payouts.return_freeze import OPEN_RETURN_STATUSES
+
+    assert "rejected" not in OPEN_RETURN_STATUSES
+    assert "awaiting_hand_refund" in OPEN_RETURN_STATUSES
+
+
+def test_admin_cancel_endpoint_audits_actor_and_reason() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    recorder = MagicMock()
+    client = _admin_client(fake, recorder, frozenset({"admin"}))
+
+    response = client.post(
+        f"/admin/returns/{RETURN_A_ID}/cancel-hand-refund", json={"reason": "No item returned"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "rejected"
+    kwargs = recorder.record.call_args.kwargs
+    assert kwargs["action"] == "admin.returns.hand_refund_cancelled"
+    assert kwargs["reason"] == "No item returned"
+    assert kwargs["before"]["status"] == "awaiting_hand_refund"
+
+
+def test_admin_cancel_endpoint_refuses_a_non_admin() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    client = _admin_client(fake, MagicMock(), frozenset({"vendor"}))
+
+    response = client.post(f"/admin/returns/{RETURN_A_ID}/cancel-hand-refund", json={"reason": "x"})
+
+    assert response.status_code in (401, 403)
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"

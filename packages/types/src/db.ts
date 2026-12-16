@@ -7975,6 +7975,7 @@ export type Database = {
       returns: {
         Row: {
           created_at: string
+          delivery_refund_order_id: string | null
           evidence_paths: string[]
           fee_breakdown: Json
           hand_refund_date: string | null
@@ -7991,6 +7992,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
           hand_refund_date?: string | null
@@ -8007,6 +8009,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
           hand_refund_date?: string | null
@@ -8022,6 +8025,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "returns_delivery_refund_order_id_fkey"
+            columns: ["delivery_refund_order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "returns_order_item_id_fkey"
             columns: ["order_item_id"]

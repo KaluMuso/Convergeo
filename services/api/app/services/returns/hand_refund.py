@@ -241,3 +241,45 @@ def record_hand_refund(
         row = rows[0]
     row = {**row, "_ledger_transaction_id": posted.id}
     return before, row
+
+
+def cancel_hand_refund(
+    service_client: ServiceRoleClient, *, return_id: str, reason: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Admin cancels a return waiting for a hand refund (e.g. the item never came back).
+
+    ``awaiting_hand_refund`` -> ``rejected``, compare-and-set. No money moved before this
+    point, so nothing is reversed; the order's earnings are no longer frozen by this
+    return and the buyer may ask again. Returns ``(before, updated_row)`` for the audit.
+    """
+    text = reason.strip()
+    if not text or len(text) > 500:
+        raise AppError(
+            code="validation_error",
+            message="A reason (1 to 500 characters) is required",
+            http_status=422,
+        )
+    return_row = _load_return_row(service_client, return_id)
+    if str(return_row.get("status")) != HAND_REFUND_PENDING_STATUS:
+        raise AppError(
+            code="return_not_awaiting_hand_refund",
+            message="This return is not waiting for a hand refund",
+            http_status=409,
+            details={"status": return_row.get("status")},
+        )
+    before = {"id": str(return_row["id"]), "status": str(return_row.get("status"))}
+    response = (
+        service_client.client.table("returns")
+        .update({"status": "rejected", "delivery_refund_order_id": None})
+        .eq("id", return_id)
+        .eq("status", HAND_REFUND_PENDING_STATUS)
+        .execute()
+    )
+    rows = _rows(response)
+    if not rows:
+        raise AppError(
+            code="return_transition_conflict",
+            message="Concurrent transition changed return state",
+            http_status=409,
+        )
+    return before, rows[0]
