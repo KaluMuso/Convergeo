@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { logoInitials, logoShapeForAspect, VendorLogo } from "./vendor-logo";
 
@@ -29,32 +29,43 @@ describe("logoInitials", () => {
 describe("VendorLogo", () => {
   const src = "https://res.cloudinary.com/demo/image/upload/v1/logo.png";
 
-  it("fits the whole logo (object-contain, no cover) with padding", () => {
+  it("delivers c_pad,b_auto (never a crop) and fits inside with padding", () => {
     const { container } = render(<VendorLogo src={src} name="Shop" />);
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
     expect(img?.style.objectFit).toBe("contain");
     expect(img?.style.padding).not.toBe("");
-    expect(img?.getAttribute("src")).toContain("c_limit");
+    expect(img?.getAttribute("src")).toContain("c_pad,b_auto,ar_1:1");
     expect(img?.getAttribute("src")).not.toContain("c_fill");
   });
 
-  it("switches to a rounded rectangle for wide logos and stays a circle for tall ones", () => {
+  it("probes the aspect, then uses a rounded rectangle for wide logos and the circle for tall", async () => {
+    const dims = { w: 400, h: 100 };
+    class FakeImage {
+      naturalWidth = 0;
+      naturalHeight = 0;
+      onload: (() => void) | null = null;
+      set src(_v: string) {
+        this.naturalWidth = dims.w;
+        this.naturalHeight = dims.h;
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", FakeImage);
     const { container } = render(<VendorLogo src={src} name="Shop" size={56} />);
     const frame = container.firstElementChild as HTMLElement;
-    const img = container.querySelector("img") as HTMLImageElement;
     expect(frame.dataset.logoShape).toBe("round");
-    expect(frame.style.borderRadius).toBe("50%");
-    Object.defineProperty(img, "naturalWidth", { value: 400, configurable: true });
-    Object.defineProperty(img, "naturalHeight", { value: 100, configurable: true });
-    fireEvent.load(img);
-    expect(frame.dataset.logoShape).toBe("wide");
+    await waitFor(() => expect(frame.dataset.logoShape).toBe("wide"));
     expect(frame.style.borderRadius).not.toBe("50%");
     expect(parseInt(frame.style.width, 10)).toBeGreaterThan(56);
-    Object.defineProperty(img, "naturalWidth", { value: 80, configurable: true });
-    Object.defineProperty(img, "naturalHeight", { value: 200, configurable: true });
-    fireEvent.load(img);
-    expect(frame.dataset.logoShape).toBe("round");
+    expect(container.querySelector("img")?.getAttribute("src")).toContain("c_pad,b_auto,ar_7:4");
+    cleanup();
+    dims.w = 80;
+    dims.h = 200;
+    const tall = render(<VendorLogo src={src} name="Shop" size={56} />);
+    await Promise.resolve();
+    expect((tall.container.firstElementChild as HTMLElement).dataset.logoShape).toBe("round");
+    vi.unstubAllGlobals();
   });
 
   it("shows initials on a token colour with no logo or a broken one", () => {
