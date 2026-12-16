@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PhotoDraftPanel, type PhotoDraftLabels } from "./photo-draft-panel";
+import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
 
 vi.mock("../../_components/image-manager", () => ({
   downscaleImageFile: vi.fn(async (f: File) => f),
@@ -24,7 +24,10 @@ const labels: PhotoDraftLabels = {
   descriptionUse: "Use this description",
 };
 
-function makeClient(features: Record<string, boolean>, overrides: Record<string, unknown> = {}) {
+function makeClient(
+  features: Record<string, boolean>,
+  overrides: Record<string, unknown> = {},
+): PhotoDraftClient {
   return {
     aiMediaFeatures: vi.fn(async () => features),
     signListingUpload: vi.fn(async () => ({ size: 1 })),
@@ -39,8 +42,7 @@ function makeClient(features: Record<string, boolean>, overrides: Record<string,
     suggestDescription: vi.fn(),
     decideSuggestion: vi.fn(async () => ({})),
     ...overrides,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } as any;
+  } as unknown as PhotoDraftClient;
 }
 
 afterEach(cleanup);
