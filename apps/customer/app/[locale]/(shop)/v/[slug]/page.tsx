@@ -10,6 +10,7 @@ import {
   JsonLdScript,
 } from "@vergeo/ui/src/seo/json-ld";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -45,11 +46,7 @@ import {
   buildVendorLadderLabels,
   vendorTrustRibbon,
 } from "../../_components/directory/vendor-ladder-labels";
-import {
-  vendorInitials,
-  VendorCoverImage,
-  VendorLogoImage,
-} from "../../_components/directory/vendor-media";
+import { VendorCoverImage } from "../../_components/directory/vendor-media";
 import { buildOfferBadgeLabels, type OfferBadge } from "../../_components/offers/offer-badge";
 import {
   catalogDeliveryLabels,
@@ -625,21 +622,13 @@ export default async function VendorProfilePage({ params }: PageProps) {
         </div>
         <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">
           <div className="-mt-10 shrink-0 sm:-mt-12">
-            {vendor.logo_url ? (
-              <div
-                aria-hidden
-                className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-bg bg-surface sm:h-24 sm:w-24"
-              >
-                <VendorLogoImage logoUrl={vendor.logo_url} alt="" contain />
-              </div>
-            ) : (
-              <div
-                aria-hidden
-                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-bg bg-primary-tint font-display text-h1 font-bold text-primary-deep sm:h-24 sm:w-24"
-              >
-                {vendorInitials(vendor.display_name)}
-              </div>
-            )}
+            <VendorLogo
+              src={vendor.logo_url}
+              name={vendor.display_name}
+              size={80}
+              ring="var(--bg)"
+              priority
+            />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">

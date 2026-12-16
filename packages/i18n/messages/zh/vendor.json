@@ -578,7 +578,7 @@
       "optionLusakaDelivery": "卢萨卡市内配送",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "到我的店铺或分店自提",
-      "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
+      "optionPickupNationwide": "到店自取（买家上门提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"
     },
     "success": {
@@ -833,6 +833,7 @@
       "groupNameHint": "例如颜色、尺码或存储容量。",
       "showAsSwatches": "以色块显示",
       "valueLabel": "选项 {number}",
+      "valueCounter": "{count}/{max} 个字符",
       "swatchColour": "颜色",
       "removeValue": "删除选项 {value}",
       "remove": "删除",
@@ -865,6 +866,7 @@
         "duplicateGroup": "每个规格的名称必须不同。",
         "valuesRequired": "请为此规格至少添加一个选项。",
         "valueLabelRequired": "请填写此选项或将其删除。",
+        "valueLabelTooLong": "最多 {max} 个字符。",
         "duplicateValue": "此选项重复了。",
         "invalidSwatch": "请为此色块选择颜色。",
         "tooManyGroups": "最多可添加 {max} 个规格。",

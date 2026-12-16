@@ -578,7 +578,7 @@
       "optionLusakaDelivery": "Livraison à Lusaka",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
-      "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
+      "optionPickupNationwide": "Retrait dans ma boutique ou agence (le client se déplace)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."
     },
     "success": {
@@ -833,6 +833,7 @@
       "groupNameHint": "Par exemple Couleur, Taille ou Stockage.",
       "showAsSwatches": "Afficher en pastilles de couleur",
       "valueLabel": "Choix {number}",
+      "valueCounter": "{count} sur {max} caractères",
       "swatchColour": "Couleur",
       "removeValue": "Supprimer le choix {value}",
       "remove": "Supprimer",
@@ -865,6 +866,7 @@
         "duplicateGroup": "Chaque option doit avoir un nom différent.",
         "valuesRequired": "Ajoutez au moins un choix à cette option.",
         "valueLabelRequired": "Remplissez ce choix ou supprimez-le.",
+        "valueLabelTooLong": "Utilisez {max} caractères ou moins.",
         "duplicateValue": "Ce choix apparaît deux fois.",
         "invalidSwatch": "Choisissez une couleur pour cette pastille.",
         "tooManyGroups": "Vous pouvez ajouter jusqu'à {max} options.",
