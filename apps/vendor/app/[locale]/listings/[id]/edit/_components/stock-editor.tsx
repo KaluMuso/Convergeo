@@ -93,7 +93,11 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       setDelta("");
       setReason("");
       setMessage(
-        t("saved", { old: outcome.old_qty, next: outcome.new_qty, id: outcome.operation_id }),
+        t("saved", {
+          old: outcome.old_qty,
+          next: outcome.new_qty,
+          id: outcome.operation_id,
+        }),
       );
       await refresh();
     } catch (caught) {
@@ -152,7 +156,10 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                 </select>
               </label>
             ) : (
-              <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+              <>
+                <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+                {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
+              </>
             )}
             <label>
               {t("delta")}

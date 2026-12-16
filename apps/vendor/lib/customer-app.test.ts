@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getCustomerAppPathUrl, getCustomerAppUrl, getVendorStorefrontUrl } from "./customer-app";
+import {
+  getCustomerAppPathUrl,
+  getCustomerAppUrl,
+  getCustomerProductUrl,
+  getVendorStorefrontUrl,
+} from "./customer-app";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -14,6 +19,7 @@ describe("customer-app", () => {
     expect(getVendorStorefrontUrl("en", "lusaka-electronics")).toBe(
       "https://vergeo5.com/en/v/lusaka-electronics",
     );
+    expect(getCustomerProductUrl("en", "phone-case")).toBe("https://vergeo5.com/en/p/phone-case");
   });
 
   it("falls back to the public customer origin in production without site URL", () => {

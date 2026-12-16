@@ -962,7 +962,9 @@ async def test_flag_on_sends_email_only_template_to_email_never_sms(
         payload={"recipient_id": "user-1"},
     )
 
-    await dispatcher.run_batch()
+    # Marketing template: pin the clock outside quiet hours (21:00-07:00 Lusaka)
+    # so the result does not depend on when CI runs.
+    await dispatcher.run_batch(now=datetime(2026, 11, 30, 10, 0, tzinfo=UTC))
 
     assert [m.channel for m in noop.sent] == ["email"]
 
