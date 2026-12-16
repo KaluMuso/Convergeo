@@ -514,6 +514,19 @@
         "add": "Add detail",
         "remove": "Remove detail",
         "invalid": "Fill in each detail and its answer, or remove it. Each detail name can be used once. Keep within the limits shown."
+      },
+      "photoDraft": {
+        "button": "⚠ Fill details from a photo",
+        "disclosure": "⚠ Your photo is sent to an AI service only when you tap this button. You check everything before it is used.",
+        "working": "⚠ Looking at your photo…",
+        "failed": "⚠ We couldn't do that just now. Please fill the details in by hand.",
+        "proposalHeading": "⚠ Suggested details",
+        "categoryHint": "⚠ Looks like: {category}. Choose the category below.",
+        "use": "⚠ Use these details",
+        "dismiss": "⚠ Not now",
+        "descriptionButton": "⚠ Suggest a description",
+        "descriptionHeading": "⚠ Suggested description",
+        "descriptionUse": "⚠ Use this description"
       }
     },
     "quickList": {

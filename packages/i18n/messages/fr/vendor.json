@@ -490,6 +490,19 @@
         "add": "Ajouter un détail",
         "remove": "Supprimer le détail",
         "invalid": "Remplissez chaque détail et sa réponse, ou retirez-le. Chaque nom ne sert qu'une fois. Respectez les limites indiquées."
+      },
+      "photoDraft": {
+        "button": "Remplir à partir d'une photo",
+        "disclosure": "Votre photo n'est envoyée à un service d'IA que si vous touchez ce bouton. Vous vérifiez tout avant utilisation.",
+        "working": "Analyse de votre photo…",
+        "failed": "Impossible pour le moment. Remplissez les détails à la main.",
+        "proposalHeading": "Détails suggérés",
+        "categoryHint": "Ressemble à : {category}. Choisissez la catégorie ci-dessous.",
+        "use": "Utiliser ces détails",
+        "dismiss": "Pas maintenant",
+        "descriptionButton": "Suggérer une description",
+        "descriptionHeading": "Description suggérée",
+        "descriptionUse": "Utiliser cette description"
       }
     },
     "quickList": {
