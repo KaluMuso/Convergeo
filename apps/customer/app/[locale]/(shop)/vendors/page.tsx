@@ -218,15 +218,19 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
   const formatFacetLabel = (label: string, count: number) =>
     t("filters.facetCount", { label, count });
 
-  const categoryOptions = facets.categories.map((facet) => ({
-    value: facet.value,
-    label: formatFacetLabel(resolveFacetCategoryLabel(facet.value, categoryLabels), facet.count),
-  }));
+  const categoryOptions = facets.categories
+    .filter((facet) => facet.value.trim() !== "")
+    .map((facet) => ({
+      value: facet.value,
+      label: formatFacetLabel(resolveFacetCategoryLabel(facet.value, categoryLabels), facet.count),
+    }));
 
-  const locationOptions = facets.locations.map((facet) => ({
-    value: facet.value,
-    label: formatFacetLabel(facet.value, facet.count),
-  }));
+  const locationOptions = facets.locations
+    .filter((facet) => facet.value.trim() !== "")
+    .map((facet) => ({
+      value: facet.value,
+      label: formatFacetLabel(facet.value, facet.count),
+    }));
 
   const codCapLabel =
     pilotDisplay.codCapNgwee !== null
