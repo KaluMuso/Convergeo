@@ -27,6 +27,7 @@ import { PickupCredentialsBlock } from "../_components/pickup-credentials";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -34,7 +35,6 @@ import {
   type DispatchOrderEvent,
 } from "./_components/dispatch-timeline";
 import { DoorPaymentBlock } from "./_components/door-payment";
-import { isDeliveryFinished } from "./_components/delivery-finished";
 import { OrderPostDeliveryActions } from "./_components/order-post-delivery-actions";
 import { ReportProblemBlock } from "./_components/report-problem";
 import { ReviewPromptBlock } from "./_components/review-prompt";
