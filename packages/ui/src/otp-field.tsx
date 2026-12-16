@@ -212,7 +212,7 @@ export function OtpField({
           aria-label={getDigitAriaLabel(index)}
           className={cx(
             "size-11 min-h-11 min-w-11 flex-1 rounded bg-surface text-center font-mono text-body text-text",
-            "border border-border",
+            "border border-border-input",
             "transition-[border-color,box-shadow] duration-fast ease-std",
             "motion-reduce:transition-none",
             "focus-visible:outline-none focus-visible:shadow-focusRing",

@@ -20,10 +20,15 @@ from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
-from app.services.payments.network import network_for_msisdn, rail_matches_number
+from app.services.payments.network import (
+    is_zamtel_number,
+    network_for_msisdn,
+    rail_matches_number,
+)
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
 from app.services.payouts.policy import load_payout_policy, sent_amount_ngwee, snapshot_fee_ngwee
+from app.services.vendor_plans.resolver import flag_enabled
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field, field_validator
@@ -31,6 +36,8 @@ from pydantic import Field, field_validator
 router = APIRouter(prefix="/vendor/payouts", tags=["vendor-payouts"])
 
 PAYOUT_RAILS = frozenset({"mtn", "airtel", "zamtel"})
+# Zamtel payouts stay refused (server-side) until this flag is turned on.
+ZAMTEL_PAYOUT_FLAG = "payout_zamtel_enabled"
 METHOD_CHANGE_LIMIT_PER_DAY = 5
 VENDOR_READ_LIMIT_PER_MINUTE = 120
 MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
@@ -57,7 +64,7 @@ class PayoutBalances(StrictModel):
     # Payout policy (platform_config): auto-payout once released balance reaches the
     # threshold; the vendor-borne transfer fee is deducted from each payout (0 when the
     # platform absorbs it). UI: "K{released} of K{threshold} until your next payout".
-    payout_threshold_ngwee: int = 15_000
+    payout_threshold_ngwee: int = 30_000
     payout_fee_ngwee: int = 0
 
 
@@ -566,6 +573,13 @@ async def change_payout_method(
     )
 
     normalized_msisdn = _normalize_msisdn(body.payout_msisdn)
+    if re.fullmatch(r"0\d{9}", normalized_msisdn) is None:
+        raise AppError(
+            code="invalid_msisdn",
+            message="Enter the Mobile Money number as 10 digits, for example 0971234567",
+            http_status=422,
+            details={"field": "payout_msisdn"},
+        )
     if body.payout_rail not in PAYOUT_RAILS:
         raise AppError(
             code="invalid_rail",
@@ -573,7 +587,9 @@ async def change_payout_method(
             http_status=400,
         )
 
-    if not rail_matches_number(normalized_msisdn, body.payout_rail):
+    if not rail_matches_number(normalized_msisdn, body.payout_rail) or (
+        is_zamtel_number(normalized_msisdn) and body.payout_rail != "zamtel"
+    ):
         raise AppError(
             code="payout.rail_number_mismatch",
             message="This number belongs to a different mobile money network",
@@ -582,6 +598,19 @@ async def change_payout_method(
                 "field": "payout_rail",
                 "rail": body.payout_rail,
                 "detected_rail": network_for_msisdn(normalized_msisdn),
+            },
+        )
+
+    if (body.payout_rail == "zamtel" or is_zamtel_number(normalized_msisdn)) and not flag_enabled(
+        service_client.client, ZAMTEL_PAYOUT_FLAG
+    ):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "message_key": "vendor.payouts.errors.zamtelUnavailable",
             },
         )
 

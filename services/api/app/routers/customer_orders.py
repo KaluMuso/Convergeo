@@ -442,6 +442,13 @@ def build_customer_timeline(
             )
         )
 
+    # The order exists, so "Placed" is always done. Nothing else is promoted:
+    # "current" here means the latest stage reached, and the seller has not
+    # confirmed yet, so no later step may claim to be live.
+    placed_step = next((step for step in steps if step.step_key == "placed"), None)
+    if placed_step is not None and placed_step.state == "current":
+        placed_step.state = "completed"
+
     if status == "cancelled":
         steps.append(
             TimelineStepOut(

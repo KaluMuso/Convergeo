@@ -19,8 +19,8 @@ import "../globals.css";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s · Vergeo5 Vendor",
-    default: "Vergeo5 Vendor",
+    template: "%s · Convergeo Vendor",
+    default: "Convergeo Vendor",
   },
   icons: {
     icon: [

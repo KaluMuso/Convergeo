@@ -30,14 +30,22 @@ export type HeroCarouselLabels = {
   next: string;
   slideOf: (current: number, total: number) => string;
   ariaLabel?: string;
+  /** Toggle auto-advance (visible control). */
+  pause?: string;
+  resume?: string;
 };
 
 export type HeroCarouselProps = {
   slides: HeroCarouselSlide[];
   labels: HeroCarouselLabels;
   className?: string;
-  /** Stable id for the primary heading (slide 1). */
+  /**
+   * Stable id for the page h1. When `permanentHeading` is set, one h1 is rendered
+   * outside hidden/inert slides so it stays available to assistive tech.
+   */
   headingId?: string;
+  /** Static home headline (not tied to the active slide). */
+  permanentHeading?: ReactNode;
   autoAdvanceMs?: number;
 };
 
@@ -70,6 +78,7 @@ export function HeroCarousel({
   labels,
   className,
   headingId,
+  permanentHeading,
   autoAdvanceMs = DEFAULT_AUTO_ADVANCE_MS,
 }: HeroCarouselProps) {
   const carouselId = useId();
@@ -81,6 +90,7 @@ export function HeroCarousel({
   const [isDocumentVisible, setIsDocumentVisible] = useState(true);
   const [isOnScreen, setIsOnScreen] = useState(true);
   const [userInteracted, setUserInteracted] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const prefersReducedData = usePrefersReducedData();
@@ -209,6 +219,7 @@ export function HeroCarousel({
   useEffect(() => {
     if (
       !canAutoAdvance ||
+      isPaused ||
       isHovered ||
       isFocused ||
       !isDocumentVisible ||
@@ -231,6 +242,7 @@ export function HeroCarousel({
     isFocused,
     isHovered,
     isOnScreen,
+    isPaused,
     scrollToIndex,
     userInteracted,
   ]);
@@ -240,6 +252,7 @@ export function HeroCarousel({
   }
 
   const regionLabel = labels.ariaLabel ?? labels.slideOf(currentIndex + 1, total);
+  const showPauseControl = total > 1 && canAutoAdvance && labels.pause && labels.resume;
 
   return (
     <section
@@ -271,6 +284,11 @@ export function HeroCarousel({
         ["--hero-dots-clearance" as string]: total > 1 ? "3rem" : "0px",
       }}
     >
+      {permanentHeading && headingId ? (
+        <h1 id={headingId} className="sr-only">
+          {permanentHeading}
+        </h1>
+      ) : null}
       <div
         ref={stripRef}
         onScroll={handleScroll}
@@ -288,14 +306,13 @@ export function HeroCarousel({
         {slides.map((slide, index) => {
           const isActive = index === currentIndex;
           const slideLabel = labels.slideOf(index + 1, total);
-          const hasHeading = Boolean(slide.title);
-
           return (
             <div
               key={`${carouselId}-${slide.key}`}
               data-testid={`hero-carousel-slide-${index}`}
               aria-label={slideLabel}
               aria-hidden={!isActive}
+              inert={!isActive ? true : undefined}
               style={{
                 position: "relative",
                 flex: "0 0 100%",
@@ -328,15 +345,7 @@ export function HeroCarousel({
                       {slide.eyebrow}
                     </p>
                   ) : null}
-                  {slide.title ? (
-                    hasHeading && index === 0 && headingId ? (
-                      <h1 id={headingId} className="v-hero__title font-display">
-                        {slide.title}
-                      </h1>
-                    ) : (
-                      <p className="v-hero__title font-display">{slide.title}</p>
-                    )
-                  ) : null}
+                  {slide.title ? <p className="v-hero__title font-display">{slide.title}</p> : null}
                   {slide.subtitle ? <p className="v-hero__subtitle">{slide.subtitle}</p> : null}
                   {slide.cta ? (
                     <div
@@ -438,10 +447,30 @@ export function HeroCarousel({
               bottom: "calc(var(--sp-3) + var(--hero-overlap, 0px))",
               display: "flex",
               justifyContent: "center",
+              alignItems: "center",
+              gap: "var(--sp-2)",
               zIndex: 3,
               pointerEvents: "none",
+              flexWrap: "wrap",
+              paddingInline: "var(--sp-3)",
             }}
           >
+            {showPauseControl ? (
+              <button
+                type="button"
+                data-testid="hero-carousel-pause"
+                className={`v-hero__pause ${glassClass("card")}`}
+                aria-pressed={isPaused}
+                onClick={() => setIsPaused((paused) => !paused)}
+                style={{
+                  minHeight: `${CONTROL_MIN_SIZE_PX}px`,
+                  minWidth: `${CONTROL_MIN_SIZE_PX}px`,
+                  pointerEvents: "auto",
+                }}
+              >
+                {isPaused ? labels.resume : labels.pause}
+              </button>
+            ) : null}
             <div
               className={`v-hero__dots-pill ${glassClass("card")}`}
               style={{
@@ -482,7 +511,7 @@ export function HeroCarousel({
                       background:
                         index === currentIndex
                           ? "var(--primary)"
-                          : "color-mix(in srgb, var(--panel-text) 45%, transparent)",
+                          : "color-mix(in srgb, var(--panel-text) 72%, transparent)",
                       transition: prefersReducedMotion
                         ? undefined
                         : "width var(--dur) var(--ease-std)",

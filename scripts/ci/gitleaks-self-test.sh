@@ -138,11 +138,13 @@ card_test = "apps/customer/app/[locale]/(shop)/checkout/card/[paymentId]/page.te
 expected = {
     f"{historical_commit}:{manifest}:generic-api-key:{line}"
     for line in (360, 394, 408, 453, 455, 456, 457, 509)
-} | {f"{card_commit}:{card_test}:generic-api-key:{line}" for line in (727, 728, 729)}
+} | {f"{card_commit}:{card_test}:generic-api-key:{line}" for line in (727, 728, 729)} | {
+    "48f6b23a191f23b7f621850ee161bb4d475a563e:services/api/tests/test_isr_revalidate.py:generic-api-key:93"
+}
 entries = [line.strip() for line in ignore.read_text().splitlines()
            if line.strip() and not line.lstrip().startswith("#")]
-if len(entries) != 11 or set(entries) != expected:
-    raise SystemExit("gitleaks-self-test: exception set differs from eleven approved fingerprints")
+if len(entries) != 12 or set(entries) != expected:
+    raise SystemExit("gitleaks-self-test: exception set differs from twelve approved fingerprints")
 
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.DEVNULL).decode().strip()

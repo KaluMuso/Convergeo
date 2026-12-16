@@ -50,7 +50,7 @@ const labels: ComparisonLabels = {
   deliveryFeeFree: "Free delivery",
   deliveryFeePlus: "+{fee} delivery",
   chipCod: "Pay on delivery",
-  chipEscrow: "Held by Vergeo5",
+  chipEscrow: "Held by Convergeo",
   readyIn: "Ready in {days} days",
 };
 

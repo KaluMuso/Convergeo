@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseCourierMessage } from "./courier-message";
 
 const SAMPLE = [
-  "Vergeo5 delivery request ord-1a2b3c4d for Rider One",
+  "Convergeo delivery request ord-1a2b3c4d for Rider One",
   "Pickup: Lusaka Electronics - Manda Hill Mall - GPS https://maps.google.com/?q=-15.396500,28.322800",
   "Drop-off: Kabulonga - Near Shell garage - GPS https://maps.google.com/?q=-15.410000,28.330000",
   "Items: 1 x Phone",

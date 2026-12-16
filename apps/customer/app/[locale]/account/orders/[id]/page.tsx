@@ -1,4 +1,4 @@
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages } from "@vergeo/config";
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -86,6 +86,8 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     raw(key: string): unknown;
   };
 
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
+
   const api = createOrdersApiClient(() => accessToken);
 
   let order: OrderDetail;
@@ -143,6 +145,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       completed: t("timeline.explain.completed"),
       cancelled: t("timeline.explain.cancelled"),
       refunded: t("timeline.explain.refunded"),
+    },
+    paymentPending: {
+      label: t("list.paymentPending"),
+      explain: t("list.paymentPendingHint"),
     },
     now: t("timeline.now"),
   };
@@ -203,7 +209,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ? t("detail.fulfilmentPickup")
             : t("detail.fulfilmentDelivery")}
           {" · "}
-          {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
+          {order.payment_mode === "cod"
+            ? t("list.paymentCod")
+            : order.paid
+              ? t("list.paymentPrepaid")
+              : t("list.paymentPending")}
         </p>
         {(order.discount_ngwee ?? 0) > 0 ? (
           <OrderYouSavedLine
@@ -229,7 +239,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <OrderTimeline
             timeline={order.timeline}
             labels={timelineLabels}
+            locale={locale}
             paymentMode={order.payment_mode}
+            paid={order.paid}
           />
         </div>
 
@@ -237,6 +249,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
               delivery={courierDelivery}
+              locale={locale}
               labels={{
                 title: t("courier.title"),
                 courier: t("courier.courier"),
@@ -270,7 +283,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               initial={doorPayment}
               labels={{
                 title: t("doorPay.title"),
-                intro: (amount) => t("doorPay.intro", { amount }),
+                intro: t.raw("doorPay.intro") as string,
                 waitingRider: t("doorPay.waitingRider"),
                 payNow: t("doorPay.payNow"),
                 sending: t("doorPay.sending"),
@@ -281,10 +294,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 checkStatus: t("doorPay.checkStatus"),
                 checking: t("doorPay.checking"),
                 failed: t("doorPay.failed"),
-                attemptsLeft: (count) => t("doorPay.attemptsLeft", { count }),
+                attemptsLeftOne: t.raw("doorPay.attemptsLeftOne") as string,
+                attemptsLeftOther: t.raw("doorPay.attemptsLeftOther") as string,
                 noAttemptsLeft: t("doorPay.noAttemptsLeft"),
                 paid: t("doorPay.paid"),
-                cash: (amount) => t("doorPay.cash", { amount }),
+                cash: t.raw("doorPay.cash") as string,
+                apiErrors: apiErrorMessages((key) => commonT(key as never)),
                 errors: {
                   invalidPhone: t("doorPay.errors.invalidPhone"),
                   operatorUnsupported: t("doorPay.errors.operatorUnsupported"),
@@ -299,6 +314,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? null : (
           <div className="min-w-0 order-6">
             <DispatchTimeline
+              locale={locale}
               fulfilment={order.fulfilment}
               status={order.status}
               courier={dispatchDetails.courier}

@@ -1,17 +1,18 @@
 {
   "app": {
-    "name": "Vergeo5",
+    "name": "⚠ Convergeo",
     "tagline": "⚠ Zambia's marketplace — pay when it arrives"
   },
   "meta": {
-    "defaultDescription": "Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Vergeo5.",
-    "defaultTitle": "Vergeo5 — Zambia marketplace"
+    "defaultDescription": "⚠ Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Convergeo.",
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace"
   },
   "common": {
     "loading": "Ikuyenda…",
     "retry": "Yesaninso",
     "servicesComingSoon": "Ntchito (services) zikubwera posachedwa. Kusungitsa kutsegulidwa zonse zikakonzeka.",
-    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka."
+    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -22,11 +23,11 @@
   "greeting": "Moni, {name}!",
   "install": {
     "action": "Ika app",
-    "body": "Onjezani Vergeo5 pa home screen kuti mufike mwachangu ndi app ya full-screen.",
+    "body": "⚠ Onjezani Convergeo pa home screen kuti mufike mwachangu ndi app ya full-screen.",
     "dismiss": "Osati pano",
-    "title": "Ikani Vergeo5",
+    "title": "⚠ Ikani Convergeo",
     "updateAction": "Reload kuti mu-update",
-    "updateBody": "Version yatsopano ya Vergeo5 yalipo."
+    "updateBody": "⚠ Version yatsopano ya Convergeo yalipo."
   },
   "offline": {
     "body": "Palibe connection pano. Mapeji omwe mwaonako kale amagwirabe ntchito — connectaninso kuti muone zonse.",
@@ -62,10 +63,9 @@
   "utilityBar": {
     "ariaLabel": "Chilankhulo, contact, ndi social links",
     "socialAria": "Social media",
-    "facebookAria": "Vergeo5 pa Facebook",
-    "twitterAria": "Vergeo5 pa X",
-    "instagramAria": "Vergeo5 pa Instagram",
-    "emailAria": "Email Vergeo5",
+    "facebookAria": "⚠ Convergeo pa Facebook",
+    "instagramAria": "⚠ Convergeo pa Instagram",
+    "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
   },
   "toast": {
@@ -95,8 +95,8 @@
     "label": "Share"
   },
   "fab": {
-    "ask": "⚠ Ask Vergeo5",
-    "askTitle": "⚠ Ask Vergeo5",
+    "ask": "⚠ Ask Convergeo",
+    "askTitle": "⚠ Ask Convergeo",
     "askHint": "Describe what you need — a product, a service or an event.",
     "askPlaceholder": "e.g. solar panel under K3,000 in Lusaka",
     "send": "Ask",
@@ -126,8 +126,8 @@
       "savedAnnounce": "Saved to your list"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Vergeo5",
-      "escrow": "Held by Vergeo5 until you're happy",
+      "ariaLabel": "⚠ Why it's safe to buy on Convergeo",
+      "escrow": "⚠ Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
       "momoCod": "Pay with Mobile Money or cash on delivery"
@@ -138,11 +138,11 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {
-    "network": "We could not reach Vergeo5. Check your data or Wi-Fi and try again. If you were paying, check My orders before paying again.",
+    "network": "⚠ We could not reach Convergeo. Check your data or Wi-Fi and try again. If you were paying, check My orders before paying again.",
     "signedOut": "Your session has ended. Please sign in again and retry.",
     "forbidden": "Your account cannot do this. If you think that is wrong, contact support.",
     "rateLimited": "Too many tries in a short time. Wait a minute and try again.",
