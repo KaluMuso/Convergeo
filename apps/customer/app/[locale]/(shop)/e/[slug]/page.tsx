@@ -6,7 +6,7 @@ import {
   buildLocaleCanonical,
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,14 +30,20 @@ import { isPastEventInstance } from "./_lib/instance-time";
 
 import type { Metadata } from "next";
 
-export const revalidate = 300;
+/**
+ * Private-event access reads `cookies()` (and `searchParams` for `?private=1`).
+ * Segment `revalidate` + `cookies()` makes production builds throw
+ * `DYNAMIC_SERVER_USAGE` (HTTP 500 on Vercel). Public slugs still ISR-cache via
+ * `fetchEventDetail`'s `next.revalidate` when no access-proof header is sent.
+ */
+export const dynamic = "force-dynamic";
 
-const EventPageSticky = dynamic(
+const EventPageSticky = nextDynamic(
   () => import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
   { loading: () => null },
 );
 
-const TicketPicker = dynamic(
+const TicketPicker = nextDynamic(
   () => import("./_components/ticket-picker").then((mod) => mod.TicketPicker),
   {
     loading: () => (
