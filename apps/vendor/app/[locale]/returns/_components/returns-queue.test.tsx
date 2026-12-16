@@ -3,9 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
+const sessionState = vi.hoisted(() => ({
+  value: { session: { access_token: "token" } as { access_token: string } | null, loading: false },
+}));
 
 vi.mock("@vergeo/auth/use-session", () => ({
-  useSession: () => ({ session: { access_token: "token" }, loading: false }),
+  useSession: () => sessionState.value,
 }));
 vi.mock("@vergeo/config", () => ({ createApiClient: () => ({ request }) }));
 vi.mock("next-intl", () => ({
@@ -15,6 +18,7 @@ vi.mock("next-intl", () => ({
 import { VendorReturnsQueue } from "./returns-queue";
 
 afterEach(() => {
+  sessionState.value = { session: { access_token: "token" }, loading: false };
   cleanup();
   request.mockReset();
 });
@@ -57,10 +61,17 @@ describe("VendorReturnsQueue", () => {
     ]);
     request.mockRejectedValueOnce(new Error("Refunds are paused right now."));
     render(<VendorReturnsQueue locale="en" />);
-    await user.click(await screen.findByText("actions.accept"));
-    expect(screen.getByText("confirm.acceptBodyCash")).toBeTruthy();
-    await user.click(screen.getByText("confirm.acceptCta"));
+    await user.click(await screen.findByText("vendor.returns.actions.accept"));
+    expect(screen.getByText("vendor.returns.confirm.acceptBodyCash")).toBeTruthy();
+    await user.click(screen.getByText("vendor.returns.confirm.acceptCta"));
     expect(await screen.findByText("Refunds are paused right now.")).toBeTruthy();
-    expect(screen.queryByText("errors.actionFailed")).toBeNull();
+    expect(screen.queryByText("vendor.returns.errors.actionFailed")).toBeNull();
+  });
+
+  it("keeps the loading skeleton, not the empty state, while the session resolves (#1606)", () => {
+    sessionState.value = { session: null, loading: true };
+    render(<VendorReturnsQueue locale="en" />);
+    expect(screen.queryByTestId("returns-empty-state")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
   });
 });

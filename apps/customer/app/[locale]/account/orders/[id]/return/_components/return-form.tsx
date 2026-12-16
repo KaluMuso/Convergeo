@@ -37,6 +37,8 @@ export type ReturnFormLabels = {
   statusAccepted: string;
   statusRefunded: string;
   statusNotAccepted: string;
+  /** Shown instead of the form while a return on this item is already open (#1602). */
+  openReturn: string;
 };
 
 type ReturnPreview = {
@@ -51,6 +53,7 @@ type ReturnPreview = {
   };
   lane2_eligible?: boolean;
   lane2_reason?: string | null;
+  open_return_status?: string | null;
 };
 
 type SubmitReturnResponse = {
@@ -318,6 +321,10 @@ export function ReturnForm({
           data-testid="return-status"
         >
           {statusLabel(shownStatusKey, labels)}
+        </p>
+      ) : preview?.open_return_status ? (
+        <p className="text-sm font-medium text-display-ink" role="status">
+          {labels.openReturn}
         </p>
       ) : submitted ? (
         <p className="text-sm font-medium text-display-ink" role="status">

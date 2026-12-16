@@ -213,6 +213,7 @@
       "total": "Remboursement total"
     },
     "windowExpired": "Plus de 48 heures sont passées : les retours sont fermés. Contactez-nous pour de l'aide.",
+    "openReturn": "Un retour pour cet article est déjà ouvert. Nous vous informerons sur cette page dès que la boutique répondra.",
     "loading": "Chargement du formulaire de retour…",
     "submit": "Envoyer la demande de retour",
     "submitting": "Envoi…",

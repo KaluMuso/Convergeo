@@ -39,7 +39,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
   const t = useTranslations("vendor.returns");
   const tEmpty = useTranslations("vendor.boards.states.returns");
   const tCommon = useTranslations("common");
-  const { session } = useSession();
+  const { session, loading: sessionLoading } = useSession();
   const [items, setItems] = useState<VendorReturnItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -50,7 +50,11 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
   const loadQueue = useCallback(async () => {
     const token = session?.access_token;
     if (!token) {
-      setLoading(false);
+      // Keep the skeleton up until the session has resolved, so a shop never sees
+      // "No return requests" for a moment (#1606).
+      if (!sessionLoading) {
+        setLoading(false);
+      }
       return;
     }
     setLoadFailed(false);
@@ -68,7 +72,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, sessionLoading]);
 
   useEffect(() => {
     void loadQueue();
@@ -97,7 +101,9 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
         } else if (result?.status === "awaiting_hand_refund") {
           notify.success(t("toast.handRefundAccepted"));
         } else {
-          notify.success(t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) }));
+          notify.success(
+            t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) }),
+          );
         }
       } catch (error) {
         // Show the server's real reason; the generic text is only the fallback.
@@ -194,6 +200,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
                     amount: formatK(item.fee_breakdown.total_ngwee ?? 0),
                   })}
                 </p>
+                <p className="text-sm text-text-2">{t("card.returnTripPilot")}</p>
                 {item.evidence_count > 0 ? (
                   <div className="flex flex-col gap-2">
                     <p className="text-sm text-text-2">

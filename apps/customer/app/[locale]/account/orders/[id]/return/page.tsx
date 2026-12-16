@@ -123,6 +123,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
           success: t("return.success"),
           error: t("return.error"),
           evidenceRequired: t("return.evidence.required"),
+          openReturn: t("return.openReturn"),
         }}
       />
     </section>

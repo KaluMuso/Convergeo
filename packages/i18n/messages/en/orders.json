@@ -213,6 +213,7 @@
       "total": "Total refund"
     },
     "windowExpired": "More than 48 hours have passed, so returns are closed. Contact us for help.",
+    "openReturn": "A return for this item is already open. We will update you on this page when the shop responds.",
     "loading": "Loading return form…",
     "submit": "Send return request",
     "submitting": "Submitting…",

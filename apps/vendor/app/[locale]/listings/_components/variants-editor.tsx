@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ngweeToZmwInput } from "../[id]/edit/_lib/money";
 import {
   MAX_GROUPS,
+  MAX_VALUE_LABEL_LENGTH,
   generateMatrix,
   newKey,
   toPayload,
@@ -128,7 +129,11 @@ export function VariantsEditor({
 
   const errorText = useCallback(
     (key: VariantErrorKey | undefined) =>
-      key ? t(`listings.variants.errors.${key}`, { max: MAX_GROUPS }) : undefined,
+      key
+        ? t(`listings.variants.errors.${key}`, {
+            max: key === "valueLabelTooLong" ? MAX_VALUE_LABEL_LENGTH : MAX_GROUPS,
+          })
+        : undefined,
     [t],
   );
 
@@ -260,9 +265,14 @@ export function VariantsEditor({
                       number: vi + 1,
                     })}
                     errorMessage={errorText(errors[`groups.${gi}.values.${vi}`])}
+                    helpText={t("listings.variants.valueCounter", {
+                      count: Array.from(value.label).length,
+                      max: MAX_VALUE_LABEL_LENGTH,
+                    })}
                   >
                     <Input
                       value={value.label}
+                      maxLength={MAX_VALUE_LABEL_LENGTH}
                       data-testid={`variants-value-${gi}-${vi}`}
                       onChange={(event) =>
                         updateGroups(
