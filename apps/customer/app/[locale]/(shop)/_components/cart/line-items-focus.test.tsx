@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
@@ -77,6 +78,46 @@ describe("CartLineItem focus on remove", () => {
 
     await user.click(screen.getByTestId("cart-remove-listing-1"));
     expect(onRemove).toHaveBeenCalledWith("listing-1");
-    expect(document.activeElement?.textContent).toContain("Second item");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("Second item"));
+  });
+
+  it("falls back to the cart heading when removal unmounts the whole line", async () => {
+    const user = userEvent.setup();
+
+    function Harness() {
+      const [shown, setShown] = useState(true);
+      return (
+        <div>
+          <h1 data-testid="cart-page-header">
+            <span id="cart-title">Cart</span>
+          </h1>
+          {shown ? (
+            <CartLineItem
+              locale="en"
+              labels={labels}
+              item={{
+                id: "line-1",
+                listing_id: "listing-1",
+                vendor_id: "vendor-a",
+                qty: 1,
+                unit_price_ngwee: 50_000,
+                wholesale: false,
+                line_total_ngwee: 50_000,
+                title_override: "Only item",
+              }}
+              onQtyChange={async () => {}}
+              onRemove={async () => setShown(false)}
+            />
+          ) : null}
+        </div>
+      );
+    }
+
+    render(<Harness />);
+    await user.click(screen.getByTestId("cart-remove-listing-1"));
+    await waitFor(() =>
+      expect(screen.queryByTestId("cart-line-listing-1")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
   });
 });

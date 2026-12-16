@@ -19,7 +19,10 @@ import { VariantLineLabel } from "./variant-line-label";
 import type { CartLine, ChangeNotice } from "./mini-cart-drawer";
 
 import { cartLineTitle } from "@/lib/cart-line-title";
-import { focusAfterCartLineRemove } from "@/lib/focus-after-cart-line-remove";
+import {
+  focusAfterCartLineRemove,
+  pickCartLineFocusTarget,
+} from "@/lib/focus-after-cart-line-remove";
 
 export type CartLineItemLabels = QtyStepperLabels & {
   /** Translated fallback when a line has no resolvable title (never the listing id). */
@@ -101,9 +104,10 @@ export function CartLineItem({
   );
 
   const handleRemove = async (): Promise<void> => {
-    const removed = lineRef.current;
+    // Pick the focus target before the await: the line is detached once it is removed.
+    const target = pickCartLineFocusTarget(lineRef.current);
     await onRemove(item.listing_id);
-    focusAfterCartLineRemove(removed);
+    requestAnimationFrame(() => focusAfterCartLineRemove(target));
   };
 
   return (

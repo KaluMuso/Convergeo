@@ -824,8 +824,14 @@ function IdentityCheckoutShell({
   const busy = sessionLoading || initializing || cartLoading;
   const showContact = step === 0 && !checkoutSession;
 
+  const focusReadyRef = useRef(false);
   useLayoutEffect(() => {
     if (busy) {
+      return;
+    }
+    // Do not pull focus to the heading on first load: only when the step changes after that.
+    if (!focusReadyRef.current) {
+      focusReadyRef.current = true;
       return;
     }
     focusCheckoutStep(stepSurfaceRef.current);
