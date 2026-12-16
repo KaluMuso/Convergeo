@@ -1,6 +1,9 @@
+import { createServerClient } from "@vergeo/auth/server-client";
 import { loadNamespace, type Locale } from "@vergeo/i18n";
+import { cookies } from "next/headers";
 import { setRequestLocale } from "next-intl/server";
 
+import { PAYOUT_ZAMTEL_ENABLED_FLAG, readFeatureFlag } from "../../../../../../lib/feature-flags";
 import { VendorPage } from "../../../../_components/vendor-page";
 import { AddBranchForm } from "../../../_components/add-branch-form";
 
@@ -25,6 +28,8 @@ export default async function NewBranchPage({ params }: PageProps) {
   const { locale, businessId } = await params;
   setRequestLocale(locale);
   const vendor = await loadNamespace(locale as Locale, "vendor");
+  const supabase = createServerClient(await cookies());
+  const payoutZamtelEnabled = await readFeatureFlag(supabase, PAYOUT_ZAMTEL_ENABLED_FLAG);
   const branches = vendor.branches as { form: { title: string; intro: string } };
   return (
     <VendorPage width="form">
@@ -34,7 +39,11 @@ export default async function NewBranchPage({ params }: PageProps) {
         </h1>
         <p className="m-0 text-sm text-text-2">{branches.form.intro}</p>
       </header>
-      <AddBranchForm locale={locale} businessId={businessId} />
+      <AddBranchForm
+        locale={locale}
+        businessId={businessId}
+        payoutZamtelEnabled={payoutZamtelEnabled}
+      />
     </VendorPage>
   );
 }

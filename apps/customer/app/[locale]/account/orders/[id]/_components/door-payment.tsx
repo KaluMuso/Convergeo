@@ -12,8 +12,12 @@ import type { DoorPayment } from "../../_components/orders-api";
 
 export type DoorPaymentLabels = {
   title: string;
-  /** "Pay {amount} with mobile money when the rider is at your door." */
-  intro: (amount: string) => string;
+  /**
+   * Text templates, not functions: this object crosses the server/client boundary and
+   * Next refuses to serialise functions (that crashed the whole order page, #1583).
+   * `{amount}` and `{count}` are filled in on the client.
+   */
+  intro: string;
   waitingRider: string;
   payNow: string;
   sending: string;
@@ -24,10 +28,11 @@ export type DoorPaymentLabels = {
   checkStatus: string;
   checking: string;
   failed: string;
-  attemptsLeft: (count: number) => string;
+  attemptsLeftOne: string;
+  attemptsLeftOther: string;
   noAttemptsLeft: string;
   paid: string;
-  cash: (amount: string) => string;
+  cash: string;
   /** Shared plain-language API error sentences (common.apiErrors). */
   apiErrors?: ApiErrorMessages;
   errors: {
@@ -44,6 +49,13 @@ type DoorPaymentBlockProps = {
   initial: DoorPayment;
   labels: DoorPaymentLabels;
 };
+
+export function fillTemplate(template: string, values: Record<string, string>): string {
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.split(`{${key}}`).join(value),
+    template,
+  );
+}
 
 const POLL_MS = 5_000;
 const MAX_POLLS = 24; // ~2 minutes, the prompt's lifetime
@@ -86,7 +98,10 @@ export function DoorPaymentBlock({ orderId, accessToken, initial, labels }: Door
 
   const call = useCallback(
     async (path: string, body?: Record<string, unknown>) => {
-      const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => accessToken });
+      const client = createApiClient({
+        baseUrl: getApiBaseUrl(),
+        getToken: () => accessToken,
+      });
       return client.request<DoorPayment>(path, {
         method: "POST",
         body: JSON.stringify(body ?? {}),
@@ -170,11 +185,11 @@ export function DoorPaymentBlock({ orderId, accessToken, initial, labels }: Door
         <p className="text-sm font-medium text-display-ink">{labels.paid}</p>
       ) : null}
       {door.state === "cash" ? (
-        <p className="text-sm text-display-ink">{labels.cash(amount)}</p>
+        <p className="text-sm text-display-ink">{fillTemplate(labels.cash, { amount })}</p>
       ) : null}
       {door.state === "awaiting_arrival" ? (
         <>
-          <p className="text-sm text-text-2">{labels.intro(amount)}</p>
+          <p className="text-sm text-text-2">{fillTemplate(labels.intro, { amount })}</p>
           <p className="text-sm text-text-2">{labels.waitingRider}</p>
         </>
       ) : null}
@@ -199,7 +214,7 @@ export function DoorPaymentBlock({ orderId, accessToken, initial, labels }: Door
       {door.state === "awaiting_payment" || door.state === "failed" ? (
         <>
           <p className="text-sm text-text-2">
-            {door.state === "failed" ? labels.failed : labels.intro(amount)}
+            {door.state === "failed" ? labels.failed : fillTemplate(labels.intro, { amount })}
           </p>
           {door.can_request ? (
             <>
@@ -236,7 +251,12 @@ export function DoorPaymentBlock({ orderId, accessToken, initial, labels }: Door
                 {labels.payNow}
               </Button>
               {door.attempts_used > 0 ? (
-                <p className="text-xs text-text-2">{labels.attemptsLeft(attemptsLeft)}</p>
+                <p className="text-xs text-text-2">
+                  {fillTemplate(
+                    attemptsLeft === 1 ? labels.attemptsLeftOne : labels.attemptsLeftOther,
+                    { count: String(attemptsLeft) },
+                  )}
+                </p>
               ) : null}
             </>
           ) : (

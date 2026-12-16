@@ -139,6 +139,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
 
         <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
           <h2 className="font-display text-h3 text-display-ink">{t("article.notHelpful")}</h2>
+          <p className="text-body text-text-2">{t("article.contactHint")}</p>
           <LinkButton href={`/${locale}/contact`} variant="primary" LinkComponent={Link}>
             {t("article.contactCta")}
           </LinkButton>

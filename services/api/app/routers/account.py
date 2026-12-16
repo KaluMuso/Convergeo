@@ -8,9 +8,17 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
 from app.deps import SupabaseServiceClient, get_supabase_client
 from app.errors import AppError
+from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
+
+
+def _require_wishlist_flag(
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service, WISHLIST_FLAG)
+
 
 router = APIRouter(
     prefix="/account",
@@ -636,9 +644,14 @@ class RecentlyViewedPostRequest(BaseModel):
     product_id: str = Field(min_length=1)
 
 
-@router.get("/wishlist", response_model=WishlistResponse)
+@router.get(
+    "/wishlist",
+    response_model=WishlistResponse,
+    dependencies=[Depends(_require_wishlist_flag)],
+)
 def get_wishlist(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
     client = _user_client(current_user)
     response = (
@@ -668,10 +681,15 @@ def get_wishlist(
     return WishlistResponse(items=items)
 
 
-@router.put("/wishlist", response_model=WishlistResponse)
+@router.put(
+    "/wishlist",
+    response_model=WishlistResponse,
+    dependencies=[Depends(_require_wishlist_flag)],
+)
 def put_wishlist(
     body: WishlistPutRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
     """Replace wishlist with the provided product id set (deduped, order preserved)."""
     client = _user_client(current_user)
@@ -689,7 +707,7 @@ def put_wishlist(
         client.table("user_wishlist").insert(
             [{"user_id": current_user.id, "product_id": pid} for pid in product_ids]
         ).execute()
-    return get_wishlist(current_user)
+    return get_wishlist(current_user, service)
 
 
 @router.get("/recently-viewed", response_model=RecentlyViewedResponse)

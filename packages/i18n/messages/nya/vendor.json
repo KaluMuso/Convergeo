@@ -61,10 +61,10 @@
       "headline": "Kulemba kwaulere.",
       "headlineEmphasis": "Lipirani pokha mukagulitsa.",
       "subheadline": "Fikani ogula mu Zambia yonse with products, services, events, supplies, and your business profile — all from one vendor app.",
-      "primaryCta": "⚠ Start selling — create account",
+      "primaryCta": "⚠ Book a visit",
       "secondaryCta": "⚠ Onani commissions",
       "existingSellerCta": "Mukugulitsa kale? Tsegulani vendor portal",
-      "freeTierNote": "⚠ Sellers get the free tier (up to 30 listings) once their ID is verified and approved."
+      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20."
     },
     "valueProps": {
       "heading": "Njira zisanu zokula",
@@ -112,12 +112,12 @@
       "heading": "How it works",
       "steps": {
         "signup": {
-          "title": "⚠ Sign in with your invite",
-          "description": "⚠ Use the invite you received to sign in to the vendor app on mobile or desktop — no upfront fees."
+          "title": "⚠ Book a visit",
+          "description": "⚠ During the pilot, our team visits your shop to help you start. After the visit, you create your account at vendor.vergeo5.com. Joining is free."
         },
         "kyc": {
           "title": "⚠ Verify your ID",
-          "description": "⚠ Upload your NRC and a selfie. Same-day approval for most sellers."
+          "description": "⚠ Take a photo of your NRC and a photo of your face. We reply within 1 working day."
         },
         "list": {
           "title": "List your first products",
@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ Orders flow to your dashboard. During the pilot, customers pay cash on delivery. Online payouts are coming soon."
+          "description": "⚠ New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
         }
       }
     },
@@ -135,8 +135,8 @@
       "tiers": {
         "t1": {
           "badge": "T1 · Seller",
-          "title": "Same-day selling",
-          "description": "⚠ NRC photo + selfie. Up to 30 listings; first 5 orders capped at K500 each."
+          "title": "⚠ Start selling",
+          "description": "⚠ NRC photo + selfie. 30 products in your first month, then 20; first 5 orders capped at K500 each."
         },
         "t2": {
           "badge": "T2 · Verified business",
@@ -156,20 +156,20 @@
       }
     },
     "payout": {
-      "heading": "⚠ Online payouts: coming soon",
+      "heading": "⚠ Payouts to Mobile Money",
       "promise": "⚠ During the pilot, customers pay cash on delivery.",
-      "body": "⚠ Customer payments are held in escrow until delivery. Payouts to your Mobile Money number are coming soon; until then we will confirm settlement details with each seller."
+      "body": "⚠ We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
       "items": {
         "fees": {
           "question": "⚠ Are there monthly fees?",
-          "answer": "⚠ No. Convergeo is free to list at launch. You pay a commission only when you sell. The free tier includes up to 30 listings."
+          "answer": "⚠ No. Convergeo is free to list at launch. You pay a commission only when you sell. You can list 30 products in your first month, then 20."
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Customers pay with Mobile Money, card, or cash on delivery. Online payouts are coming soon — we will confirm timing with each seller."
+          "answer": "⚠ Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -177,15 +177,19 @@
         },
         "kyc": {
           "question": "How long does verification take?",
-          "answer": "⚠ T1 sellers with a valid NRC and selfie are typically approved the same day. Nothing goes live until you pass KYC."
+          "answer": "⚠ We reply within 1 working day. Buyers cannot see your products until your ID check is done."
         }
       }
     },
+    "bookVisit": {
+      "label": "⚠ Book a visit",
+      "hint": "⚠ Prefer a team visit to your shop? We cover Lusaka Mon–Sat."
+    },
     "cta": {
       "heading": "⚠ Ready to sell on Convergeo?",
-      "body": "⚠ Create your seller account, verify your ID, and start listing as soon as you are approved. Listing tools unlock only after admin approval.",
-      "button": "⚠ Create seller account",
-      "loadingLabel": "Tsegulaniing invite onboarding",
+      "body": "⚠ During the pilot, selling is by invitation. Book a visit and our team will come to your shop. After the visit, you create your account and we check your ID.",
+      "button": "⚠ Book a visit",
+      "loadingLabel": "⚠ Opening…",
       "haveAccountSignIn": "⚠ Already have a seller account? Sign in"
     }
   },
@@ -245,7 +249,7 @@
       "legalNameHelp": "It must be the same as the name on your mobile money.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
-      "momoHelp": "⚠ MTN or Airtel number registered in your name for payouts.",
+      "momoHelp": "⚠ An MTN or Airtel number in your name. This is where we will send your sales money.",
       "continue": "Continue",
       "uploading": "Uploading…",
       "capture": "Take photo",
@@ -350,7 +354,7 @@
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
-      "permissionDenied": "⚠ Mulibe access to this seller application. Use the account that received the invite, or contact Convergeo.",
+      "permissionDenied": "⚠ This sign-up belongs to another account. Sign in with the email you signed up with, or email support@vergeo5.com.",
       "draftLocked": "You are approved, so shop details can't be changed here. Contact us to change them.",
       "notFound": "We couldn't find your sign-up. Contact us for help.",
       "retryHint": "Onani connection yanu, then try again."
@@ -498,9 +502,9 @@
       "brandPlaceholder": "e.g. Samsung",
       "categoryLabel": "Category",
       "categoryPlaceholder": "Choose a category",
-      "submit": "Tumizani for review",
-      "submitting": "Tumizaniting…",
-      "moderationNotice": "Buyers can't see it until our team says it is OK.",
+      "submit": "Save and add photos",
+      "submitting": "Saving…",
+      "moderationNotice": "You add photos on the next screen. Buyers can't see the product until our team says it is OK.",
       "details": {
         "about": "About this item",
         "heading": "Product details",
@@ -596,15 +600,16 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
       "live": "Your product is on sale!",
-      "moderation": "Tumizanited for review — we will notify you on WhatsApp.",
+      "moderation": "⚠ Saved. Add a photo, then tap Publish listing to send it for checking.",
       "evidence": "⚠ Draft saved. Add evidence photos before publishing.",
-      "draft": "Saved. It is not on sale yet."
+      "draft": "Saved. Add a photo, then tap Publish listing when you're ready to sell."
     },
     "errors": {
       "required": "Please fill this in",
@@ -779,7 +784,11 @@
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
-        "removed": "Listing removed."
+        "removed": "Listing removed.",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "Could not load listings. Try again.",
@@ -805,6 +814,7 @@
         "choose": "Select a branch",
         "inactive": "Inactive",
         "pooled": "Available pooled stock: {qty}",
+        "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
         "retry": "Retry the same operation",
@@ -919,7 +929,7 @@
       "heading": "Malangizo ogulitsa bwino",
       "photos": {
         "title": "Photos (up to 8)",
-        "body": "Use daylight and a plain background. The first photo is the cover buyers see. Show the front, back, labels and any marks or damage."
+        "body": "You add photos after you save the product. Use daylight and a plain background. The first photo is the cover buyers see. Show the front, back, labels and any marks or damage."
       },
       "title": {
         "title": "Title",
@@ -1132,6 +1142,7 @@
   "orders": {
     "meta": {
       "title": "⚠ Order detail — Convergeo Vendor",
+      "detailTitle": "⚠ Order {code} — Convergeo Vendor",
       "description": "View order items, payment context, timeline, and fulfilment actions."
     },
     "title": "Order",
@@ -1148,7 +1159,8 @@
       "shipped": "Sent",
       "delivered": "Delivered",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "readyForRider": "Ready for the rider"
     },
     "fulfilment": {
       "delivery": "Delivery",
@@ -1158,7 +1170,10 @@
       "heading": "Payment",
       "cod": "Cash on delivery — buyer pays when it arrives",
       "paid": "⚠ Paid — held in escrow",
-      "unpaid": "Not paid yet"
+      "unpaid": "Not paid yet",
+      "cashToCollect": "Cash to collect from the buyer",
+      "includesFee": "Includes delivery fee",
+      "deliveryFee": "Delivery fee"
     },
     "items": {
       "heading": "Items",
@@ -1205,7 +1220,8 @@
         "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
-        "ready_for_pickup": "The customer is told to come and collect it from you."
+        "ready_for_pickup": "The customer is told to come and collect it from you.",
+        "ready_for_collection": "The customer is told it is ready for the rider. Next, hand the parcel to the rider."
       }
     },
     "success": {
@@ -1213,7 +1229,8 @@
       "rejected": "Order turned down. The buyer has been told.",
       "packed": "Now packing.",
       "shipped": "Marked as sent.",
-      "ready": "Ready for the buyer to collect."
+      "ready": "Ready for the buyer to collect.",
+      "readyForRider": "Marked ready for the rider."
     },
     "errors": {
       "loadFailed": "We couldn't open this order. Pull down to try again.",
@@ -1247,7 +1264,8 @@
       "unpaidExplainer": "The customer hasn't paid yet. Don't pack or send anything until payment shows as received.",
       "cod": {
         "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
-        "settlement": "⚠ Convergeo settles the order money with you — you don't need to chase the rider or the customer."
+        "settlement": "⚠ Convergeo settles the order money with you — you don't need to chase the rider or the customer.",
+        "callFirst": "⚠ Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery."
       },
       "steps": {
         "confirm": {
@@ -1272,6 +1290,10 @@
         },
         "awaitDelivery": {
           "title": "On the way with the rider",
+          "body": "Nothing to do now. The rider delivers it and we confirm the delivery with the customer."
+        },
+        "awaitDeliveryCode": {
+          "title": "On the way with the rider",
           "body": "Nothing to do now. The customer gives the rider a code to confirm delivery."
         },
         "awaitConfirmation": {
@@ -1289,6 +1311,10 @@
         "unknown": {
           "title": "Check this order",
           "body": "Refresh to see the latest status."
+        },
+        "awaitRider": {
+          "title": "Hand the parcel to the rider",
+          "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
         }
       }
     }
@@ -1447,7 +1473,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "⚠ Product Q&A"
     },
     "stats": {
       "live": "Live today",
@@ -1482,6 +1509,14 @@
     },
     "sheet": {
       "title": "{action}?",
+      "titles": {
+        "confirm": "⚠ Do you have this order ready to sell?",
+        "pack": "⚠ Start packing this order?",
+        "ship": "⚠ Mark this order as sent?",
+        "ready_for_pickup": "⚠ Is this order ready for the buyer to collect?",
+        "ready_for_collection": "⚠ Is this order ready for the rider?",
+        "reject": "⚠ Cancel this order?"
+      },
       "body": "⚠ {title} · {amount}",
       "confirm": "Yes, continue",
       "cancel": "Not now"
@@ -1492,7 +1527,7 @@
     },
     "emptyNeedsAction": {
       "title": "Nothing waiting on you",
-      "body": "New orders show up here first. We also send you a WhatsApp message when one arrives."
+      "body": "⚠ New orders show up here first."
     },
     "emptyFiltered": {
       "title": "No orders in this view",
@@ -1508,7 +1543,8 @@
       "awaitDelivery": "Ili ndi woyendetsa",
       "awaitConfirmation": "Yafika — kudikira kasitomala",
       "done": "Yatha",
-      "cancelled": "Yathetsedwa"
+      "cancelled": "Yathetsedwa",
+      "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
       "before": "Dispatch cut-off 14:00 · {time} left",
@@ -1535,7 +1571,7 @@
       "escrowHeld": "⚠ Held in escrow",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "We pay you after the buyer gets the order. These figures match your ledger accounts exactly."
+      "ledgerNote": "⚠ Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
     },
     "hold": {
       "noticeTitle": "⚠ Payouts paused for 24 hours",
@@ -1588,7 +1624,9 @@
       "resendIn": "Resend in {seconds}s",
       "submit": "⚠ Save payout method",
       "saving": "Saving…",
-      "success": "⚠ Payout method updated. Payouts are paused for 24 hours."
+      "success": "⚠ Payout method updated. Payouts are paused for 24 hours.",
+      "savedZamtelReadOnly": "⚠ Saved Mobile Money number (Zamtel) ending in {last4}",
+      "savedZamtelNote": "⚠ Zamtel payouts are not live yet. We still have this number on file. You can switch to MTN or Airtel below."
     },
     "errors": {
       "loadFailed": "⚠ Could not load payouts. Pull to refresh.",
@@ -1603,7 +1641,8 @@
       "rateLimited": "Too many tries. Wait a minute, then try again.",
       "methodChangeLimit": "⚠ Too many payout method changes today. Try again tomorrow.",
       "retryHint": "Check your connection, then try again.",
-      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it."
+      "networkMismatch": "⚠ This number is on a different network. Choose the network that matches it.",
+      "zamtelUnavailable": "⚠ Zamtel Mobile Money is not available for payouts yet. Use an MTN or Airtel number."
     },
     "pilot": {
       "badge": "Sizinayambe",
@@ -1629,7 +1668,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "Once your released balance reaches K150, we send the full balance. The Lenco transfer fee (currently K8.50) is deducted from each payout and shown in your payout history. During the pilot, our team approves each payout before it is sent."
+    "feeNote": "⚠ When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -2459,6 +2498,38 @@
       "alreadyQuoted": "You already have an active quote on this job."
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "⚠ Product questions — Convergeo Vendor",
+      "description": "Approve and answer buyer questions on your listed products."
+    },
+    "title": "Product questions",
+    "intro": "Buyers asked about products you sell. Approve a question to show it publicly, or answer to publish it with your reply.",
+    "loading": "Loading questions…",
+    "empty": "No questions waiting",
+    "results": "{count, plural, one {# question waiting} other {# questions waiting}}",
+    "card": {
+      "productLink": "View product",
+      "productUnknown": "Product",
+      "answerLabel": "Your answer"
+    },
+    "actions": {
+      "approve": "Approve",
+      "approving": "Approving…",
+      "publishAnswer": "Publish answer",
+      "submitting": "Saving…"
+    },
+    "status": {
+      "approved": "Question approved.",
+      "answered": "Answer published."
+    },
+    "errors": {
+      "loadTitle": "Could not load questions",
+      "loadFailed": "Check your connection and try again.",
+      "actionFailed": "That did not work. Try again.",
+      "alreadyHandled": "This question was already handled. Refreshing the list."
+    }
+  },
   "reviews": {
     "meta": {
       "title": "⚠ Customer reviews — Convergeo Vendor",
@@ -2605,6 +2676,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "⚠ Product Q&A",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Ma-draft a WhatsApp",
@@ -3279,7 +3351,7 @@
   },
   "trial": {
     "banner": "⚠ Free Business plan until {date}",
-    "detail": "⚠ No plan fee is charged during your trial."
+    "detail": "⚠ No plan fee is charged during your trial. Your first month starts when your shop is approved: 30 products in your first month, then 20."
   },
   "extras": {
     "title": "⚠ Extras",
@@ -3327,8 +3399,8 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "title": "Payouts are paid daily by our team",
-        "body": "During the pilot our team approves each payout. Once your released balance reaches K150 we send it, minus the Lenco transfer fee (currently K8.50). Open Payouts to add your payout number."
+        "title": "⚠ Payouts to your Mobile Money",
+        "body": "⚠ When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {
@@ -3364,6 +3436,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "⚠ Asked {date}"
     }
   },
   "source": {
@@ -3521,6 +3596,50 @@
     "notReady": {
       "title": "Your shop is not live yet",
       "body": "You can print your sticker once your shop is approved and has a shop link."
+    }
+  },
+  "boards": {
+    "states": {
+      "returns": {
+        "emptyTitle": "⚠ No return requests",
+        "emptyBody": "⚠ When a customer asks to return an item, it shows up here for you to accept or contest.",
+        "emptyCta": "⚠ View orders",
+        "errorTitle": "⚠ Could not load return requests",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "disputes": {
+        "emptyTitle": "⚠ No disputes",
+        "emptyBody": "⚠ If a customer opens a dispute on an order, you will see it here to respond.",
+        "errorTitle": "⚠ Could not load disputes",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "reviews": {
+        "emptyTitle": "⚠ No reviews yet",
+        "emptyBody": "⚠ Verified-purchase reviews from customers will appear here so you can reply.",
+        "errorTitle": "⚠ Could not load reviews",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "jobs": {
+        "emptyTitle": "⚠ No matched jobs",
+        "emptyBody": "⚠ Jobs that fit your service categories will appear here. Add or publish services to get matched.",
+        "emptyCta": "⚠ Manage services",
+        "errorTitle": "⚠ Could not load jobs",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "rfq": {
+        "emptyTitle": "⚠ No quote requests",
+        "emptyBody": "⚠ Direct quote requests on your made-to-order listings and quote-based services appear here.",
+        "emptyCta": "⚠ Add a service",
+        "errorTitle": "⚠ Could not load quote requests",
+        "errorBody": "⚠ Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "⚠ No offers yet",
+        "emptyBody": "⚠ Create an offer to show deal badges on your products in the shop.",
+        "emptyCta": "⚠ Create offer",
+        "errorTitle": "⚠ Could not load offers",
+        "errorBody": "⚠ Check your connection, then try again."
+      }
     }
   }
 }

@@ -1138,6 +1138,19 @@ def _supersede_own_pending_sessions(customer_id: str) -> int:
     superseded = run_sql_script(
         f"""
 BEGIN;
+-- Lock first, as its own statement. Order creation holds this same row lock
+-- for its whole transaction; a prepaid order leaves the group 'pending', so a
+-- single UPDATE would evaluate NOT EXISTS (orders/payments) on the snapshot
+-- taken before the lock wait and could abandon a group that just got orders.
+-- Under READ COMMITTED the next statement takes a fresh snapshot.
+DO $lock$
+BEGIN
+  PERFORM 1 FROM public.checkout_groups
+  WHERE customer_id = {customer_sql} AND status = 'pending'
+  ORDER BY id
+  FOR UPDATE;
+END
+$lock$;
 WITH superseded AS (
   UPDATE public.checkout_groups cg
   SET status = 'abandoned'

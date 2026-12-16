@@ -11,7 +11,8 @@
     "loading": "Loading…",
     "retry": "Try again",
     "servicesComingSoon": "Services are coming soon. Booking opens when the service team is ready.",
-    "eventsComingSoon": "Events are coming soon. Ticket sales open when the event team is ready."
+    "eventsComingSoon": "Events are coming soon. Ticket sales open when the event team is ready.",
+    "featureUnavailable": "This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -63,7 +64,6 @@
     "ariaLabel": "Language, contact, and social links",
     "socialAria": "Social media",
     "facebookAria": "Convergeo on Facebook",
-    "twitterAria": "Convergeo on X",
     "instagramAria": "Convergeo on Instagram",
     "emailAria": "Email Convergeo",
     "countryCode": "ZM"
@@ -147,7 +147,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "Lusaka delivery"
     }
   },
   "apiErrors": {
