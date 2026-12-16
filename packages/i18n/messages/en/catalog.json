@@ -499,6 +499,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Choose {group}",
+      "selected": "Selected: {value}",
       "soldOut": "{value} (sold out)",
       "unavailable": "{value} (not available with your other choices)",
       "required": "Choose {options} to add this to your cart",
