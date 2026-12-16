@@ -1,13 +1,13 @@
 # Vendor payout policy and runbook (King, 7 Dec 2026)
 
-Replaces the earlier "K200 daily" and "weekly Tuesday batch" ideas.
+Replaces the earlier "K200 daily" and "weekly Tuesday batch" ideas. There is no weekly/Friday payment day; payouts go within 24 hours of the K300 threshold (King, 14 Dec 2026).
 
 ## Policy
 
-- When a vendor's **released** balance (past the 48h escrow hold) reaches **K150** (15000 ngwee), a payout of the **full balance** is queued.
+- When a vendor's **released** balance (past the 48h escrow hold) reaches **K300** (30000 ngwee) and the platform sends it within 24 hours, a payout of the **full balance** is queued.
 - The Lenco transfer fee (currently **K8.50**, 850 ngwee) is **deducted from the payout**. Example: `Payout K150.00 − Transfer fee K8.50 = K141.50 sent to MTN ••9005`. Shown on the vendor dashboard, in the SMS/email/WhatsApp payout message and in the payout history. The monthly statement CSV still shows the gross payout; a fee column is a follow-up.
-- Smaller balances roll over until they reach K150.
-- **Offboarding vendor:** pay any balance **above the fee** (below K150 is fine). If balance ≤ fee, nothing is sent, the balance stays owed and an `audit_log` row `payout.balance_not_above_fee` flags admin.
+- Smaller balances roll over until they reach K300.
+- **Offboarding vendor:** pay any balance **above the fee** (below K300 is fine). If balance ≤ fee, nothing is sent, the balance stays owed and an `audit_log` row `payout.balance_not_above_fee` flags admin.
 - Customer-refund payouts are unchanged (platform pays the Lenco fee).
 - **Approval:** auto-queue is built but OFF. Until King says "auto-payouts on" every payout is a manual, approved call. `PAYOUTS_ENABLED` stays **off between runs**.
 
@@ -15,7 +15,7 @@ Replaces the earlier "K200 daily" and "weekly Tuesday batch" ideas.
 
 | key                         | default  | meaning                                                           |
 | --------------------------- | -------- | ----------------------------------------------------------------- |
-| `payout_threshold_ngwee`    | 15000    | auto-queue when released balance ≥ this                           |
+| `payout_threshold_ngwee`    | 30000    | auto-queue when released balance ≥ this                           |
 | `payout_transfer_fee_ngwee` | 850      | Lenco fee per payout                                              |
 | `payout_fee_bearer`         | `vendor` | `vendor` = deducted; `platform` = platform absorbs (no deduction) |
 | `payout_auto_enabled`       | false    | true only after King says "auto-payouts on"                       |

@@ -3,6 +3,7 @@
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   clearWishlistLocal,
   getWishlistServerSnapshot,
@@ -42,6 +43,7 @@ export function useLocalWishlist(productSlug: string | null): {
   toggleWishlist: () => void;
   enabled: boolean;
 } {
+  const pilotHide = usePilotHideConfig();
   const snapshot = useSyncExternalStore(
     subscribeWishlist,
     getWishlistSnapshot,
@@ -54,8 +56,7 @@ export function useLocalWishlist(productSlug: string | null): {
   }, []);
 
   const isWishlisted = Boolean(
-    productSlug &&
-    parseWishlistSnapshot(snapshot).some((entry) => entry.slug === productSlug),
+    productSlug && parseWishlistSnapshot(snapshot).some((entry) => entry.slug === productSlug),
   );
 
   const toggleWishlist = useCallback(() => {
@@ -72,7 +73,7 @@ export function useLocalWishlist(productSlug: string | null): {
   return {
     isWishlisted,
     toggleWishlist,
-    enabled: mounted && Boolean(productSlug),
+    enabled: mounted && Boolean(productSlug) && pilotHide.wishlist,
   };
 }
 

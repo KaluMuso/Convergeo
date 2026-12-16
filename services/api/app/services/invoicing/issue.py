@@ -69,7 +69,9 @@ FROM public.orders o WHERE o.id = {order_sql};
 
 
 # Platform identity printed on every document (King, 6 Dec). The TPIN is typed later by
-# King as an env value, never hardcoded: INVOICE_PLATFORM_TPIN.
+# King in admin settings (platform_config key PLATFORM_TPIN_KEY); the INVOICE_PLATFORM_TPIN
+# env value is the fallback. Never hardcoded.
+PLATFORM_TPIN_KEY = "invoice_platform_tpin"
 PLATFORM_LEGAL_NAME = "Convergeo Online Services"
 PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
 PLATFORM_PACRA = "320180016220"
@@ -102,6 +104,26 @@ def load_seller_tax_ids(order_id: str) -> tuple[str | None, str | None]:
     except Exception:
         logger.info("seller tax ids unavailable for order %s", order_id, exc_info=True)
         return None, None
+
+
+def load_platform_tpin() -> str | None:
+    """Convergeo's own TPIN: admin setting first, then INVOICE_PLATFORM_TPIN; ``None`` if unset.
+
+    Best effort like the seller lookup: a missing row or an unavailable database must never
+    stop a receipt, so any problem falls through to the env value.
+    """
+    try:
+        result = run_sql_script(
+            "SELECT value #>> '{}' FROM public.platform_config "
+            f"WHERE key = '{PLATFORM_TPIN_KEY}';"
+        )
+        if result.ok and result.rows:
+            configured = str(result.rows[-1] or "").strip()
+            if configured:
+                return configured
+    except Exception:
+        logger.info("platform TPIN setting unavailable; using env fallback", exc_info=True)
+    return (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None
 
 
 def load_invoice_meta(order_id: str) -> dict[str, Any]:
@@ -154,7 +176,7 @@ WHERE o.id = {order_sql};
             "brand": "Convergeo",
             "address": PLATFORM_ADDRESS,
             "pacra": PLATFORM_PACRA,
-            "tpin": (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None,
+            "tpin": load_platform_tpin(),
             "marketplace_line": MARKETPLACE_LINE,
             "support_email": "support@vergeo5.com",
         },

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 
-from detect_ci_scope import OUTPUTS, classify
+from detect_ci_scope import OUTPUTS, classify, lane2_files
 
 
 def pr(files: list[str] | None, base: str = "release/2026-11-next", head: str = "feat/x"):
@@ -63,9 +65,25 @@ class DetectCiScopeTests(unittest.TestCase):
 
     def test_test_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
         result = pr(["services/api/tests/test_orders_unit.py"], base="master")
-        self.assertTrue(result["run_python"] and result["run_security"])
-        for key in ("run_typegen", "run_heavy", "run_perf"):
+        self.assertTrue(result["run_python"])
+        for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
             self.assertFalse(result[key], key)
+
+    def test_copy_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
+        for files in (["packages/i18n/messages/en.json", "packages/i18n/messages/bem.json"],
+                      ["apps/customer/messages/en.json"],
+                      ["packages/i18n/messages/en.json", "apps/vendor/lib/x.test.ts"]):
+            result = pr(files, base="master")
+            self.assertTrue(result["run_js"], files)
+            for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
+                self.assertFalse(result[key], (files, key))
+
+    def test_copy_plus_code_or_money_never_skips(self) -> None:
+        for files in (["packages/i18n/messages/en.json", "apps/customer/app/page.tsx"],
+                      ["packages/i18n/messages/en.json", "services/api/app/main.py"],
+                      ["packages/i18n/messages/en.json", "supabase/migrations/2026_x.sql"],
+                      ["apps/customer/lib/auth.test.ts"]):
+            self.assertTrue(pr(files, base="master")["run_security"], files)
 
     def test_test_only_exceptions_keep_normal_tiering(self) -> None:
         for path in ("services/api/tests/rls/test_x.py",
@@ -73,6 +91,33 @@ class DetectCiScopeTests(unittest.TestCase):
                      "services/api/tests/test_f1_payout_real_stack.py",
                      "services/api/tests/conftest.py"):
             self.assertTrue(pr([path], base="master")["run_heavy"], path)
+
+    def test_heavy_job_test_files_are_never_test_only(self) -> None:
+        # Scan the same sources as the classifier, independently: every API test named in
+        # any workflow or scripts/ci txt/json/py file must keep normal tiering.
+        root = Path(__file__).resolve().parents[2]
+        skip = {"pytest-file-weights.json", "detect_ci_scope.py", "test_detect_ci_scope.py"}
+        files = list((root / ".github/workflows").glob("*.yml"))
+        for ext in ("txt", "json", "py"):
+            files += list((root / "scripts/ci").glob(f"*.{ext}"))
+        named: set[str] = set()
+        for f in files:
+            if f.name not in skip:
+                named.update(re.findall(r"\btests/(test_[A-Za-z0-9_]+)\.py", f.read_text(errors="replace")))
+        self.assertGreater(len(named), 30, "scan found too few test files")
+        for name in sorted(named | {"test_authz_matrix", "test_x_pg", "test_y_db", "test_z_real_stack"}):
+            result = pr([f"services/api/tests/{name}.py"], base="master")
+            self.assertTrue(result["run_security"] and result["run_heavy"], name)
+        for name in ("test_order_creation", "test_checkout", "test_prepaid_settlement",
+                     "test_kyc_approve_atomic", "test_vendor_onboarding_beta"):
+            self.assertIn(name, named)
+
+    def test_lane2_files_flag_money_auth_migration_and_ci(self) -> None:
+        for path in ("supabase/migrations/2026_x.sql", ".github/workflows/ci.yml",
+                     "scripts/ci/detect_ci_scope.py", "services/api/app/services/payments/x.py",
+                     "services/api/app/core/auth.py"):
+            self.assertEqual(lane2_files([path]), [path])
+        self.assertEqual(lane2_files(["apps/customer/app/page.tsx", "docs/a.md"]), [])
 
     def test_docs_txt_is_not_docs_only(self) -> None:
         result = pr(["docs/ops/lenco/f2-required-nodes.txt"])

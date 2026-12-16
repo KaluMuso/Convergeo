@@ -900,3 +900,26 @@ def test_list_events_endpoint_accepts_new_filters(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["archetypes"]
     assert client.get("/events?archetype=bogus").status_code == 422
+
+
+def test_synthetic_stg_events_hidden_off_staging(
+    store: FakeSupabaseStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers.events_public import _fetch_event_by_slug, _fetch_published_events
+
+    store.events.append(
+        _event_row(
+            event_id="0e000000-0000-0000-0000-0000000000f1",
+            slug="stg-rv-20260719-launch-expo",
+            title="Synthetic staging launch expo",
+        )
+    )
+    for env in ("production", "development", ""):
+        monkeypatch.setenv("ENV", env)
+        assert "stg-rv-20260719-launch-expo" not in {
+            r["slug"] for r in _fetch_published_events(store)
+        }
+        assert _fetch_event_by_slug(store, "stg-rv-20260719-launch-expo") is None
+
+    monkeypatch.setenv("ENV", "staging")
+    assert _fetch_event_by_slug(store, "stg-rv-20260719-launch-expo") is not None

@@ -14,7 +14,7 @@ GitHub is the source of truth. This file says who is doing what; PRs carry the w
 6. **No force-push, no branch deletion, no `git stash` without a unique tag.**
 7. **When done:** mark the PR **ready for review** (not draft), set your row to `ready for review`, add one line of notes, and post the PR link in Slack.
 8. **Batch low-risk fixes; never batch risky areas.** Combine related **copy**, **i18n**, **a11y**, and **tap-target** work into **one PR per area** (for example all customer-cart copy tweaks, or one vendor onboarding a11y pass) instead of many tiny PRs — this cuts CI load. Agents still respect **exclusive file ownership** (no two active agents edit the same file). **Always keep separate PRs** for money, auth, RLS, `supabase/migrations/`, payments, and CI/workflow changes (rule 4).
-9. **Draft-first.** Open the PR as a **draft** while iterating; pull-request CI skips expensive jobs until you mark **Ready for review** (see `docs/ops/ci-speed.md`). The **Review verdict** required check passes only with `review-approved` on a non-draft PR (`docs/ops/review-verdict-check.md`).
+9. **Draft-first.** Open the PR as a **draft** while iterating; pull-request CI skips expensive jobs until you mark **Ready for review** (see `docs/ops/ci-speed.md`). The **Review verdict** required check passes only with `review-approved` on a non-draft PR (`docs/ops/review-verdict-check.md`). Mark ready only when the work is finished, related tests pass locally and earlier review findings are addressed, then post the PR link and the branch **head SHA** in Slack. Do **not** push to a ready PR only to retry CI. Merge `origin/master` into the branch only when King/Claude asks or the PR is behind `master`. Existing PRs already marked ready stay ready.
 
 ## Status values
 

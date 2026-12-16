@@ -34,7 +34,9 @@ vi.mock("@vergeo/auth/use-session", () => ({
 vi.mock("../_lib/manage-client", () => ({
   createManageClient: () => mocks.client,
 }));
-vi.mock("../../../_components/image-manager", () => ({ ImageManager: () => null }));
+vi.mock("../../../_components/image-manager", () => ({
+  ImageManager: () => null,
+}));
 
 const draftListing = {
   id: "draft-listing",
