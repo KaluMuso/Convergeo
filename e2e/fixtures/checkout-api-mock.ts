@@ -21,6 +21,12 @@ export const MOCK_VENDOR_ID = "e2e00000-0000-4000-8000-0000000000v1";
 /** K500 COD cap, in ngwee (CLAUDE.md Zambia guardrails). */
 export const COD_CAP_NGWEE = 50_000;
 
+export type MockContact422 = {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+};
+
 export type MockCheckoutOptions = {
   /** Cart subtotal. At or under COD_CAP_NGWEE => COD eligible. */
   subtotalNgwee: number;
@@ -28,6 +34,12 @@ export type MockCheckoutOptions = {
   /** Override the verdict; default derives from total vs cap. */
   codEligible?: boolean;
   itemTitle?: string;
+  /** When false, the wizard must pass the Contact step (paired with a no-phone mock session). */
+  contactSkipped?: boolean;
+  /** Per-POST /checkout/steps/contact responses; any remaining posts succeed. */
+  contactPostSequence?: Array<
+    { ok: true } | { status: 422; error: MockContact422 }
+  >;
 };
 
 export type MockCheckoutCalls = {
@@ -68,11 +80,31 @@ export async function installMockCheckoutApi(
   const total = options.subtotalNgwee + delivery;
   const codEligible = options.codEligible ?? total <= COD_CAP_NGWEE;
   const title = options.itemTitle ?? "E2E mock product";
+  const contactSkipped = options.contactSkipped ?? true;
+  let contactPosts = 0;
 
   await mockCartMerge(page);
 
   await page.route("**/checkout/steps/contact", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
+    contactPosts += 1;
+    const step = options.contactPostSequence?.[contactPosts - 1];
+    if (step && "status" in step && step.status === 422) {
+      const err = step.error;
+      await json(
+        route,
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            request_id: "e2e-req-contact",
+            details: err.details ?? {},
+          },
+        },
+        422,
+      );
+      return;
+    }
     await json(route, { verified: true });
   });
 
@@ -83,7 +115,7 @@ export async function installMockCheckoutApi(
       expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
       reservation_ttl_min: 15,
       subtotal_ngwee: options.subtotalNgwee,
-      contact_skipped: true,
+      contact_skipped: contactSkipped,
       vendor_groups: [
         {
           vendor_id: MOCK_VENDOR_ID,

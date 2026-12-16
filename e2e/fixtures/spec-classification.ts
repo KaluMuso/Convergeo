@@ -113,6 +113,18 @@ export const SPEC_CLASSIFICATION: readonly SpecEntry[] = [
       "price/content integrity scan on browse surfaces; independent of viewport and network profile.",
   },
   {
+    file: "e2e-checkout-critical.spec.ts",
+    class: "BEHAVIORAL_ONCE",
+    rationale:
+      "staging-style SEED browse → checkout wizard with contact 422 (#1411), MoMo pending and receipt link; pins 360×800.",
+  },
+  {
+    file: "e2e-clips-customer.spec.ts",
+    class: "BEHAVIORAL_ONCE",
+    rationale:
+      "clips_customer flag ON/OFF, pilot eligibility empty feed, and vendor submit pending; pins 360×800.",
+  },
+  {
     file: "event-ticket.spec.ts",
     class: "BEHAVIORAL_ONCE",
     rationale:
