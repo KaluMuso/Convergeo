@@ -30,4 +30,8 @@ M{nn}-P{nn}:
 
 ## Screenshots
 
-<!-- UI changes only — mobile 360px if relevant -->
+<!-- Every UI PR: attach 360px AND desktop (1280px) screenshots, in light AND dark (4 images minimum).
+     Before/after for changes to existing screens. Checklist Duet uses: docs/design/ui-pr-visual-checklist.md -->
+
+- [ ] 360px light · 360px dark · desktop light · desktop dark attached (or "no UI change")
+- [ ] Walked through `docs/design/ui-pr-visual-checklist.md`
