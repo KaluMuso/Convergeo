@@ -59,3 +59,33 @@ export async function probeApiRoute(path: string, env: EnvBag = process.env): Pr
     return false;
   }
 }
+
+/**
+ * Server-only: reads one boolean from the public storefront config
+ * (`/public/config/storefront`). Fails closed (false) on every error, so a
+ * feature that is switched off or unreachable never shows in the nav (#1605).
+ */
+export async function readStorefrontFlag(
+  flag: "services_live" | "events_live",
+  env: EnvBag = process.env,
+): Promise<boolean> {
+  const url = absoluteApiUrl("/public/config/storefront", env);
+  if (!url) {
+    return false;
+  }
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      next: { revalidate: PROBE_REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const body = (await response.json()) as Record<string, unknown>;
+    return body[flag] === true;
+  } catch {
+    return false;
+  }
+}

@@ -13,6 +13,8 @@ import { zmwDecimalToNgwee } from "../new/_lib/money";
 export const MAX_GROUPS = 3;
 export const MAX_VALUES_PER_GROUP = 30;
 export const MAX_VARIANTS = 100;
+/** Longest choice name a vendor may type ("Aquamarine hot potash" is 21). */
+export const MAX_VALUE_LABEL_LENGTH = 40;
 const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9._\-/]{0,119}$/;
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -58,6 +60,7 @@ export type VariantErrorKey =
   | "duplicateGroup"
   | "valuesRequired"
   | "valueLabelRequired"
+  | "valueLabelTooLong"
   | "duplicateValue"
   | "invalidSwatch"
   | "tooManyGroups"
@@ -156,6 +159,8 @@ export function validateDraft(
       const label = value.label.trim();
       if (!label) {
         errors[`groups.${gi}.values.${vi}`] = "valueLabelRequired";
+      } else if (Array.from(label).length > MAX_VALUE_LABEL_LENGTH) {
+        errors[`groups.${gi}.values.${vi}`] = "valueLabelTooLong";
       } else if (labels.has(label.toLowerCase())) {
         errors[`groups.${gi}.values.${vi}`] = "duplicateValue";
       } else if (group.display === "swatch") {
