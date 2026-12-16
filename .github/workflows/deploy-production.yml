@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       api_image_tag:
-        description: "Exact 40-character SHA of this master checkout; API and frontends must match."
+        description: "Exact 40-character SHA of this checkout (master or release/pilot-*); API and frontends must match."
         required: true
         type: string
       skip_api:
@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Require exact master deployment identity
+      - name: Require master or release/pilot-* deployment identity
         env:
           IMAGE_TAG: ${{ inputs.api_image_tag }}
         run: |

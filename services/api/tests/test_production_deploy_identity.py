@@ -53,6 +53,26 @@ class ProductionIdentityTests(unittest.TestCase):
             with self.subTest(values=values), self.assertRaises(identity.ProductionIdentityError):
                 self.request(**values)
 
+    def test_release_pilot_ref_allowed(self) -> None:
+        for ref in ("refs/heads/release/pilot-1", "refs/heads/release/pilot-2026.12-a_b"):
+            with self.subTest(ref=ref):
+                self.request(ref=ref)
+
+    def test_other_refs_refused(self) -> None:
+        for ref in ("refs/heads/release/pilot", "refs/heads/release/pilot-", "refs/heads/release/other-1",
+                    "refs/heads/release/pilot-1/x", "refs/heads/release/pilot-1/../master",
+                    "refs/heads/xrelease/pilot-1", "refs/heads/claude/foo", "refs/heads/staging",
+                    "refs/tags/release/pilot-1", "refs/pull/1/merge", "release/pilot-1", "",
+                    "refs/heads/release/pilot-1\n"):
+            with self.subTest(ref=ref), self.assertRaises(identity.ProductionIdentityError):
+                self.request(ref=ref)
+
+    def test_release_ref_still_needs_exact_sha_tag(self) -> None:
+        with self.assertRaises(identity.ProductionIdentityError):
+            self.request(ref="refs/heads/release/pilot-1", image_tag="latest")
+        with self.assertRaises(identity.ProductionIdentityError):
+            self.request(ref="refs/heads/release/pilot-1", image_tag="b" * 40)
+
     def test_request_rejects_short_uppercase_malformed_or_shell_tags(self) -> None:
         for value in ("", "unknown", "latest", SHA[:7], SHA[:12], SHA[:39], SHA + "a",
                       "A" * 40, SHA + "\n", "$(touch /tmp/do-not-run)"):
@@ -153,6 +173,38 @@ class ProductionIdentityTests(unittest.TestCase):
         self.assertEqual(
             subprocess.run(args, capture_output=True, check=False, timeout=5).returncode, 1
         )
+
+
+class ReleaseImageWorkflowTests(unittest.TestCase):
+    raw: ClassVar[str]
+    workflow: ClassVar[dict[str, Any]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.raw = (ROOT / ".github/workflows/api-image.yml").read_text()
+        cls.workflow = yaml.load(cls.raw, Loader=yaml.BaseLoader)
+
+    def test_release_job_is_dispatch_only_and_release_branch_only(self) -> None:
+        job = self.workflow["jobs"]["build-release-sha"]
+        self.assertIn("workflow_dispatch", job["if"])
+        self.assertIn("refs/heads/release/pilot-", job["if"])
+        self.assertNotIn("push", job["if"])
+
+    def test_release_job_never_pushes_latest_or_master_tags(self) -> None:
+        job = self.workflow["jobs"]["build-release-sha"]
+        build = next(s for s in job["steps"] if s.get("name", "").startswith("Build and publish"))
+        self.assertEqual(build["with"]["tags"].strip(),
+                         "ghcr.io/kalumuso/convergeo-api:${{ github.sha }}")
+        self.assertNotIn("latest", build["with"]["tags"])
+
+    def test_release_job_binds_exact_sha(self) -> None:
+        job = self.workflow["jobs"]["build-release-sha"]
+        bind = next(s for s in job["steps"] if s.get("name", "").startswith("Bind release ref"))
+        self.assertIn('test "${GITHUB_SHA}" = "${EXPECTED_SHA}"', bind["run"])
+        self.assertIn("release/pilot-", bind["run"])
+
+    def test_master_job_stays_master_only(self) -> None:
+        self.assertEqual(self.workflow["jobs"]["build-push"]["if"], "github.ref == 'refs/heads/master'")
 
 
 class ProductionWorkflowContractTests(unittest.TestCase):
