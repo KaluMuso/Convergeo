@@ -2385,6 +2385,7 @@
       "item": "{title} × {qty}",
       "order": "Order {id}",
       "refund": "Refund if accepted: {amount}",
+      "returnTripPilot": "Convergeo pays the return trip during the pilot. You are charged K0 for it.",
       "evidence": "{count, plural, one {# photo attached} other {# photos attached}}",
       "evidenceThumb": "Photo {n}",
       "noEvidence": "No photos attached",
@@ -2397,7 +2398,7 @@
     },
     "confirm": {
       "acceptTitle": "Accept this return?",
-      "acceptBody": "You will refund {amount} for {title}. This cannot be undone.",
+      "acceptBody": "You will refund {amount} for {title}. This cannot be undone. Convergeo pays the return trip during the pilot, so you are charged K0 for it.",
       "acceptCta": "Yes, refund buyer",
       "contestTitle": "Contest this return?",
       "contestBody": "Convergeo will review {title} with your evidence and the buyer's photos.",

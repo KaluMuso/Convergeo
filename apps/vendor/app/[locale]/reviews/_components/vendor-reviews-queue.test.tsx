@@ -3,9 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
+const sessionState = vi.hoisted(() => ({
+  value: { session: { access_token: "token" } as { access_token: string } | null, loading: false },
+}));
 
 vi.mock("@vergeo/auth/use-session", () => ({
-  useSession: () => ({ session: { access_token: "token" }, loading: false }),
+  useSession: () => sessionState.value,
 }));
 vi.mock("@vergeo/config", () => ({ createApiClient: () => ({ request }) }));
 vi.mock("@vergeo/ui/src/media/cloudinary-image", () => ({
@@ -18,6 +21,7 @@ vi.mock("next-intl", () => ({
 import { VendorReviewsQueue } from "./vendor-reviews-queue";
 
 afterEach(() => {
+  sessionState.value = { session: { access_token: "token" }, loading: false };
   cleanup();
   request.mockReset();
 });
@@ -39,5 +43,12 @@ describe("VendorReviewsQueue", () => {
     render(<VendorReviewsQueue locale="en" />);
     expect(await screen.findByTestId("reviews-empty-state")).toBeTruthy();
     expect(screen.getByText("vendor.boards.states.reviews.emptyTitle")).toBeTruthy();
+  });
+
+  it("keeps the loading skeleton, not the empty state, while the session resolves (#1606)", () => {
+    sessionState.value = { session: null, loading: true };
+    render(<VendorReviewsQueue />);
+    expect(screen.queryByTestId("reviews-empty-state")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
   });
 });
