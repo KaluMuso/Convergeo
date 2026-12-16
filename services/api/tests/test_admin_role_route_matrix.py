@@ -398,6 +398,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/ai-assist/reset-text-kill",
         "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
+        # AI listing media: read-only cost table and flag state (same tier as AI status).
+        "GET /admin/ai-media/costs",
         "GET /admin/config/categories/ai/status",
         "POST /admin/config/categories/ai/{category_id}/adopt-image",
         "POST /admin/config/categories/ai/{category_id}/generate-images",
