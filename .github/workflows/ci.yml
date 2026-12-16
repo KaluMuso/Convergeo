@@ -91,7 +91,7 @@ jobs:
 
       - name: Tier selection unit tests
         working-directory: scripts/ci
-        run: python3 -m unittest test_detect_ci_scope -v
+        run: python3 -m unittest test_detect_ci_scope test_require_green_master -v
 
       - name: Decide tiers from the changed paths
         id: scope

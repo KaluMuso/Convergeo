@@ -17,7 +17,7 @@ Outputs (written as `name=true|false` lines to $GITHUB_OUTPUT and echoed):
   docs_only     only documentation changed (see DOC_ONLY below)
   run_js        JavaScript / TypeScript (docs_only -> lint-only in the js job)
   run_python    Python API shards
-  run_security  Security gates (headers + authz matrix)
+  run_security  Security gates (headers + authz matrix); off for docs/test/copy-only PRs
   run_db_light  Migration replay, RLS matrix, Money DB-trigger, COD container smoke
   run_typegen   Database / typegen drift (~45 min migration-ledger proof)
   run_heavy     critical / financial real-stack + coordinator acceptance
@@ -109,6 +109,13 @@ TEST_ONLY = re.compile(
     r")$"
 )
 
+# Copy-only: translation message catalogs. They cannot change auth, headers, the DB
+# or money logic, so security gates, RLS, migration replay and real-stack are
+# skipped on the PR (JS lint/tests and Python API still run: API tests read en.json).
+COPY_ONLY = re.compile(
+    r"^(?:packages/i18n/messages/[^/]+\.json|apps/[^/]+/messages/[^/]+\.json)$"
+)
+
 # API tests that read frontend/workspace files (fixtures, registry JSON, generated
 # types, install manifests). A frontend-only PR skips the Python API shards unless
 # it touches one of these.
@@ -194,8 +201,14 @@ def classify(
     run_perf = web and (to_master or money)
     run_js = True
     run_python = True
-    if bool(files) and all(TEST_ONLY.match(path) for path in files) and not money:
-        run_typegen = run_heavy = run_perf = False
+    run_security = True
+    safe_light = bool(files) and not money and all(
+        TEST_ONLY.match(path) or COPY_ONLY.match(path) for path in files
+    )
+    if safe_light:
+        # Test-only / copy-only: no gate that guards shipped behaviour can change.
+        # Everything skipped here still runs on master pushes and the nightly run.
+        run_security = run_db_light = run_typegen = run_heavy = run_perf = False
     if not money:
         if all(APPS_ONLY.match(f) and not API_READS_FRONTEND.match(f) for f in files):
             run_python = False
@@ -206,7 +219,7 @@ def classify(
         "docs_only": False,
         "run_js": run_js,
         "run_python": run_python,
-        "run_security": True,
+        "run_security": run_security,
         "run_db_light": run_db_light,
         "run_typegen": run_typegen,
         "run_heavy": run_heavy,

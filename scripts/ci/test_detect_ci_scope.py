@@ -63,9 +63,25 @@ class DetectCiScopeTests(unittest.TestCase):
 
     def test_test_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
         result = pr(["services/api/tests/test_orders_unit.py"], base="master")
-        self.assertTrue(result["run_python"] and result["run_security"])
-        for key in ("run_typegen", "run_heavy", "run_perf"):
+        self.assertTrue(result["run_python"])
+        for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
             self.assertFalse(result[key], key)
+
+    def test_copy_only_skips_heavy_tiers_but_keeps_unit_gates(self) -> None:
+        for files in (["packages/i18n/messages/en.json", "packages/i18n/messages/bem.json"],
+                      ["apps/customer/messages/en.json"],
+                      ["packages/i18n/messages/en.json", "apps/vendor/lib/x.test.ts"]):
+            result = pr(files, base="master")
+            self.assertTrue(result["run_js"], files)
+            for key in ("run_security", "run_db_light", "run_typegen", "run_heavy", "run_perf"):
+                self.assertFalse(result[key], (files, key))
+
+    def test_copy_plus_code_or_money_never_skips(self) -> None:
+        for files in (["packages/i18n/messages/en.json", "apps/customer/app/page.tsx"],
+                      ["packages/i18n/messages/en.json", "services/api/app/main.py"],
+                      ["packages/i18n/messages/en.json", "supabase/migrations/2026_x.sql"],
+                      ["apps/customer/lib/auth.test.ts"]):
+            self.assertTrue(pr(files, base="master")["run_security"], files)
 
     def test_test_only_exceptions_keep_normal_tiering(self) -> None:
         for path in ("services/api/tests/rls/test_x.py",
