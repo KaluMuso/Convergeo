@@ -16,7 +16,7 @@ describe("AppHeader", () => {
     render(
       <AppHeader
         variant="shop"
-        appName="Vergeo5"
+        appName="Convergeo"
         cartLabel="Cart"
         skipLinkTargetId="shop-main"
         navAriaLabel="Shop navigation"
@@ -44,7 +44,7 @@ describe("AppHeader", () => {
     render(
       <AppHeader
         variant="shop"
-        appName="Vergeo5"
+        appName="Convergeo"
         cartLabel="Cart"
         cartCount={0}
         cartHref="/en/cart"
@@ -64,7 +64,7 @@ describe("AppHeader", () => {
     render(
       <AppHeader
         variant="shop"
-        appName="Vergeo5"
+        appName="Convergeo"
         cartLabel="Cart"
         cartCount={3}
         cartCountLabel="Cart, 3 items"
@@ -86,7 +86,7 @@ describe("AppHeader", () => {
     render(
       <AppHeader
         variant="auth"
-        appName="Vergeo5"
+        appName="Convergeo"
         tagline="Discover Zambia"
         skipLinkTargetId="auth-main"
         skipLinkLabel="Skip to content"
@@ -95,7 +95,7 @@ describe("AppHeader", () => {
       />,
     );
 
-    expect(screen.getByTestId("app-header-wordmark")).toHaveTextContent("Vergeo5");
+    expect(screen.getByTestId("app-header-wordmark")).toHaveTextContent("Convergeo");
     expect(screen.getByText("Discover Zambia")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to shop" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /cart/i })).not.toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("AppHeader", () => {
     const { container } = render(
       <AppHeader
         variant="shop"
-        appName="Vergeo5"
+        appName="Convergeo"
         cartLabel="Cart"
         cartCount={2}
         skipLinkTargetId="shop-main"
@@ -121,6 +121,7 @@ describe("AppHeader", () => {
 
     const header = container.querySelector("header");
     expect(header).toHaveAttribute("data-compact", "false");
+    expect(header).toHaveClass("v-chrome", "v-chrome--top");
     expect(header).not.toHaveClass("v-glass");
 
     act(() => {
@@ -129,7 +130,9 @@ describe("AppHeader", () => {
     });
 
     expect(header).toHaveAttribute("data-compact", "true");
-    expect(header).toHaveClass("v-glass", "v-glass--bar");
-    expect(header).toHaveStyle({ boxShadow: "var(--shadow-1)" });
+    // Solid black chrome stays solid when scrolled: no glass, no shadow.
+    expect(header).toHaveClass("v-chrome", "v-chrome--top");
+    expect(header).not.toHaveClass("v-glass");
+    expect(header).toHaveStyle({ boxShadow: "none" });
   });
 });

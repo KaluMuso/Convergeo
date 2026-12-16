@@ -243,13 +243,21 @@ export type ProductQuestion = {
   }>;
 };
 
-/** Public Q&A list: GET /products/{slug}/questions. null on failure. */
-export async function fetchProductQuestions(slug: string): Promise<ProductQuestion[] | null> {
+/**
+ * Public Q&A list: GET /products/{slug}/questions. null on failure; "disabled" when the
+ * `product_questions` flag is OFF (the API answers 404), so the box is hidden entirely.
+ */
+export async function fetchProductQuestions(
+  slug: string,
+): Promise<ProductQuestion[] | null | "disabled"> {
   try {
     const response = await fetch(
       `${getApiBaseUrl().replace(/\/$/, "")}/products/${encodeURIComponent(slug)}/questions?limit=10`,
       { headers: { Accept: "application/json" } },
     );
+    if (response.status === 404) {
+      return "disabled";
+    }
     if (!response.ok) {
       return null;
     }

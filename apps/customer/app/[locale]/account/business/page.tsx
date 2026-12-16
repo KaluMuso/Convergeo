@@ -1,7 +1,9 @@
 import { LOCALES, type Locale } from "@vergeo/i18n";
+import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { getAccountAccessToken, getAccountTranslator } from "../_components/account-server";
 
 import { createBusinessApiClient, type BusinessStatus } from "./_components/business-api";
@@ -42,6 +44,10 @@ export default async function AccountBusinessPage({ params }: PageProps) {
     return null;
   }
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
+  if (!pilotHide.businessBuyers) {
+    notFound();
+  }
 
   const accessToken = await getAccountAccessToken(locale);
   const t = await getAccountTranslator(locale);

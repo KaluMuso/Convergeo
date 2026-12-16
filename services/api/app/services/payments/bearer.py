@@ -1,7 +1,7 @@
 """Who bears the Lenco collection fee — one config value for MoMo and card.
 
 Business decision (owner): the customer pays Lenco's collection fee on top of the
-order total; Vergeo5's margin lives in the service fee / commission. The Lenco
+order total; Convergeo's margin lives in the service fee / commission. The Lenco
 dashboard is set to "Either", so each API request (MoMo ``bearer``) and the card
 widget config (``LencoPay.getPaid({bearer})``) decide who bears it.
 

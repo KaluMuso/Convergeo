@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Vergeo5 toast system — the single toast implementation for all three apps.
+ * Convergeo toast system — the single toast implementation for all three apps.
  *
  * - Two live regions: `polite` (role=status) for success/info, `assertive`
  *   (role=alert) for errors, so screen readers interrupt only for failures.

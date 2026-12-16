@@ -104,8 +104,16 @@ const labels = {
   loadErrorRetry: cartMessages.loadErrorRetry,
   multiSellerNote: cartMessages.multiSellerNote,
   escrowTeaser: cartMessages.escrowTeaser,
-  escrowSteps: ["You pay", "Held by Vergeo5", "Released"],
+  escrowSteps: ["You pay", "Held by Convergeo", "Released"],
   stockUnavailableNotice: cartMessages.stockUnavailableNotice,
+  unavailableRecovery: {
+    title: cartMessages.unavailableRecoveryTitle,
+    body: cartMessages.unavailableRecoveryBody,
+    removeCta: cartMessages.removeUnavailableCta,
+    removingCta: cartMessages.removingUnavailableCta,
+    conflictLine: cartMessages.unavailableConflictLine,
+    conflictLineLabel: cartMessages.unavailableInactiveLine,
+  },
   checkoutEmptyNotice: checkoutMessages.checkout.emptyCart as string,
   reservationExpiredNotice: "Your reservation expired — items were returned to your cart.",
   summaryHeading: cartMessages.summaryHeading,
@@ -145,6 +153,7 @@ const labels = {
     outOfStock: cartMessages.noticeOutOfStock,
     qtyReduced: cartMessages.noticeQtyReduced,
   },
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
   miniCart: {
     title: cartMessages.title,
     close: cartMessages.miniCartClose,
@@ -213,6 +222,23 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   searchQuery = "";
+});
+
+describe("cart held-payment ladder (pilot cash on delivery)", () => {
+  it("shows the ladder while online payment is open", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: true };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.getByTestId("cart-escrow-ladder")).toBeInTheDocument();
+  });
+
+  it("hides the ladder when online payment is closed", () => {
+    storeState.loading = false;
+    storeState.cart = { ...populatedCart, online_payments_open: false };
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.queryByTestId("cart-escrow-ladder")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-checkout-cta")).toBeInTheDocument();
+  });
 });
 
 describe("cart page surface contract", () => {

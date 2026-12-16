@@ -55,7 +55,7 @@ const labels = {
   empty: {
     title: "New products are on the way",
     body: "Sellers are listing more every week.",
-    cta: "Sell on Vergeo5",
+    cta: "Sell on Convergeo",
   },
 };
 
@@ -100,7 +100,7 @@ describe("HomeListingStream", () => {
     );
 
     expect(screen.getByTestId("home-stream-empty")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sell on Vergeo5" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sell on Convergeo" })).toHaveAttribute(
       "href",
       "/en/sell",
     );

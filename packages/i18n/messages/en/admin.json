@@ -1,7 +1,10 @@
 {
+  "app": {
+    "name": "Convergeo Admin"
+  },
   "title": "Admin console",
   "shell": {
-    "eyebrow": "Vergeo5 operations",
+    "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
     "signOut": "Sign out",
     "navAriaLabel": "Admin navigation",
@@ -76,6 +79,7 @@
     "extras": "Extras requests",
     "trials": "Free trials",
     "importRequests": "Import requests",
+    "vendorListingPack": "Vendor listing pack",
     "madeInZambia": "Made in Zambia",
     "askAudit": "Ask Vergeo audit"
   },
@@ -122,7 +126,9 @@
       "vendorPlansTitle": "Vendor plans",
       "vendorPlansBody": "Plan prices, listing and photo limits, and per-vendor overrides.",
       "busyModeTitle": "Busy mode",
-      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes."
+      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes.",
+      "platformTpinTitle": "Convergeo TPIN",
+      "platformTpinBody": "Turnover Tax number printed on receipts and invoices."
     }
   },
   "translations": {
@@ -161,7 +167,7 @@
       "nav": "All apps — navigation labels",
       "auth": "All apps — sign in and sign up",
       "catalog": "Customer — product listings, detail, comparison",
-      "clips": "Customer — Vergeo5 Clips feed, playback and shoppable overlay",
+      "clips": "Customer — Convergeo Clips feed, playback and shoppable overlay",
       "search": "Customer — search and suggestions",
       "checkout": "Customer — cart and checkout",
       "orders": "Customer & vendor — order history and queue",
@@ -174,7 +180,7 @@
       "legal": "Customer — legal and policy pages",
       "notifications": "Server — WhatsApp, SMS and email templates",
       "account": "Customer — account and privacy",
-      "ai": "Customer — Ask Vergeo5",
+      "ai": "Customer — Ask Convergeo",
       "marketing": "Customer — about, contact, help, sell",
       "customer": "Customer app — shared strings and chrome",
       "social": "Customer — contacts, follows and people discovery"
@@ -204,7 +210,8 @@
       "flags": "Feature flags",
       "categories": "Category tree",
       "vendorPlans": "Vendor plans",
-      "busyMode": "Busy mode"
+      "busyMode": "Busy mode",
+      "platformTpin": "Convergeo TPIN"
     },
     "common": {
       "save": "Save changes",
@@ -311,11 +318,26 @@
       "level4": "4 · Protect",
       "level4Body": "Also pauses the Clips feed. Keeps database connections free for orders."
     },
+    "platformTpin": {
+      "title": "Convergeo TPIN",
+      "subtitle": "Convergeo's own Turnover Tax number. It prints in the footer of new receipts and invoices. VAT stays off. Documents already issued keep what they printed. Every change is audit-logged.",
+      "current": "Current TPIN",
+      "notSet": "Not set",
+      "label": "TPIN (10 digits)",
+      "reasonLabel": "Reason for the change",
+      "reasonHint": "Kept in the audit log.",
+      "save": "Save TPIN",
+      "saving": "Saving…",
+      "clear": "Clear TPIN",
+      "invalid": "Enter exactly 10 digits.",
+      "reasonRequired": "Add a short reason (at least 3 characters)."
+    },
     "flags": {
       "title": "Feature flags",
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
-      "enabled": "Status"
+      "enabled": "Status",
+      "saveError": "Could not update this flag. Try again."
     },
     "categories": {
       "title": "Category tree",
@@ -513,7 +535,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "dialog": {
         "title": "Review KYC submission",
@@ -529,6 +552,9 @@
         "noKycRecord": "No KYC record is attached to this vendor.",
         "loading": "Loading documents…",
         "openFullReview": "Open full review",
+        "checklistHint": "Tick every item in the checklist to enable Approve.",
+        "adminOnly": "Only an admin can approve a vendor.",
+        "licenceNeedsFullReview": "This shop needs a regulator licence. Open the full review to approve it.",
         "rejectVisibleToVendor": "The vendor will see this reason.",
         "confirmApprove": "Approve {vendor}? They will be notified and can start selling.",
         "approveConfirm": "Yes, approve",
@@ -825,8 +851,8 @@
     },
     "presets": {
       "slate": {
-        "name": "Vergeo5 Slate",
-        "blurb": "Neutral zinc surfaces with a green accent — the default Vergeo5 look."
+        "name": "Convergeo Slate",
+        "blurb": "Neutral zinc surfaces with a green accent — the default Convergeo look."
       },
       "harvest": {
         "name": "Harvest Gold",
@@ -1044,7 +1070,7 @@
     },
     "dispatch": {
       "title": "Manual dispatch",
-      "subtitle": "Record a courier you already booked outside Vergeo5, then paste tracking for the customer timeline.",
+      "subtitle": "Record a courier you already booked outside Convergeo, then paste tracking for the customer timeline.",
       "manualModelHint": "D16: Lusaka delivery is manual ops dispatch — no Yango/inDrive API integration in v1.",
       "courier": "Courier used (booked manually)",
       "couriers": {
@@ -1061,7 +1087,7 @@
         "ship": "Mark shipped",
         "mark_delivered": "Mark delivered"
       },
-      "confirmManual": "I confirm this courier was booked manually outside Vergeo5 and tracking is accurate.",
+      "confirmManual": "I confirm this courier was booked manually outside Convergeo and tracking is accurate.",
       "submit": "Record dispatch",
       "submitting": "Saving…",
       "success": "Dispatch recorded on the order timeline.",
@@ -1121,18 +1147,21 @@
       "confirmationMismatch": "Confirmation phrase must match exactly.",
       "operation": "Operation",
       "operations": {
+        "choose": "Choose an operation",
         "hold": "Hold in escrow",
         "release": "Release from escrow"
       },
-      "amountNgwee": "Amount (ngwee)",
-      "amountPlaceholder": "Enter ngwee amount (no default)",
+      "amountKwacha": "Amount (Kwacha)",
+      "amountPlaceholder": "Enter Kwacha amount, e.g. 150 or 99.50 (no default)",
+      "amountPreview": "You are posting {amount}.",
+      "operationRequired": "Choose an operation first.",
       "reason": "Reason",
       "confirmationPhrase": "Confirmation phrase",
       "submit": "Post manual escrow",
       "submitting": "Posting…",
       "success": "Manual escrow transaction posted.",
       "failure": "Could not post manual escrow — check both notes.",
-      "invalidAmount": "Enter a positive ngwee amount.",
+      "invalidAmount": "Enter a Kwacha amount such as 150 or 99.50.",
       "permissionDenied": "Permission denied — admin role required for manual escrow."
     },
     "timeline": {
@@ -1272,12 +1301,12 @@
       "products": "Products"
     },
     "aiUsage": {
-      "title": "Ask Vergeo5 AI",
+      "title": "Ask Convergeo AI",
       "subtitle": "Monthly spend vs platform cap",
       "noData": "Usage meter unavailable",
       "noDataHint": "ask_spend_monthly could not be read. Cap remains ${cap}/mo — not a fabricated spend figure.",
       "spendVsCap": "${spend} of ${cap} monthly cap",
-      "killed": "Kill-switch active — Ask Vergeo5 is blocked until reset."
+      "killed": "Kill-switch active — Ask Convergeo is blocked until reset."
     },
     "funnel": {
       "title": "Funnel snapshot",
@@ -1318,7 +1347,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "emptyHint": "New disputes will appear here, oldest first.",
       "payoutsOffBanner": "Automated payouts and customer refunds are switched off. You can review disputes and release funds to the vendor; refund decisions that pay the customer are unavailable until payouts are enabled."
@@ -1368,9 +1398,9 @@
         "subtitle": "Choose an outcome — money moves via the dispute resolver (mandatory note).",
         "outcome": "Outcome",
         "fullRefund": "Full refund to customer",
-        "partialRefund": "Partial refund (ngwee) + release remainder",
+        "partialRefund": "Partial refund + release remainder",
         "release": "Release to vendor",
-        "partialAmount": "Partial refund (ngwee, max {max})",
+        "partialAmount": "Partial refund (Kwacha, max {max})",
         "customerMomo": "Customer Mobile Money number",
         "customerRail": "Mobile Money rail",
         "rails": {
@@ -1380,6 +1410,7 @@
         },
         "note": "Decision note (required)",
         "noteRequired": "A decision note is required.",
+        "decisionRequired": "Choose an outcome before continuing.",
         "partialRequired": "Enter a valid partial refund amount.",
         "partialTooHigh": "Partial refund cannot exceed {max}.",
         "refundToPayer": "Refund goes to the Mobile Money number that paid for this order.",
@@ -1479,23 +1510,23 @@
     "templates": {
       "order_status_update": {
         "label": "Order status update",
-        "body": "Hi from Vergeo5 support — we're checking on your order and will update you shortly."
+        "body": "Hi from Convergeo support — we're checking on your order and will update you shortly."
       },
       "delivery_eta": {
         "label": "Delivery ETA",
-        "body": "Hi from Vergeo5 — your delivery is on the way. We'll share an ETA as soon as the courier confirms."
+        "body": "Hi from Convergeo — your delivery is on the way. We'll share an ETA as soon as the courier confirms."
       },
       "payment_reminder": {
         "label": "Payment reminder",
-        "body": "Hi from Vergeo5 — your order is awaiting payment. Open the app to complete checkout when ready."
+        "body": "Hi from Convergeo — your order is awaiting payment. Open the app to complete checkout when ready."
       },
       "apology_delay": {
         "label": "Apology for delay",
-        "body": "Hi from Vergeo5 — we're sorry for the delay on your order. Our team is prioritising it now."
+        "body": "Hi from Convergeo — we're sorry for the delay on your order. Our team is prioritising it now."
       },
       "pickup_ready": {
         "label": "Pickup ready",
-        "body": "Hi from Vergeo5 — your order is ready for pickup. Bring your order reference when you arrive."
+        "body": "Hi from Convergeo — your order is ready for pickup. Bring your order reference when you arrive."
       }
     },
     "errors": {
@@ -1504,7 +1535,7 @@
   },
   "intake": {
     "meta": {
-      "title": "WhatsApp intake — Vergeo5 Admin",
+      "title": "WhatsApp intake — Convergeo Admin",
       "description": "Review vendor product drafts submitted through the WhatsApp intake lane."
     },
     "title": "WhatsApp intake",
@@ -1589,7 +1620,7 @@
   },
   "clips": {
     "meta": {
-      "title": "Clip review — Vergeo5 Admin",
+      "title": "Clip review — Convergeo Admin",
       "description": "Review vendor clips before they appear in the customer feed."
     },
     "title": "Clip review",
@@ -2784,7 +2815,7 @@
   "coupons": {
     "manager": {
       "title": "Platform coupons",
-      "intro": "Codes paid for by Vergeo5. Shops still get their full price.",
+      "intro": "Codes paid for by Convergeo. Shops still get their full price.",
       "fundingNote": "Every platform discount comes out of the monthly promotions budget. When it's used up, platform coupons stop working until next month.",
       "createTitle": "New coupon",
       "code": "Code",
@@ -3211,6 +3242,82 @@
       "generic": "That did not work. Refresh and try again.",
       "conflict": "Not allowed from its current state (it may already be hidden, or the vendor’s KYC is not approved).",
       "permission": "You do not have permission for this action."
+    }
+  },
+  "vendorListingPack": {
+    "title": "Vendor listing pack",
+    "subtitle": "Load a vendor’s product list as drafts before they finish KYC. Nothing goes live until the vendor publishes.",
+    "intro": "Pick an active or pending-KYC vendor, upload a listing CSV, preview each row, then confirm to create draft listings only.",
+    "safetyNote": "We do not email or message the vendor from this screen. They review drafts in their own app.",
+    "retry": "Retry",
+    "vendor": {
+      "heading": "1. Choose vendor",
+      "searchLabel": "Search vendors",
+      "searchPlaceholder": "Shop name",
+      "loading": "Loading vendors…",
+      "selectLabel": "Vendor",
+      "selectPlaceholder": "Select a vendor",
+      "option": "{name} ({status})",
+      "optionBlocked": "{name} — {status} (not allowed for packs)"
+    },
+    "csv": {
+      "heading": "2. Upload CSV",
+      "templateHelp": "Use the same columns as the vendor listing import template, plus an optional photo_public_ids column (semicolon-separated Cloudinary public ids).",
+      "photoHelp": "Photo ids must start with {prefix}/ (already uploaded to Cloudinary). Up to 8 per row; first photo is the main image.",
+      "templateDownload": "Download CSV template",
+      "templateDownloading": "Downloading…",
+      "fileLabel": "Listing pack file",
+      "selected": "Selected: {name}"
+    },
+    "preview": {
+      "button": "Preview pack",
+      "running": "Previewing…",
+      "summary": "{ok} of {total} rows ready for draft import"
+    },
+    "apply": {
+      "openConfirm": "Create drafts…"
+    },
+    "confirm": {
+      "title": "Create draft listings?",
+      "body": "Create {count} draft listings for {vendor}.",
+      "draftOnly": "Nothing goes live — every row is saved as a draft. The vendor must review and publish from their app.",
+      "noNotify": "No WhatsApp, SMS or email is sent to the vendor from this action.",
+      "cancel": "Cancel",
+      "confirm": "Create drafts",
+      "applying": "Creating drafts…"
+    },
+    "result": {
+      "summary": "Done: {ok} drafts saved, {rejected} rows skipped.",
+      "draftsLink": "Open vendor listings (drafts)",
+      "draftsUnavailable": "Set NEXT_PUBLIC_VENDOR_APP_URL to link straight to the vendor drafts page."
+    },
+    "table": {
+      "row": "Row",
+      "sku": "SKU",
+      "status": "Status",
+      "photos": "photo_public_ids",
+      "details": "Details",
+      "ok": "OK",
+      "error": "Error",
+      "blockedLive": "Blocked (live listing)",
+      "readyDraft": "Ready as draft",
+      "noPhotos": "—",
+      "photoPrefix": "Folder: {prefix}/",
+      "photosAttached": "{count} photos attached"
+    },
+    "errors": {
+      "loadVendors": "Could not load vendors.",
+      "template": "Could not download the template.",
+      "preview": "Preview failed. Check the CSV and try again.",
+      "apply": "Could not create drafts. Try again.",
+      "permission": "You do not have permission to manage vendor listing packs.",
+      "parse": {
+        "emptyCsv": "The file is empty.",
+        "missingHeaders": "Missing required columns. Download the template and try again.",
+        "duplicateHeaders": "The CSV has duplicate column names.",
+        "rowLimit": "The pack can have at most 500 data rows.",
+        "parseFailed": "Could not read the CSV. Check quoting and try again."
+      }
     }
   },
   "importRequests": {

@@ -14,6 +14,7 @@ import {
   FloatingActions,
   isAccountPath,
   isAuthPath,
+  isCheckoutPath,
   isFabLiftedPath,
   isHomePath,
 } from "./floating-actions";
@@ -53,13 +54,26 @@ describe("FloatingActions", () => {
     );
   });
 
-  it("hides the floating action stack on cart and checkout routes", () => {
-    for (const pathname of ["/en/cart", "/en/checkout"]) {
-      nav.pathname = pathname;
-      const { unmount } = render(<FloatingActions locale="en" labels={labels} footer={null} />);
-      expect(screen.queryByTestId("floating-actions")).not.toBeInTheDocument();
-      unmount();
-    }
+  it("shows Ask Vergeo on cart but hides the stack on checkout", () => {
+    nav.pathname = "/en/cart";
+    const { unmount: unmountCart } = render(
+      <FloatingActions locale="en" labels={labels} footer={null} />,
+    );
+    expect(screen.getByTestId("floating-actions")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask Vergeo" })).toBeInTheDocument();
+    unmountCart();
+
+    nav.pathname = "/en/checkout";
+    render(<FloatingActions locale="en" labels={labels} footer={null} />);
+    expect(screen.queryByTestId("floating-actions")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask Vergeo" })).not.toBeInTheDocument();
+  });
+
+  it("hides the 'Show site links' toggle on phones (max-md) but keeps Ask", () => {
+    nav.pathname = "/en";
+    render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
+    expect(screen.getByTestId("fab-footer-toggle")).toHaveClass("max-md:!hidden");
+    expect(screen.getByTestId("fab-ask")).not.toHaveClass("max-md:!hidden");
   });
 
   it("renders the footer inline and no toggle on other pages", () => {
@@ -190,5 +204,12 @@ describe("FloatingActions", () => {
     expect(isFabLiftedPath("/en/help", "en")).toBe(true);
     expect(isFabLiftedPath("/en/wishlist", "en")).toBe(true);
     expect(isFabLiftedPath("/en/p/item", "en")).toBe(false);
+  });
+
+  it("detects checkout paths for FAB suppression", () => {
+    expect(isCheckoutPath("/en/checkout", "en")).toBe(true);
+    expect(isCheckoutPath("/en/checkout/card/pay_1", "en")).toBe(true);
+    expect(isCheckoutPath("/en/cart", "en")).toBe(false);
+    expect(isCheckoutPath("/en/p/item", "en")).toBe(false);
   });
 });

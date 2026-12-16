@@ -35,6 +35,7 @@ router = APIRouter(prefix="/clips", tags=["clips"])
 CLIPS_TABLE: Final = "video_clips"
 CLIP_PRODUCTS_TABLE: Final = "clip_products"
 LISTINGS_TABLE: Final = "vendor_listings"
+PRODUCTS_TABLE: Final = "products"
 VENDORS_TABLE: Final = "vendors"
 
 MAX_PAGE_SIZE: Final = 20
@@ -60,6 +61,10 @@ class LinkedListingOut(StrictModel):
     listing_id: str
     title: str | None
     price_ngwee: int
+    #: Slug of the catalog product the listing is attached to, if any. Listings
+    #: attached to a catalog product have no standalone ``/l/<id>`` page (it 404s
+    #: by design), so the overlay links to ``/p/<slug>`` instead.
+    product_slug: str | None = None
 
 
 class VendorSummaryOut(StrictModel):
@@ -177,11 +182,23 @@ def _load_listings(
     listing_ids = sorted({str(link["listing_id"]) for link in links})
     listing_rows = _rows(
         service_client.client.table(LISTINGS_TABLE)
-        .select("id, title_override, price_ngwee, status")
+        .select("id, title_override, price_ngwee, status, product_id")
         .in_("id", listing_ids)
         .execute()
     )
     by_id = {str(row["id"]): row for row in listing_rows}
+
+    # A listing with no title override shows the catalog product's name.
+    product_ids = sorted({str(row["product_id"]) for row in listing_rows if row.get("product_id")})
+    products: dict[str, dict[str, Any]] = {}
+    if product_ids:
+        product_rows = _rows(
+            service_client.client.table(PRODUCTS_TABLE)
+            .select("id, name, slug")
+            .in_("id", product_ids)
+            .execute()
+        )
+        products = {str(row["id"]): row for row in product_rows}
 
     grouped: dict[str, list[LinkedListingOut]] = {}
     for link in sorted(links, key=lambda item: int(item.get("sort_order") or 0)):
@@ -190,11 +207,13 @@ def _load_listings(
         # the overlay would offer an add-to-cart that cannot succeed.
         if listing is None or str(listing.get("status")) != "active":
             continue
+        product = products.get(str(listing.get("product_id") or ""), {})
         grouped.setdefault(str(link["clip_id"]), []).append(
             LinkedListingOut(
                 listing_id=str(listing["id"]),
-                title=listing.get("title_override"),
+                title=listing.get("title_override") or product.get("name"),
                 price_ngwee=int(listing.get("price_ngwee") or 0),
+                product_slug=product.get("slug"),
             )
         )
     return grouped

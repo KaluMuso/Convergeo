@@ -18,6 +18,8 @@ const labels = {
   next: "Next slide",
   slideOf: (current: number, total: number) => `Slide ${current} of ${total}`,
   ariaLabel: "Homepage hero carousel",
+  pause: "Pause",
+  resume: "Resume",
 };
 
 const slides = [
@@ -201,5 +203,57 @@ describe("HeroCarousel", () => {
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 2 of 3");
     fireEvent.keyDown(screen.getByTestId("hero-carousel"), { key: "ArrowLeft" });
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 1 of 3");
+  });
+
+  it("marks inactive slides inert", () => {
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.getByTestId("hero-carousel-slide-0")).not.toHaveAttribute("inert");
+    expect(screen.getByTestId("hero-carousel-slide-1")).toHaveAttribute("inert");
+    expect(screen.getByTestId("hero-carousel-slide-2")).toHaveAttribute("inert");
+  });
+
+  it("renders a single permanent h1 outside hidden slides", () => {
+    render(
+      <HeroCarousel
+        slides={slides}
+        labels={labels}
+        headingId="page-hero-heading"
+        permanentHeading="Shop across Zambia"
+      />,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveAttribute("id", "page-hero-heading");
+    expect(heading).toHaveTextContent("Shop across Zambia");
+    expect(heading).toHaveClass("sr-only");
+    expect(screen.getByTestId("hero-carousel-slide-0").querySelector("h1")).toBeNull();
+  });
+
+  it("pause control stops and resumes auto-advance", () => {
+    vi.useFakeTimers();
+    const stripScrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = stripScrollTo as unknown as HTMLElement["scrollTo"];
+
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stripScrollTo).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("hero-carousel-pause"));
+    expect(screen.getByTestId("hero-carousel-pause")).toHaveTextContent("Resume");
+    stripScrollTo.mockClear();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(stripScrollTo).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("hero-carousel-pause"));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stripScrollTo).toHaveBeenCalledTimes(1);
   });
 });

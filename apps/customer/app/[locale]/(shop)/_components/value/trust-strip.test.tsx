@@ -9,7 +9,7 @@ describe("ValueTrustStrip", () => {
     render(
       <ValueTrustStrip
         ariaLabel="Trust"
-        escrow="Held by Vergeo5"
+        escrow="Held by Convergeo"
         momoCod="Pay with Mobile Money (MTN or Airtel)"
       />,
     );

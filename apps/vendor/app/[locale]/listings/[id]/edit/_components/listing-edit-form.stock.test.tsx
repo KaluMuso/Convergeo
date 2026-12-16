@@ -28,8 +28,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@vergeo/auth/use-session", () => ({
   useSession: () => ({ session: mocks.session, loading: false }),
 }));
-vi.mock("../_lib/manage-client", () => ({ createManageClient: () => mocks.client }));
-vi.mock("../../../_components/image-manager", () => ({ ImageManager: () => null }));
+vi.mock("../_lib/manage-client", () => ({
+  createManageClient: () => mocks.client,
+}));
+vi.mock("../../../_components/image-manager", () => ({
+  ImageManager: () => null,
+}));
 
 const listing = {
   id: "listing",

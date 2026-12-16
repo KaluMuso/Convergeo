@@ -43,7 +43,7 @@ RICH_PAYLOAD: dict[str, Any] = {
 @pytest.mark.parametrize("template", sorted(RICH_ORDER_EMAIL_TEMPLATES))
 def test_rich_layout_when_items_present(template: str) -> None:
     subject, html_body, _, _ = render_email_html(template, payload={**RICH_PAYLOAD})
-    assert subject.startswith("[Vergeo5 ")
+    assert subject.startswith("[Convergeo ")
     assert "Convergeo" in html_body
     assert "Samsung A15 case" in html_body
     assert "Near Manda Hill" in html_body
@@ -59,8 +59,7 @@ def test_plain_fallback_without_items() -> None:
         payload={"order_id": "ORD-1", "amount_ngwee": 1000},
     )
     assert "Your order is confirmed." in html_body
-    assert "Convergeo" not in html_body
-    assert "Vergeo5 · vergeo5.com" in html_body
+    assert "Convergeo · shop at vergeo5.com" in html_body
 
 
 def test_escapes_untrusted_values() -> None:

@@ -39,7 +39,7 @@ describe("HomeTrustStrip", () => {
   it("renders the four trust items in order", () => {
     render(<HomeTrustStrip labels={labelsFrom(catalogMessages)} />);
     const strip = screen.getByTestId("home-trust-strip");
-    expect(strip).toHaveAttribute("aria-label", "Why shop on Vergeo5");
+    expect(strip).toHaveAttribute("aria-label", "Why shop on Convergeo");
     const items = within(strip).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       catalogMessages.home.trustStrip.cod,
@@ -76,8 +76,9 @@ describe("HomeTrustStrip", () => {
       const blob = [
         messages.home.hero.escrowLine,
         messages.home.hero.fallbackSubtitle,
-        messages.home.sellCta.body,
-        messages.home.sellCta.cta,
+        // fr/zh drop the changed sell keys so English shows until they are translated.
+        (messages.home.sellCta as { body?: string }).body ?? "",
+        (messages.home.sellCta as { cta?: string }).cta ?? "",
       ].join(" ");
       expect(blob).not.toMatch(claims);
     }

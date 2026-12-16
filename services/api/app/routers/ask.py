@@ -28,22 +28,35 @@ from app.services.ask.intents import (
 from app.services.ask.prompt import build_prompt, call_answer_model
 from app.services.ask.retrieve import top_k
 from app.services.ask.spend import tokens_to_usd_micros
+from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.pilot_hide import ASK_VERGEO_FLAG, require_pilot_hide
 from app.settings import get_settings
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/ask", tags=["ask"])
 
-REFUSAL_TEXT = "I couldn't find that on Vergeo5."
+def _require_ask_vergeo_flag(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, ASK_VERGEO_FLAG)
+
+
+router = APIRouter(
+    prefix="/ask",
+    tags=["ask"],
+    dependencies=[Depends(_require_ask_vergeo_flag)],
+)
+
+REFUSAL_TEXT = "I couldn't find that on Convergeo."
 REFUSAL_MESSAGE_KEY = "ai.answer.not_found"
 RATE_LIMIT_MESSAGE_KEY = "ai.answer.rate_limited"
 
 # Friendly notes for the no-AI fallback (ranked search results + FAQ matches).
 FALLBACK_AI_UNAVAILABLE_KEY = "ai.fallback.aiUnavailable"
 FALLBACK_AI_PAUSED_KEY = "ai.fallback.aiPaused"
-FALLBACK_TEXT = "Here are the closest matches on Vergeo5."
+FALLBACK_TEXT = "Here are the closest matches on Convergeo."
 
 # Quota / kill-switch errors degrade to the fallback instead of an error banner.
 _DEGRADE_TO_FALLBACK_CODES = frozenset(

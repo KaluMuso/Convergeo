@@ -38,7 +38,7 @@
   },
   "detail": {
     "metaTitle": "{title} — Services",
-    "metaDescription": "{title} à {area}. Consultez le portfolio et demandez un devis sur Vergeo5.",
+    "metaDescription": "{title} à {area}. Consultez le portfolio et demandez un devis sur Convergeo.",
     "about": "À propos de ce service",
     "whatsIncluded": "Ce qui est inclus",
     "includeMarker": "✓",
@@ -61,7 +61,7 @@
       "heading": "How it works",
       "step1": "Request a quote and describe what you need",
       "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
+      "step3": "Pay safely through Convergeo",
       "escrow": "Your payment is held until the job is done."
     },
     "providerCard": {
@@ -167,7 +167,7 @@
         "delivery": "Le délai doit être un nombre entier de jours entre 1 et 90.",
         "revisions": "Les révisions doivent être un nombre entier entre 0 et 10.",
         "includes": "8 éléments au maximum, de 120 caractères chacun au plus.",
-        "prohibited": "Cette formule mentionne un élément non autorisé sur Vergeo5.",
+        "prohibited": "Cette formule mentionne un élément non autorisé sur Convergeo.",
         "rateLimited": "Trop de modifications d'un coup. Patientez une minute puis réessayez.",
         "saveFailed": "Impossible d'enregistrer la formule.",
         "archiveFailed": "Impossible de retirer la formule.",
@@ -261,7 +261,7 @@
     "back": "← Retour aux missions",
     "empty": "Aucun devis actif pour l'instant — les prestataires répondent généralement sous un jour.",
     "unknownProvider": "Prestataire",
-    "preferredBadge": "Vergeo5 Recommandé",
+    "preferredBadge": "Convergeo Recommandé",
     "rating": "{rating}★ ({count, plural, one {# avis} other {# avis}})",
     "validUntil": "Valable jusqu'au {date}",
     "status": {
@@ -294,7 +294,7 @@
     "totalLabel": "Valeur totale de la mission",
     "depositLabel": "Acompte à payer maintenant",
     "balanceLabel": "Solde à la fin",
-    "escrowNote": "Votre acompte est conservé en toute sécurité par Vergeo5 et n'est versé au prestataire qu'une fois le travail confirmé.",
+    "escrowNote": "Votre acompte est conservé en toute sécurité par Convergeo et n'est versé au prestataire qu'une fois le travail confirmé.",
     "confirmCta": "Payer l'acompte de {amount}",
     "submitting": "Préparation de votre acompte…",
     "cancel": "Pas maintenant",

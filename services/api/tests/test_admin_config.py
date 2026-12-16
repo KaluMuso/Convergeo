@@ -152,6 +152,7 @@ class FakeTableQuery:
         self._filters: list[tuple[str, Any]] = []
         self._in_filter: tuple[str, list[Any]] | None = None
         self._update_payload: dict[str, Any] | None = None
+        self._upsert_payload: dict[str, Any] | None = None
         self._order_key: str | None = None
 
     def select(self, _columns: str) -> FakeTableQuery:
@@ -171,6 +172,11 @@ class FakeTableQuery:
 
     def update(self, payload: dict[str, Any]) -> FakeTableQuery:
         self._update_payload = payload
+        return self
+
+    def upsert(self, payload: dict[str, Any], *, on_conflict: str) -> FakeTableQuery:
+        assert on_conflict == "key"
+        self._upsert_payload = payload
         return self
 
     def _rows(self) -> list[dict[str, Any]]:
@@ -201,6 +207,14 @@ class FakeTableQuery:
 
     def execute(self) -> MagicMock:
         rows = self._rows()
+        if self._upsert_payload is not None:
+            source = self._source_table()
+            for row in source:
+                if row.get("key") == self._upsert_payload["key"]:
+                    row.update(self._upsert_payload)
+                    return MagicMock(data=[copy.deepcopy(row)])
+            source.append(copy.deepcopy(self._upsert_payload))
+            return MagicMock(data=[copy.deepcopy(self._upsert_payload)])
         if self._update_payload is not None:
             updated: list[dict[str, Any]] = []
             source = self._source_table()
@@ -518,3 +532,118 @@ def test_commission_change_does_not_alter_order_snapshots(
     assert config_store.commission_rates[0]["rate_bps"] == 1500
     assert config_store.orders[0]["commission_snapshot"] == original_snapshot
     assert config_store.orders[0]["commission_snapshot"]["rate_bps"] == 500
+
+
+# ---------------------------------------------------------------------------
+# Platform TPIN (Convergeo's own Turnover Tax number)
+# ---------------------------------------------------------------------------
+def _as_admin(
+    monkeypatch: pytest.MonkeyPatch, roles: frozenset[str] = frozenset({"admin"})
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: roles})
+
+
+def test_platform_tpin_unset_by_default(
+    config_client: TestClient, config_store: FakeConfigStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_admin(monkeypatch)
+    response = config_client.get("/admin/config/platform-tpin", headers=_admin_headers())
+    assert response.status_code == 200
+    assert response.json() == {"tpin": None}
+
+
+def test_admin_sets_and_changes_platform_tpin_with_audit(
+    config_client: TestClient, config_store: FakeConfigStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_admin(monkeypatch)
+    first = config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": "1002 003004", "reason": "ZRA Turnover Tax registration"},
+    )
+    assert first.status_code == 200
+    assert first.json() == {"tpin": "1002003004"}
+    stored = [r for r in config_store.platform_config if r["key"] == "invoice_platform_tpin"]
+    assert [r["value"] for r in stored] == ["1002003004"]
+
+    second = config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": "2002003004", "reason": "Corrected number"},
+    )
+    assert second.json() == {"tpin": "2002003004"}
+    got = config_client.get("/admin/config/platform-tpin", headers=_admin_headers())
+    assert got.json() == {"tpin": "2002003004"}
+    audit_rows = config_store.audit_rows  # type: ignore[attr-defined]
+    audits = [r for r in audit_rows if r.get("action") == "config.platform_tpin.update"]
+    assert len(audits) == 2
+    assert audits[1]["before"]["tpin"] == "1002003004"
+    assert audits[1]["after"]["tpin"] == "2002003004"
+    assert audits[1]["reason"] == "Corrected number"
+
+
+def test_admin_can_clear_platform_tpin(
+    config_client: TestClient, config_store: FakeConfigStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_admin(monkeypatch)
+    config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": "1002003004", "reason": "set"},
+    )
+    cleared = config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": None, "reason": "clear it"},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json() == {"tpin": None}
+    got = config_client.get("/admin/config/platform-tpin", headers=_admin_headers())
+    assert got.json() == {"tpin": None}
+
+
+@pytest.mark.parametrize("bad", ["12345", "12345678901", "abcdefghij", "١٢٣٤٥٦٧٨٩٠"])
+def test_platform_tpin_must_be_ten_ascii_digits(
+    config_client: TestClient,
+    config_store: FakeConfigStore,
+    monkeypatch: pytest.MonkeyPatch,
+    bad: str,
+) -> None:
+    _as_admin(monkeypatch)
+    response = config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": bad, "reason": "bad value"},
+    )
+    assert response.status_code == 422
+    assert not [r for r in config_store.platform_config if r["key"] == "invoice_platform_tpin"]
+
+
+def test_platform_tpin_needs_a_reason(
+    config_client: TestClient, config_store: FakeConfigStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_admin(monkeypatch)
+    response = config_client.put(
+        "/admin/config/platform-tpin", headers=_admin_headers(), json={"tpin": "1002003004"}
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("role", ["moderator", "vendor", "customer"])
+def test_non_admins_cannot_read_or_set_platform_tpin(
+    config_client: TestClient,
+    config_store: FakeConfigStore,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+) -> None:
+    _as_admin(monkeypatch, frozenset({role}))
+    put = config_client.put(
+        "/admin/config/platform-tpin",
+        headers=_admin_headers(),
+        json={"tpin": "1002003004", "reason": "should be refused"},
+    )
+    get = config_client.get("/admin/config/platform-tpin", headers=_admin_headers())
+    assert put.status_code == 403
+    assert get.status_code == 403
+    assert not [r for r in config_store.platform_config if r["key"] == "invoice_platform_tpin"]
