@@ -371,3 +371,44 @@ def test_vendor_reply_forbidden_for_non_owner(fake: FakeClient) -> None:
     client = _make_client(user_id=OTHER_OWNER_ID, fake=fake)
     response = client.post("/service-reviews/rev-1/reply", json={"reply": "Not mine"})
     assert response.status_code == 403
+
+
+def test_submit_masks_phone_email_and_links_in_body(fake: FakeClient) -> None:
+    _seed_completed_job(fake)
+    client = _make_client(user_id=CUSTOMER_ID, fake=fake)
+    text = "Great job, call 0977123456 or mail a@b.com, see https://x.example/p and shop.co.zm"
+    response = _post_review(client, body=text)
+    assert response.status_code == 200
+    stored = fake.table("service_reviews").rows[0]["body"]
+    for leaked in ("0977123456", "a@b.com", "https://x.example/p", "shop.co.zm"):
+        assert leaked not in stored
+        assert leaked not in response.json()["body"]
+    assert "[contact or link removed]" in stored
+
+
+def test_vendor_reply_masks_phone_and_links(fake: FakeClient) -> None:
+    _seed_completed_job(fake)
+    fake.table("service_reviews").rows.append(
+        {
+            "id": "rev-2",
+            "job_id": JOB_ID,
+            "provider_vendor_id": VENDOR_ID,
+            "customer_id": CUSTOMER_ID,
+            "rating": 5,
+            "body": "Great",
+            "vendor_reply": None,
+            "vendor_reply_at": None,
+            "status": "published",
+            "created_at": "2026-07-17T00:00:00Z",
+            "updated_at": "2026-07-17T00:00:00Z",
+        }
+    )
+    client = _make_client(user_id=VENDOR_OWNER_ID, fake=fake)
+    response = client.post(
+        "/service-reviews/rev-2/reply",
+        json={"reply": "Thanks! WhatsApp +260977123456 or www.mysite.com"},
+    )
+    assert response.status_code == 200
+    reply = response.json()["vendor_reply"]
+    assert "260977123456" not in reply and "mysite.com" not in reply
+    assert "[contact or link removed]" in reply

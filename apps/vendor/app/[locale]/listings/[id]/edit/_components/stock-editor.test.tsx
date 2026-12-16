@@ -28,9 +28,13 @@ function setup() {
 }
 
 async function fill() {
-  fireEvent.change(await screen.findByLabelText("branch"), { target: { value: "branch-a" } });
+  fireEvent.change(await screen.findByLabelText("branch"), {
+    target: { value: "branch-a" },
+  });
   fireEvent.change(screen.getByLabelText("delta"), { target: { value: "-2" } });
-  fireEvent.change(screen.getByLabelText("reason"), { target: { value: "damaged" } });
+  fireEvent.change(screen.getByLabelText("reason"), {
+    target: { value: "damaged" },
+  });
 }
 
 afterEach(() => {
@@ -62,7 +66,11 @@ describe("intentional stock adjustment", () => {
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
     await screen.findByRole("status");
     expect(adjustStock.mock.calls[1]?.[1]).toEqual(first);
-    expect(first).toMatchObject({ delta: -2, reason: "damaged", location_id: "branch-a" });
+    expect(first).toMatchObject({
+      delta: -2,
+      reason: "damaged",
+      location_id: "branch-a",
+    });
     expect(sessionStorage.getItem("stock-adjustment:owner:listing")).toBeNull();
   });
 
@@ -82,5 +90,36 @@ describe("intentional stock adjustment", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("option", { name: /Branch A.*1/ })).toBeTruthy();
     expect(sessionStorage.getItem("stock-adjustment:owner:listing")).toBeNull();
+  });
+});
+
+describe("pooled stock location note (#1258)", () => {
+  function setupPooled(hasActiveLocation: boolean | undefined) {
+    const getStock = vi.fn().mockResolvedValue({
+      ...snapshot,
+      branch_tracked: false,
+      stock_qty: 5,
+      branches: [],
+      has_active_location: hasActiveLocation,
+    });
+    const client = { getStock, adjustStock: vi.fn() } as unknown as ReturnType<
+      typeof createManageClient
+    >;
+    render(<StockEditor listingId="listing" ownerId="owner" client={client} />);
+  }
+
+  it("tells the vendor when they have no shop location", async () => {
+    setupPooled(false);
+    expect(await screen.findByText("noLocation")).toBeTruthy();
+  });
+
+  it("stays quiet when a location exists or the API does not say", async () => {
+    setupPooled(true);
+    await screen.findByText("pooled");
+    expect(screen.queryByText("noLocation")).toBeNull();
+    cleanup();
+    setupPooled(undefined);
+    await screen.findByText("pooled");
+    expect(screen.queryByText("noLocation")).toBeNull();
   });
 });

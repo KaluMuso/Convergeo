@@ -20,12 +20,13 @@ from app.services.disputes.state import (
     transition_dispute,
     write_dispute_audit_log,
 )
-from app.services.escrow.release import evaluate_and_release
+from app.services.escrow.release import evaluate_and_release, release_idempotency_key
 from app.services.events.disputes_policy import (
     MISREPRESENTATION_KIND,
     assert_event_dispute_openable,
     organiser_respond_by,
 )
+from app.services.orders.audit import sql_literal
 from app.services.payouts.gate import DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED
 from app.services.refunds.config import load_restocking_fee_bps
 from app.services.refunds.destination import resolve_operator_refund_destination
@@ -382,6 +383,75 @@ def escalate_to_review(
     return _load_dispute_row(service_client, dispute_id)
 
 
+def _release_for_resolution(
+    service_client: ServiceRoleClient, *, order_id: str, dispute_id: str
+) -> None:
+    """Release escrow to the vendor as part of resolving ``dispute_id``.
+
+    The dispute is still ``under_review`` here (the terminal status is committed only
+    after the money moves), and an open dispute holds every escrow release. Tell the
+    release engine this dispute is the one being resolved, otherwise "Release to
+    vendor" (and the partial-refund remainder) silently releases nothing. If the
+    release is still not posted, raise so the dispute stays ``under_review`` and the
+    admin can re-drive it, instead of recording a resolution that moved no money.
+    """
+    result = evaluate_and_release(service_client, order_id, resolving_dispute_id=dispute_id)
+    # COD has no escrow to release and a fully refunded order has nothing left: both
+    # are legitimate "nothing to release" outcomes, not a failed release.
+    nothing_to_release = result.outcome == "not_eligible" and result.reason in (
+        "cod_order",
+        "order_refunded",
+    )
+    if result.outcome not in ("released", "already_released") and not nothing_to_release:
+        raise AppError(
+            code="dispute_release_not_posted",
+            message="Escrow was not released to the vendor; the dispute stays under review",
+            http_status=409,
+            details={"outcome": result.outcome, "reason": result.reason},
+        )
+
+
+def _refuse_refund_after_release(
+    service_client: ServiceRoleClient,
+    *,
+    order_id: str,
+    decision: ResolveDecision,
+) -> None:
+    """Never pay the customer once escrow was already released to the vendor.
+
+    A "release" decision posts the release BEFORE the terminal status is committed; if
+    that commit then fails the dispute is still under review, and an admin choosing a
+    refund next would pay the order twice (vendor + customer). Refuse instead. The one
+    legitimate exception is re-driving a partial refund whose refund row already exists
+    (the remainder release is what posted). Fails closed when the ledger cannot be read.
+    """
+    result = run_sql_script(
+        f"""
+SELECT
+  EXISTS (SELECT 1 FROM public.ledger_transactions
+          WHERE idempotency_key = {sql_literal(release_idempotency_key(order_id))})::text,
+  EXISTS (SELECT 1 FROM public.refunds
+          WHERE order_id = {sql_uuid(order_id, "order_id")})::text;
+"""
+    )
+    if not result.ok or not result.rows:
+        raise AppError(
+            code="release_lookup_failed",
+            message="Could not verify the escrow release state; try again",
+            http_status=503,
+        )
+    released, has_refund = result.rows[0].split("|", 1)
+    if released.strip() != "true":
+        return
+    if decision == "resolved_partial" and has_refund.strip() == "true":
+        return
+    raise AppError(
+        code="dispute_release_already_posted",
+        message="Escrow was already released to the vendor; a refund would pay the order twice",
+        http_status=409,
+    )
+
+
 def resolve(
     service_client: ServiceRoleClient,
     *,
@@ -445,6 +515,8 @@ def resolve(
         )
 
     order_id = snapshot.order_id
+    if decision in ("resolved_refund", "resolved_partial"):
+        _refuse_refund_after_release(service_client, order_id=order_id, decision=decision)
     # Payout kill switch: a refund outcome (full or partial) creates ledger drains
     # and a pending customer payout that the sweeper would send once payouts are
     # enabled. Refuse BEFORE any write; release-to-vendor is unaffected.
@@ -480,7 +552,7 @@ def resolve(
             idempotency_key=refund_key.format(dispute_id=dispute_id),
         )
     elif decision == "resolved_release":
-        evaluate_and_release(service_client, order_id)
+        _release_for_resolution(service_client, order_id=order_id, dispute_id=dispute_id)
     else:
         assert refund_key is not None
         return_transport = _lane2_return_transport_for_partial(
@@ -513,7 +585,7 @@ def resolve(
                     "executed_ngwee": refund_result.amount_ngwee,
                 },
             )
-        evaluate_and_release(service_client, order_id)
+        _release_for_resolution(service_client, order_id=order_id, dispute_id=dispute_id)
 
     transition_dispute(
         service_client,

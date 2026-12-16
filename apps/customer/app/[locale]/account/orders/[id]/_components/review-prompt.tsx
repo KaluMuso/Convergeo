@@ -31,9 +31,20 @@ type OrderReviewItem = {
   title: string;
   review_id: string | null;
   rating: number | null;
+  body: string | null;
   can_review: boolean;
   can_edit: boolean;
 };
+
+function formStateFromItem(item: OrderReviewItem | undefined): {
+  rating: number;
+  body: string;
+} {
+  return {
+    rating: item?.rating ?? 5,
+    body: item?.body ?? "",
+  };
+}
 
 type ReviewPromptBlockProps = {
   orderId: string;
@@ -117,9 +128,9 @@ export function ReviewPromptBlock({
       if (actionable.length > 0) {
         const first = actionable[0]!;
         setActiveItemId(first.order_item_id);
-        if (first.rating) {
-          setRating(first.rating);
-        }
+        const nextForm = formStateFromItem(first);
+        setRating(nextForm.rating);
+        setBody(nextForm.body);
       }
     } catch {
       setError(labels.error);
@@ -198,7 +209,9 @@ export function ReviewPromptBlock({
             onChange={(event) => {
               const next = items.find((item) => item.order_item_id === event.target.value);
               setActiveItemId(event.target.value);
-              setRating(next?.rating ?? 5);
+              const nextForm = formStateFromItem(next);
+              setRating(nextForm.rating);
+              setBody(nextForm.body);
               setSuccess(false);
             }}
           >

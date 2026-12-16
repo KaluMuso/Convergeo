@@ -17,7 +17,7 @@ import {
   type BranchCreatePayload,
 } from "../_lib/businesses-client";
 
-type Props = { locale: string; businessId: string };
+type Props = { locale: string; businessId: string; payoutZamtelEnabled?: boolean };
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
@@ -68,7 +68,7 @@ export function buildBranchPayload(form: {
   return payload;
 }
 
-export function AddBranchForm({ locale, businessId }: Props) {
+export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false }: Props) {
   const t = useTranslations("vendor.branches");
   const router = useRouter();
   const { session } = useSession();
@@ -281,7 +281,7 @@ export function AddBranchForm({ locale, businessId }: Props) {
           >
             <option value="mtn">{t("form.rails.mtn")}</option>
             <option value="airtel">{t("form.rails.airtel")}</option>
-            <option value="zamtel">{t("form.rails.zamtel")}</option>
+            {payoutZamtelEnabled ? <option value="zamtel">{t("form.rails.zamtel")}</option> : null}
           </Select>,
         )}
       </fieldset>

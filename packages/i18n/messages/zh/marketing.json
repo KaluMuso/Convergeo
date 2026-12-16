@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "关于 Convergeo",
-      "description": "Convergeo 是赞比亚移动优先的产品、服务与活动市场 — 支持 Mobile Money 或银行卡托管支付。"
+      "description": "Convergeo 是赞比亚面向手机的商品、服务和活动市集——试点期间货到付款。"
     },
     "hero": {
       "eyebrow": "关于我们",
       "headline": "赞比亚的交易平台，为信任而建",
-      "subhead": "Convergeo 汇聚产品、服务与活动 — 在线支付托管保障。"
+      "subhead": "Convergeo 把商品、服务和活动汇聚一处——试点期间，订单送达时再付款。"
     },
     "mission": {
       "heading": "我们的使命",
@@ -17,26 +17,25 @@
       "heading": "我们的坚持",
       "trust": {
         "title": "信任优先",
-        "body": "在线支付由 Convergeo 托管，直至您确认收货。"
+        "body": "您下单，我们配送，送达时付款。无需预付，也不必寄希望于陌生人发货。"
       },
       "local": {
         "title": "为赞比亚打造",
-        "body": "地标地址、卢萨卡配送或到店自取，价格以克瓦查显示。"
+        "body": "货到付款、地标式地址、卢萨卡配送和全国自提，以克瓦查计价。"
       },
       "fast": {
         "title": "任何网络都快",
         "body": "专为 360px 屏幕和 3G 网络设计。页面轻巧、图片精简、不浪费流量。"
       },
       "fair": {
-        "title": "对商家公平",
-        "body": "发布前即可看到透明的佣金。线上结算即将推出。"
+        "title": "对商家公平"
       }
     },
     "howItWorks": {
       "heading": "Convergeo 如何运作",
       "step1": "发现来自赞比亚各地卖家的商品、服务与活动。",
-      "step2": "使用 MTN 或 Airtel Mobile Money 或银行卡托管支付。",
-      "step3": "订单在卢萨卡配送或可在店内自取。",
+      "step2": "下单后在送达时现金支付。线上支付即将推出。",
+      "step3": "您的订单将送达或备好待自提。",
       "step4": "若出现问题，我们会介入处理。"
     },
     "cta": {
@@ -49,22 +48,22 @@
   "contact": {
     "meta": {
       "title": "联系 Convergeo",
-      "description": "通过 WhatsApp 联系 Convergeo 团队可最快获得回复，或给我们留言，我们将通过电子邮件回复您。"
+      "description": "通过电话或电子邮件联系 Convergeo 团队，或给我们留言，我们将通过电子邮件回复您。"
     },
     "hero": {
       "eyebrow": "联系我们",
       "headline": "与真人对话",
-      "subhead": "WhatsApp 是联系我们最快的方式。更想写下来？在下方留言，我们将通过电子邮件回复。"
+      "subhead": "请致电或发邮件给我们，或在下方留言，我们将通过电子邮件回复。"
     },
-    "whatsapp": {
-      "heading": "在 WhatsApp 上聊天",
-      "body": "直接联系我们的支持团队——周一至周六 08:00–18:00 回复。",
-      "cta": "打开 WhatsApp 对话",
-      "hint": "打开 WhatsApp，消息已备好，随时发送。"
+    "call": {
+      "heading": "致电或发邮件",
+      "body": "请致电支持团队 +260761359005，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
+      "cta": "致电 +260761359005",
+      "hint": "更想发邮件？请写信至 support@vergeo5.com。"
     },
     "hours": {
       "heading": "我们的服务时间",
-      "body": "周一至周六 08:00–18:00。在此时间之外发送的消息将于下一个工作日回复。"
+      "body": "周一至周六，08:00–18:00（CAT）。在此时间之外发送的消息将于下一个工作日回复。"
     },
     "form": {
       "heading": "发送消息",
@@ -78,9 +77,9 @@
       "submit": "发送消息",
       "submitting": "发送中…",
       "success": "谢谢——您的消息已发出。我们很快会与您联系。",
-      "errorGeneric": "出了点问题。请重试，或通过 WhatsApp 联系我们。",
+      "errorGeneric": "出了点问题。请重试，或致电或发邮件联系我们。",
       "errorRateLimited": "您已经发送了几条消息。请稍候片刻再发送下一条。",
-      "errorUnavailable": "我们暂时无法接收留言。请通过 WhatsApp 联系我们，或稍后再试。",
+      "errorUnavailable": "我们暂时无法接收留言。请致电或发邮件联系我们，或稍后再试。",
       "validation": {
         "nameRequired": "请告诉我们您的姓名。",
         "nameTooLong": "该姓名过长。",
@@ -98,16 +97,14 @@
     },
     "hero": {
       "eyebrow": "帮助中心",
-      "headline": "我们能帮您什么？",
-      "subhead": "搜索我们的指南，或按主题浏览。仍未解决？通过 WhatsApp 联系我们。"
+      "headline": "我们能帮您什么？"
     },
     "search": {
       "label": "搜索帮助文章",
       "placeholder": "搜索——例如：付款、配送、退款",
       "clear": "清除搜索",
       "resultsCount": "{count, plural, =0 {未找到文章} one {# 篇文章} other {# 篇文章}}",
-      "noResults": "没有文章与您的搜索匹配。",
-      "noResultsHint": "换个词试试，或通过 WhatsApp 联系我们。"
+      "noResults": "没有文章与您的搜索匹配。"
     },
     "categories": {
       "buying": "购买与支付",
@@ -128,9 +125,8 @@
     },
     "cta": {
       "heading": "没有找到答案？",
-      "body": "团队周一至周六 08:00–18:00 回复——请通过 WhatsApp 或联系表单留言。",
-      "whatsapp": "在 WhatsApp 上聊天",
-      "contact": "给我们留言"
+      "contact": "给我们留言",
+      "phone": "致电 +260761359005"
     }
   },
   "notFound": {

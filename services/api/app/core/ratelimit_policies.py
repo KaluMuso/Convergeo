@@ -206,6 +206,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,
     "PATCH /config/flags/{flag}": ADMIN_WRITE,
     "PUT /config/busy-mode": ADMIN_WRITE,
+    "PUT /config/platform-tpin": ADMIN_WRITE,
     # Courier dispatch v1 (admin_dispatch.py). The handover-code endpoint is
     # SENSITIVE (brute-force surface) and additionally enforces a tighter
     # per-admin ceiling in-router plus a per-dispatch lockout in the service.
@@ -394,6 +395,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
+    "POST /questions/{question_id}/review": SENSITIVE_WRITE,
     "POST /qa/{kind}/{item_id}/flag": SENSITIVE_WRITE,
     # Admin flash deals + Q&A moderation (admin sub-router, un-prefixed keys).
     "POST /flash-deals": ADMIN_WRITE,

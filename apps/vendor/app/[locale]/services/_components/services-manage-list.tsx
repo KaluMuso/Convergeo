@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { createServicesClient, type ServiceSummary } from "../_lib/services-client";
-import { Badge, Spinner } from "../_lib/ui";
+import { Badge } from "../_lib/ui";
 
 type ServicesManageListProps = {
   locale: string;
@@ -26,10 +28,14 @@ function statusBadgeVariant(
 
 export function ServicesManageList({ locale }: ServicesManageListProps) {
   const ts = useTranslations("services");
+  const tEmpty = useTranslations("services.vendor.boards.states.list");
+  const tCommon = useTranslations("common");
+  const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
   const [items, setItems] = useState<ServiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const servicesClient = useMemo(() => createServicesClient(getToken), [getToken]);
@@ -45,17 +51,18 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
 
     let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
     servicesClient
       .listServices()
       .then((response) => {
         if (!cancelled) {
           setItems(response.items);
-          setError(null);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setError(ts("vendor.errors.loadFailed"));
+          setItems([]);
+          setLoadFailed(true);
         }
       })
       .finally(() => {
@@ -67,19 +74,51 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
     return () => {
       cancelled = true;
     };
-  }, [servicesClient, session, sessionLoading, ts]);
+  }, [reloadKey, servicesClient, session, sessionLoading]);
 
   if (sessionLoading || loading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner label={ts("vendor.list.loading")} />
-      </div>
-    );
+    return <ListSkeleton label={ts("vendor.list.loading")} rows={2} />;
   }
 
   if (!session) {
-    return <p className="text-sm text-text-2">{ts("vendor.errors.authRequired")}</p>;
+    return (
+      <VendorErrorState
+        title={ts("vendor.errors.authRequired")}
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="services-sign-in"
+          >
+            {tSignIn("signIn")}
+          </Link>
+        }
+        data-testid="services-auth-error-state"
+      />
+    );
   }
+
+  if (loadFailed) {
+    return (
+      <VendorErrorState
+        title={tEmpty("errorTitle")}
+        body={tEmpty("errorBody")}
+        retryLabel={tCommon("common.retry")}
+        onRetry={() => setReloadKey((value) => value + 1)}
+        data-testid="services-error-state"
+      />
+    );
+  }
+
+  const createServiceHref = `/${locale}/services/new`;
+  const createServiceCta = (
+    <Link
+      href={createServiceHref}
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+    >
+      {tEmpty("emptyCta")}
+    </Link>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -99,12 +138,14 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
         </div>
       </header>
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
-
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-6 text-center">
-          <p className="text-sm text-text-2">{ts("vendor.list.empty")}</p>
-        </div>
+        <VendorEmptyState
+          illustration="no-results"
+          title={tEmpty("emptyTitle")}
+          body={tEmpty("emptyBody")}
+          action={createServiceCta}
+          data-testid="services-empty-state"
+        />
       ) : (
         <ul className="space-y-3">
           {items.map((service) => (

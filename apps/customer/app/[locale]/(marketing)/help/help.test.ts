@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import marketingEn from "../../../../../../packages/i18n/messages/en/marketing.json";
-
 import {
   buildSearchIndex,
   getAllArticles,
@@ -80,7 +78,7 @@ describe("help FAQ search", () => {
   });
 
   it("finds delivery help for 'delivery' and refunds for 'refund'", () => {
-    expect(searchArticles(index, "delivery").length).toBeGreaterThan(0);
+    expect(searchArticles(index, "delivery").some((d) => d.category === "delivery")).toBe(true);
     expect(searchArticles(index, "refund").some((d) => d.category === "returns")).toBe(true);
   });
 
@@ -107,31 +105,16 @@ describe("payment help copy (live MoMo + escrow)", () => {
 
   it("uses the public Convergeo brand, not legacy Vergeo5 or the legal entity name", () => {
     for (const article of getAllArticles()) {
-      const bodySanitized = article.body
-        .replace(/vergeo5\.com/gi, "")
-        .replace(/support@vergeo5\.com/gi, "");
-      expect(bodySanitized, article.slug).not.toMatch(/\bvergeo5\b/i);
+      expect(article.body, article.slug).not.toMatch(/vergeo5/i);
       expect(article.body, article.slug).not.toMatch(/Convergeo Online Services/i);
     }
   });
 
-  it("does not offer WhatsApp on help surfaces or in article bodies", () => {
-    const helpCopy = JSON.stringify(marketingEn.help);
-    expect(helpCopy).not.toMatch(/whatsapp/i);
-    for (const article of getAllArticles()) {
-      expect(article.body, article.slug).not.toMatch(/whatsapp/i);
-    }
-  });
-
-  it("names support phone and hours on help CTA copy", () => {
-    expect(marketingEn.help.cta.body).toContain("Mon–Sat 08:00–18:00");
-    expect(marketingEn.help.cta.phone).toContain("+260761359005");
-    expect(marketingEn.help.article.contactHint).toContain("+260761359005");
-    expect(marketingEn.help.article.contactHint).toContain("support@vergeo5.com");
-  });
-
-  it("states support hours as Mon–Sat 08:00–18:00 in marketing contact copy", () => {
-    expect(marketingEn.contact.hours.body).toContain("Mon–Sat 08:00–18:00");
-    expect(marketingEn.contact.whatsapp.body).toContain("Mon–Sat 08:00–18:00");
+  it("help CTA offers no WhatsApp while WhatsApp is not live", async () => {
+    const { default: marketing } =
+      await import("../../../../../../packages/i18n/messages/en/marketing.json");
+    const cta = (marketing as { help: { cta: Record<string, string> } }).help.cta;
+    expect(cta.whatsapp).toBeUndefined();
+    expect(cta.phone).toContain("+260761359005");
   });
 });

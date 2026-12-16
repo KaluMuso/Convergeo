@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
 
+import { CartUnavailableRecovery } from "./cart-unavailable-recovery";
 import { ChangeNotices } from "./change-notices";
 import { vendorGroupLabel } from "./mini-cart-drawer";
 import { MiniCartEmptyState } from "./mini-cart-drawer-view";
@@ -121,6 +122,32 @@ describe("checkout.cart i18n", () => {
   });
 });
 
+describe("CartUnavailableRecovery", () => {
+  it("removes only unavailable lines when the CTA is tapped", async () => {
+    const user = userEvent.setup();
+    const onRemoveAll = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CartUnavailableRecovery
+        labels={{
+          title: checkoutMessages.cart.unavailableRecoveryTitle,
+          body: checkoutMessages.cart.unavailableRecoveryBody,
+          removeCta: checkoutMessages.cart.removeUnavailableCta,
+          removingCta: checkoutMessages.cart.removingUnavailableCta,
+          conflictLine: checkoutMessages.cart.unavailableConflictLine,
+          conflictLineLabel: checkoutMessages.cart.unavailableInactiveLine,
+        }}
+        conflictOnlyIds={["listing-ghost"]}
+        removing={false}
+        onRemoveAll={onRemoveAll}
+      />,
+    );
+
+    await user.click(screen.getByTestId("cart-remove-unavailable-cta"));
+    expect(onRemoveAll).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("cart-unavailable-conflict-listing-ghost")).toBeInTheDocument();
+  });
+});
+
 describe("ChangeNotices", () => {
   const notices: ChangeNotice[] = [
     {
@@ -159,6 +186,41 @@ describe("ChangeNotices", () => {
 });
 
 describe("VendorGroups", () => {
+  it("keeps cart lines but hides save-for-later when wishlist pilot-hide is off", () => {
+    render(
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled={false}
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText("Sample phone")).toBeInTheDocument();
+    expect(screen.queryByTestId("cart-save-for-later-listing-1")).not.toBeInTheDocument();
+  });
+
+  it("shows save-for-later when wishlist is on and a handler is provided", () => {
+    render(
+      <VendorGroups
+        groups={[belowThresholdGroup]}
+        noticesByListingId={{}}
+        labels={vendorLabels}
+        lineLabels={lineLabels}
+        wishlistEnabled
+        onQtyChange={vi.fn().mockResolvedValue(undefined)}
+        onRemove={vi.fn().mockResolvedValue(undefined)}
+        onSaveForLater={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByTestId("cart-save-for-later-listing-1")).toBeInTheDocument();
+  });
+
   it("renders free-delivery progress nudge below threshold", () => {
     render(
       <VendorGroups

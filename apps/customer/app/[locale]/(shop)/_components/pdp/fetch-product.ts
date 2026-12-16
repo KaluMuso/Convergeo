@@ -73,6 +73,11 @@ export type ListingVariant = {
   image_public_id: string | null;
 };
 
+export type ProductReviewsSummary = {
+  rating_avg: number | null;
+  rating_count: number;
+};
+
 export type ProductDetail = {
   id: string;
   name: string;
@@ -84,6 +89,7 @@ export type ProductDetail = {
   images: ProductImage[];
   listings: Listing[];
   listing_count: number;
+  reviews_summary?: ProductReviewsSummary;
 };
 
 export type ProductFetchResult =

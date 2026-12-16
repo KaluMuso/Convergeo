@@ -45,6 +45,11 @@ import {
   buildVendorLadderLabels,
   vendorTrustRibbon,
 } from "../../_components/directory/vendor-ladder-labels";
+import {
+  vendorInitials,
+  VendorCoverImage,
+  VendorLogoImage,
+} from "../../_components/directory/vendor-media";
 import { buildOfferBadgeLabels, type OfferBadge } from "../../_components/offers/offer-badge";
 import {
   catalogDeliveryLabels,
@@ -203,48 +208,6 @@ function isCloudinaryPublicId(value: string): boolean {
 /** Absolute image URL for social previews: external URLs pass through, public ids resolve via Cloudinary. */
 function vendorOgImageUrl(value: string): string {
   return isCloudinaryPublicId(value) ? cldUrl(value, { width: 1200 }) : value;
-}
-
-function VendorCover({ coverUrl, className }: { coverUrl: string; className?: string }) {
-  if (isCloudinaryPublicId(coverUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={coverUrl}
-        alt=""
-        width={1280}
-        ratio="21/9"
-        className={className ?? "h-full w-full object-cover"}
-      />
-    );
-  }
-  return (
-    <div
-      aria-hidden
-      className={className ?? "h-full w-full bg-cover bg-center"}
-      style={{ backgroundImage: `url(${coverUrl})` }}
-    />
-  );
-}
-
-function VendorLogo({ logoUrl }: { logoUrl: string }) {
-  if (isCloudinaryPublicId(logoUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={logoUrl}
-        alt=""
-        width={192}
-        ratio="1/1"
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return (
-    <div
-      aria-hidden
-      className="h-full w-full bg-cover bg-center"
-      style={{ backgroundImage: `url(${logoUrl})` }}
-    />
-  );
 }
 
 function inferAddressLocality(landmark: string | null | undefined): string {
@@ -645,28 +608,36 @@ export default async function VendorProfilePage({ params }: PageProps) {
       {/* The sign (§8.3): the business's own cover, logo and name come first;
           Convergeo is the street, not the shop sign. */}
       <header className="relative">
-        {vendor.cover_url ? (
-          <div aria-hidden className="h-28 overflow-hidden rounded-lg bg-panel sm:h-40">
-            <VendorCover coverUrl={vendor.cover_url} />
-          </div>
-        ) : (
-          <div className="h-16 rounded-lg bg-panel sm:h-24" aria-hidden />
-        )}
+        <div className="relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
+          {vendor.cover_url ? (
+            <VendorCoverImage
+              coverUrl={vendor.cover_url}
+              alt={vendor.display_name}
+              priority
+              sizes="(max-width: 360px) 100vw, 960px"
+            />
+          ) : (
+            <div
+              aria-hidden
+              className="h-full w-full bg-gradient-to-br from-primary via-primary to-accent"
+            />
+          )}
+        </div>
         <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">
-          <div className="-mt-12 shrink-0 sm:-mt-14">
+          <div className="-mt-10 shrink-0 sm:-mt-12">
             {vendor.logo_url ? (
               <div
                 aria-hidden
-                className="h-20 w-20 overflow-hidden rounded-lg border-4 border-bg bg-surface sm:h-24 sm:w-24"
+                className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-bg bg-surface sm:h-24 sm:w-24"
               >
-                <VendorLogo logoUrl={vendor.logo_url} />
+                <VendorLogoImage logoUrl={vendor.logo_url} alt="" contain />
               </div>
             ) : (
               <div
                 aria-hidden
-                className="flex h-20 w-20 items-center justify-center rounded-lg border-4 border-bg bg-primary-tint font-display text-h1 font-bold text-primary sm:h-24 sm:w-24"
+                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-bg bg-primary-tint font-display text-h1 font-bold text-primary-deep sm:h-24 sm:w-24"
               >
-                {vendor.display_name.charAt(0)}
+                {vendorInitials(vendor.display_name)}
               </div>
             )}
           </div>

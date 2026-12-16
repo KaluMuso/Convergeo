@@ -4,6 +4,7 @@ import { IconHeart } from "@vergeo/ui/src/icons";
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useEffect, useState } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   isWishlistedLocal,
   toggleWishlistLocal,
@@ -34,12 +35,17 @@ export function SaveButton({
   removeLabel,
   savedAnnounceLabel,
 }: SaveButtonProps) {
+  const { wishlist: wishlistEnabled } = usePilotHideConfig();
   const [saved, setSaved] = useState(false);
   const [announce, setAnnounce] = useState<string | null>(null);
 
   useEffect(() => {
     setSaved(isWishlistedLocal({ productId, slug }));
   }, [productId, slug]);
+
+  if (!wishlistEnabled) {
+    return null;
+  }
 
   return (
     <>
