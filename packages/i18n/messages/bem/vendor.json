@@ -602,7 +602,7 @@
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
-      "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
