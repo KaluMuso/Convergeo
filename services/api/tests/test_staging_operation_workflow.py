@@ -255,8 +255,6 @@ def run_guard(
         "OWNER_PROVISIONED_READINESS": "ready",
         "PHONE_TRANSPORT_READINESS": "disabled",
         "PAYMENT_OUTBOUND_READINESS": "verified-safe",
-        "SMS_OTP_TRANSPORT": "waha",
-        "WAHA_OTP_ENABLED": "true",
         "STAGING_SMS_SANDBOX_ATTESTED": "true",
         "STAGING_TEST_OTP_MAP_ATTESTED": "true",
     }
@@ -326,7 +324,7 @@ def test_parent_email_guard_refuses_auto_event_wrong_sha_missing_artifact_and_re
         assert result.returncode != 0, key
 
 
-def test_ordinary_phone_guard_requires_all_four_attestations_without_activating_them() -> None:
+def test_ordinary_phone_guard_requires_both_non_waha_attestations_without_activating_them() -> None:
     guard = next(
         step["run"]
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
@@ -334,8 +332,6 @@ def test_ordinary_phone_guard_requires_all_four_attestations_without_activating_
     )
     assert "inputs.focus_group != 'email-diagnostic'" in str(load_workflow("staging-operation.yml"))
     for key in (
-        "SMS_OTP_TRANSPORT",
-        "WAHA_OTP_ENABLED",
         "STAGING_SMS_SANDBOX_ATTESTED",
         "STAGING_TEST_OTP_MAP_ATTESTED",
     ):
@@ -345,17 +341,17 @@ def test_ordinary_phone_guard_requires_all_four_attestations_without_activating_
     assert "export " not in guard
 
 
-def test_ordinary_guard_uses_the_accepted_enabled_flag_and_not_an_unrelated_ready_flag() -> None:
+def test_ordinary_guard_has_no_waha_otp_requirement_d35() -> None:
     guard = next(
         step
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
         if step.get("name", "").startswith("Require SMS sandbox")
     )
-    assert guard["env"]["WAHA_OTP_ENABLED"] == "${{ vars.WAHA_OTP_ENABLED || 'false' }}"
-    assert "WAHA_OTP_READY" not in guard["env"]
-    result = run_guard(guard["run"], {"WAHA_OTP_ENABLED": "false", "WAHA_OTP_READY": "true"})
-    assert result.returncode != 0
+    assert set(guard["env"]) == {"STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"}
+    assert "waha" not in guard["run"].lower().replace("never goes through waha", "")
     assert run_guard(guard["run"]).returncode == 0
+    for key in ("STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"):
+        assert run_guard(guard["run"], {key: ""}).returncode != 0
 
 
 def test_nightly_dispatcher_is_secret_free_and_targets_the_staging_branch() -> None:

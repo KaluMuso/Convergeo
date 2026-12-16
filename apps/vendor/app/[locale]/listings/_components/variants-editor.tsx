@@ -90,7 +90,10 @@ export function VariantsEditor({
   const [rows, setRows] = useState<VariantRowDraft[]>([]);
   const [errors, setErrors] = useState<VariantErrors>({});
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<{ kind: "saved" | "error"; message: string } | null>(null);
+  const [status, setStatus] = useState<{
+    kind: "saved" | "error";
+    message: string;
+  } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const clientRef = useRef(client);
   clientRef.current = client;
@@ -167,7 +170,9 @@ export function VariantsEditor({
       if (parsed.summary.kind === "validationMessage") {
         message = parsed.summary.message;
       } else if (parsed.summary.kind === "reason") {
-        message = t(`listings.variants.errors.${parsed.summary.reasonKey}`, { max: MAX_GROUPS });
+        message = t(`listings.variants.errors.${parsed.summary.reasonKey}`, {
+          max: MAX_GROUPS,
+        });
       } else if (parsed.summary.kind === "fixErrors") {
         message = t("listings.variants.fixErrors");
       }
@@ -236,7 +241,12 @@ export function VariantsEditor({
             onChange={(event) =>
               updateGroups(
                 groups.map((g, i) =>
-                  i === gi ? { ...g, display: event.target.checked ? "swatch" : "pill" } : g,
+                  i === gi
+                    ? {
+                        ...g,
+                        display: event.target.checked ? "swatch" : "pill",
+                      }
+                    : g,
                 ),
               )
             }
@@ -246,7 +256,9 @@ export function VariantsEditor({
               <li key={value.key} className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">
                   <FormField
-                    label={t("listings.variants.valueLabel", { number: vi + 1 })}
+                    label={t("listings.variants.valueLabel", {
+                      number: vi + 1,
+                    })}
                     errorMessage={errorText(errors[`groups.${gi}.values.${vi}`])}
                   >
                     <Input
@@ -298,11 +310,18 @@ export function VariantsEditor({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={t("listings.variants.removeValue", { value: value.label || vi + 1 })}
+                  aria-label={t("listings.variants.removeValue", {
+                    value: value.label || vi + 1,
+                  })}
                   onClick={() =>
                     updateGroups(
                       groups.map((g, i) =>
-                        i === gi ? { ...g, values: g.values.filter((_, j) => j !== vi) } : g,
+                        i === gi
+                          ? {
+                              ...g,
+                              values: g.values.filter((_, j) => j !== vi),
+                            }
+                          : g,
                       ),
                     )
                   }
@@ -409,7 +428,9 @@ export function VariantsEditor({
                     >
                       <Input
                         value={row.sku}
-                        aria-label={t("listings.variants.skuFor", { variant: label })}
+                        aria-label={t("listings.variants.skuFor", {
+                          variant: label,
+                        })}
                         onChange={(event) => updateRow(index, { sku: event.target.value })}
                       />
                     </FormField>
@@ -420,7 +441,9 @@ export function VariantsEditor({
                       <Input
                         inputMode="numeric"
                         value={row.stock}
-                        aria-label={t("listings.variants.stockFor", { variant: label })}
+                        aria-label={t("listings.variants.stockFor", {
+                          variant: label,
+                        })}
                         data-testid={`variants-stock-${index}`}
                         onChange={(event) => updateRow(index, { stock: event.target.value })}
                       />
@@ -433,7 +456,9 @@ export function VariantsEditor({
                         inputMode="decimal"
                         value={row.price}
                         placeholder={listingPriceInput}
-                        aria-label={t("listings.variants.priceFor", { variant: label })}
+                        aria-label={t("listings.variants.priceFor", {
+                          variant: label,
+                        })}
                         onChange={(event) => updateRow(index, { price: event.target.value })}
                       />
                     </FormField>
@@ -441,15 +466,21 @@ export function VariantsEditor({
                       <select
                         className="min-h-11 w-full rounded border border-border bg-bg px-2 text-sm text-text"
                         value={row.imagePublicId}
-                        aria-label={t("listings.variants.photoFor", { variant: label })}
+                        aria-label={t("listings.variants.photoFor", {
+                          variant: label,
+                        })}
                         onChange={(event) =>
-                          updateRow(index, { imagePublicId: event.target.value })
+                          updateRow(index, {
+                            imagePublicId: event.target.value,
+                          })
                         }
                       >
                         <option value="">{t("listings.variants.photoNone")}</option>
                         {imagePublicIds.map((publicId, position) => (
                           <option key={publicId} value={publicId}>
-                            {t("listings.variants.photoOption", { position: position + 1 })}
+                            {t("listings.variants.photoOption", {
+                              position: position + 1,
+                            })}
                           </option>
                         ))}
                       </select>

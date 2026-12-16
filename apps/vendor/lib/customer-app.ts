@@ -64,6 +64,21 @@ export function getVendorStorefrontUrl(locale: string, slug: string): string | n
   return `${base}/${locale}/v/${encodeURIComponent(trimmedSlug)}`;
 }
 
+/** Public product page on the customer app, or `null` when unavailable. */
+export function getCustomerProductUrl(locale: string, slug: string): string | null {
+  const base = getCustomerAppUrl();
+  if (base === null) {
+    return null;
+  }
+
+  const trimmedSlug = slug.trim();
+  if (!trimmedSlug) {
+    return null;
+  }
+
+  return `${base}/${locale}/p/${encodeURIComponent(trimmedSlug)}`;
+}
+
 /**
  * Absolute customer-app URL for a path (`/en/account/event-team/accept`), used in text the
  * vendor shares outside the app. Falls back to the bare path when the origin is unknown.

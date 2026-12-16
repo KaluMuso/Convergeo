@@ -42,6 +42,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   PROD_API_HOST: api.vergeo5.com
@@ -69,6 +70,15 @@ jobs:
             --ref "$GITHUB_REF" \
             --source-sha "$checkout_sha" \
             --image-tag "$IMAGE_TAG"
+
+      - name: Require green master CI (red master blocks deploy)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # PRs may skip heavy tiers; master pushes and the nightly run never do.
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=master&per_page=50" > /tmp/master-ci-runs.json
+          python3 scripts/ci/require_green_master.py /tmp/master-ci-runs.json "$GITHUB_SHA"
 
   deploy-api:
     name: Redeploy API (Hetzner)

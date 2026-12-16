@@ -114,7 +114,9 @@
         "previous": "上一张",
         "next": "下一张",
         "slideOf": "第 {current} 张，共 {total} 张",
-        "ariaLabel": "首页主视觉轮播"
+        "ariaLabel": "首页主视觉轮播",
+        "pause": "暂停",
+        "resume": "继续"
       },
       "slides": {
         "fashion": {
@@ -193,9 +195,7 @@
       "recentViewProduct": "查看 {name}"
     },
     "sellCta": {
-      "title": "想在 Convergeo 开店？",
-      "body": "创建卖家账号，验证身份即可开始上架。看看怎么运作。",
-      "cta": "了解如何开店"
+      "title": "想在 Convergeo 开店？"
     },
     "flash": {
       "defaultTag": "⚡ 限时抢购",
@@ -592,9 +592,6 @@
     "failed": "无法保存此搜索，请重试。"
   },
   "delivery": {
-    "deliveryToday": "卢萨卡今日送达",
-    "deliveryTomorrow": "卢萨卡明日送达",
-    "deliveryDays": "卢萨卡 {min}–{max} 天送达",
     "pickupToday": "今日可自提",
     "pickupTomorrow": "明日可自提",
     "pickupDays": "{min}–{max} 天后可自提"

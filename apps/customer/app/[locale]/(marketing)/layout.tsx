@@ -2,6 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
 import { MarketingAppHeader } from "./_components/marketing-app-header";
@@ -35,9 +37,11 @@ export default async function MarketingLayout({ children, params }: MarketingLay
   } as AbstractIntlMessages;
   const tCommon = createTranslator({ locale, messages, namespace: "common" });
   const tNav = createTranslator({ locale, messages, namespace: "nav" });
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
 
   return (
     <>
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <a
         href="#marketing-main"
         className="sr-only rounded bg-primary text-sm font-medium text-surface focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4 focus:shadow-focusRing"
