@@ -11,7 +11,8 @@
     "loading": "Ilekete…",
     "retry": "Wesheni limbi",
     "servicesComingSoon": "Ama services yalesa. Ukubuka kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
-    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa."
+    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
