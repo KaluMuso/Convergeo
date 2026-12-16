@@ -26,3 +26,9 @@
 e58450010466cdd883b8d8152942d5c6918ebe57:apps/customer/app/[locale]/(shop)/checkout/card/[paymentId]/page.test.tsx:generic-api-key:727
 e58450010466cdd883b8d8152942d5c6918ebe57:apps/customer/app/[locale]/(shop)/checkout/card/[paymentId]/page.test.tsx:generic-api-key:728
 e58450010466cdd883b8d8152942d5c6918ebe57:apps/customer/app/[locale]/(shop)/checkout/card/[paymentId]/page.test.tsx:generic-api-key:729
+
+# One fake test value (monkeypatch.setenv("REVALIDATE_SECRET", "test-secret-...")) in the ISR
+# revalidate unit test, commit 48f6b23a on the unmerged branch cursor/on-demand-revalidate-f3-ce48.
+# Not a credential. It only trips the nightly all-refs scan (master and PR scans never see it).
+# Exact fingerprint only: edits to the file or other lines/commits are still scanned. King approved 16 Dec.
+48f6b23a191f23b7f621850ee161bb4d475a563e:services/api/tests/test_isr_revalidate.py:generic-api-key:93

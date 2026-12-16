@@ -687,6 +687,7 @@ export function ImageManager({
           moveDownLabel={t("listings.images.move_down")}
           removeLabel={t("listings.images.remove")}
           compressHint={t("listings.images.compress_hint")}
+          progressPercentLabel={(percent) => t("listings.images.upload_progress", { percent })}
         />
       ) : null}
 

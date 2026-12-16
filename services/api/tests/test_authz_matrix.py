@@ -191,6 +191,8 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/public/config/storefront"),
         ("GET", "/public/config/busy-mode"),
         ("GET", "/public/config/areas"),
+        # Pilot-hide booleans for customer/vendor nav gating (fail-open read).
+        ("GET", "/public/config/pilot-hide"),
         ("GET", "/products/{slug}"),
         ("GET", "/products/{slug}/comparison"),
         ("GET", "/products/{slug}/related"),

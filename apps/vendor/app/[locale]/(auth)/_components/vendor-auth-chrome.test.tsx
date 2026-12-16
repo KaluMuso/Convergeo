@@ -9,14 +9,15 @@ import { VendorAuthChrome } from "./vendor-auth-chrome";
 afterEach(() => cleanup());
 
 describe("VendorAuthChrome", () => {
-  it("uses shared glass on the header and a solid form panel", () => {
+  it("uses solid black chrome on the header and a solid form panel", () => {
     const { container } = render(
-      <VendorAuthChrome appName="Vergeo5">
+      <VendorAuthChrome appName="Convergeo">
         <p>Form body</p>
       </VendorAuthChrome>,
     );
-    const header = screen.getByText("Vergeo5").closest("header");
-    expect(header).toHaveClass("v-glass", "v-glass--bar");
+    const header = screen.getByText("Convergeo").closest("header");
+    expect(header).toHaveClass("v-chrome", "v-chrome--top");
+    expect(header).not.toHaveClass("v-glass");
     expect(screen.getByText("Form body").parentElement).toHaveClass("bg-surface");
     expect(container.querySelector("main .bg-surface")).toBeTruthy();
   });

@@ -34,6 +34,19 @@ def adjust_stock(service: ServiceRoleClient, **parameters: Any) -> dict[str, Any
     return outcome
 
 
+def _vendor_has_active_location(service: ServiceRoleClient, vendor_id: str) -> bool:
+    """Whether the vendor has at least one active shop location (read-only)."""
+    response = (
+        service.client.table("vendor_locations")
+        .select("id")
+        .eq("vendor_id", vendor_id)
+        .eq("status", "active")
+        .limit(1)
+        .execute()
+    )
+    return bool(getattr(response, "data", None))
+
+
 def stock_context(
     service: ServiceRoleClient, listing: dict[str, Any], vendor_id: str
 ) -> dict[str, Any]:
@@ -60,6 +73,7 @@ def stock_context(
     return {
         "listing_id": listing["id"],
         "branch_tracked": bool(rows),
+        "has_active_location": _vendor_has_active_location(service, vendor_id),
         "branches": branches,
         "stock_qty": None if rows else listing.get("stock_qty"),
         "stock_mode": listing["stock_mode"],

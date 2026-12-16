@@ -1,12 +1,14 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError, createApiClient } from "@vergeo/config";
+import { createApiClient } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { CloudinaryImage } from "../../../../../../packages/ui/src/media/cloudinary-image";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { Button } from "../../listings/new/_lib/ui";
 
 type VendorReviewRow = {
@@ -49,10 +51,13 @@ type VendorReviewsQueueProps = {
 export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
   const t = useTranslations("vendor.reviews");
   const tR = useTranslations("vendor.requests.reviews");
+  const tEmpty = useTranslations("vendor.boards.states.reviews");
+  const tCommon = useTranslations("common");
   const { session } = useSession();
   const [reviews, setReviews] = useState<VendorReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | undefined>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [actingId, setActingId] = useState<string | null>(null);
 
@@ -62,7 +67,8 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
       setLoading(false);
       return;
     }
-    setError(undefined);
+    setLoadFailed(false);
+    setActionError(undefined);
     try {
       const client = createApiClient({
         baseUrl: getApiBaseUrl(),
@@ -71,16 +77,13 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
       const rows = await client.request<VendorReviewRow[]>("/reviews/vendor");
       setReviews(rows);
       setDrafts(Object.fromEntries(rows.map((row) => [row.id, row.vendor_reply ?? ""])));
-    } catch (caught) {
-      if (caught instanceof ApiError) {
-        setError(t("errors.loadFailed"));
-      } else {
-        setError(t("errors.loadFailed"));
-      }
+    } catch {
+      setReviews([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, t]);
+  }, [session?.access_token]);
 
   useEffect(() => {
     void loadReviews();
@@ -94,7 +97,7 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
         return;
       }
       setActingId(reviewId);
-      setError(undefined);
+      setActionError(undefined);
       try {
         const client = createApiClient({
           baseUrl: getApiBaseUrl(),
@@ -108,7 +111,7 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
           current.map((row) => (row.id === reviewId ? { ...row, ...updated } : row)),
         );
       } catch {
-        setError(t("errors.replyFailed"));
+        setActionError(t("errors.replyFailed"));
       } finally {
         setActingId(null);
       }
@@ -117,7 +120,22 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
   );
 
   if (loading) {
-    return <p className="text-sm text-text-2">{t("loading")}</p>;
+    return <ListSkeleton label={t("loading")} rows={2} />;
+  }
+
+  if (loadFailed) {
+    return (
+      <VendorErrorState
+        title={tEmpty("errorTitle")}
+        body={tEmpty("errorBody")}
+        retryLabel={tCommon("common.retry")}
+        onRetry={() => {
+          setLoading(true);
+          void loadReviews();
+        }}
+        data-testid="reviews-error-state"
+      />
+    );
   }
 
   return (
@@ -127,14 +145,19 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
         <p className="text-sm text-text-2">{t("intro")}</p>
       </header>
 
-      {error ? (
+      {actionError ? (
         <p className="text-sm text-danger" role="alert">
-          {error}
+          {actionError}
         </p>
       ) : null}
 
       {reviews.length === 0 ? (
-        <p className="text-sm text-text-2">{t("empty")}</p>
+        <VendorEmptyState
+          illustration="no-results"
+          title={tEmpty("emptyTitle")}
+          body={tEmpty("emptyBody")}
+          data-testid="reviews-empty-state"
+        />
       ) : (
         <ul className="space-y-4">
           {reviews.map((review) => {

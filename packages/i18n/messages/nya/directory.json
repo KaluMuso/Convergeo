@@ -6,6 +6,15 @@
     "searchPlaceholder": "Sakani mabizinesi",
     "searchLabel": "Sakani mu directory",
     "viewProfile": "Onani shop",
+    "viewShop": "⚠ View shop",
+    "pilotBanner": "⚠ Mobile Money · Cash on delivery up to {codCap} · Lusaka delivery",
+    "pilotBannerNoCap": "⚠ Mobile Money · Cash on delivery · Lusaka delivery",
+    "recruit": {
+      "title": "⚠ Sell on Convergeo",
+      "body": "⚠ No monthly fee. Reach buyers across Zambia with Mobile Money checkout and cash on delivery where offered.",
+      "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
+      "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
+    },
     "becomeVendor": "Khalani vendor",
     "heroPitch": "Lembani business yanu, fikitsani makasitomala mu Zambia yonse, ndi kulandira ndalama motetezeka."
   },
@@ -18,7 +27,6 @@
     "allLocations": "Locations zonse",
     "preferred": "Preferred shop",
     "verified": "Verified",
-    "apply": "Apply filters",
     "clear": "Chotsani filters",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "Reviews",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "Palibe reviews pano",
+    "newShop": "⚠ New shop",
+    "foundingShop": "⚠ Founding shop",
+    "nearLandmark": "⚠ Lusaka · near {landmark}",
     "verifiedSince": "Verified kuyambira {year}",
     "preferredBadge": "Preferred",
     "verifiedBadge": "Verified",
@@ -62,7 +73,7 @@
     "body": "Yesani kuchotsa filters kapena kusaka business ina."
   },
   "profile": {
-    "metaDescription": "Gulani kuchokera kwa {name} pa Vergeo5",
+    "metaDescription": "⚠ Gulani kuchokera kwa {name} pa Convergeo",
     "about": "Za",
     "hours": "Maola otsegula",
     "location": "Location",
@@ -75,7 +86,7 @@
     "noReviews": "Palibe reviews pano",
     "preferredBadge": "Preferred shop",
     "verifiedBadge": "Verified seller (ID checked)",
-    "shareTitle": "{name} pa Vergeo5",
+    "shareTitle": "⚠ {name} pa Convergeo",
     "statRating": "Rating",
     "statReviews": "Reviews",
     "statListings": "Zinthu",
@@ -116,7 +127,7 @@
       "compareOthers": "{count, plural, one {Compare with # other shop} other {Compare with # other shops}}",
       "compareFrom": "from {price}",
       "compareAria": "Compare {title} at other shops",
-      "verifiedOnly": "Only customers who bought here through Vergeo5 can leave a review.",
+      "verifiedOnly": "⚠ Only customers who bought here through Convergeo can leave a review.",
       "clipsHeading": "Clips",
       "clipWatch": "Watch clip",
       "offersHeading": "Offers",

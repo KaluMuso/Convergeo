@@ -2,7 +2,16 @@
   "index": {
     "title": "店铺",
     "subtitle": "发现赞比亚各地的卖家与商家",
-    "results": "{count, plural, one {# 家商家} other {# 家商家}}",
+    "results": "{count, plural, one {# 家店铺} other {# 家店铺}}",
+    "viewShop": "查看店铺",
+    "pilotBanner": "Mobile Money · 货到付款最高 {codCap} · 卢萨卡配送",
+    "pilotBannerNoCap": "Mobile Money · 货到付款 · 卢萨卡配送",
+    "recruit": {
+      "title": "在 Convergeo 上销售",
+      "body": "无月费。通过 Mobile Money 结账及符合条件的货到付款，触达赞比亚各地的买家。",
+      "payout": "余额达到 {threshold} 后，24 小时内付款。",
+      "payoutNoThreshold": "符合打款条件后，24 小时内付款。"
+    },
     "searchPlaceholder": "搜索商家",
     "searchLabel": "搜索目录",
     "viewProfile": "查看店铺",
@@ -18,7 +27,6 @@
     "allLocations": "全部位置",
     "preferred": "优选店铺",
     "verified": "已验证",
-    "apply": "应用筛选",
     "clear": "清除筛选",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "评价",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "暂无评价",
+    "newShop": "新店铺",
+    "foundingShop": "创始店铺",
+    "nearLandmark": "卢萨卡 · {landmark} 附近",
     "verifiedSince": "自 {year} 年起已验证",
     "preferredBadge": "优选",
     "verifiedBadge": "已验证",
@@ -62,7 +73,7 @@
     "body": "请尝试清除筛选或搜索其他商家。"
   },
   "profile": {
-    "metaDescription": "在 Vergeo5 上从 {name} 购物",
+    "metaDescription": "在 Convergeo 上从 {name} 购物",
     "about": "关于",
     "hours": "营业时间",
     "location": "位置",
@@ -75,7 +86,7 @@
     "noReviews": "暂无评价",
     "preferredBadge": "优选店铺",
     "verifiedBadge": "已认证卖家（身份已核实）",
-    "shareTitle": "Vergeo5 上的 {name}",
+    "shareTitle": "Convergeo 上的 {name}",
     "statRating": "评分",
     "statReviews": "评价",
     "statListings": "商品",
@@ -116,7 +127,7 @@
       "compareOthers": "{count, plural, other {与另外 # 家店比较}}",
       "compareFrom": "{price} 起",
       "compareAria": "在其他店铺比较 {title}",
-      "verifiedOnly": "只有通过 Vergeo5 在此购买过的顾客才能评价。",
+      "verifiedOnly": "只有通过 Convergeo 在此购买过的顾客才能评价。",
       "clipsHeading": "短视频",
       "clipWatch": "观看短视频",
       "offersHeading": "优惠",

@@ -3,8 +3,6 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { shouldRenderShopBottomNav } from "../(shop)/_components/bottom-nav-client";
-
 export type FloatingActionsLabels = {
   ask: string;
   askTitle: string;
@@ -29,6 +27,8 @@ type FloatingActionsProps = {
   footer: ReactNode;
   /** When false, the caller already renders the footer (avoids remount CLS). */
   inlineFooter?: boolean;
+  /** Off when ``ask_vergeo`` pilot-hide flag is disabled. */
+  showAskVergeo?: boolean;
 };
 
 /* Minimal Web Speech API typing (Chrome/Edge/Safari expose webkitSpeechRecognition). */
@@ -86,6 +86,18 @@ export function isFabLiftedPath(pathname: string, locale: string): boolean {
   return false;
 }
 
+/** Checkout keeps payment CTAs clear; cart still shows Ask Vergeo (King 2026-12-10). */
+export function isCheckoutPath(pathname: string, locale: string): boolean {
+  const localeRoot = `/${locale}`;
+  const suffix =
+    pathname === localeRoot || pathname === `${localeRoot}/`
+      ? "/"
+      : pathname.startsWith(`${localeRoot}/`)
+        ? pathname.slice(localeRoot.length)
+        : pathname;
+  return suffix === "/checkout" || suffix.startsWith("/checkout/");
+}
+
 /**
  * Bottom-right floating actions: Ask Vergeo (typed or dictated) and, on the
  * home feed, a toggle that opens the footer as an overlay sheet.
@@ -95,6 +107,7 @@ export function FloatingActions({
   labels,
   footer,
   inlineFooter = true,
+  showAskVergeo = true,
 }: FloatingActionsProps) {
   const pathname = usePathname() ?? `/${locale}`;
   const router = useRouter();
@@ -196,8 +209,7 @@ export function FloatingActions({
   };
 
   const onAskPage = pathname.startsWith(`/${locale}/ask`);
-  // Same rule as the mobile tab bar: no FAB stack on cart/checkout so payment CTAs stay clear.
-  const showFabStack = shouldRenderShopBottomNav(pathname, locale);
+  const showFabStack = !isCheckoutPath(pathname, locale);
 
   return (
     <>
@@ -218,7 +230,7 @@ export function FloatingActions({
           {home ? (
             <button
               type="button"
-              className="v-fab v-fab--small"
+              className="v-fab v-fab--small max-md:!hidden"
               aria-expanded={footerOpen}
               aria-controls={footerSheetId}
               aria-label={footerOpen ? labels.hideFooter : labels.showFooter}
@@ -240,7 +252,7 @@ export function FloatingActions({
               </svg>
             </button>
           ) : null}
-          {onAskPage ? null : (
+          {!showAskVergeo || onAskPage ? null : (
             <button
               ref={askTriggerRef}
               type="button"
@@ -275,7 +287,7 @@ export function FloatingActions({
         </div>
       ) : null}
 
-      {askOpen ? (
+      {showAskVergeo && askOpen ? (
         <div
           role="dialog"
           aria-modal="false"

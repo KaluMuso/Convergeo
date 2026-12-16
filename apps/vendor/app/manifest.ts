@@ -3,14 +3,14 @@ import { tokens } from "@vergeo/ui/tokens";
 import type { MetadataRoute } from "next";
 
 /**
- * PWA web manifest — Vergeo5 founder artwork icons from `public/brand/`
+ * PWA web manifest — Convergeo founder artwork icons from `public/brand/`
  * (same asset paths and icon entries as the customer app).
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Vergeo5 Vendor",
+    name: "Convergeo Vendor",
     short_name: "Vendor",
-    description: "Manage products, orders, and payouts on Vergeo5.",
+    description: "Manage products, orders, and payouts on Convergeo.",
     start_url: "/en",
     scope: "/",
     display: "standalone",

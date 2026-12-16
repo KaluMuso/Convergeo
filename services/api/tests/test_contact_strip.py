@@ -184,8 +184,7 @@ class TestPreAcceptanceStripping:
         audit_rows = [
             row
             for row in fake.tables["audit_log"].rows
-            if row.get("action") == CONTACT_STRIP_ACTION
-            and row.get("entity_id") == VENDOR_A_ID
+            if row.get("action") == CONTACT_STRIP_ACTION and row.get("entity_id") == VENDOR_A_ID
         ]
         assert len(audit_rows) == 1
         assert audit_rows[0]["after"]["stripped"]
@@ -228,9 +227,7 @@ class TestPostAcceptanceUntouched:
 class TestEvasionThreshold:
     def test_flag_raised_at_threshold(self) -> None:
         fake = _matched_fake()
-        _seed_prior_evasions(
-            fake, vendor_id=VENDOR_A_ID, count=CONTACT_EVASION_FLAG_THRESHOLD - 1
-        )
+        _seed_prior_evasions(fake, vendor_id=VENDOR_A_ID, count=CONTACT_EVASION_FLAG_THRESHOLD - 1)
         client = _provider_client(fake)
         response = client.post(
             f"/jobs/{JOB_ID}/quotes",
@@ -256,3 +253,40 @@ class TestEvasionThreshold:
         )
         assert response.status_code == 200
         assert fake.table("flags").rows == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "see example.com for details",
+        "go to https://example.org/shop?id=1 now",
+        "www.my-shop.co.zm/phones",
+        "WWW.Example.COM",
+        "buy at my-shop.zm/p/1.",
+        "join bit.ly/x today",
+        "map goo.gl/maps/x",
+        "chat t.me/shop",
+        "page fb.me/x",
+        "see linktr.ee/shop",
+        "visit myshop.co/abc",
+    ],
+)
+def test_links_and_bare_domains_are_masked(text: str) -> None:
+    result = strip_contacts(text)
+    assert result.hit_count == 1
+    assert NOTICE_TOKEN in result.clean_text
+    assert "example" not in result.clean_text.lower() and "shop." not in result.clean_text
+
+
+def test_link_mask_keeps_trailing_punctuation_and_prose() -> None:
+    assert strip_contacts("visit example.com.").clean_text == f"visit {NOTICE_TOKEN}."
+    for prose in (
+        "new.So how much is it",
+        'He said "ok.so" and left',
+        "wait.to see",
+        "see.me later",
+        "It is 3.5mm, e.g. Mr.Banda said",
+        "Price K970. Great.Value item",
+        "v2.0 build",
+    ):
+        assert strip_contacts(prose).clean_text == prose

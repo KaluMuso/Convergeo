@@ -23,6 +23,8 @@ export type UploadDropzoneProps = {
   moveDownLabel: string;
   removeLabel: string;
   compressHint?: ReactNode;
+  /** When set, shows next to the file name (e.g. "42%"). */
+  progressPercentLabel?: (percent: number) => string;
   accept?: string;
   className?: string;
 };
@@ -42,6 +44,7 @@ export function UploadDropzone({
   moveDownLabel,
   removeLabel,
   compressHint,
+  progressPercentLabel,
   accept = "image/*",
   className,
 }: UploadDropzoneProps) {
@@ -209,12 +212,32 @@ export function UploadDropzone({
                   />
                 ) : null}
                 <div style={{ display: "grid", gap: "var(--sp-2)" }}>
-                  <span>{file.name}</span>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                      gap: "var(--sp-2)",
+                    }}
+                  >
+                    <span data-testid={`upload-file-name-${index}`}>{file.name}</span>
+                    {progressPercentLabel ? (
+                      <span
+                        data-testid={`upload-progress-percent-${index}`}
+                        style={{ fontSize: "0.875rem", fontVariantNumeric: "tabular-nums" }}
+                      >
+                        {progressPercentLabel(progress)}
+                      </span>
+                    ) : null}
+                  </div>
                   <div
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={progress}
+                    aria-valuetext={
+                      progressPercentLabel ? progressPercentLabel(progress) : undefined
+                    }
                     data-testid={`upload-progress-${index}`}
                     style={{
                       height: "6px",
