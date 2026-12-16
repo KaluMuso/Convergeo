@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.env_guards import (
     StagingIsolationError,
     assert_staging_api_host_isolated,
+    assert_staging_n8n_isolated,
     assert_staging_supabase_isolated,
     require_sandbox_payments,
 )
@@ -23,6 +24,7 @@ SECRET_FIELDS = frozenset(
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_ANON_KEY",
         "CLOUDINARY_URL",
+        "CUSTOMER_REVALIDATE_SECRET",
     }
 )
 
@@ -80,6 +82,9 @@ class Settings(BaseSettings):
     # Outbound n8n webhook for domain events (order.created, vendor.kyc_updated, …).
     # Empty = no-op (dev/CI safe).
     n8n_webhook_url: str = Field(alias="N8N_WEBHOOK_URL", default="")
+    # On-demand ISR for apps/customer (POST /api/revalidate). Empty = skip (dev/CI safe).
+    customer_revalidate_url: str = Field(alias="CUSTOMER_REVALIDATE_URL", default="")
+    customer_revalidate_secret: str = Field(alias="CUSTOMER_REVALIDATE_SECRET", default="")
     # Upstash Redis REST — OTP per-number rate limiting (3 requests / 15 min).
     upstash_redis_rest_url: str = Field(alias="UPSTASH_REDIS_REST_URL", default="")
     upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="")
@@ -130,6 +135,7 @@ class Settings(BaseSettings):
             assert_staging_supabase_isolated(self.supabase_url, env=self.env)
             if self.public_api_host:
                 assert_staging_api_host_isolated(self.public_api_host, env=self.env)
+            assert_staging_n8n_isolated(self.n8n_webhook_url, env=self.env)
             require_sandbox_payments(env=self.env)
         except StagingIsolationError as exc:
             raise ValueError(str(exc)) from exc

@@ -71,8 +71,8 @@ export function buildListingFieldLabels(t: Translate): ListingFieldLabels {
     fulfilmentOptionsHelp: t("listings.fields.fulfilmentOptionsHelp"),
     fulfilmentOptionsInvalid: t("listings.fields.fulfilmentOptionsInvalid"),
     optionLusakaDelivery: t("listings.fields.optionLusakaDelivery"),
+    fulfilmentLusakaOnly: t("listings.fields.fulfilmentLusakaOnly"),
     optionPickupShop: t("listings.fields.optionPickupShop"),
-    optionPickupNationwide: t("listings.fields.optionPickupNationwide"),
     stockLockedHint: t("listings.fields.stockLockedHint"),
     required: t("listings.errors.required"),
   };

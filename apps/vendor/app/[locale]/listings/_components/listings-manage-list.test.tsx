@@ -71,7 +71,9 @@ describe("ListingsManageList", () => {
   it("shows a cover thumbnail or an add-photo link", async () => {
     render(<ListingsManageList locale="en" />);
     expect(await screen.findByTestId("listing-cover")).toHaveAttribute("src", "listings/cover");
-    const addPhoto = screen.getByRole("link", { name: "listings.manage.addPhotoLink" });
+    const addPhoto = screen.getByRole("link", {
+      name: "listings.manage.addPhotoLink",
+    });
     expect(addPhoto).toHaveAttribute("href", "/en/listings/no-photo/edit#photos");
   });
 

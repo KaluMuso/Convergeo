@@ -25,6 +25,10 @@ export function qualifyContent(url, snapshot, payload) {
     return snapshot.heading === "Checkout" && snapshot.checkoutReady
       ? { passed: true, reason: "checkout_contact_form_rendered" }
       : { passed: false, reason: "checkout_content_missing" };
+  if (pathname === "/en/cart")
+    return snapshot.heading === "Your cart" && snapshot.cartReady
+      ? { passed: true, reason: "cart_trust_content_rendered" }
+      : { passed: false, reason: "cart_content_missing" };
   if (pathname === "/en" && !snapshot.homeHero)
     return { passed: false, reason: "home_hero_missing" };
   if (
@@ -47,7 +51,9 @@ export function qualifyContent(url, snapshot, payload) {
   const listing = Array.isArray(listings)
     ? listings.find((row) => row.id === fixtureIdentity.listing)
     : null;
-  const item = payload.catalog?.items?.find((row) => row.id === fixtureIdentity.listing);
+  const item = payload.catalog?.items?.find(
+    (row) => row.id === fixtureIdentity.listing,
+  );
   if (
     product?.id !== fixtureIdentity.product ||
     product?.slug !== fixtureIdentity.slug ||
@@ -56,7 +62,9 @@ export function qualifyContent(url, snapshot, payload) {
     listing?.vendor?.id !== fixtureIdentity.vendor ||
     listing?.price_ngwee !== fixtureIdentity.price ||
     !listing?.in_stock ||
-    !listing?.images?.some((image) => image.public_id === fixtureIdentity.media) ||
+    !listing?.images?.some(
+      (image) => image.public_id === fixtureIdentity.media,
+    ) ||
     item?.product_slug !== fixtureIdentity.slug ||
     item?.price_ngwee !== fixtureIdentity.price ||
     item?.image_public_id !== fixtureIdentity.media
@@ -108,16 +116,21 @@ export function readMeasuredSnapshot() {
     document.querySelectorAll('[data-testid="listing-card"]'),
   ).filter(
     (element) =>
-      element.querySelector('[data-testid="listing-card-link"]')?.getAttribute("href") ===
-      "/en/p/smartphone-x1",
+      element
+        .querySelector('[data-testid="listing-card-link"]')
+        ?.getAttribute("href") === "/en/p/smartphone-x1",
   );
   const card = matchingCards[0];
   const buyBox = document.querySelector('[data-testid="pdp-buy-box"]');
   const gallery = pdp
-    ? document.querySelector('[data-testid="pdp-interactive-body"] [data-testid="gallery-strip"]')
+    ? document.querySelector(
+        '[data-testid="pdp-interactive-body"] [data-testid="gallery-strip"]',
+      )
     : card;
   const heading = text(document.querySelector("main h1"));
-  const errorBoundary = Array.from(document.querySelectorAll("main h1, main p")).some((element) =>
+  const errorBoundary = Array.from(
+    document.querySelectorAll("main h1, main p"),
+  ).some((element) =>
     ["Something went wrong", "We hit an unexpected problem."].some((copy) =>
       text(element).includes(copy),
     ),
@@ -130,14 +143,20 @@ export function readMeasuredSnapshot() {
   const titleElement = pdp
     ? document.querySelector('[data-testid="pdp-header"] h1')
     : card?.querySelector("h3, h2");
-  const priceElement = (pdp ? buyBox : card)?.querySelector('[data-testid="price-block"]');
-  const sellerElement = pdp ? buyBox?.querySelector('[data-testid="pdp-buy-box-seller"]') : card;
+  const priceElement = (pdp ? buyBox : card)?.querySelector(
+    '[data-testid="price-block"]',
+  );
+  const sellerElement = pdp
+    ? buyBox?.querySelector('[data-testid="pdp-buy-box-seller"]')
+    : card;
   const hiddenReason = (element) => {
-    if (!element || !element.getClientRects().length) return "missing_or_empty_rects";
+    if (!element || !element.getClientRects().length)
+      return "missing_or_empty_rects";
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor);
       if (style.display === "none") return "display_none";
-      if (["hidden", "collapse"].includes(style.visibility)) return "visibility_hidden";
+      if (["hidden", "collapse"].includes(style.visibility))
+        return "visibility_hidden";
       if (Number(style.opacity || "1") === 0) return "opacity_zero";
     }
     return null;
@@ -156,15 +175,22 @@ export function readMeasuredSnapshot() {
     skeleton,
     homeHero:
       isVisible(
-        document.querySelector('[data-testid="home-hero-band"] [data-testid="hero-carousel"]'),
+        document.querySelector(
+          '[data-testid="home-hero-band"] [data-testid="hero-carousel"]',
+        ),
       ) && !!text(document.querySelector("#home-hero-heading")),
     homeHeroImages: Array.from(
       document.querySelectorAll(
         '[data-testid="home-hero-band"] [data-testid="hero-carousel-slide-0"] img',
       ),
     ).map(imageState),
-    searchReady: isVisible(document.querySelector('main input[type="search"][name="q"]')),
+    searchReady: isVisible(
+      document.querySelector('main input[type="search"][name="q"]'),
+    ),
     checkoutReady: isVisible(document.querySelector('main input[type="tel"]')),
+    cartReady: isVisible(
+      document.querySelector('main [data-testid="cart-empty-trust-list"]'),
+    ),
     unavailable: !!document.querySelector(
       '[data-testid="plp-unavailable"], [data-testid="pdp-unavailable"], [data-testid="pdp-no-sellers"]',
     ),
@@ -178,9 +204,9 @@ export function readMeasuredSnapshot() {
       price: hiddenReason(priceElement),
       seller: hiddenReason(sellerElement),
     },
-    images: Array.from((gallery ?? document.createElement("div")).querySelectorAll("img")).map(
-      imageState,
-    ),
+    images: Array.from(
+      (gallery ?? document.createElement("div")).querySelectorAll("img"),
+    ).map(imageState),
   };
 }
 
@@ -204,12 +230,17 @@ export async function readDecodedFixtureImages(expectedSources) {
       )
         return 0;
       const response = await fetch(src, { cache: "no-store" });
-      if (!response.ok || !(response.headers.get("content-type") ?? "").includes("image/webp"))
+      if (
+        !response.ok ||
+        !(response.headers.get("content-type") ?? "").includes("image/webp")
+      )
         return 0;
       const bitmap = await createImageBitmap(await response.blob());
       const width = bitmap.width;
       bitmap.close();
-      return image.currentSrc === expectedSrc && image.complete && image.naturalWidth > 0
+      return image.currentSrc === expectedSrc &&
+        image.complete &&
+        image.naturalWidth > 0
         ? width
         : 0;
     } catch {
@@ -218,11 +249,16 @@ export async function readDecodedFixtureImages(expectedSources) {
   };
   const gallery =
     location.pathname === "/en/p/smartphone-x1"
-      ? document.querySelector('[data-testid="pdp-interactive-body"] [data-testid="gallery-strip"]')
-      : Array.from(document.querySelectorAll('[data-testid="listing-card"]')).find(
+      ? document.querySelector(
+          '[data-testid="pdp-interactive-body"] [data-testid="gallery-strip"]',
+        )
+      : Array.from(
+          document.querySelectorAll('[data-testid="listing-card"]'),
+        ).find(
           (card) =>
-            card.querySelector('[data-testid="listing-card-link"]')?.getAttribute("href") ===
-            "/en/p/smartphone-x1",
+            card
+              .querySelector('[data-testid="listing-card-link"]')
+              ?.getAttribute("href") === "/en/p/smartphone-x1",
         );
   const images = Array.from(gallery?.querySelectorAll("img") ?? []);
   const homeHeroImages = Array.from(
@@ -237,21 +273,29 @@ export async function readDecodedFixtureImages(expectedSources) {
     return { images: [], homeHeroImages: [] };
   return {
     images: await Promise.all(
-      images.map((image, index) => decode(image, expectedSources.images[index])),
+      images.map((image, index) =>
+        decode(image, expectedSources.images[index]),
+      ),
     ),
     homeHeroImages: await Promise.all(
-      homeHeroImages.map((image, index) => decode(image, expectedSources.homeHeroImages[index])),
+      homeHeroImages.map((image, index) =>
+        decode(image, expectedSources.homeHeroImages[index]),
+      ),
     ),
   };
 }
 
 /** Only bounded public fixture fields; never DOM/HTML, headers, storage or API bodies. */
 function diagnostics(snapshot) {
-  const clipped = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
+  const clipped = (value, max) =>
+    typeof value === "string" ? value.slice(0, max) : "";
   const visibility = (field) =>
-    ["missing_or_empty_rects", "display_none", "visibility_hidden", "opacity_zero"].includes(
-      snapshot.visibility?.[field],
-    )
+    [
+      "missing_or_empty_rects",
+      "display_none",
+      "visibility_hidden",
+      "opacity_zero",
+    ].includes(snapshot.visibility?.[field])
       ? snapshot.visibility[field]
       : null;
   const images = (rows) =>
@@ -259,7 +303,9 @@ function diagnostics(snapshot) {
       visible: image.visible === true,
       complete: image.complete === true,
       width: Number.isInteger(image.width) ? image.width : 0,
-      decoded_width: Number.isInteger(image.decodedWidth) ? image.decodedWidth : 0,
+      decoded_width: Number.isInteger(image.decodedWidth)
+        ? image.decodedWidth
+        : 0,
       height: Number.isInteger(image.height) ? image.height : 0,
       owned_fixture:
         typeof image.src === "string" &&
@@ -271,12 +317,16 @@ function diagnostics(snapshot) {
     price: clipped(snapshot.price, 80),
     seller: clipped(snapshot.seller, 240),
     title_matches: snapshot.title?.includes("Smartphone X1") === true,
-    price_matches: snapshot.price?.replace(/\s/g, "").includes("K4,500.00") === true,
-    seller_matches: snapshot.seller?.includes("Lusaka Electronics Hub") === true,
+    price_matches:
+      snapshot.price?.replace(/\s/g, "").includes("K4,500.00") === true,
+    seller_matches:
+      snapshot.seller?.includes("Lusaka Electronics Hub") === true,
     error_boundary: snapshot.errorBoundary === true,
     skeleton: snapshot.skeleton === true,
     home_hero: snapshot.homeHero === true,
-    matching_cards: Number.isInteger(snapshot.matchingCards) ? snapshot.matchingCards : 0,
+    matching_cards: Number.isInteger(snapshot.matchingCards)
+      ? snapshot.matchingCards
+      : 0,
     card_visible: snapshot.cardVisible === true,
     visibility: {
       title: visibility("title"),
@@ -294,10 +344,15 @@ export async function inspectMeasuredContent(url, page) {
       return { passed: false, reason: "measured_page_missing_or_changed" };
     const snapshot = await page.evaluate(readMeasuredSnapshot);
     let payload = {};
-    if (["/en", "/en/c/electronics", "/en/p/smartphone-x1"].includes(new URL(url).pathname)) {
+    if (
+      ["/en", "/en/c/electronics", "/en/p/smartphone-x1"].includes(
+        new URL(url).pathname,
+      )
+    ) {
       const decoded = await page.evaluate(readDecodedFixtureImages, {
         images: snapshot.images?.map((image) => image.src) ?? [],
-        homeHeroImages: snapshot.homeHeroImages?.map((image) => image.src) ?? [],
+        homeHeroImages:
+          snapshot.homeHeroImages?.map((image) => image.src) ?? [],
       });
       snapshot.images?.forEach((image, index) => {
         image.decodedWidth = decoded.images?.[index] ?? 0;

@@ -20,7 +20,9 @@ export function ProductQuestions({ productSlug, locale }: ProductQuestionsProps)
   const t = useTranslations("catalog.qa");
   const inputId = useId();
   const questionErrorId = `${inputId}-error`;
-  const [questions, setQuestions] = useState<ProductQuestion[] | null | undefined>(undefined);
+  const [questions, setQuestions] = useState<ProductQuestion[] | null | undefined | "disabled">(
+    undefined,
+  );
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "short">("idle");
 
@@ -56,6 +58,8 @@ export function ProductQuestions({ productSlug, locale }: ProductQuestionsProps)
     setDraft("");
     setState("sent");
   };
+
+  if (questions === "disabled") return null;
 
   return (
     <section

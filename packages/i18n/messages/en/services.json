@@ -170,6 +170,17 @@
       "freeHasPrice": "A free service cannot have a price.",
       "invalidCategory": "That category is not available. Pick another one."
     },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": "No services yet",
+          "emptyBody": "Add a service listing so customers can browse and request quotes.",
+          "emptyCta": "Add service",
+          "errorTitle": "Could not load your services",
+          "errorBody": "Check your connection, then try again."
+        }
+      }
+    },
     "packages": {
       "title": "Packages",
       "intro": "Offer up to {max} packages. Give each a name, price, delivery time and what's included, so customers can compare them and ask for a quote on exactly what they want.",

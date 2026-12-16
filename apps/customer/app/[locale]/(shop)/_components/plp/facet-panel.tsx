@@ -2,6 +2,7 @@
 
 import { Button } from "@vergeo/ui/src/button";
 import { Checkbox } from "@vergeo/ui/src/checkbox";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useId, useMemo, useState, useTransition } from "react";
@@ -122,7 +123,8 @@ export function FacetPanel({
   return (
     <aside
       className={[
-        "flex flex-col gap-4 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 lg:sticky lg:top-20 lg:self-start",
+        chromeClass("sheet"),
+        "flex flex-col gap-4 rounded-[var(--r-lg)] border border-[var(--border)] p-4 lg:sticky lg:top-20 lg:self-start",
         className,
       ]
         .filter(Boolean)

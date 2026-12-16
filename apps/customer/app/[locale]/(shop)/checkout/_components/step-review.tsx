@@ -3,13 +3,15 @@
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { Checkbox } from "@vergeo/ui/src/checkbox";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { isConsentCurrent, saveDeliveryConsent } from "../../../../../lib/delivery-consent";
 import { estimateReadyDate, formatEstimateDate } from "../../../../../lib/delivery-estimate";
 import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
 import { VariantLineLabel } from "../../_components/cart/variant-line-label";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 import {
   formatListingQuantity,
   formatMadeToOrderLeadTime,
@@ -76,6 +78,8 @@ export type ReviewStepLabels = {
   platformFee?: string;
   /** Zambia DPA notice: share delivery details with the courier (optional choice). */
   deliveryConsent?: ReviewDeliveryConsentLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type ReviewDeliveryConsentLabels = {
@@ -118,6 +122,7 @@ type StepReviewProps = {
   onPlaceOrder?: () => void | Promise<void>;
   /** Coupon / gift disclosures, rendered just above the totals. */
   extras?: ReactNode;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 function lineTitle(
@@ -136,6 +141,7 @@ export function StepReview({
   fulfilment,
   onPlaceOrder,
   extras,
+  pilotMaxOrderNgwee = null,
 }: StepReviewProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const submittingRef = useRef(false);
@@ -144,6 +150,7 @@ export function StepReview({
   const consentErrorId = useId();
   const deliveryConsentHintId = useId();
   const deliveryConsentErrorId = useId();
+  const pilotCapNoticeId = useId();
   const [consent, setConsent] = useState(false);
   const [shareConsent, setShareConsent] = useState(false);
   const [shareSaving, setShareSaving] = useState(false);
@@ -159,6 +166,15 @@ export function StepReview({
     totals.total_ngwee - totals.subtotal_ngwee - totals.delivery_fee_ngwee,
   );
   const placeOrderAvailable = typeof onPlaceOrder === "function";
+  const overPilotCap = useMemo(
+    () => isOverPilotOrderCap(totals.total_ngwee, pilotMaxOrderNgwee),
+    [totals.total_ngwee, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
 
   const paymentLabel = (() => {
     if (payment.method === "cod") {
@@ -551,6 +567,10 @@ export function StepReview({
         </p>
       ) : null}
 
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+      ) : null}
+
       <p className="sr-only" aria-live="polite">
         {loading ? labels.placingOrder : ""}
       </p>
@@ -561,8 +581,9 @@ export function StepReview({
         className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.placingOrder}
-        disabled={!consent || loading || !placeOrderAvailable}
+        disabled={!consent || loading || !placeOrderAvailable || overPilotCap}
         aria-busy={loading}
+        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
         data-testid="checkout-place-order"
         onClick={() => {
           void handleSubmit();

@@ -103,6 +103,8 @@ export type ListingDeleteResponse = {
 export type StockContext = {
   listing_id: string;
   branch_tracked: boolean;
+  /** True when the vendor has at least one active shop location. */
+  has_active_location?: boolean;
   stock_qty: number | null;
   stock_mode: StockMode;
   sale_unit: SaleUnit;
