@@ -2,7 +2,8 @@
 
 Deterministic intents are answered WITHOUT the LLM (no quota, no spend):
 
-* ``order_status`` — "where is my order" for a signed-in user (own orders only)
+* ``order_status`` — "where is my order" for a signed-in user (own orders only); when
+  ``ask_order_triage`` is ON, ``order_triage.py`` handles richer status + refund handoffs
 * ``faq``          — delivery / COD / escrow / payment / pickup / returns (static i18n)
 * ``near_me``      — "X near me" (geo-reranked search) or "shops near me" (branches)
 * ``cheapest``     — "cheapest X" (search, sorted by lowest price)
@@ -36,6 +37,7 @@ WorkflowRetriever = Callable[..., Awaitable[list[RetrievedDoc]]]
 
 class Intent(StrEnum):
     ORDER_STATUS = "order_status"
+    ORDER_REFUND_HANDOFF = "order_refund_handoff"
     FAQ = "faq"
     NEAR_ME = "near_me"
     CHEAPEST = "cheapest"
@@ -575,6 +577,12 @@ async def run_workflow(
     retriever: WorkflowRetriever | None = None,
 ) -> WorkflowResult | None:
     """Answer a deterministic intent, or return None to fall through to the LLM."""
+    from app.services.ask.order_triage import maybe_run_order_triage
+
+    triage = await maybe_run_order_triage(client, query=query, user_id=user_id)
+    if triage is not None:
+        return triage
+
     match = classify(query)
     search = retriever or top_k
     if match.intent is Intent.ORDER_STATUS:

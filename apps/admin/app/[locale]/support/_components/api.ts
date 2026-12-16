@@ -68,6 +68,17 @@ export type SendRequest = {
   order_id: string | null;
 } & ({ template_key: string } | { free_text: string });
 
+export type AskHandoff = {
+  id: string;
+  customer_id: string;
+  order_id: string | null;
+  query: string;
+  customer_answer: string;
+  agent_draft_en: string;
+  status: "open" | "claimed" | "closed";
+  created_at: string;
+};
+
 export const CANNED_TEMPLATE_KEYS = [
   "order_status_update",
   "delivery_eta",

@@ -30,5 +30,7 @@
   "ai.faq.returns.a": "⚠ Report a problem from your order page and our team will review it. We will arrange any approved refund with you directly.",
   "ai.ask.voiceDenied": "⚠ Microphone is blocked. Allow it in your browser settings, or type your question.",
   "ai.ask.speak": "⚠ Read the answer aloud",
-  "ai.ask.speakStop": "⚠ Stop reading"
+  "ai.ask.speakStop": "⚠ Stop reading",
+  "ai.intent.orderStatusFact": "⚠ Order {ref} is {status}. We can't change order status or refunds here in chat.",
+  "ai.intent.orderRefundHandoff": "⚠ Thanks — I've sent your message to our support team for review. They'll reply to you; I can't approve refunds here."
 }

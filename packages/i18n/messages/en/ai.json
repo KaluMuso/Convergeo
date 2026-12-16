@@ -63,6 +63,8 @@
   "ai.intent.orderSignIn": "Sign in to check your order status.",
   "ai.intent.orderNone": "You don't have any orders yet.",
   "ai.intent.orderLatest": "{count, plural, one {Here's your latest order.} other {Here are your latest orders.}}",
+  "ai.intent.orderStatusFact": "Order {ref} is {status}. We can't change order status or refunds here in chat.",
+  "ai.intent.orderRefundHandoff": "Thanks — I've sent your message to our support team for review. They'll reply to you; I can't approve refunds here.",
   "ai.orderStatus.placed": "Placed",
   "ai.orderStatus.confirmed": "Confirmed by the vendor",
   "ai.orderStatus.processing": "Being prepared",
