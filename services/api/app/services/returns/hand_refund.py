@@ -13,7 +13,13 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from app.errors import AppError
-from app.services.ledger.engine import LedgerError, ensure_vendor_ledger_accounts, post_transaction
+from app.services.escrow.release_accounting import delivery_funding_idempotency_key
+from app.services.ledger.engine import (
+    LedgerError,
+    _fetch_transaction_by_idempotency_key,
+    ensure_vendor_ledger_accounts,
+    post_transaction,
+)
 from app.services.ledger.templates import LedgerTemplate
 from app.services.refunds.execute import _cod_cash_collected
 from app.services.returns import hand_refund_policy as policy
@@ -279,7 +285,20 @@ def _shop_delivery_credit(
         return 0
     if str(return_row.get("delivery_refund_order_id") or "") != order_id:
         return 0
-    return shop_funded_delivery_ngwee(_load_order_row(service_client, order_id))
+    funded = shop_funded_delivery_ngwee(_load_order_row(service_client, order_id))
+    if funded <= 0:
+        return 0
+    # Give back only a charge that was really booked: collection and the shop's delivery
+    # charge post in separate steps, so a crash between them must not create a credit.
+    try:
+        charged = _fetch_transaction_by_idempotency_key(delivery_funding_idempotency_key(order_id))
+    except Exception as exc:  # noqa: BLE001 - lookup failure must fail closed
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not check the shop's delivery charge; nothing was recorded",
+            http_status=503,
+        ) from exc
+    return funded if charged else 0
 
 
 def _release_claim(service_client: ServiceRoleClient, return_id: str) -> None:

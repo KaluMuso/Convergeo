@@ -78,6 +78,10 @@ class _Ledger:
 @pytest.fixture(autouse=True)
 def ledger(monkeypatch: pytest.MonkeyPatch) -> _Ledger:
     recorder = _Ledger()
+    monkeypatch.setattr(
+        "app.services.returns.hand_refund._fetch_transaction_by_idempotency_key",
+        lambda key: "txn-delivery" if key.startswith("delivery-funding-") else None,
+    )
     monkeypatch.setattr("app.services.returns.hand_refund.post_transaction", recorder.post)
     monkeypatch.setattr(
         "app.services.returns.hand_refund.ensure_vendor_ledger_accounts", lambda _v: 0
@@ -972,3 +976,37 @@ def test_hand_refund_template_credit_stays_balanced() -> None:
         shop_delivery_credit_ngwee=5_000,
     )
     assert sum(leg.amount_ngwee for leg in result.legs) == 0
+
+
+def test_no_credit_when_the_shops_delivery_charge_was_never_booked(
+    ledger: _Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.services.returns.hand_refund._fetch_transaction_by_idempotency_key", lambda _k: None
+    )
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=1, claimed=True)
+
+    _record(fake, amount_ngwee=100_000)
+
+    assert _legs_by_account(ledger.posts[0])["vendor_payable"] == 90_000
+
+
+def test_charge_lookup_failure_records_nothing(
+    ledger: _Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_k: str) -> str:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(
+        "app.services.returns.hand_refund._fetch_transaction_by_idempotency_key", boom
+    )
+    fake = FakeSupabaseClient()
+    _seed_free_delivery(fake, lane=1, claimed=True)
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, amount_ngwee=100_000)
+
+    assert caught.value.http_status == 503
+    assert ledger.posts == []
+    assert fake.tables["returns"].rows[0].get("hand_refund_recorded_at") is None
