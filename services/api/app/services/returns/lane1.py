@@ -390,10 +390,11 @@ def _cas_update_return_status(
     *,
     expected_status: str,
     new_status: str,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("returns")
-        .update({"status": new_status})
+        .update({"status": new_status, **(extra or {})})
         .eq("id", return_id)
         .eq("status", expected_status)
         .execute()
@@ -618,11 +619,47 @@ def _accept_cod_return_for_hand_refund(
     Writes only the status. No refund row, no ledger leg, no payout and no Lenco call:
     an admin records the refund the business sent by hand (``hand_refund.py``).
     """
+    # The delivery fee is refunded once per order: a later return on the same order
+    # parks with item-only if an earlier hand refund already carries the delivery.
+    extra: dict[str, Any] | None = None
+    breakdown = _load_return_row(service_client, return_id).get("fee_breakdown")
+    if isinstance(breakdown, dict) and int(breakdown.get("delivery_ngwee") or 0) > 0:
+        sibling_ids = [
+            str(row["id"])
+            for row in _rows(
+                service_client.client.table("order_items")
+                .select("id")
+                .eq("order_id", str(order["id"]))
+                .execute()
+            )
+        ]
+        earlier = _rows(
+            service_client.client.table("returns")
+            .select("id, fee_breakdown, status")
+            .in_("order_item_id", sibling_ids)
+            .in_("status", [HAND_REFUND_PENDING_STATUS, "completed"])
+            .execute()
+        )
+        if any(
+            isinstance(r.get("fee_breakdown"), dict)
+            and int(r["fee_breakdown"].get("delivery_ngwee") or 0) > 0
+            and str(r.get("id")) != return_id
+            for r in earlier
+        ):
+            item_total = _item_ngwee(item)
+            extra = {
+                "fee_breakdown": {
+                    **breakdown,
+                    "delivery_ngwee": 0,
+                    "total_ngwee": item_total,
+                }
+            }
     updated = _cas_update_return_status(
         service_client,
         return_id,
         expected_status="requested",
         new_status=HAND_REFUND_PENDING_STATUS,
+        extra=extra,
     )
     updated["_order_item_title"] = item.get("title_snapshot")
     updated["_hand_refund"] = True

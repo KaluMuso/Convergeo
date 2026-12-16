@@ -45,6 +45,7 @@ class LedgerTemplate(StrEnum):
     ORGANISER_RECEIVABLE_OFFSET = "organiser_receivable_offset"
     ORGANISER_RECEIVABLE_REPAID = "organiser_receivable_repaid"
     COUPON_FUNDING = "coupon_funding"
+    HAND_REFUND = "hand_refund"
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,6 +320,45 @@ def clawback(
         )
     _assert_balanced(legs)
     return TemplateResult(kind=LedgerTemplate.CLAWBACK, legs=legs)
+
+
+def hand_refund(
+    *,
+    vendor_id: str,
+    vendor_net_ngwee: int,
+    commission_ngwee: int,
+    delivery_ngwee: int = 0,
+) -> TemplateResult:
+    """Refund sent by hand (Mobile Money from the business number) on a cash order.
+
+    Escrow is NOT touched: a cash order's escrow was already released when the cash was
+    booked as collected (#1538 — never push escrow negative).
+
+    Debit vendor_payable (vendor) (+vendor_net) — the shop gives back its net earning on
+    the returned item (item price minus commission); may push the balance positive, which
+    is offset against its next payouts.
+    Debit commission_revenue (+commission) — Convergeo absorbs its commission.
+    Debit delivery_revenue (+delivery) — shop-fault returns only; the shop pays K0.
+    Credit platform_cash (−total) — the refund the business sent.
+    """
+    net = parse_ngwee(vendor_net_ngwee)
+    commission = parse_ngwee(commission_ngwee)
+    delivery = 0 if delivery_ngwee == 0 else parse_ngwee(delivery_ngwee)
+    total = net + commission + delivery
+    if total <= 0:
+        msg = "hand refund must be positive"
+        raise ValueError(msg)
+    legs: list[PostingLeg] = []
+    if net > 0:
+        legs.append(PostingLeg(AccountRef("vendor_payable", vendor_id), net))
+    if commission > 0:
+        legs.append(PostingLeg(AccountRef("commission_revenue"), commission))
+    if delivery > 0:
+        legs.append(PostingLeg(AccountRef("delivery_revenue"), delivery))
+    legs.append(PostingLeg(AccountRef("platform_cash"), -total))
+    result = tuple(legs)
+    _assert_balanced(result)
+    return TemplateResult(kind=LedgerTemplate.HAND_REFUND, legs=result)
 
 
 def refund_reversal(*, original_legs: tuple[PostingLeg, ...]) -> TemplateResult:
@@ -612,6 +652,7 @@ TEMPLATE_REGISTRY: dict[LedgerTemplate, TemplateFn] = {
     LedgerTemplate.ORGANISER_RECEIVABLE_OFFSET: organiser_receivable_offset,
     LedgerTemplate.ORGANISER_RECEIVABLE_REPAID: organiser_receivable_repaid,
     LedgerTemplate.COUPON_FUNDING: coupon_funding,
+    LedgerTemplate.HAND_REFUND: hand_refund,
 }
 
 ALL_TEMPLATES: tuple[LedgerTemplate, ...] = tuple(LedgerTemplate)

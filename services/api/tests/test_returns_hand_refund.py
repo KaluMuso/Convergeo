@@ -47,6 +47,57 @@ def _cash_collected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.services.returns.lane1._cod_cash_collected", lambda _order_id: True)
 
 
+class _Ledger:
+    """Records ledger posts; the real template runs so legs are checked for balance."""
+
+    def __init__(self) -> None:
+        self.posts: list[dict[str, Any]] = []
+        self.fail = False
+
+    def post(self, **kwargs: Any) -> Any:
+        from app.services.ledger.engine import LedgerError
+        from app.services.ledger.templates import TEMPLATE_REGISTRY
+
+        if self.fail:
+            raise LedgerError("down")
+        key = kwargs["idempotency_key"]
+        for earlier in self.posts:
+            if earlier["idempotency_key"] == key:
+                return MagicMock(id=earlier["id"], created=False)
+        template = kwargs["template"]
+        event = {
+            k: v for k, v in kwargs.items() if k not in {"idempotency_key", "template", "order_id"}
+        }
+        legs = TEMPLATE_REGISTRY[template](**event).legs
+        kwargs["legs"] = legs
+        kwargs["id"] = f"txn-{len(self.posts) + 1}"
+        self.posts.append(kwargs)
+        return MagicMock(id=kwargs["id"], created=True)
+
+
+@pytest.fixture(autouse=True)
+def ledger(monkeypatch: pytest.MonkeyPatch) -> _Ledger:
+    recorder = _Ledger()
+    monkeypatch.setattr("app.services.returns.hand_refund.post_transaction", recorder.post)
+    monkeypatch.setattr(
+        "app.services.returns.hand_refund.ensure_vendor_ledger_accounts", lambda _v: 0
+    )
+    monkeypatch.setattr("app.services.returns.hand_refund._cod_cash_collected", lambda _o: True)
+    monkeypatch.setattr(
+        "app.services.payments.cod._load_cod_order",
+        lambda _order_id: MagicMock(
+            vendor_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            items_ngwee=100_000,
+            commission_snapshot={},
+        ),
+    )
+    monkeypatch.setattr(
+        "app.services.escrow.release_accounting.compute_release_amounts",
+        lambda **_k: MagicMock(commission_ngwee=10_000, net_ngwee=90_000),
+    )
+    return recorder
+
+
 @pytest.fixture(autouse=True)
 def _payouts_off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PAYOUTS_ENABLED", raising=False)
@@ -61,7 +112,11 @@ def _seed_return(fake: FakeSupabaseClient, *, cod: bool, status: str = "requeste
             "order_item_id": ORDER_ITEM_A_ID,
             "lane": 1,
             "evidence_paths": [],
-            "fee_breakdown": {"total_ngwee": REFUND_CAP},
+            "fee_breakdown": {
+                "item_ngwee": 100_000,
+                "delivery_ngwee": 5_000,
+                "total_ngwee": REFUND_CAP,
+            },
             "status": status,
         }
     )
@@ -172,12 +227,12 @@ def test_record_hand_refund_completes_and_stamps_who_amount_reference_time() -> 
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status="awaiting_hand_refund")
 
-    before, row = _record(fake, amount_ngwee=100_000, reference="  MM-123456 ")
+    before, row = _record(fake, reference="  MM-123456 ")
 
     assert before["status"] == "awaiting_hand_refund"
     assert row["status"] == "completed"
     stored = fake.tables["returns"].rows[0]
-    assert stored["hand_refund_ngwee"] == 100_000
+    assert stored["hand_refund_ngwee"] == REFUND_CAP
     assert stored["hand_refund_reference"] == "MM-123456"
     assert stored["hand_refund_recorded_by"] == ADMIN_ID
     assert stored["hand_refund_msisdn"] == "+260971234567"
@@ -186,7 +241,7 @@ def test_record_hand_refund_completes_and_stamps_who_amount_reference_time() -> 
 
 
 @pytest.mark.parametrize("amount", [0, -5, REFUND_CAP + 1])
-def test_record_hand_refund_rejects_bad_amounts(amount: int) -> None:
+def test_record_hand_refund_rejects_bad_amounts(amount: int, ledger: _Ledger) -> None:
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status="awaiting_hand_refund")
 
@@ -195,6 +250,7 @@ def test_record_hand_refund_rejects_bad_amounts(amount: int) -> None:
 
     assert caught.value.code == "hand_refund_amount_invalid"
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+    assert ledger.posts == []
 
 
 @pytest.mark.parametrize("reference", ["", "   ", "x" * 121])
@@ -281,7 +337,7 @@ def test_admin_endpoint_records_audit_with_actor_amount_reference() -> None:
     response = client.post(
         f"/admin/returns/{RETURN_A_ID}/hand-refund",
         json={
-            "amount_ngwee": 100_000,
+            "amount_ngwee": REFUND_CAP,
             "reference": "MM-9",
             "refunded_on": datetime.now(UTC).date().isoformat(),
             "momo_number": "+260971234567",
@@ -294,7 +350,8 @@ def test_admin_endpoint_records_audit_with_actor_amount_reference() -> None:
     assert body["hand_refund_recorded_by"] == ADMIN_ID
     kwargs = recorder.record.call_args.kwargs
     assert kwargs["action"] == "admin.returns.hand_refund_recorded"
-    assert kwargs["after"]["hand_refund_ngwee"] == 100_000
+    assert kwargs["after"]["hand_refund_ngwee"] == REFUND_CAP
+    assert kwargs["after"]["ledger_transaction_id"] == "txn-1"
     assert kwargs["after"]["hand_refund_reference"] == "MM-9"
     assert kwargs["after"]["hand_refund_recorded_by"] == ADMIN_ID
 
@@ -455,3 +512,161 @@ def test_buyer_sees_own_return_status_and_not_someone_elses() -> None:
             customer_id="22222222-2222-2222-2222-222222222222",
         )
     assert caught.value.http_status == 404
+
+
+# --- ledger (King, 16 Dec): shop gives back its net, Convergeo absorbs the rest -------------
+
+
+def _legs_by_account(post: dict[str, Any]) -> dict[str, int]:
+    return {leg.account.kind: leg.amount_ngwee for leg in post["legs"]}
+
+
+def test_shop_fault_hand_refund_posts_a_balanced_entry_and_never_touches_escrow(
+    ledger: _Ledger,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    _record(fake)
+
+    assert len(ledger.posts) == 1
+    post = ledger.posts[0]
+    assert post["idempotency_key"] == f"return-{RETURN_A_ID}-hand-refund"
+    legs = _legs_by_account(post)
+    # Shop gives back net (90k) only; Convergeo absorbs commission (10k) + delivery (5k).
+    assert legs == {
+        "vendor_payable": 90_000,
+        "commission_revenue": 10_000,
+        "delivery_revenue": 5_000,
+        "platform_cash": -105_000,
+    }
+    assert sum(legs.values()) == 0
+    assert "escrow" not in legs
+
+
+def test_changed_mind_hand_refund_is_item_only(ledger: _Ledger) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    stored = fake.tables["returns"].rows[0]
+    stored["lane"] = 2
+    stored["fee_breakdown"] = {"item_ngwee": 100_000, "delivery_ngwee": 0, "total_ngwee": 100_000}
+
+    _record(fake, amount_ngwee=100_000)
+
+    assert _legs_by_account(ledger.posts[0]) == {
+        "vendor_payable": 90_000,
+        "commission_revenue": 10_000,
+        "platform_cash": -100_000,
+    }
+
+
+def test_part_refund_is_refused_and_posts_nothing(ledger: _Ledger) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, amount_ngwee=REFUND_CAP - 1)
+
+    assert caught.value.code == "hand_refund_amount_mismatch"
+    assert ledger.posts == []
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def test_double_record_posts_the_ledger_once(ledger: _Ledger) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    _record(fake, reference="FIRST")
+
+    with pytest.raises(AppError):
+        _record(fake, reference="SECOND")
+
+    assert len(ledger.posts) == 1
+
+
+def test_ledger_failure_records_nothing(ledger: _Ledger) -> None:
+    ledger.fail = True
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake)
+
+    assert caught.value.http_status == 503
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+    assert "hand_refund_ngwee" not in fake.tables["returns"].rows[0]
+
+
+def test_hand_refund_needs_collected_cash(monkeypatch: pytest.MonkeyPatch, ledger: _Ledger) -> None:
+    monkeypatch.setattr("app.services.returns.hand_refund._cod_cash_collected", lambda _o: False)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake)
+
+    assert caught.value.code == "cod_not_collected"
+    assert ledger.posts == []
+
+
+def test_hand_refund_template_rejects_unbalanced_or_empty() -> None:
+    from app.services.ledger.templates import hand_refund
+
+    with pytest.raises(ValueError):
+        hand_refund(vendor_id=VENDOR_ID, vendor_net_ngwee=0, commission_ngwee=0)
+    legs = hand_refund(vendor_id=VENDOR_ID, vendor_net_ngwee=1, commission_ngwee=0).legs
+    assert sum(leg.amount_ngwee for leg in legs) == 0
+
+
+VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+
+
+# --- freeze + negative balance (refund after payout) -----------------------------------
+
+
+def test_open_return_freezes_that_orders_earnings_from_payout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.payouts import eligibility
+
+    monkeypatch.setattr(eligibility, "vendor_payable_balance_ngwee", lambda _v: -90_000)
+    monkeypatch.setattr(eligibility, "_reserved_payout_ngwee", lambda *_a: 0)
+    monkeypatch.setattr(eligibility, "frozen_by_open_returns_ngwee", lambda _v: 90_000)
+
+    snapshot = eligibility.compute_eligibility(MagicMock(), VENDOR_ID)
+
+    assert snapshot.released_balance_ngwee == 90_000
+    assert snapshot.available_ngwee == 0
+
+
+def test_refund_after_payout_leaves_negative_balance_offset_against_next_payouts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.payouts import eligibility
+
+    # Already paid out; the hand refund debited vendor_payable by 90k: balance +90k.
+    monkeypatch.setattr(eligibility, "vendor_payable_balance_ngwee", lambda _v: 90_000)
+    monkeypatch.setattr(eligibility, "_reserved_payout_ngwee", lambda *_a: 0)
+    assert eligibility.compute_eligibility(MagicMock(), VENDOR_ID).available_ngwee == 0
+    # The next 150k earning is first used to clear the 90k the shop owes.
+    monkeypatch.setattr(eligibility, "vendor_payable_balance_ngwee", lambda _v: 90_000 - 150_000)
+    assert eligibility.compute_eligibility(MagicMock(), VENDOR_ID).available_ngwee == 60_000
+
+
+def test_freeze_sql_covers_every_open_status_and_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.ledger.engine import LedgerError
+    from app.services.payouts import return_freeze
+
+    sql = return_freeze.frozen_by_open_returns_sql("'v'::uuid")
+    for status in ("requested", "approved", "awaiting_hand_refund"):
+        assert f"'{status}'" in sql
+    assert "'completed'" not in sql and "'rejected'" not in sql
+
+    monkeypatch.setattr(
+        return_freeze,
+        "run_sql_script",
+        lambda _s: MagicMock(ok=False, rows=[], error="db down"),
+    )
+    with pytest.raises(LedgerError):
+        return_freeze.frozen_by_open_returns_ngwee(VENDOR_ID)

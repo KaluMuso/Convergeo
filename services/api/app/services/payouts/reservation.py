@@ -13,6 +13,7 @@ from typing import Any
 
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.payouts.return_freeze import frozen_by_open_returns_sql
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -60,6 +61,7 @@ def reserve_payout_row(
         json.dumps(resolve_snapshot, separators=(",", ":"), ensure_ascii=False)
     )
     statuses_sql = ", ".join(sql_literal(s) for s in _PENDING_RESERVE_STATUSES)
+    frozen_sql = frozen_by_open_returns_sql(vendor_sql)
 
     script = f"""
 BEGIN;
@@ -89,7 +91,7 @@ BEGIN
     AND coalesce(p.resolve_snapshot->>'deferred', 'false') <> 'true'
     AND coalesce(p.resolve_snapshot->>'kind', '') <> 'customer_refund';
 
-  available_ngwee := released_ngwee - reserved_ngwee;
+  available_ngwee := released_ngwee - reserved_ngwee - {frozen_sql};
 
   IF available_ngwee < {int(amount_ngwee)} THEN
     RAISE EXCEPTION 'insufficient_released_balance'

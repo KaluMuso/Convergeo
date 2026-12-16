@@ -89,6 +89,7 @@ async def record_hand_refund(
         "hand_refund_msisdn": body.momo_number,
         "hand_refund_recorded_by": current_user.id,
         "hand_refund_recorded_at": str(row.get("hand_refund_recorded_at") or ""),
+        "ledger_transaction_id": row.get("_ledger_transaction_id"),
     }
     recorder.record(
         action="admin.returns.hand_refund_recorded",

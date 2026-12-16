@@ -13,9 +13,13 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from app.errors import AppError
+from app.services.ledger.engine import LedgerError, ensure_vendor_ledger_accounts, post_transaction
+from app.services.ledger.templates import LedgerTemplate
+from app.services.refunds.execute import _cod_cash_collected
 from app.services.returns.lane1 import (
     HAND_REFUND_PENDING_STATUS,
     ServiceRoleClient,
+    _item_ngwee,
     _load_order_row,
     _load_return_row,
     _rows,
@@ -68,6 +72,49 @@ def list_awaiting_hand_refunds(service_client: ServiceRoleClient) -> list[dict[s
     return out
 
 
+def _split_refund(
+    service_client: ServiceRoleClient, *, return_row: dict[str, Any]
+) -> tuple[str, str, int, int, int]:
+    """(order_id, vendor_id, vendor_net, commission, delivery) for the returned item.
+
+    Commission comes from the order's purchase-time snapshot (same source as the
+    release). A one-item order uses the order's exact commission; otherwise the item's
+    share, rounded down (Convergeo absorbs any rounding).
+    """
+    from app.services.escrow.release_accounting import compute_release_amounts
+    from app.services.payments.cod import _load_cod_order
+
+    items = _rows(
+        service_client.client.table("order_items")
+        .select("*")
+        .eq("id", str(return_row["order_item_id"]))
+        .execute()
+    )
+    if not items:
+        raise AppError(code="not_found", message="Order item not found", http_status=404)
+    item_ngwee = _item_ngwee(items[0])
+    order_id = str(items[0]["order_id"])
+    ctx = _load_cod_order(order_id)
+    amounts = compute_release_amounts(
+        order_id=order_id, gross_ngwee=ctx.items_ngwee, commission_snapshot=ctx.commission_snapshot
+    )
+    if ctx.items_ngwee <= 0 or item_ngwee <= 0 or item_ngwee > ctx.items_ngwee:
+        raise AppError(
+            code="hand_refund_breakdown_mismatch",
+            message="The returned item does not fit the order total",
+            http_status=409,
+        )
+    commission = (
+        amounts.commission_ngwee
+        if item_ngwee == ctx.items_ngwee
+        else amounts.commission_ngwee * item_ngwee // ctx.items_ngwee
+    )
+    breakdown = return_row.get("fee_breakdown")
+    delivery = breakdown.get("delivery_ngwee") if isinstance(breakdown, dict) else 0
+    delivery = delivery if isinstance(delivery, int) and delivery > 0 else 0
+    return order_id, ctx.vendor_id, item_ngwee - commission, commission, delivery
+
+
 def record_hand_refund(
     service_client: ServiceRoleClient,
     *,
@@ -114,11 +161,56 @@ def record_hand_refund(
             http_status=422,
             details={"max_ngwee": cap},
         )
+    if amount_ngwee != cap:
+        # The ledger entry follows what the return entitles; a part refund would need a
+        # different split, so it is refused rather than guessed.
+        raise AppError(
+            code="hand_refund_amount_mismatch",
+            message="Record the full refund amount shown for this return",
+            http_status=422,
+            details={"expected_ngwee": cap},
+        )
+    order_id, vendor_id, vendor_net, commission, delivery = _split_refund(
+        service_client, return_row=return_row
+    )
+    if vendor_net + commission + delivery != cap:
+        raise AppError(
+            code="hand_refund_breakdown_mismatch",
+            message="The refund does not match the item and delivery amounts",
+            http_status=409,
+            details={"expected_ngwee": cap},
+        )
+    if not _cod_cash_collected(order_id):
+        raise AppError(
+            code="cod_not_collected",
+            message="The cash for this order has not been confirmed as collected yet",
+            http_status=409,
+            details={"order_id": order_id},
+        )
     before = {
         "id": str(return_row["id"]),
         "status": str(return_row.get("status")),
         "max_ngwee": cap,
     }
+    # One ledger entry per return: the idempotency key makes a retry or a second admin
+    # resolve to the same posting. Escrow is never touched (see hand_refund template).
+    try:
+        ensure_vendor_ledger_accounts(vendor_id)
+        posted = post_transaction(
+            idempotency_key=f"return-{return_id}-hand-refund",
+            template=LedgerTemplate.HAND_REFUND,
+            order_id=order_id,
+            vendor_id=vendor_id,
+            vendor_net_ngwee=vendor_net,
+            commission_ngwee=commission,
+            delivery_ngwee=delivery,
+        )
+    except LedgerError as exc:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not post the refund to the ledger; nothing was recorded",
+            http_status=503,
+        ) from exc
     # Compare-and-set on the status: two admins recording at once cannot both win.
     response = (
         service_client.client.table("returns")
@@ -147,4 +239,5 @@ def record_hand_refund(
                 http_status=409,
             )
         row = rows[0]
+    row = {**row, "_ledger_transaction_id": posted.id}
     return before, row

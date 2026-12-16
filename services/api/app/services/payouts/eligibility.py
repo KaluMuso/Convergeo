@@ -18,6 +18,7 @@ from app.services.ledger.engine import (
     resolve_account_id,
 )
 from app.services.ledger.templates import AccountRef
+from app.services.payouts.return_freeze import frozen_by_open_returns_ngwee
 
 PENDING_RESERVE_STATUSES = frozenset({"pending", "processing"})
 
@@ -124,7 +125,9 @@ def compute_eligibility(
     balance = vendor_payable_balance_ngwee(vendor_id)
     released = max(0, -balance)
     reserved = _reserved_payout_ngwee(service_client, vendor_id)
-    available = max(0, released - reserved)
+    # Earnings on orders with an open return are held until it is resolved.
+    frozen = frozen_by_open_returns_ngwee(vendor_id)
+    available = max(0, released - reserved - frozen)
     return EligibilitySnapshot(
         vendor_id=vendor_id,
         ledger_balance_ngwee=balance,
