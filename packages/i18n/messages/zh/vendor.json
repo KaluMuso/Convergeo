@@ -833,7 +833,7 @@
       "groupNameHint": "例如颜色、尺码或存储容量。",
       "showAsSwatches": "以色块显示",
       "valueLabel": "选项 {number}",
-      "valueCounter": "{count}/{max}",
+      "valueCounter": "{count}/{max} 个字符",
       "swatchColour": "颜色",
       "removeValue": "删除选项 {value}",
       "remove": "删除",

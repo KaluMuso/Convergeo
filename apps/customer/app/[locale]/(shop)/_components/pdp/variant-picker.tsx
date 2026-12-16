@@ -174,7 +174,6 @@ export function VariantPicker({
               <p
                 className="text-sm text-text-2 [overflow-wrap:break-word]"
                 data-testid={`pdp-variant-selected-${group.id}`}
-                aria-live="polite"
               >
                 {t("pdp.variants.selected", { value: chosen.label })}
               </p>

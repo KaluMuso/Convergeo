@@ -833,7 +833,7 @@
       "groupNameHint": "Par exemple Couleur, Taille ou Stockage.",
       "showAsSwatches": "Afficher en pastilles de couleur",
       "valueLabel": "Choix {number}",
-      "valueCounter": "{count}/{max}",
+      "valueCounter": "{count} sur {max} caractères",
       "swatchColour": "Couleur",
       "removeValue": "Supprimer le choix {value}",
       "remove": "Supprimer",

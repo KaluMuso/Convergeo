@@ -866,7 +866,7 @@
       "groupNameHint": "For example Colour, Size or Storage.",
       "showAsSwatches": "Show as colour swatches",
       "valueLabel": "Choice {number}",
-      "valueCounter": "{count}/{max}",
+      "valueCounter": "{count} of {max} characters",
       "swatchColour": "Colour",
       "removeValue": "Remove choice {value}",
       "remove": "Remove",
