@@ -57,6 +57,7 @@ class _Query:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self._rows = rows
         self._filters: list[tuple[str, Any]] = []
+        self._in_filters: list[tuple[str, list[Any]]] = []
         self._single = False
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
@@ -66,6 +67,10 @@ class _Query:
 
     def eq(self, column: str, value: Any) -> _Query:
         self._filters.append((column, value))
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> _Query:
+        self._in_filters.append((column, list(values)))
         return self
 
     def is_(self, column: str, value: Any) -> _Query:
@@ -85,7 +90,12 @@ class _Query:
         return self
 
     def execute(self) -> MagicMock:
-        rows = [r for r in self._rows if all(r.get(c) == v for c, v in self._filters)]
+        rows = [
+            r
+            for r in self._rows
+            if all(r.get(c) == v for c, v in self._filters)
+            and all(r.get(c) in vs for c, vs in self._in_filters)
+        ]
         if self._order is not None:
             column, desc = self._order
             rows = sorted(rows, key=lambda r: r.get(column, ""), reverse=desc)
@@ -616,6 +626,8 @@ class TestTicketOverrideStateAndInput:
 @pytest.fixture
 def returns_world() -> FakeSupabase:
     fake = FakeSupabase()
+    # The preview reads (never writes) `returns` to report an open return (#1602).
+    fake.table("returns")
     fake.table("orders").rows.append(
         {
             "id": ORDER_A,

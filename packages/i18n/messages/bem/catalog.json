@@ -59,7 +59,7 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — cash on delivery up to K500, Lusaka delivery.",
       "title": "Sanga Zambia"
     },
     "serviceBar": {
@@ -143,7 +143,7 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
+      "cod": "⚠ Mobile Money escrow · Cash on delivery up to K500",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Easy returns"
@@ -379,6 +379,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Saleni {group}",
+      "selected": "Mwasala: {value}",
       "soldOut": "{value} (fyapwa)",
       "unavailable": "{value} (tacilipo na fyo mwasala)",
       "required": "Saleni {options} pa kuti mulonge ici mu cart",

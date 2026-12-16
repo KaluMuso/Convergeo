@@ -431,6 +431,7 @@
     "variants": {
       "groupLabel": "{group}：{value}",
       "choose": "选择{group}",
+      "selected": "已选：{value}",
       "soldOut": "{value}（已售罄）",
       "unavailable": "{value}（与您的其他选择不可组合）",
       "required": "请选择{options}后再加入购物车",
