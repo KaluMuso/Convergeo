@@ -35,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from collections.abc import Iterable
 
 # Documentation that cannot influence any gate. Only these file shapes count:
@@ -103,22 +104,37 @@ MONEY = re.compile(
 # they feed the heavy gates. A test-only change cannot alter the shipped bundle, the
 # migration ledger or the real-stack money path, so perf, typegen and real-stack
 # are skipped on the PR and still run on master.
-# Test files that ci.yml runs by name in a DB/heavy/special job. They look like unit
-# tests but their gate is not the plain shard run, so they never count as test-only.
-# test_detect_ci_scope.py fails if ci.yml names a file that is missing from this list.
-CI_NAMED_TESTS = (
-    "test_admin_role_route_matrix", "test_canonical_migration_reentrant",
-    "test_configurable_admin_roles", "test_db_adapter", "test_event_release",
-    "test_kyc_state", "test_listing_below_median", "test_review_aggregate",
-    "test_search_analytics", "test_seed_staging", "test_service_escrow",
-    "test_staging_cod_fixture", "test_ticket_purchase", "test_ticket_scan_sync",
-    "test_ticket_transfer", "test_ticket_verify", "test_ticket_wallet",
-    "test_vendor_analytics",
-)
+# API test files that any workflow or CI script/manifest names are run by a dedicated
+# DB/real-stack/special job, so they never count as test-only. The list is derived from
+# those files at import time (not hand-kept). pytest-file-weights.json lists every test
+# for shard balancing and this module/its test only mention names in prose: both skipped.
+_REPO = Path(__file__).resolve().parents[2]
+_NAME_SCAN_SKIP = {"pytest-file-weights.json", "detect_ci_scope.py", "test_detect_ci_scope.py"}
+_TEST_NAME = re.compile(r"\btests/(test_[A-Za-z0-9_]+)\.py")
+
+
+def ci_named_tests(repo: Path = _REPO) -> frozenset[str]:
+    sources = list((repo / ".github/workflows").glob("*.yml"))
+    for pattern in ("*.txt", "*.json", "*.py"):
+        sources += list((repo / "scripts/ci").glob(pattern))
+    names: set[str] = set()
+    for path in sources:
+        if path.name in _NAME_SCAN_SKIP:
+            continue
+        try:
+            names.update(_TEST_NAME.findall(path.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return frozenset(names)
+
+
+CI_NAMED_TESTS = ci_named_tests()
+# Fail open: if the scan found nothing (files missing), no API test is test-only.
+_NAMED_EXCLUDE = "|".join(sorted(CI_NAMED_TESTS)) or r"[^/]*"
 
 TEST_ONLY = re.compile(
     r"^(?:"
-    r"services/api/tests/(?!(?:" + "|".join(CI_NAMED_TESTS) + r")\.py$)"
+    r"services/api/tests/(?!(?:" + _NAMED_EXCLUDE + r")\.py$)"
     r"test_(?!.*(?:_db|_pg|real_stack|rls|authz_matrix))[^/]*\.py"
     r"|(?:apps|packages)/.*(?:\.(?:test|spec)\.tsx?|/__tests__/[^/]+\.tsx?)"
     r")$"

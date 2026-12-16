@@ -93,15 +93,24 @@ class DetectCiScopeTests(unittest.TestCase):
             self.assertTrue(pr([path], base="master")["run_heavy"], path)
 
     def test_heavy_job_test_files_are_never_test_only(self) -> None:
-        # Every API test file that ci.yml names explicitly (heavy jobs, DB jobs, ignore
-        # lists) or that is DB-backed by name must keep normal tiering.
-        ci = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
-        named = sorted(set(re.findall(r"\btests/(test_[A-Za-z0-9_]+\.py)", ci)))
-        self.assertGreater(len(named), 10, "ci.yml parse found too few test files")
-        by_name = ["test_authz_matrix.py", "test_x_pg.py", "test_y_db.py", "test_z_real_stack.py"]
-        for name in named + by_name:
-            result = pr([f"services/api/tests/{name}"], base="master")
+        # Scan the same sources as the classifier, independently: every API test named in
+        # any workflow or scripts/ci txt/json/py file must keep normal tiering.
+        root = Path(__file__).resolve().parents[2]
+        skip = {"pytest-file-weights.json", "detect_ci_scope.py", "test_detect_ci_scope.py"}
+        files = list((root / ".github/workflows").glob("*.yml"))
+        for ext in ("txt", "json", "py"):
+            files += list((root / "scripts/ci").glob(f"*.{ext}"))
+        named: set[str] = set()
+        for f in files:
+            if f.name not in skip:
+                named.update(re.findall(r"\btests/(test_[A-Za-z0-9_]+)\.py", f.read_text(errors="replace")))
+        self.assertGreater(len(named), 30, "scan found too few test files")
+        for name in sorted(named | {"test_authz_matrix", "test_x_pg", "test_y_db", "test_z_real_stack"}):
+            result = pr([f"services/api/tests/{name}.py"], base="master")
             self.assertTrue(result["run_security"] and result["run_heavy"], name)
+        for name in ("test_order_creation", "test_checkout", "test_prepaid_settlement",
+                     "test_kyc_approve_atomic", "test_vendor_onboarding_beta"):
+            self.assertIn(name, named)
 
     def test_lane2_files_flag_money_auth_migration_and_ci(self) -> None:
         for path in ("supabase/migrations/2026_x.sql", ".github/workflows/ci.yml",

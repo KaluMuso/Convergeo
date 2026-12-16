@@ -21,8 +21,9 @@ for pr in "$@"; do
   jq -e '[.labels[].name]|index("review-approved")' <<<"$json" >/dev/null \
     || { echo "#${pr} lacks review-approved" >&2; exit 3; }
   sha="$(jq -r .head.sha <<<"$json")"
-  runs="$(gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" --paginate --jq '.check_runs[]|{name,status,conclusion}' | jq -s .)"
+  runs="$(gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" --paginate --jq '.check_runs[]|{id,name,status,conclusion}' | jq -s 'group_by(.name)|map(max_by(.id))')"
   for ctx in "${required[@]}"; do
+    # Only the NEWEST run per check name counts (a rerun failure must not hide behind an older success).
     # Review verdict is evaluated on the batch PR itself; the rest must be green here.
     [ "$ctx" = "Review verdict" ] && continue
     jq -e --arg c "$ctx" '[.[]|select(.name==$c and .status=="completed" and (.conclusion=="success" or .conclusion=="skipped" or .conclusion=="neutral"))]|length>0' <<<"$runs" >/dev/null \
