@@ -431,6 +431,7 @@
     "variants": {
       "groupLabel": "{group} : {value}",
       "choose": "Choisir {group}",
+      "selected": "Sélectionné : {value}",
       "soldOut": "{value} (épuisé)",
       "unavailable": "{value} (indisponible avec vos autres choix)",
       "required": "Choisissez {options} pour ajouter cet article au panier",

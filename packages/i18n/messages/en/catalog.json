@@ -91,11 +91,11 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money, card and escrow, COD up to K500, Lusaka delivery, nationwide pickup."
+      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money & card escrow · COD up to K500 · Lusaka delivery · Nationwide pickup"
+      "message": "Mobile Money & card escrow · Cash on delivery up to K500 · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -253,7 +253,7 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · COD under K500",
+      "cod": "Mobile Money escrow · Cash on delivery up to K500",
       "verified": "Verified sellers",
       "lusaka": "Lusaka delivery",
       "returns": "Easy returns"
@@ -500,6 +500,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Choose {group}",
+      "selected": "Selected: {value}",
       "soldOut": "{value} (sold out)",
       "unavailable": "{value} (not available with your other choices)",
       "required": "Choose {options} to add this to your cart",

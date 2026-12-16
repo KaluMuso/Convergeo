@@ -31,6 +31,8 @@ export type ReturnFormLabels = {
   success: string;
   error: string;
   evidenceRequired: string;
+  /** Shown instead of the form while a return on this item is already open (#1602). */
+  openReturn: string;
 };
 
 type ReturnPreview = {
@@ -45,6 +47,7 @@ type ReturnPreview = {
   };
   lane2_eligible?: boolean;
   lane2_reason?: string | null;
+  open_return_status?: string | null;
 };
 
 type SubmitReturnResponse = {
@@ -274,7 +277,11 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         <p className="text-xs text-text-2">{labels.lane2Unavailable}</p>
       )}
 
-      {submitted ? (
+      {preview?.open_return_status ? (
+        <p className="text-sm font-medium text-display-ink" role="status">
+          {labels.openReturn}
+        </p>
+      ) : submitted ? (
         <p className="text-sm font-medium text-display-ink" role="status">
           {labels.success}
         </p>
