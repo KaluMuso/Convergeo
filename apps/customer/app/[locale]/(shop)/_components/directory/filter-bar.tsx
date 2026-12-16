@@ -178,7 +178,7 @@ export function FilterBar({
         />
       </label>
 
-      <label className="shrink-0">
+      <label className="min-w-0 max-w-full shrink-0">
         <span className="sr-only">{labels.category}</span>
         <select
           value={category}
@@ -187,7 +187,7 @@ export function FilterBar({
             setCategory(value);
             pushFilters({ category: value });
           }}
-          className="min-h-11 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
+          className="min-h-11 w-full max-w-full min-w-0 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
         >
           <option value="">{labels.allCategories}</option>
           {categoryOptions.map((option) => (
@@ -198,7 +198,7 @@ export function FilterBar({
         </select>
       </label>
 
-      <label className="shrink-0">
+      <label className="min-w-0 max-w-full shrink-0">
         <span className="sr-only">{labels.location}</span>
         <select
           value={location}
@@ -207,7 +207,7 @@ export function FilterBar({
             setLocation(value);
             pushFilters({ location: value });
           }}
-          className="min-h-11 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
+          className="min-h-11 w-full max-w-full min-w-0 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
         >
           <option value="">{labels.allLocations}</option>
           {locationOptions.map((option) => (
