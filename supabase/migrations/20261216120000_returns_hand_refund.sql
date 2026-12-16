@@ -6,7 +6,7 @@
 --
 -- Additive only. Reverse: update returns set status = 'approved' where
 -- status = 'awaiting_hand_refund'; then drop the six hand_refund_* columns,
--- drop returns_hand_refund_recorded_chk and restore returns_status_check to
+-- drop returns_one_live_per_item_uidx, drop returns_hand_refund_recorded_chk and restore returns_status_check to
 -- the original four statuses.
 
 alter table public.returns drop constraint if exists returns_status_check;
@@ -38,3 +38,10 @@ alter table public.returns
       and hand_refund_date is not null
       and hand_refund_msisdn ~ '^\+260[0-9]{9}$')
   );
+
+-- One live return per order item: the app checks first, but two simultaneous requests
+-- (double tap, or lane 1 plus lane 2) would otherwise both insert and both be refunded.
+-- Rejected returns do not count, so a buyer can ask again after a rejection.
+create unique index if not exists returns_one_live_per_item_uidx
+  on public.returns (order_item_id)
+  where status in ('requested', 'approved', 'awaiting_hand_refund', 'completed');

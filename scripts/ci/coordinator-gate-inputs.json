@@ -658,7 +658,7 @@
     "20261212190000_lock_vendor_location_phone_from_browser_roles.sql": "3762843f013a0c1c564ce9f94654d206a6f9162c3f1e2dda197fc205857eed6d",
     "20261214180000_product_questions_pending_status.sql": "96ff6cdcce7cc28eeb622f6948beb6961b6278bb07f218287f3d65c775f98a0e",
     "20261214200000_pilot_hide_feature_flags.sql": "daf705a82512b8a0fab1c5e2ce5345b3627ce16d5577b27d1a704fa62005c79b",
-    "20261216120000_returns_hand_refund.sql": "2e878a5fbe26ec89a1729479f102965395f55293afe519efdd31facf592b6d53"
+    "20261216120000_returns_hand_refund.sql": "08e54a083358f4a78d6ebf3651ffe432c954e16297c80ded45ab1b30836be47f"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
