@@ -1,0 +1,315 @@
+"""#1600 — hand-refund path for returns on cash (pay at the door) orders.
+
+Accepting a return on a cash order must park it for a refund sent by hand (no payout,
+no Lenco call, works while PAYOUTS_ENABLED is off). Mobile Money / card refunds keep
+every existing guard. Postgres-free: Supabase is faked.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+from app.core.admin_audit import get_admin_audit_recorder
+from app.core.auth import CurrentUser, get_current_user
+from app.deps import get_supabase_client
+from app.errors import AppError
+from app.main import create_app
+from app.services.returns import hand_refund as hand_refund_service
+from app.services.returns import lane1 as lane1_service
+from fastapi.testclient import TestClient
+from tests.test_returns_lane1 import (
+    ORDER_A_ID,
+    ORDER_ITEM_A_ID,
+    RETURN_A_ID,
+    VENDOR_OWNER_A,
+    FakeQuery,
+    FakeSupabaseClient,
+    _FakeServiceWrapper,
+    _seed_fixture,
+)
+
+ADMIN_ID = "99999999-9999-9999-9999-999999999999"
+REFUND_CAP = 105_000
+
+
+@pytest.fixture(autouse=True)
+def _ledger_prereqs_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.services.returns.lane1._prepare_lane1_accept_ledger", lambda **_kwargs: None
+    )
+
+
+@pytest.fixture(autouse=True)
+def _payouts_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PAYOUTS_ENABLED", raising=False)
+
+
+def _seed_return(fake: FakeSupabaseClient, *, cod: bool, status: str = "requested") -> None:
+    _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
+    fake.tables["orders"].rows[0]["cod"] = cod
+    fake.tables["returns"].rows.append(
+        {
+            "id": RETURN_A_ID,
+            "order_item_id": ORDER_ITEM_A_ID,
+            "lane": 1,
+            "evidence_paths": [],
+            "fee_breakdown": {"total_ngwee": REFUND_CAP},
+            "status": status,
+        }
+    )
+
+
+def _accept(fake: FakeSupabaseClient) -> dict[str, Any]:
+    return lane1_service.vendor_accept_lane1_return(
+        _FakeServiceWrapper(fake), return_id=RETURN_A_ID, vendor_owner_id=VENDOR_OWNER_A
+    )
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_cod_accept_parks_for_hand_refund_with_payouts_off_and_no_payout(
+    mock_execute_refund: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+
+    result = _accept(fake)
+
+    assert result["status"] == "awaiting_hand_refund"
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+    mock_execute_refund.assert_not_called()
+    assert "refunds" not in fake.tables
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_non_cod_accept_is_still_refused_while_payouts_off(
+    mock_execute_refund: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False)
+
+    with pytest.raises(AppError) as caught:
+        _accept(fake)
+
+    assert caught.value.http_status == 409
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
+@patch("app.services.returns.lane1.execute_refund")
+def test_non_cod_accept_still_needs_a_verified_destination(
+    mock_execute_refund: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PAYOUTS_ENABLED", "true")
+    monkeypatch.setattr(
+        "app.services.events.refund_jobs.load_customer_refund_destination",
+        lambda *_a, **_k: None,
+    )
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False)
+
+    with pytest.raises(AppError) as caught:
+        _accept(fake)
+
+    assert caught.value.code == "refund.destination_unverified"
+    mock_execute_refund.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "requested"
+
+
+def test_order_lookup_selects_the_cod_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake ignores column lists, so pin that the real query asks for ``cod``."""
+    seen: list[str] = []
+    original = FakeQuery.select
+
+    def spy(self: FakeQuery, columns: str, **kwargs: Any) -> FakeQuery:
+        if self._parent is fake.tables["orders"]:
+            seen.append(columns)
+        return original(self, columns, **kwargs)
+
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    monkeypatch.setattr(FakeQuery, "select", spy)
+
+    _accept(fake)
+
+    assert seen
+    assert all("cod" in columns for columns in seen)
+
+
+def test_second_accept_of_a_parked_cod_return_is_refused() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    _accept(fake)
+
+    with pytest.raises(AppError) as caught:
+        _accept(fake)
+
+    assert caught.value.http_status == 409
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def _record(fake: FakeSupabaseClient, **overrides: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    args: dict[str, Any] = {
+        "return_id": RETURN_A_ID,
+        "amount_ngwee": REFUND_CAP,
+        "reference": "MM-123456",
+        "refunded_on": datetime.now(UTC).date(),
+        "momo_number": "+260971234567",
+        "admin_user_id": ADMIN_ID,
+    }
+    args.update(overrides)
+    return hand_refund_service.record_hand_refund(_FakeServiceWrapper(fake), **args)
+
+
+def test_record_hand_refund_completes_and_stamps_who_amount_reference_time() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    before, row = _record(fake, amount_ngwee=100_000, reference="  MM-123456 ")
+
+    assert before["status"] == "awaiting_hand_refund"
+    assert row["status"] == "completed"
+    stored = fake.tables["returns"].rows[0]
+    assert stored["hand_refund_ngwee"] == 100_000
+    assert stored["hand_refund_reference"] == "MM-123456"
+    assert stored["hand_refund_recorded_by"] == ADMIN_ID
+    assert stored["hand_refund_msisdn"] == "+260971234567"
+    assert stored["hand_refund_date"] == datetime.now(UTC).date().isoformat()
+    assert stored["hand_refund_recorded_at"]
+
+
+@pytest.mark.parametrize("amount", [0, -5, REFUND_CAP + 1])
+def test_record_hand_refund_rejects_bad_amounts(amount: int) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, amount_ngwee=amount)
+
+    assert caught.value.code == "hand_refund_amount_invalid"
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+@pytest.mark.parametrize("reference", ["", "   ", "x" * 121])
+def test_record_hand_refund_rejects_bad_reference(reference: str) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, reference=reference)
+
+    assert caught.value.http_status == 422
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def test_record_hand_refund_rejects_future_date_and_bad_number() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    with pytest.raises(AppError):
+        _record(fake, refunded_on=datetime.now(UTC).date() + timedelta(days=1))
+    with pytest.raises(AppError):
+        _record(fake, momo_number="0971234567")
+
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+@pytest.mark.parametrize("status", ["requested", "approved", "rejected", "completed"])
+def test_record_hand_refund_only_from_awaiting_status(status: str) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status=status)
+
+    with pytest.raises(AppError) as caught:
+        _record(fake)
+
+    assert caught.value.code == "return_not_awaiting_hand_refund"
+    assert caught.value.http_status == 409
+    assert fake.tables["returns"].rows[0]["status"] == status
+    assert "hand_refund_ngwee" not in fake.tables["returns"].rows[0]
+
+
+def test_record_hand_refund_twice_cannot_double_record() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    _record(fake, reference="FIRST")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, reference="SECOND")
+
+    assert caught.value.http_status == 409
+    assert fake.tables["returns"].rows[0]["hand_refund_reference"] == "FIRST"
+
+
+def test_list_awaiting_hand_refunds_shows_only_parked_returns() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+
+    rows = hand_refund_service.list_awaiting_hand_refunds(_FakeServiceWrapper(fake))
+
+    assert [(r["id"], r["order_id"], r["refund_ngwee"]) for r in rows] == [
+        (RETURN_A_ID, ORDER_A_ID, REFUND_CAP)
+    ]
+    fake.tables["returns"].rows[0]["status"] = "completed"
+    assert hand_refund_service.list_awaiting_hand_refunds(_FakeServiceWrapper(fake)) == []
+
+
+def _admin_client(fake: FakeSupabaseClient, recorder: MagicMock, roles: frozenset[str]) -> Any:
+    app = create_app()
+
+    async def user() -> CurrentUser:
+        return CurrentUser(id=ADMIN_ID, roles=roles, token="t")
+
+    app.dependency_overrides[get_current_user] = user
+    app.dependency_overrides[get_supabase_client] = lambda: _FakeServiceWrapper(fake)
+    app.dependency_overrides[get_admin_audit_recorder] = lambda: recorder
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_admin_endpoint_records_audit_with_actor_amount_reference() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    recorder = MagicMock()
+    client = _admin_client(fake, recorder, frozenset({"admin"}))
+
+    response = client.post(
+        f"/admin/returns/{RETURN_A_ID}/hand-refund",
+        json={
+            "amount_ngwee": 100_000,
+            "reference": "MM-9",
+            "refunded_on": datetime.now(UTC).date().isoformat(),
+            "momo_number": "+260971234567",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["hand_refund_recorded_by"] == ADMIN_ID
+    kwargs = recorder.record.call_args.kwargs
+    assert kwargs["action"] == "admin.returns.hand_refund_recorded"
+    assert kwargs["after"]["hand_refund_ngwee"] == 100_000
+    assert kwargs["after"]["hand_refund_reference"] == "MM-9"
+    assert kwargs["after"]["hand_refund_recorded_by"] == ADMIN_ID
+
+
+def test_admin_endpoint_refuses_a_non_admin() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    recorder = MagicMock()
+    client = _admin_client(fake, recorder, frozenset({"vendor"}))
+
+    response = client.post(
+        f"/admin/returns/{RETURN_A_ID}/hand-refund",
+        json={
+            "amount_ngwee": 100_000,
+            "reference": "MM-9",
+            "refunded_on": datetime.now(UTC).date().isoformat(),
+            "momo_number": "+260971234567",
+        },
+    )
+
+    assert response.status_code in {401, 403}
+    recorder.record.assert_not_called()
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"

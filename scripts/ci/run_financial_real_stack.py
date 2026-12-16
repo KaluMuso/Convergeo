@@ -212,6 +212,7 @@ FORWARD = [
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000_product_questions_pending_status.sql",
     "20261214200000_pilot_hide_feature_flags.sql",
+    "20261216120000_returns_hand_refund.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [

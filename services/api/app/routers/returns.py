@@ -73,6 +73,7 @@ class VendorReturnQueueItem(StrictModel):
     item_title: str
     item_qty: int
     created_at: str | None = None
+    cod: bool = False
     order_created_at: str | None = None
     #: W8: free gifts that came with this line; they travel back with it (the
     #: refund never includes them — their price was 0) and the vendor sees

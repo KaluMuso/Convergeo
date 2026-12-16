@@ -21,7 +21,11 @@ from app.services.ledger.engine import (
 from app.services.ledger.templates import TEMPLATE_REGISTRY, AccountRef, LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
-from app.services.refunds.execute import ensure_refund_allowed, execute_refund
+from app.services.refunds.execute import (
+    _order_is_cod,
+    ensure_refund_allowed,
+    execute_refund,
+)
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
 
@@ -138,7 +142,7 @@ def _delivery_already_refunded(
 def _load_order_row(service_client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, vendor_id, delivery_fee_ngwee, status")
+        .select("id, customer_id, vendor_id, delivery_fee_ngwee, status, cod")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -598,6 +602,32 @@ def _claim_approved_return_for_resume(
         )
 
 
+HAND_REFUND_PENDING_STATUS = "awaiting_hand_refund"
+
+
+def _accept_cod_return_for_hand_refund(
+    service_client: ServiceRoleClient,
+    *,
+    return_id: str,
+    item: dict[str, Any],
+    order: dict[str, Any],
+) -> dict[str, Any]:
+    """Vendor accepted a return on a cash order: wait for the hand refund.
+
+    Writes only the status. No refund row, no ledger leg, no payout and no Lenco call:
+    an admin records the refund the business sent by hand (``hand_refund.py``).
+    """
+    updated = _cas_update_return_status(
+        service_client,
+        return_id,
+        expected_status="requested",
+        new_status=HAND_REFUND_PENDING_STATUS,
+    )
+    updated["_order_item_title"] = item.get("title_snapshot")
+    updated["_hand_refund"] = True
+    return updated
+
+
 def vendor_accept_lane1_return(
     service_client: ServiceRoleClient,
     *,
@@ -632,6 +662,14 @@ def vendor_accept_lane1_return(
     order_id = str(order["id"])
     customer_id = str(order["customer_id"])
     vendor_id = str(order["vendor_id"])
+
+    # Cash (pay at the door) orders have no Mobile Money number that paid, so no
+    # automatic payout can run. Park the return for a refund sent by hand; the
+    # Mobile Money / card guards below are untouched for every other order.
+    if not resuming and _order_is_cod(order):
+        return _accept_cod_return_for_hand_refund(
+            service_client, return_id=return_id, item=item, order=order
+        )
 
     # Payout kill switch: accepting a lane-1 return creates a customer refund
     # payout. Refuse before the CAS so the return stays `requested` (re-drivable).
@@ -782,7 +820,7 @@ def list_vendor_pending_returns(
 
     orders_response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee, created_at")
+        .select("id, customer_id, delivery_fee_ngwee, created_at, cod")
         .eq("vendor_id", vendor_id)
         .execute()
     )
@@ -842,6 +880,7 @@ def list_vendor_pending_returns(
                 "item_qty": item.get("qty", 1),
                 "created_at": ret.get("created_at"),
                 "order_created_at": order.get("created_at"),
+                "cod": _order_is_cod(order),
                 "bundled_gifts": gifts_by_parent.get(str(item["id"]), []),
             }
         )

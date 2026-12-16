@@ -7977,6 +7977,12 @@ export type Database = {
           created_at: string
           evidence_paths: string[]
           fee_breakdown: Json
+          hand_refund_date: string | null
+          hand_refund_msisdn: string | null
+          hand_refund_ngwee: number | null
+          hand_refund_recorded_at: string | null
+          hand_refund_recorded_by: string | null
+          hand_refund_reference: string | null
           id: string
           lane: number
           order_item_id: string
@@ -7987,6 +7993,12 @@ export type Database = {
           created_at?: string
           evidence_paths?: string[]
           fee_breakdown?: Json
+          hand_refund_date?: string | null
+          hand_refund_msisdn?: string | null
+          hand_refund_ngwee?: number | null
+          hand_refund_recorded_at?: string | null
+          hand_refund_recorded_by?: string | null
+          hand_refund_reference?: string | null
           id?: string
           lane: number
           order_item_id: string
@@ -7997,6 +8009,12 @@ export type Database = {
           created_at?: string
           evidence_paths?: string[]
           fee_breakdown?: Json
+          hand_refund_date?: string | null
+          hand_refund_msisdn?: string | null
+          hand_refund_ngwee?: number | null
+          hand_refund_recorded_at?: string | null
+          hand_refund_recorded_by?: string | null
+          hand_refund_reference?: string | null
           id?: string
           lane?: number
           order_item_id?: string
