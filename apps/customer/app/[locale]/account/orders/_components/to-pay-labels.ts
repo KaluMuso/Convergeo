@@ -1,10 +1,11 @@
-import type { CountdownLabels } from "@vergeo/ui/src/countdown";
+import type { PayWithinLabelTemplates } from "./to-pay-utils";
 
 export type ToPayLabels = {
   emptyTitle: string;
   emptyBody: string;
   countdownHeadline: string;
-  countdown: CountdownLabels;
+  within: PayWithinLabelTemplates;
+  payWithinAriaLabel: (time: string) => string;
   expired: string;
   priceTotal: string;
   vendorLine: string;

@@ -28,6 +28,7 @@ import {
   groupAwaitingTotalNgwee,
   groupPayBy,
   isPayByExpired,
+  totalAwaitingOrders,
 } from "./to-pay-utils";
 
 import type { CheckoutGroup, PaymentStatusPayload } from "./orders-api";
@@ -72,6 +73,9 @@ export function ToPayPanel({
   cancelMinMs = CANCEL_MIN_MS,
 }: ToPayPanelProps) {
   const router = useRouter();
+  const handlePayWindowExpired = useCallback(() => {
+    router.refresh();
+  }, [router]);
   const railGroupId = useId();
   const [nationalNumber, setNationalNumber] = useState("");
   const [rail, setRail] = useState<MomoRail>("mtn");
@@ -212,7 +216,8 @@ export function ToPayPanel({
     }
   };
 
-  const stickyGroup = groups.length === 1 ? groups[0] : null;
+  const awaitingOrderTotal = totalAwaitingOrders(groups);
+  const stickyGroup = groups.length === 1 && awaitingOrderTotal > 1 ? (groups[0] ?? null) : null;
   const stickyAmount = stickyGroup ? groupAwaitingTotalNgwee(stickyGroup) : 0;
   const stickyCount = stickyGroup ? groupAwaitingCount(stickyGroup) : 0;
 
@@ -242,8 +247,9 @@ export function ToPayPanel({
               <ToPayCountdownStrip
                 payBy={payBy}
                 headline={labels.countdownHeadline}
-                countdownLabels={labels.countdown}
-                expiredLabel={labels.expired}
+                withinLabels={labels.within}
+                ariaLabelTemplate={labels.payWithinAriaLabel}
+                onExpired={handlePayWindowExpired}
               />
             ) : null}
 
@@ -368,7 +374,7 @@ export function ToPayPanel({
           locale={locale}
           amountNgwee={stickyAmount}
           orderCount={stickyCount}
-          label={stickyCount > 1 ? labels.payAll : labels.payOne}
+          label={labels.payAll}
           summaryTemplate={labels.stickySummary}
           payingLabel={labels.paying}
           disabled={payDisabled(stickyGroup)}
