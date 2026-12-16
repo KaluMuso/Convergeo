@@ -26,6 +26,16 @@ export type CommissionPreview = {
   rate_percent: number;
 };
 
+/** Active per-vendor commission override returned by GET /vendor/commission-override (assumed). */
+export type VendorCommissionOverrideActive = {
+  override_id: string;
+  rate_bps: number;
+  rate_percent: number;
+  ends_at: string;
+};
+
+export type VendorCommissionOverrideLoadState = "idle" | "loading" | "ready" | "error";
+
 export type CanonicalPreview = {
   product_id: string;
   name: string;

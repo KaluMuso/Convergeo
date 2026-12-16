@@ -312,6 +312,7 @@ function quickLabels() {
     standaloneRequired: vendorMessages.listings.errors.standalone_required,
     required: vendorMessages.listings.errors.required,
     moreDetails: vendorMessages.listings.quickList.moreDetails,
+    commission: vendorMessages.listings.commission,
   };
 }
 function openQuickListMoreDetails() {
@@ -334,6 +335,8 @@ function mountQuick(
     client,
     wholesaleEnabled,
     showProductClassSelect,
+    commissionOverride: { loadState: "ready" as const, active: null },
+    locale: "en",
     onError,
     onSuccess,
     onRequestCatalog,
@@ -852,6 +855,8 @@ describe("AttachForm seeds the canonical product class", () => {
         productId: "p1",
         wholesaleEnabled: false,
         showProductClassSelect: false,
+        commissionOverride: { loadState: "ready", active: null },
+        locale: "en",
         onSuccess: vi.fn(),
         onError: vi.fn(),
         labels: {
@@ -863,6 +868,8 @@ describe("AttachForm seeds the canonical product class", () => {
             heading: "c",
             body: "{rate}",
             rate: "5",
+            foundingLine: "Founding vendor: {rate}% commission until {date}",
+            nonProductsNote: "Services note",
           } as never,
           submitError: "err",
           standaloneRequired: "standalone",

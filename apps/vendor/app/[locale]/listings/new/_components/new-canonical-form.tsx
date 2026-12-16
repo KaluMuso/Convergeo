@@ -9,7 +9,6 @@ import { Button, FormField, Input, Spinner } from "../_lib/ui";
 
 import { buildCanonicalSpec, type DetailEntry } from "./canonical-details";
 import { CanonicalDetailsFields, type CanonicalDetailsLabels } from "./canonical-details-fields";
-import { CommissionBanner } from "./commission-banner";
 import {
   DEFAULT_LISTING_FIELDS,
   ListingFields,
@@ -18,9 +17,11 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { ProductCommissionPreviewBanner } from "./product-commission-preview-banner";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
+import type { VendorCommissionOverrideSnapshot } from "../_lib/use-vendor-commission-override";
 
 type ListingClient = ReturnType<typeof createListingClient>;
 
@@ -28,6 +29,8 @@ type NewCanonicalFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
   showProductClassSelect: boolean;
+  commissionOverride: VendorCommissionOverrideSnapshot;
+  locale: string;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   labels: {
@@ -44,7 +47,7 @@ type NewCanonicalFormProps = {
     submitting: string;
     moderationNotice: string;
     fields: Parameters<typeof ListingFields>[0]["labels"];
-    commission: Parameters<typeof CommissionBanner>[0]["labels"];
+    commission: Parameters<typeof ProductCommissionPreviewBanner>[0]["labels"];
     submitError: string;
     standaloneRequired: string;
     draftInvalid?: string;
@@ -59,6 +62,8 @@ export function NewCanonicalForm({
   client,
   wholesaleEnabled,
   showProductClassSelect,
+  commissionOverride,
+  locale,
   onSuccess,
   onError,
   labels,
@@ -239,9 +244,11 @@ export function NewCanonicalForm({
       ) : null}
 
       {selectedCategory ? (
-        <CommissionBanner
-          commission={selectedCategory.commission}
+        <ProductCommissionPreviewBanner
+          locale={locale}
+          categoryCommission={selectedCategory.commission}
           categoryName={selectedCategory.name}
+          overrideSnapshot={commissionOverride}
           labels={labels.commission}
         />
       ) : null}
