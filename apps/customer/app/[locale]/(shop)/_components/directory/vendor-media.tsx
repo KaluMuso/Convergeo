@@ -40,16 +40,14 @@ export function VendorCoverImage({
       .map((width) => `${cldCoverUrl(coverUrl, { width })} ${width}w`)
       .join(", ");
     return (
-      <img
+      <ExternalUrlImage
         src={src}
         srcSet={srcSet}
         sizes={sizes}
         alt={alt}
         width={720}
         height={309}
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : undefined}
-        decoding="async"
+        priority={priority}
         className="h-full w-full object-cover"
       />
     );
