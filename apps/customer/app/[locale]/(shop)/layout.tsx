@@ -4,6 +4,7 @@ import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } f
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LazyCheckoutMessages } from "../_components/lazy-checkout-messages";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
@@ -22,6 +23,7 @@ type ShopLayoutProps = {
 export default async function ShopLayout({ children, params }: ShopLayoutProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
 
   const baseMessages = await getMessages();
   // `checkout` is intentionally NOT here: the mini-cart host loads it lazily
@@ -53,12 +55,16 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
       label: t("shop.browse"),
       href: `/${locale}/search`,
     },
-    {
-      key: "ask",
-      icon: <IconAsk />,
-      label: t("shop.ask"),
-      href: `/${locale}/ask`,
-    },
+    ...(pilotHide.askVergeo
+      ? [
+          {
+            key: "ask",
+            icon: <IconAsk />,
+            label: t("shop.ask"),
+            href: `/${locale}/ask`,
+          },
+        ]
+      : []),
     {
       key: "orders",
       icon: <IconOrders />,

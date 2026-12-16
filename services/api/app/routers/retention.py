@@ -31,10 +31,23 @@ from app.routers.catalog import (
     catalog_item_from_candidate,
 )
 from app.services.db_chunk import chunked_in_query
+from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.pilot_hide import (
+    ADS_FLASH_DEALS_FLAG,
+    ASK_VERGEO_FLAG,
+    require_pilot_hide,
+)
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
+
+
+def _require_ask_vergeo_surface(
+    supabase: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(supabase, ASK_VERGEO_FLAG)
+
 
 router = APIRouter(tags=["retention"])
 
@@ -137,7 +150,11 @@ def _saved_out(row: dict[str, Any]) -> SavedSearchOut:
     )
 
 
-@router.get("/me/saved-searches", response_model=list[SavedSearchOut])
+@router.get(
+    "/me/saved-searches",
+    response_model=list[SavedSearchOut],
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def list_saved_searches(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     supabase: Annotated[Any, Depends(get_supabase_client)],
@@ -152,7 +169,12 @@ def list_saved_searches(
     return [_saved_out(row) for row in rows]
 
 
-@router.post("/me/saved-searches", response_model=SavedSearchOut, status_code=201)
+@router.post(
+    "/me/saved-searches",
+    response_model=SavedSearchOut,
+    status_code=201,
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def create_saved_search(
     body: SavedSearchIn,
     user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -180,7 +202,11 @@ def create_saved_search(
     return _saved_out(created[0])
 
 
-@router.patch("/me/saved-searches/{search_id}", response_model=SavedSearchOut)
+@router.patch(
+    "/me/saved-searches/{search_id}",
+    response_model=SavedSearchOut,
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def update_saved_search(
     search_id: str,
     body: SavedSearchPatch,
@@ -202,7 +228,11 @@ def update_saved_search(
     return _saved_out(updated[0])
 
 
-@router.delete("/me/saved-searches/{search_id}", status_code=204)
+@router.delete(
+    "/me/saved-searches/{search_id}",
+    status_code=204,
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def delete_saved_search(
     search_id: str,
     user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -260,7 +290,11 @@ def _alert_out(row: dict[str, Any]) -> ListingAlertOut:
     )
 
 
-@router.get("/me/listing-alerts", response_model=list[ListingAlertOut])
+@router.get(
+    "/me/listing-alerts",
+    response_model=list[ListingAlertOut],
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def list_listing_alerts(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     supabase: Annotated[Any, Depends(get_supabase_client)],
@@ -275,7 +309,12 @@ def list_listing_alerts(
     return [_alert_out(row) for row in rows]
 
 
-@router.post("/me/listing-alerts", response_model=ListingAlertOut, status_code=201)
+@router.post(
+    "/me/listing-alerts",
+    response_model=ListingAlertOut,
+    status_code=201,
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def create_listing_alert(
     body: ListingAlertIn,
     user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -332,7 +371,11 @@ def create_listing_alert(
     return _alert_out(created[0])
 
 
-@router.delete("/me/listing-alerts/{alert_id}", status_code=204)
+@router.delete(
+    "/me/listing-alerts/{alert_id}",
+    status_code=204,
+    dependencies=[Depends(_require_ask_vergeo_surface)],
+)
 def delete_listing_alert(
     alert_id: str,
     user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -499,9 +542,10 @@ def _limit_public_read(client: Any, ip: str) -> None:
 def list_deals(
     request: Request,
     response: Response,
-    supabase: Annotated[Any, Depends(get_supabase_client)],
+    supabase: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=48)] = 24,
 ) -> DealsOut:
+    require_pilot_hide(supabase, ADS_FLASH_DEALS_FLAG)
     now = datetime.now(UTC)
     ip = get_client_ip(request)
     # The limiter RPC is independent of the deals read: overlap the round trips.

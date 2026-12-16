@@ -76,6 +76,38 @@ def test_save_for_later_releases_the_buyers_own_hold(calls: list[str]) -> None:
     assert calls == [USER]
 
 
+def test_save_for_later_when_wishlist_disabled_returns_404_and_keeps_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deleted: list[str] = []
+
+    class _CartChain(_Chain):
+        def delete(self) -> _CartChain:
+            deleted.append("delete")
+            return self
+
+    class _CartClient(_Client):
+        def table(self, name: str) -> _Chain:
+            if name == "cart_items":
+                return _CartChain([{"id": "line-1"}])
+            return super().table(name)
+
+    def _disabled(*_a: object, **_k: object) -> None:
+        raise AppError(
+            code="feature_disabled",
+            message="This feature is not available",
+            http_status=404,
+            details={"flag": "wishlist"},
+        )
+
+    monkeypatch.setattr(cart_router, "_db_client_for_owner", lambda *a, **k: _CartClient())
+    monkeypatch.setattr(cart_router, "require_pilot_hide", _disabled)
+    with pytest.raises(AppError) as excinfo:
+        cart_router.save_cart_item_for_later(LISTING, _owner(), MagicMock(), MagicMock())
+    assert excinfo.value.code == "feature_disabled"
+    assert deleted == []
+
+
 def test_lowering_a_quantity_releases_the_buyers_own_hold(
     calls: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
