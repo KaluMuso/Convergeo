@@ -61,7 +61,8 @@ def _get(client: TestClient) -> dict[str, Any]:
         params={"order_item_id": ITEM_ID, "lane": 1},
     )
     assert response.status_code == 200, response.text
-    return response.json()
+    body: dict[str, Any] = response.json()
+    return body
 
 
 def test_open_return_status_is_reported(make_api: Any) -> None:
