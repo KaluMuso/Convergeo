@@ -153,7 +153,7 @@ def test_processing_status_renders_the_packed_email() -> None:
         "order_status_changed",
         payload={"order_reference": "ABCD1234", "to_status": "processing"},
     )
-    assert subject.startswith("[Vergeo5 Order]")
+    assert subject.startswith("[Convergeo Order]")
     assert "packed" in subject
     assert "ABCD1234" in subject
     assert "being packed" in html_body

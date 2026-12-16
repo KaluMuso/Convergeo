@@ -26,7 +26,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     # Rendered for ``order_status_changed`` when the vendor moves the order to processing.
     "order_packed": (
         ORDERS,
-        "Your Vergeo5 order {order_id} is packed",
+        "Your Convergeo order {order_id} is packed",
         "<p>Good news: your order <strong>{order_id}</strong> is being packed by the seller.</p>"
         "<p>We will email you again when it is ready for pickup or on its way. "
         "Track it any time in My orders at vergeo5.com.</p>",
