@@ -423,8 +423,10 @@ export function CartEmptyState({
 }) {
   return (
     <section
-      className="rounded-lg border border-border bg-bg-2/70 px-3 py-4 sm:px-6"
+      className="rounded-lg border border-border bg-bg-2/70 px-3 py-4 outline-none focus-visible:shadow-focusRing sm:px-6"
       data-testid="cart-empty-panel"
+      data-cart-empty-focus
+      tabIndex={-1}
     >
       <EmptyState
         title={labels.emptyTitle}
