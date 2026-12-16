@@ -677,3 +677,60 @@ def test_pickup_qr_endpoint_mints_fresh_token_and_404s_when_not_ready(
         gone = client.get(f"/account/orders/{ORDER_A_ID}/pickup-qr", headers=_auth_headers())
         assert gone.status_code == 404
     app.dependency_overrides.clear()
+
+
+def _placed_timeline(*, cod: bool, paid: bool, status: str = "placed") -> list[TimelineStepOut]:
+    return build_customer_timeline(
+        status=status,
+        fulfilment="delivery",
+        cod=cod,
+        paid=paid,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[{"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"}],
+    )
+
+
+def test_timeline_cash_order_placed_is_done_and_seller_has_not_confirmed() -> None:
+    states = _step_states(_placed_timeline(cod=True, paid=False))
+    assert states["placed"] == "completed"
+    assert states["payment_cod"] == "completed"
+    # The seller has not said yes: "confirmed" must not claim to be live.
+    assert states["confirmed"] == "upcoming"
+    assert "current" not in states.values()
+
+
+def test_timeline_unpaid_prepaid_order_waits_on_payment_not_on_placed() -> None:
+    states = _step_states(_placed_timeline(cod=False, paid=False))
+    assert states["placed"] == "completed"
+    assert states["payment_held"] == "current"
+    assert states["confirmed"] == "upcoming"
+
+
+def test_timeline_paid_prepaid_placed_order_differs_from_confirmed() -> None:
+    placed = _step_states(_placed_timeline(cod=False, paid=True))
+    assert placed["placed"] == "completed"
+    assert placed["payment_held"] == "completed"
+    assert placed["confirmed"] == "upcoming"
+    confirmed = _step_states(_placed_timeline(cod=False, paid=True, status="confirmed"))
+    assert confirmed["confirmed"] == "current"
+
+
+def test_timeline_cancelled_before_confirmation_keeps_placed_done() -> None:
+    timeline = build_customer_timeline(
+        status="cancelled",
+        fulfilment="delivery",
+        cod=True,
+        paid=False,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {
+                "from_status": "placed",
+                "to_status": "cancelled",
+                "created_at": "2026-07-10T10:02:00Z",
+            },
+        ],
+    )
+    assert _step_states(timeline)["placed"] == "completed"

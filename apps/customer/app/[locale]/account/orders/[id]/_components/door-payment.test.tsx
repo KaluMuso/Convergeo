@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const labels: DoorPaymentLabels = {
   title: "Pay at the door",
-  intro: (amount) => `Pay ${amount} by mobile money`,
+  intro: "Pay {amount} by mobile money",
   waitingRider: "Waiting for the rider",
   payNow: "Pay now on your phone",
   sending: "Sending…",
@@ -24,10 +24,11 @@ const labels: DoorPaymentLabels = {
   checkStatus: "Check payment status",
   checking: "Checking…",
   failed: "The payment did not go through",
-  attemptsLeft: (count) => `${count} tries left`,
+  attemptsLeftOne: "{count} try left",
+  attemptsLeftOther: "{count} tries left",
   noAttemptsLeft: "No more tries",
   paid: "Paid",
-  cash: (amount) => `Pay the rider ${amount} in cash`,
+  cash: "Pay the rider {amount} in cash",
   errors: {
     invalidPhone: "Bad number",
     operatorUnsupported: "Use MTN or Airtel",
@@ -85,7 +86,11 @@ describe("DoorPaymentBlock", () => {
       <DoorPaymentBlock
         orderId="o1"
         accessToken="t"
-        initial={door({ state: "awaiting_arrival", arrived: false, can_request: false })}
+        initial={door({
+          state: "awaiting_arrival",
+          arrived: false,
+          can_request: false,
+        })}
         labels={labels}
       />,
     );
@@ -152,12 +157,54 @@ describe("DoorPaymentBlock", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Use MTN or Airtel"));
   });
 
+  it("uses the shared plain sentence for an unmapped API code, not the generic line", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({ error: { code: "rate_limited", message: "x", request_id: "r2" } }, 429),
+      ),
+    );
+    render(
+      <DoorPaymentBlock
+        orderId="o1"
+        accessToken="t"
+        initial={door()}
+        labels={{
+          ...labels,
+          apiErrors: { rateLimited: "Too many tries. Wait a minute." },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pay now on your phone" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many tries. Wait a minute."),
+    );
+  });
+
+  it("falls back to the generic line when no shared sentence exists", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({ error: { code: "rate_limited", message: "x", request_id: "r3" } }, 429),
+      ),
+    );
+    render(<DoorPaymentBlock orderId="o1" accessToken="t" initial={door()} labels={labels} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pay now on your phone" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
+    );
+  });
+
   it("offers no retry when attempts are used up", () => {
     render(
       <DoorPaymentBlock
         orderId="o1"
         accessToken="t"
-        initial={door({ state: "failed", attempts_used: 3, can_request: false })}
+        initial={door({
+          state: "failed",
+          attempts_used: 3,
+          can_request: false,
+        })}
         labels={labels}
       />,
     );

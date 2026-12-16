@@ -86,7 +86,7 @@
     "cod": "Pay in cash when you receive your order.",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },
@@ -193,7 +193,7 @@
     "back": "Back to order",
     "lane1": {
       "title": "Broken or wrong item",
-      "body": "You get all your money back, with delivery. The seller pays to send it back."
+      "body": "You get all your money back, with delivery. Convergeo pays to send it back."
     },
     "lane2": {
       "title": "I changed my mind",
@@ -278,6 +278,8 @@
     "checking": "Checking…",
     "failed": "The payment did not go through. You can try again or use another number.",
     "attemptsLeft": "{count, plural, one {# try left} other {# tries left}}",
+    "attemptsLeftOne": "{count} try left",
+    "attemptsLeftOther": "{count} tries left",
     "noAttemptsLeft": "No more tries. The rider can take cash, up to the cash limit.",
     "paid": "Paid. Your handover code is now shown above. Give it to the rider.",
     "cash": "Pay the rider {amount} in cash, then give them your handover code.",

@@ -120,6 +120,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
       phoneTaken: t("checkout.contact.phoneTaken"),
+      phoneMismatch: t("checkout.contact.phoneMismatch"),
       needContactPhone: t("checkout.contact.needContactPhone"),
       contactOnlyNote: t("checkout.contact.contactOnlyNote"),
       saveContactPhone: t("checkout.contact.saveContactPhone"),
@@ -212,6 +213,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       invalidPayer: t("checkout.payment.invalidPayer"),
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
+      codOpenOrderLimit: t("checkout.payment.codOpenOrderLimit"),
       railRejected: t("checkout.payment.railRejected"),
       railMismatch: t("checkout.payment.railMismatch"),
       railZamtel: t("checkout.payment.railZamtel"),
@@ -227,6 +229,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         overCap: t.raw("checkout.payment.codGuide.overCap") as string,
         editCart: t("checkout.payment.codGuide.editCart"),
       },
+      pilotOrderLimit: String(t.raw("checkout.payment.pilotOrderLimit")),
     },
     review: {
       title: t("checkout.review.title"),

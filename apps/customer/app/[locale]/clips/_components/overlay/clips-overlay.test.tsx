@@ -149,6 +149,24 @@ describe("the product sheet", () => {
 
     expect(screen.getByTestId("clip-listing-link")).toHaveAttribute("href", "/en/l/l1");
   });
+
+  it("links a listing attached to a catalog product to its product page, not /l/", async () => {
+    const user = userEvent.setup();
+    renderOverlay(
+      clip({
+        listings: [
+          { listing_id: "l1", title: "Case", price_ngwee: 8500, product_slug: "clear-phone-case" },
+        ],
+      }),
+    );
+
+    await user.click(screen.getByTestId("clip-shop-trigger"));
+
+    expect(screen.getByTestId("clip-listing-link")).toHaveAttribute(
+      "href",
+      "/en/p/clear-phone-case",
+    );
+  });
 });
 
 // --- One cart ----------------------------------------------------------------

@@ -203,7 +203,7 @@ describe("Footer", () => {
       <Footer appName="Brand" copyright="Copy" columns={columns} paymentNote="Pay" />,
     );
     const text = container.textContent ?? "";
-    expect(text).not.toMatch(/Terms of service|Privacy policy|Vergeo5/);
+    expect(text).not.toMatch(/Terms of service|Privacy policy|Convergeo/);
     expect(text).toContain("Terms");
     expect(text).toContain("Brand");
   });

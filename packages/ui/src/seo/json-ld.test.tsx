@@ -177,11 +177,11 @@ describe("buildProductJsonLd", () => {
 
 describe("buildOrganizationJsonLd / buildWebSiteJsonLd", () => {
   it("builds Organization without fabricating logo or socials", () => {
-    const jsonLd = buildOrganizationJsonLd({ name: "Vergeo5" });
+    const jsonLd = buildOrganizationJsonLd({ name: "Convergeo" });
     expect(jsonLd).toEqual({
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: "Vergeo5",
+      name: "Convergeo",
       url: "https://vergeo5.com",
     });
     expect(jsonLd.logo).toBeUndefined();
@@ -191,7 +191,7 @@ describe("buildOrganizationJsonLd / buildWebSiteJsonLd", () => {
     const template = buildSearchActionUrlTemplate("en");
     expect(template).toBe("https://vergeo5.com/en/search?q={search_term_string}");
     const jsonLd = buildWebSiteJsonLd({
-      name: "Vergeo5",
+      name: "Convergeo",
       searchUrlTemplate: template,
     });
     expect(jsonLd["@type"]).toBe("WebSite");

@@ -42,22 +42,22 @@ CANNED_TEMPLATE_KEYS = frozenset(
 # English fallback bodies — mirrored by `admin.support.templates.*.body` in i18n.
 CANNED_TEMPLATE_BODIES: dict[str, str] = {
     "order_status_update": (
-        "Hi from Vergeo5 support — we're checking on your order and will update you shortly."
+        "Hi from Convergeo support — we're checking on your order and will update you shortly."
     ),
     "delivery_eta": (
-        "Hi from Vergeo5 — your delivery is on the way. "
+        "Hi from Convergeo — your delivery is on the way. "
         "We'll share an ETA as soon as the courier confirms."
     ),
     "payment_reminder": (
-        "Hi from Vergeo5 — your order is awaiting payment. "
+        "Hi from Convergeo — your order is awaiting payment. "
         "Open the app to complete checkout when ready."
     ),
     "apology_delay": (
-        "Hi from Vergeo5 — we're sorry for the delay on your order. "
+        "Hi from Convergeo — we're sorry for the delay on your order. "
         "Our team is prioritising it now."
     ),
     "pickup_ready": (
-        "Hi from Vergeo5 — your order is ready for pickup. "
+        "Hi from Convergeo — your order is ready for pickup. "
         "Bring your order reference when you arrive."
     ),
 }

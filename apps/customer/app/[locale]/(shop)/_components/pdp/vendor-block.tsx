@@ -67,7 +67,7 @@ export function VendorBlock({
         </p>
 
         {vendor.verified ? (
-          <p className="text-sm font-medium text-success" data-testid="pdp-vendor-verified">
+          <p className="text-sm font-medium text-text" data-testid="pdp-vendor-verified">
             {verifiedLabel}
           </p>
         ) : null}

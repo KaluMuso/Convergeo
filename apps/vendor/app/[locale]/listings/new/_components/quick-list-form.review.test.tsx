@@ -25,9 +25,10 @@ const labels = {
   categoryLabel: en.listings.newCanonical.categoryLabel,
   categoryPlaceholder: en.listings.newCanonical.categoryPlaceholder,
   required: en.listings.errors.required,
+  moreDetails: en.listings.quickList.moreDetails,
 };
 
-function mount() {
+async function mount() {
   render(
     <NextIntlClientProvider locale="en" messages={{ common }}>
       <QuickListForm
@@ -41,10 +42,11 @@ function mount() {
       />
     </NextIntlClientProvider>,
   );
+  await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
   fireEvent.change(screen.getByRole("textbox", { name: labels.titleLabel }), {
     target: { value: "Furniture offer" },
   });
-  fireEvent.change(screen.getByLabelText(labels.fields.priceLabel), {
+  fireEvent.change(await screen.findByPlaceholderText(labels.fields.pricePlaceholder), {
     target: { value: "120.00" },
   });
 }
@@ -55,8 +57,9 @@ afterEach(() => {
 });
 
 it("does not silently change the default Class C or submit a noncanonical quick offer", async () => {
-  mount();
-  await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
+  await mount();
+  const details = screen.getByTestId("listing-more-details");
+  fireEvent.click(details.querySelector("summary")!);
   const productClass = screen.getByLabelText(labels.fields.productClassLabel) as HTMLSelectElement;
   expect(productClass.value).toBe("C");
   // Class C must attach to a canonical product: the draft action stays
@@ -72,7 +75,9 @@ it("does not silently change the default Class C or submit a noncanonical quick 
 
 for (const productClass of ["D", "E"]) {
   it(`submits explicitly selected Class ${productClass} with owned category/description as a draft`, async () => {
-    mount();
+    await mount();
+    const details = screen.getByTestId("listing-more-details");
+    fireEvent.click(details.querySelector("summary")!);
     fireEvent.change(screen.getByLabelText(labels.fields.productClassLabel), {
       target: { value: productClass },
     });

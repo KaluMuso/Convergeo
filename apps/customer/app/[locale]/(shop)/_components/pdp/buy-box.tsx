@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   catalogSaleUnitLabels,
   formatListingQuantity,
@@ -190,6 +191,7 @@ export function BuyBox({
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
+  const { askVergeo } = usePilotHideConfig();
   const [quantity, setQuantity] = useState(() =>
     clampQuantity(getMinimumQuantity(listing), listing),
   );
@@ -441,7 +443,11 @@ export function BuyBox({
       ) : null}
 
       <p
-        className={`text-sm font-medium ${listing.inStock ? "text-success" : "text-danger"}`}
+        className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
+          listing.inStock
+            ? "border-success bg-success/10 text-text"
+            : "border-danger bg-danger/10 text-text"
+        }`}
         data-testid="pdp-stock-state"
       >
         {stockLabel}
@@ -533,7 +539,25 @@ export function BuyBox({
       ) : (
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <NotifyBackInStock listingId={listing.id} locale={locale} similarHref="#pdp-related" />
+            {askVergeo ? (
+              <NotifyBackInStock
+                listingId={listing.id}
+                locale={locale}
+                similarHref="#pdp-related"
+              />
+            ) : (
+              <div className="flex flex-col gap-2" data-testid="pdp-out-of-stock">
+                <p className="m-0 font-display text-lg font-bold text-discount">
+                  {t("backInStock.unavailable")}
+                </p>
+                <a
+                  href="#pdp-related"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+                >
+                  {t("backInStock.seeSimilar")}
+                </a>
+              </div>
+            )}
           </div>
           {wishlistSlot}
         </div>
