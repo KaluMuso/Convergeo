@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiBaseUrl } from "../../../../../../../lib/api-base-url";
 
 export type ReturnFormLabels = {
+  /** Shared plain-language API error sentences (common.apiErrors). */
+  apiErrors?: ApiErrorMessages;
   title: string;
   body: string;
   lane1Title: string;
@@ -204,11 +206,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
       setSubmitted(true);
       router.refresh();
     } catch (caught) {
-      if (caught instanceof ApiError) {
-        setFormError(labels.error);
-      } else {
-        setFormError(labels.error);
-      }
+      setFormError(apiErrorSentence(caught, labels.apiErrors ?? {}) ?? labels.error);
     } finally {
       setSubmitting(false);
     }

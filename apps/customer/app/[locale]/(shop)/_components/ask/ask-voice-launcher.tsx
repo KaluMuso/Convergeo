@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
+
 import { AskVoiceButton, type AskVoiceButtonLabels } from "./voice-button";
 
 export type AskVoiceLauncherProps = {
@@ -22,12 +24,9 @@ export type AskVoiceLauncherProps = {
  * Usage (FAB / header):
  *   <AskVoiceLauncher locale={locale} labels={{ start, stop, listening, error }} />
  */
-export function AskVoiceLauncher({
-  locale,
-  labels,
-  className,
-}: AskVoiceLauncherProps) {
+export function AskVoiceLauncher({ locale, labels, className }: AskVoiceLauncherProps) {
   const router = useRouter();
+  const { askVergeo } = usePilotHideConfig();
 
   const handleTranscript = useCallback(
     (text: string, isFinal: boolean) => {
@@ -39,11 +38,9 @@ export function AskVoiceLauncher({
     [locale, router],
   );
 
-  return (
-    <AskVoiceButton
-      labels={labels}
-      onTranscript={handleTranscript}
-      className={className}
-    />
-  );
+  if (!askVergeo) {
+    return null;
+  }
+
+  return <AskVoiceButton labels={labels} onTranscript={handleTranscript} className={className} />;
 }

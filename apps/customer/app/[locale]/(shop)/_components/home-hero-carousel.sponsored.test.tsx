@@ -57,7 +57,7 @@ const MESSAGES = { en, bem, nya, fr, zh } as const;
 function renderCarousel(locale: keyof typeof MESSAGES, slides: AdCreative[]) {
   return render(
     <NextIntlClientProvider locale={locale} messages={{ catalog: MESSAGES[locale] }}>
-      <HomeHeroCarousel locale={locale} brandName="Vergeo5" sponsoredSlides={slides} />
+      <HomeHeroCarousel locale={locale} brandName="Convergeo" sponsoredSlides={slides} />
     </NextIntlClientProvider>,
   );
 }

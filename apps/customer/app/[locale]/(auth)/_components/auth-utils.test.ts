@@ -51,6 +51,37 @@ describe("auth-utils", () => {
     expect(formatE164("+260", "971234567")).toBe("+260971234567");
   });
 
+  it.each([
+    ["0961111111", "961111111"],
+    ["961111111", "961111111"],
+    ["+260961111111", "961111111"],
+    ["260961111111", "961111111"],
+    ["+260 96 111 1111", "961111111"],
+    ["096 111 1111", "961111111"],
+    ["+2600961111111", "961111111"],
+    ["0", ""],
+    ["26", "26"],
+    ["260", ""],
+  ])("accepts every way a buyer types the number: %s", (typed, national) => {
+    expect(normalizeNationalNumber(typed)).toBe(national);
+  });
+
+  it("stores any accepted entry style as E.164 and validates it", () => {
+    for (const typed of ["0961111111", "961111111", "+260961111111"]) {
+      expect(isValidZambianMobile(typed)).toBe(true);
+      expect(formatE164("+260", typed)).toBe("+260961111111");
+    }
+    expect(isValidZambianMobile("0861111111")).toBe(false);
+    expect(isValidZambianMobile("09611111")).toBe(false);
+  });
+
+  it("never truncates a too-long entry into a valid number", () => {
+    for (const typed of ["09611111112", "+2609611111112", "9611111112"]) {
+      expect(isValidZambianMobile(typed)).toBe(false);
+    }
+    expect(normalizeNationalNumber("9611111112")).toBe("9611111112");
+  });
+
   it("validates Zambian mobile prefixes", () => {
     expect(isValidZambianMobile("971234567")).toBe(true);
     expect(isValidZambianMobile("771234567")).toBe(true);

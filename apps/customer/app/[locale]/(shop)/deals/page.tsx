@@ -9,6 +9,7 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { BackToTop } from "../_components/back-to-top";
 import { dealToListing, fetchDeals } from "../_components/deals-data";
 import {
@@ -63,6 +64,10 @@ export default async function DealsPage({ params }: PageProps) {
     notFound();
   }
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
+  if (!pilotHide.adsFlashDeals) {
+    notFound();
+  }
   const [t, data] = await Promise.all([getTranslator(locale), fetchDeals(48)]);
   const items = data?.items ?? [];
 

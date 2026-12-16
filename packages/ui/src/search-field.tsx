@@ -28,7 +28,7 @@ export function SearchField({
   return (
     <div
       className={cx(
-        "flex w-full items-center gap-2 rounded-pill border border-border bg-surface",
+        "flex w-full items-center gap-2 rounded-pill border border-border-input bg-surface",
         "transition-[border-color,box-shadow] duration-fast ease-std motion-reduce:transition-none",
         "focus-within:border-primary focus-within:shadow-focusRing",
         error && "border-danger",

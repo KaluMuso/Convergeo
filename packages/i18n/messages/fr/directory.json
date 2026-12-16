@@ -2,7 +2,16 @@
   "index": {
     "title": "Boutiques",
     "subtitle": "Découvrez des vendeurs et commerces dans toute la Zambie",
-    "results": "{count, plural, one {# entreprise} other {# entreprises}}",
+    "results": "{count, plural, one {# boutique} other {# boutiques}}",
+    "viewShop": "Voir la boutique",
+    "pilotBanner": "Mobile Money · Paiement à la livraison jusqu'à {codCap} · Livraison à Lusaka",
+    "pilotBannerNoCap": "Mobile Money · Paiement à la livraison · Livraison à Lusaka",
+    "recruit": {
+      "title": "Vendre sur Convergeo",
+      "body": "Pas de frais mensuels. Touchez des acheteurs dans toute la Zambie avec Mobile Money et le paiement à la livraison lorsqu'il est proposé.",
+      "payout": "Payé sous 24 h lorsque votre solde atteint {threshold}.",
+      "payoutNoThreshold": "Payé sous 24 h lorsque vous êtes éligible au versement."
+    },
     "searchPlaceholder": "Rechercher des entreprises",
     "searchLabel": "Rechercher dans l'annuaire",
     "viewProfile": "Voir la boutique",
@@ -18,7 +27,6 @@
     "allLocations": "Tous les emplacements",
     "preferred": "Boutique privilégiée",
     "verified": "Vérifié",
-    "apply": "Appliquer les filtres",
     "clear": "Effacer les filtres",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "Avis",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "Pas encore d'avis",
+    "newShop": "Nouvelle boutique",
+    "foundingShop": "Boutique fondatrice",
+    "nearLandmark": "Lusaka · près de {landmark}",
     "verifiedSince": "Vérifié depuis {year}",
     "preferredBadge": "Privilégié",
     "verifiedBadge": "Vérifié",
@@ -62,7 +73,7 @@
     "body": "Essayez d'effacer les filtres ou de rechercher une autre entreprise."
   },
   "profile": {
-    "metaDescription": "Achetez chez {name} sur Vergeo5",
+    "metaDescription": "Achetez chez {name} sur Convergeo",
     "about": "À propos",
     "hours": "Horaires d'ouverture",
     "location": "Emplacement",
@@ -75,7 +86,7 @@
     "noReviews": "Pas encore d'avis",
     "preferredBadge": "Boutique privilégiée",
     "verifiedBadge": "Vendeur vérifié (identité contrôlée)",
-    "shareTitle": "{name} sur Vergeo5",
+    "shareTitle": "{name} sur Convergeo",
     "statRating": "Note",
     "statReviews": "Avis",
     "statListings": "Produits",
@@ -116,7 +127,7 @@
       "compareOthers": "{count, plural, one {Comparer avec # autre boutique} other {Comparer avec # autres boutiques}}",
       "compareFrom": "dès {price}",
       "compareAria": "Comparer {title} dans d'autres boutiques",
-      "verifiedOnly": "Seuls les clients ayant acheté ici via Vergeo5 peuvent laisser un avis.",
+      "verifiedOnly": "Seuls les clients ayant acheté ici via Convergeo peuvent laisser un avis.",
       "clipsHeading": "Clips",
       "clipWatch": "Voir le clip",
       "offersHeading": "Offres",

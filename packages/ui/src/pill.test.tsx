@@ -19,7 +19,7 @@ describe("Pill", () => {
     expect(pill).toHaveStyle({
       backgroundColor: tint.bg,
       border: `1px solid ${tint.border}`,
-      color: tint.text,
+      color: "var(--text)",
     });
   });
 });

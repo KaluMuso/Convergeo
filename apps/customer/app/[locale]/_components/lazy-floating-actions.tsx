@@ -5,7 +5,12 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 import type { FloatingActionsLabels } from "./floating-actions";
 
-type Props = { locale: string; labels: FloatingActionsLabels; footer: ReactNode };
+type Props = {
+  locale: string;
+  labels: FloatingActionsLabels;
+  footer: ReactNode;
+  showAskVergeo?: boolean;
+};
 
 function isHomePath(pathname: string, locale: string): boolean {
   return pathname === `/${locale}` || pathname === `/${locale}/`;
@@ -24,7 +29,7 @@ type FloatingActionsModule = {
   FloatingActions: ComponentType<Props & { inlineFooter?: boolean }>;
 };
 
-export function LazyFloatingActions({ locale, labels, footer }: Props) {
+export function LazyFloatingActions({ locale, labels, footer, showAskVergeo = true }: Props) {
   const pathname = usePathname() ?? `/${locale}`;
   const [Loaded, setLoaded] = useState<FloatingActionsModule["FloatingActions"] | null>(null);
 
@@ -64,6 +69,7 @@ export function LazyFloatingActions({ locale, labels, footer }: Props) {
           labels={labels}
           footer={footer}
           inlineFooter={!renderInlineFooter}
+          showAskVergeo={showAskVergeo}
         />
       ) : null}
     </>

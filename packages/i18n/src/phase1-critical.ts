@@ -105,8 +105,8 @@ export const PHASE1_CRITICAL_PREFIXES: Record<Phase1Namespace, readonly string[]
  * Compared after trim; case-sensitive for brand tokens.
  */
 export const PHASE1_ENGLISH_ALLOWLIST = new Set([
-  "Vergeo5",
-  "Vergeo5",
+  "Convergeo",
+  "⚠ Convergeo",
   "MTN",
   "Airtel",
   "Zamtel",

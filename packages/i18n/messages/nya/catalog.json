@@ -3,7 +3,7 @@
     "emptyBody": "Catalogue ilibe ma-categories a public pano. Bweraninso, kapena sakani.",
     "emptyTitle": "Palibe ma-categories",
     "subtitle": "Gulani ma-departments a Phase-1 ndi ma-subcategories awo.",
-    "metaDescription": "Onani ma-department onse ndi ma-subcategories a Vergeo5: zamagetsi, mafashoni, zapakhomo, chakudya ndi zina, ndi mitengo mu kwacha, kutumiza ku Zambia konse.",
+    "metaDescription": "⚠ Onani ma-department onse ndi ma-subcategories a Convergeo: zamagetsi, mafashoni, zapakhomo, chakudya ndi zina, ndi mitengo mu kwacha, kutumiza ku Zambia konse.",
     "title": "Yang'anani ma-categories",
     "unavailableBody": "Sitinathe kutenga category tree pano. Yesaninso, kapena sakani.",
     "unavailableTitle": "Ma-categories salipo"
@@ -27,7 +27,7 @@
       "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
-        "title": "Takulandirani ku Vergeo5"
+        "title": "⚠ Takulandirani ku Convergeo"
       },
       "primaryCta": "Yambani kuyang'ana",
       "secondaryCta": "Phunzirani za kugulitsa",
@@ -35,7 +35,9 @@
         "previous": "Slide yapitayo",
         "next": "Slide yotsatira",
         "slideOf": "Slide {current} pa {total}",
-        "ariaLabel": "Hero carousel ya homepage"
+        "ariaLabel": "⚠ Homepage hero carousel",
+        "pause": "⚠ Pause",
+        "resume": "⚠ Resume"
       },
       "slides": {
         "fashion": {
@@ -57,7 +59,7 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Vergeo5 — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
       "title": "Pezani Zambia"
     },
     "serviceBar": {
@@ -66,7 +68,7 @@
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
-      "newTitle": "Zatsopano pa Vergeo5",
+      "newTitle": "⚠ Zatsopano pa Convergeo",
       "services": {
         "fromPrice": "Kuyambira",
         "noReviews": "Provider watsopano",
@@ -91,12 +93,12 @@
       "recentViewProduct": "Onani {name}"
     },
     "sellCta": {
-      "body": "⚠ Create a seller account, verify your ID and start listing. See how it works.",
-      "cta": "Phunzirani za kugulitsa",
-      "title": "⚠ Want to sell on Vergeo5?"
+      "body": "⚠ During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
+      "cta": "⚠ Book a visit",
+      "title": "⚠ Want to sell on Convergeo?"
     },
     "trust": {
-      "ariaLabel": "Chifukwa chiyeni mugule pa Vergeo5",
+      "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
       "fulfillment": "Delivery ya Lusaka kapena pickup nationwide pamene listing imalola",
       "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
@@ -140,7 +142,7 @@
       }
     },
     "trustStrip": {
-      "ariaLabel": "⚠ Why shop on Vergeo5",
+      "ariaLabel": "⚠ Why shop on Convergeo",
       "cod": "⚠ Mobile Money escrow · COD under K500",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
@@ -250,8 +252,8 @@
     "unavailableBody": "Sitinathe kutenga chinthu ichi pano. Onani connection yanu ndiye yesaninso.",
     "unavailableRetry": "Yesaninso",
     "meta": {
-      "descriptionFallback": "Gulani {name} pa Vergeo5",
-      "descriptionWithPrice": "Fananirani mitengo ya {name} kuchokera kwa {count, plural, one {# wogulitsa} other {# ogulitsa}} pa Vergeo5. Kuyambira {price}.",
+      "descriptionFallback": "⚠ Gulani {name} pa Convergeo",
+      "descriptionWithPrice": "⚠ Fananirani mitengo ya {name} kuchokera kwa {count, plural, one {# wogulitsa} other {# ogulitsa}} pa Convergeo. Kuyambira {price}.",
       "notFoundTitle": "Chinthu sichipezeka"
     },
     "overview": {
@@ -307,7 +309,7 @@
     "contactVendor": {
       "cta": "Lankhulani ndi wogulitsa",
       "dialogTitle": "Funsani za chinthu ichi",
-      "dialogHint": "Uthenga wanu ukapita kwa {vendor} pa listing iyi. Mayankho akhalabe pa Vergeo5 — sitigawana nambala ya foni mu uthenga.",
+      "dialogHint": "⚠ Uthenga wanu ukapita kwa {vendor} pa listing iyi. Mayankho akhalabe pa Convergeo — sitigawana nambala ya foni mu uthenga.",
       "messageLabel": "Funso lanu",
       "messagePlaceholder": "Mwachitsanzo: Chilipo mu stock? Mungathe kutumiza ku Kabulonga?",
       "submit": "Tumizani uthenga",
@@ -377,6 +379,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Sankhani {group}",
+      "selected": "Mwasankha: {value}",
       "soldOut": "{value} (zatha)",
       "unavailable": "{value} (sizikupezeka ndi zomwe mwasankha)",
       "required": "Sankhani {options} kuti muonjezere ku cart",
@@ -566,9 +569,9 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Delivery in Lusaka today",
-    "deliveryTomorrow": "Delivery in Lusaka tomorrow",
-    "deliveryDays": "Delivery in Lusaka in {min}–{max} days",
+    "deliveryToday": "⚠ Leaves the shop today. Most arrive tomorrow",
+    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",
     "pickupDays": "Pickup in {min}–{max} days"
