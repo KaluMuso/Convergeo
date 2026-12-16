@@ -235,7 +235,7 @@ def _seed_orders(fake: FakeSupabaseClient) -> None:
                 "order_id": ORDER_CONFIRMED_ID,
                 "qty": 1,
                 "unit_price_ngwee": 12_000,
-                "title_snapshot": "Earbuds",
+                "title_snapshot": "Wireless earbuds",
             },
             {
                 "order_id": ORDER_LATE_ID,

@@ -246,7 +246,7 @@
       "selfieHelp": "Hold the phone in front of your face and look at it.",
       "legalNameLabel": "Your full name (same as on your NRC)",
       "legalNamePlaceholder": "e.g. Chanda Mwansa",
-      "legalNameHelp": "It must be the same as the name on your mobile money.",
+      "legalNameHelp": "⚠ It must match the name on your MTN or Airtel Mobile Money account.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
       "momoHelp": "⚠ An MTN or Airtel number in your name. This is where we will send your sales money.",
@@ -275,7 +275,7 @@
         "docs": {
           "nrc": {
             "title": "NRC photo",
-            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+            "body": "⚠ Your green National Registration Card (front). The name must match your Mobile Money account."
           },
           "selfie": {
             "title": "Face photo",
@@ -351,7 +351,7 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
-      "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoNotFound": "⚠ We couldn't find a Mobile Money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "⚠ This sign-up belongs to another account. Sign in with the email you signed up with, or email support@vergeo5.com.",
@@ -602,7 +602,7 @@
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
-      "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
