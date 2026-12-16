@@ -608,7 +608,7 @@ HAND_REFUND_PENDING_STATUS = "awaiting_hand_refund"
 
 
 def _is_unique_violation(exc: Exception) -> bool:
-    return "23505" in str(getattr(exc, "code", "")) or "23505" in str(exc)
+    return "returns_delivery_once_per_order_uidx" in str(exc)
 
 
 def _accept_cod_return_for_hand_refund(

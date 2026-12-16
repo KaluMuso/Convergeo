@@ -192,6 +192,32 @@ def record_hand_refund(
         "status": str(return_row.get("status")),
         "max_ngwee": cap,
     }
+    # Claim the return first (status stays awaiting, the record fields are stamped). A
+    # cancel only wins while the claim is empty, so a cancel can never land between the
+    # ledger posting and the status change, and two admins cannot both post.
+    recorded_at = datetime.now(UTC).isoformat()
+    claim_fields: dict[str, Any] = {
+        "hand_refund_ngwee": amount_ngwee,
+        "hand_refund_reference": ref,
+        "hand_refund_recorded_by": admin_user_id,
+        "hand_refund_date": refunded_on.isoformat(),
+        "hand_refund_msisdn": momo_number,
+        "hand_refund_recorded_at": recorded_at,
+    }
+    claimed = _rows(
+        service_client.client.table("returns")
+        .update(claim_fields)
+        .eq("id", return_id)
+        .eq("status", HAND_REFUND_PENDING_STATUS)
+        .is_("hand_refund_recorded_at", "null")
+        .execute()
+    )
+    if not claimed:
+        raise AppError(
+            code="return_transition_conflict",
+            message="Concurrent transition changed return state",
+            http_status=409,
+        )
     # One ledger entry per return: the idempotency key makes a retry or a second admin
     # resolve to the same posting. Escrow is never touched (see hand_refund template).
     try:
@@ -206,6 +232,7 @@ def record_hand_refund(
             delivery_ngwee=delivery,
         )
     except LedgerError as exc:
+        _release_claim(service_client, return_id)
         raise AppError(
             code="ledger_account_unavailable",
             message="Could not post the refund to the ledger; nothing was recorded",
@@ -214,17 +241,7 @@ def record_hand_refund(
     # Compare-and-set on the status: two admins recording at once cannot both win.
     response = (
         service_client.client.table("returns")
-        .update(
-            {
-                "status": "completed",
-                "hand_refund_ngwee": amount_ngwee,
-                "hand_refund_reference": ref,
-                "hand_refund_recorded_by": admin_user_id,
-                "hand_refund_date": refunded_on.isoformat(),
-                "hand_refund_msisdn": momo_number,
-                "hand_refund_recorded_at": datetime.now(UTC).isoformat(),
-            }
-        )
+        .update({"status": "completed"})
         .eq("id", return_id)
         .eq("status", HAND_REFUND_PENDING_STATUS)
         .execute()
@@ -241,6 +258,20 @@ def record_hand_refund(
         row = rows[0]
     row = {**row, "_ledger_transaction_id": posted.id}
     return before, row
+
+
+def _release_claim(service_client: ServiceRoleClient, return_id: str) -> None:
+    """Undo the claim when the ledger posting failed, so the admin can try again."""
+    service_client.client.table("returns").update(
+        {
+            "hand_refund_ngwee": None,
+            "hand_refund_reference": None,
+            "hand_refund_recorded_by": None,
+            "hand_refund_date": None,
+            "hand_refund_msisdn": None,
+            "hand_refund_recorded_at": None,
+        }
+    ).eq("id", return_id).eq("status", HAND_REFUND_PENDING_STATUS).execute()
 
 
 def cancel_hand_refund(
@@ -273,13 +304,14 @@ def cancel_hand_refund(
         .update({"status": "rejected", "delivery_refund_order_id": None})
         .eq("id", return_id)
         .eq("status", HAND_REFUND_PENDING_STATUS)
+        .is_("hand_refund_recorded_at", "null")
         .execute()
     )
     rows = _rows(response)
     if not rows:
         raise AppError(
             code="return_transition_conflict",
-            message="Concurrent transition changed return state",
+            message="This refund is being recorded or was changed; it cannot be cancelled now",
             http_status=409,
         )
     return before, rows[0]

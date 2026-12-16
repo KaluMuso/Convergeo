@@ -593,7 +593,7 @@ def test_ledger_failure_records_nothing(ledger: _Ledger) -> None:
 
     assert caught.value.http_status == 503
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
-    assert "hand_refund_ngwee" not in fake.tables["returns"].rows[0]
+    assert fake.tables["returns"].rows[0].get("hand_refund_ngwee") is None
 
 
 def test_hand_refund_needs_collected_cash(monkeypatch: pytest.MonkeyPatch, ledger: _Ledger) -> None:
@@ -822,3 +822,49 @@ def test_admin_cancel_endpoint_refuses_a_non_admin() -> None:
 
     assert response.status_code in (401, 403)
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
+def test_cancel_cannot_land_between_ledger_post_and_completion(ledger: _Ledger) -> None:
+    """A cancel racing a record: the record's claim blocks it, so the ledger entry can never
+    be orphaned behind a rejected return."""
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    outcome: dict[str, Any] = {}
+    original_post = ledger.post
+
+    def post_then_cancel(*args: Any, **kwargs: Any) -> Any:
+        try:
+            hand_refund_service.cancel_hand_refund(
+                _FakeServiceWrapper(fake), return_id=RETURN_A_ID, reason="race"
+            )
+        except AppError as exc:
+            outcome["error"] = exc
+        return original_post(*args, **kwargs)
+
+    with patch.object(hand_refund_service, "post_transaction", post_then_cancel):
+        _record(fake)
+
+    assert outcome["error"].http_status == 409
+    assert fake.tables["returns"].rows[0]["status"] == "completed"
+    assert len(ledger.posts) == 1
+
+
+def test_ledger_failure_releases_the_claim_so_the_admin_can_retry(ledger: _Ledger) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    ledger.fail = True
+    with pytest.raises(AppError):
+        _record(fake)
+    row = fake.tables["returns"].rows[0]
+    assert row["status"] == "awaiting_hand_refund"
+    assert row.get("hand_refund_recorded_at") is None
+    ledger.fail = False
+    _record(fake)
+    assert fake.tables["returns"].rows[0]["status"] == "completed"
+
+
+def test_unrelated_unique_violation_is_not_treated_as_a_lost_delivery_claim() -> None:
+    assert not lane1_service._is_unique_violation(RuntimeError("23505 some_other_idx"))
+    assert lane1_service._is_unique_violation(
+        RuntimeError('violates unique constraint "returns_delivery_once_per_order_uidx"')
+    )
