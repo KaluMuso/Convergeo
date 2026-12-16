@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../../lib/api-base-url";
 
+import { returnStatusKey, type ReturnStatusKey } from "./return-status";
+
 export type ReturnFormLabels = {
   /** Shared plain-language API error sentences (common.apiErrors). */
   apiErrors?: ApiErrorMessages;
@@ -31,6 +33,10 @@ export type ReturnFormLabels = {
   success: string;
   error: string;
   evidenceRequired: string;
+  statusWaiting: string;
+  statusAccepted: string;
+  statusRefunded: string;
+  statusNotAccepted: string;
 };
 
 type ReturnPreview = {
@@ -66,8 +72,23 @@ type ReturnFormProps = {
   orderId: string;
   orderItemId: string;
   accessToken: string;
+  /** Status of the buyer's existing return for this item, when there is one. */
+  existingStatus?: string | null;
   labels: ReturnFormLabels;
 };
+
+function statusLabel(key: ReturnStatusKey, labels: ReturnFormLabels): string {
+  switch (key) {
+    case "waiting":
+      return labels.statusWaiting;
+    case "accepted":
+      return labels.statusAccepted;
+    case "refunded":
+      return labels.statusRefunded;
+    case "notAccepted":
+      return labels.statusNotAccepted;
+  }
+}
 
 const PRIVATE_EVIDENCE_BUCKET = "order-evidence";
 const MAX_EVIDENCE_FILES = 8;
@@ -75,7 +96,13 @@ const MAX_EVIDENCE_BYTES = 10_485_760;
 
 const ACCEPTED_EVIDENCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export function ReturnForm({ orderId, orderItemId, accessToken, labels }: ReturnFormProps) {
+export function ReturnForm({
+  orderId,
+  orderItemId,
+  accessToken,
+  existingStatus = null,
+  labels,
+}: ReturnFormProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [evidencePaths, setEvidencePaths] = useState<string[]>([]);
@@ -84,6 +111,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedStatus, setSubmittedStatus] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | undefined>();
   const [evidenceError, setEvidenceError] = useState<string | undefined>();
 
@@ -195,7 +223,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
     setFormError(undefined);
     setSubmitting(true);
     try {
-      await apiClient.request<SubmitReturnResponse>("/returns", {
+      const created = await apiClient.request<SubmitReturnResponse>("/returns", {
         method: "POST",
         body: JSON.stringify({
           order_item_id: orderItemId,
@@ -203,6 +231,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
           evidence_paths: evidencePaths,
         }),
       });
+      setSubmittedStatus(created?.status ?? null);
       setSubmitted(true);
       router.refresh();
     } catch (caught) {
@@ -220,6 +249,14 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
     submitted,
     submitting,
   ]);
+
+  // An existing return wins over the form; after submit only the accepted state differs
+  // from the generic success copy (changed-mind cash returns are accepted straight away).
+  const shownStatusKey = submitted
+    ? submittedStatus === "awaiting_hand_refund"
+      ? returnStatusKey(submittedStatus)
+      : null
+    : returnStatusKey(existingStatus);
 
   const canSubmit =
     !submitted && preview?.within_window === true && evidencePaths.length >= 1 && !submitting;
@@ -274,7 +311,15 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         <p className="text-xs text-text-2">{labels.lane2Unavailable}</p>
       )}
 
-      {submitted ? (
+      {shownStatusKey ? (
+        <p
+          className="rounded border border-border bg-surface p-4 text-sm font-medium text-display-ink"
+          role="status"
+          data-testid="return-status"
+        >
+          {statusLabel(shownStatusKey, labels)}
+        </p>
+      ) : submitted ? (
         <p className="text-sm font-medium text-display-ink" role="status">
           {labels.success}
         </p>

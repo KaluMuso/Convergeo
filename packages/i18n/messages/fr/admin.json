@@ -57,7 +57,8 @@
     "importRequests": "Demandes d'importation",
     "vendorListingPack": "Pack listings vendeur",
     "madeInZambia": "Fabriqué en Zambie",
-    "askAudit": "Audit Ask Vergeo"
+    "askAudit": "Audit Ask Vergeo",
+    "handRefunds": "Remboursements manuels"
   },
   "boards": {
     "states": {
@@ -2219,5 +2220,38 @@
     "empty": "Aucune réponse enregistrée.",
     "emptyFlagged": "Aucune réponse signalée. Décochez « Signalées uniquement » pour tout voir.",
     "loadMore": "Charger plus"
+  },
+  "handRefunds": {
+    "title": "Remboursements manuels",
+    "subtitle": "Retours acceptés de commandes en espèces en attente d'un remboursement Mobile Money. Payez le montant indiqué, puis enregistrez-le ici. Faute de la boutique : article et livraison. Changement d'avis : article seulement.",
+    "loading": "Chargement des remboursements…",
+    "retry": "Réessayer",
+    "error": "Impossible de charger les remboursements manuels.",
+    "permissionDenied": "Accès refusé — un rôle finance est requis.",
+    "emptyTitle": "Rien à rembourser",
+    "empty": "Aucun retour accepté n'attend de remboursement manuel.",
+    "recorded": "Remboursement manuel enregistré.",
+    "itemFallback": "Article",
+    "qty": "Qté {qty}",
+    "order": "Commande {id}",
+    "amountToPay": "Remboursement à payer :",
+    "form": {
+      "amount": "Montant envoyé (K)",
+      "amountInvalid": "Saisissez un montant supérieur à K0.",
+      "amountTooHigh": "Le montant ne peut pas dépasser {max}.",
+      "date": "Date d'envoi",
+      "dateInvalid": "Choisissez aujourd'hui ou une date passée.",
+      "momo": "Numéro Mobile Money utilisé",
+      "momoInvalid": "Saisissez le numéro sous la forme +260 suivi de 9 chiffres.",
+      "reference": "Référence Mobile Money",
+      "referenceInvalid": "Saisissez la référence (120 caractères maximum).",
+      "review": "Vérifier",
+      "failure": "Impossible d'enregistrer ce remboursement. Réessayez."
+    },
+    "confirm": {
+      "title": "Enregistrer le remboursement manuel",
+      "summary": "Enregistrez que vous avez déjà envoyé {amount} à {momo} par Mobile Money. Cela ne peut pas être enregistré deux fois.",
+      "confirm": "Enregistrer le remboursement"
+    }
   }
 }

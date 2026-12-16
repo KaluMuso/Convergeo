@@ -389,6 +389,7 @@ describe("role forms and mutation lifecycle through the current permission shell
       "/en/moderation",
       "/en/catalog",
       "/en/orders",
+      "/en/hand-refunds",
       "/en/services",
     ]);
     expect(container.querySelector("[data-target-content]")).not.toBeNull();

@@ -218,6 +218,12 @@
     "submitting": "Submitting…",
     "success": "We sent your return request. The seller will answer soon.",
     "error": "We couldn't send your return. Check your internet and try again.",
+    "status": {
+      "waiting": "Waiting for the shop to respond",
+      "accepted": "Accepted — refund within 24 hours by Mobile Money",
+      "refunded": "Refunded",
+      "notAccepted": "Not accepted"
+    },
     "errors": {
       "rateLimited": "Too many tries. Wait a minute, then try again."
     }
