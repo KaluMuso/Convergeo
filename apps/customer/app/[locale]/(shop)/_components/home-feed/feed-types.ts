@@ -214,6 +214,13 @@ export function localizeHref(href: string, locale: string): string {
   return repairServiceVerticalHref(localized, locale);
 }
 
+/** Pilot storefront truth: hide rails that advertise electronics without pilot stock. */
+export const PILOT_HIDDEN_HOME_FEED_KEYS = new Set(["best_electronics", "tech_gadgets"]);
+
+export function isPilotVisibleFeedSection(section: FeedSection): boolean {
+  return !PILOT_HIDDEN_HOME_FEED_KEYS.has(section.key);
+}
+
 /** Sections that must render (non-ad sections need content; ad needs a creative). */
 export function isRenderableSection(section: FeedSection): boolean {
   if (section.section_type === "ad_slot") return section.ad !== null;

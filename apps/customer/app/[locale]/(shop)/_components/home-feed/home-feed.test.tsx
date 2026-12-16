@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +10,7 @@ import catalogMessages from "../../../../../../../packages/i18n/messages/en/cata
 import { recordAdEvent, resetAdEventsForTest } from "./ad-events";
 import { FeedSectionView } from "./feed-section";
 import {
+  isPilotVisibleFeedSection,
   isRenderableSection,
   localizeHref,
   resolveSectionTitle,
@@ -39,8 +33,7 @@ vi.mock("../../../../../lib/customer-session", () => ({
 
 const fetchFeedPage = vi.fn();
 vi.mock("./feed-pages", async () => {
-  const actual =
-    await vi.importActual<typeof import("./feed-pages")>("./feed-pages");
+  const actual = await vi.importActual<typeof import("./feed-pages")>("./feed-pages");
   return {
     ...actual,
     fetchFeedPage: (...args: unknown[]) => fetchFeedPage(...args),
@@ -115,10 +108,7 @@ class FakeObserver {
   observe() {}
   disconnect() {}
   trigger() {
-    this.cb(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      this as never,
-    );
+    this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
   }
 }
 
@@ -136,15 +126,9 @@ afterEach(() => {
 
 describe("feed-types helpers", () => {
   it("resolves admin text before i18n keys", () => {
-    expect(resolveSectionTitle(section({}), labels)).toBe(
-      "Cheap finds under K100",
-    );
-    expect(resolveSectionTitle(section({ title: "Custom" }), labels)).toBe(
-      "Custom",
-    );
-    expect(
-      resolveSectionTitle(section({ title_key: "unknown.key" }), labels),
-    ).toBeNull();
+    expect(resolveSectionTitle(section({}), labels)).toBe("Cheap finds under K100");
+    expect(resolveSectionTitle(section({ title: "Custom" }), labels)).toBe("Custom");
+    expect(resolveSectionTitle(section({ title_key: "unknown.key" }), labels)).toBeNull();
   });
 
   it("locale-prefixes internal links and passes external through", () => {
@@ -155,29 +139,24 @@ describe("feed-types helpers", () => {
 
   it("treats empty sections and creative-less ad slots as non-renderable", () => {
     expect(isRenderableSection(section({}))).toBe(false);
-    expect(
-      isRenderableSection(section({ section_type: "ad_slot", layout: "ad" })),
-    ).toBe(false);
+    expect(isRenderableSection(section({ section_type: "ad_slot", layout: "ad" }))).toBe(false);
     expect(isRenderableSection(section({ listings: [listing] }))).toBe(true);
+  });
+
+  it("hides pilot-deferred electronics feed sections by key", () => {
+    expect(isPilotVisibleFeedSection(section({ key: "best_electronics" }))).toBe(false);
+    expect(isPilotVisibleFeedSection(section({ key: "tech_gadgets" }))).toBe(false);
+    expect(isPilotVisibleFeedSection(section({ key: "under_k100" }))).toBe(true);
   });
 });
 
 describe("FeedSectionView", () => {
   it("renders a listing rail with localized view-all", () => {
     render(
-      <FeedSectionView
-        section={section({ listings: [listing] })}
-        locale="en"
-        labels={labels}
-      />,
+      <FeedSectionView section={section({ listings: [listing] })} locale="en" labels={labels} />,
     );
-    expect(
-      screen.getByRole("heading", { name: "Cheap finds under K100" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute(
-      "href",
-      "/en/c/all",
-    );
+    expect(screen.getByRole("heading", { name: "Cheap finds under K100" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute("href", "/en/c/all");
   });
 
   it("marks sponsored placements accessibly and counts impression + click", () => {
@@ -200,9 +179,7 @@ describe("FeedSectionView", () => {
     vi.runAllTimers();
     vi.useRealTimers();
     const bodies = sendBeacon.mock.calls.map((call) => (call as unknown[])[0]);
-    expect(
-      bodies.every((url) => url === "https://api.test/home/ads/events"),
-    ).toBe(true);
+    expect(bodies.every((url) => url === "https://api.test/home/ads/events")).toBe(true);
     expect(sendBeacon).toHaveBeenCalled();
   });
 
@@ -246,9 +223,7 @@ describe("HomeFeed infinite loading", () => {
     expect(screen.queryByTestId("home-feed-end")).not.toBeInTheDocument();
     await act(async () => FakeObserver.instances.at(-1)?.trigger());
     await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { name: "Trending" }),
-      ).toBeInTheDocument(),
+      expect(screen.getByRole("heading", { name: "Trending" })).toBeInTheDocument(),
     );
     expect(fetchFeedPage).toHaveBeenCalledWith("v1.4", "en", null);
     expect(screen.getByTestId("home-feed-end")).toHaveTextContent(labels.end);
@@ -268,11 +243,7 @@ describe("HomeFeed infinite loading", () => {
       />,
     );
     await act(async () => FakeObserver.instances.at(-1)?.trigger());
-    await waitFor(() =>
-      expect(screen.getByText(labels.loadError)).toBeInTheDocument(),
-    );
-    expect(
-      screen.getByRole("button", { name: labels.retry }),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(labels.loadError)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: labels.retry })).toBeInTheDocument();
   });
 });

@@ -228,7 +228,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
   const trustLabels = {
     ariaLabel: t("home.trustStrip.ariaLabel"),
-    cod: t("home.trustStrip.cod"),
+    escrow: t("home.trustStrip.escrow"),
     verified: t("home.trustStrip.verified"),
     lusaka: t("home.trustStrip.lusaka"),
     returns: t("home.trustStrip.returns"),

@@ -27,18 +27,6 @@ export const HOME_HERO_FALLBACK_SLIDES: HomeHeroSlideDef[] = [
     subtitleKey: "home.hero.slides.fashion.subtitle",
   },
   {
-    key: "tech",
-    publicId: "demo/categories/laptops-computers",
-    titleKey: "home.hero.slides.tech.title",
-    subtitleKey: "home.hero.slides.tech.subtitle",
-  },
-  {
-    key: "power",
-    publicId: "demo/categories/solar-power",
-    titleKey: "home.hero.slides.power.title",
-    subtitleKey: "home.hero.slides.power.subtitle",
-  },
-  {
     key: "essentials",
     publicId: "demo/categories/kitchenware",
     titleKey: "home.hero.slides.essentials.title",
