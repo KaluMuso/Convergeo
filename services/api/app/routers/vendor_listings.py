@@ -732,7 +732,7 @@ def create_listing_for_vendor(
                     listing_issue(
                         "category_id" if guard.reason == "category" else "title_override",
                         "prohibited_listing",
-                        "This item or category cannot be sold on Vergeo5.",
+                        "This item or category cannot be sold on Convergeo.",
                     )
                 ],
             },

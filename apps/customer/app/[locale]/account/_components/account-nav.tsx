@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SignOutButton } from "./sign-out-button";
@@ -10,6 +10,7 @@ export type AccountNavLabels = {
   ariaLabel: string;
   overview: string;
   orders: string;
+  returns: string;
   rewards: string;
   tickets: string;
   jobs: string;
@@ -32,6 +33,8 @@ type AccountNavProps = {
   showPeople?: boolean;
   /** Off when ``loyalty_points`` is disabled — the rewards route intentionally 404s. */
   showRewards?: boolean;
+  showSaved?: boolean;
+  showBusiness?: boolean;
 };
 
 type NavItem = {
@@ -42,6 +45,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { key: "overview", href: (locale) => `/${locale}/account` },
   { key: "orders", href: (locale) => `/${locale}/account/orders` },
+  { key: "returns", href: (locale) => `/${locale}/account/orders?from=returns` },
   { key: "rewards", href: (locale) => `/${locale}/account/rewards` },
   { key: "tickets", href: (locale) => `/${locale}/account/tickets` },
   { key: "jobs", href: (locale) => `/${locale}/account/jobs` },
@@ -58,11 +62,23 @@ const NAV_ITEMS: NavItem[] = [
 
 type ScrollFade = { left: boolean; right: boolean };
 
-function isActivePath(pathname: string, href: string, key: NavItem["key"]): boolean {
+function isActivePath(
+  pathname: string,
+  href: string,
+  key: NavItem["key"],
+  fromReturns: boolean,
+): boolean {
   if (key === "overview") {
     return pathname === href || pathname === `${href}/`;
   }
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (key === "returns") {
+    return pathname.includes("/account/orders") && fromReturns;
+  }
+  const baseHref = href.split("?")[0] ?? href;
+  if (key === "orders" && fromReturns) {
+    return false;
+  }
+  return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
 }
 
 export function AccountNav({
@@ -70,8 +86,11 @@ export function AccountNav({
   labels,
   showPeople = false,
   showRewards = false,
+  showSaved = true,
+  showBusiness = true,
 }: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
+  const fromReturns = useSearchParams()?.get("from") === "returns";
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [scrollFade, setScrollFade] = useState<ScrollFade>({
     left: false,
@@ -121,7 +140,7 @@ export function AccountNav({
       window.removeEventListener("resize", onResize);
       observer?.disconnect();
     };
-  }, [pathname, updateScrollFade]);
+  }, [pathname, fromReturns, updateScrollFade]);
 
   return (
     <nav aria-label={labels.ariaLabel} className="mb-6" data-testid="account-nav">
@@ -149,11 +168,17 @@ export function AccountNav({
             if (item.key === "rewards" && !showRewards) {
               return null;
             }
+            if (item.key === "saved" && !showSaved) {
+              return null;
+            }
+            if (item.key === "business" && !showBusiness) {
+              return null;
+            }
             if (item.key === "people" && (!showPeople || !labels.people)) {
               return null;
             }
             const href = item.href(locale);
-            const isActive = isActivePath(pathname, href, item.key);
+            const isActive = isActivePath(pathname, href, item.key, fromReturns);
 
             return (
               <Link

@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import {
   LcClipboardList,
   LcLayoutGrid,
@@ -33,6 +34,7 @@ import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
@@ -120,6 +122,22 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       setDashboard(cached.dashboard);
     }
   }, []);
+
+  // Orders poll on their own screen; keep this count live too (#1576).
+  useDashboardRefresh(
+    queueClient,
+    (data) => {
+      setDashboard(data);
+      setError(null);
+      setOffline(false);
+      writeQueueCache({
+        saved_at: new Date().toISOString(),
+        dashboard: data,
+        queue: data.needs_action,
+      });
+    },
+    Boolean(session),
+  );
 
   useEffect(() => {
     if (sessionLoading) {
@@ -446,7 +464,9 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       ) : null}
 
-      <section className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 border-t border-border bg-bg/90 px-1 py-3 backdrop-blur-sm lg:static lg:border-0 lg:bg-transparent lg:py-0 lg:backdrop-blur-none">
+      <section
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
+      >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"
           href={`/${locale}/orders`}

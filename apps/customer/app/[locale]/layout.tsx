@@ -19,14 +19,16 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 
+import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
+import { PilotHideProvider } from "../../lib/pilot-hide-context";
 import { defaultSocialImages } from "../../lib/seo/social-image";
 import { SentryInit } from "../sentry-init";
 
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
-import { CustomerAuthBarrier } from "./_components/customer-auth-barrier";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
 import { LocaleSwitcher } from "./_components/locale-switcher";
+import { MotionReady } from "./_components/motion-ready";
 import { PageViewTracker } from "./_components/page-view-tracker";
 import { ServiceWorkerRegister } from "./_components/service-worker-register";
 
@@ -130,18 +132,13 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   }
 
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
   const baseMessages = await getMessages();
-  const [legalMessages, checkoutMessages] = await Promise.all([
-    loadNamespace(locale as Locale, "legal"),
-    loadNamespace(locale as Locale, "checkout"),
-  ]);
+  const legalMessages = await loadNamespace(locale as Locale, "legal");
   // `legal` is server-rendered only (footer links) — strip it from the client
   // provider payload (~4 KB gz per page; docs/audit/nextjs-customer.md).
   const { legal: _legalOmit, ...clientNamespaces } = baseMessages as AbstractIntlMessages;
-  const messages = {
-    ...clientNamespaces,
-    checkout: checkoutMessages,
-  } as AbstractIntlMessages;
+  const messages = clientNamespaces as AbstractIntlMessages;
   const legalScoped = { ...baseMessages, legal: legalMessages } as AbstractIntlMessages;
 
   const tLegal = createTranslator({
@@ -154,11 +151,6 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
     messages,
     namespace: "common",
   }) as unknown as LegalTranslator;
-  const tCheckout = createTranslator({
-    locale,
-    messages,
-    namespace: "checkout",
-  });
   const year = new Date().getFullYear();
   const fabCopy = ((messages.common as AbstractIntlMessages | undefined)?.fab ?? {}) as Record<
     string,
@@ -247,6 +239,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
           href: `/${locale}/sell`,
           label: tLegal("footer.links.sell"),
         },
+        {
+          key: "bookAVisit",
+          href: `/${locale}/book-a-visit`,
+          label: tLegal("footer.links.bookAVisit"),
+        },
       ],
     },
   ];
@@ -268,8 +265,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
       </head>
       <body className="flex min-h-dvh flex-col font-body antialiased">
         <ThemeProvider>
-          {/* `checkout` is server-only here (CustomerAuthBarrier labels). Cart/checkout routes and
-              the mini-cart host add it to their own subtree; see _components/scoped-messages. */}
+          {/* `checkout` ships only under cart/checkout routes (+ lazy mini-cart); see scoped-messages. */}
           <NextIntlClientProvider messages={clientNamespaces as AbstractIntlMessages}>
             <ToastProvider dismissLabel={tCommon("toast.dismiss")} copy={toastCopy}>
               {/* Lazy Sentry loader — renders null; pulls the SDK into an async chunk. */}
@@ -282,55 +278,44 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
               <AnalyticsProvider measurementId={process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
               {/* analytics_v2 page_view (no-op unless NEXT_PUBLIC_ANALYTICS_V2_TRACKING=1). */}
               <PageViewTracker />
-              <CustomerAuthBarrier
-                labels={{
-                  title: tCheckout("cart.mergeRecoveryTitle"),
-                  body: tCheckout("cart.mergeRecoveryBody"),
-                  conflictLine: String(tCheckout.raw("cart.mergeConflictLine")),
-                  priceLine: String(tCheckout.raw("cart.mergePriceLine")),
-                  unnamedItem: String(tCheckout.raw("cart.mergeUnnamedItem")),
-                  priceNeedsReview: tCheckout("cart.mergePriceNeedsReview"),
-                  accountChoice: tCheckout("cart.mergeAccountChoice"),
-                  guestChoice: tCheckout("cart.mergeGuestChoice"),
-                  apply: tCheckout("cart.mergeApply"),
-                  retry: tCheckout("cart.mergeRetry"),
-                  signOut: tCheckout("cart.mergeSignOut"),
-                  failure: tCheckout("cart.mergeFailure"),
-                }}
-              />
-              <div className="flex flex-1 flex-col">{children}</div>
-              {/* Footer inline on most pages; on home it becomes an overlay sheet
+              {/* After first paint, allow route entrance motion (skipped on SSR HTML). */}
+              <MotionReady />
+              <PilotHideProvider value={pilotHide}>
+                <div className="flex flex-1 flex-col">{children}</div>
+                {/* Footer inline on most pages; on home it becomes an overlay sheet
                 behind the floating toggle (keeps the infinite feed clear). */}
-              <LazyFloatingActions
-                locale={locale}
-                labels={fabLabels}
-                footer={
-                  <Footer
-                    appName={appName}
-                    copyright={tLegal("footer.copyright", { year, appName })}
-                    columns={footerColumns}
-                    paymentNote={tCommon("paymentTrust.footerPaymentNote")}
-                    tagline={tCommon("meta.defaultDescription")}
-                    // Pilot is cash on delivery only: no escrow claim site-wide.
-                    sealLabel={tCommon("paymentTrust.footerSeal")}
-                    LinkComponent={Link}
-                    trailing={
-                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-                        <LocaleSwitcher locale={locale} labels={localeSwitcherLabels} />
-                        <p className="m-0 text-micro" style={{ color: "var(--panel-muted)" }}>
-                          <Link
-                            href={`/${locale}/account/preferences`}
-                            className="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
-                            style={{ color: "var(--panel-muted)" }}
-                          >
-                            {tCommon("theme.displayPreferences")}
-                          </Link>
-                        </p>
-                      </div>
-                    }
-                  />
-                }
-              />
+                <LazyFloatingActions
+                  locale={locale}
+                  labels={fabLabels}
+                  showAskVergeo={pilotHide.askVergeo}
+                  footer={
+                    <Footer
+                      appName={appName}
+                      copyright={tLegal("footer.copyright", { year, appName })}
+                      columns={footerColumns}
+                      paymentNote={tCommon("paymentTrust.footerPaymentNote")}
+                      tagline={tCommon("meta.defaultDescription")}
+                      // Pilot is cash on delivery only: no escrow claim site-wide.
+                      sealLabel={tCommon("paymentTrust.footerSeal")}
+                      LinkComponent={Link}
+                      trailing={
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                          <LocaleSwitcher locale={locale} labels={localeSwitcherLabels} />
+                          <p className="m-0 text-micro" style={{ color: "var(--panel-muted)" }}>
+                            <Link
+                              href={`/${locale}/account/preferences`}
+                              className="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
+                              style={{ color: "var(--panel-muted)" }}
+                            >
+                              {tCommon("theme.displayPreferences")}
+                            </Link>
+                          </p>
+                        </div>
+                      }
+                    />
+                  }
+                />
+              </PilotHideProvider>
             </ToastProvider>
           </NextIntlClientProvider>
         </ThemeProvider>

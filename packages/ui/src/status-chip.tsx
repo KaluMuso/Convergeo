@@ -19,7 +19,7 @@ export type StatusChipProps = {
 
 const toneClasses: Record<StatusTone, string> = {
   success: "border-success bg-success/10 text-success",
-  warning: "border-warning bg-warning/10 text-warning",
+  warning: "border-warning bg-warning/10 text-warning-ink",
   danger: "border-danger bg-danger/10 text-danger",
   info: "border-info bg-info/10 text-info",
   neutral: "border-border bg-bg-2 text-text-2",

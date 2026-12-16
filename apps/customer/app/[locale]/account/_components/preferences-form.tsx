@@ -9,7 +9,11 @@ import { useState } from "react";
 
 import { LocaleSwitcher, type LocaleSwitcherLabels } from "../../_components/locale-switcher";
 
-import { createAccountApiClient, type NotificationPrefs } from "./account-api";
+import {
+  createAccountApiClient,
+  withResolvedWhatsappPrefs,
+  type NotificationPrefs,
+} from "./account-api";
 
 export type PreferencesFormLabels = {
   themeTitle: string;
@@ -62,7 +66,7 @@ export function PreferencesForm({
 
     try {
       const updated = await api.patchPreferences(prefs);
-      setPrefs(updated.notif_prefs);
+      setPrefs(withResolvedWhatsappPrefs(updated));
       setStatus(labels.saved);
       router.refresh();
     } catch {

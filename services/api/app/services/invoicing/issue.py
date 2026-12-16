@@ -69,11 +69,61 @@ FROM public.orders o WHERE o.id = {order_sql};
 
 
 # Platform identity printed on every document (King, 6 Dec). The TPIN is typed later by
-# King as an env value, never hardcoded: INVOICE_PLATFORM_TPIN.
+# King in admin settings (platform_config key PLATFORM_TPIN_KEY); the INVOICE_PLATFORM_TPIN
+# env value is the fallback. Never hardcoded.
+PLATFORM_TPIN_KEY = "invoice_platform_tpin"
 PLATFORM_LEGAL_NAME = "Convergeo Online Services"
 PLATFORM_ADDRESS = "Plot 404A/100, Ibex Hill, Kabulonga, Lusaka"
 PLATFORM_PACRA = "320180016220"
-MARKETPLACE_LINE = "Sold via Vergeo5 (Convergeo Online Services), marketplace and payment collector"
+MARKETPLACE_LINE = (
+    "Sold via Convergeo (Convergeo Online Services), marketplace and payment collector"
+)
+
+
+def load_seller_tax_ids(order_id: str) -> tuple[str | None, str | None]:
+    """(seller TPIN, seller Smart Invoice no) for the order; ``(None, None)`` on ANY problem.
+
+    Best effort by design: the columns come from migration 20261210000000, which may not be
+    pushed yet (or a row may be null), and a receipt must never fail because of this lookup.
+    """
+    try:
+        order_sql = _uuid_literal(order_id)
+        result = run_sql_script(
+            "SELECT json_build_object('tpin', b.tpin, "
+            "'smart_invoice_no', o.seller_smart_invoice_no)::text "
+            "FROM public.orders o JOIN public.vendors v ON v.id = o.vendor_id "
+            "LEFT JOIN public.vendor_businesses b ON b.id = v.business_id "
+            f"WHERE o.id = {order_sql};"
+        )
+        if not result.ok or not result.rows:
+            return None, None
+        row = json.loads(result.rows[-1])
+        tpin = str(row.get("tpin") or "").strip() or None
+        smart_no = str(row.get("smart_invoice_no") or "").strip() or None
+        return tpin, smart_no
+    except Exception:
+        logger.info("seller tax ids unavailable for order %s", order_id, exc_info=True)
+        return None, None
+
+
+def load_platform_tpin() -> str | None:
+    """Convergeo's own TPIN: admin setting first, then INVOICE_PLATFORM_TPIN; ``None`` if unset.
+
+    Best effort like the seller lookup: a missing row or an unavailable database must never
+    stop a receipt, so any problem falls through to the env value.
+    """
+    try:
+        result = run_sql_script(
+            "SELECT value #>> '{}' FROM public.platform_config "
+            f"WHERE key = '{PLATFORM_TPIN_KEY}';"
+        )
+        if result.ok and result.rows:
+            configured = str(result.rows[-1] or "").strip()
+            if configured:
+                return configured
+    except Exception:
+        logger.info("platform TPIN setting unavailable; using env fallback", exc_info=True)
+    return (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None
 
 
 def load_invoice_meta(order_id: str) -> dict[str, Any]:
@@ -105,25 +155,28 @@ WHERE o.id = {order_sql};
     if not result.ok or not result.rows:
         raise LookupError(f"order {order_id} not found for invoice meta: {result.error}")
     row: dict[str, Any] = json.loads(result.rows[-1])
+    seller_tpin, smart_invoice_no = load_seller_tax_ids(order_id)
     rail = "cod" if row.get("cod") and not row.get("payment_rail") else row.get("payment_rail")
     return {
         "order_ref": row["order_ref"],
         "order_created_at": row.get("order_created_at"),
         "fulfilment": row.get("fulfilment"),
         "seller": {
-            "name": row.get("shop_name") or "Vergeo5 shop",
-            # vendor TPIN column lands with the TPIN migration; until then "not yet provided".
-            "tpin": None,
+            "name": row.get("shop_name") or "Convergeo shop",
+            # vendor_businesses.tpin (migration 20261210000000); None => "not yet provided".
+            "tpin": seller_tpin,
+            # Optional ZRA Smart Invoice no. the seller issued for this order.
+            "smart_invoice_no": smart_invoice_no,
             # No network call inside the payment/transition request (it would add latency to the
             # webhook). The shop logo is added when cached at upload time (follow-up PR).
             "logo_png_b64": None,
         },
         "platform": {
             "legal_name": PLATFORM_LEGAL_NAME,
-            "brand": "Vergeo5",
+            "brand": "Convergeo",
             "address": PLATFORM_ADDRESS,
             "pacra": PLATFORM_PACRA,
-            "tpin": (os.environ.get("INVOICE_PLATFORM_TPIN") or "").strip() or None,
+            "tpin": load_platform_tpin(),
             "marketplace_line": MARKETPLACE_LINE,
             "support_email": "support@vergeo5.com",
         },

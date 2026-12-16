@@ -15,7 +15,8 @@
     "paymentCod": "货到付款",
     "paymentPrepaid": "已付款",
     "paymentPending": "尚未付款",
-    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。"
+    "paymentPendingHint": "我们还没有收到付款，此订单尚未付清。",
+    "returnsGuide": "打开订单，然后点“申请退货”或“报告问题”。我们处理期间，您的托管付款仍然受到保护。"
   },
   "detail": {
     "title": "订单详情",
@@ -79,13 +80,13 @@
     "completedCod": "订单已完成"
   },
   "escrow": {
-    "held": "您的付款由 Vergeo5 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
+    "held": "您的付款由 Convergeo 通过我们的持牌支付服务商 Lenco 代为持有，在您的订单送达并经您确认，或纠纷处理期结束之前，不会支付给商家。",
     "released": "卖家已收款。",
     "refunded": "钱正在退回您的移动钱包。",
     "cod": "收到订单时以现金付款。",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },
@@ -98,7 +99,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "收据",
+    "title": "付款收据（非税务发票）",
     "download": "下载收据",
     "stubHelp": "很快就能下载。",
     "unavailable": "收据尚不可用"

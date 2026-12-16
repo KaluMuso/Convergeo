@@ -588,6 +588,9 @@ def match_movements(
         )
         for row in local
         if row.movement_group not in used_groups
+        # Lenco fees are ledger-only: the documented /transactions feed carries
+        # no fee object, so a fee group can never match and is not a finding.
+        and row.kind != MovementKind.PROVIDER_FEE
     ]
     return MatchReport(
         matches=tuple(matches),

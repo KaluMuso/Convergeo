@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { VendorErrorState } from "../../_components/async-state";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { Badge, Button } from "../../listings/new/_lib/ui";
+import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient } from "../_lib/payouts-client";
 
 import type { PayoutBalances, PayoutHistoryItem } from "../_lib/payouts-client";
@@ -176,9 +177,12 @@ function LivePayoutsView({ locale }: { locale: string }) {
         <div
           className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-text"
           role="status"
+          data-testid="payout-hold-notice"
         >
           <p className="font-medium">{t("payouts.hold.noticeTitle")}</p>
-          <p className="mt-1">{t("payouts.hold.noticeBody")}</p>
+          <p className="mt-1" data-testid="payout-hold-notice-body">
+            {payoutHoldNoticeBody(t, balances.payout_hold_until, locale)}
+          </p>
         </div>
       ) : null}
 

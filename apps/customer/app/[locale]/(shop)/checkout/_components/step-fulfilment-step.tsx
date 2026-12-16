@@ -7,7 +7,7 @@ import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Radio } from "@vergeo/ui/src/radio";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -17,6 +17,8 @@ import {
   deliveryPromise,
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
 import { ReservationCountdown } from "./reservation-countdown";
@@ -67,7 +69,14 @@ type StepFulfilmentProps = {
   countdownLabels: CountdownLabels;
   reservationExpiredMessage: string;
   cartPath: string;
+  /**
+   * Called when the server says the reservation is gone. Returns true when the
+   * shell recovered by starting a fresh checkout (the session was replaced while
+   * its timer still had time left), so the buyer is not sent to the cart.
+   */
+  onSessionLost?: () => boolean;
   onComplete?: (totals: FulfilmentTotals) => void;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 /** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
@@ -95,9 +104,12 @@ export function StepFulfilment({
   countdownLabels,
   reservationExpiredMessage,
   cartPath,
+  onSessionLost,
   onComplete,
+  pilotMaxOrderNgwee = null,
 }: StepFulfilmentProps) {
   const router = useRouter();
+  const pilotCapNoticeId = useId();
   const [landmark, setLandmark] = useState("");
   const [areaSlug, setAreaSlug] = useState<string | null>(null);
   const [addressType, setAddressType] = useState<AddressType>("home");
@@ -119,7 +131,10 @@ export function StepFulfilment({
     groups?: FulfilmentGroupResult[];
   } | null>(null);
 
+  // Screen readers hear "time ran out" only once it actually has.
+  const [timedOut, setTimedOut] = useState(false);
   const handleExpired = useCallback(() => {
+    setTimedOut(true);
     router.push(`${cartPath}?notice=reservation_expired`);
   }, [cartPath, router]);
 
@@ -219,10 +234,14 @@ export function StepFulfilment({
         landmark: deliveryNeeded ? landmark.trim() : null,
       };
       setTotals(nextTotals);
+      if (isOverPilotOrderCap(nextTotals.total_ngwee, pilotMaxOrderNgwee)) {
+        return;
+      }
       onComplete?.(nextTotals);
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === "checkout.reservation_expired") {
+          if (onSessionLost?.()) return;
           router.push(`${cartPath}?notice=reservation_expired`);
           return;
         }
@@ -240,6 +259,15 @@ export function StepFulfilment({
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
+  const overPilotCap = useMemo(
+    () => isOverPilotOrderCap(displayTotal, pilotMaxOrderNgwee),
+    [displayTotal, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
   const guide = labels.guide;
   const deliverySelected = choices.some((choice) => choice.fulfilment === "delivery");
   const hasMadeToOrder = session.vendor_groups.some((group) =>
@@ -367,8 +395,10 @@ export function StepFulfilment({
               className="space-y-3 rounded-card border border-border bg-surface p-4"
             >
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-body text-base font-semibold text-text">{group.vendor_name}</h3>
-                <span className="font-mono text-sm text-text-2">
+                <h3 className="min-w-0 flex-1 font-body text-base font-semibold text-text">
+                  <span className="line-clamp-2 break-words">{group.vendor_name}</span>
+                </h3>
+                <span className="shrink-0 font-mono text-sm text-text-2">
                   {formatK(group.subtotal_ngwee, { locale: `${locale}-ZM` })}
                 </span>
               </div>
@@ -469,12 +499,19 @@ export function StepFulfilment({
         </p>
       ) : null}
 
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+      ) : null}
+
       <Button
         type="button"
         size="lg"
-        className="w-full"
+        className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.loading}
+        disabled={loading || overPilotCap}
+        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+        data-testid="checkout-fulfilment-continue"
         onClick={() => {
           void handleSubmit();
         }}
@@ -483,7 +520,7 @@ export function StepFulfilment({
       </Button>
 
       <p className="sr-only" aria-live="assertive">
-        {reservationExpiredMessage}
+        {timedOut ? reservationExpiredMessage : ""}
       </p>
     </div>
   );

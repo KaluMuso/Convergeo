@@ -98,13 +98,34 @@ it("shows payout date above the reference in history", async () => {
 });
 
 it("keeps the 24-hour method-change hold separate from the platform pause", async () => {
-  getBalances.mockResolvedValue(balances({ payouts_blocked: true }));
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
   getHistory.mockResolvedValue({ items: [] });
 
   renderView();
 
   expect(await screen.findByText(copy.hold.noticeTitle)).toBeInTheDocument();
   expect(screen.queryByTestId("payouts-paused-notice")).not.toBeInTheDocument();
+});
+
+it("shows the hold end time in Lusaka on the 24-hour banner", async () => {
+  getBalances.mockResolvedValue(
+    balances({
+      payouts_blocked: true,
+      payout_hold_until: "2026-12-07T06:51:00.000Z",
+    }),
+  );
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  const body = await screen.findByTestId("payout-hold-notice-body");
+  expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
+  expect(body.textContent).toContain("until");
 });
 
 it("shows earned, held and paid amounts plus history while payouts are off (K17.26 owed)", async () => {
@@ -127,6 +148,16 @@ it("shows earned, held and paid amounts plus history while payouts are off (K17.
   expect(screen.getByText(copy.balances.released).parentElement).toHaveTextContent("K17.26");
   expect(screen.getByText(copy.balances.paidOut).parentElement).toHaveTextContent("K2.00");
   expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
+});
+
+it("shows the fee and threshold note in the header (feeNote)", async () => {
+  getBalances.mockResolvedValue(balances({}));
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  const note = await screen.findByTestId("payouts-fee-note");
+  expect(note).toHaveTextContent(copy.feeNote);
 });
 
 it("keeps total earned steady while a payout is in flight (reserved counts toward earned)", async () => {

@@ -118,6 +118,15 @@ def _other_customer(conn: PgConn) -> str:
 def _clear_pending(conn: PgConn) -> None:
     """Earlier cases leave pending sessions for the shared customer; settle them."""
     _supersede_own_pending_sessions(CUSTOMER_ID)
+    # The pilot allows one open COD order per account (#1530); earlier cases in this
+    # module place COD orders for the shared customer, so close them or later cases
+    # that place their own are refused.
+    closed = conn.run(
+        f"UPDATE public.orders SET status = 'cancelled' "
+        f"WHERE customer_id = '{CUSTOMER_ID}' AND cod AND status NOT IN "
+        f"('delivered', 'completed', 'cancelled');"
+    )
+    assert closed.ok, closed.error
 
 
 class TestSupersedeOwnPendingSessions:
@@ -310,32 +319,37 @@ def _service_with_group(group: dict[str, Any]) -> MagicMock:
     return service
 
 
+SESSION_ID = "5e55105e-0000-4000-8000-000000000001"
+
+
 class TestEnsureSessionActive:
     def test_completed_session_is_never_expired_after_the_ttl(self) -> None:
         long_ago = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
         service = _service_with_group(
-            {"id": "s", "status": "completed", "created_at": long_ago, "total_ngwee": PRICE}
+            {"id": SESSION_ID, "status": "completed", "created_at": long_ago, "total_ngwee": PRICE}
         )
 
         with (
             patch("app.routers.checkout.get_reservation_ttl_minutes", return_value=15),
             patch("app.routers.checkout.expire_checkout_group_if_unpaid") as expire,
         ):
-            group, _ = _ensure_session_active(service, "s", CUSTOMER_ID)
+            group, _ = _ensure_session_active(service, SESSION_ID, CUSTOMER_ID)
 
         assert group["status"] == "completed"
         expire.assert_not_called()
 
     def test_stale_pending_session_still_expires(self) -> None:
         long_ago = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
-        service = _service_with_group({"id": "s", "status": "pending", "created_at": long_ago})
+        service = _service_with_group(
+            {"id": SESSION_ID, "status": "pending", "created_at": long_ago}
+        )
 
         with (
             patch("app.routers.checkout.get_reservation_ttl_minutes", return_value=15),
             patch("app.routers.checkout.expire_checkout_group_if_unpaid") as expire,
             pytest.raises(AppError) as excinfo,
         ):
-            _ensure_session_active(service, "s", CUSTOMER_ID)
+            _ensure_session_active(service, SESSION_ID, CUSTOMER_ID)
 
         assert excinfo.value.code == "checkout.reservation_expired"
         expire.assert_called_once()

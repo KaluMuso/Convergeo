@@ -6,6 +6,7 @@ import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { OtpField } from "@vergeo/ui/src/otp-field";
+import { WhatsappOptInField } from "@vergeo/ui/src/whatsapp-opt-in-field";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -23,6 +24,11 @@ import {
   type CustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import {
+  createAccountApiClient,
+  patchWhatsappOptInIfTicked,
+} from "../../../account/_components/account-api";
+import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
 
 export type ContactStepLabels = {
   title: string;
@@ -52,10 +58,13 @@ export type ContactStepLabels = {
   savePhone: string;
   saveFailed: string;
   phoneTaken: string;
+  phoneMismatch?: string;
   /** Pilot: no SMS code yet, so a contact number for calls only (flag on). */
   needContactPhone?: string;
   contactOnlyNote?: string;
   saveContactPhone?: string;
+  whatsappOptIn: string;
+  whatsappStopHint: string;
 };
 
 type StepContactProps = {
@@ -63,6 +72,10 @@ type StepContactProps = {
   /** `unverifiedPhone` is set only when the buyer gave a contact number for calls. */
   onComplete: (unverifiedPhone?: string) => void;
   showIntro?: boolean;
+  /** After a shell-level contact API failure: show the phone form instead of auto-skip. */
+  forcePhoneEntry?: boolean;
+  initialFieldError?: string | null;
+  initialUnverifiedAllowed?: boolean;
 };
 
 export function ContactStepIntro({
@@ -131,7 +144,14 @@ export function ContactStepSkeleton({
   );
 }
 
-export function StepContact({ labels, onComplete, showIntro = true }: StepContactProps) {
+export function StepContact({
+  labels,
+  onComplete,
+  showIntro = true,
+  forcePhoneEntry = false,
+  initialFieldError = null,
+  initialUnverifiedAllowed = false,
+}: StepContactProps) {
   const { session, loading: sessionLoading } = useSession();
   const [phase, setPhase] = useState<"phone" | "otp">("phone");
   const [countryCode] = useState(DEFAULT_COUNTRY_CODE);
@@ -143,8 +163,27 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const [needsPhone, setNeedsPhone] = useState(false);
   /** Server says an unverified contact number is accepted (pilot flag on). */
   const [unverifiedAllowed, setUnverifiedAllowed] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const whatsappOptInRef = useRef(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
+  const phoneFieldRef = useRef<HTMLDivElement>(null);
+  // After a contact error, move focus to the phone field so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (errorMessage) {
+      phoneFieldRef.current?.querySelector<HTMLInputElement>('input[type="tel"]')?.focus();
+    }
+  }, [errorMessage, phase, needsPhone]);
+  useEffect(() => {
+    if (forcePhoneEntry) {
+      skippedRef.current = true;
+      setNeedsPhone(true);
+      setUnverifiedAllowed(initialUnverifiedAllowed);
+      if (initialFieldError) {
+        setErrorMessage(initialFieldError);
+      }
+    }
+  }, [forcePhoneEntry, initialFieldError, initialUnverifiedAllowed]);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -168,6 +207,19 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
     });
   };
 
+  const setWhatsappOptInChoice = (next: boolean) => {
+    whatsappOptInRef.current = next;
+    setWhatsappOptIn(next);
+  };
+
+  const recordWhatsappOptInIfTicked = async (accessToken: string) => {
+    const account = createAccountApiClient(() => accessToken);
+    await patchWhatsappOptInIfTicked(
+      (body) => account.patchPreferences(body),
+      whatsappOptInRef.current,
+    );
+  };
+
   const completeContactStep = async (accessToken: string, contactPhone?: string) => {
     const client = createApiClient({
       baseUrl: getApiBaseUrl(),
@@ -177,11 +229,23 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       method: "POST",
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
-    onComplete();
+    await recordWhatsappOptInIfTicked(accessToken);
+    onComplete(contactPhone);
   };
 
+  const checkoutWhatsappOptIn = (
+    <WhatsappOptInField
+      id="checkout-whatsapp-opt-in"
+      label={labels.whatsappOptIn}
+      stopHint={labels.whatsappStopHint}
+      checked={whatsappOptIn}
+      disabled={loading}
+      onChange={setWhatsappOptInChoice}
+    />
+  );
+
   useEffect(() => {
-    if (sessionLoading || !session?.access_token || skippedRef.current) {
+    if (sessionLoading || !session?.access_token || skippedRef.current || forcePhoneEntry) {
       return;
     }
     skippedRef.current = true;
@@ -193,10 +257,14 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setUnverifiedAllowed(error.details.unverified_allowed === true);
         setNeedsPhone(true);
       } else {
-        setErrorMessage(labels.saveFailed);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        setErrorMessage(fieldMessage ?? labels.saveFailed);
+        if (fieldMessage) {
+          setNeedsPhone(true);
+        }
       }
     });
-  }, [session, sessionLoading, labels.saveFailed, onComplete]);
+  }, [session, sessionLoading, labels, onComplete, forcePhoneEntry]);
 
   if (sessionLoading) {
     if (!showIntro) {
@@ -248,15 +316,12 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             method: "POST",
             body: JSON.stringify({ phone: e164 }),
           });
+          await recordWhatsappOptInIfTicked(accessToken);
           if (!mountedRef.current) return;
           onComplete(e164);
         } catch (error: unknown) {
           if (!mountedRef.current) return;
-          setErrorMessage(
-            error instanceof ApiError && error.code === "checkout.phone_invalid"
-              ? labels.invalidPhone
-              : labels.saveFailed,
-          );
+          setErrorMessage(contactFieldMessageFromApiError(error, labels) ?? labels.saveFailed);
         } finally {
           if (mountedRef.current) setLoading(false);
         }
@@ -269,8 +334,9 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setPhase("otp");
       } catch (error: unknown) {
         if (!mountedRef.current) return;
-        if (error instanceof ApiError && error.code === "checkout.phone_taken") {
-          setErrorMessage(labels.phoneTaken);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        if (fieldMessage) {
+          setErrorMessage(fieldMessage);
         } else if (error instanceof ApiError && error.code === "rate_limited") {
           const wait = Number(error.details.retry_after);
           setErrorMessage(
@@ -278,8 +344,6 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
               : labels.sendFailed,
           );
-        } else if (error instanceof ApiError && error.code === "checkout.phone_invalid") {
-          setErrorMessage(labels.invalidPhone);
         } else {
           setErrorMessage(labels.sendFailed);
         }
@@ -333,7 +397,11 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           setUnverifiedAllowed(error.details.unverified_allowed === true);
           setNeedsPhone(true);
         } else {
-          setErrorMessage(labels.saveFailed);
+          const fieldMessage = contactFieldMessageFromApiError(error, labels);
+          setErrorMessage(fieldMessage ?? labels.saveFailed);
+          if (fieldMessage) {
+            setNeedsPhone(true);
+          }
         }
       } finally {
         if (mountedRef.current) setLoading(false);
@@ -420,7 +488,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               requiredMarker="*"
               asGroup
             >
-              <div className="flex min-w-0 gap-2">
+              <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
                 <div className="w-24 shrink-0">
                   <Input
                     size="lg"
@@ -443,10 +511,12 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                   error={Boolean(errorMessage)}
                   onChange={(event) => {
                     setNationalNumber(normalizeNationalNumber(event.target.value));
+                    setErrorMessage(null);
                   }}
                 />
               </div>
             </FormField>
+            {checkoutWhatsappOptIn}
             <Button
               type="submit"
               size="lg"
@@ -589,12 +659,17 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       if (!mountedRef.current) return;
       if (!readySession?.access_token) throw new Error("auth.session_required");
       await completeContactStep(readySession.access_token, phone);
-    } catch {
+    } catch (error: unknown) {
       // Before acceptance this retries verification; after acceptance it
       // retries only merge/contact with the saved session token.
       verifyingRef.current = false;
       setLoading(false);
-      setErrorMessage(labels.generic);
+      const fieldMessage = contactFieldMessageFromApiError(error, labels);
+      if (fieldMessage) {
+        setPhase("phone");
+        setCode("");
+      }
+      setErrorMessage(fieldMessage ?? labels.generic);
     }
   };
 
@@ -620,7 +695,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             asGroup
           >
             {/* Size the prefix via a wrapper: field styles' `w-full` beats `w-24`. */}
-            <div className="flex min-w-0 gap-2">
+            <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
               <div className="w-24 shrink-0">
                 <Input
                   size="lg"
@@ -643,10 +718,12 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                 error={Boolean(errorMessage)}
                 onChange={(event) => {
                   setNationalNumber(normalizeNationalNumber(event.target.value));
+                  setErrorMessage(null);
                 }}
               />
             </div>
           </FormField>
+          {checkoutWhatsappOptIn}
           <Button
             type="submit"
             size="lg"

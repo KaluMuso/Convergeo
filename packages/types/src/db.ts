@@ -6728,6 +6728,8 @@ export type Database = {
           pickup_token_version: number
           platform_fee_ngwee: number
           ready_at: string | null
+          seller_smart_invoice_no: string | null
+          seller_smart_invoice_no_set_at: string | null
           status: string
           updated_at: string
           vendor_id: string
@@ -6759,6 +6761,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id: string
@@ -6790,6 +6794,8 @@ export type Database = {
           pickup_token_version?: number
           platform_fee_ngwee?: number
           ready_at?: string | null
+          seller_smart_invoice_no?: string | null
+          seller_smart_invoice_no_set_at?: string | null
           status?: string
           updated_at?: string
           vendor_id?: string
@@ -7709,6 +7715,7 @@ export type Database = {
           notif_prefs: Json
           phone: string | null
           updated_at: string
+          whatsapp_opt_in_at: string | null
         }
         Insert: {
           contact_requests_from?: string
@@ -7721,6 +7728,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Update: {
           contact_requests_from?: string
@@ -7733,6 +7741,7 @@ export type Database = {
           notif_prefs?: Json
           phone?: string | null
           updated_at?: string
+          whatsapp_opt_in_at?: string | null
         }
         Relationships: []
       }
@@ -9543,7 +9552,10 @@ export type Database = {
           pacra_verified_by: string | null
           registration_type: string
           status: string
+          tpin: string | null
+          tpin_verified_at: string | null
           trial_ends_at: string
+          trial_started_at: string | null
           updated_at: string
         }
         Insert: {
@@ -9557,7 +9569,10 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -9571,7 +9586,10 @@ export type Database = {
           pacra_verified_by?: string | null
           registration_type?: string
           status?: string
+          tpin?: string | null
+          tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -9587,6 +9605,66 @@ export type Database = {
             columns: ["pacra_verified_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_commission_overrides: {
+        Row: {
+          anchor: string
+          created_at: string
+          created_by: string
+          duration_days: number | null
+          ends_at: string | null
+          id: string
+          rate_bps: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          starts_at: string | null
+          vendor_id: string
+        }
+        Insert: {
+          anchor?: string
+          created_at?: string
+          created_by: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id: string
+        }
+        Update: {
+          anchor?: string
+          created_at?: string
+          created_by?: string
+          duration_days?: number | null
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          starts_at?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_commission_overrides_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
@@ -11744,6 +11822,16 @@ export type Database = {
       review_bayes_value: {
         Args: { p_rating_count: number; p_rating_sum: number }
         Returns: number
+      }
+      review_pending_product_question: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_actor_roles: string[]
+          p_question_id: string
+          p_to_status: string
+        }
+        Returns: boolean
       }
       search_apply_boost: {
         Args: { p_base_score: number; p_boost_signals: Json }

@@ -4,7 +4,7 @@
  * border + soft shadow; opaque fallback without backdrop-filter or under
  * prefers-reduced-transparency / prefers-contrast:more).
  */
-export type GlassVariant = "bar" | "bar-bottom" | "overlay" | "card";
+export type GlassVariant = "bar" | "bar-bottom" | "overlay" | "card" | "strip";
 
 export function glassClass(variant: GlassVariant = "overlay"): string {
   switch (variant) {
@@ -14,6 +14,8 @@ export function glassClass(variant: GlassVariant = "overlay"): string {
       return "v-glass v-glass--bar v-glass--bar-bottom";
     case "card":
       return "v-glass v-glass--card";
+    case "strip":
+      return "v-glass v-glass--strip";
     default:
       return "v-glass v-glass--overlay";
   }

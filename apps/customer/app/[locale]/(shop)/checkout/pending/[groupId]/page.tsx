@@ -1,3 +1,4 @@
+import { apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
@@ -16,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return buildPageMetadata(locale, "checkout", "checkout.pending.pageTitle", {
+  return buildPageMetadata(locale, "checkout", "checkout.pending.neutralTitle", {
     index: false,
     follow: false,
   });
@@ -36,9 +37,11 @@ export function generateStaticParams() {
 
 function buildPendingLabels(locale: string, messages: AbstractIntlMessages): PendingLabels {
   const t = createTranslator({ locale, messages, namespace: "checkout" });
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
 
   return {
     pageTitle: t("checkout.pending.pageTitle"),
+    neutralTitle: t("checkout.pending.neutralTitle"),
     loading: t("checkout.pending.loading"),
     error: t("checkout.pending.error"),
     pollAria: t("checkout.pending.pollAria"),
@@ -65,6 +68,7 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
       contactCta: t("checkout.pending.cod.contactCta"),
       continueShopping: t("checkout.pending.cod.continueShopping"),
     },
+    apiErrors: apiErrorMessages((key) => commonT(key as never)),
     viewOrder: t("checkout.pending.viewOrder"),
     ticketUnavailableBody: t("checkout.pending.ticketUnavailableBody"),
     ussd: {
