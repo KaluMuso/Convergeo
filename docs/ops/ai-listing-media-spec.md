@@ -16,9 +16,9 @@ Status: spec for King's decision. Nothing here is switched on. Pilot fixes take 
   text calls against the text budget ($10/mo, trips its own kill switch), image calls against the image
   budget ($3/mo), and both against the overall $15/mo Ask Vergeo ceiling (D23). Per-vendor daily quota
   reuses `ai_assist_vendor_daily_text_quota` (20/day) for text; images use the platform daily image quota (5/day).
-- New cap for Cloudinary credits: `platform_config.ai_media_monthly_cloudinary_credits` (default 3 of the
-  25 free credits shared with image delivery). Each Cloudinary AI call adds its estimated credits to
-  `ai_media_cloudinary_usage_monthly`; at the cap the call is refused (503, nothing spent).
+- Image processing (features 2 and 3) is NOT done with Cloudinary AI add-ons any more: see "Image processing provider plan" below
+  (King, 16 Dec). The monthly cap there is in USD per provider (`ai_media_monthly_image_cap_usd`, default 0 = paid providers off),
+  checked before every call; self-hosted work has no USD cost but is capped by a daily queue limit.
 - Admin shows the estimated cost per use (USD and Cloudinary credits) from one table in
   `GET /admin/ai-media/costs`, so the figures on screen are the figures the guard uses.
 - No invented facts or prices: all model text goes through the listing-assist sanitiser
@@ -38,8 +38,8 @@ Status: spec for King's decision. Nothing here is switched on. Pilot fixes take 
 | ai_translate_listing | OpenRouter text, EN+FR+ZH in one call                                                    | ~0.0005                      | 0                       | ~3k tokens at the text rate                                                                                           |
 | ai_illustration      | Cloudinary generate-image (existing `generate_image_options`)                            | ~0.04 (existing image unit)  | unmeasured              | text-to-image cost has never been measured; first test run will record it in `admin_ai_cost_log` before King decides  |
 
-Order of magnitude for 100 shops x 5 photos: bg removal 500 x 0.075 = 37.5 credits, which is more than the free 25.
-So the credit cap, not the dollar cap, is the real limit. King decides before any flag goes on or any cap rises.
+Why the provider plan changed: 100 shops x 5 photos = 500 background removals x 0.075 credit = 37.5 Cloudinary credits, more than the free 25,
+which would force the $99 Plus plan and break the $50/month ceiling. King decides before any flag goes on or any cap rises.
 
 ## Per feature
 
@@ -47,14 +47,61 @@ So the credit cap, not the dollar cap, is the real limit. King decides before an
    the vendor owns. Server builds a signed, small (w_768) delivery URL and sends it to the vision model with a JSON-only
    prompt (name, category hint, brand, specs, options). Output sanitised; the name is then handed to the existing
    `run_suggestion` for the description. Response is a proposal only.
-2. **Background removal (`ai_image_bg`)**: `POST /vendor/ai-media/background` {public_id, style: white|gradient|colour, colour?}.
-   Cloudinary `e_background_removal` then `b_white` / gradient / `b_rgb`, uploaded as a new derived asset. Proposal with
-   before/after URLs; Accept attaches it as an additional image (never replaces the original).
-3. **Clean-up and upscale (`ai_image_enhance`)**: same shape, `e_enhance` / upscale, before/after preview.
+2. **Background removal (`ai_image_bg`)**: `POST /vendor/ai-media/background` {image_id, style: white|gradient|colour, colour?}.
+   Queues one job per image (second request returns the stored result). The worker (see provider plan) removes the background to a
+   transparent cut-out; we composite white, the brand gradient or the chosen colour ourselves, upload the result as a new normal
+   Cloudinary asset, and keep the original. Proposal with before/after; Accept attaches it as an additional image (never replaces the original).
+3. **Clean-up and upscale (`ai_image_enhance`)**: same shape. Under about 800px on the long edge: AI upscale. Otherwise: cheap auto clean-up
+   (brightness, sharpen, crop) with no AI. Before/after preview; once per image; original kept.
 4. **Translations (`ai_translate_listing`)**: `POST /vendor/ai-media/translate` {title, description, spec}. Returns en/fr/zh with
    `machine_translated: true` until Accept. Bemba and Nyanja are never generated; those fields stay for the shop to type.
 5. **Illustrations (`ai_illustration`)**: extra image only. Label "Illustration, not the actual product" is stored with the
    asset and rendered by the customer app; Accept refuses position 1 and refuses a listing whose first image is not a real photo.
+
+## Image processing provider plan (King, 16 Dec; spec only, nothing built, flags OFF)
+
+Order of use for features 2 and 3:
+
+1. **Default: self-hosted worker** on the OCI leftover VM (never on the Hetzner API box). Queued, one image at a time, once per image, original kept,
+   result uploaded to Cloudinary as a normal upload (storage only, no add-on credits). Marginal cost $0 (VM already paid for).
+2. **Fallback: Replicate pay-per-use** when the queue is backed up or an automatic quality check fails.
+3. **To evaluate: Photoroom API Basic**, sandbox test on 20 real product photos against the self-hosted result before any decision.
+4. Backgrounds (white, brand gradient, chosen colour) are composited by us. No paid background add-on.
+5. Upscale only when the image is under about 800px; otherwise the cheap auto clean-up.
+6. Admin shows a monthly cost cap and spend per provider. King approves any paid provider before it is switched on; default cap is 0 (paid providers off).
+
+### Licence check (commercial use)
+
+| Component                      | Licence                  | Commercial use                          | How checked                                                                                               |
+| ------------------------------ | ------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| rembg (code, wraps the models) | MIT                      | Yes                                     | LICENSE.txt in danielgatis/rembg read 16 Dec                                                              |
+| U2-Net (default rembg model)   | Apache 2.0               | Yes                                     | LICENSE in xuebinqin/U-2-Net read 16 Dec; weights licence still to confirm in the release notes           |
+| BiRefNet (code and weights)    | MIT                      | Yes                                     | LICENSE in ZhengPeng7/BiRefNet and Hugging Face model card (licence: mit) read 16 Dec                     |
+| Real-ESRGAN (upscale)          | BSD 3-Clause             | Yes for the code and the x4plus weights | licence text seen in a mirror of the repo 16 Dec; read it from xinntao/Real-ESRGAN itself before building |
+| **BRIA RMBG-1.4 / RMBG-2.0**   | CC BY-NC / bria-rmbg     | **No** without a paid BRIA agreement    | model card says commercial use is subject to a commercial agreement. Do not use.                          |
+| Other ESRGAN-family upscalers  | some are CC-BY-NC-SA 4.0 | Often **no**                            | check each weights file; use only the BSD x4plus                                                          |
+| Replicate-hosted models        | set per model            | Not checked                             | each model page must show a commercial-use licence before it is allowed in the fallback list              |
+| Photoroom API                  | service terms            | Yes (paid API)                          | not read in full; confirm terms before a trial                                                            |
+
+### Cost comparison
+
+Prices as found 16 Dec (Replicate GPU rates and some per-run prices from replicate.com; Photoroom from its docs and third-party listings; the ~$0.02 and ~$0.03 Replicate figures are King's and were not found on a Replicate model page, so confirm them on the exact model).
+
+| Option                                  | Cost per image                               | 500 images/month               | 2,000 images/month | Notes                                                                                                                |
+| --------------------------------------- | -------------------------------------------- | ------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Self-hosted rembg or BiRefNet on OCI VM | $0 marginal                                  | $0                             | $0                 | needs a CPU benchmark; BiRefNet is heavier than U2-Net. Speed on the leftover VM is unmeasured                       |
+| Replicate background removal            | ~$0.02                                       | ~$10                           | ~$40               | Replicate GPU rates: T4 $0.000225/s, L40S $0.000975/s, A100 $0.0014/s                                                |
+| Replicate Real-ESRGAN upscale           | ~$0.001 to $0.04 by model/GPU (King: ~$0.03) | ~$0.5 to $20                   | ~$2 to $80         | per-run figures from several Replicate Real-ESRGAN pages; choose a cheap model, check its licence                    |
+| Photoroom API Basic                     | $0.02 ($20 per 1,000)                        | $20 (if billed flat per 1,000) | $40 at $0.02 each  | billing model unclear (flat plan or per call); 1,000 free sandbox images (watermarked per one source). Evaluate only |
+| Cloudinary AI add-on (previous plan)    | 0.075 credit                                 | 37.5 credits                   | 150 credits        | free plan has 25 credits; the next plan is $99/month, which breaks the $50 ceiling                                   |
+
+Compositing the background (white, gradient, colour) is plain image work in the worker, so it adds no provider cost.
+Recommendation: self-hosted first, Replicate fallback capped at a low monthly USD figure, Photoroom only if the 20-photo test beats the self-hosted cut-outs.
+
+### What is on hold
+
+PR 2 (`ai_image_bg`) and PR 3 (`ai_image_enhance`) are on hold until King approves this plan. Nothing will be built for the OCI worker,
+and no Replicate or Photoroom account will be created, before that approval.
 
 ## Delivery plan
 
@@ -79,4 +126,4 @@ Check: vendor app > Add a listing > "Add a new product" shows "Fill details from
 Off again: set `enabled = false`; the button disappears and the endpoint answers 404 at once. Spend shows in the admin AI cost log under action `ai_photo_listing`.
 Each call counts against the $10/mo text budget and the $15/mo overall ceiling, and against the vendor's 20 calls/day.
 
-Notes for King's decision: (1) the planned Cloudinary credit cap for PR 2 is `ai_media_monthly_cloudinary_credits`, default 3 of the 25 free credits (coordinator OK'd the default; you still decide before any flag goes on). (2) The photo URL sent to the model is an unsigned Cloudinary delivery URL (`c_limit,w_768`); if the Cloudinary account has "strict transformations" on, add that transformation to the allowed list or the call fails.
+Notes for King's decision: (1) the earlier Cloudinary credit cap idea for PR 2 is replaced by the provider plan above (USD cap per provider, default 0). (2) The photo URL sent to the model is an unsigned Cloudinary delivery URL (`c_limit,w_768`); if the Cloudinary account has "strict transformations" on, add that transformation to the allowed list or the call fails.
