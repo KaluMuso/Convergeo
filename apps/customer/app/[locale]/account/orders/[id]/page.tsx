@@ -27,6 +27,7 @@ import { PickupCredentialsBlock } from "../_components/pickup-credentials";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -168,7 +169,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // Pay at the door (flag pay_at_door) — COD delivery only; failures degrade to
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
-  if (courierDelivery && order.payment_mode === "cod") {
+  // A finished delivery has nothing left to pay or hand over (#1601).
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
+  if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
       doorPayment = door.enabled ? door : null;

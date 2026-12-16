@@ -1,4 +1,4 @@
-import { probeApiRoute } from "./api-route-probe";
+import { probeApiRoute, readStorefrontFlag } from "./api-route-probe";
 import {
   isBundlesRouteAccessible,
   isClipsRouteAccessible,
@@ -19,8 +19,6 @@ const CORE_VISIBLE: VendorNavItemKey[] = [
   "source",
   "returns",
   "analytics",
-  "services",
-  "events",
   "reviews",
   "questions",
   "profile",
@@ -38,8 +36,9 @@ function coreCapabilities(): VendorNavCapabilities {
     scan: false,
     returns: true,
     analytics: true,
-    services: true,
-    events: true,
+    // Pilot gate: shown only when services_live / events_live are ON (#1605).
+    services: false,
+    events: false,
     rfq: false,
     jobs: false,
     clips: false,
@@ -105,16 +104,19 @@ async function resolveCapabilitiesUnbounded(): Promise<VendorNavCapabilities> {
   let complete = false;
 
   try {
-    const [clips, intake, rfq, jobs, payouts, scan, offers, coupons] = await Promise.all([
-      isClipsRouteAccessible(),
-      isIntakeRouteAccessible(),
-      probeApiRoute("/rfq"),
-      probeApiRoute("/jobs"),
-      probeApiRoute("/vendor/payouts"),
-      probeApiRoute("/vendor/pickup/verify"),
-      isBundlesRouteAccessible(),
-      isCouponsRouteAccessible(),
-    ]);
+    const [clips, intake, rfq, jobs, payouts, scan, offers, coupons, services, events] =
+      await Promise.all([
+        isClipsRouteAccessible(),
+        isIntakeRouteAccessible(),
+        probeApiRoute("/rfq"),
+        probeApiRoute("/jobs"),
+        probeApiRoute("/vendor/payouts"),
+        probeApiRoute("/vendor/pickup/verify"),
+        isBundlesRouteAccessible(),
+        isCouponsRouteAccessible(),
+        readStorefrontFlag("services_live"),
+        readStorefrontFlag("events_live"),
+      ]);
 
     caps.clips = clips;
     caps.intake = intake;
@@ -124,6 +126,8 @@ async function resolveCapabilitiesUnbounded(): Promise<VendorNavCapabilities> {
     caps.scan = scan;
     caps.offers = offers;
     caps.coupons = coupons;
+    caps.services = services;
+    caps.events = events;
 
     for (const key of CORE_VISIBLE) {
       caps[key] = true;
