@@ -90,7 +90,8 @@ export function cldLogoUrl(
   if (value.startsWith("https://")) {
     const match = CLOUDINARY_UPLOAD_URL.exec(value);
     if (!match) {
-      return value;
+      // Only Cloudinary-hosted logos are delivered; other hosts fall back to initials.
+      return "";
     }
     return `${match[1]}${transform}/${match[2]}`;
   }

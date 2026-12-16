@@ -127,9 +127,7 @@ describe("cldLogoUrl / cldCoverUrl", () => {
       "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_160/shops/logo",
     );
     expect(cldLogoUrl("http://insecure.example/logo.png", { width: 160 })).toBe("");
-    expect(cldLogoUrl("https://other.example/logo.png", { width: 160 })).toBe(
-      "https://other.example/logo.png",
-    );
+    expect(cldLogoUrl("https://other.example/logo.png", { width: 160 })).toBe("");
   });
 
   it("smart-crops covers with c_fill,g_auto at 21:9", async () => {

@@ -34,7 +34,7 @@ export function VendorCoverImage({
     // Smart-crop (c_fill,g_auto) to the 21:9 banner; vendors keep text in the centre 60%.
     const src = cldCoverUrl(coverUrl, { width: 720 });
     if (!src) {
-      return null;
+      return <div aria-hidden className="h-full w-full bg-bg-2" />;
     }
     const srcSet = [360, 720, 1080]
       .map((width) => `${cldCoverUrl(coverUrl, { width })} ${width}w`)

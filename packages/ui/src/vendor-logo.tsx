@@ -20,17 +20,15 @@ export function logoShapeForAspect(width: number, height: number): LogoShape {
   return width / height > WIDE_LOGO_ASPECT ? "wide" : "round";
 }
 
-/** First letter of the shop name, used when there is no logo (or it fails to load). */
+/** Up to two initials of the shop name, used when there is no logo (or it fails to load). */
 export function logoInitials(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) {
     return "?";
   }
   const words = trimmed.split(/\s+/).filter(Boolean);
-  const letters =
-    words.length > 1
-      ? `${words[0]?.charAt(0) ?? ""}${words[1]?.charAt(0) ?? ""}`
-      : trimmed.charAt(0);
+  const first = (word: string | undefined) => Array.from(word ?? "")[0] ?? "";
+  const letters = words.length > 1 ? `${first(words[0])}${first(words[1])}` : first(trimmed);
   return letters.toUpperCase();
 }
 
@@ -99,6 +97,7 @@ export function VendorLogo({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+    maxWidth: "100%",
     overflow: "hidden",
     height: size,
     width: wide ? Math.round(size * 1.75) : size,

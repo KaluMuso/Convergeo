@@ -105,7 +105,7 @@ export function CoverUpload({
           data-testid="cover-safe-zone"
           className="pointer-events-none absolute inset-y-[10%] left-[20%] right-[20%] rounded-md border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)]"
         >
-          <span className="absolute -top-0.5 left-1 -translate-y-full rounded bg-black/60 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-semibold text-white">
             {t("profile.cover.safeZone")}
           </span>
         </div>

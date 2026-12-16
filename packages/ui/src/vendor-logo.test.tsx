@@ -63,7 +63,7 @@ describe("VendorLogo", () => {
     dims.w = 80;
     dims.h = 200;
     const tall = render(<VendorLogo src={src} name="Shop" size={56} />);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect((tall.container.firstElementChild as HTMLElement).dataset.logoShape).toBe("round");
     vi.unstubAllGlobals();
   });

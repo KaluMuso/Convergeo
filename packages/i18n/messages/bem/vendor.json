@@ -600,7 +600,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
-      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
@@ -1067,7 +1067,7 @@
       "upload": "Upload logo",
       "uploading": "Uploading…",
       "uploadFailed": "Logo upload failed. Try again.",
-      "help": "Square images work best. Resized before upload to save data.",
+      "help": "⚠ Upload your whole logo. Shoppers always see all of it, never cropped. Resized before upload to save data.",
       "sizeGuide": "⚠ Best: PNG or JPG, at least 400 px tall, logo centred on a plain or transparent background. Wide logos (over 3:2) show in a rounded rectangle; square or tall logos show in a circle.",
       "previewTitle": "⚠ How shoppers see it",
       "fit": "⚠ Fit",
