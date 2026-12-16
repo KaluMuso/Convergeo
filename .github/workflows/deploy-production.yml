@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           # PRs may skip heavy tiers; master pushes and the nightly run never do.
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=master&status=completed&per_page=30" > /tmp/master-ci-runs.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=master&per_page=50" > /tmp/master-ci-runs.json
           python3 scripts/ci/require_green_master.py /tmp/master-ci-runs.json "$GITHUB_SHA"
 
   deploy-api:

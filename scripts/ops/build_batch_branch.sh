@@ -9,6 +9,11 @@ repo="${GITHUB_REPOSITORY:-KaluMuso/Convergeo}"
 git fetch -q origin master
 git checkout -q -B "batch/${name}" origin/master
 declare -A touched
+# Required check names come from the live master ruleset, not a hardcoded list.
+mapfile -t required < <(gh api "repos/${repo}/rules/branches/master" \
+  --jq '.[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context')
+[ "${#required[@]}" -gt 0 ] || { echo "could not read required checks" >&2; exit 2; }
+scope="$(dirname "$0")/../ci/detect_ci_scope.py"
 for pr in "$@"; do
   json="$(gh api "repos/${repo}/pulls/${pr}")"
   [ "$(jq -r .draft <<<"$json")" = false ] || { echo "#${pr} is a draft" >&2; exit 3; }
@@ -16,17 +21,22 @@ for pr in "$@"; do
   jq -e '[.labels[].name]|index("review-approved")' <<<"$json" >/dev/null \
     || { echo "#${pr} lacks review-approved" >&2; exit 3; }
   sha="$(jq -r .head.sha <<<"$json")"
-  sc="$(gh api "repos/${repo}/commits/${sha}/status" --jq .state)"
-  [ "$sc" = success ] || { echo "#${pr} checks not green (${sc})" >&2; exit 3; }
-  # Never batch money/auth/migration/CI-gate PRs: those merge alone with their own words.
+  runs="$(gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" --paginate --jq '.check_runs[]|{name,status,conclusion}' | jq -s .)"
+  for ctx in "${required[@]}"; do
+    # Review verdict is evaluated on the batch PR itself; the rest must be green here.
+    [ "$ctx" = "Review verdict" ] && continue
+    jq -e --arg c "$ctx" '[.[]|select(.name==$c and .status=="completed" and (.conclusion=="success" or .conclusion=="skipped" or .conclusion=="neutral"))]|length>0' <<<"$runs" >/dev/null \
+      || { echo "#${pr}: required check '${ctx}' is not green on ${sha:0:8}" >&2; exit 3; }
+  done
+  files="$(gh api "repos/${repo}/pulls/${pr}/files" --paginate --jq '.[].filename')"
+  # Never batch money/auth/RLS/migration/CI-gate PRs (same patterns as the CI tier script).
+  if ! bad="$(python3 "$scope" --lane2 <<<"$files")"; then
+    echo "#${pr} touches lane 2 files, not batchable: ${bad}" >&2; exit 3
+  fi
   while read -r f; do
-    case "$f" in
-      supabase/*|.github/*|scripts/ci/*|services/api/app/services/payments*|services/api/app/services/ledger*|services/api/app/services/escrow*|services/api/app/services/payouts*|services/api/app/routers/webhooks_lenco*|services/api/app/core/auth*)
-        echo "#${pr} touches ${f}: not batchable (lane 2)" >&2; exit 3;;
-    esac
     [ -z "${touched[$f]:-}" ] || { echo "#${pr} and #${touched[$f]} both touch ${f}: not unrelated" >&2; exit 3; }
     touched[$f]="$pr"
-  done < <(gh api "repos/${repo}/pulls/${pr}/files" --paginate --jq '.[].filename')
+  done <<<"$files"
   git fetch -q origin "pull/${pr}/head"
   git merge --no-ff -q -m "batch: include #${pr}" FETCH_HEAD \
     || { git merge --abort; echo "#${pr} conflicts with the batch; drop it" >&2; exit 4; }

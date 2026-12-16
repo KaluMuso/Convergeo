@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 
-from detect_ci_scope import OUTPUTS, classify
+from detect_ci_scope import OUTPUTS, classify, lane2_files
 
 
 def pr(files: list[str] | None, base: str = "release/2026-11-next", head: str = "feat/x"):
@@ -89,6 +91,24 @@ class DetectCiScopeTests(unittest.TestCase):
                      "services/api/tests/test_f1_payout_real_stack.py",
                      "services/api/tests/conftest.py"):
             self.assertTrue(pr([path], base="master")["run_heavy"], path)
+
+    def test_heavy_job_test_files_are_never_test_only(self) -> None:
+        # Every API test file that ci.yml names explicitly (heavy jobs, DB jobs, ignore
+        # lists) or that is DB-backed by name must keep normal tiering.
+        ci = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+        named = sorted(set(re.findall(r"\btests/(test_[A-Za-z0-9_]+\.py)", ci)))
+        self.assertGreater(len(named), 10, "ci.yml parse found too few test files")
+        by_name = ["test_authz_matrix.py", "test_x_pg.py", "test_y_db.py", "test_z_real_stack.py"]
+        for name in named + by_name:
+            result = pr([f"services/api/tests/{name}"], base="master")
+            self.assertTrue(result["run_security"] and result["run_heavy"], name)
+
+    def test_lane2_files_flag_money_auth_migration_and_ci(self) -> None:
+        for path in ("supabase/migrations/2026_x.sql", ".github/workflows/ci.yml",
+                     "scripts/ci/detect_ci_scope.py", "services/api/app/services/payments/x.py",
+                     "services/api/app/core/auth.py"):
+            self.assertEqual(lane2_files([path]), [path])
+        self.assertEqual(lane2_files(["apps/customer/app/page.tsx", "docs/a.md"]), [])
 
     def test_docs_txt_is_not_docs_only(self) -> None:
         result = pr(["docs/ops/lenco/f2-required-nodes.txt"])

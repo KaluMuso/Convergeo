@@ -98,13 +98,28 @@ MONEY = re.compile(
 )
 
 # Unit-test-only files (ported from draft #1274). Production code, fixtures,
-# DB-backed/real-stack suites and tests/rls are deliberately NOT here: they feed
-# the heavy gates. A test-only change cannot alter the shipped bundle, the
+# DB-backed/real-stack suites (_db, _pg), the authz matrix, tests/rls and any test
+# file ci.yml names (test_detect_ci_scope checks this) are deliberately NOT here:
+# they feed the heavy gates. A test-only change cannot alter the shipped bundle, the
 # migration ledger or the real-stack money path, so perf, typegen and real-stack
 # are skipped on the PR and still run on master.
+# Test files that ci.yml runs by name in a DB/heavy/special job. They look like unit
+# tests but their gate is not the plain shard run, so they never count as test-only.
+# test_detect_ci_scope.py fails if ci.yml names a file that is missing from this list.
+CI_NAMED_TESTS = (
+    "test_admin_role_route_matrix", "test_canonical_migration_reentrant",
+    "test_configurable_admin_roles", "test_db_adapter", "test_event_release",
+    "test_kyc_state", "test_listing_below_median", "test_review_aggregate",
+    "test_search_analytics", "test_seed_staging", "test_service_escrow",
+    "test_staging_cod_fixture", "test_ticket_purchase", "test_ticket_scan_sync",
+    "test_ticket_transfer", "test_ticket_verify", "test_ticket_wallet",
+    "test_vendor_analytics",
+)
+
 TEST_ONLY = re.compile(
     r"^(?:"
-    r"services/api/tests/test_(?!.*(?:_db|real_stack|rls))[^/]*\.py"
+    r"services/api/tests/(?!(?:" + "|".join(CI_NAMED_TESTS) + r")\.py$)"
+    r"test_(?!.*(?:_db|_pg|real_stack|rls|authz_matrix))[^/]*\.py"
     r"|(?:apps|packages)/.*(?:\.(?:test|spec)\.tsx?|/__tests__/[^/]+\.tsx?)"
     r")$"
 )
@@ -242,7 +257,17 @@ def changed_files(base_sha: str) -> list[str] | None:
     return [line for line in out.splitlines() if line]
 
 
+def lane2_files(files: Iterable[str]) -> list[str]:
+    """Files that make a PR lane 2 (money/auth/RLS/migration/CI gate): never batchable."""
+    return [f for f in files if INFRA.match(f) or MONEY.match(f) or DB.match(f)]
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--lane2":
+        # usage: detect_ci_scope.py --lane2 < file-list ; prints offending files, exit 1 if any
+        bad = lane2_files(line.strip() for line in sys.stdin if line.strip())
+        print("\n".join(bad))
+        return 1 if bad else 0
     event = os.environ.get("EVENT_NAME", "")
     files = changed_files(os.environ.get("BASE_SHA", "")) if event == "pull_request" else []
     result = classify(
