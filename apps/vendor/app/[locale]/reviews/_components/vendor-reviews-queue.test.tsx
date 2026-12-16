@@ -51,4 +51,38 @@ describe("VendorReviewsQueue", () => {
     expect(screen.queryByTestId("reviews-empty-state")).toBeNull();
     expect(request).not.toHaveBeenCalled();
   });
+
+  it("shows the stored masked reply, not the typed text, after saving (#1604)", async () => {
+    const user = userEvent.setup();
+    const review = {
+      id: "r1",
+      order_item_id: "i1",
+      rating: 5,
+      body: "Great",
+      photos: [],
+      vendor_reply: null,
+      vendor_reply_at: null,
+      reply_editable_until: null,
+      item_title: "Phone",
+      created_at: "2026-12-16T10:00:00Z",
+    };
+    request.mockResolvedValueOnce([review]);
+    request.mockResolvedValueOnce({
+      ...review,
+      vendor_reply: "Call [contact or link removed]",
+      vendor_reply_at: "2026-12-16T12:03:14Z",
+      reply_editable_until: "2099-01-01T00:00:00Z",
+    });
+    render(<VendorReviewsQueue locale="en" />);
+    const box = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    await user.type(box, "Call 0961111111");
+    await user.click(screen.getByRole("button", { name: "vendor.reviews.actions.submit" }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
+        "Call [contact or link removed]",
+      ),
+    );
+    expect(screen.queryByDisplayValue(/0961111111/)).toBeNull();
+  });
 });

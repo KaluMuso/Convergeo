@@ -34,6 +34,7 @@ import {
   type DispatchOrderEvent,
 } from "./_components/dispatch-timeline";
 import { DoorPaymentBlock } from "./_components/door-payment";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import { OrderPostDeliveryActions } from "./_components/order-post-delivery-actions";
 import { ReportProblemBlock } from "./_components/report-problem";
 import { ReviewPromptBlock } from "./_components/review-prompt";
@@ -169,10 +170,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
   // A finished delivery has nothing left to pay or hand over (#1601).
-  const deliveryFinished =
-    courierDelivery?.status === "delivered" ||
-    courierDelivery?.status === "cancelled" ||
-    ["delivered", "completed", "cancelled"].includes(order.status);
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
   if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
