@@ -9,7 +9,7 @@ export type ProductCardDensity = "default" | "compact";
 export type ProductCardProps = {
   as?: "article" | "div";
   title: string;
-  vendorLabel: string;
+  vendorLabel: ReactNode;
   media?: ReactNode;
   categoryColor?: string;
   badge?: ReactNode;
@@ -222,7 +222,7 @@ export function ProductCard({
         {ngwee != null ? (
           <PriceBlock ngwee={ngwee} oldNgwee={oldNgwee} savingsLabel={savingsLabel} />
         ) : null}
-        <p className="v-card__vendor m-0 truncate">{vendorLabel}</p>
+        <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
         {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
       </div>
     </Component>

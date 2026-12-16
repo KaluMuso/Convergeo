@@ -41,7 +41,7 @@ continue to select Puppeteer's matching Chrome for Testing by default. The hoste
 installed Chrome's normal sandbox and certificate checks, with no sandbox-bypass
 flags or manual host-policy edits. Puppeteer's Chrome for Testing revision and
 the hosted installed package report the same `155.0.8059.39` browser version.
-Browser launch and all five routes must pass the unchanged budgets. The workflow
+Browser launch and all six routes must pass the unchanged budgets. The workflow
 collects Lighthouse only for the candidate and applies absolute assertions;
 its base-build comparison covers bundles only. Earlier Chrome 154 scores are
 not a relative baseline for this browser. Any future Lighthouse comparison

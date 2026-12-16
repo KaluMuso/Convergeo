@@ -46,6 +46,18 @@ export type ReconciliationTile = {
   source_version?: string | null;
   input_fingerprint?: string | null;
   discrepancies?: Record<string, unknown>;
+  caveat_notes?: string[];
+  unmatched_payments?: UnmatchedPayment[];
+  provider_ledger_balance_ngwee?: number | null;
+  provider_available_balance_ngwee?: number | null;
+};
+
+export type UnmatchedPayment = {
+  side: "lenco" | "ledger";
+  amount_ngwee: number | null;
+  date: string | null;
+  reference: string;
+  reason: string;
 };
 
 export type CatalogCounts = {

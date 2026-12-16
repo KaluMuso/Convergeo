@@ -44,6 +44,7 @@ class VerifyPickupResponse(StrictModel):
     to_status: str
     event: str
     token_version: int
+    buyer_name: str | None = None
 
 
 def _single_row(response: Any) -> dict[str, Any] | None:
@@ -79,8 +80,37 @@ def _load_vendor_for_owner(
     return row
 
 
-def _to_response(result: PickupVerifyResult) -> VerifyPickupResponse:
+def _buyer_name(service_client: _ServiceRoleClient, order_id: str) -> str | None:
+    """Best-effort buyer display name so the vendor can greet the right person."""
+    try:
+        order = _single_row(
+            service_client.client.table("orders")
+            .select("customer_id, is_gift")
+            .eq("id", order_id)
+            .maybe_single()
+            .execute()
+        )
+        # Gift orders: the payer is not the person collecting, so show no name.
+        if not order or not order.get("customer_id") or order.get("is_gift"):
+            return None
+        profile = _single_row(
+            service_client.client.table("profiles")
+            .select("display_name")
+            .eq("id", str(order["customer_id"]))
+            .maybe_single()
+            .execute()
+        )
+        name = str((profile or {}).get("display_name") or "").strip()
+        return name or None
+    except Exception:
+        return None
+
+
+def _to_response(
+    result: PickupVerifyResult, service_client: _ServiceRoleClient
+) -> VerifyPickupResponse:
     return VerifyPickupResponse(
+        buyer_name=_buyer_name(service_client, result.order_id),
         order_id=result.order_id,
         from_status=result.transition.from_status.value,
         to_status=result.transition.to_status.value,
@@ -104,7 +134,7 @@ def verify_pickup(
             vendor_id=vendor_id,
             actor_id=current_user.id,
         )
-        return _to_response(result)
+        return _to_response(result, service_client)
 
     assert body.order_id is not None and body.pin is not None
     result = verify_pickup_by_pin(
@@ -113,4 +143,4 @@ def verify_pickup(
         vendor_id=vendor_id,
         actor_id=current_user.id,
     )
-    return _to_response(result)
+    return _to_response(result, service_client)

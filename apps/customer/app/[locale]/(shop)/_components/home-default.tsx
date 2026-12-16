@@ -6,6 +6,7 @@ import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import Link from "next/link";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { bookAVisitPath } from "../../../../lib/book-a-visit";
 import { fetchJson } from "../../../../lib/fetch-json";
 import { ExternalUrlImage } from "../../../../lib/media/external-url-image";
 
@@ -46,6 +47,7 @@ type CatalogApiItem = {
   title: string;
   product_slug: string | null;
   vendor_name: string;
+  vendor_slug?: string | null;
   price_ngwee: number;
   compare_at_ngwee?: number | null;
   condition: string;
@@ -111,6 +113,7 @@ function mapListing(item: CatalogApiItem): CatalogListing {
     title: item.title,
     productSlug: item.product_slug,
     vendorName: item.vendor_name,
+    vendorSlug: item.vendor_slug ?? null,
     priceNgwee: item.price_ngwee,
     oldNgwee: item.compare_at_ngwee ?? undefined,
     condition: item.condition,
@@ -417,7 +420,10 @@ export function HomeProductRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -451,8 +457,8 @@ export function HomeSellCta({ locale, t }: HomeSellCtaProps) {
         <p className="text-body text-panel-muted">{t("home.sellCta.body")}</p>
       </div>
       <LinkButton
-        href={`/${locale}/sell`}
-        variant="primary"
+        href={bookAVisitPath(locale)}
+        variant="onPanel"
         className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
         LinkComponent={Link}
       >
@@ -498,7 +504,10 @@ export function HomeServicesRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>
@@ -594,7 +603,10 @@ export function HomeVendorsRail({
         <h2 id={id} className="font-display text-h3 font-bold text-display-ink">
           {title}
         </h2>
-        <Link href={viewAllHref} className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary">
+        <Link
+          href={viewAllHref}
+          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+        >
           {viewAllLabel}
         </Link>
       </div>

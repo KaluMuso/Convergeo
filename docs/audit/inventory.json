@@ -2587,6 +2587,12 @@
     },
     {
       "method": "GET",
+      "path": "/vendor/listings/canonical-search",
+      "tags": "vendor-listings",
+      "summary": "Search Canonical Products"
+    },
+    {
+      "method": "GET",
       "path": "/vendor/listings/canonical/{product_id}",
       "tags": "vendor-listings",
       "summary": "Get Canonical Preview"

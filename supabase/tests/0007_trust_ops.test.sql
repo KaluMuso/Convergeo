@@ -17,13 +17,15 @@ begin
 end;
 $$;
 
+-- TEST-ONLY: lets the tester switch to service_role below. Never copy into a migration.
+grant service_role to vergeo_rls_tester;
 grant all on table auth.users to service_role;
 grant usage on schema public, auth, extensions to vergeo_rls_tester, service_role;
 grant all on all tables in schema public to vergeo_rls_tester, service_role;
 grant execute on all functions in schema public to vergeo_rls_tester, service_role;
 grant execute on all functions in schema extensions to vergeo_rls_tester, service_role;
 
-select extensions.plan(14);
+select extensions.plan(17);
 
 -- ---------------------------------------------------------------------------
 -- Fixture seed (service_role bypasses RLS)
@@ -545,6 +547,45 @@ select extensions.lives_ok(
   $$insert into public.reviews (order_item_id, rating, body)
     values ('e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 4, 'Verified purchase review')$$,
   'verified-purchase review insert succeeds for order owner'
+);
+
+-- Service-role (API) insert: ownership is checked by the API, so the trigger must not
+-- demand auth.uid(); status gate must still hold. e1e1 is already reviewed above, so the
+-- unique violation (23505) proves the BEFORE INSERT trigger let the service role through.
+select set_config(
+  'request.jwt.claims',
+  json_build_object('role', 'service_role')::text,
+  true
+);
+set local role service_role;
+
+select extensions.throws_ok(
+  $$insert into public.reviews (order_item_id, rating, body)
+    values ('e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 4, 'api insert')$$,
+  '23505',
+  null,
+  'service-role review insert passes verified-purchase trigger (reaches unique check)'
+);
+
+select extensions.throws_ok(
+  $$insert into public.reviews (order_item_id, rating, body)
+    values ('c0c0c0c0-c0c0-c0c0-c0c0-c0c0c0c0c0c0', 4, 'too early via api')$$,
+  'P0001',
+  null,
+  'service-role review on non-delivered order still denied by status gate'
+);
+
+set local role vergeo_rls_tester;
+
+-- Logged-in non-owner must still be rejected by the ownership check (not service_role).
+select pg_temp.set_auth('55555555-5555-5555-5555-555555555555');
+
+select extensions.throws_ok(
+  $$insert into public.reviews (order_item_id, rating, body)
+    values ('e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 1, 'not the buyer')$$,
+  'P0001',
+  'review author must be the order customer',
+  'authenticated non-owner still rejected by trigger ownership check'
 );
 
 -- Non-owner insert denied (RLS + trigger)

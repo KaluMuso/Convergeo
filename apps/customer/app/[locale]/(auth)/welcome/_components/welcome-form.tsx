@@ -2,11 +2,15 @@
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { Button } from "@vergeo/ui/src/button";
+import { WhatsappOptInField } from "@vergeo/ui/src/whatsapp-opt-in-field";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import { LocaleSwitcher, type LocaleSwitcherLabels } from "../../../_components/locale-switcher";
-import { createAccountApiClient } from "../../../account/_components/account-api";
+import {
+  createAccountApiClient,
+  patchWhatsappOptInIfTicked,
+} from "../../../account/_components/account-api";
 import {
   ONBOARDING_INTERESTS,
   resolvePostAuthPath,
@@ -22,6 +26,8 @@ export type WelcomeFormLabels = {
   continuing: string;
   skip: string;
   error: string;
+  whatsappOptIn: string;
+  whatsappStopHint: string;
 };
 
 type WelcomeFormProps = {
@@ -36,6 +42,7 @@ export function WelcomeForm({ locale, labels, localeSwitcherLabels, nextParam }:
   const [selected, setSelected] = useState<OnboardingInterest[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
 
   const destination = useMemo(
     () => resolvePostAuthPath(locale, nextParam, `/${locale}`),
@@ -57,6 +64,7 @@ export function WelcomeForm({ locale, labels, localeSwitcherLabels, nextParam }:
     try {
       const api = createAccountApiClient(getToken);
       await api.completeOnboarding({ interests, locale });
+      await patchWhatsappOptInIfTicked((body) => api.patchPreferences(body), whatsappOptIn);
       router.push(destination);
       router.refresh();
     } catch {
@@ -106,6 +114,15 @@ export function WelcomeForm({ locale, labels, localeSwitcherLabels, nextParam }:
           })}
         </div>
       </section>
+
+      <WhatsappOptInField
+        id="welcome-whatsapp-opt-in"
+        label={labels.whatsappOptIn}
+        stopHint={labels.whatsappStopHint}
+        checked={whatsappOptIn}
+        disabled={loading}
+        onChange={setWhatsappOptIn}
+      />
 
       {error ? (
         <p role="alert" className="text-center text-sm text-danger">

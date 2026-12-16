@@ -102,6 +102,11 @@ SCENARIOS: dict[str, tuple[Expect, ...]] = {
 def _coupon_variant(plan: tuple[Expect, ...]) -> tuple[Expect, ...]:
     out: list[Expect] = []
     for e in plan:
+        if e.step == "payout":
+            # Payouts need the vendor's whole balance to clear the minimum (K200 in the
+            # pilot); a single K25 coupon order never does, and payout mechanics are
+            # covered by the plain `happy` scenario.
+            continue
         out.append(Expect(e.step, e.order_status, dict(e.kind_counts), e.escrow, coupon=True))
     return tuple(out)
 
@@ -387,18 +392,27 @@ class JourneyApi:
 
     def vendor_post(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         resp = self.api.http.post(path, headers=self._vendor(), json=body or {})
-        resp.raise_for_status()
+        _raise_with_body(resp)
         return cast(dict[str, Any], resp.json())
 
     def buyer_post(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         resp = self.api.http.post(path, headers=self._buyer(), json=body or {})
-        resp.raise_for_status()
+        _raise_with_body(resp)
         return cast(dict[str, Any], resp.json())
 
     def order_detail(self) -> dict[str, Any]:
         resp = self.api.http.get(f"/account/orders/{self.cfg.order_id}", headers=self._buyer())
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
+
+
+def _raise_with_body(resp: Any) -> None:
+    """raise_for_status, but keep the API's error body (code/message only, no secrets)."""
+    if resp.status_code >= 400:
+        raise RuntimeError(
+            f"{resp.request.method} {resp.request.url.path} -> "
+            f"{resp.status_code}: {resp.text[:300]}"
+        )
 
 
 def _observe(
@@ -536,8 +550,19 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
         japi.buyer_post(f"/orders/{oid}/confirm-received")
         out.append(_observe("confirm_received", cfg, japi, ledger))
         if flow == "return":
+            # The API requires >=1 evidence path under orders/<customer>/<order>/ (it checks the
+            # prefix, not that a file exists), so an empty list is always a 400.
+            customer_id = _uuid_literal(
+                ledger.db.scalar(
+                    "SELECT customer_id::text FROM public.orders "
+                    f"WHERE id = '{_uuid_literal(oid)}'::uuid;"
+                )
+                or ""
+            )
+            evidence = [f"orders/{customer_id}/{_uuid_literal(oid)}/drill-return-evidence.jpg"]
             sub = japi.buyer_post(
-                "/returns", {"order_item_id": cfg.order_item_id, "lane": 1, "evidence_paths": []}
+                "/returns",
+                {"order_item_id": cfg.order_item_id, "lane": 1, "evidence_paths": evidence},
             )
             out.append(_observe("return_submitted", cfg, japi, ledger))
             resp = japi.vendor_post(f"/returns/{sub['id']}/respond", {"action": "accept"})
@@ -547,6 +572,8 @@ def collect_live(cfg: JourneyConfig) -> list[dict[str, Any]]:
             return out
         api.release_tick()
         out.append(_observe("release", cfg, japi, ledger))
+        if cfg.scenario.startswith("coupon_"):
+            return out
         api.payouts_tick()
         vendor_id = str(japi.order_detail().get("vendor_id", "")).replace("'", "")
         latest = ledger.db.scalar(

@@ -204,7 +204,7 @@ def require_delivery_partner_consent(order_ctx: dict[str, Any]) -> None:
             code="delivery_consent_required",
             message=(
                 "The customer has not agreed to share their delivery details with a "
-                "courier. Ask them to allow it in the app, or deliver with Vergeo5 staff."
+                "courier. Ask them to allow it in the app, or deliver with Convergeo staff."
             ),
             http_status=409,
             details={"message_key": "admin.dispatch.errors.consentRequired"},

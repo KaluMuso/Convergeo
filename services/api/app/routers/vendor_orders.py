@@ -101,6 +101,8 @@ class OrderDetailResponse(StrictModel):
     delivery_fee_ngwee: int
     created_at: str
     customer_id: str
+    #: Cash orders only: the number the shop or rider calls before dispatch (own shop only).
+    customer_phone: str | None = None
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -186,7 +188,7 @@ def _gift_recipient_for_order(
     return {
         "recipient_name": str(gift["recipient_name"]),
         "recipient_phone": str(gift["recipient_phone"]),
-        "shop_name": str(vendor.get("display_name") or "Vergeo5") if vendor else "Vergeo5",
+        "shop_name": str(vendor.get("display_name") or "Convergeo") if vendor else "Convergeo",
     }
 
 
@@ -274,7 +276,7 @@ def order_is_vendor_self_delivery(order_id: str) -> bool:
 
 
 def courier_dispatch_owns_shipping(order_id: str | None = None) -> bool:
-    """True when Vergeo5 courier dispatch, not the vendor, ships delivery orders.
+    """True when Convergeo courier dispatch, not the vendor, ships delivery orders.
 
     The ``courier_dispatch`` flag puts every delivery order on the platform's
     dispatch board, and an order with an in-flight dispatch is being carried by a
@@ -442,7 +444,12 @@ def _vendor_reject_refund_key(order_id: str) -> str:
     return f"vendor-reject-{order_id}"
 
 
-def _start_vendor_reject_refund(service_client: _ServiceRoleClient, *, order_id: str) -> bool:
+def _start_vendor_reject_refund(
+    service_client: _ServiceRoleClient,
+    *,
+    order_id: str,
+    alert: str = "vendor_reject_refund_pending",
+) -> bool:
     """Create the full refund for a paid order the vendor just rejected.
 
     The refund goes ONLY to the number that paid (``resolve_operator_refund_destination``
@@ -467,13 +474,53 @@ def _start_vendor_reject_refund(service_client: _ServiceRoleClient, *, order_id:
         logger.error(
             "vendor reject refund not created; support must retry",
             extra={
-                "alert": "vendor_reject_refund_pending",
+                "alert": alert,
                 "order_id": order_id,
                 "error_code": getattr(exc, "code", type(exc).__name__),
             },
         )
         return False
     return True
+
+
+def _load_cod_customer_phone(
+    service_client: _ServiceRoleClient, order_row: dict[str, Any]
+) -> str | None:
+    """Cash orders only: the buyer's call number (profile phone, else the checkout phone).
+
+    Callers have already checked that the order belongs to the requesting shop; a prepaid
+    order never exposes a phone here.
+    """
+    if not bool(order_row.get("cod")):
+        return None
+    # Data minimisation: once the order is over, the shop no longer needs the number.
+    if str(order_row.get("status")) in {"completed", "cancelled"}:
+        return None
+    customer_id = order_row.get("customer_id")
+    if isinstance(customer_id, str):
+        profile = _single_row(
+            service_client.client.table("profiles")
+            .select("phone")
+            .eq("id", customer_id)
+            .maybe_single()
+            .execute()
+        )
+        phone = (profile or {}).get("phone")
+        if isinstance(phone, str) and phone.strip():
+            return phone.strip()
+    group_id = order_row.get("checkout_group_id")
+    if isinstance(group_id, str):
+        group = _single_row(
+            service_client.client.table("checkout_groups")
+            .select("contact_phone")
+            .eq("id", group_id)
+            .maybe_single()
+            .execute()
+        )
+        phone = (group or {}).get("contact_phone")
+        if isinstance(phone, str) and phone.strip():
+            return phone.strip()
+    return None
 
 
 def _build_order_detail(
@@ -494,6 +541,7 @@ def _build_order_detail(
         delivery_fee_ngwee=int(order_row.get("delivery_fee_ngwee") or 0),
         created_at=str(order_row["created_at"]),
         customer_id=str(order_row["customer_id"]),
+        customer_phone=_load_cod_customer_phone(service_client, order_row),
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(
@@ -658,7 +706,7 @@ def ship_vendor_order(
     ):
         raise AppError(
             code="orders.courier_dispatch_ships",
-            message="Vergeo5 courier dispatch ships this order; hand the parcel to the rider",
+            message="Convergeo courier dispatch ships this order; hand the parcel to the rider",
             http_status=409,
             details={"message_key": "vendor.orders.courierDispatchShips"},
         )

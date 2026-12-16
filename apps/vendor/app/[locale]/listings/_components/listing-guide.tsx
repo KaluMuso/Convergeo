@@ -13,12 +13,12 @@ export function ListingTipsPanel({ defaultOpen = false }: { defaultOpen?: boolea
   const t = useTranslations("vendor");
   return (
     <details
-      className="group rounded-xl border border-border bg-surface p-3"
+      className="group min-w-0 rounded-xl border border-border bg-surface p-3"
       open={defaultOpen}
       data-testid="vendor-listing-tips"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-text">
-        <span>{t("listings.guide.heading")}</span>
+        <span className="min-w-0 flex-1">{t("listings.guide.heading")}</span>
         <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-90">
           ›
         </span>
@@ -40,11 +40,11 @@ export function ListingStatusGuide() {
   const t = useTranslations("vendor");
   return (
     <details
-      className="group rounded-xl border border-border bg-bg-2 p-3"
+      className="group min-w-0 rounded-xl border border-border bg-bg-2 p-3"
       data-testid="vendor-listing-status-guide"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-text">
-        <span>{t("listings.manage.statusGuide.heading")}</span>
+        <span className="min-w-0 flex-1">{t("listings.manage.statusGuide.heading")}</span>
         <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-90">
           ›
         </span>

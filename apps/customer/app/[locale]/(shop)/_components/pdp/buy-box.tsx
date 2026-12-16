@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   catalogSaleUnitLabels,
   formatListingQuantity,
@@ -21,6 +22,7 @@ import {
   type SaleUnitLabels,
   translateMadeToOrder,
 } from "../sale-quantity";
+import { SoldByVendorLabel } from "../seller-name-link";
 
 import { ConditionBadge, type ListingCondition } from "./condition-badge";
 import { PickupLocationPicker, type PickupLocationPickerLabels } from "./pickup-location-picker";
@@ -55,6 +57,7 @@ export type BuyBoxListing = {
 
 export type BuyBoxSellerSummary = {
   displayName: string;
+  vendorSlug?: string | null;
   ratingLabel: string | null;
   preferred: boolean;
 };
@@ -188,6 +191,7 @@ export function BuyBox({
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
+  const { askVergeo } = usePilotHideConfig();
   const [quantity, setQuantity] = useState(() =>
     clampQuantity(getMinimumQuantity(listing), listing),
   );
@@ -421,7 +425,15 @@ export function BuyBox({
       {seller ? (
         <div data-testid="pdp-buy-box-seller" className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium text-text">{seller.displayName}</p>
+            <p className="text-sm font-medium text-text">
+              <SoldByVendorLabel
+                template={String(t.raw("pdp.trust.seller"))}
+                locale={locale}
+                vendorSlug={seller.vendorSlug}
+                vendorName={seller.displayName}
+                data-testid="pdp-buy-box-seller-link"
+              />
+            </p>
             {seller.preferred && preferredBadgeLabel ? (
               <CornerRibbon trust="preferred" trustLabel={preferredBadgeLabel} />
             ) : null}
@@ -431,7 +443,11 @@ export function BuyBox({
       ) : null}
 
       <p
-        className={`text-sm font-medium ${listing.inStock ? "text-success" : "text-danger"}`}
+        className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
+          listing.inStock
+            ? "border-success bg-success/10 text-text"
+            : "border-danger bg-danger/10 text-text"
+        }`}
         data-testid="pdp-stock-state"
       >
         {stockLabel}
@@ -523,7 +539,25 @@ export function BuyBox({
       ) : (
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <NotifyBackInStock listingId={listing.id} locale={locale} similarHref="#pdp-related" />
+            {askVergeo ? (
+              <NotifyBackInStock
+                listingId={listing.id}
+                locale={locale}
+                similarHref="#pdp-related"
+              />
+            ) : (
+              <div className="flex flex-col gap-2" data-testid="pdp-out-of-stock">
+                <p className="m-0 font-display text-lg font-bold text-discount">
+                  {t("backInStock.unavailable")}
+                </p>
+                <a
+                  href="#pdp-related"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+                >
+                  {t("backInStock.seeSimilar")}
+                </a>
+              </div>
+            )}
           </div>
           {wishlistSlot}
         </div>

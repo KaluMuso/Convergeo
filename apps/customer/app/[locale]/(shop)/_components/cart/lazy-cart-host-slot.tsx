@@ -5,12 +5,9 @@ import { useTranslations } from "next-intl";
 
 import { readLeadTimePhrases } from "../sale-quantity";
 
-const CartHostSlot = dynamic(
-  () => import("./cart-host-slot").then((mod) => mod.CartHostSlot),
-  {
-    ssr: false,
-  },
-);
+const CartHostSlot = dynamic(() => import("./cart-host-slot").then((mod) => mod.CartHostSlot), {
+  ssr: false,
+});
 
 type LazyCartHostSlotProps = {
   locale: string;
@@ -45,6 +42,7 @@ export function LazyCartHostSlot({ locale }: LazyCartHostSlotProps) {
           pickup: t("cart.emptyTrustPickup"),
         },
         browseCta: t("cart.browseCta"),
+        emptyReturnsCta: t("cart.emptyReturnsCta"),
         openCart: t("cart.openCart"),
         loadErrorTitle: t("cart.loadErrorTitle"),
         loadErrorBody: t("cart.loadErrorBody"),
@@ -59,9 +57,7 @@ export function LazyCartHostSlot({ locale }: LazyCartHostSlotProps) {
           sqm: t("cart.saleUnits.sqm"),
         },
         madeToOrderLeadTime: raw("cart.madeToOrderLeadTime"),
-        leadTimeWhen: readLeadTimePhrases((form) =>
-          raw(`cart.leadTimeWhen.${form}`),
-        ),
+        leadTimeWhen: readLeadTimePhrases((form) => raw(`cart.leadTimeWhen.${form}`)),
       }}
     />
   );

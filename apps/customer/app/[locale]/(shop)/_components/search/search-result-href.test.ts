@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { searchResultHref } from "./search-result-href";
+import { searchResultHref, vendorShopHref } from "./search-result-href";
 
 /**
  * Regression: live search emitted `/en/p/{entity_id}` (UUID) while the PDP
  * looks up `GET /products/{slug}` — producing soft-404 "Product not found"
  * for every real hit (product UUID and listing UUID alike).
  */
+describe("vendorShopHref", () => {
+  it("points at the locale-prefixed vendor storefront", () => {
+    expect(vendorShopHref("en", "acme-shop", "Acme Shop")).toBe("/en/v/acme-shop");
+    expect(vendorShopHref("bem", "sun-traders", "Sun Traders", "v-1")).toBe("/bem/v/sun-traders");
+  });
+});
+
 describe("searchResultHref identity → PDP lookup", () => {
   it("links a product hit by public slug, never by entity UUID", () => {
     expect(

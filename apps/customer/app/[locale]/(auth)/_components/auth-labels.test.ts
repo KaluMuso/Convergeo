@@ -18,9 +18,16 @@ describe("localized login error labels", () => {
         const labels = createLoginLabels(locale, { auth: merged }, { variant });
         expect(labels.phone.phoneHelp).toBe(auth.login.phoneHelp);
         expect(labels.phone.phoneHelp).not.toMatch(/SMS|WhatsApp|短信|短消息/i);
-        expect(labels.phone.phoneHelp).toMatch(/email|e-mail|电子邮件/);
+        // English help ends with "No code?" and is followed by the email toggle control.
+        const helpMentionsEmail = locale !== "en";
+        const emailPattern = /email|e-mail|电子邮件/i;
+        if (helpMentionsEmail) {
+          expect(labels.phone.phoneHelp).toMatch(emailPattern);
+          expect(auth.signup.phoneHelp).toMatch(emailPattern);
+        } else {
+          expect(auth.login.emailToggle).toMatch(emailPattern);
+        }
         expect(auth.signup.phoneHelp).not.toMatch(/SMS|WhatsApp|短信|短消息/i);
-        expect(auth.signup.phoneHelp).toMatch(/email|e-mail|电子邮件/);
         expect(labels.email.network).toBe(
           "network" in auth.errors ? auth.errors.network : en.errors.network,
         );

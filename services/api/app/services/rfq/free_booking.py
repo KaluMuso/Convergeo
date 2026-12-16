@@ -172,19 +172,33 @@ def transition_free_booking(
         for state, (http, code, key) in _TRANSITION_ERRORS.items():
             if state in err or getattr(result, "sqlstate", None) == state:
                 raise AppError(
-                    code=code, message="Free booking transition refused",
-                    http_status=http, details={"message_key": key},
+                    code=code,
+                    message="Free booking transition refused",
+                    http_status=http,
+                    details={"message_key": key},
                 )
         lowered = err.lower()
         if "not found" in lowered:
-            raise AppError(code="not_found", message="Booking not found", http_status=404,
-                           details={"message_key": "services.freeBooking.errors.notFound"})
+            raise AppError(
+                code="not_found",
+                message="Booking not found",
+                http_status=404,
+                details={"message_key": "services.freeBooking.errors.notFound"},
+            )
         if "only the" in lowered:
-            raise AppError(code="forbidden", message="Not allowed", http_status=403,
-                           details={"message_key": "services.freeBooking.errors.forbidden"})
+            raise AppError(
+                code="forbidden",
+                message="Not allowed",
+                http_status=403,
+                details={"message_key": "services.freeBooking.errors.forbidden"},
+            )
         if "invalid transition" in lowered:
-            raise AppError(code="conflict", message="Invalid transition", http_status=409,
-                           details={"message_key": "services.freeBooking.errors.invalidTransition"})
+            raise AppError(
+                code="conflict",
+                message="Invalid transition",
+                http_status=409,
+                details={"message_key": "services.freeBooking.errors.invalidTransition"},
+            )
         raise RuntimeError(f"free booking transition failed: {err}")
     row = run_sql_script(_row_sql(f"id = {bid}"))
     if not row.ok or not row.rows:

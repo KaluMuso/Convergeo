@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import {
   LcClipboardList,
   LcLayoutGrid,
@@ -30,8 +31,10 @@ import {
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
-import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
+import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
+import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
@@ -60,6 +63,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [offline, setOffline] = useState(false);
   const [kycApp, setKycApp] = useState<KycApplication | null>(null);
   const [payoutMissing, setPayoutMissing] = useState<boolean | null>(null);
+  const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
   const cutoff = useDispatchCutoff();
 
@@ -119,6 +123,22 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     }
   }, []);
 
+  // Orders poll on their own screen; keep this count live too (#1576).
+  useDashboardRefresh(
+    queueClient,
+    (data) => {
+      setDashboard(data);
+      setError(null);
+      setOffline(false);
+      writeQueueCache({
+        saved_at: new Date().toISOString(),
+        dashboard: data,
+        queue: data.needs_action,
+      });
+    },
+    Boolean(session),
+  );
+
   useEffect(() => {
     if (sessionLoading) {
       return;
@@ -133,6 +153,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   useEffect(() => {
     if (!session) {
       setPayoutMissing(null);
+      setPayoutBalances(null);
       return;
     }
     let cancelled = false;
@@ -142,12 +163,14 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         if (cancelled) {
           return;
         }
+        setPayoutBalances(balances);
         const msisdn = balances.payout_msisdn?.trim() ?? "";
         setPayoutMissing(msisdn.length === 0);
       })
       .catch(() => {
         if (!cancelled) {
           setPayoutMissing(null);
+          setPayoutBalances(null);
         }
       });
     return () => {
@@ -204,7 +227,9 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   }
 
   const needsCount = dashboard?.queue_counts.needs_action ?? 0;
-  const takings = dashboard?.takings_ngwee ?? 0;
+  const customersPaidTodayNgwee = dashboard?.takings_ngwee ?? 0;
+  const itemValueNgwee = analyticsSummary?.gmv_ngwee;
+  const earnedNgwee = payoutBalances !== null ? vendorTotalEarnedNgwee(payoutBalances) : null;
 
   const kycApproved = kycApp
     ? isAuditableApproved({
@@ -301,15 +326,15 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       <VendorGrid cols="stats">
         <StatCard
           label={t("home.takings.label")}
-          value={formatK(takings)}
+          value={formatK(customersPaidTodayNgwee)}
           icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
           iconHue="teal"
           delta={
-            takings > 0
+            customersPaidTodayNgwee > 0
               ? { text: t("home.stats.live"), trend: "up" }
               : { text: t("home.stats.quiet"), trend: "neutral" }
           }
-          data-testid="vendor-home-stat-takings"
+          data-testid="vendor-home-stat-customers-paid"
         />
         <StatCard
           label={t("home.needsAction.heading")}
@@ -322,37 +347,26 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
               : { text: t("home.stats.caughtUp"), trend: "up" }
           }
         />
-        {analyticsSummary ? (
-          <>
-            <StatCard
-              label={t("home.analytics.views")}
-              value={analyticsSummary.total_views.toLocaleString()}
-              icon={<LcLayoutGrid className="size-5" duotone aria-hidden />}
-              iconHue="blue"
-            />
-            <StatCard
-              label={t("home.analytics.gmv")}
-              value={formatK(analyticsSummary.gmv_ngwee)}
-              icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
-              iconHue="green"
-            />
-          </>
-        ) : (
-          <>
-            <StatCard
-              label={t("home.analytics.orders")}
-              value="—"
-              icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
-              iconHue="slate"
-            />
-            <StatCard
-              label={t("home.analytics.gmv")}
-              value="—"
-              icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
-              iconHue="slate"
-            />
-          </>
-        )}
+        <StatCard
+          label={analyticsSummary ? t("home.analytics.views") : t("home.analytics.orders")}
+          value={analyticsSummary ? analyticsSummary.total_views.toLocaleString() : "—"}
+          icon={<LcLayoutGrid className="size-5" duotone aria-hidden />}
+          iconHue={analyticsSummary ? "blue" : "slate"}
+        />
+        <StatCard
+          label={t("home.analytics.gmv")}
+          value={itemValueNgwee !== undefined ? formatK(itemValueNgwee) : "—"}
+          icon={<LcShoppingBag className="size-5" duotone aria-hidden />}
+          iconHue={itemValueNgwee !== undefined ? "green" : "slate"}
+          data-testid="vendor-home-stat-item-value"
+        />
+        <StatCard
+          label={t("home.analytics.earn")}
+          value={earnedNgwee !== null ? formatK(earnedNgwee) : "—"}
+          icon={<LcTrendingUp className="size-5" duotone aria-hidden />}
+          iconHue={earnedNgwee !== null ? "purple" : "slate"}
+          data-testid="vendor-home-stat-you-earn"
+        />
       </VendorGrid>
 
       {offline ? (
@@ -450,7 +464,9 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       ) : null}
 
-      <section className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 border-t border-border bg-bg/90 px-1 py-3 backdrop-blur-sm lg:static lg:border-0 lg:bg-transparent lg:py-0 lg:backdrop-blur-none">
+      <section
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
+      >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"
           href={`/${locale}/orders`}

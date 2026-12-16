@@ -1,6 +1,8 @@
 import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
 import Link from "next/link";
 
+import { SellerNameLink } from "../seller-name-link";
+
 export type VendorBlockData = {
   slug: string;
   displayName: string;
@@ -48,7 +50,13 @@ export function VendorBlock({
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-medium text-text">{vendor.displayName}</p>
+          <SellerNameLink
+            locale={locale}
+            vendorSlug={vendor.slug}
+            vendorName={vendor.displayName}
+            className="font-medium text-text"
+            data-testid="pdp-vendor-name-link"
+          />
           {vendor.preferredBadge ? (
             <CornerRibbon trust="preferred" trustLabel={preferredBadgeLabel} />
           ) : null}
@@ -59,7 +67,7 @@ export function VendorBlock({
         </p>
 
         {vendor.verified ? (
-          <p className="text-sm font-medium text-success" data-testid="pdp-vendor-verified">
+          <p className="text-sm font-medium text-text" data-testid="pdp-vendor-verified">
             {verifiedLabel}
           </p>
         ) : null}

@@ -84,6 +84,46 @@ const ORDERS = [
 const queueItem = ({ minutesAgo, ...order }) => ({ ...order, created_at: ago(minutesAgo) });
 const NEEDS_ACTION = new Set(["placed", "confirmed", "processing"]);
 
+/** Order detail route for screenshot / QA harness (vendor order heading). */
+function vendorOrderDetail({ match }) {
+  const orderId = match?.[1];
+  const order = ORDERS.find((row) => row.id === orderId);
+  if (!order) {
+    return { error: { code: "not_found", message: "Order not found" } };
+  }
+  const createdAt = ago(order.minutesAgo);
+  const unitPrice = Math.floor(order.total_ngwee / Math.max(order.item_count, 1));
+  return {
+    id: order.id,
+    status: order.status,
+    fulfilment: order.fulfilment,
+    cod: order.fulfilment === "delivery" && order.status === "placed",
+    paid: order.status !== "placed",
+    delivery_fee_ngwee: order.fulfilment === "delivery" ? 15_000 : 0,
+    created_at: createdAt,
+    customer_id: "c0000000-0000-4000-8000-000000000001",
+    items: [
+      {
+        id: "i0000000-0000-4000-8000-000000000101",
+        title: order.preview_title,
+        qty: order.item_count,
+        unit_price_ngwee: unitPrice,
+      },
+    ],
+    timeline: [
+      {
+        id: "e0000000-0000-4000-8000-000000000101",
+        from_status: null,
+        to_status: "placed",
+        note: null,
+        created_at: createdAt,
+        actor: null,
+      },
+    ],
+    available_actions: order.available_actions,
+  };
+}
+
 function queueCounts() {
   const counts = { all: ORDERS.length, needs_action: 0, placed: 0, confirmed: 0, processing: 0, ready: 0, shipped: 0 };
   for (const order of ORDERS) {
@@ -423,6 +463,12 @@ export const vendorFixtures = [
   // Anonymous server-side nav probes: 200 means "router registered".
   ["GET", "/rfq", { items: [] }],
   ["GET", "/jobs", { items: [] }],
+  ["GET", "/returns/vendor", []],
+  ["GET", "/reviews/vendor", []],
+  ["GET", "/disputes/vendor/mine", []],
+  ["GET", "/provider/jobs", { items: [] }],
+  ["GET", "/vendor/services", { items: [] }],
+  ["GET", "/vendor/offers", { items: [], max_discount_pct: 50, max_active_offers: 5 }],
   ["GET", "/vendor/pickup/verify", { detail: "Method Not Allowed" }],
 
   ["GET", "/me/notifications/unseen-count", { unseen: 2 }],
@@ -443,8 +489,28 @@ export const vendorFixtures = [
 
   ["GET", "/vendor/orders/dashboard", dashboard],
   ["GET", "/vendor/orders/queue", queue],
+  ["GET", /^\/vendor\/orders\/([0-9a-f-]{36})$/, vendorOrderDetail],
 
   ["GET", "/vendor/listings", LISTINGS],
+  [
+    "GET",
+    "/vendor/listings/categories",
+    [
+      {
+        id: "10000000-0000-4000-8000-000000000101",
+        name: "Furniture",
+        commission_key: "default",
+        commission: { category_key: "default", rate_bps: 500, rate_percent: 5 },
+      },
+      {
+        id: "10000000-0000-4000-8000-000000000102",
+        name: "Electronics",
+        commission_key: "default",
+        commission: { category_key: "default", rate_bps: 500, rate_percent: 5 },
+      },
+    ],
+  ],
+  ["GET", "/vendor/listings/in-review-count", { count: 1 }],
 
   ["GET", "/vendor/analytics/summary", ANALYTICS_SUMMARY],
   ["GET", "/vendor/analytics", analytics],

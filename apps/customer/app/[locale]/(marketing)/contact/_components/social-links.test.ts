@@ -28,7 +28,12 @@ describe("getSocialLinks", () => {
     expect(getSocialLinks()).toEqual({ facebook: null, twitter: null, instagram: null });
   });
 
-  it("reads each network from its own env var", () => {
+  it("never returns an X link, even when the env var is set", () => {
+    vi.stubEnv("NEXT_PUBLIC_SOCIAL_TWITTER_URL", "https://x.com/somehandle");
+    expect(getSocialLinks().twitter).toBeNull();
+  });
+
+  it("reads Facebook and Instagram from their own env vars", () => {
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_FACEBOOK_URL", "https://www.facebook.com/convergeozm");
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL", "https://www.instagram.com/convergeozm");
     expect(getSocialLinks()).toEqual({

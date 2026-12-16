@@ -165,7 +165,7 @@ async def reconciliation_webhook_drain_tick() -> dict[str, int]:
                     },
                 }
             },
-        }
+        },
     },
 )
 async def reconciliation_daily_report(request: Request) -> dict[str, object]:

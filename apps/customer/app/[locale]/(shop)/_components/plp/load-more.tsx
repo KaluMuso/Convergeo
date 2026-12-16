@@ -16,6 +16,7 @@ type CatalogApiResponse = {
     title: string;
     product_slug: string | null;
     vendor_name: string;
+    vendor_slug?: string | null;
     price_ngwee: number;
     compare_at_ngwee?: number | null;
     condition: string;
@@ -40,6 +41,7 @@ function mapListing(item: CatalogApiResponse["items"][number]): CatalogListing {
     title: item.title,
     productSlug: item.product_slug,
     vendorName: item.vendor_name,
+    vendorSlug: item.vendor_slug ?? null,
     priceNgwee: item.price_ngwee,
     oldNgwee: item.compare_at_ngwee ?? undefined,
     condition: item.condition,
@@ -86,12 +88,9 @@ export function PlpBrowseClient({
       const params = new URLSearchParams(queryString);
       params.delete("cursor");
       params.set("cursor", cursor);
-      const response = await fetch(
-        `${apiBaseUrl}/catalog/listings?${params.toString()}`,
-        {
-          signal,
-        },
-      );
+      const response = await fetch(`${apiBaseUrl}/catalog/listings?${params.toString()}`, {
+        signal,
+      });
       if (!response.ok) {
         throw new Error(`Catalog load failed (${response.status})`);
       }
@@ -116,12 +115,7 @@ export function PlpBrowseClient({
 
   return (
     <>
-      <ListingGrid
-        locale={locale}
-        listings={items}
-        labels={gridLabels}
-        density="compact"
-      />
+      <ListingGrid locale={locale} listings={items} labels={gridLabels} density="compact" />
       <ProgressiveLoadControls
         status={status}
         hasMore={hasMore}

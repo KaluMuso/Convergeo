@@ -9,12 +9,28 @@ import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
+import {
+  checkoutTotalNgwee,
+  isOverPilotOrderCap,
+  pilotOrderLimitMessage,
+} from "../../../../../lib/pilot-order-cap";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
+import { PilotOrderCapNotice } from "../pilot-order-cap-notice";
 
 import { CartPageSkeleton } from "./cart-page-skeleton";
+import {
+  collectUnavailableListingIds,
+  conflictListingIdsOnlyInConflicts,
+  parseHighlightListingIds,
+} from "./cart-unavailable";
+import {
+  CartUnavailableRecovery,
+  type CartUnavailableRecoveryLabels,
+} from "./cart-unavailable-recovery";
 import { ChangeNotices, type ChangeNoticeLabels } from "./change-notices";
 import { CartLineItem, type CartLineItemLabels } from "./line-items";
 import {
@@ -57,9 +73,13 @@ type VendorGroupsProps = {
   noticesByListingId: Record<string, ChangeNotice>;
   labels: VendorGroupLabels;
   lineLabels: CartLineItemLabels;
+  unavailableListingIds?: ReadonlySet<string>;
+  highlightedListingIds?: ReadonlySet<string>;
   onQtyChange: (listingId: string, qty: number) => Promise<void>;
   onRemove: (listingId: string) => Promise<void>;
   onSaveForLater?: (listingId: string) => Promise<void>;
+  /** Off when ``wishlist`` pilot-hide flag is disabled (server-resolved on /cart). */
+  wishlistEnabled?: boolean;
   /**
    * Free-delivery threshold from the public config API. `null`/undefined when
    * unavailable — the threshold copy and progress bar are then hidden (no invented value).
@@ -81,11 +101,15 @@ export function VendorGroups({
   noticesByListingId,
   labels,
   lineLabels,
+  unavailableListingIds,
+  highlightedListingIds,
   onQtyChange,
   onRemove,
   onSaveForLater,
+  wishlistEnabled = true,
   freeDeliveryThresholdNgwee = null,
 }: VendorGroupsProps) {
+  const saveForLaterHandler = wishlistEnabled ? onSaveForLater : undefined;
   const threshold =
     typeof freeDeliveryThresholdNgwee === "number" && freeDeliveryThresholdNgwee > 0
       ? freeDeliveryThresholdNgwee
@@ -140,7 +164,7 @@ export function VendorGroups({
               ) : null}
               {group.delivery_eligible ? (
                 <p
-                  className="text-sm font-medium text-success"
+                  className="inline-flex rounded-pill border border-success bg-success/10 px-2.5 py-0.5 text-sm font-medium text-text"
                   data-testid="cart-free-delivery-unlocked"
                 >
                   {labels.freeDeliveryUnlocked}
@@ -191,9 +215,11 @@ export function VendorGroups({
                   locale={locale}
                   notice={noticesByListingId[item.listing_id]}
                   labels={lineLabels}
+                  unavailable={unavailableListingIds?.has(item.listing_id)}
+                  highlighted={highlightedListingIds?.has(item.listing_id)}
                   onQtyChange={onQtyChange}
                   onRemove={onRemove}
-                  onSaveForLater={onSaveForLater}
+                  onSaveForLater={saveForLaterHandler}
                 />
               ))}
               {labels.offerGift
@@ -343,6 +369,7 @@ export type CartPageLabels = {
   emptyBody: string;
   emptyTrust: CartEmptyTrustLabels;
   browseCta: string;
+  emptyReturnsCta: string;
   subtotal: string;
   total: string;
   checkoutCta: string;
@@ -355,6 +382,9 @@ export type CartPageLabels = {
   /** 3-step escrow ladder (You pay → Held → Released); reuses checkout.review keys. */
   escrowSteps: string[];
   stockUnavailableNotice: string;
+  unavailableRecovery: CartUnavailableRecoveryLabels;
+  /** Shown when checkout redirected here with an empty basket. */
+  checkoutEmptyNotice: string;
   /** Shown when checkout sent the buyer back because their stock hold lapsed. */
   reservationExpiredNotice: string;
   summaryHeading: string;
@@ -365,13 +395,15 @@ export type CartPageLabels = {
   vendor: VendorGroupLabels;
   line: CartLineItemLabels;
   notices: ChangeNoticeLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate: string;
   /** Mini-cart drawer only; omit on the full cart page to shrink the RSC payload. */
   miniCart?: MiniCartLabels;
 };
 
 export type CartEmptyStateLabels = Pick<
   CartPageLabels,
-  "emptyTitle" | "emptyBody" | "emptyTrust" | "browseCta"
+  "emptyTitle" | "emptyBody" | "emptyTrust" | "browseCta" | "emptyReturnsCta"
 >;
 
 type CartPageViewProps = {
@@ -379,6 +411,7 @@ type CartPageViewProps = {
   labels: CartPageLabels;
   /** When set, the route shell renders the title for earlier LCP paint. */
   omitPageHeader?: boolean;
+  wishlistEnabled?: boolean;
 };
 
 export function CartEmptyState({
@@ -405,6 +438,13 @@ export function CartEmptyState({
         }
       />
       <CartEmptyTrustList labels={labels.emptyTrust} />
+      <Link
+        href={`/${locale}/account/orders?from=returns`}
+        className="inline-flex min-h-11 w-full items-center justify-center text-center text-sm font-medium text-primary underline-offset-2 hover:underline sm:w-auto"
+        data-testid="cart-empty-returns-link"
+      >
+        {labels.emptyReturnsCta}
+      </Link>
     </section>
   );
 }
@@ -440,14 +480,27 @@ function CartLoadError({
   );
 }
 
-function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewProps) {
+function CartPageBody({
+  locale,
+  labels,
+  omitPageHeader = false,
+  wishlistEnabled = true,
+}: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
-  const { refresh, updateQty, removeItem, saveForLater } = useCartActions();
+  const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [removingUnavailable, setRemovingUnavailable] = useState(false);
   const searchParams = useSearchParams();
   const stockNotice = searchParams.get("notice") === "stock_unavailable";
   const reservationNotice = searchParams.get("notice") === "reservation_expired";
+  const checkoutEmptyNotice = searchParams.get("notice") === "checkout_empty";
+  const highlightListingIds = useMemo(
+    () => parseHighlightListingIds(searchParams.get("highlight")),
+    [searchParams],
+  );
   const [freeDeliveryThresholdNgwee, setFreeDeliveryThresholdNgwee] = useState<number | null>(null);
+  const [pilotMaxOrderNgwee, setPilotMaxOrderNgwee] = useState<number | null>(null);
+  const pilotCapNoticeId = useId();
 
   useEffect(() => {
     void refresh();
@@ -458,6 +511,7 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     void fetchStorefrontConfigClient().then((config) => {
       if (active) {
         setFreeDeliveryThresholdNgwee(config.freeDeliveryThresholdNgwee);
+        setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
       }
     });
     return () => {
@@ -523,18 +577,83 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
 
   const multiSeller = (cart?.vendor_groups.length ?? 0) > 1;
 
+  const cartPayableNgwee = useMemo(() => {
+    if (!cart) return 0;
+    return checkoutTotalNgwee({
+      subtotalNgwee: cart.subtotal_ngwee,
+      platformFeeNgwee: cart.platform_fee_ngwee ?? 0,
+    });
+  }, [cart]);
+
+  const overPilotOrderCap = useMemo(
+    () => isOverPilotOrderCap(cartPayableNgwee, pilotMaxOrderNgwee),
+    [cartPayableNgwee, pilotMaxOrderNgwee],
+  );
+
+  const pilotCapMessage = useMemo(() => {
+    if (!overPilotOrderCap || pilotMaxOrderNgwee === null) {
+      return null;
+    }
+    return pilotOrderLimitMessage(labels.pilotOrderLimitTemplate, pilotMaxOrderNgwee);
+  }, [overPilotOrderCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
+
+  const unavailableListingIds = useMemo(
+    () => collectUnavailableListingIds({ cart, notices }),
+    [cart, notices],
+  );
+  const unavailableListingIdSet = useMemo(
+    () => new Set(unavailableListingIds),
+    [unavailableListingIds],
+  );
+  const conflictOnlyUnavailableIds = useMemo(
+    () => (cart ? conflictListingIdsOnlyInConflicts(cart, unavailableListingIds) : []),
+    [cart, unavailableListingIds],
+  );
+  const hasUnavailableOnlyCart =
+    Boolean(cart) && itemCount === 0 && unavailableListingIds.length > 0;
+
   const checkoutDisabled = useMemo(() => {
     if (!cart || itemCount === 0) {
       return true;
     }
     return (
-      notices.some((notice) => notice.kind === "out_of_stock") ||
+      overPilotOrderCap ||
+      unavailableListingIds.length > 0 ||
       (cart.unavailable_ticket_line_ids?.length ?? 0) > 0
     );
-  }, [cart, itemCount, notices]);
+  }, [cart, itemCount, overPilotOrderCap, unavailableListingIds]);
+
+  const handleRemoveUnavailable = useCallback(async () => {
+    if (unavailableListingIds.length === 0) {
+      return;
+    }
+    setErrorMessage(null);
+    setRemovingUnavailable(true);
+    try {
+      const next = await removeUnavailableItems(unavailableListingIds);
+      if (
+        getCartItemCount(next) === 0 &&
+        collectUnavailableListingIds({ cart: next, notices: [] }).length === 0
+      ) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("notice");
+        url.searchParams.delete("highlight");
+        window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+      }
+    } catch {
+      setErrorMessage(labels.updateError);
+    } finally {
+      setRemovingUnavailable(false);
+    }
+  }, [labels.updateError, removeUnavailableItems, unavailableListingIds]);
 
   if (loading && !cart) {
-    return <CartPageSkeleton loadingLabel={labels.loading} />;
+    return (
+      <CartPageSkeleton
+        loadingLabel={labels.loading}
+        trust={<CartEmptyTrustList labels={labels.emptyTrust} />}
+      />
+    );
   }
 
   if (loadError && !cart) {
@@ -551,10 +670,19 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
     );
   }
 
-  if (!loading && (!cart || itemCount === 0)) {
+  if (!loading && (!cart || (itemCount === 0 && !hasUnavailableOnlyCart))) {
     return (
       <div className="flex flex-col gap-4">
         {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
+        {checkoutEmptyNotice ? (
+          <p
+            className="rounded border border-border bg-bg-2 p-3 text-sm text-text"
+            role="status"
+            data-testid="cart-checkout-empty-notice"
+          >
+            {labels.checkoutEmptyNotice}
+          </p>
+        ) : null}
         <CartEmptyState locale={locale} labels={labels} />
       </div>
     );
@@ -586,6 +714,15 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
           >
             {labels.stockUnavailableNotice}
           </p>
+        ) : null}
+
+        {unavailableListingIds.length > 0 ? (
+          <CartUnavailableRecovery
+            labels={labels.unavailableRecovery}
+            conflictOnlyIds={conflictOnlyUnavailableIds}
+            removing={removingUnavailable}
+            onRemoveAll={() => void handleRemoveUnavailable()}
+          />
         ) : null}
 
         {reservationNotice ? (
@@ -632,9 +769,12 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
             noticesByListingId={indexNoticesByListing(notices)}
             labels={labels.vendor}
             lineLabels={labels.line}
+            unavailableListingIds={unavailableListingIdSet}
+            highlightedListingIds={highlightListingIds}
             onQtyChange={handleQtyChange}
             onRemove={handleRemove}
-            onSaveForLater={handleSaveForLater}
+            onSaveForLater={wishlistEnabled ? handleSaveForLater : undefined}
+            wishlistEnabled={wishlistEnabled}
             freeDeliveryThresholdNgwee={freeDeliveryThresholdNgwee}
           />
         ) : null}
@@ -692,29 +832,35 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
               {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
             </span>
           </div>
-          <ol
-            aria-label={labels.escrowTeaser}
-            data-testid="cart-escrow-ladder"
-            className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
-          >
-            {labels.escrowSteps.map((step, index) => (
-              <li key={index} className="flex items-center gap-2">
-                {index > 0 ? (
-                  <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
-                ) : null}
-                <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
-                  {step}
-                </span>
-              </li>
-            ))}
-          </ol>
+          {cart.online_payments_open === false ? null : (
+            <ol
+              aria-label={labels.escrowTeaser}
+              data-testid="cart-escrow-ladder"
+              className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
+            >
+              {labels.escrowSteps.map((step, index) => (
+                <li key={index} className="flex items-center gap-2">
+                  {index > 0 ? (
+                    <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
+                  ) : null}
+                  <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
+                    {step}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {pilotCapMessage ? (
+            <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+          ) : null}
           <Button
             variant="primary"
             size="lg"
-            className="w-full"
+            className="w-full min-h-11"
             loading={false}
             loadingLabel={labels.checkoutCta}
             disabled={checkoutDisabled}
+            aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
             data-testid="cart-checkout-cta"
             onClick={() => {
               window.location.href = `/${locale}/checkout`;
@@ -728,7 +874,15 @@ function CartPageBody({ locale, labels, omitPageHeader = false }: CartPageViewPr
   );
 }
 
-export function CartPageView({ locale, labels, omitPageHeader }: CartPageViewProps) {
+export function CartPageView({
+  locale,
+  labels,
+  omitPageHeader,
+  wishlistEnabled: wishlistEnabledProp,
+}: CartPageViewProps) {
+  // Resolved once in the root layout; reading it here keeps /cart free of extra server awaits.
+  const pilotHide = usePilotHideConfig();
+  const wishlistEnabled = wishlistEnabledProp ?? pilotHide.wishlist;
   // Match CartHost: reconcile identity before the first refresh so we do not
   // paint from a fast guest read and then stall until the lazy mini-cart chunk
   // enables the identity barrier (staging showed ~8s on /cart).
@@ -751,7 +905,12 @@ export function CartPageView({ locale, labels, omitPageHeader }: CartPageViewPro
        * future state. Do not move it onto a state-specific element.
        */}
       <div data-testid="cart-page">
-        <CartPageBody locale={locale} labels={labels} omitPageHeader={omitPageHeader} />
+        <CartPageBody
+          locale={locale}
+          labels={labels}
+          omitPageHeader={omitPageHeader}
+          wishlistEnabled={wishlistEnabled}
+        />
       </div>
     </CartProvider>
   );

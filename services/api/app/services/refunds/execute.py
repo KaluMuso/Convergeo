@@ -1025,6 +1025,17 @@ def execute_refund(
     # vendor clawback is posted.
     if phase == RefundPhase.POST_RELEASE and _order_advance_recovered(order_id):
         phase = RefundPhase.PRE_RELEASE
+    # Admin-driven refunds (admin /refunds/execute, dispute resolution) must never pay
+    # the customer once escrow already went to the vendor: the vendor was paid, so the
+    # order would be paid twice. Customer/vendor return lanes keep their clawback path.
+    # Re-drives of an existing refund row returned earlier and never reach this line.
+    if phase == RefundPhase.POST_RELEASE and override_actor is not None:
+        raise AppError(
+            "refund_after_release_blocked",
+            "Escrow was already released to the vendor; an admin refund would pay the order twice",
+            409,
+            {"order_id": order_id},
+        )
     if coupon_share.discount_ngwee > 0:
         # The coupon share already returned by earlier refunds on this order is
         # re-read now that the order money gate is decided, so a refund that

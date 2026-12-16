@@ -720,7 +720,14 @@ def run_suggest(
     kind: SearchKind | None = None,
     limit: int = 8,
     include_wholesale: bool = False,
+    include_offerless: bool = False,
 ) -> SuggestResponse:
+    """Typeahead suggestions.
+
+    ``include_offerless`` keeps canonical products that have no active offer yet.
+    Shoppers never want those (nothing to buy), but a vendor attaching a listing to
+    the catalogue must be able to find them, otherwise they create duplicates.
+    """
     prefix = query.strip()
     if not prefix:
         return SuggestResponse(query=prefix, suggestions=[])
@@ -737,7 +744,8 @@ def run_suggest(
         hits = drop_wholesale_listing_hits(client, hits)
     hits = drop_demo_listing_hits(client, hits)
     hits = attach_route_slugs(client, hits)
-    hits = [hit for hit in hits if has_active_offer(hit)]
+    if not include_offerless:
+        hits = [hit for hit in hits if has_active_offer(hit)]
 
     suggestions: list[SuggestItem] = []
     seen_titles: set[str] = set()

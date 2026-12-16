@@ -1,18 +1,23 @@
-import { invoiceDownloadUrl, type InvoiceLink } from "./orders-api";
+import { InvoiceDownloadButton } from "./invoice-download-button";
+
+import type { InvoiceLink } from "./orders-api";
 
 export type InvoiceLinkLabels = {
   title: string;
   download: string;
   stubHelp: string;
   unavailable: string;
+  error: string;
 };
 
 type InvoiceLinkBlockProps = {
   invoice: InvoiceLink | null;
+  orderId: string;
+  accessToken: string | null;
   labels: InvoiceLinkLabels;
 };
 
-export function InvoiceLinkBlock({ invoice, labels }: InvoiceLinkBlockProps) {
+export function InvoiceLinkBlock({ invoice, orderId, accessToken, labels }: InvoiceLinkBlockProps) {
   if (!invoice) {
     return (
       <section className="rounded border border-border bg-surface p-4">
@@ -22,8 +27,6 @@ export function InvoiceLinkBlock({ invoice, labels }: InvoiceLinkBlockProps) {
     );
   }
 
-  const downloadHref = invoiceDownloadUrl(invoice);
-
   return (
     <section
       aria-labelledby="invoice-link-heading"
@@ -32,16 +35,12 @@ export function InvoiceLinkBlock({ invoice, labels }: InvoiceLinkBlockProps) {
       <h3 id="invoice-link-heading" className="font-display text-h3 text-display-ink">
         {labels.title}
       </h3>
-      {downloadHref ? (
-        <a
-          href={downloadHref}
-          className="inline-flex min-h-11 items-center rounded bg-primary px-4 text-sm font-medium text-surface hover:opacity-90"
-        >
-          {labels.download}
-        </a>
-      ) : (
-        <p className="text-sm text-text-2">{labels.unavailable}</p>
-      )}
+      <InvoiceDownloadButton
+        orderId={orderId}
+        accessToken={accessToken}
+        label={labels.download}
+        errorLabel={labels.error}
+      />
     </section>
   );
 }

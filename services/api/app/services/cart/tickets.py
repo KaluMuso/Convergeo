@@ -161,9 +161,7 @@ def _line_from_row(row: dict[str, Any], *, now: datetime) -> TicketCartLine:
     elif qty < 1 or qty > MAX_TICKET_QTY:
         reason = "invalid_qty"
     names_raw = row.get("attendee_names")
-    names = (
-        tuple(str(name) for name in names_raw) if isinstance(names_raw, list) else None
-    )
+    names = tuple(str(name) for name in names_raw) if isinstance(names_raw, list) else None
     return TicketCartLine(
         id=str(row["id"]),
         ticket_type_id=str(row["ticket_type_id"]),
@@ -323,9 +321,7 @@ RETURNING id::text;
             )
         raise RuntimeError(f"cart ticket upsert failed: {result.error}")
     if not result.rows:
-        raise AppError(
-            code="cart.not_found", message="Cart not found", http_status=404, details={}
-        )
+        raise AppError(code="cart.not_found", message="Cart not found", http_status=404, details={})
     return result.rows[0].strip()
 
 

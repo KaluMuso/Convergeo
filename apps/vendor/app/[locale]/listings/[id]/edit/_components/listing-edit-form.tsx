@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
+import { ConfirmDialog } from "@vergeo/ui/src/confirm-dialog";
 import { notify } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,8 +17,10 @@ import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
 import { VariantsEditor } from "../../../_components/variants-editor";
+import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
   ListingFields,
+  listingFormFulfilmentOptions,
   listingFieldErrors,
   parseListingFieldValues,
   requiresListingEvidence,
@@ -30,12 +33,14 @@ import {
 } from "../../../new/_lib/field-labels";
 import { describeListingError } from "../../../new/_lib/listing-errors";
 import { milliToUnitInput } from "../../../new/_lib/measure";
-import { FULFILMENT_OPTIONS, USED_GRADES } from "../../../new/_lib/types";
+import { USED_GRADES } from "../../../new/_lib/types";
 import { Badge, Button, FormField, Input, Switch } from "../../../new/_lib/ui";
 import { createManageClient, type ListingSummary, type PriceTier } from "../_lib/manage-client";
 import { isValidZmwDecimal, ngweeToZmwInput, zmwDecimalToNgwee } from "../_lib/money";
 
 import { StockEditor } from "./stock-editor";
+
+import type { FulfilmentOption } from "../../../new/_lib/types";
 
 type ListingEditFormProps = {
   locale: string;
@@ -65,6 +70,9 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [listing, setListing] = useState<ListingSummary | null>(null);
   const [fieldValues, setFieldValues] = useState<ListingFieldValues | null>(null);
   const [returnable, setReturnable] = useState(false);
+  // Stored fulfilment options this form does not offer (shop pickup while the pilot flag is off,
+  // nationwide pickup always). Saving must not silently drop them.
+  const [hiddenFulfilment, setHiddenFulfilment] = useState<FulfilmentOption[]>([]);
   const [returnWindowHours, setReturnWindowHours] = useState("");
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [weightGrams, setWeightGrams] = useState("");
@@ -80,6 +88,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
@@ -90,6 +99,8 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   );
 
   const fieldErrorMessages = useMemo(() => readFieldErrorMessages(t.raw(FIELD_ERRORS_KEY)), [t]);
+
+  const showProductClassSelect = useCanPickListingProductClass(session);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -121,10 +132,12 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             ? (row.condition_detail as (typeof USED_GRADES)[number])
             : "used_good",
           defectNotes: row.defect_notes ?? "",
-          fulfilmentOptions:
-            row.fulfilment_options && row.fulfilment_options.length > 0
-              ? FULFILMENT_OPTIONS.filter((option) => row.fulfilment_options?.includes(option))
-              : ["lusaka_delivery", "pickup_shop"],
+          fulfilmentOptions: (() => {
+            const kept = listingFormFulfilmentOptions().filter((option) =>
+              row.fulfilment_options?.includes(option),
+            );
+            return kept.length > 0 ? kept : ["lusaka_delivery"];
+          })(),
           fulfilmentMode: row.fulfilment_mode ?? "stocked",
           leadTimeDays: row.lead_time_days === null ? "" : String(row.lead_time_days ?? ""),
           vendorCapacityPerWeek:
@@ -135,6 +148,11 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           moq: String(row.moq),
         });
         setReturnable(row.returnable);
+        setHiddenFulfilment(
+          (row.fulfilment_options ?? []).filter(
+            (option) => !(listingFormFulfilmentOptions() as readonly string[]).includes(option),
+          ),
+        );
         setFreeDelivery(row.free_delivery === true);
         setWeightGrams(row.weight_grams == null ? "" : String(row.weight_grams));
         setReturnWindowHours(
@@ -263,7 +281,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         condition: fieldValues.condition,
         defect_notes: parsed.defectNotes,
         condition_detail: parsed.conditionDetail,
-        fulfilment_options: fieldValues.fulfilmentOptions,
+        fulfilment_options: [...new Set([...fieldValues.fulfilmentOptions, ...hiddenFulfilment])],
         fulfilment_mode: fieldValues.fulfilmentMode,
         lead_time_days: parsed.leadTimeDays,
         vendor_capacity_per_week: parsed.vendorCapacityPerWeek,
@@ -305,6 +323,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           draftInvalid: t("listings.errors.draftInvalid"),
           publishBlocked: t("listings.errors.publishBlocked"),
           fieldErrors: fieldErrorMessages,
+          listingLimit: t("plans.limitReachedShort"),
           fallback: t("listings.manage.errors.saveFailed"),
         },
         listing?.status === "active" ? "publish" : "draft",
@@ -352,6 +371,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           draftInvalid: t("listings.errors.draftInvalid"),
           publishBlocked: t("listings.errors.publishBlocked"),
           fieldErrors: fieldErrorMessages,
+          listingLimit: t("plans.limitReachedShort"),
           fallback: t("listings.manage.errors.saveFailed"),
         },
         listing.status === "draft" ? "publish" : "draft",
@@ -505,6 +525,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
               labels={fieldLabels}
               errors={fieldErrors}
               allowStandaloneClasses={listing.product_id === null}
+              showProductClassSelect={showProductClassSelect}
             />
 
             <StockEditor
@@ -737,7 +758,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
               disabled={actionLoading !== null}
               loading={actionLoading === "delete"}
               loadingLabel={t("listings.manage.edit.deleting")}
-              onClick={() => void handleDelete()}
+              onClick={() => setDeleteConfirmOpen(true)}
             >
               {actionLoading === "delete"
                 ? t("listings.manage.edit.deleting")
@@ -745,6 +766,17 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             </Button>
           </>
         }
+      />
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        title={t("listings.manage.delete.confirmTitle")}
+        body={t("listings.manage.delete.confirmBody")}
+        confirmLabel={t("listings.manage.delete.confirmAction")}
+        cancelLabel={t("listings.manage.delete.confirmCancel")}
+        destructive
+        data-testid="listing-delete-confirm"
+        onConfirm={handleDelete}
       />
     </div>
   );

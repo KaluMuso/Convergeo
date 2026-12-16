@@ -164,7 +164,7 @@ def _serialize_product(
 def _load_product(client: ServiceRoleClient, product_id: str) -> dict[str, Any]:
     response = (
         _table(client, "products")
-        .select("id, name, slug, brand, category_id, status, aliases, merged_into_id")
+        .select("id, name, slug, brand, description, category_id, status, aliases, merged_into_id")
         .eq("id", product_id)
         .maybe_single()
         .execute()
@@ -241,10 +241,7 @@ def find_duplicate_pairs(
     category_names: dict[str, str] = {}
     if category_ids:
         names_response = (
-            _table(client, "categories")
-            .select("id, name")
-            .in_("id", category_ids)
-            .execute()
+            _table(client, "categories").select("id, name").in_("id", category_ids).execute()
         )
         for row in _rows(names_response):
             category_names[str(row["id"])] = str(row.get("name") or "")
@@ -959,6 +956,74 @@ def _seed_canonical_photos(service_client: ServiceRoleClient, product_id: str) -
     except Exception:
         logger.warning("canonical photo seeding failed", exc_info=True)
         return 0
+
+
+class CanonicalDetailsPatch(BaseModel):
+    """Admin edit of the catalog text vendors cannot change (slug stays fixed)."""
+
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    brand: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def require_a_change(self) -> CanonicalDetailsPatch:
+        if not self.model_fields_set & {"name", "description", "brand"}:
+            raise ValueError("at least one of name, description, brand is required")
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be cleared")
+        if self.name is not None:
+            self.name = self.name.strip()
+            if len(self.name) < 2:
+                raise ValueError("name must have at least 2 characters")
+        return self
+
+
+class CanonicalDetailsResponse(BaseModel):
+    product_id: UUID
+    name: str
+    description: str | None = None
+    brand: str | None = None
+
+
+@canonical_router.patch("/{product_id}", response_model=CanonicalDetailsResponse)
+def patch_canonical_product_details(
+    product_id: UUID,
+    body: CanonicalDetailsPatch,
+    current_user: Annotated[CurrentUser, Depends(require_moderator())],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> CanonicalDetailsResponse:
+    product_id_str = str(product_id)
+    current = dict(_load_product(service_client, product_id_str))
+    if current.get("status") == "merged":
+        raise AppError(
+            code="product_merged",
+            message="A merged product cannot be edited; edit the survivor",
+            http_status=409,
+        )
+    changes: dict[str, Any] = {}
+    if "name" in body.model_fields_set and body.name is not None:
+        changes["name"] = body.name.strip()
+    if "description" in body.model_fields_set:
+        changes["description"] = (body.description or "").strip() or None
+    if "brand" in body.model_fields_set:
+        changes["brand"] = (body.brand or "").strip() or None
+    response = _table(service_client, "products").update(changes).eq("id", product_id_str).execute()
+    rows = _rows(response)
+    updated = rows[0] if rows else {**current, **changes}
+    recorder.record(
+        action="admin.products.canonical.details",
+        entity_type="product",
+        entity_id=product_id_str,
+        before={key: current.get(key) for key in changes},
+        after={**changes, "actor_id": current_user.id},
+    )
+    return CanonicalDetailsResponse(
+        product_id=product_id,
+        name=str(updated.get("name") or changes.get("name") or current["name"]),
+        description=updated.get("description", changes.get("description")),
+        brand=updated.get("brand", changes.get("brand")),
+    )
 
 
 @canonical_router.patch("/{product_id}/status", response_model=CanonicalStatusResponse)

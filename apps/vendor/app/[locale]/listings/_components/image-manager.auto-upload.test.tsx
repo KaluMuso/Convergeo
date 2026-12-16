@@ -97,4 +97,27 @@ describe("ImageManager auto upload", () => {
       );
     });
   });
+  it("keeps an error and a retry button when /media/sign fails (#1206)", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 800, height: 600, close: vi.fn() })),
+    );
+    request.mockImplementation(async (path: string) => {
+      if (path === "/media/sign") throw new Error("sign failed");
+      return {};
+    });
+
+    render(<ImageManager listingId="listing-1" images={[]} getToken={() => "token"} />);
+    const pick = await waitFor(() => document.querySelector('[data-testid="pick-files"]'));
+    pick?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+    // The seller must still see why the photo is missing after the upload attempt ends.
+    const errors = await waitFor(() => {
+      const el = document.querySelector('[data-testid="listing-image-upload-errors"]');
+      expect(el).not.toBeNull();
+      return el;
+    });
+    expect(errors?.textContent).toContain("photo.jpg");
+    expect(document.querySelector('[data-testid="retry-upload-button"]')).not.toBeNull();
+  });
 });

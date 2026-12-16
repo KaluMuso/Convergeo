@@ -77,13 +77,15 @@ Registry source: `services/api/app/services/notifications/templates/whatsapp.py`
 ## 7. `payout_sent` (Utility, Vendor-facing)
 
 **Event:** `payout_sent`  
-**Variables:** {{1}} amount (K-formatted) · {{2}} destination label
+**Variables:** {{1}} gross payout · {{2}} Lenco transfer fee · {{3}} net sent · {{4}} destination label (all money K-formatted; fee is K0.00 when Vergeo5 absorbs it)
 
 **Body (en):**
 
-> Your payout of {{1}} is on its way to your {{2}}.
+> Convergeo payout: {{1}} minus transfer fee {{2}} = {{3}} sent to {{4}}.
 
-**Sample values:** K2,900.00 · MTN number ending 1234
+**Footer:** Reply STOP to opt out
+
+**Sample values:** K150.00 · K8.50 · K141.50 · MTN number ending 1234
 
 ## 8. `payout_failed` (Utility, Vendor-facing)
 
@@ -121,7 +123,7 @@ move it into `whatsapp-templates.md`. Other branches append to this file — kee
 - Languages: `en`, `bem_ZM`, `nya_ZM` (bem/nya pending native review).
 - Body:
 
-  > Your week, {{1}}: {{2}} orders, {{3}} in sales. Top item: {{4}}. {{5}} new followers. {{6}} actions waiting for you. Next payout: {{7}}.
+  > Your week, {{1}}: {{2}} orders, {{3}} in sales. Top item: {{4}}. {{5}} new followers. {{6}} things to do. Next payout to you: {{7}}.
 
 - Variables: `{{1}}` shop name, `{{2}}` orders (integer), `{{3}}` sales (`K1,234.56`), `{{4}}` top item or `-`,
   `{{5}}` new followers, `{{6}}` pending actions, `{{7}}` next payout (`K1,234.56`) or `-`.

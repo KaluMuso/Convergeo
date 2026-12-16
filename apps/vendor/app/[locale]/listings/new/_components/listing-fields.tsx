@@ -2,7 +2,7 @@
 
 import { isValidUnitDecimal, unitDecimalToMilli } from "../_lib/measure";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
-import { FULFILMENT_OPTIONS, USED_GRADES } from "../_lib/types";
+import { USED_GRADES } from "../_lib/types";
 import { Checkbox, FormField, Input, Select, Switch, Textarea } from "../_lib/ui";
 
 import type {
@@ -14,7 +14,18 @@ import type {
   StockMode,
   UsedGrade,
 } from "../_lib/types";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
+
+/**
+ * Fulfilment choices offered on listing create/edit forms. Nationwide pickup is never offered.
+ * Shop pickup is hidden for the pilot (Lusaka delivery only) unless
+ * NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED is exactly "true".
+ */
+export function listingFormFulfilmentOptions(): readonly FulfilmentOption[] {
+  return process.env.NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED === "true"
+    ? ["lusaka_delivery", "pickup_shop"]
+    : ["lusaka_delivery"];
+}
 
 export type ListingFieldValues = {
   priceZmw: string;
@@ -44,7 +55,7 @@ export const DEFAULT_LISTING_FIELDS: ListingFieldValues = {
   condition: "new",
   conditionDetail: "used_good",
   defectNotes: "",
-  fulfilmentOptions: ["lusaka_delivery", "pickup_shop"],
+  fulfilmentOptions: ["lusaka_delivery"],
   fulfilmentMode: "stocked",
   leadTimeDays: "",
   vendorCapacityPerWeek: "",
@@ -102,8 +113,8 @@ export type ListingFieldLabels = {
   fulfilmentOptionsHelp: string;
   fulfilmentOptionsInvalid: string;
   optionLusakaDelivery: string;
+  fulfilmentLusakaOnly: string;
   optionPickupShop: string;
-  optionPickupNationwide: string;
   leadTimeLabel: string;
   leadTimeHelp: string;
   leadTimeInvalid: string;
@@ -134,8 +145,16 @@ type ListingFieldsProps = {
   labels: ListingFieldLabels;
   allowStandaloneClasses?: boolean;
   inventoryReadOnly?: boolean;
+  /** When false, class is carried in state only (vendors; catalog sets the value). */
+  showProductClassSelect?: boolean;
   /** Server (or client) field messages keyed by API field name. */
   errors?: Record<string, string>;
+  /** Quick-list: keep price visible; tuck other fields behind one disclosure. */
+  optionalBehindDisclosure?: boolean;
+  moreDetailsLabel?: string;
+  moreDetailsOpen?: boolean;
+  onMoreDetailsOpenChange?: (open: boolean) => void;
+  moreDetailsFooter?: ReactNode;
 };
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
@@ -319,8 +338,15 @@ export function ListingFields({
   labels,
   allowStandaloneClasses = true,
   inventoryReadOnly = false,
+  showProductClassSelect = false,
   errors = {},
+  optionalBehindDisclosure = false,
+  moreDetailsLabel,
+  moreDetailsOpen,
+  onMoreDetailsOpenChange,
+  moreDetailsFooter,
 }: ListingFieldsProps) {
+  const fulfilmentChoices = listingFormFulfilmentOptions();
   const priceError =
     values.priceZmw && !isValidZmwDecimal(values.priceZmw)
       ? labels.priceInvalid
@@ -330,8 +356,23 @@ export function ListingFields({
     onChange(applyListingFieldPatch(values, patch));
   };
 
-  return (
-    <div className="flex flex-col gap-4">
+  const classHintsBlock = (
+    <>
+      {values.productClass === "D" ? (
+        <p className="text-xs text-text-2" role="note">
+          {labels.classHintD}
+        </p>
+      ) : null}
+      {values.productClass === "E" ? (
+        <p className="text-xs text-text-2" role="note">
+          {labels.classHintE}
+        </p>
+      ) : null}
+    </>
+  );
+
+  const productClassBlock = showProductClassSelect ? (
+    <>
       <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
         <Select
           disabled={inventoryReadOnly}
@@ -357,17 +398,11 @@ export function ListingFields({
           {labels.standaloneClassHint}
         </p>
       ) : null}
-      {values.productClass === "D" ? (
-        <p className="text-xs text-text-2" role="note">
-          {labels.classHintD}
-        </p>
-      ) : null}
-      {values.productClass === "E" ? (
-        <p className="text-xs text-text-2" role="note">
-          {labels.classHintE}
-        </p>
-      ) : null}
+    </>
+  ) : null;
 
+  const saleUnitBlock = (
+    <>
       <FormField label={labels.saleUnitLabel}>
         <Select
           disabled={inventoryReadOnly}
@@ -415,23 +450,31 @@ export function ListingFields({
           </FormField>
         </div>
       ) : null}
+    </>
+  );
 
-      <FormField
-        label={labels.priceLabel}
-        helpText={values.saleUnit === "each" ? labels.priceHelp : labels.pricePerStepHelp}
-        errorMessage={priceError}
-      >
-        <Input
-          inputMode="decimal"
-          placeholder={labels.pricePlaceholder}
-          value={values.priceZmw}
-          onChange={(event: ChangeEvent<HTMLInputElement>) =>
-            handleChange({ priceZmw: event.target.value })
-          }
-          error={Boolean(priceError)}
-        />
-      </FormField>
+  const priceBlock = (
+    <FormField
+      label={labels.priceLabel}
+      required={optionalBehindDisclosure}
+      requiredMarker="*"
+      helpText={values.saleUnit === "each" ? labels.priceHelp : labels.pricePerStepHelp}
+      errorMessage={priceError}
+    >
+      <Input
+        inputMode="decimal"
+        placeholder={labels.pricePlaceholder}
+        value={values.priceZmw}
+        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+          handleChange({ priceZmw: event.target.value })
+        }
+        error={Boolean(priceError)}
+      />
+    </FormField>
+  );
 
+  const afterPriceBlock = (
+    <>
       <FormField label={labels.conditionLabel} errorMessage={errors.condition}>
         <Select
           value={values.condition}
@@ -597,38 +640,42 @@ export function ListingFields({
         </>
       ) : null}
 
-      <FormField
-        asGroup
-        label={labels.fulfilmentOptionsLabel}
-        helpText={labels.fulfilmentOptionsHelp}
-        errorMessage={errors.fulfilment_options}
-      >
-        <div className="flex flex-col">
-          {FULFILMENT_OPTIONS.map((option) => (
-            <Checkbox
-              key={option}
-              label={
-                option === "lusaka_delivery"
-                  ? labels.optionLusakaDelivery
-                  : option === "pickup_shop"
-                    ? labels.optionPickupShop
-                    : labels.optionPickupNationwide
-              }
-              checked={values.fulfilmentOptions.includes(option)}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                const next = event.target.checked
-                  ? [...values.fulfilmentOptions, option]
-                  : values.fulfilmentOptions.filter((current) => current !== option);
-                handleChange({
-                  fulfilmentOptions: FULFILMENT_OPTIONS.filter((candidate) =>
-                    next.includes(candidate),
-                  ),
-                });
-              }}
-            />
-          ))}
-        </div>
-      </FormField>
+      {fulfilmentChoices.length === 1 ? (
+        <p className="text-sm text-text-2" data-testid="listing-fulfilment-lusaka-only">
+          {labels.fulfilmentLusakaOnly}
+        </p>
+      ) : (
+        <FormField
+          asGroup
+          label={labels.fulfilmentOptionsLabel}
+          helpText={labels.fulfilmentOptionsHelp}
+          errorMessage={errors.fulfilment_options}
+        >
+          <div className="flex flex-col">
+            {fulfilmentChoices.map((option) => (
+              <Checkbox
+                key={option}
+                label={
+                  option === "lusaka_delivery"
+                    ? labels.optionLusakaDelivery
+                    : labels.optionPickupShop
+                }
+                checked={values.fulfilmentOptions.includes(option)}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  const next = event.target.checked
+                    ? [...values.fulfilmentOptions, option]
+                    : values.fulfilmentOptions.filter((current) => current !== option);
+                  handleChange({
+                    fulfilmentOptions: fulfilmentChoices.filter((candidate) =>
+                      next.includes(candidate),
+                    ),
+                  });
+                }}
+              />
+            ))}
+          </div>
+        </FormField>
+      )}
 
       {wholesaleEnabled && values.saleUnit === "each" ? (
         <section
@@ -672,6 +719,47 @@ export function ListingFields({
           {labels.wholesaleMeasureUnavailable}
         </p>
       ) : null}
+    </>
+  );
+
+  const optionalBlock = (
+    <>
+      {productClassBlock}
+      {classHintsBlock}
+      {saleUnitBlock}
+      {afterPriceBlock}
+    </>
+  );
+
+  if (optionalBehindDisclosure) {
+    return (
+      <div className="flex flex-col gap-4" data-testid="listing-fields-quick">
+        {priceBlock}
+        <details
+          data-testid="listing-more-details"
+          open={moreDetailsOpen}
+          onToggle={(event) => onMoreDetailsOpenChange?.(event.currentTarget.open)}
+          className="rounded-lg border border-border bg-surface p-3"
+        >
+          <summary className="min-h-11 cursor-pointer list-none text-sm font-medium text-text marker:content-none [&::-webkit-details-marker]:hidden">
+            {moreDetailsLabel}
+          </summary>
+          <div className="mt-3 flex flex-col gap-4 border-t border-border pt-3">
+            {optionalBlock}
+            {moreDetailsFooter}
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {productClassBlock}
+      {classHintsBlock}
+      {saleUnitBlock}
+      {priceBlock}
+      {afterPriceBlock}
     </div>
   );
 }

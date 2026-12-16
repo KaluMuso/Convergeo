@@ -1,5 +1,6 @@
 "use client";
 
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -51,6 +52,8 @@ export type ShopHeaderLabels = {
 type ShopHeaderProps = {
   locale: string;
   labels: ShopHeaderLabels;
+  showAskVergeo?: boolean;
+  showFlashDeals?: boolean;
   /** @deprecated Locale lives in the utility bar; kept for call-site compatibility. */
   localeSwitcher?: React.ReactNode;
   /** Mobile search affordance — typically `MobileHeaderSearch` from the layout. */
@@ -85,6 +88,8 @@ export function ShopHeader({
   mobileSearchSlot,
   notificationSlot,
   mainId = "shop-main",
+  showAskVergeo = true,
+  showFlashDeals = true,
 }: ShopHeaderProps) {
   const previewToken = useMerchPreviewToken();
   const { cart } = useCartStore();
@@ -222,7 +227,7 @@ export function ShopHeader({
     <header
       data-testid="shop-header"
       data-scrolled={scrolled ? "true" : "false"}
-      className="v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip"
+      className={`v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip ${chromeClass("top")}`}
     >
       <a
         href={`#${mainId}`}
@@ -283,7 +288,7 @@ export function ShopHeader({
           <DesktopHeaderSearch
             locale={locale}
             labels={labels.searchInput}
-            askLabel={labels.askVergeo}
+            askLabel={showAskVergeo ? labels.askVergeo : undefined}
           />
         </div>
         <div className="order-3 ml-auto flex shrink-0 items-center gap-0.5 lg:order-5 lg:ml-0">
@@ -305,7 +310,9 @@ export function ShopHeader({
           </ul>
         </div>
       </nav>
-      {labels.megaMenu ? <MobileMenuHost locale={locale} labels={labels.megaMenu} /> : null}
+      {labels.megaMenu ? (
+        <MobileMenuHost locale={locale} labels={labels.megaMenu} showFlashDeals={showFlashDeals} />
+      ) : null}
     </header>
   );
 }

@@ -1,0 +1,195 @@
+{
+  "name": "Ops weekly production Lighthouse",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Mondays 08:30. PageSpeed Insights mobile performance for 3 production pages. P2 email only when a page scores under 90 or cannot be measured.",
+        "height": 160,
+        "width": 520
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -200]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "mon",
+      "name": "Mondays 08:30 Lusaka",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=https://www.vergeo5.com/en",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "lighthouse-home",
+      "name": "Lighthouse Home",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [220, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=https://www.vergeo5.com/en/categories",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "lighthouse-categories",
+      "name": "Lighthouse Categories",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [440, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=https://www.vergeo5.com/en/search%3Fq%3Dphone",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "lighthouse-search",
+      "name": "Lighthouse Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [660, 300],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst now = Date.now();\nconst pages = ['https://www.vergeo5.com/en', 'https://www.vergeo5.com/en/categories', 'https://www.vergeo5.com/en/search?q=phone'];\nconst names = ['Lighthouse Home', 'Lighthouse Categories', 'Lighthouse Search'];\nconst low = [], unread = [];\nnames.forEach(function (n, i) {\n  const r = ($(n).first() || { json: {} }).json || {};\n  const s = r.lighthouseResult && r.lighthouseResult.categories && r.lighthouseResult.categories.performance && r.lighthouseResult.categories.performance.score;\n  if (typeof s !== 'number') unread.push(pages[i]);\n  else if (Math.round(s * 100) < 90) low.push(pages[i] + ' scored ' + Math.round(s * 100) + ' (target 90).');\n});\nif (!low.length && !unread.length) return [];\nconst text = (low.length ? 'Weekly production Lighthouse (mobile) is below target:\\n' + low.join('\\n') : 'No page below 90.') + (unread.length ? '\\n\\nCould not measure: ' + unread.join(', ') + '.' : '');\nreturn [{ json: { severity: 'P2', category: 'lighthouse_weekly', key: 'lighthouse', kind: 'open', summary: text, at: new Date(now).toISOString() } }];\n"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + ($json.kind === 'recover' ? ' RECOVERED' : '') + ' - ' + $json.key, text: ($json.kind === 'recover' ? 'Recovered: ' : '') + $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-operators",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1100, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Mondays 08:30 Lusaka": {
+      "main": [
+        [
+          {
+            "node": "Lighthouse Home",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lighthouse Home": {
+      "main": [
+        [
+          {
+            "node": "Lighthouse Categories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lighthouse Categories": {
+      "main": [
+        [
+          {
+            "node": "Lighthouse Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lighthouse Search": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "ops-lighthouse-weekly-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

@@ -70,7 +70,7 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : null;
       requests.push({ path, method, body });
-      if (path === "/search/suggest")
+      if (path === "/vendor/listings/canonical-search")
         return json({
           suggestions: [
             {

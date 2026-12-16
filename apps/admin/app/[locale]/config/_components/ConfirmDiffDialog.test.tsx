@@ -41,4 +41,30 @@ describe("ConfirmDiffDialog", () => {
     expect(panel).toBeTruthy();
     expect(panel?.className).not.toContain("bg-surface");
   });
+
+  it("uses danger styling on the confirm button and surfaces an error", async () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+      root?.render(
+        <ConfirmDiffDialog
+          open
+          dangerous
+          fromLabel="From"
+          toLabel="To"
+          fromValue="Disabled"
+          toValue="Enabled"
+          error="flags.saveError"
+          onCancel={() => undefined}
+          onConfirm={async () => undefined}
+        />,
+      ),
+    );
+    const submit = document.body.querySelector('[data-testid="confirm-diff-submit"]')!;
+    expect(submit.className).toContain("bg-danger");
+    expect(document.body.querySelector('[data-testid="confirm-diff-error"]')?.textContent).toBe(
+      "flags.saveError",
+    );
+  });
 });

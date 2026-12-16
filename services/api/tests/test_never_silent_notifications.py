@@ -56,7 +56,13 @@ def test_event_is_mapped_and_renders_on_every_channel(event: str, audience: Audi
 
 def test_payout_sent_uses_formatk_and_destination() -> None:
     rendered = render_whatsapp_template("payout_sent", PAYLOAD)
-    assert rendered.body_parameters == ("K2,900.00", "MTN number ending 1234")
+    # No fee in the payload: K0.00 fee and net equals gross.
+    assert rendered.body_parameters == (
+        "K2,900.00",
+        "K0.00",
+        "K2,900.00",
+        "MTN number ending 1234",
+    )
 
 
 def test_payout_sms_amount_is_integer_ngwee_derived() -> None:

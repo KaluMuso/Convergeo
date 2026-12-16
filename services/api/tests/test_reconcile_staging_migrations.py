@@ -201,6 +201,30 @@ PENDING_REPAIR_VERSIONS = {
     "20261205120000",
     # Revoke browser-role writes on audit/role tables (#1196; documented down).
     "20261206040000",
+    # RLS helper functions moved to private schema; public RPC closed (additive, documented down).
+    "20261206050000",
+    # Listing AI assist: text budget, vendor quota, suggestion audit (additive).
+    "20261206130000",
+    # Review submit: service-role insert passes trigger (additive, documented down).
+    "20261206140000",
+    # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
+    "20261210000000",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000",
+    "20261212020000",
+    "20261212030000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    "20261214200000",
 }
 
 

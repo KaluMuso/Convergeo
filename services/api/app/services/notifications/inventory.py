@@ -2,7 +2,7 @@
 
 This is the single audited list behind ``docs/ops/notification-inventory.md``. While SMS
 and WhatsApp are off, a message reaches its recipient only through **email** (Resend,
-branded Vergeo5) and the **in-app bell**; the tests in ``tests/test_notification_inventory.py``
+branded Convergeo) and the **in-app bell**; the tests in ``tests/test_notification_inventory.py``
 fail when a template is enqueued anywhere in the API without an entry here, or when an
 entry lacks email copy / an in-app writer.
 
@@ -88,6 +88,8 @@ INVENTORY: tuple[Entry, ...] = (
     _e("rfq_opened", "vendor", "Customer opens a request", "db_trigger"),
     _e("rfq_job_broadcast", "vendor", "Job matches the vendor's category", "db_trigger"),
     _e("enquiry_opened", "vendor", "Customer asks a question", "python"),
+    _e("product_question_asked", "vendor", "Customer asks a product question", "python"),
+    _e("review_received", "vendor", "Customer leaves a review", "python"),
     _e("return-vendor-action-required", "vendor", "Customer starts a return", "python"),
     _e("dispute_opened", "vendor", "Dispute opened on the vendor's order", "table_trigger"),
     _e("payout_sent", "vendor", "Payout sent", "db_trigger"),
@@ -151,6 +153,8 @@ INVENTORY: tuple[Entry, ...] = (
     _e("review_request", "customer", "Review nudge", "n/a", kind=_MKT),
     _e("abandoned_cart_recovery", "customer", "Cart nudge", "n/a", kind=_MKT),
     _e("kyc_nudge", "vendor", "Verification nudge", "n/a", kind=_MKT),
+    _e("vendor_onboarding_nudge", "vendor", "Onboarding next-step nudge", "n/a", kind=_MKT),
+    _e("stale_listing_alert", "vendor", "Stale listing refresh nudge", "n/a", kind=_MKT),
 )
 
 BY_TEMPLATE: dict[str, Entry] = {entry.template: entry for entry in INVENTORY}

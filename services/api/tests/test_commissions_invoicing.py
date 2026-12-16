@@ -344,7 +344,7 @@ class TestInvoicingGapless:
 
         assert receipt.kind == "receipt"
         assert receipt.invoice_no >= 1
-        assert tax_invoice.kind == "tax_invoice"
+        assert tax_invoice.kind == "invoice"
         assert tax_invoice.invoice_no >= 1
         assert receipt.series != tax_invoice.series
 
@@ -511,8 +511,8 @@ class TestInvoicingVatOff:
     def test_vat_off_compliant_non_vat_invoice(self) -> None:
         assert VAT_ENABLED_AT_LAUNCH is False
         payload = build_invoice_payload(
-            kind="tax_invoice",
-            series="TAX",
+            kind="invoice",
+            series="INV-2026",
             invoice_no=42,
             order_id=str(uuid.uuid4()),
             lines=(
@@ -529,7 +529,7 @@ class TestInvoicingVatOff:
             assert line.vat_ngwee == 0
 
         vsdc = submit_to_vsdc_stub(payload.to_snapshot())
-        assert vsdc.fiscal_code == "VSDC-STUB-TAX-42"
+        assert vsdc.fiscal_code == "VSDC-STUB-INV-2026-42"
         assert vsdc.submitted is False
 
     def test_invoice_snapshot_json_serializable(self) -> None:

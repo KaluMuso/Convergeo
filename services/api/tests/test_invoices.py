@@ -41,6 +41,10 @@ class FakeQuery:
         self._filters.append((column, value))
         return self
 
+    def like(self, column: str, pattern: str) -> FakeQuery:
+        self._filters.append((column, ("like", pattern.rstrip("%"))))
+        return self
+
     def order(self, *_args: Any, **_kwargs: Any) -> FakeQuery:
         return self
 
@@ -55,7 +59,10 @@ class FakeQuery:
     def _filtered(self) -> list[dict[str, Any]]:
         rows = self._rows
         for column, value in self._filters:
-            rows = [row for row in rows if row.get(column) == value]
+            if isinstance(value, tuple) and value[0] == "like":
+                rows = [row for row in rows if str(row.get(column, "")).startswith(value[1])]
+            else:
+                rows = [row for row in rows if row.get(column) == value]
         if self._limit is not None:
             rows = rows[: self._limit]
         return rows
@@ -88,9 +95,7 @@ class FakeSupabase:
 
     def rpc(self, _name: str, _params: dict[str, Any]) -> MagicMock:
         execute = MagicMock()
-        execute.execute.return_value = MagicMock(
-            data=[{"allowed": True, "retry_after_seconds": 0}]
-        )
+        execute.execute.return_value = MagicMock(data=[{"allowed": True, "retry_after_seconds": 0}])
         return execute
 
 
@@ -121,18 +126,18 @@ def _seed(fake: FakeSupabase) -> None:
         [
             {
                 "id": "inv-tax",
-                "series": "TAX",
+                "series": "INV-2026",
                 "no": 42,
                 "order_id": ORDER_A_ID,
-                "snapshot": _snapshot(series="TAX", invoice_no=42, kind="tax_invoice"),
+                "snapshot": _snapshot(series="INV-2026", invoice_no=42, kind="invoice"),
                 "created_at": "2026-07-10T10:00:00Z",
             },
             {
                 "id": "inv-rcp",
-                "series": "RCP",
+                "series": "RCT-2026",
                 "no": 7,
                 "order_id": ORDER_A_ID,
-                "snapshot": _snapshot(series="RCP", invoice_no=7, kind="receipt"),
+                "snapshot": _snapshot(series="RCT-2026", invoice_no=7, kind="receipt"),
                 "created_at": "2026-07-10T09:00:00Z",
             },
         ]
@@ -182,29 +187,30 @@ class TestRender:
         assert format_k(5) == "K0.05"
 
     def test_pdf_renders_with_sequential_number(self) -> None:
-        snapshot = _snapshot(series="TAX", invoice_no=42, kind="tax_invoice")
+        snapshot = _snapshot(series="INV-2026", invoice_no=42, kind="invoice")
         pdf = render_invoice_pdf(snapshot)
         assert pdf.startswith(b"%PDF-")
         assert len(pdf) > 200
-        assert b"TAX-000042" in pdf
+        assert b"INV-2026-000042" in pdf
 
     def test_vat_block_absent_when_flag_off(self) -> None:
-        snapshot = _snapshot(series="TAX", invoice_no=1, kind="tax_invoice")
+        snapshot = _snapshot(series="INV-2026", invoice_no=1, kind="invoice")
         assert snapshot["vat_flag"] is False
         pdf = render_invoice_pdf(snapshot)  # defaults to snapshot vat_flag (off)
         assert b"VAT:" not in pdf
-        assert b"Turnover Tax" in pdf
+        assert b"shown on the seller's tax invoice" in pdf
+        assert b"seller not VAT registered" not in pdf
 
     def test_vat_block_present_when_flag_on(self) -> None:
-        snapshot = _snapshot(series="TAX", invoice_no=1, kind="tax_invoice")
+        snapshot = _snapshot(series="INV-2026", invoice_no=1, kind="invoice")
         pdf = render_invoice_pdf(snapshot, vat_enabled=True)
         assert b"VAT:" in pdf
 
     def test_vsdc_seam_is_stub_only(self) -> None:
-        snapshot = _snapshot(series="TAX", invoice_no=42, kind="tax_invoice")
+        snapshot = _snapshot(series="INV-2026", invoice_no=42, kind="invoice")
         result = submit_to_vsdc_stub(snapshot)
         assert result.submitted is False
-        assert result.fiscal_code == "VSDC-STUB-TAX-42"
+        assert result.fiscal_code == "VSDC-STUB-INV-2026-42"
 
 
 # --------------------------------------------------------------------------- download
@@ -219,19 +225,19 @@ class TestDownload:
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "application/pdf"
         assert resp.content.startswith(b"%PDF-")
-        assert b"TAX-000042" in resp.content
+        assert b"INV-2026-000042" in resp.content
 
     def test_receipt_vs_tax_invoice_variant(
         self, monkeypatch: pytest.MonkeyPatch, fake: FakeSupabase
     ) -> None:
         client = _client(monkeypatch, fake, CUSTOMER_A_ID)
-        tax = client.get(f"/invoices/{ORDER_A_ID}?kind=tax_invoice", headers=_headers())
+        tax = client.get(f"/invoices/{ORDER_A_ID}?kind=invoice", headers=_headers())
         receipt = client.get(f"/invoices/{ORDER_A_ID}?kind=receipt", headers=_headers())
         assert tax.status_code == 200
         assert receipt.status_code == 200
-        assert b"TAX-000042" in tax.content
-        assert b"RCP-000007" in receipt.content
-        assert b"RECEIPT" in receipt.content
+        assert b"INV-2026-000042" in tax.content
+        assert b"RCT-2026-000007" in receipt.content
+        assert b"Payment receipt" in receipt.content
 
     def test_vendor_owner_downloads_pdf(
         self, monkeypatch: pytest.MonkeyPatch, fake: FakeSupabase

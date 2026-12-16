@@ -1,6 +1,7 @@
 "use client";
 
 import { BottomNav, type BottomNavItem } from "@vergeo/ui/src/bottom-nav";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { LcMenu } from "@vergeo/ui/src/lucide-icons";
 import Link from "next/link";
@@ -30,8 +31,20 @@ type VendorNavProps = {
 
 function navLinkClass(active: boolean): string {
   return [
-    "inline-flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-fast ease-std motion-reduce:transition-none",
+    "inline-flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-fast ease-std motion-reduce:transition-none",
     active ? "bg-primary/12 text-primary" : "text-text-2 hover:bg-bg-2 hover:text-text",
+  ].join(" ");
+}
+
+/** Tailwind hooks on BottomNav descendants — keep labels fully visible at 360px. */
+function vendorMobileBottomNavClassName(): string {
+  return [
+    chromeClass("bottom"),
+    "[&_ul]:h-auto [&_ul]:min-h-14 [&_ul]:items-stretch [&_ul]:py-0.5",
+    "[&_.v-bottom-nav__icon]:mx-auto [&_.v-bottom-nav__icon]:h-8 [&_.v-bottom-nav__icon]:w-auto",
+    "[&_[data-testid=icon-tile]]:!size-7",
+    "[&_a]:min-h-11 [&_a]:gap-0.5 [&_a]:justify-center [&_a]:py-0.5",
+    "[&_a>span:last-child]:w-full [&_a>span:last-child]:max-w-full [&_a>span:last-child]:text-center [&_a>span:last-child]:leading-tight [&_a>span:last-child]:whitespace-normal",
   ].join(" ");
 }
 
@@ -96,7 +109,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
     <>
       <nav
         aria-label={t("shell.nav.desktopAriaLabel")}
-        className="hidden w-56 shrink-0 border-r border-border bg-surface lg:block"
+        className={`hidden w-56 shrink-0 lg:block ${chromeClass("side")}`}
       >
         <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-4">
           {navGroups.map((group) => (
@@ -115,8 +128,8 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
                         aria-current={active ? "page" : undefined}
                         className={navLinkClass(active)}
                       >
-                        <VendorNavIcon itemKey={item.key} size={32} />
-                        <span className="truncate">
+                        <VendorNavIcon itemKey={item.key} size={32} className="shrink-0" />
+                        <span className="min-w-0 flex-1 leading-snug">
                           {t(`shell.nav.${item.key}` as "shell.nav.home")}
                         </span>
                       </Link>
@@ -157,7 +170,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
               );
             }}
             desktopHiddenClassName="lg:hidden"
-            className={glassClass("bar-bottom")}
+            className={vendorMobileBottomNavClassName()}
           />
         </div>
       ) : null}

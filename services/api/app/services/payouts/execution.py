@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from dataclasses import dataclass
@@ -27,6 +28,11 @@ from app.services.payouts.obligation import (
     make_obligation,
     validate_transfer_observation,
 )
+from app.services.payouts.policy import (
+    fee_snapshot,
+    load_payout_policy,
+    snapshot_fee_ngwee,
+)
 from app.services.payouts.reservation import reserve_payout_row
 from app.services.payouts.resolve_check import (
     ResolveBankAccountFn,
@@ -35,6 +41,8 @@ from app.services.payouts.resolve_check import (
     notify_payout_held,
     run_resolve_name_check,
 )
+
+logger = logging.getLogger(__name__)
 
 MOMO_RAILS = frozenset({"mtn", "airtel", "zamtel"})
 BANK_SETTLEMENT_HOURS = (24, 36)
@@ -180,6 +188,36 @@ def _apply_vendor_payout_destination(
     )
 
 
+ZAMTEL_PAYOUT_FLAG = "payout_zamtel_enabled"
+
+
+def assert_payout_destination_supported(
+    service_client: ServiceRoleClient,
+    profile: VendorPayoutProfile,
+) -> None:
+    """Refuse a Zamtel vendor payout destination while payout_zamtel_enabled is off.
+
+    Covers the KYC-profile fallback too (not only vendors.payout_msisdn): any 095/055/075
+    prefix counts as Zamtel whatever rail was declared. Fails closed (missing flag row or
+    read error means off). Raised before any payout row, Lenco call or ledger entry.
+    """
+    from app.services.payments.network import is_zamtel_number
+    from app.services.vendor_plans.resolver import flag_enabled
+
+    if profile.rail == "zamtel" or profile.operator == "zamtel" or is_zamtel_number(profile.phone):
+        if not flag_enabled(service_client.client, ZAMTEL_PAYOUT_FLAG):
+            logger.warning(
+                "payout refused: Zamtel destination while payout_zamtel_enabled is off",
+                extra={"vendor_id": profile.vendor_id, "rail": profile.rail},
+            )
+            raise AppError(
+                code="payout.zamtel_unavailable",
+                message="Zamtel payouts are not available yet",
+                http_status=409,
+                details={"message_key": "vendor.payouts.errors.zamtelUnavailable"},
+            )
+
+
 def _insert_payout_row(
     service_client: ServiceRoleClient,
     *,
@@ -278,7 +316,7 @@ async def _send_lenco_payout(
                 phone=profile.phone,
                 operator=cast(PayoutOperator, profile.operator),
                 country="zm",
-                narration=f"Vergeo5 vendor payout {lenco_reference}",
+                narration=f"Convergeo vendor payout {lenco_reference}",
             )
         )
 
@@ -291,7 +329,7 @@ async def _send_lenco_payout(
                 account_number=profile.account_number,
                 bank_id=profile.bank_id,
                 country="zm",
-                narration=f"Vergeo5 vendor payout {lenco_reference}",
+                narration=f"Convergeo vendor payout {lenco_reference}",
             )
         )
 
@@ -308,13 +346,17 @@ def _post_payout_ledger(
     vendor_id: str,
     amount_ngwee: int,
     lenco_reference: str,
+    fee_ngwee: int = 0,
 ) -> str:
+    """Post the payout ledger entry. ``amount_ngwee`` is GROSS; ``fee_ngwee`` is the
+    vendor-borne Lenco fee deducted from it (0 = platform absorbs)."""
     posted = post_transaction(
         idempotency_key=f"payout-executed-{payout_id}",
         template=LedgerTemplate.PAYOUT_EXECUTED,
         payout_id=payout_id,
         amount_ngwee=amount_ngwee,
         vendor_id=vendor_id,
+        fee_recovered_ngwee=fee_ngwee,
     )
     return posted.id
 
@@ -329,8 +371,15 @@ async def execute_vendor_payout(
     initiate_momo_payout: MomoPayoutFn,
     initiate_bank_payout: BankPayoutFn,
     skip_velocity: bool = False,
+    offboarding: bool = False,
 ) -> PayoutExecutionResult:
-    """Full payout pipeline: eligibility → resolve → send → ledger."""
+    """Full payout pipeline: eligibility → resolve → send → ledger.
+
+    ``payouts.amount_ngwee`` is the GROSS (what leaves vendor_payable). When the policy
+    makes the vendor bear the Lenco fee, the transfer sent is gross − fee and the fee is
+    recorded on ``resolve_snapshot.payout_fee``. A payout whose gross is not above the fee
+    is refused (the balance stays owed; ``offboarding`` also flags it for admin).
+    """
     from app.services.payouts.gate import assert_payouts_execution_allowed
     from app.services.payouts.hold import assert_escrow_minimum_hold_elapsed
 
@@ -342,6 +391,7 @@ async def execute_vendor_payout(
         load_vendor_payout_profile(service_client, vendor_id),
         method_fields,
     )
+    assert_payout_destination_supported(service_client, profile)
     snapshot_pre = compute_amount_and_eligibility(
         service_client,
         vendor_id=vendor_id,
@@ -363,6 +413,26 @@ async def execute_vendor_payout(
         )
 
     payout_amount = snapshot_pre.amount_ngwee
+    policy = load_payout_policy(service_client.client)
+    payout_fee = policy.vendor_fee_ngwee
+    if payout_fee and payout_amount <= payout_fee:
+        from app.services.payouts.ops_alerts import alert_balance_not_above_fee
+
+        if offboarding:
+            alert_balance_not_above_fee(
+                service_client.client,
+                vendor_id=vendor_id,
+                balance_ngwee=payout_amount,
+                fee_ngwee=payout_fee,
+            )
+        raise AppError(
+            code="payout_not_above_fee",
+            message="Released balance does not cover the transfer fee; it stays owed to the vendor",
+            http_status=409,
+            details={"balance_ngwee": payout_amount, "fee_ngwee": payout_fee},
+        )
+    sent_ngwee = payout_amount - payout_fee
+    fee_fields = fee_snapshot(gross_ngwee=payout_amount, fee_ngwee=payout_fee)
 
     resolve_result = await run_resolve_name_check(
         profile,
@@ -386,6 +456,7 @@ async def execute_vendor_payout(
             # possibly-sent transfer and parked as not_found_after_dispatch.
             resolve_snapshot={
                 **resolve_result.snapshot,
+                **fee_fields,
                 "retry_attempts": 0,
                 "dispatch": {"state": "never_sent"},
             },
@@ -415,13 +486,14 @@ async def execute_vendor_payout(
     debit_account_id = lenco_account_id()
     obligation = make_obligation(
         merchant_reference=lenco_reference,
-        amount_ngwee=payout_amount,
+        amount_ngwee=sent_ngwee,
         debit_account_id=debit_account_id,
         destination=destination_for_profile(profile),
     )
     dispatch_owner = str(uuid.uuid4())
     claimed_snapshot = {
         **resolve_result.snapshot,
+        **fee_fields,
         "obligation": obligation,
         "dispatch": {
             "state": "claimed",
@@ -443,7 +515,7 @@ async def execute_vendor_payout(
         transfer = await _send_lenco_payout(
             profile,
             lenco_reference=lenco_reference,
-            amount_ngwee=payout_amount,
+            amount_ngwee=sent_ngwee,
             initiate_momo_payout=initiate_momo_payout,
             initiate_bank_payout=initiate_bank_payout,
             account_id=debit_account_id,
@@ -512,6 +584,7 @@ async def execute_vendor_payout(
             vendor_id=vendor_id,
             amount_ngwee=payout_amount,
             lenco_reference=lenco_reference,
+            fee_ngwee=snapshot_fee_ngwee(merged_snapshot),
         )
         # C6: book Lenco's transfer fee so platform_cash tracks the Lenco balance.
         book_transfer_fee(payout_id=payout_id, fee=fee_fields_from_provider_raw(transfer.raw)[0])

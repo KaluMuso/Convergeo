@@ -92,6 +92,8 @@ const labels = {
   loading: messages.loading,
   error: messages.error,
   emptyCart: messages.emptyCart,
+  continueShopping: checkoutMessages.cart.browseCta,
+  returnsCta: checkoutMessages.cart.emptyReturnsCta,
 } as unknown as CheckoutShellLabels;
 
 afterEach(() => {
