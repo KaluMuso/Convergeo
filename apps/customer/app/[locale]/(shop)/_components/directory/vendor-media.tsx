@@ -1,4 +1,4 @@
-import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
+import { cldCoverUrl } from "@vergeo/ui/src/media/cloudinary-url";
 
 import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 
@@ -31,15 +31,27 @@ export function VendorCoverImage({
   sizes?: string;
 }) {
   if (isCloudinaryPublicId(coverUrl)) {
+    // Smart-crop (c_fill,g_auto) to the 21:9 banner; vendors keep text in the centre 60%.
+    const src = cldCoverUrl(coverUrl, { width: 720 });
+    if (!src) {
+      return null;
+    }
+    const srcSet = [360, 720, 1080]
+      .map((width) => `${cldCoverUrl(coverUrl, { width })} ${width}w`)
+      .join(", ");
     return (
-      <CloudinaryImageStatic
-        publicId={coverUrl}
+      // eslint-disable-next-line @next/next/no-img-element -- Cloudinary c_fill,g_auto rendition.
+      <img
+        src={src}
+        srcSet={srcSet}
+        sizes={sizes}
         alt={alt}
         width={720}
-        ratio="21/9"
-        sizes={sizes}
-        priority={priority}
-        className="h-full w-full"
+        height={309}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
+        decoding="async"
+        className="h-full w-full object-cover"
       />
     );
   }
@@ -58,57 +70,4 @@ export function VendorCoverImage({
       className="h-full w-full object-cover"
     />
   );
-}
-
-export function VendorLogoImage({
-  logoUrl,
-  alt,
-  contain = false,
-  priority = false,
-  sizes = "80px",
-}: {
-  logoUrl: string;
-  alt: string;
-  contain?: boolean;
-  priority?: boolean;
-  sizes?: string;
-}) {
-  const fit = contain ? "object-contain" : "object-cover";
-
-  if (isCloudinaryPublicId(logoUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={logoUrl}
-        alt={alt}
-        width={160}
-        ratio="1/1"
-        sizes={sizes}
-        priority={priority}
-        className={`h-full w-full ${fit}`}
-      />
-    );
-  }
-
-  if (!isAllowedVendorMediaUrl(logoUrl)) {
-    return null;
-  }
-
-  return (
-    <ExternalUrlImage
-      src={logoUrl}
-      alt={alt}
-      width={160}
-      height={160}
-      priority={priority}
-      className={`h-full w-full ${fit}`}
-    />
-  );
-}
-
-export function vendorInitials(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) {
-    return "?";
-  }
-  return trimmed.charAt(0).toUpperCase();
 }

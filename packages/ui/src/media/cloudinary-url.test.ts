@@ -108,3 +108,28 @@ describe("cloudinary-url", () => {
     }
   });
 });
+
+describe("cldLogoUrl / cldCoverUrl", () => {
+  it("never crops logos: c_limit for display, c_pad,b_auto for square-only contexts", async () => {
+    const { cldLogoUrl } = await import("./cloudinary-url");
+    const stored = "https://res.cloudinary.com/demo/image/upload/v1/shops/logo.png";
+    expect(cldLogoUrl(stored, { width: 240 })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_240/v1/shops/logo.png",
+    );
+    expect(cldLogoUrl(stored, { width: 240, pad: true })).toContain("c_pad,b_auto,ar_1:1");
+    expect(cldLogoUrl("shops/logo", { width: 160, cloudName: "demo" })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_160/shops/logo",
+    );
+    expect(cldLogoUrl("http://insecure.example/logo.png", { width: 160 })).toBe("");
+    expect(cldLogoUrl("https://other.example/logo.png", { width: 160 })).toBe(
+      "https://other.example/logo.png",
+    );
+  });
+
+  it("smart-crops covers with c_fill,g_auto at 21:9", async () => {
+    const { cldCoverUrl } = await import("./cloudinary-url");
+    expect(cldCoverUrl("shops/cover", { width: 720, cloudName: "demo" })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_fill,g_auto,w_720,h_309/shops/cover",
+    );
+  });
+});

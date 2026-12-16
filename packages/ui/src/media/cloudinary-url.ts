@@ -71,3 +71,50 @@ export function cldSrcSet(publicId: string, options?: CldSrcSetOptions): string 
     )
     .join(", ");
 }
+
+const CLOUDINARY_UPLOAD_URL = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.+)$/;
+
+/**
+ * Logo delivery: never crop. `c_limit` keeps the whole mark inside `width`;
+ * the frame supplies padding and a neutral token background. `pad` returns a
+ * square `c_pad,b_auto` rendition for contexts with no CSS frame (OG, JSON-LD).
+ */
+export function cldLogoUrl(
+  value: string,
+  options: { width: number; pad?: boolean; cloudName?: string },
+): string {
+  const transform = options.pad
+    ? `f_auto,q_auto,c_pad,b_auto,ar_1:1,w_${options.width}`
+    : `f_auto,q_auto,c_limit,w_${options.width}`;
+  if (value.startsWith("https://")) {
+    const match = CLOUDINARY_UPLOAD_URL.exec(value);
+    if (!match) {
+      return value;
+    }
+    return `${match[1]}${transform}/${match[2]}`;
+  }
+  if (value.startsWith("http://")) {
+    return "";
+  }
+  const cloud = resolveCloudName(options.cloudName);
+  if (!cloud) {
+    return "";
+  }
+  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/${transform}/${sanitizePublicId(value)}`;
+}
+
+/**
+ * Cover delivery: smart-crop to the banner ratio around the subject
+ * (`c_fill,g_auto`). Vendors keep text inside the centre 60% (safe zone).
+ */
+export function cldCoverUrl(
+  publicId: string,
+  options: { width: number; cloudName?: string },
+): string {
+  const cloud = resolveCloudName(options.cloudName);
+  if (!cloud) {
+    return "";
+  }
+  const height = Math.round((options.width * 9) / 21);
+  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/f_auto,q_auto,c_fill,g_auto,w_${options.width},h_${height}/${sanitizePublicId(publicId)}`;
+}

@@ -600,7 +600,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
@@ -1067,7 +1067,14 @@
       "upload": "Upload logo",
       "uploading": "Uploading…",
       "uploadFailed": "Logo upload failed. Try again.",
-      "help": "Square images work best. Resized before upload to save data."
+      "help": "Square images work best. Resized before upload to save data.",
+      "sizeGuide": "⚠ Best: PNG or JPG, at least 400 px tall, logo centred on a plain or transparent background. Wide logos (over 3:2) show in a rounded rectangle; square or tall logos show in a circle.",
+      "previewTitle": "⚠ How shoppers see it",
+      "fit": "⚠ Fit",
+      "fill": "⚠ Fill",
+      "fitHelp": "⚠ Fit shows your whole logo. This is what shoppers see.",
+      "fillHelp": "⚠ Fill would crop the edges. Preview only, so you can see what you avoid.",
+      "initialsHelp": "⚠ No logo yet: shoppers see your shop initials."
     },
     "cover": {
       "alt": "Shop cover image",
@@ -1076,7 +1083,9 @@
       "uploading": "Uploading…",
       "remove": "Remove",
       "uploadFailed": "Cover upload failed. Try again.",
-      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data."
+      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data.",
+      "safeZone": "⚠ Safe zone",
+      "safeZoneHelp": "⚠ Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
     "badge": {
       "preferred": "⚠ Convergeo Preferred badge earned",
