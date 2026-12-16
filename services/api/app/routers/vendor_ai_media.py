@@ -11,7 +11,6 @@ from typing import Annotated
 
 from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
-from app.errors import AppError
 from app.routers.vendor_ai_assist import VariantGroupOut
 from app.routers.vendor_listings import _load_vendor_for_owner
 from app.schemas.base import StrictModel
@@ -71,8 +70,6 @@ async def photo_listing_suggest(
 ) -> PhotoListingResponse:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     cloudinary_url = os.environ.get("CLOUDINARY_URL", "").strip()
-    if not cloudinary_url:
-        raise AppError(code="ai_media.failed", message="aiMedia.failed", http_status=502)
     result = await photo_listing.run_photo_listing(
         service_client.client,
         actor_id=current_user.id,

@@ -132,6 +132,9 @@ async def run_photo_listing(
     folder_prefix: str | None,
 ) -> dict[str, Any]:
     flags.assert_feature_on(client, flags.PHOTO_LISTING)
+    if not cloudinary_url:
+        # Checked after the flag so a switched-off feature stays a plain 404.
+        raise _fail("ai_media.failed", "aiMedia.failed", 502)
     raise_if_monthly_killed(client, "text")
     if image_id is not None:
         public_id = load_owned_image(client, vendor_id=vendor_id, image_id=image_id)

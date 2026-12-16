@@ -72,6 +72,28 @@ def test_flag_off_is_404_and_provider_untouched(
     assert store.text_spend == [] and store.suggestions == []
 
 
+def test_flag_off_is_404_even_without_cloudinary_url(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    monkeypatch.delenv("CLOUDINARY_URL", raising=False)
+    mock = _vision(monkeypatch)
+    assert client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID}).status_code == 404
+    mock.assert_not_called()
+
+
+def test_flag_on_without_cloudinary_url_is_502_and_free(
+    client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _roles(monkeypatch, "vendor")
+    _on(store, flags.PHOTO_LISTING)
+    monkeypatch.delenv("CLOUDINARY_URL", raising=False)
+    mock = _vision(monkeypatch)
+    assert client.post(URL, headers=AUTH, json={"image_id": IMAGE_ID}).status_code == 502
+    mock.assert_not_called()
+    assert store.text_spend == []
+
+
 def test_master_switch_off_also_blocks(
     client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
