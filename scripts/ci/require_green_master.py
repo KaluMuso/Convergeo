@@ -58,7 +58,10 @@ def evaluate(runs: list[dict[str, Any]], deploy_sha: str) -> tuple[bool, str]:
         and r.get("status") == "completed"
         and str(r.get("conclusion") or "").lower() not in NO_VERDICT
     ]
-    newest = verdicts[0]  # non-empty: `mine` qualifies
+    if not verdicts:
+        # A release-branch SHA can qualify without any master verdict on file.
+        return False, "no finished master CI verdict found; refusing to deploy"
+    newest = verdicts[0]
     if newest.get("conclusion") != "success":
         return False, (
             f"master CI is red: run {newest.get('id')} ({newest.get('event')}, "

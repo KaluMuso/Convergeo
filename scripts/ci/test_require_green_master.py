@@ -78,6 +78,22 @@ class RequireGreenMasterTests(unittest.TestCase):
                 run(2, "2026-12-16T00", "success", sha="b" * 40)]
         self.assertFalse(evaluate(runs, SHA)[0])
 
+    def test_release_green_with_no_master_verdict_blocks_cleanly(self) -> None:
+        ok, msg = evaluate([run(1, "2026-12-16T01", "success", branch="release/pilot-1")], SHA)
+        self.assertFalse(ok)
+        self.assertIn("no finished master CI verdict", msg)
+
+    def test_main_merges_sha_runs_file(self) -> None:
+        import json, subprocess, sys, tempfile, pathlib
+        d = pathlib.Path(tempfile.mkdtemp())
+        (d / "m.json").write_text(json.dumps({"workflow_runs": [run(2, "2026-12-16T00", "success", sha="b" * 40)]}))
+        (d / "s.json").write_text(json.dumps({"workflow_runs": [run(1, "2026-12-16T01", "success", branch="release/pilot-1")]}))
+        script = pathlib.Path(__file__).with_name("require_green_master.py")
+        ok = subprocess.run([sys.executable, str(script), str(d / "m.json"), SHA, str(d / "s.json")])
+        self.assertEqual(ok.returncode, 0)
+        no = subprocess.run([sys.executable, str(script), str(d / "m.json"), SHA])
+        self.assertEqual(no.returncode, 1)
+
     def test_no_runs_blocks(self) -> None:
         self.assertFalse(evaluate([], SHA)[0])
 
