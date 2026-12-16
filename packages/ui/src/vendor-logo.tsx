@@ -117,7 +117,6 @@ export function VendorLogo({
       data-logo-fallback={showImage ? undefined : "initials"}
     >
       {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element -- Cloudinary/vendor URL, fit inside a token frame.
         <img
           src={url}
           alt=""

@@ -40,7 +40,6 @@ export function VendorCoverImage({
       .map((width) => `${cldCoverUrl(coverUrl, { width })} ${width}w`)
       .join(", ");
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- Cloudinary c_fill,g_auto rendition.
       <img
         src={src}
         srcSet={srcSet}
