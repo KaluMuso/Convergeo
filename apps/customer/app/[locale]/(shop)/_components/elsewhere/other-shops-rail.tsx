@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 
 /** GET /directory/{vendor}/elsewhere — items from OTHER active shops. */
 export type ElsewherePayload = {
@@ -178,10 +179,7 @@ export function OtherShopsRailView({
       data-testid="other-shops-rail"
       className="flex flex-col gap-3"
     >
-      <h2
-        id="other-shops-heading"
-        className="m-0 font-display text-h2 text-display-ink"
-      >
+      <h2 id="other-shops-heading" className="m-0 font-display text-h2 text-display-ink">
         {heading}
       </h2>
       <ul className="-mx-1 m-0 flex list-none gap-3 overflow-x-auto p-0 px-1 pb-1 [scrollbar-width:none]">
@@ -209,13 +207,9 @@ export function OtherShopsRailView({
                 <p className="m-0 text-xs font-semibold uppercase text-text-2">
                   {kindLabels[card.kind]}
                 </p>
-                <p className="m-0 truncate text-sm font-medium text-text">
-                  {card.title}
-                </p>
+                <p className="m-0 truncate text-sm font-medium text-text">{card.title}</p>
                 {card.detail ? (
-                  <p className="m-0 text-sm font-semibold text-text">
-                    {card.detail}
-                  </p>
+                  <p className="m-0 text-sm font-semibold text-text">{card.detail}</p>
                 ) : null}
                 {card.stock ? (
                   <p
@@ -255,12 +249,13 @@ export async function OtherShopsRail({
   focusServiceId?: string;
   excludeIds?: string[];
 }) {
-  const [data, messages] = await Promise.all([
+  const [data, messages, storefront] = await Promise.all([
     fetchElsewhere(vendorSlug, {
       product: focusProductSlug,
       service: focusServiceId,
     }),
     loadNamespace(locale as Locale, "directory"),
+    fetchStorefrontConfig(),
   ]);
   if (!data) {
     return null;
@@ -269,10 +264,7 @@ export async function OtherShopsRail({
     locale,
     messages: { directory: messages } as AbstractIntlMessages,
     namespace: "directory",
-  }) as unknown as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
+  }) as unknown as (key: string, values?: Record<string, string | number>) => string;
   const kindLabels: Record<ElsewhereKind, string> = {
     product: t("elsewhere.kindProduct"),
     service: t("elsewhere.kindService"),
@@ -299,10 +291,16 @@ export async function OtherShopsRail({
       eventDate: (iso) => dateFormat.format(new Date(iso)),
     },
   });
+  // Pilot gate: never advertise services / events while their flags are off.
+  const visibleCards = cards.filter(
+    (card) =>
+      (card.kind !== "service" || storefront.servicesLive) &&
+      (card.kind !== "event" || storefront.eventsLive),
+  );
   return (
     <OtherShopsRailView
       heading={t("elsewhere.heading")}
-      cards={cards}
+      cards={visibleCards}
       kindLabels={kindLabels}
       cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
     />

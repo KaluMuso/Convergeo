@@ -11,6 +11,7 @@ import { Suspense } from "react";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../lib/api-base-url";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
+import { fetchStorefrontConfig } from "../../../../lib/storefront-config";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowseDiscoveryChips } from "../_components/browse-discovery-chips";
 import { fetchCategoriesResult, type CategoryRow } from "../_components/merch-data";
@@ -207,6 +208,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
 
   setRequestLocale(locale);
   const pilotHide = await fetchPilotHideConfig();
+  const storefrontConfig = await fetchStorefrontConfig();
   const baseMessages = await getMessages();
   const [searchMessages, catalogMessages, navMessages] = await Promise.all([
     loadNamespace(locale as Locale, "search"),
@@ -306,16 +308,24 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
       href: `/${locale}/vendors`,
       label: tNav("shop.directory"),
     },
-    {
-      key: "services",
-      href: `/${locale}/services`,
-      label: tNav("shop.services"),
-    },
-    {
-      key: "events",
-      href: `/${locale}/events`,
-      label: tNav("shop.events"),
-    },
+    ...(storefrontConfig.servicesLive
+      ? [
+          {
+            key: "services",
+            href: `/${locale}/services`,
+            label: tNav("shop.services"),
+          },
+        ]
+      : []),
+    ...(storefrontConfig.eventsLive
+      ? [
+          {
+            key: "events",
+            href: `/${locale}/events`,
+            label: tNav("shop.events"),
+          },
+        ]
+      : []),
   ];
   const browseDiscoveryAria = tNav("shop.browseChipsAria");
 

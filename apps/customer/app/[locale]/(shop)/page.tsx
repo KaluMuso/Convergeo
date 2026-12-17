@@ -13,6 +13,8 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { fetchStorefrontConfig } from "../../../lib/storefront-config";
+
 import { BackToTop } from "./_components/back-to-top";
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
@@ -192,13 +194,15 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   // Started before any await so it overlaps with merch/feed; consumed (awaited)
   // only inside the streamed Suspense sections below.
   const streamPromise = loadHomeStreamFirstPage();
-  const [tRaw, merch, baseMessages, directoryMessages, feedPage] = await Promise.all([
-    getCatalogTranslator(locale),
-    loadHomeMerchData({ merchPreview }),
-    getMessages(),
-    loadNamespace(locale as Locale, "directory"),
-    loadHomeFeedFirstPage(locale),
-  ]);
+  const [tRaw, merch, baseMessages, directoryMessages, feedPage, storefrontConfig] =
+    await Promise.all([
+      getCatalogTranslator(locale),
+      loadHomeMerchData({ merchPreview }),
+      getMessages(),
+      loadNamespace(locale as Locale, "directory"),
+      loadHomeFeedFirstPage(locale),
+      fetchStorefrontConfig(),
+    ]);
   const t = tRaw as unknown as CatalogTranslator;
   // Card/rail labels cross into client components as serializable strings and are
   // interpolated there, so messages holding `{…}` placeholders are read raw —
@@ -288,7 +292,8 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   const earlyCampaignKeys = plan.campaignSectionKeys.filter(
     (key) => key !== "hero" && key !== "category_grid" && key !== "events_row",
   );
-  const showEventsRow = plan.campaignSectionKeys.includes("events_row");
+  const showEventsRow =
+    storefrontConfig.eventsLive && plan.campaignSectionKeys.includes("events_row");
 
   const organizationJsonLd = buildOrganizationJsonLd({ name: "Convergeo" });
   const websiteJsonLd = buildWebSiteJsonLd({
@@ -365,20 +370,22 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
         {fullPlan.showDefaultRails && !useAdminFeed ? (
           <>
-            <HomeServicesRail
-              id="home-rail-services"
-              title={t("home.rails.servicesTitle")}
-              viewAllHref={`/${locale}/services`}
-              viewAllLabel={t("home.rails.viewAll")}
-              services={defaultData.services}
-              locale={locale}
-              labels={{
-                provider: raw("home.rails.services.provider"),
-                fromPrice: t("home.rails.services.fromPrice"),
-                noReviews: t("home.rails.services.noReviews"),
-                view: t("home.rails.services.view"),
-              }}
-            />
+            {storefrontConfig.servicesLive ? (
+              <HomeServicesRail
+                id="home-rail-services"
+                title={t("home.rails.servicesTitle")}
+                viewAllHref={`/${locale}/services`}
+                viewAllLabel={t("home.rails.viewAll")}
+                services={defaultData.services}
+                locale={locale}
+                labels={{
+                  provider: raw("home.rails.services.provider"),
+                  fromPrice: t("home.rails.services.fromPrice"),
+                  noReviews: t("home.rails.services.noReviews"),
+                  view: t("home.rails.services.view"),
+                }}
+              />
+            ) : null}
             <HomeVendorsRail
               id="home-rail-vendors"
               title={t("home.rails.vendorsTitle")}
