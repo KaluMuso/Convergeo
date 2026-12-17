@@ -36,6 +36,21 @@ export function needsCashBooking(order: OrderDetail, dispatch: Dispatch | null =
   return door === null || !DOOR_MOBILE_MONEY_STATES.includes(door);
 }
 
+/**
+ * Whether to offer "Confirm cash collected". Without the dispatch board the door-payment
+ * state is unknown, so the button is hidden rather than offered on a guess (the server
+ * refuses an unresolved door payment too).
+ */
+export function canOfferCashBooking(order: OrderDetail, board: Board | null): boolean {
+  if (board === null) return false;
+  return needsCashBooking(order, deliveryDispatch(order, board));
+}
+
+/** The cash is booked but not everything a booking needs is there (a crash part-way). */
+export function needsCashFinish(order: OrderDetail): boolean {
+  return Boolean(order.cod) && order.cod_booking?.state === "incomplete";
+}
+
 /** Cash expected, for display only: the server books its own amount from the order. */
 export function cashAmountNgwee(order: OrderDetail, dispatch: Dispatch | null): number {
   if (dispatch) return dispatch.cod_amount_ngwee;

@@ -108,6 +108,13 @@ class TimelineEventOut(BaseModel):
     created_at: datetime
 
 
+class CodBookingOut(BaseModel):
+    """Whether a confirmed cash collection is fully booked (``complete``) or needs finishing."""
+
+    state: str
+    missing: list[str] = []
+
+
 class OrderDetailOut(BaseModel):
     id: UUID
     status: str
@@ -127,6 +134,7 @@ class OrderDetailOut(BaseModel):
     ledger: list[LedgerTransactionOut]
     timeline: list[TimelineEventOut]
     service_obligations: list[ServiceObligationOut] = []
+    cod_booking: CodBookingOut | None = None
 
 
 class DispatchRequest(BaseModel):
@@ -622,7 +630,27 @@ def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) ->
         ),
         ledger=ledger,
         timeline=timeline,
+        cod_booking=_cod_booking_out(order_row, ledger),
     )
+
+
+def _cod_booking_out(order_row: dict[str, Any], ledger: list[Any]) -> CodBookingOut | None:
+    """Only an order with its cash booked can be half-booked; skip the lookups otherwise."""
+    if not order_row.get("cod"):
+        return None
+    if not any(txn.kind in _CASH_BOOKED_KINDS for txn in ledger):
+        return None
+    from app.services.payments.cod import cod_booking_status
+
+    status = cod_booking_status(str(order_row["id"]))
+    if status is None or status.state == "none":
+        return None
+    return CodBookingOut(state=status.state, missing=list(status.missing))
+
+
+_CASH_BOOKED_KINDS = frozenset(
+    {"cod_collected", "cod_collected_by_vendor", "door_payment_collected"}
+)
 
 
 def _courier_label(courier: Courier, courier_other: str | None) -> str:

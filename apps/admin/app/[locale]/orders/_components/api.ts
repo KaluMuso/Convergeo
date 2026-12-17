@@ -82,6 +82,8 @@ export type OrderDetail = {
   items: OrderItem[];
   payments: Payment[];
   ledger: LedgerTransaction[];
+  /** Set when a cash booking exists but is not finished: the admin can finish it. */
+  cod_booking?: { state: string; missing: string[] } | null;
   timeline: TimelineEvent[];
   service_obligations?: ServiceObligation[];
 };

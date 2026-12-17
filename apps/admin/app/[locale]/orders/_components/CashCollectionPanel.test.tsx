@@ -46,14 +46,20 @@ vi.mock("../../_components/ConfirmModal", () => ({
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-async function mount(onSuccess = vi.fn()) {
+async function mount(onSuccess = vi.fn(), extra: Partial<OrderDetail> = {}, mode?: "finish") {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
-  const order = { id: "o1" } as unknown as OrderDetail;
+  const order = { id: "o1", ...extra } as unknown as OrderDetail;
   await act(async () => {
     root.render(
-      <CashCollectionPanel order={order} amountNgwee={52_000} locale="en" onSuccess={onSuccess} />,
+      <CashCollectionPanel
+        mode={mode}
+        order={order}
+        amountNgwee={52_000}
+        locale="en"
+        onSuccess={onSuccess}
+      />,
     );
   });
   return { host, onSuccess };
@@ -133,5 +139,21 @@ describe("CashCollectionPanel", () => {
     await openAndType(host, "note");
     await confirm(host);
     expect(host.querySelector('[data-testid="modal-error"]')?.textContent).toBe("permissionDenied");
+  });
+
+  it("in finish mode names what is missing and calls the same idempotent endpoint", async () => {
+    const booking = { state: "incomplete", missing: ["release", "audit"] };
+    const { host, onSuccess } = await mount(vi.fn(), { cod_booking: booking } as never, "finish");
+    expect(host.textContent).toContain("finishTitle");
+    expect(host.textContent).toContain("missing.release");
+    expect(host.textContent).toContain("missing.audit");
+    expect(host.textContent).toContain("finishButton");
+    await openAndType(host, "finish after crash");
+    await confirm(host);
+    expect(request).toHaveBeenCalledWith("/admin/orders/o1/cod/confirm-collection", {
+      method: "POST",
+      body: JSON.stringify({ note: "finish after crash" }),
+    });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });

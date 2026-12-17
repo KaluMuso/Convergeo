@@ -187,6 +187,8 @@ POST_REPAIR_ORDER = [
     "20261214180000",
     # Pilot-hide feature flags (seven rows, all enabled=true at seed).
     "20261214200000",
+    # Open disputes and cash booking share the order lock.
+    "20261217120000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

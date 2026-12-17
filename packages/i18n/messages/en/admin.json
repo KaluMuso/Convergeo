@@ -1174,7 +1174,17 @@
       "confirm": "Confirm cash collected",
       "success": "Cash booked for this order: {amount}.",
       "failure": "Could not book the cash. Try again.",
-      "permissionDenied": "Permission denied. Only finance admins can confirm cash."
+      "permissionDenied": "Permission denied. Only finance admins can confirm cash.",
+      "finishTitle": "Cash booking not finished",
+      "finishExplain": "The cash for this order was booked, but a step after it did not finish. Finish the booking to complete what is missing. Nothing already booked is booked again.",
+      "finishButton": "Finish cash booking",
+      "finishSummary": "This completes only the missing steps of the cash booking for this order. Nothing already booked is booked again.",
+      "missing": {
+        "commission": "Convergeo's commission",
+        "delivery_fee": "The delivery fee",
+        "release": "The shop's earnings",
+        "audit": "The audit record"
+      }
     },
     "timeline": {
       "empty": "No timeline events yet.",

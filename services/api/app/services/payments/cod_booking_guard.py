@@ -1,0 +1,228 @@
+"""Guards and read model for booking the cash of a delivered cash (COD) order.
+
+Three things the cash confirmation must not do on a guess:
+
+* Book rider cash while a pay-at-the-door payment is unresolved. Any door session that
+  is not settled, any settlement we do not recognise, or any open door-payment exception
+  refuses the booking (409), and a lookup that fails refuses it too (503).
+* Release the shop's net while a dispute is open, or race a dispute being opened. The
+  release posts under the per-order money lock, and the dispute is checked inside that
+  same transaction (``release_guard_sql``). Dispute creation takes the same lock
+  (migration 20261217120000), so one of the two always sees the other.
+* Hide a half-finished booking. ``booking_state`` says whether every posting a confirmed
+  collection should have is there, so the admin can finish it (the same confirm call is
+  an idempotent repair).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from app.errors import AppError
+from app.services.escrow.release_accounting import OPEN_DISPUTE_STATUSES
+from app.services.orders.audit import run_sql_script, sql_literal
+
+#: How a door payment can legitimately end. Anything else is unknown and refuses the booking.
+_RESOLVED_DOOR_SETTLEMENTS = ("cash", "mobile_money")
+
+COLLECTION_AUDIT_ACTION = "cod.collection_confirmed"
+
+
+class CodBookingGuardError(AppError):
+    """Refusal from the cash-booking guards."""
+
+
+def _order_sql(order_id: str) -> str:
+    from app.services.ledger.engine import _sql_uuid
+
+    return _sql_uuid(order_id, "order_id")
+
+
+def _json_row(script: str, *, code: str, message: str) -> dict[str, Any]:
+    result = run_sql_script(script)
+    if not result.ok:
+        raise CodBookingGuardError(
+            code=code, message=message, http_status=503, details={"reason": result.error}
+        )
+    for raw in result.rows:
+        if raw.lstrip().startswith("{"):
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+    raise CodBookingGuardError(code=code, message=message, http_status=503)
+
+
+def assert_door_payment_resolved(order_id: str) -> None:
+    """Refuse booking cash for an order whose pay-at-the-door payment is not settled.
+
+    Fails closed: a failed lookup is a 503, never "no door payment".
+    """
+    settlements = ", ".join(sql_literal(s) for s in _RESOLVED_DOOR_SETTLEMENTS)
+    order_sql = _order_sql(order_id)
+    row = _json_row(
+        f"""
+SELECT json_build_object(
+  'sessions', count(*),
+  'unsettled', count(*) FILTER (WHERE s.settled_via IS NULL),
+  'unknown', count(*) FILTER (
+    WHERE s.settled_via IS NOT NULL AND s.settled_via NOT IN ({settlements})),
+  'open_exceptions', (
+    SELECT count(*) FROM public.door_payment_exceptions e
+    WHERE e.order_id = {order_sql} AND e.status IS DISTINCT FROM 'resolved'),
+  'live_attempts', (
+    SELECT count(*) FROM public.door_payment_attempts a
+    WHERE a.order_id = {order_sql} AND a.status IN ('initiated', 'pushed'))
+)::text
+FROM public.door_payment_sessions s
+WHERE s.order_id = {order_sql};
+""",
+        code="door_payment_lookup_failed",
+        message="Could not check the door payment, so cash was not booked",
+    )
+    unsettled = int(row.get("unsettled") or 0)
+    unknown = int(row.get("unknown") or 0)
+    exceptions = int(row.get("open_exceptions") or 0)
+    live = int(row.get("live_attempts") or 0)
+    if unsettled or unknown or exceptions or live:
+        raise CodBookingGuardError(
+            code="door_payment_unresolved",
+            message=(
+                "A door payment on this order is not settled. "
+                "Resolve it on the dispatch board before booking cash"
+            ),
+            http_status=409,
+            details={
+                "unsettled_sessions": unsettled,
+                "unrecognised_settlements": unknown,
+                "open_exceptions": exceptions,
+                "live_attempts": live,
+            },
+        )
+
+
+def release_guard_sql(order_id: str) -> str:
+    """``precondition_sql`` for the vendor release: order lock, then re-check disputes.
+
+    Taking ``order_escrow`` is what serialises this with dispute creation (a trigger on
+    ``disputes`` takes the same lock), so a dispute can never open between the check and
+    the release.
+    """
+    order_sql = _order_sql(order_id)
+    statuses = ", ".join(sql_literal(s) for s in sorted(OPEN_DISPUTE_STATUSES))
+    return f"""
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO $release_dispute_guard$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.disputes
+    WHERE order_id = {order_sql} AND status IN ({statuses})
+  ) THEN
+    RAISE EXCEPTION 'release_held_open_dispute';
+  END IF;
+END
+$release_dispute_guard$;
+"""
+
+
+def ensure_collection_audit(
+    *,
+    order_id: str,
+    actor_id: str | None,
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> bool:
+    """Write the ``cod.collection_confirmed`` audit row unless one already exists.
+
+    Done under the per-order lock so two concurrent confirms (or a retry after a crash
+    between the collection and its audit) write it exactly once. Returns ``True`` when it
+    was written now. A failure raises: a booking without its audit is not finished.
+    """
+    order_sql = _order_sql(order_id)
+    actor_sql = f"{sql_literal(actor_id)}::uuid" if actor_id else "NULL"
+    action = sql_literal(COLLECTION_AUDIT_ACTION)
+    result = run_sql_script(
+        f"""
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+WITH written AS (
+  INSERT INTO public.audit_log (actor, action, entity_type, entity_id, before, after)
+  SELECT {actor_sql}, {action}, 'order', {order_sql},
+         {sql_literal(json.dumps(before))}::jsonb, {sql_literal(json.dumps(after))}::jsonb
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.audit_log
+    WHERE action = {action} AND entity_type = 'order' AND entity_id = {order_sql})
+  RETURNING 1
+)
+SELECT count(*)::text FROM written;
+COMMIT;
+"""
+    )
+    if not result.ok:
+        raise CodBookingGuardError(
+            code="cod_collection_audit_failed",
+            message="The cash booking could not be audited, so it is not finished",
+            http_status=503,
+            details={"reason": result.error},
+        )
+    return any(row.strip() == "1" for row in result.rows)
+
+
+@dataclass(frozen=True, slots=True)
+class BookingState:
+    """``none`` (cash not booked), ``complete`` or ``incomplete`` (with what is missing)."""
+
+    state: str
+    missing: tuple[str, ...] = ()
+
+
+def booking_state(
+    order_id: str,
+    *,
+    expects_commission: bool,
+    expects_delivery_fee: bool,
+    expects_release: bool,
+) -> BookingState:
+    """Which postings a confirmed cash collection still lacks.
+
+    ``expects_*`` say what this order's own amounts require (a 0% founding-vendor order
+    has no commission posting, a free-delivery order no delivery-fee capture).
+    """
+    order_sql = _order_sql(order_id)
+    row = _json_row(
+        f"""
+SELECT json_build_object(
+  'collected', EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE idempotency_key = {sql_literal(f"cod-collect-{order_id}")}),
+  'commission', EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE order_id = {order_sql} AND kind = 'commission_capture'),
+  'delivery_fee', EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE order_id = {order_sql} AND kind = 'delivery_fee_capture'),
+  'release', EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE idempotency_key = {sql_literal(f"cod-release-{order_id}")}),
+  'audit', EXISTS (
+    SELECT 1 FROM public.audit_log
+    WHERE action = {sql_literal(COLLECTION_AUDIT_ACTION)}
+      AND entity_type = 'order' AND entity_id = {order_sql})
+)::text;
+""",
+        code="cod_booking_lookup_failed",
+        message="Could not read the cash booking",
+    )
+    if not row.get("collected"):
+        return BookingState("none")
+    missing: list[str] = []
+    if expects_commission and not row.get("commission"):
+        missing.append("commission")
+    if expects_delivery_fee and not row.get("delivery_fee"):
+        missing.append("delivery_fee")
+    if expects_release and not row.get("release"):
+        missing.append("release")
+    if not row.get("audit"):
+        missing.append("audit")
+    return BookingState("incomplete" if missing else "complete", tuple(missing))

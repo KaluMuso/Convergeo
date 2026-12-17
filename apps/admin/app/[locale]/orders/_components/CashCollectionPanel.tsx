@@ -15,6 +15,8 @@ type CashCollectionResponse = {
 };
 
 type Props = {
+  /** ``finish`` repairs a booking that was started but not completed. */
+  mode?: "book" | "finish";
   order: OrderDetail;
   /** Cash the customer handed over, from the dispatch record or the order. */
   amountNgwee: number;
@@ -27,8 +29,16 @@ type Props = {
  * the order was marked delivered with the handover code alone). The API call is
  * idempotent: a second press books nothing twice.
  */
-export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: Props) {
+export function CashCollectionPanel({
+  mode = "book",
+  order,
+  amountNgwee,
+  locale,
+  onSuccess,
+}: Props) {
   const t = useTranslations("admin.orders.cashCollection");
+  const finishing = mode === "finish";
+  const missing = order.cod_booking?.missing ?? [];
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,8 +77,15 @@ export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: P
       className="space-y-3 rounded-md border border-warning/50 bg-warning/5 p-4"
       data-testid="cash-collection-panel"
     >
-      <h2 className="font-medium text-text">{t("title")}</h2>
-      <p className="text-sm text-muted">{t("explain")}</p>
+      <h2 className="font-medium text-text">{finishing ? t("finishTitle") : t("title")}</h2>
+      <p className="text-sm text-muted">{finishing ? t("finishExplain") : t("explain")}</p>
+      {finishing && missing.length > 0 ? (
+        <ul className="list-disc pl-5 text-sm text-muted" data-testid="cash-collection-missing">
+          {missing.map((part) => (
+            <li key={part}>{t(`missing.${part}`)}</li>
+          ))}
+        </ul>
+      ) : null}
       <p
         className="font-mono text-2xl font-semibold text-text"
         data-testid="cash-collection-amount"
@@ -87,19 +104,25 @@ export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: P
         disabled={bookedNgwee !== null}
         data-testid="cash-collection-open"
       >
-        {t("button")}
+        {finishing ? t("finishButton") : t("button")}
       </button>
 
       <ConfirmModal
         open={open}
-        title={t("confirmTitle")}
-        confirmLabel={t("confirm")}
+        title={finishing ? t("finishButton") : t("confirmTitle")}
+        confirmLabel={finishing ? t("finishButton") : t("confirm")}
         canConfirm={note.trim().length > 0}
         onConfirm={submit}
         onClose={close}
         error={error}
         data-testid="cash-collection-confirm"
-        summary={<p>{t("confirmSummary", { amount: formatK(amountNgwee, { locale }) })}</p>}
+        summary={
+          <p>
+            {finishing
+              ? t("finishSummary")
+              : t("confirmSummary", { amount: formatK(amountNgwee, { locale }) })}
+          </p>
+        }
       >
         <label className="block space-y-1 text-sm">
           <span className="text-muted">{t("note")}</span>

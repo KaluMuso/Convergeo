@@ -1197,7 +1197,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "235"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "236"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1801,6 +1801,45 @@ jobs:
           if missing:
               sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
           print(f"OK: {len(required)} manual escrow release cases passed (0 skipped).")
+          PY
+
+      - name: Cash booking DB regression (door refusal, dispute lock, repair)
+        # The cash confirmation's refusal and repair rules are only provable against a real
+        # migrated database: the order lock shared with dispute creation, the door payment
+        # lookup, the half-finished-booking read model and the once-only audit.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_cod_booking_pg.py -q \
+            --junit-xml=cod-booking-pg.xml
+
+      - name: Prove the cash booking DB regression ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_an_arrived_but_unsettled_door_payment_refuses_the_booking",
+              "test_a_dispute_opening_during_the_booking_holds_the_release",
+              "test_opening_a_dispute_waits_for_the_order_money_lock",
+              "test_a_missing_audit_is_recreated_exactly_once",
+              "test_a_crash_after_the_collection_leaves_an_incomplete_booking_that_repairs_once",
+          }
+          try:
+              cases = list(ET.parse("cod-booking-pg.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} cash booking DB cases passed (0 skipped).")
           PY
 
       - name: Staging cleanup DB regression (notification-outbox scope)

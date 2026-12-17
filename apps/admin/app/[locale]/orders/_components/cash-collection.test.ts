@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { cashAmountNgwee, deliveryDispatch, needsCashBooking } from "./cash-collection";
+import {
+  canOfferCashBooking,
+  cashAmountNgwee,
+  deliveryDispatch,
+  needsCashBooking,
+  needsCashFinish,
+} from "./cash-collection";
 
 import type { OrderDetail } from "./api";
 import type { Board, Dispatch } from "./dispatch-board-model";
@@ -84,5 +90,38 @@ describe("deliveryDispatch and cashAmountNgwee", () => {
   it("uses the dispatch cash amount, else items plus delivery fee", () => {
     expect(cashAmountNgwee(order({}), dispatch({}))).toBe(45_000);
     expect(cashAmountNgwee(order({}), null)).toBe(45_000);
+  });
+});
+
+describe("needsCashFinish", () => {
+  const booking = (state: string, missing: string[] = []) => ({ state, missing });
+
+  it("is true only when the server says the booking is incomplete", () => {
+    expect(needsCashFinish(order({ cod_booking: booking("incomplete", ["release"]) }))).toBe(true);
+    expect(needsCashFinish(order({ cod_booking: booking("complete") }))).toBe(false);
+    expect(needsCashFinish(order({ cod_booking: null }))).toBe(false);
+    expect(needsCashFinish(order({}))).toBe(false);
+  });
+
+  it("is false for a prepaid order whatever the flag says", () => {
+    expect(needsCashFinish(order({ cod: false, cod_booking: booking("incomplete") }))).toBe(false);
+  });
+});
+
+describe("canOfferCashBooking", () => {
+  const board = (dispatches: Dispatch[]) => ({ dispatches }) as unknown as Board;
+
+  it("is hidden while the dispatch board has not loaded or failed to load", () => {
+    expect(canOfferCashBooking(order({}), null)).toBe(false);
+  });
+
+  it("is offered once the board loaded and the order needs booking", () => {
+    expect(canOfferCashBooking(order({}), board([]))).toBe(true);
+    expect(canOfferCashBooking(order({}), board([dispatch({})]))).toBe(true);
+  });
+
+  it("stays hidden for an unresolved door payment even with the board loaded", () => {
+    const pending = board([dispatch({ door_payment_state: "pending" })]);
+    expect(canOfferCashBooking(order({}), pending)).toBe(false);
   });
 });
