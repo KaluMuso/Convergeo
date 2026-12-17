@@ -146,6 +146,7 @@
       "sellers": "Every shop has its own page. See who you buy from.",
       "fulfillment": "Delivery in Lusaka. Pickup across Zambia.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
+      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
     "demo": {

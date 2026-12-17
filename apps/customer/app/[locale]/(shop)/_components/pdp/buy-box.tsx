@@ -26,6 +26,7 @@ import { SoldByVendorLabel } from "../seller-name-link";
 
 import { ConditionBadge, type ListingCondition } from "./condition-badge";
 import { PickupLocationPicker, type PickupLocationPickerLabels } from "./pickup-location-picker";
+import { useHasSimilarItems } from "./use-has-similar-items";
 import { usePickupLocationSelection } from "./use-pickup-location-selection";
 
 import type { ListingPurchaseControls } from "./use-listing-purchase";
@@ -344,6 +345,20 @@ export function BuyBox({
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
   const codEligible = listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
+  const hasSimilarItems = useHasSimilarItems();
+  const stockPill = (
+    <p
+      className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
+        listing.inStock
+          ? "border-success bg-success/10 text-text"
+          : "border-danger bg-danger/10 text-text"
+      }`}
+      data-testid="pdp-stock-state"
+    >
+      {stockLabel}
+    </p>
+  );
+
   return (
     <section
       ref={buyBoxRef}
@@ -373,7 +388,11 @@ export function BuyBox({
                 quantity: formattedIncrement,
               })}
         </p>
-        <PriceBlock ngwee={listing.priceNgwee} className="mt-0.5" />
+        {/* Unavailable: say so right beside the price instead of below the estimate. */}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <PriceBlock ngwee={listing.priceNgwee} />
+          {listing.inStock ? null : stockPill}
+        </div>
         {compareAtNgwee != null && compareAtNgwee > listing.priceNgwee ? (
           <p className="text-sm text-text-2" data-testid="pdp-compare-at">
             <span className="sr-only">{t("pdp.variants.wasPrice")} </span>
@@ -389,37 +408,41 @@ export function BuyBox({
         <p className="sr-only" data-testid="pdp-price">
           {formatK(listing.priceNgwee)}
         </p>
-        <dl
-          className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-text-2"
-          data-testid="pdp-total-pay-breakdown"
-        >
-          <div className="flex justify-between gap-3">
-            <dt>{t("pdp.value.totalPay.item", { qty: activeQty })}</dt>
-            <dd className="font-medium text-text">{formatK(itemSubtotalNgwee)}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt>{t("pdp.value.totalPay.delivery")}</dt>
-            <dd className="font-medium text-text">
-              {deliveryLineNgwee === null
-                ? t("pdp.value.totalPay.deliveryUnknown")
-                : deliveryLineNgwee === 0
-                  ? t("pdp.value.totalPay.deliveryFree")
-                  : formatK(deliveryLineNgwee)}
-            </dd>
-          </div>
-          <div className="flex justify-between gap-3 font-semibold text-text">
-            <dt>{t("pdp.value.totalPay.total")}</dt>
-            <dd data-testid="pdp-total-pay-amount">
-              {totalPayNgwee === null
-                ? t("pdp.value.totalPay.totalUnknown")
-                : formatK(totalPayNgwee)}
-            </dd>
-          </div>
-        </dl>
-        <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
-          {t("pdp.value.totalPay.momo")}
-          {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
-        </p>
+        {listing.inStock ? (
+          <dl
+            className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-text-2"
+            data-testid="pdp-total-pay-breakdown"
+          >
+            <div className="flex justify-between gap-3">
+              <dt>{t("pdp.value.totalPay.item", { qty: activeQty })}</dt>
+              <dd className="font-medium text-text">{formatK(itemSubtotalNgwee)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>{t("pdp.value.totalPay.delivery")}</dt>
+              <dd className="font-medium text-text">
+                {deliveryLineNgwee === null
+                  ? t("pdp.value.totalPay.deliveryUnknown")
+                  : deliveryLineNgwee === 0
+                    ? t("pdp.value.totalPay.deliveryFree")
+                    : formatK(deliveryLineNgwee)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 font-semibold text-text">
+              <dt>{t("pdp.value.totalPay.total")}</dt>
+              <dd data-testid="pdp-total-pay-amount">
+                {totalPayNgwee === null
+                  ? t("pdp.value.totalPay.totalUnknown")
+                  : formatK(totalPayNgwee)}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+        {listing.inStock ? (
+          <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
+            {t("pdp.value.totalPay.momo")}
+            {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
+          </p>
+        ) : null}
       </div>
 
       {seller ? (
@@ -442,16 +465,7 @@ export function BuyBox({
         </div>
       ) : null}
 
-      <p
-        className={`inline-flex max-w-full rounded-pill border px-2.5 py-0.5 text-sm font-medium ${
-          listing.inStock
-            ? "border-success bg-success/10 text-text"
-            : "border-danger bg-danger/10 text-text"
-        }`}
-        data-testid="pdp-stock-state"
-      >
-        {stockLabel}
-      </p>
+      {listing.inStock ? stockPill : null}
 
       {leadTimeDays != null ? (
         <p className="text-sm font-medium text-text-2" data-testid="pdp-lead-time">
@@ -550,12 +564,14 @@ export function BuyBox({
                 <p className="m-0 font-display text-lg font-bold text-discount">
                   {t("backInStock.unavailable")}
                 </p>
-                <a
-                  href="#pdp-related"
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
-                >
-                  {t("backInStock.seeSimilar")}
-                </a>
+                {hasSimilarItems ? (
+                  <a
+                    href="#pdp-related"
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+                  >
+                    {t("backInStock.seeSimilar")}
+                  </a>
+                ) : null}
               </div>
             )}
           </div>
