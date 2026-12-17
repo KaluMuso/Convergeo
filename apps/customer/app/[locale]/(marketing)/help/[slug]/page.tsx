@@ -7,7 +7,13 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getArticleBySlug, getArticleSlugs, getRelatedArticles } from "../_lib/content";
+import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import {
+  getArticleBySlug,
+  getArticleSlugs,
+  getRelatedArticles,
+  isHelpArticleVisible,
+} from "../_lib/content";
 import { Markdown } from "../_lib/markdown";
 
 import type { Metadata } from "next";
@@ -64,12 +70,15 @@ export default async function HelpArticlePage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   const article = getArticleBySlug(slug);
-  if (!article) {
+  const storefront = await fetchStorefrontConfig();
+  if (!article || !isHelpArticleVisible(article, storefront)) {
     notFound();
   }
 
   const t = await getMarketingTranslator(locale);
-  const related = getRelatedArticles(article);
+  const related = getRelatedArticles(article).filter((other) =>
+    isHelpArticleVisible(other, storefront),
+  );
 
   const articleSchema = {
     "@context": "https://schema.org",

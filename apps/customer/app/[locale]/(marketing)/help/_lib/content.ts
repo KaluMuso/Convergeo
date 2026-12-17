@@ -26,7 +26,10 @@ const CONTENT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../../.
  * Parse a tiny YAML-ish frontmatter block delimited by `---`.
  * Supports `key: value` scalars and comma-separated `keywords`.
  */
-export function parseFrontmatter(raw: string): { data: Record<string, string>; body: string } {
+export function parseFrontmatter(raw: string): {
+  data: Record<string, string>;
+  body: string;
+} {
   const normalised = raw.replace(/\r\n/g, "\n");
   const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(normalised);
   if (!match) {
@@ -93,6 +96,14 @@ export function getAllArticles(): HelpArticle[] {
   articles.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   cache = articles;
   return articles;
+}
+
+/** Pilot gate: event ticket articles are hidden while the `events_live` flag is off. */
+export function isHelpArticleVisible(
+  article: Pick<HelpArticle, "category">,
+  config: { eventsLive: boolean },
+): boolean {
+  return article.category !== "events" || config.eventsLive;
 }
 
 export function getArticleSlugs(): string[] {

@@ -1,7 +1,7 @@
 {
   "updated": "Last updated {date}",
   "onThisPage": "On this page",
-  "counselNote": "Pending legal review (F4). These documents are drafts until Zambian counsel approves them for live money flows.",
+  "counselNote": "These documents are being finalised with Zambian counsel.",
   "footer": {
     "legalHeading": "Legal",
     "helpHeading": "Help",
@@ -33,7 +33,7 @@
       },
       "escrow": {
         "heading": "Escrow & payments",
-        "body": "Customer payments are held by Convergeo through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
+        "body": "Customer payments are held by Convergeo through our licensed payment provider, Lenco, and are not paid to the vendor until your order is delivered and you confirm it, or 48 hours after it is marked delivered. Convergeo keeps a platform ledger of record for every release and payout. Mobile Money (MTN, Airtel) and card payments are supported where available."
       },
       "pricing": {
         "heading": "Pricing & currency",
@@ -145,7 +145,7 @@
       },
       "lane2Refund": {
         "heading": "Lane 2 — Refund calculation",
-        "body": "Refund = item price minus outbound delivery fee minus return transport cost minus a 10% restocking fee (configurable between 5% and 15% per platform settings). Refunds go to your mobile money number or instant store credit when the wallet feature is available."
+        "body": "Refund = item price minus outbound delivery fee minus return transport cost minus a restocking fee of 10% of the item price. The refund is never less than K0. Example: a K1,000 item with K50 delivery and K50 return transport has a K100 restocking fee, so you get back K800. During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
       },
       "lane2Steps": {
         "heading": "Lane 2 — How to return",
@@ -153,7 +153,7 @@
       },
       "escrow": {
         "heading": "Escrow & post-release refunds",
-        "body": "Refunds before escrow release come directly from held funds. After release to the vendor, refunds are clawed back from the vendor's next payouts. Reverse logistics are manual in v1 — our team coordinates where needed."
+        "body": "Refunds before escrow release come directly from held funds. After release to the vendor, refunds are clawed back from the vendor's next payouts. Our team coordinates returns and collection where needed."
       },
       "exclusions": {
         "heading": "Exclusions",
@@ -175,7 +175,7 @@
       },
       "commissions": {
         "heading": "Commission rates",
-        "body": "Convergeo charges a category-based commission on successful sales. Rates are shown before you publish a listing. Free events are charged 0% commission. Authoritative rates live in the platform config table and may be updated quarterly."
+        "body": "Convergeo charges a category-based commission on successful sales. Rates are shown before you publish a listing. Free events are charged 0% commission. Rates may be updated quarterly."
       },
       "payouts": {
         "heading": "Payouts & settlement",
@@ -187,7 +187,7 @@
       },
       "returns": {
         "heading": "Returns obligations",
-        "body": "You must honour Lane 1 returns (faulty/wrong/not-as-described). Lane 2 change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). Restocking fees follow platform config (default 10%, range 5–15%)."
+        "body": "You must honour Lane 1 returns (faulty/wrong/not-as-described). Lane 2 change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). The restocking fee is 10% of the item price."
       },
       "prohibited": {
         "heading": "Prohibited items",
@@ -231,7 +231,7 @@
       "defaultRate": "8%",
       "freeEvents": "Free events",
       "freeEventsRate": "0%",
-      "footnote": "Rates mirror platform config (basis points: 500/800/1000/1200/500/300/500/800/0). Admin may adjust — your dashboard shows the rate before publish."
+      "footnote": "Rates may be adjusted by Convergeo. Your dashboard shows the rate before you publish."
     }
   }
 }
