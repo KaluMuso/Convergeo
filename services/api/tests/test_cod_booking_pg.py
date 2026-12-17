@@ -359,7 +359,7 @@ def test_a_crash_after_the_collection_leaves_an_incomplete_booking_that_repairs_
     db: PgConn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     order_id = _cash_order(db)
-    real_capture = cod.capture_order_commission
+    real_capture = cod.capture_order_commission  # type: ignore[attr-defined]
 
     def crash(**_kwargs: Any) -> Any:
         raise RuntimeError("process died after the collection")
