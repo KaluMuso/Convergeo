@@ -477,17 +477,6 @@ def test_opening_a_return_waits_for_the_payout_reservation_lock(db: PgConn) -> N
     )
 
 
-def test_opening_a_dispute_waits_for_the_order_money_lock(db: PgConn) -> None:
-    order_id = _cash_order(db)
-    waited = _hold_lock_then(
-        db,
-        f"hashtext('order_escrow:{order_id}')",
-        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
-        f"VALUES ('{uuid.uuid4()}', '{order_id}', '{CUSTOMER_ID}', 'open');",
-    )
-    assert waited >= 1.0, f"dispute opened without waiting for the order lock ({waited:.2f}s)"
-
-
 def test_buyers_and_shops_cannot_read_the_hand_refund_record(db: PgConn) -> None:
     order_id = _cash_order(db)
     return_id = _return(db, _first_item(db, order_id))

@@ -3298,6 +3298,10 @@ EXPECTATIONS: TableExpectations = {
     "organiser_advance_undertakings": client_invisible(),
     "organiser_advance_debts": client_invisible(),
     "cart_merge_receipts": client_invisible(),
+    # Hand refunds on cash-order returns (20261216120000): the payer's Mobile Money number,
+    # reference and admin id. No client grant at all (not even admin read): the admin app
+    # reads it through the API with the service role.
+    "return_hand_refunds": client_invisible_noop_update(),
     # Notification center (20261113130000). Own-row SELECT; the only client UPDATE
     # grant is the (seen_at, read_at) column pair, so the generic
     # `SET created_at = created_at` probe is denied; no client INSERT/DELETE.

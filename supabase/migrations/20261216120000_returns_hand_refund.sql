@@ -9,8 +9,8 @@
 -- anon), never on returns, which buyers and shops can read.
 --
 -- Additive only. Reverse: update returns set status = 'approved' where
--- status = 'awaiting_hand_refund'; drop triggers returns_serialize_payout_reserve and
--- disputes_serialize_order_money and their two functions; drop table
+-- status = 'awaiting_hand_refund'; drop trigger returns_serialize_payout_reserve and its
+-- function; drop table
 -- return_hand_refunds; drop returns_delivery_once_per_order_uidx and the
 -- delivery_refund_order_id column; drop returns_one_live_per_item_uidx; restore
 -- returns_status_check to the original four statuses.
@@ -91,25 +91,3 @@ drop trigger if exists returns_serialize_payout_reserve on public.returns;
 create trigger returns_serialize_payout_reserve
   before insert on public.returns
   for each row execute function public.returns_serialize_with_payout_reserve();
-
--- Confirming the cash of an order releases the shop's earnings. An open dispute holds that
--- release, so the check and the release run under the per-order escrow lock; a dispute
--- insert takes the same lock, so it can no longer slip in between the check and the release.
-create or replace function public.disputes_serialize_with_order_money()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  perform pg_advisory_xact_lock(hashtext('order_escrow:' || new.order_id::text));
-  return new;
-end;
-$$;
-
-revoke all on function public.disputes_serialize_with_order_money() from public, anon, authenticated;
-
-drop trigger if exists disputes_serialize_order_money on public.disputes;
-create trigger disputes_serialize_order_money
-  before insert on public.disputes
-  for each row execute function public.disputes_serialize_with_order_money();
