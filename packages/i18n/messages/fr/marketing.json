@@ -69,7 +69,7 @@
       "heading": "Envoyer un message",
       "nameLabel": "Votre nom",
       "namePlaceholder": "ex. Chanda Mwansa",
-      "phoneLabel": "Téléphone ou e-mail (facultatif)",
+      "phoneLabel": "Téléphone ou e-mail",
       "phonePlaceholder": "Pour que nous puissions vous répondre",
       "messageLabel": "Message",
       "messagePlaceholder": "Comment pouvons-nous vous aider ?",
@@ -86,7 +86,9 @@
         "messageRequired": "Veuillez écrire un message.",
         "messageTooShort": "Veuillez ajouter un peu plus de détails.",
         "messageTooLong": "Ce message est trop long — veuillez le raccourcir.",
-        "contactTooLong": "Cette coordonnée est trop longue."
+        "contactTooLong": "Cette coordonnée est trop longue.",
+        "contactRequired": "Indiquez un numéro de téléphone ou un e-mail pour que nous puissions vous répondre.",
+        "contactInvalid": "Saisissez un numéro de téléphone ou une adresse e-mail valide."
       }
     }
   },

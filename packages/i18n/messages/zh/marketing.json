@@ -69,7 +69,7 @@
       "heading": "发送消息",
       "nameLabel": "您的姓名",
       "namePlaceholder": "例如 Chanda Mwansa",
-      "phoneLabel": "电话或电子邮件（可选）",
+      "phoneLabel": "电话或电子邮件",
       "phonePlaceholder": "以便我们回复您",
       "messageLabel": "消息",
       "messagePlaceholder": "我们能帮您什么？",
@@ -86,7 +86,9 @@
         "messageRequired": "请写下消息内容。",
         "messageTooShort": "请再补充一些细节。",
         "messageTooLong": "该消息过长——请缩短后再试。",
-        "contactTooLong": "该联系方式过长。"
+        "contactTooLong": "该联系方式过长。",
+        "contactRequired": "请提供电话号码或电子邮箱，以便我们回复您。",
+        "contactInvalid": "请输入有效的电话号码或电子邮箱。"
       }
     }
   },
