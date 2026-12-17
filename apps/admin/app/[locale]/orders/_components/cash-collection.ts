@@ -48,7 +48,8 @@ export function canOfferCashBooking(order: OrderDetail, board: Board | null): bo
 
 /** The cash is booked but not everything a booking needs is there (a crash part-way). */
 export function needsCashFinish(order: OrderDetail): boolean {
-  return Boolean(order.cod) && order.cod_booking?.state === "incomplete";
+  if (!order.cod || !BOOKABLE_STATUSES.includes(order.status)) return false;
+  return order.cod_booking?.state === "incomplete";
 }
 
 /** Cash expected, for display only: the server books its own amount from the order. */

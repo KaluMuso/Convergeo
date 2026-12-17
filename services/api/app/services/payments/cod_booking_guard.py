@@ -26,6 +26,7 @@ from app.services.orders.audit import run_sql_script, sql_literal
 
 #: How a door payment can legitimately end. Anything else is unknown and refuses the booking.
 _RESOLVED_DOOR_SETTLEMENTS = ("cash", "mobile_money")
+BOOKABLE_ORDER_STATUSES = frozenset({"delivered", "completed"})
 
 COLLECTION_AUDIT_ACTION = "cod.collection_confirmed"
 
@@ -63,20 +64,37 @@ def assert_door_payment_resolved(order_id: str) -> None:
     order_sql = _order_sql(order_id)
     row = _json_row(
         f"""
+WITH relevant AS (
+  -- A session on a failed or cancelled dispatch that never saw a payment attempt is a
+  -- dead end (the rider never reached the door): it must not block a later redelivery.
+  SELECT s.* FROM public.door_payment_sessions s
+  JOIN public.dispatch_requests d ON d.id = s.dispatch_request_id
+  WHERE s.order_id = {order_sql}
+    AND NOT (
+      d.status IN ('failed', 'cancelled')
+      AND NOT EXISTS (
+        SELECT 1 FROM public.door_payment_attempts a
+        WHERE a.dispatch_request_id = s.dispatch_request_id)
+    )
+)
 SELECT json_build_object(
-  'sessions', count(*),
-  'unsettled', count(*) FILTER (WHERE s.settled_via IS NULL),
-  'unknown', count(*) FILTER (
-    WHERE s.settled_via IS NOT NULL AND s.settled_via NOT IN ({settlements})),
+  'unsettled', (SELECT count(*) FROM relevant WHERE settled_via IS NULL),
+  'unknown', (SELECT count(*) FROM relevant
+    WHERE settled_via IS NOT NULL AND settled_via NOT IN ({settlements})),
   'open_exceptions', (
     SELECT count(*) FROM public.door_payment_exceptions e
     WHERE e.order_id = {order_sql} AND e.status IS DISTINCT FROM 'resolved'),
+  -- initiated/pushed are in flight; expired can still turn successful at Lenco; a
+  -- successful attempt on a session that was settled as cash means money was taken twice.
   'live_attempts', (
     SELECT count(*) FROM public.door_payment_attempts a
-    WHERE a.order_id = {order_sql} AND a.status IN ('initiated', 'pushed'))
-)::text
-FROM public.door_payment_sessions s
-WHERE s.order_id = {order_sql};
+    WHERE a.order_id = {order_sql}
+      AND (a.status IN ('initiated', 'pushed', 'expired')
+           OR (a.status = 'successful' AND EXISTS (
+                 SELECT 1 FROM public.door_payment_sessions x
+                 WHERE x.dispatch_request_id = a.dispatch_request_id
+                   AND x.settled_via = 'cash'))))
+)::text;
 """,
         code="door_payment_lookup_failed",
         message="Could not check the door payment, so cash was not booked",
@@ -111,7 +129,10 @@ def release_guard_sql(order_id: str) -> str:
     """
     order_sql = _order_sql(order_id)
     statuses = ", ".join(sql_literal(s) for s in sorted(OPEN_DISPUTE_STATUSES))
+    # Row lock first, advisory lock second: the same order as transition_order (orders
+    # FOR UPDATE, then order_escrow) and the disputes trigger, so none of them can deadlock.
     return f"""
+SELECT 1 FROM public.orders WHERE id = {order_sql} FOR KEY SHARE;
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DO $release_dispute_guard$
 BEGIN
@@ -124,6 +145,36 @@ BEGIN
 END
 $release_dispute_guard$;
 """
+
+
+def revert_release_claim(order_id: str) -> None:
+    """Undo this booking's release-gate claim when the release itself was refused.
+
+    The gate is claimed before the release posts. If an open dispute then holds the
+    release, a claimed gate with no release behind it would block every later refund
+    ("release in progress") forever. Dropping it is safe: a refund or the next release
+    re-creates the right gate under the same lock. A release that did post is never undone.
+    """
+    order_sql = _order_sql(order_id)
+    result = run_sql_script(
+        f"""
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DELETE FROM public.order_money_gates g
+WHERE g.order_id = {order_sql} AND g.gate = 'release'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE order_id = {order_sql} AND kind = 'release_to_vendor');
+COMMIT;
+"""
+    )
+    if not result.ok:
+        raise CodBookingGuardError(
+            code="release_gate_revert_failed",
+            message="The held release could not be reset; ask engineering before retrying",
+            http_status=503,
+            details={"reason": result.error},
+        )
 
 
 def ensure_collection_audit(
@@ -183,6 +234,7 @@ def booking_state(
     expects_commission: bool,
     expects_delivery_fee: bool,
     expects_release: bool,
+    order_status: str,
 ) -> BookingState:
     """Which postings a confirmed cash collection still lacks.
 
@@ -215,6 +267,10 @@ SELECT json_build_object(
         message="Could not read the cash booking",
     )
     if not row.get("collected"):
+        return BookingState("none")
+    if order_status not in BOOKABLE_ORDER_STATUSES:
+        # Cash booked early (a door-paid order still on its way) is not "unfinished": the
+        # remaining postings must wait for delivery, so nothing is offered.
         return BookingState("none")
     missing: list[str] = []
     if expects_commission and not row.get("commission"):

@@ -16,6 +16,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  -- Row lock before the advisory lock: transition_order takes the order row FOR UPDATE and
+  -- then the advisory lock, and the foreign key check below also locks the order row. Taking
+  -- the row lock first keeps all three in one order, so none of them can deadlock.
+  perform 1 from public.orders where id = new.order_id for key share;
   perform pg_advisory_xact_lock(hashtext('order_escrow:' || new.order_id::text));
   return new;
 end;

@@ -100,6 +100,10 @@ describe("needsCashFinish", () => {
     expect(needsCashFinish(order({ cod_booking: booking("incomplete", ["release"]) }))).toBe(true);
     expect(needsCashFinish(order({ cod_booking: booking("complete") }))).toBe(false);
     expect(needsCashFinish(order({ cod_booking: null }))).toBe(false);
+    // Cash booked early on an order still on its way is not finished before delivery.
+    expect(
+      needsCashFinish(order({ status: "shipped", cod_booking: booking("incomplete", ["release"]) })),
+    ).toBe(false);
     expect(needsCashFinish(order({}))).toBe(false);
   });
 

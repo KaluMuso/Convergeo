@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from app.errors import AppError
+from app.services.escrow import release_accounting
 from app.services.payments import cod, door
 from app.services.payments import cod_booking_guard as guard
 from app.services.payments.cod import cod_booking_status, confirm_cod_collection
@@ -203,6 +204,152 @@ def test_opening_a_dispute_waits_for_the_order_money_lock(db: PgConn) -> None:
     thread.join()
     assert result.ok, result.error
     assert waited >= 1.0, f"dispute opened without waiting for the order lock ({waited:.2f}s)"
+
+
+def test_a_dispute_opening_deadlocks_neither_with_an_order_transition_nor_the_release(
+    db: PgConn,
+) -> None:
+    """transition_order takes orders FOR UPDATE, then the escrow lock; a dispute insert must
+    queue behind it (row lock first), not grab the escrow lock and deadlock."""
+    order_id = _cash_order(db)
+    results: list[Any] = []
+
+    def transition_like() -> None:
+        results.append(
+            db.run(
+                "BEGIN; "
+                f"SELECT 1 FROM public.orders WHERE id = '{order_id}' FOR UPDATE; "
+                "SELECT pg_sleep(1.2); "
+                f"SELECT pg_advisory_xact_lock(hashtext('order_escrow:{order_id}')); "
+                "COMMIT;"
+            )
+        )
+
+    thread = threading.Thread(target=transition_like)
+    thread.start()
+    time.sleep(0.4)  # the order row is locked; the escrow lock is not yet taken
+    dispute = db.run(
+        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
+        f"VALUES ('{uuid.uuid4()}', '{order_id}', '{CUSTOMER_ID}', 'open');"
+    )
+    thread.join()
+
+    assert results[0].ok, results[0].error
+    assert dispute.ok, dispute.error  # a deadlock would abort one of them
+
+
+def test_a_dispute_that_slips_in_before_the_release_does_not_wedge_later_refunds(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.escrow.order_money_gate import decide_refund_phase_under_gate
+
+    order_id = _cash_order(db)
+    # The up-front dispute check saw nothing; the dispute opens before the release posts.
+    monkeypatch.setattr(release_accounting, "order_has_open_dispute", lambda _oid: False)
+    assert db.run(
+        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
+        f"VALUES ('{uuid.uuid4()}', '{order_id}', '{CUSTOMER_ID}', 'open');"
+    ).ok
+
+    with pytest.raises(AppError) as exc:
+        _confirm(order_id)
+
+    assert (exc.value.code, exc.value.http_status) == ("release_held", 409)
+    assert (
+        _scalar(
+            db,
+            f"SELECT count(*) FROM public.order_money_gates WHERE order_id = '{order_id}' "
+            "AND gate = 'release';",
+        )
+        == "0"
+    )  # the claimed release gate was given back
+    decision = decide_refund_phase_under_gate(order_id)  # must not raise release_in_progress
+    assert decision.phase == "pre_release"
+
+
+def test_cash_booked_early_on_a_shipped_order_is_not_finished_before_delivery(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _cash_order(db)
+    monkeypatch.setattr(
+        cod, "capture_order_commission", lambda **_k: (_ for _ in ()).throw(RuntimeError("x"))
+    )
+    with pytest.raises(RuntimeError):
+        _confirm(order_id)  # the collect row exists, the rest is missing
+    assert db.run(f"UPDATE public.orders SET status = 'shipped' WHERE id = '{order_id}';").ok
+
+    status = cod_booking_status(order_id)
+    assert status is not None and status.state == "none"  # nothing to "finish" yet
+
+    with pytest.raises(AppError) as exc:
+        _confirm(order_id)
+    assert (exc.value.code, exc.value.http_status) == ("cod_invalid_status", 409)
+    assert (
+        _scalar(
+            db,
+            "SELECT count(*) FROM public.ledger_transactions "
+            f"WHERE order_id = '{order_id}' "
+            "AND kind IN ('commission_capture', 'release_to_vendor');",
+        )
+        == "0"
+    )  # no commission or shop release before delivery
+
+
+def _insert_attempt(db: PgConn, order_id: str, dispatch_id: str, status: str) -> None:
+    result = db.run(
+        "INSERT INTO public.door_payment_attempts (dispatch_request_id, order_id, "
+        "amount_ngwee, phone_e164, operator, lenco_reference, status, initiated_role) "
+        f"VALUES ('{dispatch_id}', '{order_id}', 1000, '+260971000001', 'mtn', "
+        f"'ord-{uuid.uuid4()}', '{status}', 'system');"
+    )
+    assert result.ok, result.error
+
+
+def _fail_dispatch(db: PgConn, dispatch_id: str) -> None:
+    result = db.run(
+        "UPDATE public.dispatch_requests SET status = 'failed', failed_at = now(), "
+        f"failure_reason = 'no one home' WHERE id = '{dispatch_id}';"
+    )
+    assert result.ok, result.error
+
+
+def test_an_old_failed_dispatch_with_an_unsettled_session_does_not_block_redelivery(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _fail_dispatch(db, dispatch_id)
+
+    guard.assert_door_payment_resolved(order_id)  # the dead dispatch is not judged
+
+
+def test_a_failed_dispatch_that_saw_a_payment_attempt_still_blocks(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "expired")  # may still turn successful
+    _fail_dispatch(db, dispatch_id)
+
+    with pytest.raises(AppError) as exc:
+        guard.assert_door_payment_resolved(order_id)
+    assert exc.value.code == "door_payment_unresolved"
+
+
+def test_a_successful_payment_on_a_session_settled_as_cash_blocks_for_review(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "successful")
+    assert db.run(
+        "UPDATE public.door_payment_sessions SET settled_via = 'cash', settled_at = now() "
+        f"WHERE dispatch_request_id = '{dispatch_id}';"
+    ).ok
+
+    with pytest.raises(AppError) as exc:
+        guard.assert_door_payment_resolved(order_id)
+    assert exc.value.code == "door_payment_unresolved"
 
 
 # --- incomplete booking and idempotent repair -----------------------------------------

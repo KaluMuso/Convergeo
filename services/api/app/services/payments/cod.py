@@ -59,6 +59,7 @@ from app.services.orders.state import (
 from app.services.payments.cod_booking_guard import (
     assert_door_payment_resolved,
     release_guard_sql,
+    revert_release_claim,
 )
 
 _UUID_RE = re.compile(
@@ -431,6 +432,7 @@ def cod_booking_status(order_id: str) -> Any:
             expects_commission=amounts.commission_ngwee > 0,
             expects_delivery_fee=ctx.delivery_fee_ngwee > 0,
             expects_release=amounts.net_ngwee > 0,
+            order_status=str(ctx.status),
         )
     except Exception:  # noqa: BLE001 - a read-model hint must never break the order page
         return None
@@ -486,7 +488,9 @@ def confirm_cod_collection(
     existing_collect = _fetch_transaction_by_idempotency_key(collect_key)
 
     allowed = _COLLECTABLE_STATUSES | _COMPLETED_UNCOLLECTED_STATUSES
-    if existing_collect is None and ctx.status not in allowed:
+    # Also when the collect row already exists (a door-paid order still on its way): the
+    # commission and the shop release below must never post before delivery.
+    if ctx.status not in allowed:
         raise CodError(
             code="cod_invalid_status",
             message="COD collection requires a delivered order",
@@ -619,6 +623,7 @@ def confirm_cod_collection(
             )
         except LedgerError as exc:
             if "release_held_open_dispute" in str(exc):
+                revert_release_claim(order_id)
                 raise CodError(
                     code="release_held",
                     message="This order has an open dispute. Resolve it before finishing the cash",
