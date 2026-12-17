@@ -17,6 +17,7 @@ import {
   normalizeNationalNumber,
 } from "../../../(auth)/_components/auth-utils";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
@@ -424,7 +425,7 @@ export function StepPayment({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <h2 id={groupLabelId} className="font-display text-h2 text-display-ink">
+        <h2 id={groupLabelId} {...checkoutStepHeadingProps()}>
           {labels.title}
         </h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>

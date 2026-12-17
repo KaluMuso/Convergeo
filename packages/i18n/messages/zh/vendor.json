@@ -490,6 +490,19 @@
         "add": "添加详情",
         "remove": "删除详情",
         "invalid": "请填写每个项目和内容，或删除它。每个项目名只能用一次，并保持在显示的字数限制内。"
+      },
+      "photoDraft": {
+        "button": "根据照片填写详情",
+        "disclosure": "只有当您点按此按钮时，照片才会发送给 AI 服务。使用前请先检查所有内容。",
+        "working": "正在查看您的照片…",
+        "failed": "暂时无法完成。请手动填写详情。",
+        "proposalHeading": "建议的详情",
+        "categoryHint": "看起来像：{category}。请在下方选择类别。",
+        "use": "使用这些详情",
+        "dismiss": "暂不",
+        "descriptionButton": "建议描述",
+        "descriptionHeading": "建议的描述",
+        "descriptionUse": "使用此描述"
       }
     },
     "quickList": {
@@ -578,7 +591,7 @@
       "optionLusakaDelivery": "卢萨卡市内配送",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "到我的店铺或分店自提",
-      "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
+      "optionPickupNationwide": "到店自取（买家上门提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"
     },
     "success": {

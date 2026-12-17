@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       api_image_tag:
-        description: "Exact 40-character SHA of this master checkout; API and frontends must match."
+        description: "Exact 40-character SHA of this checkout (master or release/pilot-*); API and frontends must match."
         required: true
         type: string
       skip_api:
@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Require exact master deployment identity
+      - name: Require master or release/pilot-* deployment identity
         env:
           IMAGE_TAG: ${{ inputs.api_image_tag }}
         run: |
@@ -76,9 +76,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # PRs may skip heavy tiers; master pushes and the nightly run never do.
+          # PRs may skip heavy tiers; master pushes, release/pilot-* pushes and the nightly run never do.
           gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=master&per_page=50" > /tmp/master-ci-runs.json
-          python3 scripts/ci/require_green_master.py /tmp/master-ci-runs.json "$GITHUB_SHA"
+          # Push runs for this exact SHA on any branch; the script only accepts head_branch master or release/pilot-*.
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&head_sha=${GITHUB_SHA}&per_page=50" > /tmp/sha-ci-runs.json
+          python3 scripts/ci/require_green_master.py /tmp/master-ci-runs.json "$GITHUB_SHA" /tmp/sha-ci-runs.json
 
   deploy-api:
     name: Redeploy API (Hetzner)

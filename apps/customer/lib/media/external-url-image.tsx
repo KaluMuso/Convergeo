@@ -5,6 +5,8 @@ type ExternalUrlImageProps = {
   width?: number;
   height?: number;
   priority?: boolean;
+  srcSet?: string;
+  sizes?: string;
 };
 
 /** Absolute logo/cover URLs — lazy native img (not CSS background-image). */
@@ -15,11 +17,15 @@ export function ExternalUrlImage({
   width = 112,
   height = 112,
   priority = false,
+  srcSet,
+  sizes,
 }: ExternalUrlImageProps) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- arbitrary vendor URLs; Cloudinary uses CloudinaryImageStatic.
     <img
       src={src}
+      srcSet={srcSet}
+      sizes={sizes}
       alt={alt}
       width={width}
       height={height}
