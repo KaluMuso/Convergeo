@@ -1,0 +1,113 @@
+"use client";
+
+import { formatK } from "@vergeo/i18n";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { classifyAdminRequestError } from "../../_components/admin-request";
+import { ConfirmModal } from "../../_components/ConfirmModal";
+
+import { type OrderDetail, ordersApi } from "./api";
+
+type CashCollectionResponse = {
+  collectable_ngwee: number;
+  idempotent_replay: boolean;
+};
+
+type Props = {
+  order: OrderDetail;
+  /** Cash the customer handed over, from the dispatch record or the order. */
+  amountNgwee: number;
+  locale: string;
+  onSuccess: () => void;
+};
+
+/**
+ * Books the cash of a delivered cash order that has no ledger entry (for example when
+ * the order was marked delivered with the handover code alone). The API call is
+ * idempotent: a second press books nothing twice.
+ */
+export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: Props) {
+  const t = useTranslations("admin.orders.cashCollection");
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setError(null);
+  };
+
+  const submit = async (): Promise<boolean> => {
+    setError(null);
+    try {
+      await ordersApi.request<CashCollectionResponse>(
+        `/admin/orders/${order.id}/cod/confirm-collection`,
+        { method: "POST", body: JSON.stringify({ note: note.trim() }) },
+      );
+      setDone(true);
+      setNote("");
+      onSuccess();
+      return true;
+    } catch (err) {
+      const classified = classifyAdminRequestError(err);
+      if (classified.kind === "permission") {
+        setError(t("permissionDenied"));
+      } else {
+        // Show the server's real reason; fall back to the generic text only when absent.
+        setError(classified.message ?? t("failure"));
+      }
+      return false;
+    }
+  };
+
+  return (
+    <section
+      className="space-y-3 rounded-md border border-warning/50 bg-warning/5 p-4"
+      data-testid="cash-collection-panel"
+    >
+      <h2 className="font-medium text-text">{t("title")}</h2>
+      <p className="text-sm text-muted">{t("explain")}</p>
+      <p
+        className="font-mono text-2xl font-semibold text-text"
+        data-testid="cash-collection-amount"
+      >
+        {formatK(amountNgwee, { locale })}
+      </p>
+      {done ? <p className="text-sm text-success">{t("success")}</p> : null}
+      <button
+        type="button"
+        className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
+        onClick={() => setOpen(true)}
+        disabled={done}
+        data-testid="cash-collection-open"
+      >
+        {t("button")}
+      </button>
+
+      <ConfirmModal
+        open={open}
+        title={t("confirmTitle")}
+        confirmLabel={t("confirm")}
+        canConfirm={note.trim().length > 0}
+        onConfirm={submit}
+        onClose={close}
+        error={error}
+        data-testid="cash-collection-confirm"
+        summary={<p>{t("confirmSummary", { amount: formatK(amountNgwee, { locale }) })}</p>}
+      >
+        <label className="block space-y-1 text-sm">
+          <span className="text-muted">{t("note")}</span>
+          <textarea
+            className="min-h-20 w-full rounded-md border border-border px-3 py-2"
+            value={note}
+            maxLength={2000}
+            onChange={(change) => setNote(change.target.value)}
+            data-testid="cash-collection-note"
+          />
+        </label>
+      </ConfirmModal>
+    </section>
+  );
+}

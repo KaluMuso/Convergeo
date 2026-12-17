@@ -865,6 +865,18 @@
       "invalidAmount": "Saisissez un montant en Kwacha tel que 150 ou 99.50.",
       "permissionDenied": "Permission refusée — rôle admin requis pour le séquestre manuel."
     },
+    "cashCollection": {
+      "title": "Espèces non encore comptabilisées",
+      "explain": "Cette commande payable en espèces est livrée, mais les espèces n'ont aucune écriture comptable. Si le client a payé en espèces, confirmez-le ici pour que la boutique et Convergeo soient comptabilisés correctement. Un second appui ne comptabilise rien deux fois.",
+      "button": "Confirmer l'encaissement des espèces",
+      "confirmTitle": "Confirmer l'encaissement des espèces",
+      "confirmSummary": "Vous confirmez que {amount} en espèces ont été encaissés pour cette commande. Cela comptabilise les espèces, la commission de Convergeo et les gains de la boutique.",
+      "note": "Note (qui a remis les espèces, et quand)",
+      "confirm": "Confirmer l'encaissement",
+      "success": "Espèces comptabilisées pour cette commande.",
+      "failure": "Impossible de comptabiliser les espèces. Réessayez.",
+      "permissionDenied": "Permission refusée. Seuls les administrateurs financiers peuvent confirmer les espèces."
+    },
     "timeline": {
       "empty": "Aucun événement dans la chronologie pour le moment.",
       "statusChange": "{from} → {to}",

@@ -11,7 +11,9 @@ import { CopyButton } from "../../_components/CopyButton";
 import { LoadingBlock } from "../../_components/StateBlocks";
 
 import { type OrderDetail, ordersApi } from "./api";
-import { DeliveryCard } from "./DeliveryCard";
+import { needsCashBooking } from "./cash-collection";
+import { CashCollectionPanel } from "./CashCollectionPanel";
+import { codAmountNgwee, DeliveryCard, pickDispatch } from "./DeliveryCard";
 import { type Board } from "./dispatch-board-model";
 import { DispatchPanel } from "./DispatchPanel";
 import { EscrowPanel } from "./EscrowPanel";
@@ -131,6 +133,15 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
       ) : null}
 
       <DeliveryCard locale={locale} order={order} board={board} />
+
+      {canMutate && needsCashBooking(order) ? (
+        <CashCollectionPanel
+          order={order}
+          amountNgwee={codAmountNgwee(order, pickDispatch(order, board))}
+          locale={locale}
+          onSuccess={() => void load()}
+        />
+      ) : null}
 
       {canMutate && dispatchEvents.length > 0 ? (
         <DispatchPanel
