@@ -146,7 +146,6 @@
       "sellers": "Every shop has its own page. See who you buy from.",
       "fulfillment": "Delivery in Lusaka. Pickup across Zambia.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
-      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
     "demo": {
@@ -489,7 +488,8 @@
       "delivery": "Delivery available for this seller",
       "pickup": "Pickup available for this seller",
       "returns": "Returns & refunds",
-      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders."
+      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders.",
+      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund."
     },
     "condition": {
       "new": "New",

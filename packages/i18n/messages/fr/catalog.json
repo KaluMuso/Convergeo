@@ -142,7 +142,6 @@
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
       "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
-      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures pour un remboursement complet.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
     "demo": {
@@ -400,7 +399,8 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt."
+      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt.",
+      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures pour un remboursement complet."
     },
     "condition": {
       "new": "Neuf",
