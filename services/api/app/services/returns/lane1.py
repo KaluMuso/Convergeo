@@ -712,7 +712,16 @@ def vendor_accept_lane1_return(
     # Cash (pay at the door) orders have no Mobile Money number that paid, so no
     # automatic payout can run. Park the return for a refund sent by hand; the
     # Mobile Money / card guards below are untouched for every other order.
-    if not resuming and _order_is_cod(order):
+    if _order_is_cod(order):
+        if resuming:
+            # An `approved` cash return was started down the automatic path before cash
+            # returns were hand-refunded. Never resume it into Lenco: an admin settles it.
+            raise AppError(
+                code="cod_return_manual_review",
+                message="This cash order return needs a manual review by Convergeo",
+                http_status=409,
+                details={"order_id": order_id},
+            )
         # Same rule as execute_refund: never refund a cash order whose cash the
         # platform has not booked as collected.
         if not _cod_cash_collected(order_id):
@@ -960,7 +969,17 @@ def list_customer_returns_for_order(
     returns = (
         service_client.client.table("returns").select("*").in_("order_item_id", sorted(item_ids))
     )
-    for ret in _rows(returns.execute()):
+    returns_rows = _rows(returns.execute())
+    refunded_on: dict[str, str] = {}
+    if returns_rows:
+        recorded = _rows(
+            service_client.client.table("return_hand_refunds")
+            .select("return_id, refunded_on")
+            .in_("return_id", [str(r["id"]) for r in returns_rows])
+            .execute()
+        )
+        refunded_on = {str(r["return_id"]): str(r["refunded_on"]) for r in recorded}
+    for ret in returns_rows:
         breakdown = ret.get("fee_breakdown")
         total = breakdown.get("total_ngwee") if isinstance(breakdown, dict) else None
         out.append(
@@ -970,7 +989,7 @@ def list_customer_returns_for_order(
                 "lane": int(ret.get("lane") or 0),
                 "status": str(ret.get("status")),
                 "refund_ngwee": total if isinstance(total, int) else 0,
-                "hand_refund_date": ret.get("hand_refund_date"),
+                "hand_refund_date": refunded_on.get(str(ret["id"])),
             }
         )
     return out

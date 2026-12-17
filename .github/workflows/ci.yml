@@ -1799,6 +1799,45 @@ jobs:
           print(f"OK: {len(required)} manual escrow release cases passed (0 skipped).")
           PY
 
+      - name: Cash-order hand refund DB regression (races, locks, admin-only table)
+        # Authority lives in SQL: the record/cancel transactions, the order lock shared
+        # with dispute creation, the payout-reservation lock taken when a return opens,
+        # and the admin-only refund table. Only provable on a real migrated database.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_returns_hand_refund_pg.py -q \
+            --junit-xml=returns-hand-refund-pg.xml
+
+      - name: Prove the hand refund DB regression ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_record_writes_ledger_status_refund_row_and_audit_together",
+              "test_two_sessions_recording_the_same_refund_post_once",
+              "test_opening_a_return_waits_for_the_payout_reservation_lock",
+              "test_opening_a_dispute_waits_for_the_order_money_lock",
+              "test_buyers_and_shops_cannot_read_the_hand_refund_record",
+          }
+          try:
+              cases = list(ET.parse("returns-hand-refund-pg.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} hand refund DB cases passed (0 skipped).")
+          PY
+
       - name: Staging cleanup DB regression (notification-outbox scope)
         # build_cleanup_sql()'s outbox DELETE is only provable against a real
         # migrated database: tests/test_staging_cod_fixture.py asserts the SQL

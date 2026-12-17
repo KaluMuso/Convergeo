@@ -8,7 +8,10 @@ Nothing in this module moves money, posts a ledger leg or calls Lenco.
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -21,6 +24,8 @@ from app.services.ledger.engine import (
     post_transaction,
 )
 from app.services.ledger.templates import LedgerTemplate
+from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import _cod_cash_collected
 from app.services.returns import hand_refund_policy as policy
 from app.services.returns.lane1 import (
@@ -30,7 +35,6 @@ from app.services.returns.lane1 import (
     _load_order_row,
     _load_return_row,
     _rows,
-    _single_row,
     shop_funded_delivery_ngwee,
 )
 
@@ -80,16 +84,68 @@ def list_awaiting_hand_refunds(service_client: ServiceRoleClient) -> list[dict[s
     return out
 
 
-def _split_refund(
-    service_client: ServiceRoleClient, *, return_row: dict[str, Any]
-) -> tuple[str, str, int, int, int]:
-    """(order_id, vendor_id, vendor_net, commission, delivery) for the returned item.
+def _item_commission_ngwee(
+    snapshot: dict[str, Any], *, listing_id: str | None, item_ngwee: int
+) -> int:
+    """Commission charged at purchase time on this item's own snapshot line.
 
-    Commission comes from the order's purchase-time snapshot (same source as the
-    release). A one-item order uses the order's exact commission; otherwise the item's
-    share, rounded down (Convergeo absorbs any rounding).
+    The order's purchase-time snapshot holds one line per listing with its own rate, so the
+    item's commission is that line's commission, never a share of the order total. If the
+    item cannot be matched to exactly one commission (no matching line, or matching lines
+    that disagree) the refund is refused rather than guessed.
     """
-    from app.services.escrow.release_accounting import compute_release_amounts
+    from app.services.commissions.engine import compute_order_commission
+
+    lines = compute_order_commission(snapshot).lines
+    matches = [
+        line
+        for line in lines
+        if line.line_total_ngwee == item_ngwee
+        and (listing_id is None or line.listing_id is None or line.listing_id == listing_id)
+    ]
+    commissions = {line.commission_ngwee for line in matches}
+    if len(commissions) != 1:
+        raise AppError(
+            code="hand_refund_breakdown_mismatch",
+            message="The returned item does not match one purchase-time commission line",
+            http_status=409,
+        )
+    commission = commissions.pop()
+    if commission < 0 or commission > item_ngwee:
+        raise AppError(
+            code="hand_refund_breakdown_mismatch",
+            message="The item's commission does not fit its price",
+            http_status=409,
+        )
+    return commission
+
+
+def _item_listing_id(service_client: ServiceRoleClient, item_id: str) -> str | None:
+    rows = _rows(
+        service_client.client.table("order_item_products")
+        .select("listing_id")
+        .eq("order_item_id", item_id)
+        .execute()
+    )
+    return str(rows[0]["listing_id"]) if rows and rows[0].get("listing_id") else None
+
+
+@dataclass(frozen=True, slots=True)
+class _Split:
+    order_id: str
+    vendor_id: str
+    vendor_net: int
+    commission: int
+    delivery: int
+    collectable: int
+
+
+def _split_refund(service_client: ServiceRoleClient, *, return_row: dict[str, Any]) -> _Split:
+    """Split the returned item's money from the order's purchase-time commission snapshot.
+
+    The shop's net is the item price minus the commission charged on that item's own
+    line at purchase; Convergeo's commission and any paid delivery come back to the buyer.
+    """
     from app.services.payments.cod import _load_cod_order
 
     items = _rows(
@@ -103,24 +159,216 @@ def _split_refund(
     item_ngwee = _item_ngwee(items[0])
     order_id = str(items[0]["order_id"])
     ctx = _load_cod_order(order_id)
-    amounts = compute_release_amounts(
-        order_id=order_id, gross_ngwee=ctx.items_ngwee, commission_snapshot=ctx.commission_snapshot
-    )
     if ctx.items_ngwee <= 0 or item_ngwee <= 0 or item_ngwee > ctx.items_ngwee:
         raise AppError(
             code="hand_refund_breakdown_mismatch",
             message="The returned item does not fit the order total",
             http_status=409,
         )
-    commission = (
-        amounts.commission_ngwee
-        if item_ngwee == ctx.items_ngwee
-        else amounts.commission_ngwee * item_ngwee // ctx.items_ngwee
+    commission = _item_commission_ngwee(
+        ctx.commission_snapshot,
+        listing_id=_item_listing_id(service_client, str(items[0]["id"])),
+        item_ngwee=item_ngwee,
     )
     breakdown = return_row.get("fee_breakdown")
     delivery = breakdown.get("delivery_ngwee") if isinstance(breakdown, dict) else 0
     delivery = delivery if isinstance(delivery, int) and delivery > 0 else 0
-    return order_id, ctx.vendor_id, item_ngwee - commission, commission, delivery
+    return _Split(
+        order_id=order_id,
+        vendor_id=ctx.vendor_id,
+        vendor_net=item_ngwee - commission,
+        commission=commission,
+        delivery=delivery,
+        collectable=ctx.collectable_ngwee,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class HandRefundRecord:
+    """What was recorded, for the API response. ``replayed`` is an identical repeat."""
+
+    return_id: str
+    status: str
+    amount_ngwee: int
+    reference: str
+    refunded_on: str
+    momo_number: str
+    recorded_by: str
+    recorded_at: str
+    ledger_transaction_id: str | None
+    replayed: bool
+
+
+_SQL_ERRORS: dict[str, tuple[str, str, int]] = {
+    "return_not_awaiting_hand_refund": (
+        "return_not_awaiting_hand_refund",
+        "This return is not waiting for a hand refund",
+        409,
+    ),
+    "cod_not_collected": (
+        "cod_not_collected",
+        "The cash for this order has not been confirmed as collected yet",
+        409,
+    ),
+    "hand_refund_exceeds_collected": (
+        "hand_refund_exceeds_collected",
+        "Refunds on this order would be more than the cash collected",
+        409,
+    ),
+    "return_transition_conflict": (
+        "return_transition_conflict",
+        "Concurrent transition changed return state",
+        409,
+    ),
+}
+
+
+def _uuid_sql(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", value):
+        raise AppError(code="validation_error", message="Invalid id", http_status=422)
+    return f"'{value}'::uuid"
+
+
+def _load_recorded(return_id: str) -> dict[str, Any] | None:
+    """The recorded hand refund for a return (admin-only table), or ``None``."""
+    result = run_sql_script(
+        "SELECT row_to_json(h)::text FROM public.return_hand_refunds h "
+        f"WHERE h.return_id = {_uuid_sql(return_id)};"
+    )
+    if not result.ok:
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not read the recorded refund; nothing was changed",
+            http_status=503,
+        )
+    if not result.rows:
+        return None
+    parsed = json.loads(result.rows[0])
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _matches_request(
+    recorded: dict[str, Any],
+    *,
+    amount_ngwee: int,
+    reference: str,
+    refunded_on: date,
+    momo_number: str,
+    admin_user_id: str,
+) -> bool:
+    return (
+        int(recorded.get("amount_ngwee") or 0) == amount_ngwee
+        and str(recorded.get("reference")) == reference
+        and str(recorded.get("refunded_on")) == refunded_on.isoformat()
+        and str(recorded.get("msisdn")) == momo_number
+        and str(recorded.get("recorded_by")) == admin_user_id
+    )
+
+
+def _replay_or_conflict(
+    return_id: str,
+    *,
+    amount_ngwee: int,
+    reference: str,
+    refunded_on: date,
+    momo_number: str,
+    admin_user_id: str,
+) -> HandRefundRecord:
+    """An identical repeat succeeds without posting again; a different one is a conflict."""
+    recorded = _load_recorded(return_id)
+    if recorded is not None and _matches_request(
+        recorded,
+        amount_ngwee=amount_ngwee,
+        reference=reference,
+        refunded_on=refunded_on,
+        momo_number=momo_number,
+        admin_user_id=admin_user_id,
+    ):
+        return HandRefundRecord(
+            return_id=return_id,
+            status="completed",
+            amount_ngwee=amount_ngwee,
+            reference=reference,
+            refunded_on=refunded_on.isoformat(),
+            momo_number=momo_number,
+            recorded_by=admin_user_id,
+            recorded_at=str(recorded.get("recorded_at") or ""),
+            ledger_transaction_id=None,
+            replayed=True,
+        )
+    raise AppError(
+        code="hand_refund_conflict",
+        message="A different hand refund was already recorded for this return",
+        http_status=409,
+    )
+
+
+def _audit_insert_sql(
+    *,
+    actor_id: str,
+    action: str,
+    return_id: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    reason: str,
+    request_id: str | None,
+) -> str:
+    request_sql = sql_literal(request_id[:128]) if request_id else "NULL"
+    return (
+        "INSERT INTO public.audit_log "
+        "(actor, action, entity_type, entity_id, before, after, reason, request_id) VALUES ("
+        f"{_uuid_sql(actor_id)}, {sql_literal(action)}, 'return', {_uuid_sql(return_id)}, "
+        f"{sql_literal(json.dumps(before))}::jsonb, {sql_literal(json.dumps(after))}::jsonb, "
+        f"{sql_literal(reason[:1000])}, {request_sql});"
+    )
+
+
+def _record_guard_sql(
+    *,
+    return_id: str,
+    order_id: str,
+    amount_ngwee: int,
+    collected_ngwee: int,
+    reference: str,
+    refunded_on: date,
+    momo_number: str,
+    admin_user_id: str,
+) -> str:
+    """Lock the order, re-check everything and claim the return, inside the posting
+    transaction. Anything wrong aborts it, so no ledger row or status change survives."""
+    order_sql = _uuid_sql(order_id)
+    statuses = ", ".join(sql_literal(s) for s in sorted(ACTIVE_REFUND_STATUSES))
+    key = sql_literal(f"cod-collect-{order_id}")
+    return f"""
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO $hr_guard$
+DECLARE
+  v_status text;
+  v_other bigint;
+BEGIN
+  SELECT status INTO v_status FROM public.returns WHERE id = {_uuid_sql(return_id)} FOR UPDATE;
+  IF v_status IS DISTINCT FROM 'awaiting_hand_refund' THEN
+    RAISE EXCEPTION 'return_not_awaiting_hand_refund';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE idempotency_key = {key}) THEN
+    RAISE EXCEPTION 'cod_not_collected';
+  END IF;
+  SELECT coalesce((SELECT sum(amount_ngwee) FROM public.return_hand_refunds
+                   WHERE order_id = {order_sql}), 0)
+       + coalesce((SELECT sum(amount_ngwee) FROM public.refunds
+                   WHERE order_id = {order_sql} AND status IN ({statuses})), 0)
+  INTO v_other;
+  IF v_other + {int(amount_ngwee)} > {int(collected_ngwee)} THEN
+    RAISE EXCEPTION 'hand_refund_exceeds_collected';
+  END IF;
+  INSERT INTO public.return_hand_refunds
+    (return_id, order_id, amount_ngwee, reference, msisdn, refunded_on, recorded_by)
+  VALUES ({_uuid_sql(return_id)}, {order_sql}, {int(amount_ngwee)}, {sql_literal(reference)},
+          {sql_literal(momo_number)}, {sql_literal(refunded_on.isoformat())}::date,
+          {_uuid_sql(admin_user_id)});
+END
+$hr_guard$;
+"""
 
 
 def record_hand_refund(
@@ -132,8 +380,14 @@ def record_hand_refund(
     refunded_on: date,
     momo_number: str,
     admin_user_id: str,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Mark a return refunded by hand. Returns ``(before, updated_row)`` for the audit log."""
+    request_id: str | None = None,
+) -> HandRefundRecord:
+    """Record the hand refund: ledger posting, return status, record row and audit row
+    commit together or not at all.
+
+    An identical repeat (same amount, reference, date, number and admin) succeeds without
+    posting again; a different record for the same return is a 409 conflict.
+    """
     ref = reference.strip()
     if not ref or len(ref) > MAX_REFERENCE_LEN:
         raise AppError(
@@ -153,8 +407,22 @@ def record_hand_refund(
             message="The refund date cannot be in the future",
             http_status=422,
         )
+
+    def _replay() -> HandRefundRecord:
+        return _replay_or_conflict(
+            return_id,
+            amount_ngwee=amount_ngwee,
+            reference=ref,
+            refunded_on=refunded_on,
+            momo_number=momo_number,
+            admin_user_id=admin_user_id,
+        )
+
     return_row = _load_return_row(service_client, return_id)
-    if str(return_row.get("status")) != HAND_REFUND_PENDING_STATUS:
+    status = str(return_row.get("status"))
+    if status == "completed":
+        return _replay()
+    if status != HAND_REFUND_PENDING_STATUS:
         raise AppError(
             code="return_not_awaiting_hand_refund",
             message="This return is not waiting for a hand refund",
@@ -178,96 +446,149 @@ def record_hand_refund(
             http_status=422,
             details={"expected_ngwee": cap},
         )
-    order_id, vendor_id, vendor_net, commission, delivery = _split_refund(
-        service_client, return_row=return_row
+    split = _split_refund(service_client, return_row=return_row)
+    shop_credit = _shop_delivery_credit(
+        service_client, return_row=return_row, order_id=split.order_id
     )
-    shop_credit = _shop_delivery_credit(service_client, return_row=return_row, order_id=order_id)
-    if vendor_net + commission + delivery != cap:
+    if split.vendor_net + split.commission + split.delivery != cap:
         raise AppError(
             code="hand_refund_breakdown_mismatch",
             message="The refund does not match the item and delivery amounts",
             http_status=409,
             details={"expected_ngwee": cap},
         )
-    if not _cod_cash_collected(order_id):
+    if not _cod_cash_collected(split.order_id):
         raise AppError(
             code="cod_not_collected",
             message="The cash for this order has not been confirmed as collected yet",
             http_status=409,
-            details={"order_id": order_id},
+            details={"order_id": split.order_id},
         )
-    before = {
-        "id": str(return_row["id"]),
-        "status": str(return_row.get("status")),
-        "max_ngwee": cap,
-    }
-    # Claim the return first (status stays awaiting, the record fields are stamped). A
-    # cancel only wins while the claim is empty, so a cancel can never land between the
-    # ledger posting and the status change, and two admins cannot both post.
-    recorded_at = datetime.now(UTC).isoformat()
-    claim_fields: dict[str, Any] = {
-        "hand_refund_ngwee": amount_ngwee,
-        "hand_refund_reference": ref,
-        "hand_refund_recorded_by": admin_user_id,
-        "hand_refund_date": refunded_on.isoformat(),
-        "hand_refund_msisdn": momo_number,
-        "hand_refund_recorded_at": recorded_at,
-    }
-    claimed = _rows(
-        service_client.client.table("returns")
-        .update(claim_fields)
-        .eq("id", return_id)
-        .eq("status", HAND_REFUND_PENDING_STATUS)
-        .is_("hand_refund_recorded_at", "null")
-        .execute()
-    )
-    if not claimed:
-        raise AppError(
-            code="return_transition_conflict",
-            message="Concurrent transition changed return state",
-            http_status=409,
-        )
-    # One ledger entry per return: the idempotency key makes a retry or a second admin
-    # resolve to the same posting. Escrow is never touched (see hand_refund template).
+    key = f"return-{return_id}-hand-refund"
     try:
-        ensure_vendor_ledger_accounts(vendor_id)
+        if _fetch_transaction_by_idempotency_key(key) is not None:
+            return _replay()
+        ensure_vendor_ledger_accounts(split.vendor_id)
+    except LedgerError as exc:
+        raise _ledger_unavailable() from exc
+
+    return _commit_hand_refund(
+        return_id=return_id,
+        split=split,
+        shop_credit=shop_credit,
+        amount_ngwee=amount_ngwee,
+        reference=ref,
+        refunded_on=refunded_on,
+        momo_number=momo_number,
+        admin_user_id=admin_user_id,
+        request_id=request_id,
+        max_ngwee=cap,
+        replay=_replay,
+    )
+
+
+def _commit_hand_refund(
+    *,
+    return_id: str,
+    split: _Split,
+    shop_credit: int,
+    amount_ngwee: int,
+    reference: str,
+    refunded_on: date,
+    momo_number: str,
+    admin_user_id: str,
+    request_id: str | None,
+    max_ngwee: int,
+    replay: Callable[[], HandRefundRecord],
+) -> HandRefundRecord:
+    """The one database transaction: lock, re-check, ledger, record row, status, audit."""
+    key = f"return-{return_id}-hand-refund"
+    before = {"id": return_id, "status": HAND_REFUND_PENDING_STATUS, "max_ngwee": max_ngwee}
+    after = {
+        "id": return_id,
+        "status": "completed",
+        "hand_refund_ngwee": amount_ngwee,
+        "hand_refund_reference": reference,
+        "hand_refund_date": refunded_on.isoformat(),
+        "hand_refund_recorded_by": admin_user_id,
+    }
+    followup = f"""
+DO $hr_done$
+BEGIN
+  UPDATE public.returns SET status = 'completed'
+  WHERE id = {_uuid_sql(return_id)} AND status = 'awaiting_hand_refund';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'return_transition_conflict';
+  END IF;
+  {
+        _audit_insert_sql(
+            actor_id=admin_user_id,
+            action="admin.returns.hand_refund_recorded",
+            return_id=return_id,
+            before=before,
+            after=after,
+            reason=f"Hand refund {reference}",
+            request_id=request_id,
+        )
+    }
+END
+$hr_done$;
+"""
+    try:
         posted = post_transaction(
-            idempotency_key=f"return-{return_id}-hand-refund",
+            idempotency_key=key,
             template=LedgerTemplate.HAND_REFUND,
-            order_id=order_id,
-            vendor_id=vendor_id,
-            vendor_net_ngwee=vendor_net,
-            commission_ngwee=commission,
-            delivery_ngwee=delivery,
+            order_id=split.order_id,
+            vendor_id=split.vendor_id,
+            vendor_net_ngwee=split.vendor_net,
+            commission_ngwee=split.commission,
+            delivery_ngwee=split.delivery,
             shop_delivery_credit_ngwee=shop_credit,
+            precondition_sql=_record_guard_sql(
+                return_id=return_id,
+                order_id=split.order_id,
+                amount_ngwee=amount_ngwee,
+                collected_ngwee=split.collectable,
+                reference=reference,
+                refunded_on=refunded_on,
+                momo_number=momo_number,
+                admin_user_id=admin_user_id,
+            ),
+            followup_sql=followup,
         )
     except LedgerError as exc:
-        _release_claim(service_client, return_id)
-        raise AppError(
-            code="ledger_account_unavailable",
-            message="Could not post the refund to the ledger; nothing was recorded",
-            http_status=503,
-        ) from exc
-    # Compare-and-set on the status: two admins recording at once cannot both win.
-    response = (
-        service_client.client.table("returns")
-        .update({"status": "completed"})
-        .eq("id", return_id)
-        .eq("status", HAND_REFUND_PENDING_STATUS)
-        .execute()
+        text = str(exc)
+        if "return_not_awaiting_hand_refund" in text or "return_transition_conflict" in text:
+            # Another admin finished first: an identical request is a success, not an error.
+            return replay()
+        for marker, (code, message, http_status) in _SQL_ERRORS.items():
+            if marker in text:
+                raise AppError(code=code, message=message, http_status=http_status) from exc
+        raise _ledger_unavailable() from exc
+    if not posted.created:
+        # The posting already existed: an earlier request did everything, so this is a repeat.
+        return replay()
+    recorded = _load_recorded(return_id) or {}
+    return HandRefundRecord(
+        return_id=return_id,
+        status="completed",
+        amount_ngwee=amount_ngwee,
+        reference=reference,
+        refunded_on=refunded_on.isoformat(),
+        momo_number=momo_number,
+        recorded_by=admin_user_id,
+        recorded_at=str(recorded.get("recorded_at") or ""),
+        ledger_transaction_id=posted.id,
+        replayed=False,
     )
-    row = _single_row(response)
-    if row is None:
-        rows = _rows(response)
-        if not rows:
-            raise AppError(
-                code="return_transition_conflict",
-                message="Concurrent transition changed return state",
-                http_status=409,
-            )
-        row = rows[0]
-    row = {**row, "_ledger_transaction_id": posted.id}
-    return before, row
+
+
+def _ledger_unavailable() -> AppError:
+    return AppError(
+        code="ledger_account_unavailable",
+        message="Could not post the refund to the ledger; nothing was recorded",
+        http_status=503,
+    )
 
 
 def _shop_delivery_credit(
@@ -301,28 +622,21 @@ def _shop_delivery_credit(
     return funded if charged else 0
 
 
-def _release_claim(service_client: ServiceRoleClient, return_id: str) -> None:
-    """Undo the claim when the ledger posting failed, so the admin can try again."""
-    service_client.client.table("returns").update(
-        {
-            "hand_refund_ngwee": None,
-            "hand_refund_reference": None,
-            "hand_refund_recorded_by": None,
-            "hand_refund_date": None,
-            "hand_refund_msisdn": None,
-            "hand_refund_recorded_at": None,
-        }
-    ).eq("id", return_id).eq("status", HAND_REFUND_PENDING_STATUS).execute()
-
-
 def cancel_hand_refund(
-    service_client: ServiceRoleClient, *, return_id: str, reason: str
-) -> tuple[dict[str, Any], dict[str, Any]]:
+    service_client: ServiceRoleClient,
+    *,
+    return_id: str,
+    reason: str,
+    admin_user_id: str,
+    request_id: str | None = None,
+) -> dict[str, Any]:
     """Admin cancels a return waiting for a hand refund (e.g. the item never came back).
 
-    ``awaiting_hand_refund`` -> ``rejected``, compare-and-set. No money moved before this
-    point, so nothing is reversed; the order's earnings are no longer frozen by this
-    return and the buyer may ask again. Returns ``(before, updated_row)`` for the audit.
+    One transaction: take the order lock, require the return is still
+    ``awaiting_hand_refund`` with no recorded refund, set it ``rejected``, hand the order's
+    delivery claim (and the delivery fee it carries) to the oldest sibling return that
+    still waits, and write the audit row. Nothing moved money before this point, so there
+    is nothing to reverse. Returns the audit ``before`` and ``after`` views.
     """
     text = reason.strip()
     if not text or len(text) > 500:
@@ -339,20 +653,100 @@ def cancel_hand_refund(
             http_status=409,
             details={"status": return_row.get("status")},
         )
-    before = {"id": str(return_row["id"]), "status": str(return_row.get("status"))}
-    response = (
-        service_client.client.table("returns")
-        .update({"status": "rejected", "delivery_refund_order_id": None})
-        .eq("id", return_id)
-        .eq("status", HAND_REFUND_PENDING_STATUS)
-        .is_("hand_refund_recorded_at", "null")
+    items = _rows(
+        service_client.client.table("order_items")
+        .select("order_id")
+        .eq("id", str(return_row["order_item_id"]))
         .execute()
     )
-    rows = _rows(response)
-    if not rows:
-        raise AppError(
-            code="return_transition_conflict",
-            message="This refund is being recorded or was changed; it cannot be cancelled now",
-            http_status=409,
+    if not items:
+        raise AppError(code="not_found", message="Order item not found", http_status=404)
+    return _cancel_in_db(
+        return_id=return_id,
+        order_id=str(items[0]["order_id"]),
+        reason=text,
+        admin_user_id=admin_user_id,
+        request_id=request_id,
+    )
+
+
+def _cancel_in_db(
+    *, return_id: str, order_id: str, reason: str, admin_user_id: str, request_id: str | None
+) -> dict[str, Any]:
+    text = reason
+    order_sql = _uuid_sql(order_id)
+    return_sql = _uuid_sql(return_id)
+    before = {"id": return_id, "status": HAND_REFUND_PENDING_STATUS}
+    after = {"id": return_id, "status": "rejected", "reason": text}
+    script = f"""
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO $hr_cancel$
+DECLARE
+  v_status text;
+  v_claim uuid;
+  v_fee jsonb;
+  v_delivery bigint;
+  v_heir uuid;
+BEGIN
+  SELECT status, delivery_refund_order_id, fee_breakdown
+    INTO v_status, v_claim, v_fee
+    FROM public.returns WHERE id = {return_sql} FOR UPDATE;
+  IF v_status IS DISTINCT FROM 'awaiting_hand_refund'
+     OR EXISTS (SELECT 1 FROM public.return_hand_refunds WHERE return_id = {return_sql}) THEN
+    RAISE EXCEPTION 'return_transition_conflict';
+  END IF;
+  UPDATE public.returns SET status = 'rejected', delivery_refund_order_id = NULL
+    WHERE id = {return_sql};
+  IF v_claim IS NOT NULL THEN
+    v_delivery := CASE WHEN jsonb_typeof(v_fee -> 'delivery_ngwee') = 'number'
+                       THEN (v_fee ->> 'delivery_ngwee')::bigint ELSE 0 END;
+    SELECT r.id INTO v_heir
+      FROM public.returns r
+      JOIN public.order_items oi ON oi.id = r.order_item_id
+     WHERE oi.order_id = {order_sql} AND r.id <> {return_sql}
+       AND r.status = 'awaiting_hand_refund' AND r.lane = 1
+       AND r.delivery_refund_order_id IS NULL
+     ORDER BY r.created_at, r.id LIMIT 1 FOR UPDATE OF r;
+    IF v_heir IS NOT NULL THEN
+      UPDATE public.returns r SET
+        delivery_refund_order_id = {order_sql},
+        fee_breakdown = CASE WHEN v_delivery > 0 THEN
+          jsonb_set(
+            jsonb_set(coalesce(r.fee_breakdown, '{{}}'::jsonb), '{{delivery_ngwee}}',
+              to_jsonb(coalesce((r.fee_breakdown ->> 'delivery_ngwee')::bigint, 0) + v_delivery)),
+            '{{total_ngwee}}',
+            to_jsonb(coalesce((r.fee_breakdown ->> 'total_ngwee')::bigint, 0) + v_delivery))
+          ELSE r.fee_breakdown END
+       WHERE r.id = v_heir;
+    END IF;
+  END IF;
+  {
+        _audit_insert_sql(
+            actor_id=admin_user_id,
+            action="admin.returns.hand_refund_cancelled",
+            return_id=return_id,
+            before=before,
+            after=after,
+            reason=text,
+            request_id=request_id,
         )
-    return before, rows[0]
+    }
+END
+$hr_cancel$;
+COMMIT;
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        if "return_transition_conflict" in (result.error or ""):
+            raise AppError(
+                code="return_transition_conflict",
+                message="This refund is being recorded or was changed; it cannot be cancelled now",
+                http_status=409,
+            )
+        raise AppError(
+            code="ledger_account_unavailable",
+            message="Could not cancel the hand refund; nothing was changed",
+            http_status=503,
+        )
+    return {"before": before, "after": after}

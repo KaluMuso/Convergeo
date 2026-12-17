@@ -71,7 +71,7 @@ async def record_hand_refund(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> RecordHandRefundResponse:
-    before, row = hand_refund_service.record_hand_refund(
+    recorded = hand_refund_service.record_hand_refund(
         service_client,
         return_id=str(return_id),
         amount_ngwee=body.amount_ngwee,
@@ -79,35 +79,20 @@ async def record_hand_refund(
         refunded_on=body.refunded_on,
         momo_number=body.momo_number,
         admin_user_id=current_user.id,
+        request_id=recorder.request_id,
     )
-    after: dict[str, Any] = {
-        "id": str(row["id"]),
-        "status": str(row["status"]),
-        "hand_refund_ngwee": body.amount_ngwee,
-        "hand_refund_reference": body.reference.strip(),
-        "hand_refund_date": body.refunded_on.isoformat(),
-        "hand_refund_msisdn": body.momo_number,
-        "hand_refund_recorded_by": current_user.id,
-        "hand_refund_recorded_at": str(row.get("hand_refund_recorded_at") or ""),
-        "ledger_transaction_id": row.get("_ledger_transaction_id"),
-    }
-    recorder.record(
-        action="admin.returns.hand_refund_recorded",
-        entity_type="return",
-        entity_id=return_id,
-        before=before,
-        after=after,
-        reason=f"Hand refund {body.reference.strip()}",
-    )
+    # The audit row was written inside the money transaction (or by the original record,
+    # for an identical repeat); this only tells the request-level audit check it exists.
+    recorder.mark_recorded()
     return RecordHandRefundResponse(
-        id=str(after["id"]),
-        status=str(after["status"]),
-        hand_refund_ngwee=body.amount_ngwee,
-        hand_refund_reference=str(after["hand_refund_reference"]),
-        hand_refund_date=str(after["hand_refund_date"]),
-        hand_refund_msisdn=body.momo_number,
-        hand_refund_recorded_by=current_user.id,
-        hand_refund_recorded_at=str(after["hand_refund_recorded_at"]),
+        id=recorded.return_id,
+        status=recorded.status,
+        hand_refund_ngwee=recorded.amount_ngwee,
+        hand_refund_reference=recorded.reference,
+        hand_refund_date=recorded.refunded_on,
+        hand_refund_msisdn=recorded.momo_number,
+        hand_refund_recorded_by=recorded.recorded_by,
+        hand_refund_recorded_at=recorded.recorded_at,
     )
 
 
@@ -132,18 +117,15 @@ async def cancel_hand_refund(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CancelHandRefundResponse:
-    before, row = hand_refund_service.cancel_hand_refund(
-        service_client, return_id=str(return_id), reason=body.reason
+    hand_refund_service.cancel_hand_refund(
+        service_client,
+        return_id=str(return_id),
+        reason=body.reason,
+        admin_user_id=current_user.id,
+        request_id=recorder.request_id,
     )
-    recorder.record(
-        action="admin.returns.hand_refund_cancelled",
-        entity_type="return",
-        entity_id=return_id,
-        before=before,
-        after={"id": str(row["id"]), "status": str(row["status"])},
-        reason=body.reason.strip(),
-    )
-    return CancelHandRefundResponse(id=str(row["id"]), status=str(row["status"]))
+    recorder.mark_recorded()
+    return CancelHandRefundResponse(id=str(return_id), status="rejected")
 
 
 admin_router.include_router(return_hand_refunds_router)

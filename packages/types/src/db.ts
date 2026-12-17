@@ -7972,18 +7972,60 @@ export type Database = {
           },
         ]
       }
+      return_hand_refunds: {
+        Row: {
+          amount_ngwee: number
+          msisdn: string
+          order_id: string
+          recorded_at: string
+          recorded_by: string
+          reference: string
+          refunded_on: string
+          return_id: string
+        }
+        Insert: {
+          amount_ngwee: number
+          msisdn: string
+          order_id: string
+          recorded_at?: string
+          recorded_by: string
+          reference: string
+          refunded_on: string
+          return_id: string
+        }
+        Update: {
+          amount_ngwee?: number
+          msisdn?: string
+          order_id?: string
+          recorded_at?: string
+          recorded_by?: string
+          reference?: string
+          refunded_on?: string
+          return_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "return_hand_refunds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "return_hand_refunds_return_id_fkey"
+            columns: ["return_id"]
+            isOneToOne: true
+            referencedRelation: "returns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       returns: {
         Row: {
           created_at: string
           delivery_refund_order_id: string | null
           evidence_paths: string[]
           fee_breakdown: Json
-          hand_refund_date: string | null
-          hand_refund_msisdn: string | null
-          hand_refund_ngwee: number | null
-          hand_refund_recorded_at: string | null
-          hand_refund_recorded_by: string | null
-          hand_refund_reference: string | null
           id: string
           lane: number
           order_item_id: string
@@ -7995,12 +8037,6 @@ export type Database = {
           delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
-          hand_refund_date?: string | null
-          hand_refund_msisdn?: string | null
-          hand_refund_ngwee?: number | null
-          hand_refund_recorded_at?: string | null
-          hand_refund_recorded_by?: string | null
-          hand_refund_reference?: string | null
           id?: string
           lane: number
           order_item_id: string
@@ -8012,12 +8048,6 @@ export type Database = {
           delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
-          hand_refund_date?: string | null
-          hand_refund_msisdn?: string | null
-          hand_refund_ngwee?: number | null
-          hand_refund_recorded_at?: string | null
-          hand_refund_recorded_by?: string | null
-          hand_refund_reference?: string | null
           id?: string
           lane?: number
           order_item_id?: string

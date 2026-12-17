@@ -851,6 +851,18 @@ def _order_advance_recovered(order_id: str) -> bool:
     return summary.advance_recovered_ngwee > 0
 
 
+def _order_is_cod_by_id(service_client: ServiceRoleClient, order_id: str) -> bool:
+    rows = (
+        service_client.client.table("orders")
+        .select("cod")
+        .eq("id", order_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows) and _order_is_cod(rows[0])
+
+
 def execute_refund(
     *,
     service_client: ServiceRoleClient,
@@ -881,6 +893,13 @@ def execute_refund(
     so distinct item returns on the same order each get their own refund row/payout.
     """
     source_key = _refund_source_key(idempotency_key, order_id)
+    if source_key.startswith("return-") and _order_is_cod_by_id(service_client, order_id):
+        # Backstop: a return on a cash order is only ever hand-refunded (never Lenco).
+        raise AppError(
+            code="cod_return_manual_review",
+            message="Returns on cash orders are refunded by hand, never automatically",
+            http_status=409,
+        )
     _refuse_if_key_belongs_to_other_order(service_client, source_key=source_key, order_id=order_id)
     existing = _find_existing_refund(service_client, source_key=source_key)
     if existing is not None:
