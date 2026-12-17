@@ -1,6 +1,7 @@
 "use client";
 
 import { formatK } from "@vergeo/i18n";
+import { useRef } from "react";
 
 import {
   formatMadeToOrderLeadTime,
@@ -18,6 +19,10 @@ import { VariantLineLabel } from "./variant-line-label";
 import type { CartLine, ChangeNotice } from "./mini-cart-drawer";
 
 import { cartLineTitle } from "@/lib/cart-line-title";
+import {
+  focusAfterCartLineRemove,
+  pickCartLineFocusTarget,
+} from "@/lib/focus-after-cart-line-remove";
 
 export type CartLineItemLabels = QtyStepperLabels & {
   /** Translated fallback when a line has no resolvable title (never the listing id). */
@@ -70,6 +75,7 @@ export function CartLineItem({
   onRemove,
   onSaveForLater,
 }: CartLineItemProps) {
+  const lineRef = useRef<HTMLElement>(null);
   const title = cartLineTitle(item, labels.untitledItem);
   const outOfStock = unavailable || isOutOfStock(notice);
   const offerDiscount =
@@ -97,8 +103,16 @@ export function CartLineItem({
     labels.leadTimeWhen,
   );
 
+  const handleRemove = async (): Promise<void> => {
+    // Pick the focus target before the await: the line is detached once it is removed.
+    const target = pickCartLineFocusTarget(lineRef.current);
+    await onRemove(item.listing_id);
+    requestAnimationFrame(() => focusAfterCartLineRemove(target));
+  };
+
   return (
     <article
+      ref={lineRef}
       data-testid={`cart-line-${item.listing_id}`}
       data-cart-highlighted={highlighted ? "true" : undefined}
       className={[
@@ -112,7 +126,13 @@ export function CartLineItem({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-medium text-text">{title}</h3>
+          <h3
+            className="truncate text-sm font-medium text-text outline-none focus-visible:shadow-focusRing"
+            data-cart-line-focus
+            tabIndex={-1}
+          >
+            {title}
+          </h3>
           <VariantLineLabel
             options={item.variant_options}
             template={labels.variantOption ?? "{value}"}
@@ -190,7 +210,7 @@ export function CartLineItem({
             className="min-h-11 min-w-11 rounded border border-danger bg-danger/10 px-2 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={labels.removeLabel.replace("{title}", title)}
             data-testid={`cart-remove-${item.listing_id}`}
-            onClick={() => void onRemove(item.listing_id)}
+            onClick={() => void handleRemove()}
           >
             {labels.remove}
           </button>

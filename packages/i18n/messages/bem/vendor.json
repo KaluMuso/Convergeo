@@ -246,7 +246,7 @@
       "selfieHelp": "Hold the phone in front of your face and look at it.",
       "legalNameLabel": "Your full name (same as on your NRC)",
       "legalNamePlaceholder": "e.g. Chanda Mwansa",
-      "legalNameHelp": "It must be the same as the name on your mobile money.",
+      "legalNameHelp": "⚠ It must match the name on your MTN or Airtel Mobile Money account.",
       "momoLabel": "Mobile money number",
       "momoPlaceholder": "e.g. 0977123456",
       "momoHelp": "⚠ An MTN or Airtel number in your name. This is where we will send your sales money.",
@@ -275,7 +275,7 @@
         "docs": {
           "nrc": {
             "title": "NRC photo",
-            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+            "body": "⚠ Your green National Registration Card (front). The name must match your Mobile Money account."
           },
           "selfie": {
             "title": "Face photo",
@@ -351,7 +351,7 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
-      "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoNotFound": "⚠ We couldn't find a Mobile Money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "⚠ This sign-up belongs to another account. Sign in with the email you signed up with, or email support@vergeo5.com.",
@@ -514,6 +514,19 @@
         "add": "Add detail",
         "remove": "Remove detail",
         "invalid": "Fill in each detail and its answer, or remove it. Each detail name can be used once. Keep within the limits shown."
+      },
+      "photoDraft": {
+        "button": "⚠ Fill details from a photo",
+        "disclosure": "⚠ Your photo is sent to an AI service only when you tap this button. You check everything before it is used.",
+        "working": "⚠ Looking at your photo…",
+        "failed": "⚠ We couldn't do that just now. Please fill the details in by hand.",
+        "proposalHeading": "⚠ Suggested details",
+        "categoryHint": "⚠ Looks like: {category}. Choose the category below.",
+        "use": "⚠ Use these details",
+        "dismiss": "⚠ Not now",
+        "descriptionButton": "⚠ Suggest a description",
+        "descriptionHeading": "⚠ Suggested description",
+        "descriptionUse": "⚠ Use this description"
       }
     },
     "quickList": {
@@ -602,7 +615,7 @@
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
       "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
-      "optionPickupNationwide": "⚠ Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
@@ -1069,7 +1082,14 @@
       "upload": "Upload logo",
       "uploading": "Uploading…",
       "uploadFailed": "Logo upload failed. Try again.",
-      "help": "Square images work best. Resized before upload to save data."
+      "help": "⚠ Upload your whole logo. Shoppers always see all of it, never cropped. Resized before upload to save data.",
+      "sizeGuide": "⚠ Best: PNG or JPG, at least 400 px tall, logo centred on a plain or transparent background. Wide logos (over 3:2) show in a rounded rectangle; square or tall logos show in a circle.",
+      "previewTitle": "⚠ How shoppers see it",
+      "fit": "⚠ Fit",
+      "fill": "⚠ Fill",
+      "fitHelp": "⚠ Fit shows your whole logo. This is what shoppers see.",
+      "fillHelp": "⚠ Fill would crop the edges. Preview only, so you can see what you avoid.",
+      "initialsHelp": "⚠ No logo yet: shoppers see your shop initials."
     },
     "cover": {
       "alt": "Shop cover image",
@@ -1078,7 +1098,9 @@
       "uploading": "Uploading…",
       "remove": "Remove",
       "uploadFailed": "Cover upload failed. Try again.",
-      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data."
+      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data.",
+      "safeZone": "⚠ Safe zone",
+      "safeZoneHelp": "⚠ Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
     "badge": {
       "preferred": "⚠ Convergeo Preferred badge earned",
@@ -2387,6 +2409,7 @@
       "item": "{title} × {qty}",
       "order": "Order {id}",
       "refund": "⚠ Refund if accepted: {amount}",
+      "returnTripPilot": "⚠ Convergeo pays the return trip during the pilot. You are charged K0 for it.",
       "evidence": "{count, plural, one {# photo attached} other {# photos attached}}",
       "evidenceThumb": "Photo {n}",
       "noEvidence": "No photos attached",
