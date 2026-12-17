@@ -669,3 +669,137 @@ def test_the_unique_index_preflight_stops_when_money_may_have_moved_twice(db: Pg
     result = outcome["result"]
     assert not result.ok  # type: ignore[attr-defined]
     assert "returns_one_live_per_item" in (result.error or "")  # type: ignore[attr-defined]
+
+
+def _refund_for_return(
+    db: PgConn, order_id: str, return_id: str, status: str = "completed"
+) -> None:
+    result = db.run(
+        "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key) "
+        f"VALUES ('{order_id}', 2, 1000, '{status}', 'return-{return_id}-refund');"
+    )
+    assert result.ok, result.error
+
+
+def test_the_preflight_keeps_the_requested_row_that_has_a_refund_behind_it(db: PgConn) -> None:
+    """The newer duplicate is the one that was refunded: it must survive, the older closes."""
+    order_id = _cash_order(db)
+    item = _first_item(db, order_id)
+    seen: dict[str, str] = {}
+
+    def body() -> None:
+        old = _return(db, item, status="requested")
+        new = _return(db, item, status="requested")
+        seen.update(old=old, new=new)
+        _refund_for_return(db, order_id, new)
+        result = db.run(_preflight_sql())
+        assert result.ok, result.error
+
+    _with_index_dropped(db, body)
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{seen['new']}';") == (
+        "requested"
+    )
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{seen['old']}';") == (
+        "rejected"
+    )
+
+
+def test_the_preflight_stops_when_two_requested_rows_both_have_a_refund(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    item = _first_item(db, order_id)
+    outcome: dict[str, object] = {}
+
+    def body() -> None:
+        a = _return(db, item, status="requested")
+        b = _return(db, item, status="requested")
+        _refund_for_return(db, order_id, a)
+        _refund_for_return(db, order_id, b)
+        outcome["result"] = db.run(_preflight_sql())
+        outcome["rows"] = _scalar(
+            db,
+            "SELECT count(*) FROM public.returns "
+            f"WHERE order_item_id = '{item}' AND status = 'rejected';",
+        )
+
+    _with_index_dropped(db, body)
+    result = outcome["result"]
+    assert not result.ok  # type: ignore[attr-defined]
+    assert "returns_one_live_per_item" in (result.error or "")  # type: ignore[attr-defined]
+    # Nothing with money behind it was closed on the way to the stop.
+    assert outcome["rows"] == "0"
+
+
+def _hold_advisory_lock(db: PgConn, key_sql: str, seconds: float) -> threading.Thread:
+    def hold() -> None:
+        db.run(
+            f"BEGIN; SELECT pg_advisory_xact_lock({key_sql}); SELECT pg_sleep({seconds}); COMMIT;"
+        )
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    time.sleep(0.4)  # the lock is held by now
+    return thread
+
+
+def test_recording_a_hand_refund_waits_for_a_payout_reservation_in_flight(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id))
+    holder = _hold_advisory_lock(db, f"hashtext('vendor_payout_reserve:{VENDOR_A}')", 1.2)
+    started = time.monotonic()
+    _commit(ret, _split(order_id))
+    waited = time.monotonic() - started
+    holder.join()
+    assert waited >= 0.6, f"hand refund did not wait for the payout reservation ({waited:.2f}s)"
+    assert _counts(db, ret, order_id)[0] == "completed"
+
+
+def test_cancelling_a_hand_refund_waits_for_a_payout_reservation_in_flight(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id))
+    holder = _hold_advisory_lock(db, f"hashtext('vendor_payout_reserve:{VENDOR_A}')", 1.2)
+    started = time.monotonic()
+    hr._cancel_in_db(
+        return_id=ret,
+        order_id=order_id,
+        reason="never came back",
+        admin_user_id=ADMIN_ID,
+        request_id="req-c",
+        prior_status="awaiting_hand_refund",
+    )
+    waited = time.monotonic() - started
+    holder.join()
+    assert waited >= 0.6, f"cancel did not wait for the payout reservation ({waited:.2f}s)"
+
+
+def test_an_automatic_refund_recheck_waits_for_a_hand_refund_in_flight(db: PgConn) -> None:
+    from app.services.refunds import execute
+
+    order_id = _cash_order(db)
+    holder = _hold_advisory_lock(db, f"hashtext('order_escrow:{order_id}')", 1.2)
+    started = time.monotonic()
+    execute._wait_for_order_money_lock(order_id)
+    waited = time.monotonic() - started
+    holder.join()
+    assert waited >= 0.6, f"refund re-check did not wait for the order lock ({waited:.2f}s)"
+
+
+def test_a_shop_credit_is_refused_when_the_claim_moved_even_with_no_paid_delivery(
+    db: PgConn,
+) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), delivery=0, claim_order=None)
+    with pytest.raises(AppError) as exc:
+        _commit(ret, _split(order_id), credit=5_000)  # the credit assumed the claim
+    assert exc.value.code == "hand_refund_return_changed"
+    assert _counts(db, ret, order_id)[:3] == ("awaiting_hand_refund", 0, 0)
+
+
+def test_a_record_that_loses_to_a_cancel_says_so_instead_of_claiming_a_conflict(
+    db: PgConn,
+) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="rejected")
+    with pytest.raises(AppError) as exc:
+        _commit(ret, _split(order_id))
+    assert exc.value.code == "return_not_awaiting_hand_refund"
+    assert "cancelled or changed" in exc.value.message

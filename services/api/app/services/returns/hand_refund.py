@@ -25,7 +25,7 @@ from app.services.ledger.engine import (
     post_transaction,
 )
 from app.services.ledger.templates import LedgerTemplate
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, sql_literal
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import _cod_cash_collected, _order_is_cod
 from app.services.returns import hand_refund_policy as policy
@@ -311,6 +311,13 @@ def _replay_or_conflict(
             ledger_transaction_id=None,
             replayed=True,
         )
+    if recorded is None:
+        # Nothing was recorded: the return was cancelled or changed under us, not refunded.
+        raise AppError(
+            code="return_not_awaiting_hand_refund",
+            message="This return was cancelled or changed before the refund was recorded",
+            http_status=409,
+        )
     raise AppError(
         code="hand_refund_conflict",
         message="A different hand refund was already recorded for this return",
@@ -349,6 +356,7 @@ def _record_guard_sql(
     momo_number: str,
     admin_user_id: str,
     delivery_ngwee: int,
+    shop_credit_ngwee: int = 0,
 ) -> str:
     """Lock the order, re-check everything and claim the return, inside the posting
     transaction. Anything wrong aborts it, so no ledger row or status change survives."""
@@ -357,7 +365,10 @@ def _record_guard_sql(
     key = sql_literal(f"cod-collect-{order_id}")
     tag = _quote_tag()
     return f"""
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+SELECT pg_advisory_xact_lock(hashtext('vendor_payout_reserve:' ||
+  (SELECT vendor_id::text FROM public.orders WHERE id = {order_sql})));
 DO ${tag}$
 DECLARE
   v_status text;
@@ -380,7 +391,8 @@ BEGIN
   -- sibling return can move the delivery claim onto this one in between: refuse, rather
   -- than commit a refund that no longer matches what the return is owed.
   IF v_total <> {int(amount_ngwee)} OR v_delivery <> {int(delivery_ngwee)}
-     OR (v_delivery > 0 AND v_claim IS DISTINCT FROM {order_sql}) THEN
+     OR ((v_delivery > 0 OR {int(shop_credit_ngwee)} > 0)
+         AND v_claim IS DISTINCT FROM {order_sql}) THEN
     RAISE EXCEPTION 'hand_refund_return_changed';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE idempotency_key = {key}) THEN
@@ -589,6 +601,7 @@ ${tag}$;
                 momo_number=momo_number,
                 admin_user_id=admin_user_id,
                 delivery_ngwee=split.delivery,
+                shop_credit_ngwee=shop_credit,
             ),
             followup_sql=followup,
         )
@@ -738,7 +751,10 @@ def _cancel_in_db(
     active_sql = ", ".join(sql_literal(x) for x in sorted(ACTIVE_REFUND_STATUSES))
     script = f"""
 BEGIN;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+SELECT pg_advisory_xact_lock(hashtext('vendor_payout_reserve:' ||
+  (SELECT vendor_id::text FROM public.orders WHERE id = {order_sql})));
 DO ${tag}$
 DECLARE
   v_status text;

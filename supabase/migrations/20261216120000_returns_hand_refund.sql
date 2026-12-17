@@ -22,13 +22,20 @@ alter table public.returns
   check (status in ('requested', 'approved', 'rejected', 'completed', 'awaiting_hand_refund'));
 
 -- Preflight for the unique index below. An earlier version let a lane 2 request be filed
--- twice, or left a 'requested' row behind when its refund failed. Such leftovers never moved
--- money, so a duplicate that is still only 'requested' is closed as 'rejected' (the oldest
--- live row of the item is kept). If an item still has two live returns after that, money
--- may have moved twice: stop here, loudly, and let an admin decide, rather than guess.
+-- twice, or left a 'requested' row behind when its refund failed. A duplicate that is still
+-- only 'requested' AND has no refund behind it never moved money, so it is closed as
+-- 'rejected' (a row with a refund, or an older/further-along sibling, is kept). A row with
+-- money behind it is never closed here. If an item still has two live returns after that,
+-- money may have moved twice: stop here, loudly, and let an admin decide, rather than guess.
 update public.returns r
 set status = 'rejected', updated_at = timezone('utc', now())
 where r.status = 'requested'
+  and not exists (
+    select 1 from public.refunds f
+    where f.source_key like 'return-' || r.id::text || '%'
+      and f.status in ('pending', 'processing', 'awaiting_payout', 'needs_destination',
+                       'manual_review', 'completed')
+  )
   and exists (
     select 1 from public.returns k
     where k.order_item_id = r.order_item_id
@@ -36,6 +43,11 @@ where r.status = 'requested'
       and k.status in ('requested', 'approved', 'awaiting_hand_refund', 'completed')
       and (
         k.status <> 'requested'
+        or exists (
+          select 1 from public.refunds kf
+          where kf.source_key like 'return-' || k.id::text || '%'
+            and kf.status in ('pending', 'processing', 'awaiting_payout', 'needs_destination',
+                              'manual_review', 'completed'))
         or k.created_at < r.created_at
         or (k.created_at = r.created_at and k.id < r.id)
       )
