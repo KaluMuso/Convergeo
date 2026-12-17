@@ -533,6 +533,22 @@ def _refunded_total_ngwee(service_client: ServiceRoleClient, order_id: str) -> i
     return total
 
 
+def _hand_refunded_ngwee(service_client: ServiceRoleClient, order_id: str) -> int:
+    """Refunds an admin sent by hand on a cash order (they drew on the same cash)."""
+    response = (
+        service_client.client.table("return_hand_refunds")
+        .select("amount_ngwee")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    total = 0
+    for row in _rows(response):
+        amount = row.get("amount_ngwee")
+        if isinstance(amount, int) and not isinstance(amount, bool) and amount > 0:
+            total += amount
+    return total
+
+
 def _paid_ceiling_ngwee(
     service_client: ServiceRoleClient, *, order: dict[str, Any], order_id: str
 ) -> int:
@@ -566,6 +582,9 @@ def _assert_within_paid_cap(
     ``new_*`` are 0 when re-verifying after our own row was inserted.
     """
     refunded = _refunded_total_ngwee(service_client, order_id)
+    if _order_is_cod(order):
+        # A cash order can also have been refunded by hand: count that too.
+        refunded += _hand_refunded_ngwee(service_client, order_id)
     ceiling = _paid_ceiling_ngwee(service_client, order=order, order_id=order_id)
     requested = new_refund_ngwee + new_promo_return_ngwee
     if refunded + requested > ceiling:

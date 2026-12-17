@@ -8,8 +8,9 @@
 -- admin-only table return_hand_refunds (no policy and no grant for customers, vendors or
 -- anon), never on returns, which buyers and shops can read.
 --
--- Additive only. Reverse: update returns set status = 'approved' where
--- status = 'awaiting_hand_refund'; drop trigger returns_serialize_payout_reserve and its
+-- Additive only. Reverse: update returns set status = 'rejected' where
+-- status = 'awaiting_hand_refund' (never 'approved': an approved cash return would be
+-- refunded automatically, which a cash buyer cannot receive); drop trigger returns_serialize_payout_reserve and its
 -- function; drop table
 -- return_hand_refunds; drop returns_delivery_once_per_order_uidx and the
 -- delivery_refund_order_id column; drop returns_one_live_per_item_uidx; restore
@@ -19,6 +20,42 @@ alter table public.returns drop constraint if exists returns_status_check;
 alter table public.returns
   add constraint returns_status_check
   check (status in ('requested', 'approved', 'rejected', 'completed', 'awaiting_hand_refund'));
+
+-- Preflight for the unique index below. An earlier version let a lane 2 request be filed
+-- twice, or left a 'requested' row behind when its refund failed. Such leftovers never moved
+-- money, so a duplicate that is still only 'requested' is closed as 'rejected' (the oldest
+-- live row of the item is kept). If an item still has two live returns after that, money
+-- may have moved twice: stop here, loudly, and let an admin decide, rather than guess.
+update public.returns r
+set status = 'rejected', updated_at = timezone('utc', now())
+where r.status = 'requested'
+  and exists (
+    select 1 from public.returns k
+    where k.order_item_id = r.order_item_id
+      and k.id <> r.id
+      and k.status in ('requested', 'approved', 'awaiting_hand_refund', 'completed')
+      and (
+        k.status <> 'requested'
+        or k.created_at < r.created_at
+        or (k.created_at = r.created_at and k.id < r.id)
+      )
+  );
+
+do $$
+declare
+  dup text;
+begin
+  select string_agg(order_item_id::text, ', ') into dup
+  from (
+    select order_item_id from public.returns
+    where status in ('requested', 'approved', 'awaiting_hand_refund', 'completed')
+    group by order_item_id having count(*) > 1
+  ) d;
+  if dup is not null then
+    raise exception 'returns_one_live_per_item: order items with more than one live return: %', dup;
+  end if;
+end
+$$;
 
 -- One live return per order item: the app checks first, but two simultaneous requests
 -- (double tap, or lane 1 plus lane 2) would otherwise both insert and both be refunded.

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from app.errors import AppError
@@ -26,7 +27,7 @@ from app.services.ledger.engine import (
 from app.services.ledger.templates import LedgerTemplate
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
-from app.services.refunds.execute import _cod_cash_collected
+from app.services.refunds.execute import _cod_cash_collected, _order_is_cod
 from app.services.returns import hand_refund_policy as policy
 from app.services.returns.lane1 import (
     HAND_REFUND_PENDING_STATUS,
@@ -215,12 +216,26 @@ _SQL_ERRORS: dict[str, tuple[str, str, int]] = {
         "Refunds on this order would be more than the cash collected",
         409,
     ),
+    "hand_refund_return_changed": (
+        "hand_refund_return_changed",
+        "This return changed while you were recording the refund. Reload and try again",
+        409,
+    ),
     "return_transition_conflict": (
         "return_transition_conflict",
         "Concurrent transition changed return state",
         409,
     ),
 }
+
+
+_MAX_REFUND_AGE_DAYS = 365
+_CANCELLABLE_STATUSES = frozenset({HAND_REFUND_PENDING_STATUS, "requested", "approved"})
+
+
+def _quote_tag() -> str:
+    """An unguessable dollar-quote tag, so no reference or reason can close the block."""
+    return f"hr_{uuid.uuid4().hex}"
 
 
 def _uuid_sql(value: str) -> str:
@@ -333,22 +348,40 @@ def _record_guard_sql(
     refunded_on: date,
     momo_number: str,
     admin_user_id: str,
+    delivery_ngwee: int,
 ) -> str:
     """Lock the order, re-check everything and claim the return, inside the posting
     transaction. Anything wrong aborts it, so no ledger row or status change survives."""
     order_sql = _uuid_sql(order_id)
     statuses = ", ".join(sql_literal(s) for s in sorted(ACTIVE_REFUND_STATUSES))
     key = sql_literal(f"cod-collect-{order_id}")
+    tag = _quote_tag()
     return f"""
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
-DO $hr_guard$
+DO ${tag}$
 DECLARE
   v_status text;
   v_other bigint;
+  v_total bigint;
+  v_delivery bigint;
+  v_claim uuid;
 BEGIN
-  SELECT status INTO v_status FROM public.returns WHERE id = {_uuid_sql(return_id)} FOR UPDATE;
+  SELECT status, delivery_refund_order_id,
+         CASE WHEN jsonb_typeof(fee_breakdown -> 'total_ngwee') = 'number'
+              THEN (fee_breakdown ->> 'total_ngwee')::bigint ELSE 0 END,
+         CASE WHEN jsonb_typeof(fee_breakdown -> 'delivery_ngwee') = 'number'
+              THEN (fee_breakdown ->> 'delivery_ngwee')::bigint ELSE 0 END
+  INTO v_status, v_claim, v_total, v_delivery
+  FROM public.returns WHERE id = {_uuid_sql(return_id)} FOR UPDATE;
   IF v_status IS DISTINCT FROM 'awaiting_hand_refund' THEN
     RAISE EXCEPTION 'return_not_awaiting_hand_refund';
+  END IF;
+  -- The amount, split and shop credit were worked out before this lock. Cancelling a
+  -- sibling return can move the delivery claim onto this one in between: refuse, rather
+  -- than commit a refund that no longer matches what the return is owed.
+  IF v_total <> {int(amount_ngwee)} OR v_delivery <> {int(delivery_ngwee)}
+     OR (v_delivery > 0 AND v_claim IS DISTINCT FROM {order_sql}) THEN
+    RAISE EXCEPTION 'hand_refund_return_changed';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE idempotency_key = {key}) THEN
     RAISE EXCEPTION 'cod_not_collected';
@@ -367,7 +400,7 @@ BEGIN
           {sql_literal(momo_number)}, {sql_literal(refunded_on.isoformat())}::date,
           {_uuid_sql(admin_user_id)});
 END
-$hr_guard$;
+${tag}$;
 """
 
 
@@ -401,10 +434,11 @@ def record_hand_refund(
             message="The Mobile Money number must look like +260971234567",
             http_status=422,
         )
-    if refunded_on > datetime.now(UTC).date():
+    today = datetime.now(UTC).date()
+    if refunded_on > today or refunded_on < today - timedelta(days=_MAX_REFUND_AGE_DAYS):
         raise AppError(
             code="validation_error",
-            message="The refund date cannot be in the future",
+            message="The refund date cannot be in the future or more than a year ago",
             http_status=422,
         )
 
@@ -512,8 +546,9 @@ def _commit_hand_refund(
         "hand_refund_date": refunded_on.isoformat(),
         "hand_refund_recorded_by": admin_user_id,
     }
+    tag = _quote_tag()
     followup = f"""
-DO $hr_done$
+DO ${tag}$
 BEGIN
   UPDATE public.returns SET status = 'completed'
   WHERE id = {_uuid_sql(return_id)} AND status = 'awaiting_hand_refund';
@@ -532,7 +567,7 @@ BEGIN
         )
     }
 END
-$hr_done$;
+${tag}$;
 """
     try:
         posted = post_transaction(
@@ -553,6 +588,7 @@ $hr_done$;
                 refunded_on=refunded_on,
                 momo_number=momo_number,
                 admin_user_id=admin_user_id,
+                delivery_ngwee=split.delivery,
             ),
             followup_sql=followup,
         )
@@ -646,7 +682,8 @@ def cancel_hand_refund(
             http_status=422,
         )
     return_row = _load_return_row(service_client, return_id)
-    if str(return_row.get("status")) != HAND_REFUND_PENDING_STATUS:
+    current = str(return_row.get("status"))
+    if current not in _CANCELLABLE_STATUSES:
         raise AppError(
             code="return_not_awaiting_hand_refund",
             message="This return is not waiting for a hand refund",
@@ -661,7 +698,19 @@ def cancel_hand_refund(
     )
     if not items:
         raise AppError(code="not_found", message="Order item not found", http_status=404)
+    if current != HAND_REFUND_PENDING_STATUS and not _order_is_cod(
+        _load_order_row(service_client, str(items[0]["order_id"]))
+    ):
+        # A stuck requested/approved return can only be closed here on a cash order: on a
+        # paid order the automatic refund owns it.
+        raise AppError(
+            code="return_not_awaiting_hand_refund",
+            message="Only a cash-order return can be closed this way",
+            http_status=409,
+            details={"status": current},
+        )
     return _cancel_in_db(
+        prior_status=current,
         return_id=return_id,
         order_id=str(items[0]["order_id"]),
         reason=text,
@@ -671,17 +720,26 @@ def cancel_hand_refund(
 
 
 def _cancel_in_db(
-    *, return_id: str, order_id: str, reason: str, admin_user_id: str, request_id: str | None
+    *,
+    return_id: str,
+    order_id: str,
+    reason: str,
+    admin_user_id: str,
+    request_id: str | None,
+    prior_status: str = HAND_REFUND_PENDING_STATUS,
 ) -> dict[str, Any]:
     text = reason
     order_sql = _uuid_sql(order_id)
     return_sql = _uuid_sql(return_id)
-    before = {"id": return_id, "status": HAND_REFUND_PENDING_STATUS}
+    before = {"id": return_id, "status": prior_status}
     after = {"id": return_id, "status": "rejected", "reason": text}
+    tag = _quote_tag()
+    cancellable_sql = ", ".join(sql_literal(x) for x in sorted(_CANCELLABLE_STATUSES))
+    active_sql = ", ".join(sql_literal(x) for x in sorted(ACTIVE_REFUND_STATUSES))
     script = f"""
 BEGIN;
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
-DO $hr_cancel$
+DO ${tag}$
 DECLARE
   v_status text;
   v_claim uuid;
@@ -692,8 +750,12 @@ BEGIN
   SELECT status, delivery_refund_order_id, fee_breakdown
     INTO v_status, v_claim, v_fee
     FROM public.returns WHERE id = {return_sql} FOR UPDATE;
-  IF v_status IS DISTINCT FROM 'awaiting_hand_refund'
-     OR EXISTS (SELECT 1 FROM public.return_hand_refunds WHERE return_id = {return_sql}) THEN
+  -- Also closes a cash return stuck as requested/approved (its refund can never run).
+  IF v_status IS NULL OR v_status NOT IN ({cancellable_sql})
+     OR EXISTS (SELECT 1 FROM public.return_hand_refunds WHERE return_id = {return_sql})
+     OR EXISTS (SELECT 1 FROM public.refunds
+                WHERE source_key LIKE {sql_literal(f"return-{return_id}%")}
+                  AND status IN ({active_sql})) THEN
     RAISE EXCEPTION 'return_transition_conflict';
   END IF;
   UPDATE public.returns SET status = 'rejected', delivery_refund_order_id = NULL
@@ -733,7 +795,7 @@ BEGIN
         )
     }
 END
-$hr_cancel$;
+${tag}$;
 COMMIT;
 """
     result = run_sql_script(script)

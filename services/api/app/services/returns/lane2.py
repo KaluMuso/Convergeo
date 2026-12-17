@@ -19,6 +19,7 @@ from app.services.refunds.execute import (
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
+from postgrest.exceptions import APIError
 
 MIN_RETURN_WINDOW_HOURS = 48
 MAX_RETURN_WINDOW_HOURS = 168
@@ -306,6 +307,19 @@ def check_eligibility(
     return Lane2Eligibility(eligible=True, return_window_hours=window_hours)
 
 
+def _insert_return(service_client: ServiceRoleClient, row: dict[str, Any]) -> Any:
+    """Insert the return; two simultaneous requests for one item hit the unique index
+    (one live return per item) and the loser gets a clean 409, not a server error."""
+    try:
+        return service_client.client.table("returns").insert(row).execute()
+    except APIError as exc:
+        if getattr(exc, "code", None) == "23505":
+            raise AppError(
+                "validation_error", "A return is already in progress for this item", 409
+            ) from exc
+        raise
+
+
 def _create_cod_return_for_hand_refund(
     service_client: ServiceRoleClient,
     *,
@@ -345,8 +359,8 @@ def _create_cod_return_for_hand_refund(
         "total_ngwee": item_ngwee,
     }
     inserted = _single_row(
-        service_client.client.table("returns")
-        .insert(
+        _insert_return(
+            service_client,
             {
                 "id": str(uuid.uuid4()),
                 "order_item_id": order_item_id,
@@ -354,9 +368,8 @@ def _create_cod_return_for_hand_refund(
                 "evidence_paths": [],
                 "fee_breakdown": breakdown,
                 "status": "awaiting_hand_refund",
-            }
+            },
         )
-        .execute()
     )
     if inserted is None or not inserted.get("id"):
         raise AppError("return_create_failed", "Could not create the return", 500)
@@ -464,7 +477,7 @@ def create_lane2_return(
         "fee_breakdown": fee_breakdown,
         "status": "requested",
     }
-    insert_response = service_client.client.table("returns").insert(insert_row).execute()
+    insert_response = _insert_return(service_client, insert_row)
     inserted = _single_row(insert_response)
     if inserted is not None and inserted.get("id"):
         return_id = str(inserted["id"])

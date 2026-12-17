@@ -7,6 +7,7 @@ every existing guard. Postgres-free: Supabase is faked.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -132,6 +133,14 @@ _LEDGER_HOLDER: dict[str, _Ledger] = {}
 @pytest.fixture(autouse=True)
 def _payouts_off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PAYOUTS_ENABLED", raising=False)
+
+
+def _recording_sql(scripts: list[str]) -> Callable[[str], Any]:
+    def run(script: str) -> Any:
+        scripts.append(script)
+        return MagicMock(ok=True, rows=[], error=None)
+
+    return run
 
 
 def _seed_return(fake: FakeSupabaseClient, *, cod: bool, status: str = "requested") -> None:
@@ -838,7 +847,7 @@ def test_cancel_runs_one_database_transaction_with_the_audit_inside(
     monkeypatch.setattr(
         hand_refund_service,
         "run_sql_script",
-        lambda script: scripts.append(script) or MagicMock(ok=True, rows=[], error=None),
+        _recording_sql(scripts),
     )
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status="awaiting_hand_refund")
@@ -885,8 +894,8 @@ def test_cancel_database_outage_is_a_503_and_changes_nothing(
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
 
 
-@pytest.mark.parametrize("status", ["requested", "approved", "rejected", "completed"])
-def test_cancel_hand_refund_only_from_awaiting_status(status: str) -> None:
+@pytest.mark.parametrize("status", ["rejected", "completed"])
+def test_cancel_hand_refund_only_from_open_statuses(status: str) -> None:
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status=status)
 
@@ -895,6 +904,37 @@ def test_cancel_hand_refund_only_from_awaiting_status(status: str) -> None:
 
     assert caught.value.code == "return_not_awaiting_hand_refund"
     assert fake.tables["returns"].rows[0]["status"] == status
+
+
+@pytest.mark.parametrize("status", ["requested", "approved"])
+def test_a_paid_order_return_cannot_be_closed_as_a_hand_refund(status: str) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status=status)
+
+    with pytest.raises(AppError) as caught:
+        _cancel(fake, reason="x")
+
+    assert caught.value.code == "return_not_awaiting_hand_refund"
+    assert fake.tables["returns"].rows[0]["status"] == status
+
+
+@pytest.mark.parametrize("status", ["requested", "approved"])
+def test_a_stuck_cash_return_goes_to_the_database_close(
+    status: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status=status)
+    seen: dict[str, Any] = {}
+
+    def fake_close(**kwargs: Any) -> dict[str, Any]:
+        seen.update(kwargs)
+        return {"before": {}, "after": {}}
+
+    monkeypatch.setattr(hand_refund_service, "_cancel_in_db", fake_close)
+
+    _cancel(fake, reason="refund never ran")
+
+    assert seen["prior_status"] == status
 
 
 def test_record_after_cancel_is_refused(ledger: _Ledger) -> None:
@@ -931,7 +971,7 @@ def test_admin_cancel_endpoint_audits_inside_the_transaction(
     monkeypatch.setattr(
         hand_refund_service,
         "run_sql_script",
-        lambda script: scripts.append(script) or MagicMock(ok=True, rows=[], error=None),
+        _recording_sql(scripts),
     )
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status="awaiting_hand_refund")
@@ -1236,3 +1276,38 @@ class _Static:
 
     def execute(self) -> Any:
         return MagicMock(data=self.rows)
+
+
+def test_hand_refunds_count_against_the_paid_cap_of_a_cash_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.refunds import execute as refunds_execute
+
+    monkeypatch.setattr(refunds_execute, "_refunded_total_ngwee", lambda *_a: 0)
+    monkeypatch.setattr(refunds_execute, "_paid_ceiling_ngwee", lambda *_a, **_k: 100_000)
+    monkeypatch.setattr(refunds_execute, "_hand_refunded_ngwee", lambda *_a: 60_000)
+
+    def check(order: dict[str, Any]) -> None:
+        refunds_execute._assert_within_paid_cap(
+            FakeSupabaseClient(),  # type: ignore[arg-type]
+            order=order,
+            order_id="o-1",
+            new_refund_ngwee=50_000,
+            new_promo_return_ngwee=0,
+        )
+
+    with pytest.raises(AppError) as caught:
+        check({"cod": True})
+    assert caught.value.code == "refund_exceeds_paid"
+    check({"cod": False})  # a paid order never had a hand refund: unchanged
+
+
+def test_hand_refund_dates_outside_the_last_year_are_refused(ledger: _Ledger) -> None:
+    from datetime import timedelta
+
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    with pytest.raises(AppError) as caught:
+        _record(fake, refunded_on=datetime.now(UTC).date() - timedelta(days=400))
+    assert caught.value.http_status == 422
+    assert ledger.posts == []

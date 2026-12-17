@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
@@ -956,6 +956,10 @@ def list_customer_returns_for_order(
     service_client: ServiceRoleClient, *, order_id: str, customer_id: str
 ) -> list[dict[str, Any]]:
     """Returns on one order for its owner. 404 (same as missing) for anyone else."""
+    try:
+        UUID(order_id)
+    except ValueError as exc:
+        raise AppError(code="not_found", message="Order not found", http_status=404) from exc
     order = _load_order_row(service_client, order_id)
     if str(order.get("customer_id")) != customer_id:
         raise AppError(code="not_found", message="Order not found", http_status=404)

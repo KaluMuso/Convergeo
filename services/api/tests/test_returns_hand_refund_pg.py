@@ -123,7 +123,7 @@ def _return(
     status: str = "awaiting_hand_refund",
     delivery: int = 0,
     claim_order: str | None = None,
-    total: int = 0,
+    total: int = 100_000,
 ) -> str:
     return_id = str(uuid.uuid4())
     claim = f"'{claim_order}'" if claim_order else "NULL"
@@ -249,7 +249,7 @@ def test_conflicting_retry_is_a_409(db: PgConn) -> None:
 
 
 def _race(*calls: object) -> list[object]:
-    barrier = threading.Barrier(len(calls))  # type: ignore[arg-type]
+    barrier = threading.Barrier(len(calls))
     out: list[object] = [None] * len(calls)
 
     def run(index: int, call: object) -> None:
@@ -511,3 +511,161 @@ def test_the_returns_table_no_longer_carries_the_payer_details(db: PgConn) -> No
         "AND table_name = 'returns' AND column_name LIKE 'hand_refund%';",
     )
     assert cols == "0"
+
+
+# --- second Opus review: stale amount/claim, index preflight, stuck returns, credit --------
+
+
+def test_a_record_prepared_before_a_sibling_cancel_is_refused_when_the_claim_moved(
+    db: PgConn,
+) -> None:
+    """The amount, split and shop credit are worked out before the lock. Cancelling the
+    sibling that held the delivery claim hands it to this return in between; committing the
+    old item-only split would leave the claim on a return that never refunded the delivery."""
+    order_id = _cash_order(db)
+    first = _return(
+        db, _first_item(db, order_id), delivery=5_000, claim_order=order_id, total=105_000
+    )
+    second = _return(db, _item(db, order_id), total=100_000)
+    stale = _split(order_id)  # item-only: what `second` was owed when the admin opened it
+    hr._cancel_in_db(
+        return_id=first,
+        order_id=order_id,
+        reason="item never came back",
+        admin_user_id=ADMIN_ID,
+        request_id="req-c",
+    )
+
+    with pytest.raises(AppError) as exc:
+        _commit(second, stale)
+
+    assert (exc.value.code, exc.value.http_status) == ("hand_refund_return_changed", 409)
+    assert _counts(db, second, order_id) == ("awaiting_hand_refund", 0, 0, 0)
+    fresh = _split(order_id, delivery=5_000)  # reloaded: item + the delivery it now carries
+    assert _commit(second, fresh, credit=5_000).status == "completed"
+
+
+def test_a_shop_delivery_credit_posts_a_balanced_entry(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(
+        db, _first_item(db, order_id), delivery=5_000, claim_order=order_id, total=105_000
+    )
+    record = _commit(ret, _split(order_id, delivery=5_000), credit=5_000)
+    assert record.status == "completed"
+    rows = _scalar(
+        db,
+        "SELECT coalesce(sum(p.amount_ngwee), 0)::text || ',' || count(*)::text "
+        "FROM public.ledger_postings p JOIN public.ledger_transactions t "
+        f"ON t.id = p.transaction_id WHERE t.idempotency_key = 'return-{ret}-hand-refund';",
+    )
+    total, count = rows.split(",")
+    assert (int(total), int(count)) == (0, 4)  # balanced: shop net, commission, delivery, cash
+
+
+def _insert_refund_for(db: PgConn, order_id: str, return_id: str, status: str) -> None:
+    result = db.run(
+        "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key) "
+        f"VALUES ('{order_id}', 2, 1000, '{status}', 'return-{return_id}');"
+    )
+    assert result.ok, result.error
+
+
+@pytest.mark.parametrize("stuck", ["requested", "approved"])
+def test_an_admin_can_close_a_cash_return_stuck_as_requested_or_approved(
+    db: PgConn, stuck: str
+) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status=stuck)
+    hr._cancel_in_db(
+        return_id=ret,
+        order_id=order_id,
+        reason="refund never ran",
+        admin_user_id=ADMIN_ID,
+        request_id="req-s",
+        prior_status=stuck,
+    )
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "rejected"
+
+
+def test_a_stuck_return_with_a_live_refund_cannot_be_closed_around_it(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="approved")
+    _insert_refund_for(db, order_id, ret, "processing")
+    with pytest.raises(AppError) as exc:
+        hr._cancel_in_db(
+            return_id=ret,
+            order_id=order_id,
+            reason="no",
+            admin_user_id=ADMIN_ID,
+            request_id="req-s",
+            prior_status="approved",
+        )
+    assert exc.value.code == "return_transition_conflict"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "approved"
+
+
+def _preflight_sql() -> str:
+    from pathlib import Path
+
+    text = (
+        Path(__file__).resolve().parents[3]
+        / "supabase/migrations/20261216120000_returns_hand_refund.sql"
+    ).read_text()
+    start = text.index("update public.returns r")
+    end = text.index("-- One live return per order item")
+    return text[start:end]
+
+
+def _with_index_dropped(db: PgConn, body: object) -> None:
+    db.run("DROP INDEX IF EXISTS public.returns_one_live_per_item_uidx;")
+    try:
+        body()  # type: ignore[operator]
+    finally:
+        db.run(
+            "DELETE FROM public.returns WHERE id IN (SELECT id FROM public.returns r WHERE EXISTS "
+            "(SELECT 1 FROM public.returns k WHERE k.order_item_id = r.order_item_id "
+            "AND k.id <> r.id AND k.status IN ('requested','approved',"
+            "'awaiting_hand_refund','completed')) AND r.status IN ('requested','approved',"
+            "'awaiting_hand_refund','completed') AND r.status <> 'rejected');"
+        )
+        db.run(
+            "CREATE UNIQUE INDEX IF NOT EXISTS returns_one_live_per_item_uidx "
+            "ON public.returns (order_item_id) WHERE status IN "
+            "('requested','approved','awaiting_hand_refund','completed');"
+        )
+
+
+def test_the_unique_index_preflight_closes_duplicate_requested_returns(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    item = _first_item(db, order_id)
+    seen: dict[str, str] = {}
+
+    def body() -> None:
+        old = _return(db, item, status="requested")
+        new = _return(db, item, status="requested")
+        seen.update(old=old, new=new)
+        result = db.run(_preflight_sql())
+        assert result.ok, result.error
+
+    _with_index_dropped(db, body)
+    statuses = {
+        k: _scalar(db, f"SELECT status FROM public.returns WHERE id = '{v}';")
+        for k, v in seen.items()
+    }
+    assert sorted(statuses.values()) == ["rejected", "requested"]  # one kept, one closed
+
+
+def test_the_unique_index_preflight_stops_when_money_may_have_moved_twice(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    item = _first_item(db, order_id)
+    outcome: dict[str, object] = {}
+
+    def body() -> None:
+        _return(db, item, status="completed")
+        _return(db, item, status="completed")
+        outcome["result"] = db.run(_preflight_sql())
+
+    _with_index_dropped(db, body)
+    result = outcome["result"]
+    assert not result.ok  # type: ignore[attr-defined]
+    assert "returns_one_live_per_item" in (result.error or "")  # type: ignore[attr-defined]
