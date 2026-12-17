@@ -105,7 +105,7 @@ describe("CashCollectionPanel", () => {
       body: JSON.stringify({ note: "Rider handed over cash" }),
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain("success");
+    expect(host.textContent).toContain('success:{"amount":"K520"}');
     expect(
       (host.querySelector('[data-testid="cash-collection-open"]') as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -124,7 +124,7 @@ describe("CashCollectionPanel", () => {
       "COD collection requires a delivered order",
     );
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(host.textContent).not.toContain("success");
+    expect(host.textContent).not.toContain("success:");
   });
 
   it("shows the permission message on a 403", async () => {

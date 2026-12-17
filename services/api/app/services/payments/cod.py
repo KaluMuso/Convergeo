@@ -430,6 +430,7 @@ def confirm_cod_collection(
         ReleaseAccountingError,
         capture_order_delivery_fee,
         compute_release_amounts,
+        order_has_open_dispute,
         post_order_delivery_funding,
         release_blocked_reason,
     )
@@ -473,6 +474,25 @@ def confirm_cod_collection(
             message="COD collection/release is blocked for this order",
             http_status=409,
             details={"reason": blocked},
+        )
+
+    # Confirming cash also releases the shop's net. An open dispute holds that release
+    # (the release workflows check it), so refuse here rather than pay out around it.
+    try:
+        dispute_open = order_has_open_dispute(order_id)
+    except ReleaseAccountingError as exc:
+        raise CodError(
+            code="dispute_lookup_failed",
+            message="Could not check for an open dispute, so cash was not booked",
+            http_status=503,
+            details={"reason": str(exc) if str(exc) else "dispute_lookup_failed"},
+        ) from exc
+    if dispute_open:
+        raise CodError(
+            code="release_held",
+            message="This order has an open dispute. Resolve it before confirming the cash",
+            http_status=409,
+            details={"reason": "open_dispute"},
         )
 
     try:

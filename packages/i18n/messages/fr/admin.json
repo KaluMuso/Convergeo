@@ -873,7 +873,7 @@
       "confirmSummary": "Vous confirmez que {amount} en espèces ont été encaissés pour cette commande. Cela comptabilise les espèces, la commission de Convergeo et les gains de la boutique.",
       "note": "Note (qui a remis les espèces, et quand)",
       "confirm": "Confirmer l'encaissement",
-      "success": "Espèces comptabilisées pour cette commande.",
+      "success": "Espèces comptabilisées pour cette commande : {amount}.",
       "failure": "Impossible de comptabiliser les espèces. Réessayez.",
       "permissionDenied": "Permission refusée. Seuls les administrateurs financiers peuvent confirmer les espèces."
     },

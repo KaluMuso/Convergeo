@@ -15,6 +15,13 @@ from app.services.payments.cod import CodError, confirm_cod_collection
 from app.services.refunds.execute import execute_refund
 
 
+@pytest.fixture(autouse=True)
+def _no_open_dispute() -> object:
+    """Tests below assume no dispute; the dispute tests patch their own answer."""
+    with patch("app.services.escrow.release_accounting.order_has_open_dispute", return_value=False):
+        yield
+
+
 def test_confirm_cod_collection_blocks_when_gate_refunded() -> None:
     ctx = MagicMock()
     ctx.cod = True
@@ -139,3 +146,52 @@ def test_execute_refund_blocks_uncollected_cod(monkeypatch: pytest.MonkeyPatch) 
             )
     assert exc_info.value.code == "cod_not_collected"
     gate.assert_not_called()
+
+
+def _dispute_ctx() -> MagicMock:
+    ctx = MagicMock()
+    ctx.cod = True
+    ctx.status = "delivered"
+    ctx.collectable_ngwee = 100_000
+    ctx.commission_snapshot = {"lines": [{"rate_bps": 800, "line_total_ngwee": 100_000}]}
+    ctx.vendor_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    return ctx
+
+
+@pytest.mark.parametrize(
+    ("dispute", "code", "status"),
+    [
+        (True, "release_held", 409),
+        (ReleaseAccountingError("dispute_lookup_failed"), "dispute_lookup_failed", 503),
+    ],
+)
+def test_confirm_cod_collection_refuses_open_or_unknown_dispute(
+    dispute: object, code: str, status: int
+) -> None:
+    """Confirming cash would release the shop's net around an open dispute."""
+    kwargs = (
+        {"side_effect": dispute} if isinstance(dispute, Exception) else {"return_value": dispute}
+    )
+    with (
+        patch("app.services.payments.cod._load_cod_order", return_value=_dispute_ctx()),
+        patch("app.services.payments.cod._assert_cod_order"),
+        patch(
+            "app.services.payments.cod._fetch_transaction_by_idempotency_key",
+            return_value=None,
+        ),
+        patch(
+            "app.services.escrow.release_accounting.release_blocked_reason",
+            return_value=None,
+        ),
+        patch("app.services.escrow.release_accounting.order_has_open_dispute", **kwargs),
+        patch("app.services.payments.cod.post_transaction") as post,
+    ):
+        with pytest.raises(CodError) as exc_info:
+            confirm_cod_collection(
+                order_id="11111111-1111-1111-1111-111111111111",
+                actor_id="22222222-2222-2222-2222-222222222222",
+                note="collect",
+            )
+    assert exc_info.value.code == code
+    assert exc_info.value.http_status == status
+    post.assert_not_called()

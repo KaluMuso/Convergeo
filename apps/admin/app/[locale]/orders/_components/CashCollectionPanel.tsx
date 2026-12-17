@@ -32,7 +32,7 @@ export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: P
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [bookedNgwee, setBookedNgwee] = useState<number | null>(null);
 
   const close = () => {
     setOpen(false);
@@ -42,11 +42,11 @@ export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: P
   const submit = async (): Promise<boolean> => {
     setError(null);
     try {
-      await ordersApi.request<CashCollectionResponse>(
+      const result = await ordersApi.request<CashCollectionResponse>(
         `/admin/orders/${order.id}/cod/confirm-collection`,
         { method: "POST", body: JSON.stringify({ note: note.trim() }) },
       );
-      setDone(true);
+      setBookedNgwee(result.collectable_ngwee);
       setNote("");
       onSuccess();
       return true;
@@ -75,12 +75,16 @@ export function CashCollectionPanel({ order, amountNgwee, locale, onSuccess }: P
       >
         {formatK(amountNgwee, { locale })}
       </p>
-      {done ? <p className="text-sm text-success">{t("success")}</p> : null}
+      {bookedNgwee !== null ? (
+        <p className="text-sm text-success">
+          {t("success", { amount: formatK(bookedNgwee, { locale }) })}
+        </p>
+      ) : null}
       <button
         type="button"
         className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
         onClick={() => setOpen(true)}
-        disabled={done}
+        disabled={bookedNgwee !== null}
         data-testid="cash-collection-open"
       >
         {t("button")}

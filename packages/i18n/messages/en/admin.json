@@ -1172,7 +1172,7 @@
       "confirmSummary": "You confirm that {amount} in cash was collected for this order. This books the cash, Convergeo's commission and the shop's earnings.",
       "note": "Note (who handed over the cash, and when)",
       "confirm": "Confirm cash collected",
-      "success": "Cash booked for this order.",
+      "success": "Cash booked for this order: {amount}.",
       "failure": "Could not book the cash. Try again.",
       "permissionDenied": "Permission denied. Only finance admins can confirm cash."
     },

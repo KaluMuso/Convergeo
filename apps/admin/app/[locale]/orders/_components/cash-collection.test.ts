@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { needsCashBooking } from "./cash-collection";
+import { cashAmountNgwee, deliveryDispatch, needsCashBooking } from "./cash-collection";
 
 import type { OrderDetail } from "./api";
+import type { Board, Dispatch } from "./dispatch-board-model";
 
 function order(over: Partial<OrderDetail>): OrderDetail {
   return {
@@ -10,11 +11,25 @@ function order(over: Partial<OrderDetail>): OrderDetail {
     status: "delivered",
     cod: true,
     ledger: [],
+    items: [{ unit_price_ngwee: 20_000, qty: 2 }],
+    delivery_fee_ngwee: 5_000,
     ...over,
-  } as OrderDetail;
+  } as unknown as OrderDetail;
 }
 
 const txn = (kind: string) => ({ id: "t", kind, created_at: "", postings: [] });
+
+function dispatch(over: Partial<Dispatch>): Dispatch {
+  return {
+    id: "d1",
+    order_id: "o1",
+    status: "delivered",
+    direction: "delivery",
+    cod_amount_ngwee: 45_000,
+    door_payment_state: null,
+    ...over,
+  } as unknown as Dispatch;
+}
 
 describe("needsCashBooking", () => {
   it("is true for a delivered cash order with no cash entry", () => {
@@ -37,5 +52,37 @@ describe("needsCashBooking", () => {
     for (const status of ["placed", "confirmed", "shipped", "cancelled", "refunded"]) {
       expect(needsCashBooking(order({ status }))).toBe(false);
     }
+  });
+
+  it("is hidden while a mobile-money door payment is unsettled or settled", () => {
+    for (const state of ["arrived", "pending", "paid", "exception"] as const) {
+      expect(needsCashBooking(order({}), dispatch({ door_payment_state: state }))).toBe(false);
+    }
+  });
+
+  it("is shown when the door payment was cash or failed or never started", () => {
+    for (const state of [null, "cash", "failed"] as const) {
+      expect(needsCashBooking(order({}), dispatch({ door_payment_state: state }))).toBe(true);
+    }
+  });
+});
+
+describe("deliveryDispatch and cashAmountNgwee", () => {
+  const board = (dispatches: Dispatch[]) => ({ dispatches }) as unknown as Board;
+
+  it("ignores a return-trip dispatch, which never carries cash", () => {
+    const ret = dispatch({
+      id: "r1",
+      direction: "return",
+      cod_amount_ngwee: 0,
+    });
+    expect(deliveryDispatch(order({}), board([ret]))).toBeNull();
+    const out = dispatch({});
+    expect(deliveryDispatch(order({}), board([ret, out]))?.id).toBe("d1");
+  });
+
+  it("uses the dispatch cash amount, else items plus delivery fee", () => {
+    expect(cashAmountNgwee(order({}), dispatch({}))).toBe(45_000);
+    expect(cashAmountNgwee(order({}), null)).toBe(45_000);
   });
 });

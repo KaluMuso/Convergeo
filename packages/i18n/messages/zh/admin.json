@@ -873,7 +873,7 @@
       "confirmSummary": "您确认此订单已收到 {amount} 现金。这将记录现金、Convergeo 的佣金和店铺的收入。",
       "note": "备注（谁交的现金，何时）",
       "confirm": "确认已收现金",
-      "success": "此订单的现金已入账。",
+      "success": "此订单的现金已入账：{amount}。",
       "failure": "无法入账现金。请重试。",
       "permissionDenied": "权限不足。只有财务管理员可以确认现金。"
     },
