@@ -22,7 +22,7 @@ from typing import Any
 
 from app.errors import AppError
 from app.services.escrow.release_accounting import OPEN_DISPUTE_STATUSES
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, sql_literal
 
 #: How a door payment can legitimately end. Anything else is unknown and refuses the booking.
 _RESOLVED_DOOR_SETTLEMENTS = ("cash", "mobile_money")
@@ -74,7 +74,8 @@ WITH relevant AS (
       d.status IN ('failed', 'cancelled')
       AND NOT EXISTS (
         SELECT 1 FROM public.door_payment_attempts a
-        WHERE a.dispatch_request_id = s.dispatch_request_id)
+        WHERE a.dispatch_request_id = s.dispatch_request_id
+          AND a.status IN ('initiated', 'pushed', 'expired', 'successful'))
     )
 )
 SELECT json_build_object(
@@ -84,16 +85,21 @@ SELECT json_build_object(
   'open_exceptions', (
     SELECT count(*) FROM public.door_payment_exceptions e
     WHERE e.order_id = {order_sql} AND e.status IS DISTINCT FROM 'resolved'),
-  -- initiated/pushed are in flight; expired can still turn successful at Lenco; a
-  -- successful attempt on a session that was settled as cash means money was taken twice.
+  -- initiated/pushed are in flight. An expired attempt can still turn successful at Lenco,
+  -- so it counts while its session is unsettled; once the session is settled it is moot (a
+  -- late success then shows up as a successful attempt on a settled session, below). A
+  -- successful attempt on a session settled as cash means money was taken twice, until
+  -- its exception is resolved.
   'live_attempts', (
     SELECT count(*) FROM public.door_payment_attempts a
+    JOIN public.door_payment_sessions x ON x.dispatch_request_id = a.dispatch_request_id
     WHERE a.order_id = {order_sql}
-      AND (a.status IN ('initiated', 'pushed', 'expired')
-           OR (a.status = 'successful' AND EXISTS (
-                 SELECT 1 FROM public.door_payment_sessions x
-                 WHERE x.dispatch_request_id = a.dispatch_request_id
-                   AND x.settled_via = 'cash'))))
+      AND (a.status IN ('initiated', 'pushed')
+           OR (a.status = 'expired' AND x.settled_via IS NULL)
+           OR (a.status = 'successful' AND x.settled_via = 'cash'
+               AND NOT EXISTS (
+                 SELECT 1 FROM public.door_payment_exceptions e
+                 WHERE e.attempt_id = a.id AND e.status = 'resolved'))))
 )::text;
 """,
         code="door_payment_lookup_failed",
@@ -132,7 +138,7 @@ def release_guard_sql(order_id: str) -> str:
     # Row lock first, advisory lock second: the same order as transition_order (orders
     # FOR UPDATE, then order_escrow) and the disputes trigger, so none of them can deadlock.
     return f"""
-SELECT 1 FROM public.orders WHERE id = {order_sql} FOR KEY SHARE;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DO $release_dispute_guard$
 BEGIN
@@ -159,6 +165,7 @@ def revert_release_claim(order_id: str) -> None:
     result = run_sql_script(
         f"""
 BEGIN;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DELETE FROM public.order_money_gates g
 WHERE g.order_id = {order_sql} AND g.gate = 'release'
@@ -196,6 +203,7 @@ def ensure_collection_audit(
     result = run_sql_script(
         f"""
 BEGIN;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 WITH written AS (
   INSERT INTO public.audit_log (actor, action, entity_type, entity_id, before, after)

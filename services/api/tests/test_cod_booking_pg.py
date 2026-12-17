@@ -352,6 +352,120 @@ def test_a_successful_payment_on_a_session_settled_as_cash_blocks_for_review(
     assert exc.value.code == "door_payment_unresolved"
 
 
+def test_a_failed_dispatch_whose_only_attempt_failed_does_not_block_a_cash_redelivery(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "failed")  # terminal: no money can arrive
+    _fail_dispatch(db, dispatch_id)
+
+    guard.assert_door_payment_resolved(order_id)
+
+
+def test_a_cash_settled_session_with_a_leftover_expired_attempt_does_not_block(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "expired")
+    assert db.run(
+        "UPDATE public.door_payment_sessions SET settled_via = 'cash', settled_at = now() "
+        f"WHERE dispatch_request_id = '{dispatch_id}';"
+    ).ok
+
+    guard.assert_door_payment_resolved(order_id)
+
+
+def test_a_resolved_exception_clears_a_successful_payment_on_a_cash_session(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "successful")
+    assert db.run(
+        "UPDATE public.door_payment_sessions SET settled_via = 'cash', settled_at = now() "
+        f"WHERE dispatch_request_id = '{dispatch_id}';"
+    ).ok
+    with pytest.raises(AppError):
+        guard.assert_door_payment_resolved(order_id)  # money taken twice: still blocks
+    assert db.run(
+        "INSERT INTO public.door_payment_exceptions (attempt_id, order_id, reason, "
+        "expected_amount_ngwee, status, resolved_at, resolution_note) "
+        f"SELECT id, order_id, 'already_settled', 1000, 'resolved', now(), 'refunded customer' "
+        f"FROM public.door_payment_attempts WHERE dispatch_request_id = '{dispatch_id}';"
+    ).ok
+
+    guard.assert_door_payment_resolved(order_id)
+
+
+def test_an_expired_attempt_on_an_unsettled_session_still_blocks(db: PgConn, flag_on: None) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "expired")
+    with pytest.raises(AppError) as exc:
+        guard.assert_door_payment_resolved(order_id)
+    assert exc.value.code == "door_payment_unresolved"
+
+
+def _hold_order_row_then_escrow_lock(db: PgConn, order_id: str, out: list[Any]) -> None:
+    out.append(
+        db.run(
+            "BEGIN; "
+            f"SELECT 1 FROM public.orders WHERE id = '{order_id}' FOR UPDATE; "
+            "SELECT pg_sleep(1.2); "
+            f"SELECT pg_advisory_xact_lock(hashtext('order_escrow:{order_id}')); "
+            "COMMIT;"
+        )
+    )
+
+
+def test_the_release_and_refund_gates_take_the_order_row_before_the_escrow_lock(
+    db: PgConn,
+) -> None:
+    """A transition holds orders FOR UPDATE then wants order_escrow: the gate claims must
+    queue behind it on the row, not grab the escrow lock first and deadlock."""
+    from app.services.escrow import order_money_gate as gates
+
+    for claim in (gates.claim_release_gate, gates.decide_refund_phase_under_gate):
+        order_id = _cash_order(db)
+        results: list[Any] = []
+        thread = threading.Thread(
+            target=_hold_order_row_then_escrow_lock, args=(db, order_id, results)
+        )
+        thread.start()
+        time.sleep(0.4)
+        claim(order_id)  # a lock-order inversion would be a gate_lookup_failed (deadlock)
+        thread.join()
+        assert results[0].ok, results[0].error
+
+
+def test_the_release_guard_precondition_returns_no_row(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    result = db.run("BEGIN;\n" + guard.release_guard_sql(order_id) + "\nCOMMIT;")
+    assert result.ok, result.error
+    assert [r for r in result.rows if r.strip()] == []
+
+
+def test_a_remittance_reports_the_guard_reason_not_a_generic_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.logistics import custody
+    from app.services.payments import cod
+
+    monkeypatch.setattr(custody, "json_rows", lambda *a, **k: [{"order_id": "o-1"}])
+
+    def refuse(**_: Any) -> Any:
+        raise guard.CodBookingGuardError(
+            code="door_payment_unresolved", message="unsettled", http_status=409
+        )
+
+    monkeypatch.setattr(cod, "confirm_cod_collection", refuse)
+    assert custody.book_remitted_orders(remittance_id=str(uuid.uuid4()), actor_id=ADMIN_ID) == {
+        "o-1": "door_payment_unresolved"
+    }
+
+
 # --- incomplete booking and idempotent repair -----------------------------------------
 
 

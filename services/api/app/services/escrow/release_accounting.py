@@ -37,7 +37,7 @@ from app.services.commissions.engine import compute_order_commission, parse_snap
 from app.services.db import SqlResult
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, sql_literal
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 
 
@@ -280,6 +280,7 @@ def manual_release_guard_sql(order_id: str, amount_ngwee: int) -> str:
     """
     order_sql = _sql_uuid(order_id)
     return f"""
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DO $release_guard$
 DECLARE
