@@ -15,6 +15,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
+from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
 
@@ -613,7 +614,7 @@ def render_email_html(
     body_key = strings["body_key"]
     wrapped = (
         '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
-        f"{body}"
+        f"{body}{build_recommendations_html(template, payload)}"
         '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
         '<p style="color:#666;font-size:12px">'
         "Questions? Email support@vergeo5.com or call +260 761 359 005 "

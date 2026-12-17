@@ -11,6 +11,10 @@ from app.services.notifications.events import (
     emit_event,
 )
 from app.services.orders.email_context import build_order_email_context
+from app.services.orders.email_recommendations import related_picks
+
+# Events whose email carries a 'You may also like' block.
+_RECOMMENDATION_EVENTS = frozenset({"order_confirmed", "order_delivered"})
 
 # Money fields (integer ngwee) copied into the notification payload when present.
 _MONEY_KEYS: tuple[str, ...] = (
@@ -96,6 +100,10 @@ def emit_order_lifecycle(
     if mapping.audience is Audience.CUSTOMER:
         # Items, photo, address label and links for rich emails; {} on any failure.
         payload.update(build_order_email_context(client, order_id))
+        if event in _RECOMMENDATION_EVENTS:
+            picks = related_picks(client, order_id, template=mapping.template)
+            if picks:
+                payload["recommendations"] = picks
     if extra:
         payload.update(extra)
 
