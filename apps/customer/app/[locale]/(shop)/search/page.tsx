@@ -11,10 +11,7 @@ import { Suspense } from "react";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../lib/api-base-url";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
-import {
-  filterAvailable,
-  getStorefrontAvailability,
-} from "../../../../lib/storefront-availability";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowseDiscoveryChips } from "../_components/browse-discovery-chips";
 import { fetchCategoriesResult, type CategoryRow } from "../_components/merch-data";
@@ -48,6 +45,7 @@ import {
   parseSearchPage,
   resolveSearchPageView,
 } from "../_components/search/search-view";
+import { withVisibleResults } from "../_components/search/visible-results";
 import { ZeroResults } from "../_components/search/zero-results";
 
 import type { SearchKind, SearchKindFilter } from "../_components/search/search-kinds";
@@ -299,10 +297,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     searchResponse?.kind_totals != null ? kindTotalsToTabCounts(searchResponse.kind_totals) : null;
   const tabCounts = rawTabCounts ? withoutHiddenKinds(rawTabCounts, hiddenKinds) : null;
   const visibleResponse = searchResponse
-    ? {
-        ...searchResponse,
-        results: filterAvailable(searchResponse.results, availability, (hit) => hit.entity_kind),
-      }
+    ? withVisibleResults(searchResponse, availability, tabCounts)
     : null;
 
   const view = resolveSearchPageView({
