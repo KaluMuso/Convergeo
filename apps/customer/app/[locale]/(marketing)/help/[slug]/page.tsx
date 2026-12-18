@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
 import {
   getArticleBySlug,
   getArticleSlugs,
@@ -70,14 +70,14 @@ export default async function HelpArticlePage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   const article = getArticleBySlug(slug);
-  const storefront = await fetchStorefrontConfig();
-  if (!article || !isHelpArticleVisible(article, storefront)) {
+  const availability = await getStorefrontAvailability();
+  if (!article || !isHelpArticleVisible(article, availability)) {
     notFound();
   }
 
   const t = await getMarketingTranslator(locale);
   const related = getRelatedArticles(article).filter((other) =>
-    isHelpArticleVisible(other, storefront),
+    isHelpArticleVisible(other, availability),
   );
 
   const articleSchema = {

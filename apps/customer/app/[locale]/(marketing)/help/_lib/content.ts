@@ -101,9 +101,9 @@ export function getAllArticles(): HelpArticle[] {
 /** Pilot gate: event ticket articles are hidden while the `events_live` flag is off. */
 export function isHelpArticleVisible(
   article: Pick<HelpArticle, "category">,
-  config: { eventsLive: boolean },
+  availability: { events: boolean },
 ): boolean {
-  return article.category !== "events" || config.eventsLive;
+  return article.category !== "events" || availability.events;
 }
 
 export function getArticleSlugs(): string[] {

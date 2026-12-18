@@ -152,8 +152,8 @@ describe("help markdown wrapped list items", () => {
 describe("help pilot visibility", () => {
   it("hides event articles while events_live is off", async () => {
     const { isHelpArticleVisible } = await import("./_lib/content");
-    expect(isHelpArticleVisible({ category: "events" }, { eventsLive: false })).toBe(false);
-    expect(isHelpArticleVisible({ category: "events" }, { eventsLive: true })).toBe(true);
-    expect(isHelpArticleVisible({ category: "buying" }, { eventsLive: false })).toBe(true);
+    expect(isHelpArticleVisible({ category: "events" }, { events: false })).toBe(false);
+    expect(isHelpArticleVisible({ category: "events" }, { events: true })).toBe(true);
+    expect(isHelpArticleVisible({ category: "buying" }, { events: false })).toBe(true);
   });
 });
