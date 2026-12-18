@@ -7,6 +7,10 @@ on:
   push:
     branches:
       - master
+      # Pilot release branches run the same full required CI as master (push events never
+      # take the PR path filters; see detect_ci_scope.py). deploy-production.yml accepts a
+      # release SHA only when this run is green for it.
+      - "release/pilot-*"
   schedule:
     # Nightly Ask Vergeo grounding evals (02:17 UTC). The ask-evals job runs on
     # every scheduled trigger; other jobs are unchanged and simply re-run green.

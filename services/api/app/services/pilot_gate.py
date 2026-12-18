@@ -64,3 +64,55 @@ def require_events_live(service_client: ServiceRoleClient) -> None:
             "common.eventsComingSoon",
             "Events are coming soon and tickets cannot be bought yet",
         )
+
+
+def checkout_group_has_tickets(service_client: ServiceRoleClient, checkout_group_id: str) -> bool:
+    """True when the group holds event tickets, in either shape a ticket checkout takes.
+
+    * unified cart: a row in ``checkout_ticket_holds``;
+    * direct ``/tickets/checkout`` or RSVP: ``orders`` of the group carrying an
+      ``order_items`` row with ``item_kind = 'ticket'`` (no hold row is written).
+    """
+    client = service_client.client
+    holds = (
+        client.table("checkout_ticket_holds")
+        .select("id")
+        .eq("checkout_group_id", checkout_group_id)
+        .limit(1)
+        .execute()
+    )
+    data = getattr(holds, "data", None)
+    if isinstance(data, list) and len(data) > 0:
+        return True
+    orders = (
+        client.table("orders").select("id").eq("checkout_group_id", checkout_group_id).execute()
+    )
+    rows = getattr(orders, "data", None)
+    order_ids = (
+        [r["id"] for r in rows if isinstance(r, dict) and "id" in r]
+        if isinstance(rows, list)
+        else []
+    )
+    if not order_ids:
+        return False
+    items = (
+        client.table("order_items")
+        .select("id")
+        .in_("order_id", order_ids)
+        .eq("item_kind", "ticket")
+        .limit(1)
+        .execute()
+    )
+    item_rows = getattr(items, "data", None)
+    return isinstance(item_rows, list) and len(item_rows) > 0
+
+
+def require_events_live_for_group(
+    service_client: ServiceRoleClient, checkout_group_id: str
+) -> None:
+    """Block starting payment for a checkout that holds tickets while events are not live.
+
+    Covers tickets created before the entry-point gates or while the flag was on.
+    """
+    if checkout_group_has_tickets(service_client, checkout_group_id):
+        require_events_live(service_client)

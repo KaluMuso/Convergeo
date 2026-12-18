@@ -86,3 +86,18 @@ def _no_open_return_freeze_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.services.payouts.eligibility.frozen_by_open_returns_ngwee", lambda _vendor_id: 0
     )
+
+
+@pytest.fixture(autouse=True)
+def _ticket_payment_gate_open(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Payment-start unit fakes have no ticket-holds table; the gate has its own tests.
+
+    ``tests/test_pilot_gate_payment.py`` exercises the real gate and is exempt.
+    """
+    if request.node.module.__name__.endswith("test_pilot_gate_payment"):
+        return
+    monkeypatch.setattr(
+        "app.services.payments.initiate.require_events_live_for_group", lambda *_a, **_k: None
+    )
