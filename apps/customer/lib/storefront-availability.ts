@@ -1,4 +1,5 @@
 import { fetchStorefrontConfig } from "./storefront-config";
+
 import type { StorefrontConfig } from "./storefront-config";
 
 /**
@@ -58,4 +59,17 @@ export function filterAvailable<T>(
     const vertical = verticalOfKind(kindOf(item));
     return vertical === null || availability[vertical];
   });
+}
+
+/**
+ * True unless the path points into a closed vertical (`/services/...`, `/events/...`,
+ * with or without a locale prefix). Used for stored links such as browsed categories.
+ */
+export function isPathAvailable(path: string, availability: StorefrontAvailability): boolean {
+  const segments = path.split(/[?#]/)[0]!.split("/").filter(Boolean).slice(0, 2);
+  return !segments.some(
+    (segment) =>
+      (segment === "services" && !availability.services) ||
+      (segment === "events" && !availability.events),
+  );
 }

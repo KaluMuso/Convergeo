@@ -214,6 +214,27 @@ export function localizeHref(href: string, locale: string): string {
   return repairServiceVerticalHref(localized, locale);
 }
 
+/**
+ * Removes closed verticals from admin-governed feed sections: whole services/events
+ * sections go, and service/event items inside mixed sections are dropped.
+ */
+export function restrictFeedSections(
+  sections: FeedSection[],
+  availability: { services: boolean; events: boolean },
+): FeedSection[] {
+  return sections
+    .filter(
+      (section) =>
+        !(section.section_type === "services" && !availability.services) &&
+        !(section.section_type === "events" && !availability.events),
+    )
+    .map((section) => ({
+      ...section,
+      services: availability.services ? section.services : [],
+      events: availability.events ? section.events : [],
+    }));
+}
+
 /** Sections that must render (non-ad sections need content; ad needs a creative). */
 export function isRenderableSection(section: FeedSection): boolean {
   if (section.section_type === "ad_slot") return section.ad !== null;
