@@ -415,12 +415,18 @@ def cod_booking_status(order_id: str) -> Any:
     Best effort by design: it only drives the "finish booking" hint, never a money step,
     so any failure answers ``None`` (hint hidden) rather than guessing.
     """
-    from app.services.escrow.release_accounting import compute_release_amounts
+    from app.services.escrow.release_accounting import (
+        compute_release_amounts,
+        release_blocked_reason,
+    )
     from app.services.payments.cod_booking_guard import booking_state
 
     try:
         ctx = _load_cod_order(order_id)
         if not ctx.cod:
+            return None
+        # A refunded/cancelled order can never be finished: no hint, no dead Finish button.
+        if release_blocked_reason(status=ctx.status, order_id=order_id) is not None:
             return None
         amounts = compute_release_amounts(
             order_id=order_id,
@@ -619,9 +625,20 @@ def confirm_cod_collection(
                 net_ngwee=amounts.net_ngwee,
                 vendor_id=ctx.vendor_id,
                 # Order lock + dispute re-check in the posting transaction itself.
-                precondition_sql=release_guard_sql(order_id),
+                precondition_sql=release_guard_sql(order_id, amounts.net_ngwee),
             )
         except LedgerError as exc:
+            if "release_already_posted" in str(exc) or "escrow_release_exceeds_held" in str(exc):
+                revert_release_claim(order_id)
+                raise CodError(
+                    code="release_not_payable",
+                    message=(
+                        "The shop's payment for this order was already made or the held "
+                        "cash no longer covers it. Check the order's ledger before finishing"
+                    ),
+                    http_status=409,
+                    details={"reason": "already_released_or_exceeds_held"},
+                ) from exc
             if "release_held_open_dispute" in str(exc):
                 revert_release_claim(order_id)
                 raise CodError(

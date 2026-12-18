@@ -26,6 +26,10 @@ from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, 
 
 #: How a door payment can legitimately end. Anything else is unknown and refuses the booking.
 _RESOLVED_DOOR_SETTLEMENTS = ("cash", "mobile_money")
+#: An expired Mobile Money prompt on a dead (failed/cancelled) dispatch can no longer turn
+#: into money after this long; until then it still holds the booking back. A late success
+#: after that would open a door-payment exception, which blocks on its own.
+_EXPIRED_GRACE_DAYS = 2
 BOOKABLE_ORDER_STATUSES = frozenset({"delivered", "completed"})
 
 COLLECTION_AUDIT_ACTION = "cod.collection_confirmed"
@@ -75,7 +79,9 @@ WITH relevant AS (
       AND NOT EXISTS (
         SELECT 1 FROM public.door_payment_attempts a
         WHERE a.dispatch_request_id = s.dispatch_request_id
-          AND a.status IN ('initiated', 'pushed', 'expired', 'successful'))
+          AND (a.status IN ('initiated', 'pushed', 'successful')
+               OR (a.status = 'expired'
+                   AND a.updated_at > now() - interval '{_EXPIRED_GRACE_DAYS} days')))
     )
 )
 SELECT json_build_object(
@@ -95,7 +101,12 @@ SELECT json_build_object(
     JOIN public.door_payment_sessions x ON x.dispatch_request_id = a.dispatch_request_id
     WHERE a.order_id = {order_sql}
       AND (a.status IN ('initiated', 'pushed')
-           OR (a.status = 'expired' AND x.settled_via IS NULL)
+           OR (a.status = 'expired' AND x.settled_via IS NULL
+               AND (a.updated_at > now() - interval '{_EXPIRED_GRACE_DAYS} days'
+                    OR NOT EXISTS (
+                      SELECT 1 FROM public.dispatch_requests dd
+                      WHERE dd.id = a.dispatch_request_id
+                        AND dd.status IN ('failed', 'cancelled'))))
            OR (a.status = 'successful' AND x.settled_via = 'cash'
                AND NOT EXISTS (
                  SELECT 1 FROM public.door_payment_exceptions e
@@ -126,13 +137,18 @@ SELECT json_build_object(
         )
 
 
-def release_guard_sql(order_id: str) -> str:
+def release_guard_sql(order_id: str, net_ngwee: int) -> str:
     """``precondition_sql`` for the vendor release: order lock, then re-check disputes.
 
     Taking ``order_escrow`` is what serialises this with dispute creation (a trigger on
     ``disputes`` takes the same lock), so a dispute can never open between the check and
-    the release.
+    the release. It also refuses a second release for the order (a manual or dispute
+    release under another key already paid the shop) and one larger than the escrow still
+    held (a partial refund drained some), so "finish the booking" can never pay the shop
+    twice or more than the customer's cash covers.
     """
+    from app.services.escrow.release_accounting import manual_release_guard_sql
+
     order_sql = _order_sql(order_id)
     statuses = ", ".join(sql_literal(s) for s in sorted(OPEN_DISPUTE_STATUSES))
     # Row lock first, advisory lock second: the same order as transition_order (orders
@@ -148,8 +164,16 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'release_held_open_dispute';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE order_id = {order_sql} AND kind = 'release_to_vendor'
+      AND idempotency_key IS DISTINCT FROM {sql_literal(f"cod-release-{order_id}")}
+  ) THEN
+    RAISE EXCEPTION 'release_already_posted';
+  END IF;
 END
 $release_dispute_guard$;
+{manual_release_guard_sql(order_id, net_ngwee, replay_key=f"cod-release-{order_id}")}
 """
 
 
@@ -264,7 +288,7 @@ SELECT json_build_object(
     WHERE order_id = {order_sql} AND kind = 'delivery_fee_capture'),
   'release', EXISTS (
     SELECT 1 FROM public.ledger_transactions
-    WHERE idempotency_key = {sql_literal(f"cod-release-{order_id}")}),
+    WHERE order_id = {order_sql} AND kind = 'release_to_vendor'),
   'audit', EXISTS (
     SELECT 1 FROM public.audit_log
     WHERE action = {sql_literal(COLLECTION_AUDIT_ACTION)}

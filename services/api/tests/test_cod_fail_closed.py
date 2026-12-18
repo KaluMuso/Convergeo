@@ -303,7 +303,7 @@ def _guard_sql_runs(statuses: set[str]) -> None:
     from app.services.escrow.release_accounting import OPEN_DISPUTE_STATUSES
     from app.services.payments.cod_booking_guard import release_guard_sql
 
-    sql = release_guard_sql(_ORDER)
+    sql = release_guard_sql(_ORDER, 1)
     assert "pg_advisory_xact_lock(hashtext('order_escrow:'" in sql
     for status in statuses:
         assert f"'{status}'" in sql

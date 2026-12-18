@@ -19,6 +19,8 @@ from typing import Any
 import pytest
 from app.errors import AppError
 from app.services.escrow import release_accounting
+from app.services.ledger.engine import post_transaction
+from app.services.ledger.templates import LedgerTemplate
 from app.services.payments import cod, door
 from app.services.payments import cod_booking_guard as guard
 from app.services.payments.cod import cod_booking_status, confirm_cod_collection
@@ -267,6 +269,84 @@ def test_a_dispute_that_slips_in_before_the_release_does_not_wedge_later_refunds
     assert decision.phase == "pre_release"
 
 
+def _held_booking(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> str:
+    """A cash order whose collection posted but whose shop payment a dispute held."""
+    order_id = _cash_order(db)
+    monkeypatch.setattr(release_accounting, "order_has_open_dispute", lambda _oid: False)
+    dispute = str(uuid.uuid4())
+    assert db.run(
+        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
+        f"VALUES ('{dispute}', '{order_id}', '{CUSTOMER_ID}', 'open');"
+    ).ok
+    with pytest.raises(AppError):
+        _confirm(order_id)
+    assert db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        f"DELETE FROM public.disputes WHERE id = '{dispute}'; COMMIT;"
+    ).ok
+    return order_id
+
+
+def _releases(db: PgConn, order_id: str) -> int:
+    return int(
+        _scalar(
+            db,
+            "SELECT count(*) FROM public.ledger_transactions "
+            f"WHERE order_id = '{order_id}' AND kind = 'release_to_vendor';",
+        )
+    )
+
+
+def test_finishing_a_held_booking_cannot_pay_the_shop_a_second_time(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ops paid the shop by hand (another key) while the dispute held the release."""
+    order_id = _held_booking(db, monkeypatch)
+    ctx = cod._load_cod_order(order_id)
+    amounts = release_accounting.compute_release_amounts(
+        order_id=order_id, gross_ngwee=ctx.items_ngwee, commission_snapshot=ctx.commission_snapshot
+    )
+    post_transaction(
+        idempotency_key=f"manual-release-{order_id}",
+        template=LedgerTemplate.RELEASE_TO_VENDOR,
+        order_id=order_id,
+        net_ngwee=amounts.net_ngwee,
+        vendor_id=ctx.vendor_id,
+    )
+    state = cod_booking_status(order_id)
+    assert state is not None and "release" not in state.missing  # the shop is already paid
+
+    with pytest.raises(AppError) as exc:
+        _confirm(order_id)
+    assert (exc.value.code, exc.value.http_status) == ("release_not_payable", 409)
+    assert _releases(db, order_id) == 1
+
+
+def test_finishing_a_held_booking_cannot_release_more_than_escrow_holds(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A partial refund drained part of the held cash while the release was held."""
+    order_id = _held_booking(db, monkeypatch)
+    # Drain escrow by posting a real refund-shaped leg through the held-escrow formula.
+    drain = str(uuid.uuid4())
+    escrow = _scalar(db, "SELECT id FROM public.ledger_accounts WHERE kind = 'escrow' LIMIT 1;")
+    cash = _scalar(
+        db, "SELECT id FROM public.ledger_accounts WHERE kind = 'platform_cash' LIMIT 1;"
+    )
+    assert db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "INSERT INTO public.ledger_transactions (id, kind, order_id, idempotency_key) "
+        f"VALUES ('{drain}', 'refund_lane2', '{order_id}', 'drain2-{order_id}'); "
+        "INSERT INTO public.ledger_postings (transaction_id, account_id, amount_ngwee) VALUES "
+        f"('{drain}', '{escrow}', 80000), ('{drain}', '{cash}', -80000); COMMIT;"
+    ).ok
+
+    with pytest.raises(AppError) as exc:
+        _confirm(order_id)
+    assert exc.value.code == "release_not_payable"
+    assert _releases(db, order_id) == 0
+
+
 def test_cash_booked_early_on_a_shipped_order_is_not_finished_before_delivery(
     db: PgConn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,6 +401,24 @@ def test_an_old_failed_dispatch_with_an_unsettled_session_does_not_block_redeliv
     _fail_dispatch(db, dispatch_id)
 
     guard.assert_door_payment_resolved(order_id)  # the dead dispatch is not judged
+
+
+def test_an_old_expired_prompt_on_a_dead_dispatch_no_longer_blocks_cash(
+    db: PgConn, flag_on: None
+) -> None:
+    order_id, dispatch_id = _at_door(db)
+    door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
+    _insert_attempt(db, order_id, dispatch_id, "expired")
+    _fail_dispatch(db, dispatch_id)
+    with pytest.raises(AppError):
+        guard.assert_door_payment_resolved(order_id)  # fresh: it could still turn successful
+    assert db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "UPDATE public.door_payment_attempts SET updated_at = now() - interval '3 days' "
+        f"WHERE dispatch_request_id = '{dispatch_id}'; COMMIT;"
+    ).ok
+
+    guard.assert_door_payment_resolved(order_id)
 
 
 def test_a_failed_dispatch_that_saw_a_payment_attempt_still_blocks(
@@ -442,7 +540,7 @@ def test_the_release_and_refund_gates_take_the_order_row_before_the_escrow_lock(
 
 def test_the_release_guard_precondition_returns_no_row(db: PgConn) -> None:
     order_id = _cash_order(db)
-    result = db.run("BEGIN;\n" + guard.release_guard_sql(order_id) + "\nCOMMIT;")
+    result = db.run("BEGIN;\n" + guard.release_guard_sql(order_id, 1) + "\nCOMMIT;")
     assert result.ok, result.error
     assert [r for r in result.rows if r.strip()] == []
 
