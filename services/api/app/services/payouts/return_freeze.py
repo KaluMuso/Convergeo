@@ -47,7 +47,12 @@ def frozen_by_open_returns_sql(vendor_sql: str) -> str:
         AND NOT EXISTS (
           SELECT 1 FROM public.refunds f
           WHERE f.source_key LIKE 'return-' || r.id::text || '%'
-            AND f.status IN ({refund_statuses}))
+            AND f.status IN ({refund_statuses})
+            -- A refund still pending/processing has taken nothing back from the shop until
+            -- its ledger leg is posted; a stalled one must keep the earnings held.
+            AND (f.status NOT IN ('pending', 'processing')
+                 OR EXISTS (SELECT 1 FROM public.ledger_transactions t
+                            WHERE t.refund_id = f.id)))
         AND NOT EXISTS (
           SELECT 1 FROM public.return_hand_refunds h WHERE h.return_id = r.id)
     )

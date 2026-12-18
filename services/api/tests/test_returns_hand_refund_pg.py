@@ -868,8 +868,25 @@ def test_a_return_that_already_has_a_refund_does_not_hold_the_earnings(db: PgCon
     before = _frozen(db)
     ret = _return(db, _first_item(db, order_id), lane=2, status="requested")
     assert _frozen(db) == before + 90_000
-    _refund_for_return(db, order_id, ret, status="processing")
+    _refund_for_return(db, order_id, ret, status="completed")
     assert _frozen(db) == before
+
+
+def test_a_stalled_refund_with_no_ledger_leg_keeps_the_earnings_held(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    _seed_release(db, order_id, 90_000)
+    before = _frozen(db)
+    ret = _return(db, _first_item(db, order_id), lane=2, status="requested")
+    _refund_for_return(db, order_id, ret, status="processing")
+    assert _frozen(db) == before + 90_000  # nothing taken back from the shop yet
+    refund_id = _scalar(
+        db, f"SELECT id FROM public.refunds WHERE source_key = 'return-{ret}-refund';"
+    )
+    assert db.run(
+        "INSERT INTO public.ledger_transactions (kind, order_id, idempotency_key, refund_id) "
+        f"VALUES ('refund_lane2', '{order_id}', 'stall-{ret}', '{refund_id}');"
+    ).ok
+    assert _frozen(db) == before  # the ledger leg is posted: the refund owns the money
 
 
 def test_a_failed_refund_does_not_release_the_hold(db: PgConn) -> None:
