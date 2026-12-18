@@ -90,7 +90,7 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait auprès des vendeurs participants."
+      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait auprès des vendeurs participants."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
@@ -98,7 +98,7 @@
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
-      "fallbackTitle": "Achetez produits, services et événements partout en Zambie",
+      "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
       "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait auprès des vendeurs participants.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",

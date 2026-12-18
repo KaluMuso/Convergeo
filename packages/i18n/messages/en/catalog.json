@@ -91,7 +91,7 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
+      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
@@ -102,7 +102,7 @@
     },
     "hero": {
       "eyebrow": "Zambia's marketplace",
-      "fallbackTitle": "Shop products, services, and events across Zambia",
+      "fallbackTitle": "Shop products from sellers across Zambia",
       "fallbackSubtitle": "Find sellers near you. Lusaka delivery; collect from participating sellers.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",

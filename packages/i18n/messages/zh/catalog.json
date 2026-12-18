@@ -90,7 +90,7 @@
   "home": {
     "meta": {
       "title": "发现赞比亚",
-      "description": "在 Convergeo 比较卖家、预订服务、发现赞比亚各地的活动——货到付款、卢萨卡配送、参与卖家自提。"
+      "description": "在 Convergeo 比较赞比亚各地的卖家与价格——货到付款、卢萨卡配送、参与卖家自提。"
     },
     "serviceBar": {
       "ariaLabel": "配送与自提说明",
@@ -98,7 +98,7 @@
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
-      "fallbackTitle": "在赞比亚选购商品、服务与活动",
+      "fallbackTitle": "在赞比亚选购各地卖家的商品",
       "fallbackSubtitle": "找到附近的卖家。卢萨卡可送货；也可向参与的卖家自取。",
       "primaryCta": "开始浏览",
       "secondaryCta": "在 Convergeo 开店",
