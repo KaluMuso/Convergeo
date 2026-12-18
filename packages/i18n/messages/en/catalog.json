@@ -144,7 +144,7 @@
     "trust": {
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
-      "fulfillment": "Delivery in Lusaka. Pickup across Zambia.",
+      "fulfillment": "Delivery in Lusaka. Collect from participating sellers.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
@@ -562,7 +562,7 @@
   "browseCategories": {
     "title": "Browse categories",
     "subtitle": "Browse every department and subcategory.",
-    "metaDescription": "Browse every Convergeo department and subcategory: electronics, fashion, home, food and more, with prices in kwacha and delivery across Zambia.",
+    "metaDescription": "Browse every Convergeo department and subcategory: electronics, fashion, home, food and more, with prices in kwacha and delivery in Lusaka.",
     "emptyTitle": "No categories yet",
     "emptyBody": "The catalogue has no public categories right now. Check back soon, or use search.",
     "unavailableTitle": "Categories unavailable",
