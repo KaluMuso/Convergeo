@@ -587,6 +587,67 @@ class TestExecuteRefundPaths:
         assert call["vendor_retained_ngwee"] == 15_000
 
     @patch("app.services.refunds.execute.post_transaction")
+    def test_pre_release_lane2_full_item_refund_posts_item_only(
+        self,
+        mock_post: MagicMock,
+    ) -> None:
+        """Pilot change-of-mind: the caller's transport and the config fee are ignored."""
+        mock_post.return_value = _posted_txn("pre-lane2-full")
+        fake = FakeSupabaseClient()
+        _seed_order(fake, item_total=200_000, delivery_fee=10_000, released=False)
+        fake.tables["platform_config"].rows.append(
+            {"key": "restocking_fee_bps", "value": DEFAULT_RESTOCKING_FEE_BPS}
+        )
+        service = FakeServiceClient(fake)
+
+        with patch(
+            "app.services.refunds.execute.decide_refund_phase_under_gate",
+            side_effect=_gate_decision_for_fake(fake),
+        ):
+            result = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=2,
+                return_transport_ngwee=5_000,
+                customer_momo=CUSTOMER_MOMO,
+                full_item_refund=True,
+            )
+
+        assert result.phase == RefundPhase.PRE_RELEASE
+        assert result.amount_ngwee == 200_000
+        call = mock_post.call_args.kwargs
+        assert call["template"] == LedgerTemplate.REFUND_LANE2
+        assert call["refund_to_customer_ngwee"] == 200_000
+        assert call["restocking_fee_ngwee"] == 0
+        assert call["vendor_retained_ngwee"] == 0
+        assert call["escrow_release_ngwee"] == 200_000
+        stored = fake.tables["refunds"].rows[0]
+        assert stored["amount_ngwee"] == 200_000
+        assert stored["breakdown"]["full_item_refund"] is True
+        assert stored["breakdown"]["restocking_fee_bps"] == 0
+
+    @patch("app.services.refunds.execute.post_transaction")
+    def test_lane2_without_flag_still_deducts_fees(self, mock_post: MagicMock) -> None:
+        """Disputes and admin lane-2 refunds are untouched by the pilot change."""
+        mock_post.return_value = _posted_txn("pre-lane2-default")
+        fake = FakeSupabaseClient()
+        _seed_order(fake, item_total=200_000, delivery_fee=10_000, released=False)
+        service = FakeServiceClient(fake)
+        with patch(
+            "app.services.refunds.execute.decide_refund_phase_under_gate",
+            side_effect=_gate_decision_for_fake(fake),
+        ):
+            result = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=2,
+                return_transport_ngwee=5_000,
+                customer_momo=CUSTOMER_MOMO,
+            )
+        assert result.amount_ngwee == 165_000
+        assert "full_item_refund" not in fake.tables["refunds"].rows[0]["breakdown"]
+
+    @patch("app.services.refunds.execute.post_transaction")
     def test_double_execution_guard_returns_existing(
         self,
         mock_post: MagicMock,
