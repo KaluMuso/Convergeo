@@ -64,3 +64,26 @@ def require_events_live(service_client: ServiceRoleClient) -> None:
             "common.eventsComingSoon",
             "Events are coming soon and tickets cannot be bought yet",
         )
+
+
+def checkout_group_has_tickets(service_client: ServiceRoleClient, checkout_group_id: str) -> bool:
+    response = (
+        service_client.client.table("checkout_ticket_holds")
+        .select("id")
+        .eq("checkout_group_id", checkout_group_id)
+        .limit(1)
+        .execute()
+    )
+    data = getattr(response, "data", None)
+    return isinstance(data, list) and len(data) > 0
+
+
+def require_events_live_for_group(
+    service_client: ServiceRoleClient, checkout_group_id: str
+) -> None:
+    """Block starting payment for a checkout that holds tickets while events are not live.
+
+    Covers tickets created before the entry-point gates or while the flag was on.
+    """
+    if checkout_group_has_tickets(service_client, checkout_group_id):
+        require_events_live(service_client)

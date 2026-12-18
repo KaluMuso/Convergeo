@@ -695,7 +695,10 @@ class TestUnifiedCheckoutTicketsAreNeverCod:
         assert payload["cod_eligible"] is False
         assert "cod" not in payload["available_methods"]
 
-    def test_cod_is_refused_for_a_checkout_with_tickets(self) -> None:
+    def test_cod_is_refused_for_a_checkout_with_tickets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("app.routers.checkout_payment.require_events_live", lambda _s: None)
         session_id = str(uuid.uuid4())
         client = _client_with_service(
             _with_ticket_holds(
@@ -781,3 +784,20 @@ class TestOneOpenCodOrder:
         response, calls = self._post("momo", monkeypatch, blocked=True)
         assert response.status_code == 200, response.text
         assert calls == []
+
+
+class TestTicketCheckoutNeedsEventsLive:
+    def test_payment_step_is_refused_while_events_are_off(self) -> None:
+        session_id = str(uuid.uuid4())
+        client = _client_with_service(
+            _with_ticket_holds(
+                _mock_service(session_id=session_id, subtotal=10_000, delivery_fee=0, total=10_000)
+            )
+        )
+        response = client.post(
+            "/checkout/steps/payment",
+            json={"session_id": session_id, "method": "cod"},
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        )
+        assert response.status_code == 403, response.text
+        assert response.json()["error"]["code"] == "pilot.coming_soon"
