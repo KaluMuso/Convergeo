@@ -784,3 +784,63 @@ class TestPilotFullItemRefund:
             "restocking": 0,
             "refund_ngwee": 200_000,
         }
+
+
+class TestPilotFullItemRefundWithCoupon:
+    """A coupon order refunds what the buyer paid (item less coupon share), and the
+    preview and post-execution check agree with it (issue #1633, Codex P2 on #1631)."""
+
+    @staticmethod
+    def _coupon_order(fake: FakeSupabaseClient) -> None:
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        fake.tables["orders"].rows[0]["coupon_discount_ngwee"] = 20_000
+        fake.tables["orders"].rows[0]["coupon_funder"] = "vendor"
+
+    def test_preview_shows_what_the_buyer_paid_for_the_item(self) -> None:
+        fake = FakeSupabaseClient()
+        self._coupon_order(fake)
+        shown = preview_breakdown(FakeServiceClient(fake), order_item_id=ORDER_ITEM_ID)
+        assert shown["item"] == 180_000
+        assert shown["refund_ngwee"] == 180_000
+
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_create_matches_executor_on_a_coupon_order(self, mock_execute: MagicMock) -> None:
+        fake = FakeSupabaseClient()
+        self._coupon_order(fake)
+        mock_execute.return_value = RefundExecutionResult(
+            refund_id="refund-1",
+            order_id=ORDER_ID,
+            lane=2,
+            phase=RefundPhase.PRE_RELEASE,
+            amount_ngwee=180_000,  # execute_refund pays item minus the coupon share
+            payout_id="payout-1",
+            lenco_reference="pay-ref",
+            ledger_transaction_ids=("ledger-1",),
+            breakdown={},
+            created=True,
+        )
+        record = create_lane2_return(
+            FakeServiceClient(fake),
+            order_item_id=ORDER_ITEM_ID,
+            customer_id=CUSTOMER_ID,
+            unused_declared=True,
+        )
+        assert record.fee_breakdown["refund_ngwee"] == 180_000
+        # The executor still receives the gross item and applies the share itself.
+        assert mock_execute.call_args.kwargs["item_ngwee_override"] == 200_000
+
+    def test_order_without_coupon_is_unchanged(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        shown = preview_breakdown(FakeServiceClient(fake), order_item_id=ORDER_ITEM_ID)
+        assert shown["refund_ngwee"] == 200_000

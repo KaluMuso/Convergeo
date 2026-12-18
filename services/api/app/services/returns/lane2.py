@@ -10,7 +10,7 @@ from typing import Any, Literal, Protocol, cast
 from app.errors import AppError
 from app.services.payouts.gate import assert_customer_refund_allowed
 from app.services.refunds.config import load_restocking_fee_bps
-from app.services.refunds.execute import RefundExecutionResult, execute_refund
+from app.services.refunds.execute import RefundExecutionResult, _coupon_share, execute_refund
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
@@ -196,7 +196,7 @@ def _load_order(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee")
+        .select("id, customer_id, delivery_fee_ngwee, coupon_discount_ngwee, coupon_funder")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -240,6 +240,28 @@ def _item_ngwee(order_item: dict[str, Any]) -> int:
     qty = int(order_item.get("qty", 0))
     unit = int(order_item.get("unit_price_ngwee", 0))
     return max(0, qty * unit)
+
+
+def _net_item_ngwee(
+    service_client: ServiceRoleClient,
+    *,
+    order: dict[str, Any],
+    order_id: str,
+    item_ngwee: int,
+) -> int:
+    """Item price less its coupon share — what the buyer actually paid for it.
+
+    ``execute_refund`` refunds this figure, so the preview and the post-execution
+    amount check must use it too (a coupon order otherwise shows more than is paid
+    and trips ``refund_mismatch`` after the money has moved).
+    """
+    share = _coupon_share(
+        service_client,
+        order=order,
+        order_id=order_id,
+        refunded_items_ngwee=item_ngwee,
+    )
+    return max(0, item_ngwee - share.discount_ngwee)
 
 
 def _prorated_outbound_delivery(
@@ -287,7 +309,12 @@ def preview_breakdown(
         delivery_fee_ngwee=int(order.get("delivery_fee_ngwee", 0)),
     )
     return compute_lane2_breakdown(
-        item_ngwee=_item_ngwee(order_item),
+        item_ngwee=_net_item_ngwee(
+            service_client,
+            order=order,
+            order_id=order_id,
+            item_ngwee=_item_ngwee(order_item),
+        ),
         outbound_delivery_ngwee=outbound_delivery,
         return_transport_ngwee=0,
         restocking_fee_bps=load_restocking_fee_bps(service_client),
@@ -389,7 +416,9 @@ def create_lane2_return(
         return_transport_ngwee = 0
     restocking_fee_bps = load_restocking_fee_bps(service_client)
     breakdown = compute_lane2_breakdown(
-        item_ngwee=item_ngwee,
+        item_ngwee=_net_item_ngwee(
+            service_client, order=order, order_id=order_id, item_ngwee=item_ngwee
+        ),
         outbound_delivery_ngwee=outbound_delivery,
         return_transport_ngwee=max(0, return_transport_ngwee),
         restocking_fee_bps=restocking_fee_bps,
