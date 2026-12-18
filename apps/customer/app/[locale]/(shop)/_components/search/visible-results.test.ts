@@ -51,9 +51,21 @@ describe("withVisibleResults", () => {
       response([hit("p1", "product"), hit("s1", "service"), hit("p2", "product")], 3),
       closed,
       tabCounts,
+      true,
     );
     expect(out.results.map((r) => r.id)).toEqual(["p1", "p2"]);
     expect(out.total).toBe(2);
+  });
+
+  it("keeps the API's filtered total for a selected kind or filters", () => {
+    const tabCounts = { all: 40, products: 40, services: 0, events: 0, vendors: 0 };
+    const out = withVisibleResults(
+      response([hit("p1", "product"), hit("s1", "service")], 5),
+      closed,
+      tabCounts,
+      false,
+    );
+    expect(out.total).toBe(4);
   });
 
   it("subtracts removed hits when no kind totals are available (later pages)", () => {
