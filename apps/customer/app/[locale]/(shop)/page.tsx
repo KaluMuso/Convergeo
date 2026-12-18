@@ -13,7 +13,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
-import { fetchStorefrontConfig } from "../../../lib/storefront-config";
+import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
 import { BackToTop } from "./_components/back-to-top";
 import { BannerRow } from "./_components/banner-row";
@@ -194,15 +194,14 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   // Started before any await so it overlaps with merch/feed; consumed (awaited)
   // only inside the streamed Suspense sections below.
   const streamPromise = loadHomeStreamFirstPage();
-  const [tRaw, merch, baseMessages, directoryMessages, feedPage, storefrontConfig] =
-    await Promise.all([
-      getCatalogTranslator(locale),
-      loadHomeMerchData({ merchPreview }),
-      getMessages(),
-      loadNamespace(locale as Locale, "directory"),
-      loadHomeFeedFirstPage(locale),
-      fetchStorefrontConfig(),
-    ]);
+  const [tRaw, merch, baseMessages, directoryMessages, feedPage, availability] = await Promise.all([
+    getCatalogTranslator(locale),
+    loadHomeMerchData({ merchPreview }),
+    getMessages(),
+    loadNamespace(locale as Locale, "directory"),
+    loadHomeFeedFirstPage(locale),
+    getStorefrontAvailability(),
+  ]);
   const t = tRaw as unknown as CatalogTranslator;
   // Card/rail labels cross into client components as serializable strings and are
   // interpolated there, so messages holding `{…}` placeholders are read raw —
@@ -292,8 +291,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   const earlyCampaignKeys = plan.campaignSectionKeys.filter(
     (key) => key !== "hero" && key !== "category_grid" && key !== "events_row",
   );
-  const showEventsRow =
-    storefrontConfig.eventsLive && plan.campaignSectionKeys.includes("events_row");
+  const showEventsRow = availability.events && plan.campaignSectionKeys.includes("events_row");
 
   const organizationJsonLd = buildOrganizationJsonLd({ name: "Convergeo" });
   const websiteJsonLd = buildWebSiteJsonLd({
@@ -370,7 +368,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
         {fullPlan.showDefaultRails && !useAdminFeed ? (
           <>
-            {storefrontConfig.servicesLive ? (
+            {availability.services ? (
               <HomeServicesRail
                 id="home-rail-services"
                 title={t("home.rails.servicesTitle")}

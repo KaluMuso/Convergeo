@@ -12,7 +12,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
-import { fetchStorefrontConfig } from "../../../../lib/storefront-config";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
@@ -205,7 +205,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
 
   // Pilot gate: the events area is not offered while its flag is off.
-  if (!(await fetchStorefrontConfig()).eventsLive) {
+  if (!(await getStorefrontAvailability()).events) {
     notFound();
   }
 

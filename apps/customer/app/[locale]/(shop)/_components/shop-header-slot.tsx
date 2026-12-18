@@ -3,7 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
-import { EMPTY_STOREFRONT_CONFIG, fetchStorefrontConfig } from "../../../../lib/storefront-config";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { NotificationBellIsland } from "../../_components/notification-bell-island";
 
 import { buildMegaMenuLabels } from "./mega-menu/labels";
@@ -25,12 +25,9 @@ function fallbackCategoryRootLabels(t: (key: string) => string): Record<string, 
  * signed-in page carries the same header as the rest of the site.
  */
 export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainId?: string }) {
-  const [pilotHide, storefront] = await Promise.all([
+  const [pilotHide, availability] = await Promise.all([
     fetchPilotHideConfig(),
-    // The isolated CI perf harness does not proxy this path; do not block renders on it.
-    process.env.CI_PERF_HARNESS === "1"
-      ? Promise.resolve(EMPTY_STOREFRONT_CONFIG)
-      : fetchStorefrontConfig(),
+    getStorefrontAvailability(),
   ]);
   const baseMessages = await getMessages();
   const [searchMessages, navMessages, checkoutMessages] = await Promise.all([
@@ -59,8 +56,8 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
       mainId={mainId}
       showAskVergeo={pilotHide.askVergeo}
       showFlashDeals={pilotHide.adsFlashDeals}
-      showServices={storefront.servicesLive}
-      showEvents={storefront.eventsLive}
+      showServices={availability.services}
+      showEvents={availability.events}
       notificationSlot={<NotificationBellIsland locale={locale} />}
       mobileSearchSlot={
         <MobileHeaderSearch
@@ -96,8 +93,8 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
         fallbackCategoryRoots: fallbackCategoryRootLabels(t),
         megaMenu: {
           ...buildMegaMenuLabels(t),
-          showServices: storefront.servicesLive,
-          showEvents: storefront.eventsLive,
+          showServices: availability.services,
+          showEvents: availability.events,
         },
         directory: t("shop.directory"),
         services: t("shop.services"),

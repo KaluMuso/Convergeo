@@ -4,7 +4,10 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
-import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import {
+  filterAvailable,
+  getStorefrontAvailability,
+} from "../../../../../lib/storefront-availability";
 
 /** GET /directory/{vendor}/elsewhere — items from OTHER active shops. */
 export type ElsewherePayload = {
@@ -249,13 +252,13 @@ export async function OtherShopsRail({
   focusServiceId?: string;
   excludeIds?: string[];
 }) {
-  const [data, messages, storefront] = await Promise.all([
+  const [data, messages, availability] = await Promise.all([
     fetchElsewhere(vendorSlug, {
       product: focusProductSlug,
       service: focusServiceId,
     }),
     loadNamespace(locale as Locale, "directory"),
-    fetchStorefrontConfig(),
+    getStorefrontAvailability(),
   ]);
   if (!data) {
     return null;
@@ -292,11 +295,7 @@ export async function OtherShopsRail({
     },
   });
   // Pilot gate: never advertise services / events while their flags are off.
-  const visibleCards = cards.filter(
-    (card) =>
-      (card.kind !== "service" || storefront.servicesLive) &&
-      (card.kind !== "event" || storefront.eventsLive),
-  );
+  const visibleCards = filterAvailable(cards, availability, (card) => card.kind);
   return (
     <OtherShopsRailView
       heading={t("elsewhere.heading")}
