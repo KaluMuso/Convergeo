@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isPathAvailable,
   availabilityFromConfig,
   filterAvailable,
   isVerticalAvailable,
@@ -37,5 +38,17 @@ describe("storefront availability", () => {
       (i) => i.kind,
     );
     expect(open).toHaveLength(4);
+  });
+});
+
+describe("isPathAvailable", () => {
+  const closed = { services: false, events: false };
+  it("blocks closed-vertical paths with or without a locale prefix", () => {
+    expect(isPathAvailable("/en/services/plumbers", closed)).toBe(false);
+    expect(isPathAvailable("/events/music?x=1", closed)).toBe(false);
+    expect(isPathAvailable("/en/c/phones", closed)).toBe(true);
+  });
+  it("allows them when the vertical is open", () => {
+    expect(isPathAvailable("/en/services/plumbers", { services: true, events: false })).toBe(true);
   });
 });

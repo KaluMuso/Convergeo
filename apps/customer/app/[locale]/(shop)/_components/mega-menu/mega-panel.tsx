@@ -16,6 +16,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { isPathAvailable } from "../../../../../lib/storefront-availability";
+
 import {
   recordBrowsedCategory,
   readBrowsedCategories,
@@ -74,7 +76,11 @@ export default function MegaPanel({
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
-    setBrowsed(readBrowsedCategories());
+    const availability = {
+      services: labels.showServices !== false,
+      events: labels.showEvents !== false,
+    };
+    setBrowsed(readBrowsedCategories().filter((item) => isPathAvailable(item.href, availability)));
     const header = document.querySelector('[data-testid="shop-header"]');
     setTop(header ? Math.round(header.getBoundingClientRect().bottom) : 0);
   }, []);
