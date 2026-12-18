@@ -1,5 +1,6 @@
 "use client";
 
+import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
@@ -10,7 +11,15 @@ import type { Clip } from "../types";
 /**
  * M17-P05 — the shoppable overlay, mounted into M17-P04's marked slot.
  *
- * **Non-obstructive by construction.** The overlay is a single chip in the
+ * **Pinned product card (12 Dec 2026, Kuaishou-style).** The chip now shows
+ * the first linked product's name and price, so a shopper sees what is for
+ * sale and what it costs without opening anything. It stays one button in the
+ * bottom strip and opens the same sheet; price comes from the shared
+ * `formatK()` on integer ngwee. It stays visible while a clip plays once the
+ * player moves into the card (proposal P1); until then the playing video
+ * covers it.
+ *
+ * **Non-obstructive by construction.** The overlay is a single card in the
  * card's bottom strip — it never covers the clip's subject or the play control,
  * and it does not intercept the snap-scroll gesture. The detail lives in a
  * bottom sheet that opens on an explicit tap.
@@ -29,9 +38,13 @@ export function ClipOverlay({ clip, locale }: { clip: Clip; locale: string }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  if (clip.listings.length === 0) {
+  // The first linked product is the one the seller put first; the rest are in
+  // the sheet.
+  const pinned = clip.listings[0];
+  if (!pinned) {
     return null;
   }
+  const more = clip.listings.length - 1;
 
   return (
     <>
@@ -42,12 +55,26 @@ export function ClipOverlay({ clip, locale }: { clip: Clip; locale: string }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="clip-shop-trigger"
-        className="tap inline-flex min-h-11 items-center gap-2 rounded-full bg-surface/90 px-4 py-2 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
+        className="tap flex min-h-11 w-full max-w-xs items-center gap-3 rounded-2xl bg-surface/90 px-3 py-2 text-left text-text focus-visible:outline-none focus-visible:shadow-focusRing"
       >
-        {t("overlay.shopThisClip")}
-        <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-surface">
-          {clip.listings.length}
+        <span className="min-w-0 flex-1">
+          {pinned.title ? (
+            <span data-testid="clip-pinned-title" className="block truncate text-sm font-medium">
+              {pinned.title}
+            </span>
+          ) : null}
+          <span data-testid="clip-pinned-price" className="block text-sm text-price">
+            {formatK(pinned.price_ngwee, { locale })}
+          </span>
         </span>
+        <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium text-surface">
+          {t("overlay.shopThisClip")}
+        </span>
+        {more > 0 ? (
+          <span data-testid="clip-pinned-more" className="shrink-0 text-xs text-muted">
+            {t("overlay.moreProducts", { count: more })}
+          </span>
+        ) : null}
       </button>
 
       <ProductSheet

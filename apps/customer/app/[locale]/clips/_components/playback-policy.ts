@@ -11,9 +11,15 @@
  * 1. **Poster-first, always.** Video bytes are fetched on an explicit tap.
  * 2. **Data saver is ON by default** and remembered. Saver ⇒ 480p ceiling, no
  *    preload, no autoplay.
- * 3. **Zero autoplay on cellular, no exceptions.** The only autoplay case is
- *    Wi-Fi AND saver off AND reduced-motion not requested — and then only the
- *    in-view clip, muted.
+ * 3. **No autoplay on cellular until the visitor starts watching.** Before the
+ *    first tap, the only autoplay case is Wi-Fi AND saver off AND reduced-motion
+ *    not requested — and then only the in-view clip, muted.
+ * 3b. **Tap once, then flow** (King's decision, 12 Dec 2026). Once the visitor
+ *    has tapped play in this visit, the clip that comes into view next starts on
+ *    its own, muted, on any connection — at the saver rendition unless Wi-Fi
+ *    with saver off. Reduced motion, the browser's Save-Data signal and an ops
+ *    pause (busy mode) still stop it. "This visit" is the tab's sessionStorage,
+ *    so a fresh visit starts poster-first again.
  * 4. **An unknown connection is treated as cellular.** Most Zambian visitors are
  *    on mobile data, and the Network Information API is not available in Safari
  *    at all — so "we don't know" must fail toward the bundle, not away from it.
@@ -94,6 +100,14 @@ export type AutoplayInputs = {
   dataSaverOn: boolean;
   prefersReducedMotion: boolean;
   inView: boolean;
+  /** Rule 3b: the visitor has tapped play at least once in this visit. */
+  watchStartedThisVisit?: boolean;
+  /**
+   * A hard stop that even rule 3b obeys: the browser's Save-Data signal or an
+   * ops pause on clip autoplay (busy mode). The data-saver switch alone is not
+   * one, because it is on by default and would make rule 3b unreachable.
+   */
+  autoplayHeld?: boolean;
 };
 
 /**
@@ -105,10 +119,15 @@ export function mayAutoplay(inputs: AutoplayInputs): boolean {
   if (!inputs.inView) {
     return false;
   }
-  if (inputs.dataSaverOn) {
+  if (inputs.prefersReducedMotion || inputs.autoplayHeld) {
     return false;
   }
-  if (inputs.prefersReducedMotion) {
+  // Rule 3b: a tap this visit is the visitor choosing to watch. From then on the
+  // feed flows like Reels; preferredRendition still picks the smaller file.
+  if (inputs.watchStartedThisVisit) {
+    return true;
+  }
+  if (inputs.dataSaverOn) {
     return false;
   }
   // The whole rule in one line: only a *positively identified* Wi-Fi connection
@@ -135,6 +154,26 @@ export function preloadMode(dataSaverOn: boolean, connection: ConnectionKind): "
 /** Whether the size chip must be shown before play. On anything but Wi-Fi, yes. */
 export function requiresSizeChipBeforePlay(connection: ConnectionKind): boolean {
   return connection !== "wifi";
+}
+
+/** sessionStorage key for rule 3b. Per tab, cleared when the visit ends. */
+export const WATCH_STARTED_KEY = "vergeo:clips-watch-started";
+
+export function readWatchStarted(storage: Pick<Storage, "getItem"> | undefined): boolean {
+  try {
+    return storage?.getItem(WATCH_STARTED_KEY) === "1";
+  } catch {
+    // Unreadable storage means "not started": fail toward the bundle.
+    return false;
+  }
+}
+
+export function markWatchStarted(storage: Pick<Storage, "setItem"> | undefined): void {
+  try {
+    storage?.setItem(WATCH_STARTED_KEY, "1");
+  } catch {
+    // If it cannot be stored, the next clip simply waits for a tap again.
+  }
 }
 
 export function readStoredDataSaver(storage: Pick<Storage, "getItem"> | undefined): boolean {

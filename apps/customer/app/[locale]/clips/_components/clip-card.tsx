@@ -1,9 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 
+import { FollowVendorButton } from "../../(shop)/_components/directory/follow-vendor-button";
+
+import { ClipLikeButton } from "./like-button";
+import { ClipShareButton } from "./share-button";
 import { SizeChip } from "./size-chip";
+import { useClipLike } from "./use-clip-like";
 
 import type { Clip } from "./types";
 
@@ -25,6 +31,8 @@ export function ClipCard({
   nearby,
   sizeBytes,
   onPlay,
+  paused = false,
+  onTogglePause,
   children,
 }: {
   clip: Clip;
@@ -34,11 +42,20 @@ export function ClipCard({
   nearby: boolean;
   sizeBytes: number | null;
   onPlay: (clipId: string) => void;
+  /** The playing clip was paused by a tap; its source stays loaded. */
+  paused?: boolean;
+  /** Tap on a playing (or paused) clip toggles pause, as on Reels and Shorts. */
+  onTogglePause?: (clipId: string) => void;
   /** M17-P05 mounts the shoppable overlay here. See the container. */
   children?: React.ReactNode;
 }) {
   const t = useTranslations("clips");
+  const locale = useLocale();
   const vendorName = clip.vendor.display_name ?? "";
+  const like = useClipLike(clip, locale);
+  // Not playing, or paused by the visitor: the poster shows and a tap (re)starts.
+  const showPlay = !playing || paused;
+  const onTapSurface = () => (playing ? onTogglePause?.(clip.id) : onPlay(clip.id));
 
   return (
     <section
@@ -64,10 +81,14 @@ export function ClipCard({
           data-testid="clip-poster"
           fill
           sizes="100vw"
-          // Only the first card is eager: the rest are below the fold by
-          // construction, and eager-loading them would spend data on posters the
-          // visitor may never scroll to.
+          // Only the first card gets priority (preloaded with the page). The
+          // cards above and below are rendered only while they are one swipe
+          // away (viewport +/-1), so their posters load now rather than when the
+          // swipe lands: a lazy poster shows a blank card for a beat on a slow
+          // bundle, which is the first thing that makes a feed feel slower than
+          // Reels. At most two small WebP posters ahead, never video bytes.
           priority={index === 0}
+          loading={index === 0 ? undefined : "eager"}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
@@ -78,13 +99,28 @@ export function ClipCard({
         />
       )}
 
+      {/* Tap anywhere on the card: play, pause or resume, as on Reels and
+          Shorts. While a clip plays the single <video> is pointer-events-none, so
+          swipes reach the feed scroller and taps land here. Still an explicit
+          tap, so no bytes move by accident. The labelled buttons below stay the
+          controls for keyboards and screen readers, so this wide hit area is
+          hidden from them and skipped by Tab. */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        data-testid="clip-poster-tap"
+        onClick={onTapSurface}
+        className="absolute inset-0 z-[5] h-full w-full cursor-pointer"
+      />
+
       {/* Tap-to-play. The button *is* the play affordance — there is no hover
           state on a phone, and no gesture that starts a download by accident. */}
-      {!playing ? (
+      {showPlay ? (
         <button
           type="button"
           data-testid="clip-play-button"
-          onClick={() => onPlay(clip.id)}
+          onClick={onTapSurface}
           aria-label={t("player.play")}
           className="tap relative z-10 inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full border border-border bg-surface/90 px-4 py-3 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
         >
@@ -99,7 +135,17 @@ export function ClipCard({
           </svg>
           <span>{t("player.tapToPlay")}</span>
         </button>
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          data-testid="clip-pause-button"
+          onClick={() => onTogglePause?.(clip.id)}
+          aria-label={t("player.pause")}
+          className="sr-only focus-visible:not-sr-only focus-visible:relative focus-visible:z-10 focus-visible:rounded-full focus-visible:border focus-visible:border-border focus-visible:bg-surface/90 focus-visible:px-4 focus-visible:py-3 focus-visible:text-sm focus-visible:text-text focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
+          {t("player.pause")}
+        </button>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 bg-gradient-to-t from-bg/90 to-transparent p-4 pb-24">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
@@ -110,11 +156,45 @@ export function ClipCard({
               {t("player.duration", { seconds: clip.duration_s })}
             </span>
           ) : null}
+          <ClipLikeButton liked={like.liked} count={like.count} onToggle={like.toggle} />
+          <ClipShareButton clipId={clip.id} vendorName={vendorName} />
         </div>
 
-        <p className="text-sm font-medium text-text">
-          {t("feed.byVendor", { vendor: vendorName })}
-        </p>
+        {/* The shop line works like the creator line on Reels or Kuaishou: the
+            name opens the shop, and Follow sits beside it (pilot decision,
+            12 Dec 2026). The follow button reuses the store page's own one, so
+            there is one follow, one sign-in redirect and one API. Every card has
+            it: the follow list is read once and shared for a minute, so extra
+            buttons cost no extra requests, and a clip no longer lacks Follow when
+            the swipe position lags. */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          {clip.vendor.slug ? (
+            <Link
+              href={`/${locale}/v/${clip.vendor.slug}`}
+              aria-label={t("engagement.visitShop", { vendor: vendorName })}
+              data-testid="clip-vendor-link"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+            >
+              {t("feed.byVendor", { vendor: vendorName })}
+            </Link>
+          ) : (
+            <p className="text-sm font-medium text-text">
+              {t("feed.byVendor", { vendor: vendorName })}
+            </p>
+          )}
+          {clip.vendor.vendor_id ? (
+            <FollowVendorButton
+              vendorId={clip.vendor.vendor_id}
+              locale={locale}
+              labels={{
+                follow: t("engagement.follow"),
+                following: t("engagement.following"),
+                followedToast: t("engagement.followedToast", { vendor: vendorName }),
+                viewFeed: t("engagement.viewFollowing"),
+              }}
+            />
+          ) : null}
+        </div>
 
         {clip.caption ? (
           <p
@@ -126,10 +206,7 @@ export function ClipCard({
           </p>
         ) : null}
 
-        <p className="text-xs text-muted">
-          {t("feed.likeCount", { count: clip.like_count })} ·{" "}
-          {t("feed.viewCount", { count: clip.view_count })}
-        </p>
+        <p className="text-xs text-muted">{t("feed.viewCount", { count: clip.view_count })}</p>
 
         {/* ------------------------------------------------------------------
             M17-P05 OVERLAY MOUNT POINT

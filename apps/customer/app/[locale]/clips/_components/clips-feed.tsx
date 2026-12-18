@@ -14,13 +14,18 @@ import { ClipOverlay } from "./overlay/clip-overlay";
 import {
   connectionKind,
   browserRequestsSaveData,
+  markWatchStarted,
   mayAutoplay,
   preferredRendition,
   preloadMode,
   readStoredDataSaver,
+  readWatchStarted,
+  WATCH_STARTED_KEY,
   writeStoredDataSaver,
   type ConnectionKind,
 } from "./playback-policy";
+import { addSessionUsage, readSessionUsage } from "./session-usage";
+import { SessionUsageNote } from "./session-usage-note";
 import { pickRendition } from "./size";
 
 import type { Clip, ClipFeedPage } from "./types";
@@ -72,6 +77,17 @@ export function ClipsFeed({
   const [inViewId, setInViewId] = useState<string | null>(initialItems[0]?.id ?? null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
+  // Tap once, then flow (rule 3b): set by the first tap this visit, kept in
+  // sessionStorage so a reload in the same tab keeps flowing; a new visit starts
+  // poster-first again.
+  const [watchStarted, setWatchStarted] = useState(false);
+  // The browser's Save-Data signal: a hard stop that even tap-once-flow obeys.
+  const [saveDataHeld, setSaveDataHeld] = useState(false);
+  // The visitor tapped the playing clip to pause it. The source stays loaded so
+  // resuming is instant; scrolling to another clip clears it.
+  const [paused, setPaused] = useState(false);
+  // Rough bytes played this session, shown beside the data-saver switch.
+  const [sessionBytes, setSessionBytes] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -85,7 +101,11 @@ export function ClipsFeed({
     const stored = readStoredDataSaver(window.localStorage);
     // The browser's own Save-Data header is a stated preference; it can turn
     // saver on but never off.
-    setDataSaverOn(stored || browserRequestsSaveData(nav));
+    const browserSaveData = browserRequestsSaveData(nav);
+    setDataSaverOn(stored || browserSaveData);
+    setSaveDataHeld(browserSaveData);
+    setWatchStarted(readWatchStarted(window.sessionStorage));
+    setSessionBytes(readSessionUsage(window.sessionStorage));
 
     const readConnection = () => setConnection(connectionKind(nav));
     readConnection();
@@ -111,6 +131,13 @@ export function ClipsFeed({
       // Turning saver on stops what is already playing. Anything else would let
       // the setting mean "from the next clip onward", which is not what it says.
       setPlayingId(null);
+      // ...and ends the flow, otherwise the next effect would restart it.
+      setWatchStarted(false);
+      try {
+        window.sessionStorage.removeItem(WATCH_STARTED_KEY);
+      } catch {
+        // Unreadable storage: the in-memory flag above is enough for this tab.
+      }
     }
   }, []);
 
@@ -164,10 +191,27 @@ export function ClipsFeed({
   );
   const playingSource = playingClip ? pickRendition(playingClip, rendition) : null;
 
+  // A different clip starting, or none, always starts un-paused.
+  useEffect(() => {
+    setPaused(false);
+  }, [playingId]);
+
+  // Count the clip that just started toward the session data counter.
+  useEffect(() => {
+    if (playingClip && playingSource) {
+      setSessionBytes(addSessionUsage(window.sessionStorage, playingClip.id, playingSource.bytes));
+    }
+  }, [playingClip, playingSource]);
+
   // --- The single <video>: attach on play, DETACH on stop -------------------
   useEffect(() => {
     const video = videoRef.current;
     if (!video) {
+      return;
+    }
+    if (paused && playingClip && playingSource) {
+      // Paused by tap: keep the source and position so resume is instant.
+      video.pause();
       return;
     }
     if (!playingClip || !playingSource) {
@@ -187,7 +231,7 @@ export function ClipsFeed({
       setFailedId(playingClip.id);
       setPlayingId(null);
     });
-  }, [playingClip, playingSource]);
+  }, [playingClip, playingSource, paused]);
 
   // --- Autoplay: the one permitted case ------------------------------------
   useEffect(() => {
@@ -196,14 +240,28 @@ export function ClipsFeed({
     }
     const allowed = mayAutoplay({
       connection,
-      dataSaverOn: saverEffective,
+      dataSaverOn,
       prefersReducedMotion,
       inView: true,
+      watchStartedThisVisit: watchStarted,
+      // Data saver ON also stops the flow: a visitor who sees "data saver on"
+      // must not have clips start on their own. (Wi-Fi + saver off autoplays; a
+      // tap this visit then lets the next clip flow on any connection.)
+      autoplayHeld: dataSaverOn || saveDataHeld || isPaused(busyMode, "clips_autoplay"),
     });
     if (allowed) {
       setPlayingId(inViewId);
     }
-  }, [inViewId, playingId, connection, saverEffective, prefersReducedMotion]);
+  }, [
+    inViewId,
+    playingId,
+    connection,
+    dataSaverOn,
+    prefersReducedMotion,
+    watchStarted,
+    saveDataHeld,
+    busyMode,
+  ]);
 
   const onPlay = useCallback((clipId: string) => {
     setFailedId(null);
@@ -212,9 +270,13 @@ export function ClipsFeed({
     // IntersectionObserver callbacks would be unloaded by the rule below.
     setInViewId(clipId);
     setPlayingId(clipId);
+    // This tap is the visitor choosing to watch: from here the next clip in view
+    // starts on its own (muted, at the saver rendition off Wi-Fi).
+    markWatchStarted(window.sessionStorage);
+    setWatchStarted(true);
   }, []);
 
-  const onStop = useCallback(() => setPlayingId(null), []);
+  const onTogglePause = useCallback(() => setPaused((current) => !current), []);
 
   // --- Pagination -----------------------------------------------------------
   const loadMore = useCallback(async () => {
@@ -251,7 +313,10 @@ export function ClipsFeed({
         className={`sticky top-0 z-30 flex items-center justify-between gap-2 px-4 py-2 ${chromeClass("top")}`}
       >
         <h1 className="text-h3 font-semibold text-text">{t("feed.title")}</h1>
-        <DataSaverToggle on={dataSaverOn} onChange={onSaverChange} />
+        <div className="flex flex-col items-end gap-1">
+          <DataSaverToggle on={dataSaverOn} onChange={onSaverChange} />
+          {sessionBytes > 0 ? <SessionUsageNote bytes={sessionBytes} /> : null}
+        </div>
       </div>
 
       {/* Reduced motion removes the snap animation as well as autoplay: a
@@ -274,6 +339,8 @@ export function ClipsFeed({
             nearby={Math.abs(index - activeIndex) <= 1}
             sizeBytes={pickRendition(clip, rendition)?.bytes ?? null}
             onPlay={onPlay}
+            paused={clip.id === playingId && paused}
+            onTogglePause={onTogglePause}
           >
             {/* M17-P05 mounts here — the slot M17-P04 left, nothing restructured. */}
             <ClipOverlay clip={clip} locale={locale} />
@@ -314,13 +381,12 @@ export function ClipsFeed({
             ref={videoRef}
             data-testid="clips-video"
             aria-label={t("a11y.playerLabel")}
-            className="pointer-events-auto h-full w-full object-contain"
+            className="pointer-events-none h-full w-full object-contain"
             playsInline
             muted
-            controls
+            loop
             preload={preloadMode(saverEffective, connection)}
             poster={playingClip.poster_url ?? undefined}
-            onEnded={onStop}
             onError={() => {
               setFailedId(playingClip.id);
               setPlayingId(null);

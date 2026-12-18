@@ -2,10 +2,13 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { LOCALES, formatK, loadNamespace, type Locale } from "@vergeo/i18n";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
+import { setRequestLocale } from "next-intl/server";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { fetchJson } from "../../../../lib/fetch-json";
+
+import { SharedClipActions } from "./shared-clip-actions";
 
 import type { Clip } from "../_components/types";
 import type { Metadata } from "next";
@@ -31,6 +34,11 @@ import type { Metadata } from "next";
 type PageProps = {
   params: Promise<{ locale: string; id: string }>;
 };
+
+// The flag check reads cookies (Supabase server client), so this page cannot be
+// prerendered: without this, every /clips/<id> request failed with 500
+// "Page changed from static to dynamic at runtime ... reason: cookies".
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -114,7 +122,16 @@ export default async function SharedClipPage({ params }: PageProps) {
     notFound();
   }
 
-  const t = await getTranslations("clips");
+  // The "clips" namespace is not in the request-level messages (the feed passes it
+  // to its own client provider), so server `getTranslations("clips")` rendered
+  // raw keys like "feed.byVendor". Build the translator from the namespace itself.
+  const clipsMessages = (await loadNamespace(locale as Locale, "clips")) as AbstractIntlMessages;
+  const translate = createTranslator({
+    locale,
+    messages: { clips: clipsMessages },
+    namespace: "clips",
+  });
+  const t = translate as unknown as (key: string, values?: Record<string, string>) => string;
   const vendor = clip.vendor.display_name ?? "";
   // Prefer the small rendition: a shared link is the least-consented context
   // there is, so the cheaper file is the honest default.
@@ -136,6 +153,10 @@ export default async function SharedClipPage({ params }: PageProps) {
       >
         <track kind="captions" />
       </video>
+
+      <NextIntlClientProvider locale={locale} messages={{ clips: clipsMessages }}>
+        <SharedClipActions clip={clip} locale={locale} />
+      </NextIntlClientProvider>
 
       {clip.caption ? <p className="text-sm text-text">{clip.caption}</p> : null}
 
