@@ -762,7 +762,9 @@ def test_freeze_sql_covers_every_open_status_and_fails_closed(
     sql = return_freeze.frozen_by_open_returns_sql("'v'::uuid")
     for status in ("requested", "approved", "awaiting_hand_refund"):
         assert f"'{status}'" in sql
-    assert "'completed'" not in sql and "'rejected'" not in sql
+    assert "'rejected'" not in sql
+    # 'completed' appears only as a refund status (a refund exists), never as an open return.
+    assert "r.status IN ('requested', 'approved', 'awaiting_hand_refund')" in sql
 
     monkeypatch.setattr(
         return_freeze,

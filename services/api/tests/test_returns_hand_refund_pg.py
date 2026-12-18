@@ -803,3 +803,56 @@ def test_a_record_that_loses_to_a_cancel_says_so_instead_of_claiming_a_conflict(
         _commit(ret, _split(order_id))
     assert exc.value.code == "return_not_awaiting_hand_refund"
     assert "cancelled or changed" in exc.value.message
+
+
+# --- payout freeze: only returns with no refund behind them (King, 18 Dec) ----------------
+
+
+def _frozen(db: PgConn) -> int:
+    from app.services.payouts.return_freeze import frozen_by_open_returns_ngwee
+
+    return frozen_by_open_returns_ngwee(VENDOR_A)
+
+
+def _seed_release(db: PgConn, order_id: str, net: int) -> None:
+    from tests.test_release import ESCROW_ID, VENDOR_PAYABLE_ID
+
+    txn = str(uuid.uuid4())
+    result = db.run_script(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "INSERT INTO public.ledger_transactions (id, kind, order_id, idempotency_key) "
+        f"VALUES ('{txn}', 'release_to_vendor', '{order_id}', 'frz-rel-{order_id}'); "
+        "INSERT INTO public.ledger_postings (transaction_id, account_id, amount_ngwee) VALUES "
+        f"('{txn}', '{VENDOR_PAYABLE_ID}', {-net}), ('{txn}', '{ESCROW_ID}', {net}); COMMIT;"
+    )
+    assert result.ok, result.error
+
+
+def test_a_return_with_no_refund_holds_the_shops_earnings(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    _seed_release(db, order_id, 90_000)
+    before = _frozen(db)
+    ret = _return(db, _first_item(db, order_id), status="requested")
+    assert _frozen(db) == before + 90_000
+    assert db.run(f"UPDATE public.returns SET status = 'rejected' WHERE id = '{ret}';").ok
+    assert _frozen(db) == before
+
+
+def test_a_return_that_already_has_a_refund_does_not_hold_the_earnings(db: PgConn) -> None:
+    """A change-of-mind return stays 'requested' after its refund: it must not freeze for ever."""
+    order_id = _cash_order(db)
+    _seed_release(db, order_id, 90_000)
+    before = _frozen(db)
+    ret = _return(db, _first_item(db, order_id), lane=2, status="requested")
+    assert _frozen(db) == before + 90_000
+    _refund_for_return(db, order_id, ret, status="processing")
+    assert _frozen(db) == before
+
+
+def test_a_failed_refund_does_not_release_the_hold(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    _seed_release(db, order_id, 90_000)
+    before = _frozen(db)
+    ret = _return(db, _first_item(db, order_id), lane=2, status="requested")
+    _refund_for_return(db, order_id, ret, status="failed")
+    assert _frozen(db) == before + 90_000
