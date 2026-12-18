@@ -28,6 +28,7 @@ from app.services.payments.state import (
     lenco_collection_status_to_payment_status,
     validate_query_collection_observation,
 )
+from app.services.pilot_gate import require_events_live_for_group
 from app.services.pilot_limits import enforce_pilot_limits, load_pilot_limits
 
 
@@ -271,6 +272,7 @@ def claim_payment_attempt(
     """
     require_payments_enabled(rail=rail, reference=checkout_group_id)
     if not resume:  # resuming an in-flight attempt must never be blocked mid-payment
+        require_events_live_for_group(service_client, checkout_group_id)
         _enforce_pilot_limits_for_group(service_client, checkout_group_id)
     response = service_client.client.rpc(
         "claim_payable_payment",
