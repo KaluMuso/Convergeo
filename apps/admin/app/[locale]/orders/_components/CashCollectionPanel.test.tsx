@@ -92,6 +92,16 @@ describe("CashCollectionPanel", () => {
     document.body.innerHTML = "";
   });
 
+  it("uses the theme's button text colour so the button reads in dark theme", async () => {
+    const { host } = await mount();
+    const button = host.querySelector('[data-testid="cash-collection-open"]') as HTMLElement;
+    // primary flips to a light fill in dark theme: a fixed white label would vanish on it.
+    expect(button.className).toContain("text-[var(--primary-btn-fg)]");
+    expect(button.className).not.toContain("text-white");
+    await openAndType(host, "x");
+    expect(host.querySelector("textarea")?.className).toContain("text-text");
+  });
+
   it("shows the amount and keeps confirm disabled until a note is typed", async () => {
     const { host } = await mount();
     expect(host.querySelector('[data-testid="cash-collection-amount"]')?.textContent).toBe("K520");

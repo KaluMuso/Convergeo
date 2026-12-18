@@ -99,7 +99,7 @@ export function CashCollectionPanel({
       ) : null}
       <button
         type="button"
-        className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
+        className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-60"
         onClick={() => setOpen(true)}
         disabled={bookedNgwee !== null}
         data-testid="cash-collection-open"
@@ -127,7 +127,7 @@ export function CashCollectionPanel({
         <label className="block space-y-1 text-sm">
           <span className="text-muted">{t("note")}</span>
           <textarea
-            className="min-h-20 w-full rounded-md border border-border px-3 py-2"
+            className="min-h-20 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text"
             value={note}
             maxLength={2000}
             onChange={(change) => setNote(change.target.value)}
