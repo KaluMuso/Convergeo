@@ -268,6 +268,15 @@ export function PdpInteractiveGallery({
             />
           </button>
 
+          {image.publicId.includes("/illustration/") ? (
+            <span
+              data-testid="pdp-gallery-illustration-label"
+              className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-surface/90 px-2 py-1 text-xs font-medium text-text-1 shadow-sm"
+            >
+              {t("pdp.gallery.illustrationLabel")}
+            </span>
+          ) : null}
+
           {zoomReady && !coarse ? (
             <HoverZoomPane
               publicId={image.publicId}

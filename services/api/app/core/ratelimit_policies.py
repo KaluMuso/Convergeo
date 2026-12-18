@@ -202,6 +202,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /ai-assist/suggestions/{suggestion_id}/decision": ADMIN_WRITE,
     "POST /vendor/ai-assist/suggest": SENSITIVE_WRITE,
     "POST /vendor/ai-media/photo-listing": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/illustration": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/illustration/{suggestion_id}/accept": SENSITIVE_WRITE,
     "POST /vendor/ai-assist/suggestions/{suggestion_id}/decision": STANDARD_WRITE,
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,

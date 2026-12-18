@@ -57,6 +57,13 @@ which would force the $99 Plus plan and break the $50/month ceiling. King decide
    `machine_translated: true` until Accept. Bemba and Nyanja are never generated; those fields stay for the shop to type.
 5. **Illustrations (`ai_illustration`)**: extra image only. Label "Illustration, not the actual product" is stored with the
    asset and rendered by the customer app; Accept refuses position 1 and refuses a listing whose first image is not a real photo.
+   Built (PR 5): `POST /vendor/ai-media/illustration` (+ `/{suggestion_id}/accept`). The marker is the `/illustration/` folder
+   in the Cloudinary public id, so no migration. Limits: 3 per shop per day, platform daily image quota, monthly kill switch.
+   Needs a real photo in slot 1 and a free slot; the image takes the first free slot from 2. Names with prices, links or
+   phone numbers are refused. Provider failures are logged at cost 0.
+   **How to switch on** (King only, after the pilot): `insert into public.feature_flags(flag, enabled) values ('ai_illustration', true)
+on conflict (flag) do update set enabled = true;` with `admin_ai_assist` already on and `CLOUDINARY_URL` set. Cost per run is
+   unmeasured until the first paid test, which waits for King's yes.
 
 ## Image processing provider plan (King, 16 Dec; spec only, nothing built, flags OFF)
 
