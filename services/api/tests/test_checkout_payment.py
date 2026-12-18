@@ -698,7 +698,9 @@ class TestUnifiedCheckoutTicketsAreNeverCod:
     def test_cod_is_refused_for_a_checkout_with_tickets(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr("app.routers.checkout_payment.require_events_live", lambda _s: None)
+        monkeypatch.setattr(
+            "app.routers.checkout_payment.require_events_live_for_group", lambda _s, _g: None
+        )
         session_id = str(uuid.uuid4())
         client = _client_with_service(
             _with_ticket_holds(
