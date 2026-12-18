@@ -76,7 +76,18 @@ class FakeQuery:
         self._payload = payload
         return self
 
+    def update(self, payload: dict[str, Any]) -> FakeQuery:
+        self._pending_op = "update"
+        self._payload = payload
+        return self
+
     def execute(self) -> MagicMock:
+        if self._pending_op == "update":
+            assert self._payload is not None
+            changed = self._parent._filter_rows(self._filters)
+            for row in changed:
+                row.update(self._payload)
+            return MagicMock(data=changed)
         if self._pending_op == "insert":
             assert self._payload is not None
             row = dict(self._payload)
@@ -104,6 +115,9 @@ class FakeTable:
 
     def insert(self, payload: dict[str, Any]) -> FakeQuery:
         return FakeQuery(self, []).insert(payload)
+
+    def update(self, payload: dict[str, Any]) -> FakeQuery:
+        return FakeQuery(self, []).update(payload)
 
     def _filter_rows(self, filters: list[tuple[str, str, Any]]) -> list[dict[str, Any]]:
         result = list(self.rows)
@@ -354,6 +368,33 @@ def _verified_destination(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestCreateLane2Return:
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_a_refund_that_fails_before_any_row_closes_the_return(
+        self, mock_execute: MagicMock
+    ) -> None:
+        """No refund behind it: the return must not stay 'requested' (it would freeze the
+        shop's earnings and block the buyer from asking again)."""
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        mock_execute.side_effect = AppError("ledger_account_unavailable", "down", 503)
+
+        with pytest.raises(AppError):
+            create_lane2_return(
+                FakeServiceClient(fake),
+                order_item_id=ORDER_ITEM_ID,
+                customer_id=CUSTOMER_ID,
+                unused_declared=True,
+                return_transport_ngwee=5_000,
+                customer_momo=CUSTOMER_MOMO,
+            )
+
+        assert fake.tables["returns"].rows[0]["status"] == "rejected"
+
     @patch("app.services.returns.lane2.execute_refund")
     def test_create_lane2_return_executes_matching_refund(self, mock_execute: MagicMock) -> None:
         fake = FakeSupabaseClient()

@@ -162,6 +162,7 @@ def _commit(
     reference: str = "MM-REF-1",
     admin: str = ADMIN_ID,
     credit: int = 0,
+    holds_claim: bool | None = None,
 ) -> hr.HandRefundRecord:
     amount = split.vendor_net + split.commission + split.delivery
 
@@ -187,6 +188,16 @@ def _commit(
         request_id="req-1",
         max_ngwee=amount,
         replay=replay,
+        holds_claim=(
+            holds_claim
+            if holds_claim is not None
+            else _scalar(
+                PgConn(resolve_db_url()),
+                "SELECT delivery_refund_order_id IS NOT NULL FROM public.returns "
+                f"WHERE id = '{return_id}';",
+            )
+            == "t"
+        ),
     )
 
 
@@ -783,15 +794,27 @@ def test_an_automatic_refund_recheck_waits_for_a_hand_refund_in_flight(db: PgCon
     assert waited >= 0.6, f"refund re-check did not wait for the order lock ({waited:.2f}s)"
 
 
-def test_a_shop_credit_is_refused_when_the_claim_moved_even_with_no_paid_delivery(
+def test_a_record_prepared_with_the_claim_is_refused_when_the_claim_moved_away(
     db: PgConn,
 ) -> None:
     order_id = _cash_order(db)
     ret = _return(db, _first_item(db, order_id), delivery=0, claim_order=None)
     with pytest.raises(AppError) as exc:
-        _commit(ret, _split(order_id), credit=5_000)  # the credit assumed the claim
+        _commit(ret, _split(order_id), credit=5_000, holds_claim=True)  # credit assumed the claim
     assert exc.value.code == "hand_refund_return_changed"
     assert _counts(db, ret, order_id)[:3] == ("awaiting_hand_refund", 0, 0)
+
+
+def test_a_record_prepared_without_the_claim_is_refused_when_it_inherited_one(
+    db: PgConn,
+) -> None:
+    """The sibling holding the claim was cancelled while this record was being prepared with
+    no shop credit: committing would complete a claim-holding return without its credit."""
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), delivery=0, claim_order=order_id)
+    with pytest.raises(AppError) as exc:
+        _commit(ret, _split(order_id), credit=0, holds_claim=False)
+    assert exc.value.code == "hand_refund_return_changed"
 
 
 def test_a_record_that_loses_to_a_cancel_says_so_instead_of_claiming_a_conflict(

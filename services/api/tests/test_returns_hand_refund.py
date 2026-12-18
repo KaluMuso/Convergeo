@@ -180,7 +180,7 @@ def test_cod_accept_parks_for_hand_refund_with_payouts_off_and_no_payout(
     assert result["status"] == "awaiting_hand_refund"
     assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
     mock_execute_refund.assert_not_called()
-    assert "refunds" not in fake.tables
+    assert not fake.tables["refunds"].rows if "refunds" in fake.tables else True  # no refund row
 
 
 @patch("app.services.returns.lane1.execute_refund")
@@ -787,6 +787,27 @@ def test_accept_claims_the_orders_delivery_fee() -> None:
     row = fake.tables["returns"].rows[0]
     assert row["delivery_refund_order_id"] == ORDER_A_ID
     assert row["fee_breakdown"]["delivery_ngwee"] == 5_000
+
+
+def test_accept_does_not_claim_delivery_an_earlier_refund_already_returned() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    fake.tables.setdefault("refunds", type(fake.tables["returns"])()).rows.append(
+        {
+            "id": "earlier",
+            "order_id": ORDER_A_ID,
+            "source_key": "dispute-earlier",
+            "status": "completed",
+            "breakdown": {"delivery_fee_ngwee": 5_000},
+        }
+    )
+
+    _accept(fake)
+
+    row = fake.tables["returns"].rows[0]
+    assert row.get("delivery_refund_order_id") is None
+    assert row["fee_breakdown"]["delivery_ngwee"] == 0
+    assert row["fee_breakdown"]["total_ngwee"] < 105_000  # item only
 
 
 def test_lost_delivery_claim_race_falls_back_to_item_only() -> None:

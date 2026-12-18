@@ -356,7 +356,7 @@ def _record_guard_sql(
     momo_number: str,
     admin_user_id: str,
     delivery_ngwee: int,
-    shop_credit_ngwee: int = 0,
+    holds_claim: bool = False,
 ) -> str:
     """Lock the order, re-check everything and claim the return, inside the posting
     transaction. Anything wrong aborts it, so no ledger row or status change survives."""
@@ -391,8 +391,7 @@ BEGIN
   -- sibling return can move the delivery claim onto this one in between: refuse, rather
   -- than commit a refund that no longer matches what the return is owed.
   IF v_total <> {int(amount_ngwee)} OR v_delivery <> {int(delivery_ngwee)}
-     OR ((v_delivery > 0 OR {int(shop_credit_ngwee)} > 0)
-         AND v_claim IS DISTINCT FROM {order_sql}) THEN
+     OR (v_claim IS NOT NULL) IS DISTINCT FROM {"true" if holds_claim else "false"} THEN
     RAISE EXCEPTION 'hand_refund_return_changed';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.ledger_transactions WHERE idempotency_key = {key}) THEN
@@ -530,6 +529,7 @@ def record_hand_refund(
         request_id=request_id,
         max_ngwee=cap,
         replay=_replay,
+        holds_claim=str(return_row.get("delivery_refund_order_id") or "") == split.order_id,
     )
 
 
@@ -546,6 +546,7 @@ def _commit_hand_refund(
     request_id: str | None,
     max_ngwee: int,
     replay: Callable[[], HandRefundRecord],
+    holds_claim: bool = False,
 ) -> HandRefundRecord:
     """The one database transaction: lock, re-check, ledger, record row, status, audit."""
     key = f"return-{return_id}-hand-refund"
@@ -601,7 +602,7 @@ ${tag}$;
                 momo_number=momo_number,
                 admin_user_id=admin_user_id,
                 delivery_ngwee=split.delivery,
-                shop_credit_ngwee=shop_credit,
+                holds_claim=holds_claim,
             ),
             followup_sql=followup,
         )

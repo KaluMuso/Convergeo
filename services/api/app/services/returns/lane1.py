@@ -359,7 +359,17 @@ def create_lane1_return(
         "fee_breakdown": fee_breakdown,
         "status": "requested",
     }
-    response = service_client.client.table("returns").insert(row).execute()
+    try:
+        response = service_client.client.table("returns").insert(row).execute()
+    except Exception as exc:  # noqa: BLE001 - postgrest error type varies by client version
+        if _is_unique_violation(exc):
+            # Two simultaneous requests for one item: the unique index lets one in.
+            raise AppError(
+                code="validation_error",
+                message="A return is already in progress for this item",
+                http_status=409,
+            ) from exc
+        raise
     inserted = _single_row(response)
     if inserted is None:
         rows = _rows(response)
@@ -644,6 +654,28 @@ def _accept_cod_return_for_hand_refund(
     claims_delivery = paid_delivery or (
         shop_funded_delivery_ngwee(order) > 0 and policy.SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY
     )
+    if claims_delivery and _delivery_already_refunded(
+        service_client, order_id=str(order["id"]), own_source_key=f"return-{return_id}-refund"
+    ):
+        # An earlier refund on this order already gave the delivery back: item only.
+        claims_delivery = False
+        if isinstance(breakdown, dict):
+            updated = _cas_update_return_status(
+                service_client,
+                return_id,
+                expected_status="requested",
+                new_status=HAND_REFUND_PENDING_STATUS,
+                extra={
+                    "fee_breakdown": {
+                        **breakdown,
+                        "delivery_ngwee": 0,
+                        "total_ngwee": _item_ngwee(item),
+                    }
+                },
+            )
+            updated["_order_item_title"] = item.get("title_snapshot")
+            updated["_hand_refund"] = True
+            return updated
     try:
         updated = _cas_update_return_status(
             service_client,

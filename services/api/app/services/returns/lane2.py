@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -10,6 +11,7 @@ from typing import Any, Literal, Protocol, cast
 from app.errors import AppError
 from app.services.payouts.gate import assert_customer_refund_allowed
 from app.services.refunds.config import load_restocking_fee_bps
+from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import (
     RefundExecutionResult,
     _cod_cash_collected,
@@ -33,6 +35,8 @@ IneligibleReason = Literal[
     "order_not_delivered",
     "unused_not_declared",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceRoleClient(Protocol):
@@ -307,6 +311,32 @@ def check_eligibility(
     return Lane2Eligibility(eligible=True, return_window_hours=window_hours)
 
 
+def _reject_return_without_refund(
+    service_client: ServiceRoleClient, *, return_id: str, order_id: str
+) -> None:
+    """Close a lane-2 return whose refund never got created (best effort, never masks)."""
+    try:
+        rows = _rows(
+            service_client.client.table("refunds")
+            .select("source_key,status")
+            .eq("order_id", order_id)
+            .execute()
+        )
+        if any(
+            str(r.get("source_key") or "").startswith(f"return-{return_id}")
+            and str(r.get("status")) in ACTIVE_REFUND_STATUSES
+            for r in rows
+        ):
+            return
+        service_client.client.table("returns").update({"status": "rejected"}).eq(
+            "id", return_id
+        ).eq("status", "requested").execute()
+    except Exception:  # noqa: BLE001 - never hide the original refund failure
+        logger.exception(
+            "could not close lane-2 return without a refund", extra={"return_id": return_id}
+        )
+
+
 def _insert_return(service_client: ServiceRoleClient, row: dict[str, Any]) -> Any:
     """Insert the return; two simultaneous requests for one item hit the unique index
     (one live return per item) and the loser gets a clean 409, not a server error."""
@@ -482,19 +512,26 @@ def create_lane2_return(
     if inserted is not None and inserted.get("id"):
         return_id = str(inserted["id"])
 
-    refund = execute_refund(
-        service_client=service_client,
-        order_id=order_id,
-        lane=2,
-        return_transport_ngwee=breakdown.return_transport,
-        customer_rail=refund_rail,
-        customer_momo=refund_momo,
-        idempotency_key=f"return-{return_id}",
-        # Scope the refund to the single returned item (and its prorated outbound
-        # delivery) instead of the whole order, matching the previewed breakdown.
-        item_ngwee_override=item_ngwee,
-        delivery_fee_ngwee_override=outbound_delivery,
-    )
+    try:
+        refund = execute_refund(
+            service_client=service_client,
+            order_id=order_id,
+            lane=2,
+            return_transport_ngwee=breakdown.return_transport,
+            customer_rail=refund_rail,
+            customer_momo=refund_momo,
+            idempotency_key=f"return-{return_id}",
+            # Scope the refund to the single returned item (and its prorated outbound
+            # delivery) instead of the whole order, matching the previewed breakdown.
+            item_ngwee_override=item_ngwee,
+            delivery_fee_ngwee_override=outbound_delivery,
+        )
+    except Exception:
+        # A return left 'requested' with no refund behind it would hold the shop's earnings
+        # and block the buyer from asking again. Close it; a refund that did get created
+        # keeps the return (the refund owns the money).
+        _reject_return_without_refund(service_client, return_id=return_id, order_id=order_id)
+        raise
 
     if refund.amount_ngwee != breakdown.refund_ngwee:
         raise AppError(
