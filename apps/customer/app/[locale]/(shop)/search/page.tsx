@@ -297,7 +297,12 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     searchResponse?.kind_totals != null ? kindTotalsToTabCounts(searchResponse.kind_totals) : null;
   const tabCounts = rawTabCounts ? withoutHiddenKinds(rawTabCounts, hiddenKinds) : null;
   const visibleResponse = searchResponse
-    ? withVisibleResults(searchResponse, availability, tabCounts)
+    ? withVisibleResults(
+        searchResponse,
+        availability,
+        tabCounts,
+        activeKind === "all" && encodeSearchFilters(filterState).toString().length === 0,
+      )
     : null;
 
   const view = resolveSearchPageView({
