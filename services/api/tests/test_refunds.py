@@ -627,6 +627,50 @@ class TestExecuteRefundPaths:
         assert stored["breakdown"]["restocking_fee_bps"] == 0
 
     @patch("app.services.refunds.execute.post_transaction")
+    def test_resume_processing_lane2_keeps_full_item_refund(self, mock_post: MagicMock) -> None:
+        """A crash-resumed pilot refund must post the same legs, not the fee-based ones."""
+        mock_post.return_value = _posted_txn("resume-lane2-full")
+        fake = FakeSupabaseClient()
+        _seed_order(fake, item_total=200_000, delivery_fee=10_000, released=False)
+        fake.tables["platform_config"].rows.append(
+            {"key": "restocking_fee_bps", "value": DEFAULT_RESTOCKING_FEE_BPS}
+        )
+        source_key = "return-resume-1"
+        fake.tables["refunds"].rows.append(
+            {
+                "id": REFUND_ID,
+                "order_id": ORDER_ID,
+                "source_key": source_key,
+                "lane": 2,
+                "amount_ngwee": 200_000,
+                "status": "processing",
+                "breakdown": {
+                    "lane": 2,
+                    "phase": "pre_release",
+                    "idempotency_key": source_key,
+                    "full_item_refund": True,
+                },
+            }
+        )
+        service = FakeServiceClient(fake)
+
+        result = execute_refund(
+            service_client=service,
+            order_id=ORDER_ID,
+            lane=2,
+            customer_momo=CUSTOMER_MOMO,
+            idempotency_key=source_key,
+            full_item_refund=True,
+        )
+
+        assert result.amount_ngwee == 200_000
+        call = mock_post.call_args.kwargs
+        assert call["template"] == LedgerTemplate.REFUND_LANE2
+        assert call["refund_to_customer_ngwee"] == 200_000
+        assert call["restocking_fee_ngwee"] == 0
+        assert call["vendor_retained_ngwee"] == 0
+
+    @patch("app.services.refunds.execute.post_transaction")
     def test_lane2_without_flag_still_deducts_fees(self, mock_post: MagicMock) -> None:
         """Disputes and admin lane-2 refunds are untouched by the pilot change."""
         mock_post.return_value = _posted_txn("pre-lane2-default")
