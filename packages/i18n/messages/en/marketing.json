@@ -34,7 +34,7 @@
     },
     "howItWorks": {
       "heading": "How Convergeo works",
-      "step1": "Discover products, services and events from sellers across Zambia.",
+      "step1": "Discover products from sellers across Zambia.",
       "step2": "Pay with MTN or Airtel mobile money, card, or cash on delivery when your order qualifies.",
       "step3": "Your order is delivered or ready for pickup.",
       "step4": "We step in if anything goes wrong."
@@ -70,7 +70,7 @@
       "heading": "Send a message",
       "nameLabel": "Your name",
       "namePlaceholder": "e.g. Chanda Mwansa",
-      "phoneLabel": "Phone or email (optional)",
+      "phoneLabel": "Phone or email",
       "phonePlaceholder": "So we can reply to you",
       "messageLabel": "Message",
       "messagePlaceholder": "How can we help?",
@@ -87,7 +87,9 @@
         "messageRequired": "Please write a message.",
         "messageTooShort": "Please add a little more detail.",
         "messageTooLong": "That message is too long — please shorten it.",
-        "contactTooLong": "That contact detail is too long."
+        "contactTooLong": "That contact detail is too long.",
+        "contactRequired": "Please give a phone number or email so we can reply.",
+        "contactInvalid": "Enter a valid phone number or email address."
       }
     }
   },

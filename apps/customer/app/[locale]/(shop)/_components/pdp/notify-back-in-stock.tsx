@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import { subscribeBackInStock } from "../../../../../lib/engagement-api";
 
+import { useHasSimilarItems } from "./use-has-similar-items";
+
 type NotifyBackInStockProps = {
   listingId: string;
   locale: string;
@@ -16,12 +18,9 @@ type NotifyBackInStockProps = {
  * Out-of-stock replacement for Add to cart (Amazon "Currently unavailable",
  * Takealot "Notify me"): a secondary alert CTA plus a route to similar items.
  */
-export function NotifyBackInStock({
-  listingId,
-  locale,
-  similarHref,
-}: NotifyBackInStockProps) {
+export function NotifyBackInStock({ listingId, locale, similarHref }: NotifyBackInStockProps) {
   const t = useTranslations("catalog.backInStock");
+  const hasSimilarItems = useHasSimilarItems();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
 
   const onClick = async () => {
@@ -44,9 +43,7 @@ export function NotifyBackInStock({
 
   return (
     <div className="flex flex-col gap-2" data-testid="pdp-out-of-stock">
-      <p className="m-0 font-display text-lg font-bold text-discount">
-        {t("unavailable")}
-      </p>
+      <p className="m-0 font-display text-lg font-bold text-discount">{t("unavailable")}</p>
       {state === "done" ? (
         <p
           role="status"
@@ -77,12 +74,14 @@ export function NotifyBackInStock({
           {t("notifyMe")}
         </button>
       )}
-      <a
-        href={similarHref}
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
-      >
-        {t("seeSimilar")}
-      </a>
+      {hasSimilarItems ? (
+        <a
+          href={similarHref}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+        >
+          {t("seeSimilar")}
+        </a>
+      ) : null}
     </div>
   );
 }

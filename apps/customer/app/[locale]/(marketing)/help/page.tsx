@@ -7,8 +7,10 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
+
 import { HelpSearch } from "./_components/help-search";
-import { buildSearchIndex } from "./_lib/content";
+import { buildSearchIndex, getAllArticles, isHelpArticleVisible } from "./_lib/content";
 
 import type { Metadata } from "next";
 
@@ -69,7 +71,11 @@ export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const index = buildSearchIndex();
+  const availability = await getStorefrontAvailability();
+  // Pilot gate: hide event ticket articles while events_live is off.
+  const index = buildSearchIndex(
+    getAllArticles().filter((article) => isHelpArticleVisible(article, availability)),
+  );
   const clientMessages = await loadMarketing(locale);
 
   return (

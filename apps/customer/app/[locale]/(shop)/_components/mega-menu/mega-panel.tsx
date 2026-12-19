@@ -16,6 +16,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { SecondaryLink } from "../../../../../lib/secondary-link";
+import { isPathAvailable } from "../../../../../lib/storefront-availability";
 
 import {
   recordBrowsedCategory,
@@ -75,7 +76,11 @@ export default function MegaPanel({
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
-    setBrowsed(readBrowsedCategories());
+    const availability = {
+      services: labels.showServices !== false,
+      events: labels.showEvents !== false,
+    };
+    setBrowsed(readBrowsedCategories().filter((item) => isPathAvailable(item.href, availability)));
     const header = document.querySelector('[data-testid="shop-header"]');
     setTop(header ? Math.round(header.getBoundingClientRect().bottom) : 0);
   }, []);
@@ -102,26 +107,46 @@ export default function MegaPanel({
   );
 
   const entries = useMemo(() => {
-    const list: Array<{ group: "foryou" | "products" | "services" | "events"; entry: RailEntry }> =
-      [];
+    const list: Array<{
+      group: "foryou" | "products" | "services" | "events";
+      entry: RailEntry;
+    }> = [];
     if (browsed.length > 0) {
-      list.push({ group: "foryou", entry: { id: FOR_YOU_ID, label: labels.forYou, dept: null } });
+      list.push({
+        group: "foryou",
+        entry: { id: FOR_YOU_ID, label: labels.forYou, dept: null },
+      });
     }
     if (model) {
       for (const dept of model.products) {
-        list.push({ group: "products", entry: { id: dept.id, label: dept.label, dept } });
+        list.push({
+          group: "products",
+          entry: { id: dept.id, label: dept.label, dept },
+        });
       }
-      list.push({
-        group: "services",
-        entry: { id: model.services.id, label: model.services.label, dept: model.services },
-      });
-      list.push({
-        group: "events",
-        entry: { id: model.events.id, label: model.events.label, dept: model.events },
-      });
+      if (labels.showServices !== false) {
+        list.push({
+          group: "services",
+          entry: {
+            id: model.services.id,
+            label: model.services.label,
+            dept: model.services,
+          },
+        });
+      }
+      if (labels.showEvents !== false) {
+        list.push({
+          group: "events",
+          entry: {
+            id: model.events.id,
+            label: model.events.label,
+            dept: model.events,
+          },
+        });
+      }
     }
     return list;
-  }, [browsed, labels.forYou, model]);
+  }, [browsed, labels.forYou, labels.showServices, labels.showEvents, model]);
 
   const resolvedActiveId =
     activeId && entries.some((item) => item.entry.id === activeId)
@@ -202,7 +227,11 @@ export default function MegaPanel({
   };
 
   const handleNavigate = (link: MenuLink) => () => {
-    recordBrowsedCategory({ slug: link.slug, label: link.label, href: link.href });
+    recordBrowsedCategory({
+      slug: link.slug,
+      label: link.label,
+      href: link.href,
+    });
     onClose();
   };
 

@@ -7,7 +7,7 @@ import { POST } from "./route";
 
 const body = {
   name: "Chanda",
-  contact: "",
+  contact: "chanda@example.com",
   message: "Please help me with my order thanks.",
 };
 

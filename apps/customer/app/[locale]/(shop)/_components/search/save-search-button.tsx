@@ -10,11 +10,7 @@ type SaveSearchButtonProps = {
 };
 
 /** Saves the current query (POST /me/saved-searches) for new-match alerts. */
-export function SaveSearchButton({
-  locale,
-  query,
-  labels,
-}: SaveSearchButtonProps) {
+export function SaveSearchButton({ locale, query, labels }: SaveSearchButtonProps) {
   const [state, setState] = useState<"idle" | "busy" | "saved">("idle");
 
   const onClick = async () => {
