@@ -95,7 +95,11 @@ export function ServiceEditView({ locale, serviceId }: ServiceEditViewProps) {
         serviceId={serviceId}
         initialService={load.service}
       />
-      <ServicePackagesEditor serviceId={serviceId} />
+      <ServicePackagesEditor
+        serviceId={serviceId}
+        category={load.service.category}
+        bookable={load.service.bookable}
+      />
     </>
   );
 }
