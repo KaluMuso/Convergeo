@@ -735,5 +735,15 @@
       "months": "in about {count} months"
     },
     "badge": "Made to order · ready {when}"
+  },
+  "services": {
+    "categories": {
+      "lodging": "Lodging & stays",
+      "property": "Property",
+      "fitness": "Fitness & wellness",
+      "rentals": "Rentals",
+      "family-fun": "Family fun",
+      "staffing": "Staffing & hire"
+    }
   }
 }

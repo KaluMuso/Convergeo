@@ -612,5 +612,15 @@
       "months": "⚠ in about {count} months"
     },
     "badge": "⚠ Made to order · ready {when}"
+  },
+  "services": {
+    "categories": {
+      "lodging": "Ukugona & ukusanga icisenge",
+      "property": "Property",
+      "fitness": "Fitness & ubwelele",
+      "rentals": "Ukubolela",
+      "family-fun": "Ukwisangalala kwa pa pamily",
+      "staffing": "Ukupangila abantu"
+    }
   }
 }

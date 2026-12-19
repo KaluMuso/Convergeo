@@ -612,5 +612,15 @@
       "months": "⚠ in about {count} months"
     },
     "badge": "⚠ Made to order · ready {when}"
+  },
+  "services": {
+    "categories": {
+      "lodging": "Malo ogona ndi kusungira",
+      "property": "Nyumba ndi malo",
+      "fitness": "Fitness ndi thanzi",
+      "rentals": "Kubwereketsa",
+      "family-fun": "Zosangalatsa banja",
+      "staffing": "Kupereka ogwira ntchito"
+    }
   }
 }

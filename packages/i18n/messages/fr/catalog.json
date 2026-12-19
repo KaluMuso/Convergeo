@@ -633,5 +633,15 @@
       "months": "dans environ {count} mois"
     },
     "badge": "Fabriqué sur commande · prêt {when}"
+  },
+  "services": {
+    "categories": {
+      "lodging": "Hébergement et séjours",
+      "property": "Immobilier",
+      "fitness": "Fitness et bien-être",
+      "rentals": "Locations",
+      "family-fun": "Loisirs en famille",
+      "staffing": "Personnel et recrutement"
+    }
   }
 }
