@@ -187,6 +187,19 @@
         "attempts": "{count, plural, one {# attempt} other {# attempts}}",
         "nextRetry": "Next retry {at}"
       }
+    },
+    "views": {
+      "eventTicketSales": {
+        "title": "Event ticket sales",
+        "subtitle": "Published events with tickets sold per tier. Read-only.",
+        "empty": "No events with ticket sales.",
+        "loading": "Loading event ticket sales…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view event sales.",
+        "error": "Could not load event ticket sales.",
+        "totalSold": "{count} tickets sold",
+        "tierSold": "{sold} sold"
+      }
     }
   },
   "hubs": {
