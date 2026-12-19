@@ -8,6 +8,8 @@ import { configApi, type FeatureFlag } from "./api";
 import { ConfirmDiffDialog } from "./ConfirmDiffDialog";
 import { isDangerousFeatureFlag } from "./flag-editor-danger";
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function FlagEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<FeatureFlag[]>([]);
@@ -91,7 +93,7 @@ export function FlagEditor() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 max-w-full space-y-3" data-testid="config-flag-editor">
       {rows.map((row) => {
         const isPendingRow = pending?.flag === row.flag;
         const checked = isPendingRow ? pending.to : row.enabled;
@@ -103,10 +105,12 @@ export function FlagEditor() {
         return (
           <div
             key={row.flag}
-            className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div>
-              <p className="font-mono text-sm text-text">{row.flag}</p>
+            <div className="min-w-0">
+              <p id={`flag-label-${row.flag}`} className="break-all font-mono text-sm text-text">
+                {row.flag}
+              </p>
               <p className="text-xs text-muted">{row.description}</p>
             </div>
             <label className="inline-flex min-h-11 items-center gap-2">
@@ -114,8 +118,10 @@ export function FlagEditor() {
                 type="checkbox"
                 role="switch"
                 data-testid={`flag-toggle-${row.flag}`}
+                aria-labelledby={`flag-label-${row.flag}`}
                 checked={checked}
                 disabled={toggleDisabled}
+                className={`size-5 ${FOCUS_RING}`}
                 onChange={(event) => requestToggle(row.flag, row.enabled, event.target.checked)}
               />
               <span className="text-sm">{statusLabel(checked)}</span>

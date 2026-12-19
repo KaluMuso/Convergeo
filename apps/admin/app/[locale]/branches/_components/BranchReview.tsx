@@ -21,6 +21,8 @@ import { FlagList } from "./FlagList";
 
 type Props = { locale: string; branchId: string };
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function BranchReview({ locale, branchId }: Props) {
   const t = useTranslations("admin");
   const [detail, setDetail] = useState<BranchDetail | null>(null);
@@ -86,16 +88,19 @@ export function BranchReview({ locale, branchId }: Props) {
   const openFlags = detail.flags.filter((flag) => flag.status === "open");
   const reviewable = detail.branch_status === "pending_review";
   const row = (label: string, value: React.ReactNode) => (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 text-sm">
+    <div className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,9rem)_1fr] sm:gap-2">
       <dt className="text-muted">{label}</dt>
-      <dd className="m-0 text-text">{value}</dd>
+      <dd className="m-0 min-w-0 break-words text-text">{value}</dd>
     </div>
   );
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4" data-testid="branch-review">
       <header className="space-y-1">
-        <Link href={`/${locale}/branches`} className="text-sm text-primary no-underline">
+        <Link
+          href={`/${locale}/branches`}
+          className={`inline-flex min-h-11 items-center text-sm text-primary no-underline ${FOCUS_RING}`}
+        >
           {t("branches.detail.back")}
         </Link>
         <h1 className="m-0 font-serif text-xl text-text">{detail.display_name}</h1>
@@ -228,10 +233,11 @@ export function BranchReview({ locale, branchId }: Props) {
 
       {reviewable ? (
         <section className="space-y-2 rounded-md border border-border bg-surface p-3">
-          <label className="flex flex-col gap-1 text-sm text-text-2">
+          <label className="flex flex-col gap-1 text-sm text-text-2" htmlFor="branch-review-note">
             {t("branches.detail.note")}
             <textarea
-              className="min-h-20 rounded-md border border-border bg-surface p-2 text-sm text-text"
+              id="branch-review-note"
+              className={`min-h-20 w-full max-w-full rounded-md border border-border bg-surface p-2 text-sm text-text ${FOCUS_RING}`}
               maxLength={1000}
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -249,7 +255,7 @@ export function BranchReview({ locale, branchId }: Props) {
             <button
               type="button"
               disabled={busy || openFlags.length > 0}
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-surface disabled:opacity-60"
+              className={`inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-surface disabled:opacity-60 ${FOCUS_RING}`}
               onClick={() => void decide("approve")}
             >
               {t("branches.actions.approve")}
@@ -257,7 +263,7 @@ export function BranchReview({ locale, branchId }: Props) {
             <button
               type="button"
               disabled={busy}
-              className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+              className={`inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm ${FOCUS_RING}`}
               onClick={() => void decide("request-info")}
             >
               {t("branches.actions.requestInfo")}
@@ -265,7 +271,7 @@ export function BranchReview({ locale, branchId }: Props) {
             <button
               type="button"
               disabled={busy}
-              className="inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger"
+              className={`inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger ${FOCUS_RING}`}
               onClick={() => void decide("reject")}
             >
               {t("branches.actions.reject")}

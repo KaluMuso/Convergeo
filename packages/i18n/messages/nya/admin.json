@@ -1,0 +1,33 @@
+{
+  "config": {
+    "busyMode": {
+      "title": "⚠ Busy mode"
+    },
+    "categories": {
+      "title": "⚠ Category tree"
+    },
+    "deliveryZones": {
+      "title": "⚠ Delivery zones"
+    },
+    "flags": {
+      "title": "⚠ Feature flags"
+    },
+    "platform": {
+      "title": "⚠ Platform knobs"
+    }
+  },
+  "branches": {
+    "flags": {
+      "title": "⚠ Duplicate flags",
+      "subtitle": "⚠ Possible duplicate shops found by name, phone, payout number, GPS or photo."
+    }
+  },
+  "clips": {
+    "analytics": {
+      "title": "⚠ Clip cost dashboard"
+    },
+    "reports": {
+      "title": "⚠ Clip reports"
+    }
+  }
+}

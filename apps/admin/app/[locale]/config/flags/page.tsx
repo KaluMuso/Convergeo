@@ -31,7 +31,9 @@ export default async function FlagsConfigPage({ params }: PageProps) {
       titleKey="flags.title"
       subtitleKey="flags.subtitle"
     >
-      <FlagEditor />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <FlagEditor />
+      </div>
     </ConfigPageShell>
   );
 }

@@ -251,7 +251,8 @@
       "subtitle": "Lusaka delivery bands and fees (ngwee).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
-      "active": "Active"
+      "active": "Active",
+      "empty": "No delivery zones configured yet."
     },
     "areaPricing": {
       "title": "Area pricing",
@@ -361,6 +362,8 @@
       "moveDown": "Move down",
       "moveChildrenPrompt": "This category has children. Move the entire subtree?",
       "moveChildrenConfirm": "Move with children",
+      "treeEmptyTitle": "No categories in the tree",
+      "treeEmptyBody": "When categories exist in the catalog they appear here for reordering and visibility.",
       "orphanWarning": "Cannot move without children — enable move-with-children.",
       "rootOption": "Root (no parent)",
       "look": {
