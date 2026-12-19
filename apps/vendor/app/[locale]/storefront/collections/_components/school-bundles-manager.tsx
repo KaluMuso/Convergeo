@@ -166,6 +166,8 @@ export function SchoolBundlesManager({ locale }: { locale: string }) {
     );
   }
 
+  const bundleList = collections ?? [];
+
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="school-bundles-manager">
       <header className="space-y-2">
@@ -219,11 +221,11 @@ export function SchoolBundlesManager({ locale }: { locale: string }) {
 
       <section className="flex min-w-0 flex-col gap-3">
         <h2 className="font-medium text-text">{t("listHeading")}</h2>
-        {collections.length === 0 ? (
+        {bundleList.length === 0 ? (
           <VendorEmptyState title={t("empty")} />
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {collections.map((collection) => (
+            {bundleList.map((collection) => (
               <li
                 key={collection.id}
                 className="rounded-lg border border-border bg-bg-2 p-4"
