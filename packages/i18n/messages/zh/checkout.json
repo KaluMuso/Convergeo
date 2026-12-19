@@ -67,6 +67,7 @@
     "escrowTeaser": "使用 MTN 或 Airtel Mobile Money 或银行卡支付 — 我们托管款项直至您确认收货。",
     "stockUnavailableNotice": "有一件商品已售完。请先检查购物车。",
     "summaryHeading": "订单摘要",
+    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "卖家 {index}/{total}",
     "mergeRecoveryTitle": "请检查购物车",
     "mergeRecoveryBody": "您登录前加入过商品。没有删除任何东西。请在下面选择保留哪些。",
@@ -157,6 +158,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "请添加电话号码，以便卖家或骑手就取货或送货联系您。",
       "contactOnlyNote": "我们仅使用此号码就本订单与您联系。退款将退回到您付款时使用的 Mobile Money 号码。",
       "saveContactPhone": "保存号码并继续",
@@ -193,9 +195,6 @@
         "tip2": "填写您的区域和街道，以及大门的标识，例如颜色。",
         "tip3": "请保持手机开机，骑手可能会拨打您的下单号码来找您。",
         "landmarkRequired": "请填写地标和区域，方便骑手找到您。",
-        "cutoffTitle": "下午2点前下单，当天送达",
-        "cutoffBefore": "卢萨卡时间 14:00 前下单，有货的商品通常在卖家确认后当天发出。",
-        "cutoffAfter": "卢萨卡已过 14:00，有货的商品通常在卖家确认后明天发出。",
         "cutoffMadeToOrder": "为您定做的商品做好后发出。每件商品都写了需要几天。",
         "promiseToday": "今天送达，{start}–{end}",
         "promiseTomorrow": "明天送达，{start}–{end}",
@@ -277,7 +276,8 @@
       "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "确认您的订单",
@@ -366,7 +366,8 @@
         "helpBody": "请在发货前带上订单号联系我们。",
         "contactCta": "联系我们",
         "continueShopping": "继续购物"
-      }
+      },
+      "neutralTitle": "您的订单"
     },
     "ussd": {
       "title": "请查看您的手机",

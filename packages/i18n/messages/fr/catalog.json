@@ -90,7 +90,7 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait dans tout le pays."
+      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait auprès des vendeurs participants."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
@@ -98,8 +98,8 @@
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
-      "fallbackTitle": "Achetez produits, services et événements partout en Zambie",
-      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ou retrait partout en Zambie.",
+      "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
+      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait auprès des vendeurs participants.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
       "placeholder": {
@@ -114,7 +114,9 @@
         "previous": "Diapositive précédente",
         "next": "Diapositive suivante",
         "slideOf": "Diapositive {current} sur {total}",
-        "ariaLabel": "Carrousel hero de la page d'accueil"
+        "ariaLabel": "Carrousel hero de la page d'accueil",
+        "pause": "Pause",
+        "resume": "Reprendre"
       },
       "slides": {
         "fashion": {
@@ -138,7 +140,7 @@
     "trust": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
-      "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
+      "fulfillment": "Livraison à Lusaka. Retrait auprès des vendeurs participants.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
@@ -193,9 +195,7 @@
       "recentViewProduct": "Voir {name}"
     },
     "sellCta": {
-      "title": "Vous voulez vendre sur Convergeo ?",
-      "body": "Créez un compte vendeur, vérifiez votre identité et commencez à publier. Voyez comment ça marche.",
-      "cta": "Comment vendre"
+      "title": "Vous voulez vendre sur Convergeo ?"
     },
     "flash": {
       "defaultTag": "⚡ Offre flash",
@@ -431,6 +431,7 @@
     "variants": {
       "groupLabel": "{group} : {value}",
       "choose": "Choisir {group}",
+      "selected": "Sélectionné : {value}",
       "soldOut": "{value} (épuisé)",
       "unavailable": "{value} (indisponible avec vos autres choix)",
       "required": "Choisissez {options} pour ajouter cet article au panier",
@@ -597,9 +598,6 @@
     "failed": "Impossible d'enregistrer cette recherche. Réessayez."
   },
   "delivery": {
-    "deliveryToday": "Livraison à Lusaka aujourd'hui",
-    "deliveryTomorrow": "Livraison à Lusaka demain",
-    "deliveryDays": "Livraison à Lusaka sous {min} à {max} jours",
     "pickupToday": "Retrait aujourd'hui",
     "pickupTomorrow": "Retrait demain",
     "pickupDays": "Retrait sous {min} à {max} jours"

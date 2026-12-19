@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -24,6 +27,22 @@ const items: BottomNavItem[] = [
 describe("BottomNav", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("is solid chrome, with dim inactive tabs and a bold active tab", () => {
+    render(<BottomNav items={items} ariaLabel="Main navigation" />);
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(nav).toHaveClass("v-chrome", "v-chrome--bottom");
+    const active = screen.getByRole("link", { name: /Home/ });
+    const inactive = screen.getByRole("link", { name: /Browse/ });
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active).toHaveClass("text-primary");
+    expect(inactive).toHaveClass("text-text-3");
+  });
+
+  it("styles an active-tab top indicator in the chrome css", () => {
+    const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
+    expect(css).toMatch(/\.v-bottom-nav\.v-chrome \[aria-current="page"\]::before/);
   });
 
   it("renders 5 config-driven slots", () => {

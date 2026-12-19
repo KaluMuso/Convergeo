@@ -16,6 +16,8 @@ export type StorefrontConfig = {
   /** Pilot gate: false = services / events show "coming soon" and are not bookable. */
   servicesLive: boolean;
   eventsLive: boolean;
+  /** Per-checkout pilot cap (ngwee); null when unset or off. */
+  pilotMaxOrderNgwee: number | null;
 };
 
 export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -26,6 +28,7 @@ export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   birthdays: false,
   servicesLive: false,
   eventsLive: false,
+  pilotMaxOrderNgwee: null,
 };
 
 function nonNegativeInt(value: unknown): number | null {
@@ -47,6 +50,10 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
     birthdays: record.birthday_greetings_enabled === true,
     servicesLive: record.services_live === true,
     eventsLive: record.events_live === true,
+    pilotMaxOrderNgwee: (() => {
+      const cap = nonNegativeInt(record.pilot_max_order_ngwee);
+      return cap !== null && cap > 0 ? cap : null;
+    })(),
   };
 }
 
@@ -57,7 +64,10 @@ export async function fetchStorefrontConfig(): Promise<StorefrontConfig> {
     return EMPTY_STOREFRONT_CONFIG;
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60 } });
+    const response = await fetch(url, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2_000),
+    });
     if (!response.ok) {
       return EMPTY_STOREFRONT_CONFIG;
     }

@@ -55,6 +55,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `rfq_opened`                    | vendor | Customer opens a request                 | orders@        | DB trigger on outbox | yes                   |
 | `rfq_job_broadcast`             | vendor | Job matches the vendor's category        | orders@        | DB trigger on outbox | yes                   |
 | `enquiry_opened`                | vendor | Customer asks a question                 | orders@        | Dispatcher writes it | no                    |
+| `product_question_asked`        | vendor | Customer asks a product question         | orders@        | Dispatcher writes it | no                    |
+| `review_received`               | vendor | Customer leaves a review                 | orders@        | Dispatcher writes it | no                    |
 | `return-vendor-action-required` | vendor | Customer starts a return                 | orders@        | Dispatcher writes it | no                    |
 | `dispute_opened`                | vendor | Dispute opened on the vendor's order     | orders@        | DB trigger on table  | yes                   |
 | `payout_sent`                   | vendor | Payout sent                              | payments@      | DB trigger on outbox | yes                   |

@@ -70,6 +70,7 @@
     "escrowTeaser": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery.",
     "stockUnavailableNotice": "One item is sold out. Check your cart before you go on.",
     "summaryHeading": "Order summary",
+    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "Seller {index} of {total}",
     "mergeRecoveryTitle": "Check your cart",
     "mergeRecoveryBody": "You added items before you signed in. Nothing was removed. Choose what to keep below.",
@@ -160,6 +161,7 @@
       "savePhone": "Save number and continue",
       "saveFailed": "We couldn't continue. Check your network and try again.",
       "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
       "needContactPhone": "Add a phone number so the seller or rider can call you about your pickup or delivery.",
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
       "saveContactPhone": "Save number and continue",
@@ -196,9 +198,9 @@
         "tip2": "Add your area and street, and something that marks your gate, like its colour.",
         "tip3": "Keep your phone on. The rider may call your checkout number to find you.",
         "landmarkRequired": "Add a landmark and area so the rider can find you.",
-        "cutoffTitle": "Order before 2 pm, get it today",
-        "cutoffBefore": "Order before 14:00 (Lusaka time) and items in stock usually go out today, after the seller says yes.",
-        "cutoffAfter": "It's after 14:00 in Lusaka, so items in stock usually go out tomorrow, after the seller says yes.",
+        "cutoffTitle": "When will it arrive?",
+        "cutoffBefore": "Lusaka delivery. If the shop confirms your order before 14:00, it leaves the shop today. Most orders arrive the next day.",
+        "cutoffAfter": "The shop confirmed after 14:00, so your order leaves the shop tomorrow. Most orders arrive the day after.",
         "cutoffMadeToOrder": "Items made for you go out when they are ready. Each item shows how many days.",
         "promiseToday": "Delivery today, {start}–{end}",
         "promiseTomorrow": "Delivery tomorrow, {start}–{end}",
@@ -236,7 +238,7 @@
     "payment": {
       "title": "How you will pay",
       "subtitle": "Choose how to pay. You check everything on the next screen before you order.",
-      "momo": "Mobile money",
+      "momo": "Mobile Money",
       "card": "Debit or credit card",
       "cod": "Pay when it arrives (cash on delivery)",
       "railMtn": "MTN Mobile Money",
@@ -280,7 +282,8 @@
       "codNeedsVerifiedPhone": "Cash on delivery needs a verified phone number. Pay with Mobile Money or card, or collect in store.",
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
+      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "review": {
       "title": "Review your order",
@@ -291,7 +294,7 @@
       "deliveryFees": "Delivery fees",
       "total": "Total",
       "paymentMethod": "How you will pay",
-      "methodMomo": "Mobile money ({rail})",
+      "methodMomo": "Mobile Money ({rail})",
       "methodCard": "Card (safe Lenco page)",
       "methodCod": "Pay when it arrives (cash on delivery)",
       "railMtn": "MTN Mobile Money",
@@ -370,7 +373,8 @@
         "helpBody": "Contact us with your order number before it is sent out.",
         "contactCta": "Contact us",
         "continueShopping": "Continue shopping"
-      }
+      },
+      "neutralTitle": "Your order"
     },
     "ussd": {
       "title": "Check your phone",

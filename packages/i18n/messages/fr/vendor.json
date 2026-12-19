@@ -61,10 +61,9 @@
       "headline": "Publication gratuite.",
       "headlineEmphasis": "Payez seulement quand vous vendez.",
       "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
-      "primaryCta": "Commencer à vendre — créer un compte",
       "secondaryCta": "Voir les commissions",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "Les vendeurs bénéficient de l'offre gratuite (jusqu'à 30 annonces) une fois leur identité vérifiée et approuvée."
+      "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20."
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -111,21 +110,16 @@
     "howItWorks": {
       "heading": "Comment ça marche",
       "steps": {
-        "signup": {
-          "title": "Connectez-vous avec votre invitation",
-          "description": "Utilisez l'invitation reçue pour vous connecter à l'application vendeur sur mobile ou ordinateur — sans frais initiaux."
-        },
+        "signup": {},
         "kyc": {
-          "title": "Vérifiez votre identité",
-          "description": "Téléversez votre NRC et un selfie. Approbation le jour même pour la plupart des vendeurs."
+          "title": "Vérifiez votre identité"
         },
         "list": {
           "title": "Publiez vos premiers produits",
           "description": "Rattachez-vous à notre catalogue ou publiez en mode rapide. Consultez votre commission avant de publier."
         },
         "sell": {
-          "title": "Vendez à vos clients",
-          "description": "Les commandes arrivent dans votre tableau de bord. Pendant le pilote, les clients paient en espèces à la livraison. Les versements en ligne arrivent bientôt."
+          "title": "Vendez à vos clients"
         }
       }
     },
@@ -135,8 +129,7 @@
       "tiers": {
         "t1": {
           "badge": "T1 · Vendeur",
-          "title": "Vendez le jour même",
-          "description": "Photo du NRC + selfie. Jusqu'à 30 annonces ; les 5 premières commandes plafonnées à K500 chacune."
+          "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune."
         },
         "t2": {
           "badge": "T2 · Entreprise vérifiée",
@@ -156,36 +149,29 @@
       }
     },
     "payout": {
-      "heading": "Versements en ligne : bientôt disponibles",
-      "promise": "Pendant le pilote, les clients paient en espèces à la livraison.",
-      "body": "Les paiements des clients sont conservés sous séquestre jusqu'à la livraison. Les versements vers votre numéro Mobile Money arrivent bientôt ; d'ici là, nous confirmerons les détails de règlement avec chaque vendeur."
+      "promise": "Pendant le pilote, les clients paient en espèces à la livraison."
     },
     "faq": {
       "heading": "Questions fréquentes",
       "items": {
         "fees": {
           "question": "Y a-t-il des frais mensuels ?",
-          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. L'offre gratuite comprend jusqu'à 30 annonces."
+          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez publier 30 produits le premier mois, puis 20."
         },
         "payout": {
-          "question": "Quand suis-je payé ?",
-          "answer": "Les clients paient par Mobile Money, carte ou paiement à la livraison. Les versements en ligne arrivent bientôt — nous confirmerons le calendrier avec chaque vendeur."
+          "question": "Quand suis-je payé ?"
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
           "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
         },
         "kyc": {
-          "question": "Combien de temps prend la vérification ?",
-          "answer": "Les vendeurs T1 avec un NRC valide et un selfie sont généralement approuvés le jour même. Rien n'est mis en ligne avant la réussite du KYC."
+          "question": "Combien de temps prend la vérification ?"
         }
       }
     },
     "cta": {
       "heading": "Prêt à vendre sur Convergeo ?",
-      "body": "Créez votre compte vendeur, vérifiez votre identité et commencez à publier dès votre approbation. Les outils d'annonces ne se débloquent qu'après l'approbation par un administrateur.",
-      "button": "Créer un compte vendeur",
-      "loadingLabel": "Ouverture de l'onboarding invitation",
       "haveAccountSignIn": "Vous avez déjà un compte vendeur ? Connectez-vous"
     }
   },
@@ -245,7 +231,6 @@
       "legalNameHelp": "Il doit être identique au nom de votre mobile money.",
       "momoLabel": "Numéro mobile money",
       "momoPlaceholder": "ex. 0977123456",
-      "momoHelp": "Numéro MTN ou Airtel à votre nom. Nous y envoyons votre argent.",
       "continue": "Continuer",
       "uploading": "Importation…",
       "capture": "Prendre une photo",
@@ -349,7 +334,6 @@
       "submitFailed": "Envoi impossible. Vérifiez votre connexion et réessayez.",
       "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "authRequired": "Connectez-vous pour terminer l'inscription vendeur.",
-      "permissionDenied": "Cette inscription appartient à un autre compte. Connectez-vous avec le numéro invité ou contactez-nous.",
       "draftLocked": "Vous êtes approuvé : la boutique ne se modifie plus ici. Contactez-nous pour la changer.",
       "notFound": "Inscription introuvable. Contactez-nous.",
       "retryHint": "Vérifiez votre connexion, puis réessayez."
@@ -497,9 +481,6 @@
       "brandPlaceholder": "ex. Samsung",
       "categoryLabel": "Catégorie",
       "categoryPlaceholder": "Choisir une catégorie",
-      "submit": "Envoyer pour vérification",
-      "submitting": "Envoi…",
-      "moderationNotice": "Les acheteurs ne le voient pas avant l'accord de notre équipe.",
       "details": {
         "about": "À propos de cet article",
         "heading": "Détails du produit",
@@ -509,6 +490,19 @@
         "add": "Ajouter un détail",
         "remove": "Supprimer le détail",
         "invalid": "Remplissez chaque détail et sa réponse, ou retirez-le. Chaque nom ne sert qu'une fois. Respectez les limites indiquées."
+      },
+      "photoDraft": {
+        "button": "Remplir à partir d'une photo",
+        "disclosure": "Votre photo n'est envoyée à un service d'IA que si vous touchez ce bouton. Vous vérifiez tout avant utilisation.",
+        "working": "Analyse de votre photo…",
+        "failed": "Impossible pour le moment. Remplissez les détails à la main.",
+        "proposalHeading": "Détails suggérés",
+        "categoryHint": "Ressemble à : {category}. Choisissez la catégorie ci-dessous.",
+        "use": "Utiliser ces détails",
+        "dismiss": "Pas maintenant",
+        "descriptionButton": "Suggérer une description",
+        "descriptionHeading": "Description suggérée",
+        "descriptionUse": "Utiliser cette description"
       }
     },
     "quickList": {
@@ -595,15 +589,14 @@
       "fulfilmentOptionsHelp": "Cochez toutes les options proposées. Au paiement, seules les options acceptées par tous les articles de la commande sont affichées.",
       "fulfilmentOptionsInvalid": "Choisissez au moins un mode de réception pour cet article.",
       "optionLusakaDelivery": "Livraison à Lusaka",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "Retrait dans ma boutique ou mon agence",
-      "optionPickupNationwide": "Retrait national (les acheteurs de tout le pays peuvent venir chercher)",
+      "optionPickupNationwide": "Retrait dans ma boutique ou agence (le client se déplace)",
       "stockLockedHint": "Les articles sur commande ne sont pas comptés en stock ; ils sont toujours disponibles."
     },
     "success": {
       "live": "Votre produit est en vente !",
-      "moderation": "Envoyé. Nous vous dirons sur WhatsApp quand notre équipe l'aura vérifié.",
-      "evidence": "Enregistré. Ajoutez de vraies photos avant de vendre.",
-      "draft": "Enregistré. Pas encore en vente."
+      "evidence": "Enregistré. Ajoutez de vraies photos avant de vendre."
     },
     "errors": {
       "required": "Veuillez remplir ce champ",
@@ -772,7 +765,11 @@
       },
       "delete": {
         "paused_instead": "Cette annonce a des commandes en cours et a été mise en pause au lieu d'être supprimée.",
-        "removed": "Annonce supprimée."
+        "removed": "Annonce supprimée.",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "Impossible de charger les annonces. Réessayez.",
@@ -798,6 +795,7 @@
         "choose": "Choisir une agence",
         "inactive": "Inactive",
         "pooled": "Stock mutualisé disponible : {qty}",
+        "noLocation": "Vous n'avez pas encore d'adresse de boutique. Ajoutez-en une dans votre profil pour que les acheteurs sachent où vous trouver.",
         "delta": "Variation (+ reçu / − retiré)",
         "reason": "Motif",
         "retry": "Réessayer la même opération",
@@ -848,6 +846,7 @@
       "groupNameHint": "Par exemple Couleur, Taille ou Stockage.",
       "showAsSwatches": "Afficher en pastilles de couleur",
       "valueLabel": "Choix {number}",
+      "valueCounter": "{count} sur {max} caractères",
       "swatchColour": "Couleur",
       "removeValue": "Supprimer le choix {value}",
       "remove": "Supprimer",
@@ -880,6 +879,7 @@
         "duplicateGroup": "Chaque option doit avoir un nom différent.",
         "valuesRequired": "Ajoutez au moins un choix à cette option.",
         "valueLabelRequired": "Remplissez ce choix ou supprimez-le.",
+        "valueLabelTooLong": "Utilisez {max} caractères ou moins.",
         "duplicateValue": "Ce choix apparaît deux fois.",
         "invalidSwatch": "Choisissez une couleur pour cette pastille.",
         "tooManyGroups": "Vous pouvez ajouter jusqu'à {max} options.",
@@ -910,8 +910,7 @@
     "guide": {
       "heading": "Conseils pour une annonce qui vend",
       "photos": {
-        "title": "Photos (jusqu'à 8)",
-        "body": "Utilisez la lumière du jour et un fond uni. La première photo est la couverture vue par les acheteurs. Montrez l'avant, l'arrière, les étiquettes et tout défaut."
+        "title": "Photos (jusqu'à 8)"
       },
       "title": {
         "title": "Titre",
@@ -1137,7 +1136,8 @@
       "shipped": "Envoyée",
       "delivered": "Livrée",
       "completed": "Terminée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "readyForRider": "Prêt pour le livreur"
     },
     "fulfilment": {
       "delivery": "Livraison",
@@ -1147,7 +1147,10 @@
       "heading": "Paiement",
       "cod": "Paiement à la livraison — l'acheteur paie à l'arrivée",
       "paid": "Payée — en séquestre jusqu'à la livraison",
-      "unpaid": "Pas encore payée"
+      "unpaid": "Pas encore payée",
+      "cashToCollect": "Espèces à encaisser auprès de l'acheteur",
+      "includesFee": "Frais de livraison inclus",
+      "deliveryFee": "Frais de livraison"
     },
     "items": {
       "heading": "Articles",
@@ -1194,7 +1197,8 @@
         "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
-        "ready_for_pickup": "Le client est invité à venir la retirer chez vous."
+        "ready_for_pickup": "Le client est invité à venir la retirer chez vous.",
+        "ready_for_collection": "Le client est informé que la commande est prête pour le livreur. Remettez ensuite le colis au livreur."
       }
     },
     "success": {
@@ -1202,7 +1206,8 @@
       "rejected": "Commande refusée. L'acheteur est prévenu.",
       "packed": "En préparation.",
       "shipped": "Marquée comme envoyée.",
-      "ready": "Prête pour le retrait."
+      "ready": "Prête pour le retrait.",
+      "readyForRider": "Marqué prêt pour le livreur."
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir cette commande. Tirez vers le bas pour réessayer.",
@@ -1236,7 +1241,8 @@
       "unpaidExplainer": "Le client n'a pas encore payé. N'emballez et n'envoyez rien avant que le paiement soit reçu.",
       "cod": {
         "body": "Le client paie le coursier en espèces à la livraison. Vous n'encaissez rien vous-même.",
-        "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client."
+        "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client.",
+        "callFirst": "Avant d'envoyer cette commande, la boutique ou le livreur doit appeler le numéro du client pour confirmer qu'il est prêt à payer en espèces à la livraison."
       },
       "steps": {
         "confirm": {
@@ -1261,6 +1267,10 @@
         },
         "awaitDelivery": {
           "title": "En route avec le coursier",
+          "body": "Rien à faire. Le coursier livre la commande et nous confirmons la livraison avec le client."
+        },
+        "awaitDeliveryCode": {
+          "title": "En route avec le coursier",
           "body": "Rien à faire. Le client donne un code au coursier pour confirmer la livraison."
         },
         "awaitConfirmation": {
@@ -1278,6 +1288,10 @@
         "unknown": {
           "title": "Vérifiez cette commande",
           "body": "Actualisez pour voir le dernier statut."
+        },
+        "awaitRider": {
+          "title": "Remettez le colis au livreur",
+          "body": "Il est emballé et attend. Quand le livreur le récupère, touchez Marquer comme envoyé et ajoutez le nom ou le téléphone du livreur."
         }
       }
     }
@@ -1434,7 +1448,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "Questions produits"
     },
     "stats": {
       "live": "Live today",
@@ -1469,6 +1484,14 @@
     },
     "sheet": {
       "title": "{action} ?",
+      "titles": {
+        "confirm": "⚠ Do you have this order ready to sell?",
+        "pack": "⚠ Start packing this order?",
+        "ship": "⚠ Mark this order as sent?",
+        "ready_for_pickup": "⚠ Is this order ready for the rider?",
+        "ready_for_collection": "⚠ Is this order ready for the buyer to collect?",
+        "reject": "⚠ Cancel this order?"
+      },
       "body": "{title} · {amount}",
       "confirm": "Oui, continuer",
       "cancel": "Pas maintenant"
@@ -1478,8 +1501,7 @@
       "retryHint": "Vérifiez votre connexion, puis réessayez."
     },
     "emptyNeedsAction": {
-      "title": "Rien ne vous attend",
-      "body": "Les nouvelles commandes apparaissent ici en premier. Nous vous envoyons aussi un message WhatsApp."
+      "title": "Rien ne vous attend"
     },
     "emptyFiltered": {
       "title": "Aucune commande dans cette vue",
@@ -1495,7 +1517,8 @@
       "awaitDelivery": "Avec le coursier",
       "awaitConfirmation": "Livrée — en attente du client",
       "done": "Terminée",
-      "cancelled": "Annulée"
+      "cancelled": "Annulée",
+      "awaitRider": "Ensuite : remettre au livreur"
     },
     "cutoff": {
       "before": "Limite d'expédition 14 h · encore {time}",
@@ -1521,8 +1544,7 @@
       "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
-      "paidOut": "Envoyé (versé)",
-      "ledgerNote": "Nous vous payons après la réception par l'acheteur. Ces chiffres correspondent exactement à votre registre."
+      "paidOut": "Envoyé (versé)"
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
@@ -1572,7 +1594,9 @@
       "otpHelp": "Nous vous avons envoyé un code par e-mail (6 à 8 chiffres). Saisissez-le pour confirmer.",
       "submit": "Enregistrer le numéro",
       "saving": "Enregistrement…",
-      "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent."
+      "success": "Numéro enregistré. Nous attendons 24 heures avant d'y envoyer de l'argent.",
+      "savedZamtelReadOnly": "Numéro mobile money enregistré (Zamtel), se terminant par {last4}",
+      "savedZamtelNote": "Les versements Zamtel ne sont pas encore actifs. Nous conservons ce numéro. Vous pouvez passer à MTN ou Airtel ci-dessous."
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir la page argent. Tirez vers le bas pour réessayer.",
@@ -1585,7 +1609,8 @@
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez.",
       "methodChangeLimit": "Trop de changements aujourd'hui. Réessayez demain.",
       "retryHint": "Vérifiez votre connexion, puis réessayez.",
-      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond."
+      "networkMismatch": "Ce numéro appartient à un autre réseau. Choisissez le réseau qui correspond.",
+      "zamtelUnavailable": "Le mobile money Zamtel n'est pas encore disponible pour les versements. Utilisez un numéro MTN ou Airtel."
     },
     "pilot": {
       "badge": "Pas encore activé",
@@ -1610,8 +1635,7 @@
         "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
         "cta": "Ajouter ou modifier le numéro de versement"
       }
-    },
-    "feeNote": "Dès que votre solde libéré atteint K150, nous envoyons la totalité du solde. Les frais de transfert Lenco (actuellement K8,50) sont déduits de chaque versement et affichés dans votre historique de versements. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi."
+    }
   },
   "scan": {
     "meta": {
@@ -2416,6 +2440,38 @@
       "alreadyQuoted": "Vous avez déjà un devis actif sur cette mission."
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "Questions produits — Convergeo Vendeur",
+      "description": "Approuvez et répondez aux questions des acheteurs sur vos produits."
+    },
+    "title": "Questions produits",
+    "intro": "Les acheteurs ont posé des questions sur vos produits. Approuvez une question pour l'afficher publiquement, ou répondez pour la publier avec votre réponse.",
+    "loading": "Chargement des questions…",
+    "empty": "Aucune question en attente",
+    "results": "{count, plural, one {# question en attente} other {# questions en attente}}",
+    "card": {
+      "productLink": "Voir le produit",
+      "productUnknown": "Produit",
+      "answerLabel": "Votre réponse"
+    },
+    "actions": {
+      "approve": "Approuver",
+      "approving": "Approbation…",
+      "publishAnswer": "Publier la réponse",
+      "submitting": "Enregistrement…"
+    },
+    "status": {
+      "approved": "Question approuvée.",
+      "answered": "Réponse publiée."
+    },
+    "errors": {
+      "loadTitle": "Impossible de charger les questions",
+      "loadFailed": "Vérifiez votre connexion et réessayez.",
+      "actionFailed": "Échec de l'action. Réessayez.",
+      "alreadyHandled": "Cette question a déjà été traitée. Actualisation de la liste."
+    }
+  },
   "reviews": {
     "meta": {
       "title": "Avis clients — Convergeo Vendeur",
@@ -2562,6 +2618,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "Questions produits",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Products from WhatsApp",
@@ -3199,7 +3256,7 @@
   },
   "trial": {
     "banner": "Forfait Business gratuit jusqu'au {date}",
-    "detail": "Aucun frais de forfait pendant votre essai."
+    "detail": "Aucun frais de forfait pendant votre essai. Votre premier mois commence à l'approbation de votre boutique : 30 produits le premier mois, puis 20."
   },
   "extras": {
     "title": "Options payantes",
@@ -3245,12 +3302,7 @@
     }
   },
   "requests": {
-    "home": {
-      "payoutsPilot": {
-        "title": "Versements quotidiens par notre équipe",
-        "body": "Pendant la phase pilote, notre équipe approuve chaque versement. Dès que votre solde libéré atteint K150, nous l'envoyons, moins les frais de transfert Lenco (actuellement K8,50). Ouvrez Versements pour ajouter votre numéro."
-      }
-    },
+    "home": {},
     "jobs": {
       "budgetRange": "Buyer budget: {min} – {max}",
       "budgetFrom": "Buyer budget: from {min}",
@@ -3284,6 +3336,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "Posée le {date}"
     }
   },
   "source": {

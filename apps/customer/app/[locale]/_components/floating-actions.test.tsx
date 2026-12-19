@@ -69,6 +69,13 @@ describe("FloatingActions", () => {
     expect(screen.queryByRole("button", { name: "Ask Vergeo" })).not.toBeInTheDocument();
   });
 
+  it("hides the 'Show site links' toggle on phones (max-md) but keeps Ask", () => {
+    nav.pathname = "/en";
+    render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
+    expect(screen.getByTestId("fab-footer-toggle")).toHaveClass("max-md:!hidden");
+    expect(screen.getByTestId("fab-ask")).not.toHaveClass("max-md:!hidden");
+  });
+
   it("renders the footer inline and no toggle on other pages", () => {
     nav.pathname = "/en/p/solar-panel";
     render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);

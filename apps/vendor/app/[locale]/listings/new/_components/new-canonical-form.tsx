@@ -18,6 +18,7 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
@@ -26,6 +27,8 @@ type ListingClient = ReturnType<typeof createListingClient>;
 
 type NewCanonicalFormProps = {
   client: ListingClient;
+  /** Present only where the AI photo draft can be offered (flag-gated server side). */
+  photoDraftClient?: PhotoDraftClient;
   wholesaleEnabled: boolean;
   showProductClassSelect: boolean;
   onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
@@ -52,11 +55,13 @@ type NewCanonicalFormProps = {
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
     required: string;
+    photoDraft?: PhotoDraftLabels;
   };
 };
 
 export function NewCanonicalForm({
   client,
+  photoDraftClient,
   wholesaleEnabled,
   showProductClassSelect,
   onSuccess,
@@ -192,6 +197,20 @@ export function NewCanonicalForm({
         <h2 className="font-display text-h4 text-display-ink">{labels.heading}</h2>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
+
+      {labels.photoDraft && photoDraftClient ? (
+        <PhotoDraftPanel
+          client={photoDraftClient}
+          labels={labels.photoDraft}
+          currentName={productName}
+          onApply={(draft) => {
+            setProductName(draft.name);
+            if (draft.brand) setBrand(draft.brand);
+            if (draft.details.length > 0) setDetails(draft.details);
+          }}
+          onApplyDescription={setDescription}
+        />
+      ) : null}
 
       <FormField
         label={labels.nameLabel}
