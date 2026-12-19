@@ -9,6 +9,7 @@ const CLIPS_FLAG = "clips";
 const BUNDLES_FLAG = "bundles";
 const COUPONS_FLAG = "coupons";
 const SHOP_STICKER_FLAG = "shop_sticker_qr";
+const VENDOR_TYPE_VIEWS_FLAG = "vendor_type_views";
 
 const CAPABILITY_FLAGS = [
   CLIPS_FLAG,
@@ -16,6 +17,7 @@ const CAPABILITY_FLAGS = [
   COUPONS_FLAG,
   INTAKE_FLAG,
   SHOP_STICKER_FLAG,
+  VENDOR_TYPE_VIEWS_FLAG,
 ] as const;
 
 /**
@@ -161,4 +163,9 @@ export async function isIntakeRouteAccessible(): Promise<boolean> {
 /** Whether the vendor coupons page may render (`feature_flags.coupons`, fail closed). */
 export async function isCouponsRouteAccessible(): Promise<boolean> {
   return flagAccessible(COUPONS_FLAG);
+}
+
+/** Tailored vendor UX by business type (`vendor_type_views`, default off, fail closed). */
+export async function isVendorTypeViewsEnabled(): Promise<boolean> {
+  return flagAccessible(VENDOR_TYPE_VIEWS_FLAG);
 }

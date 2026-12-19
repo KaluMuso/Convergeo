@@ -26,6 +26,12 @@ import {
 import { createStorageClient, isPrivateKycPath } from "../_lib/storage";
 import { Spinner } from "../_lib/ui";
 
+import {
+  isVendorBusinessType,
+  mapVendorTypeToBusinessArchetype,
+  writeVendorBusinessTypeLocal,
+} from "../../../../lib/vendor-business-type";
+
 import { BusinessBasicsStep } from "./business-basics-step";
 import { KycDocsStep } from "./kyc-docs-step";
 import { ReviewStep } from "./review-step";
@@ -37,13 +43,15 @@ import type {
   BusinessCategory,
   KycApplication,
   OnboardingDraft,
+  VendorBusinessType,
 } from "../_lib/types";
 
 type OnboardingFlowProps = {
   locale: string;
+  vendorTypeViews?: boolean;
 };
 
-export function OnboardingFlow({ locale }: OnboardingFlowProps) {
+export function OnboardingFlow({ locale, vendorTypeViews = false }: OnboardingFlowProps) {
   const { session, loading } = useSession();
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
@@ -65,12 +73,31 @@ export function OnboardingFlow({ locale }: OnboardingFlowProps) {
   }
 
   // Remount all draft/capture state at the account boundary, including A → B → A.
-  return <AccountOnboardingFlow key={session.user.id} locale={locale} session={session} />;
+  return (
+    <AccountOnboardingFlow
+      key={session.user.id}
+      locale={locale}
+      session={session}
+      vendorTypeViews={vendorTypeViews}
+    />
+  );
+}
+
+function businessArchetypeFromDraft(
+  draft: OnboardingDraft,
+  vendorTypeViews: boolean,
+): string | null {
+  if (vendorTypeViews && isVendorBusinessType(draft.vendorBusinessType)) {
+    return mapVendorTypeToBusinessArchetype(draft.vendorBusinessType);
+  }
+  const legacy = draft.businessArchetype.trim();
+  return legacy || null;
 }
 
 function AccountOnboardingFlow({
   locale,
   session,
+  vendorTypeViews = false,
 }: OnboardingFlowProps & { session: NonNullable<ReturnType<typeof useSession>["session"]> }) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
@@ -136,6 +163,19 @@ function AccountOnboardingFlow({
     [t],
   );
 
+  const vendorTypeLabels = useMemo(
+    () =>
+      ({
+        shop: t("onboarding.business.vendorTypes.shop"),
+        wholesaler: t("onboarding.business.vendorTypes.wholesaler"),
+        service_provider: t("onboarding.business.vendorTypes.service_provider"),
+        event_organiser: t("onboarding.business.vendorTypes.event_organiser"),
+        transporter: t("onboarding.business.vendorTypes.transporter"),
+        institution: t("onboarding.business.vendorTypes.institution"),
+      }) satisfies Record<VendorBusinessType, string>,
+    [t],
+  );
+
   const stepLabels = useMemo(
     () => ({
       business: t("onboarding.steps.business"),
@@ -183,6 +223,7 @@ function AccountOnboardingFlow({
         const step = resolveResumeStep(merged, {
           resubmitMode: resubmit,
           rejectedDocs: app.rejected_docs,
+          vendorTypeViews,
         });
 
         merged.step = step;
@@ -203,7 +244,11 @@ function AccountOnboardingFlow({
         }
         const local = readLocalDraft(userId);
         if (local) {
-          const step = resolveResumeStep(local, { resubmitMode: false, rejectedDocs: null });
+          const step = resolveResumeStep(local, {
+            resubmitMode: false,
+            rejectedDocs: null,
+            vendorTypeViews,
+          });
           setDraft({ ...local, step });
           setCurrentStep(step);
         } else {
@@ -212,6 +257,7 @@ function AccountOnboardingFlow({
             businessName: "",
             businessCategory: "",
             businessArchetype: "",
+            vendorBusinessType: "",
             legalName: "",
             momoPhone: "",
             nrcPath: null,
@@ -230,7 +276,7 @@ function AccountOnboardingFlow({
     return () => {
       activeSession.current = { active: false, generation: generation + 1 };
     };
-  }, [isCurrentSession, kycClient, locale, reloadKey, router, t, userId]);
+  }, [isCurrentSession, kycClient, locale, reloadKey, router, t, userId, vendorTypeViews]);
 
   const updateDraft = useCallback(
     (patch: Partial<OnboardingDraft>) => {
@@ -269,7 +315,9 @@ function AccountOnboardingFlow({
       pending.current.submit ||
       !draft.businessName.trim() ||
       !draft.businessCategory.trim() ||
-      !draft.businessArchetype.trim()
+      (vendorTypeViews
+        ? !isVendorBusinessType(draft.vendorBusinessType)
+        : !draft.businessArchetype.trim())
     ) {
       return;
     }
@@ -278,10 +326,13 @@ function AccountOnboardingFlow({
     setError(null);
     setSavingBasics(true);
     try {
+      if (vendorTypeViews && isVendorBusinessType(draft.vendorBusinessType)) {
+        writeVendorBusinessTypeLocal(userId, draft.vendorBusinessType);
+      }
       const app = await kycClient.saveDraft({
         business_name: draft.businessName.trim(),
         archetype: draft.businessCategory.trim() || null,
-        business_archetype: draft.businessArchetype.trim() || null,
+        business_archetype: businessArchetypeFromDraft(draft, vendorTypeViews),
       });
       if (!isCurrentOperation(sessionGeneration, navigation)) {
         return;
@@ -304,7 +355,17 @@ function AccountOnboardingFlow({
         setSavingBasics(false);
       }
     }
-  }, [draft, goToStep, isCurrentSession, isCurrentOperation, kycClient, sessionGeneration, t]);
+  }, [
+    draft,
+    goToStep,
+    isCurrentSession,
+    isCurrentOperation,
+    kycClient,
+    sessionGeneration,
+    t,
+    userId,
+    vendorTypeViews,
+  ]);
 
   const handleSaveLater = useCallback(async () => {
     if (!draft || !isCurrentSession(sessionGeneration) || pending.current.submit) {
@@ -316,9 +377,10 @@ function AccountOnboardingFlow({
     const basics = {
       ...(draft.businessName.trim() ? { business_name: draft.businessName.trim() } : {}),
       ...(draft.businessCategory.trim() ? { archetype: draft.businessCategory.trim() } : {}),
-      ...(draft.businessArchetype.trim()
-        ? { business_archetype: draft.businessArchetype.trim() }
-        : {}),
+      ...(() => {
+        const archetype = businessArchetypeFromDraft(draft, vendorTypeViews);
+        return archetype ? { business_archetype: archetype } : {};
+      })(),
     };
     setError(null);
     if (Object.keys(basics).length === 0) {
@@ -342,7 +404,7 @@ function AccountOnboardingFlow({
         setSavingLater(false);
       }
     }
-  }, [draft, isCurrentSession, kycClient, sessionGeneration, t, userId]);
+  }, [draft, isCurrentSession, kycClient, sessionGeneration, t, userId, vendorTypeViews]);
 
   const handleKycContinue = useCallback(() => {
     if (!draft || !isCurrentSession(sessionGeneration) || pending.current.upload) {
@@ -422,7 +484,7 @@ function AccountOnboardingFlow({
         momo_operator: null,
         legal_name: draft.legalName.trim(),
         archetype: draft.businessCategory.trim() || null,
-        business_archetype: draft.businessArchetype.trim() || null,
+        business_archetype: businessArchetypeFromDraft(draft, vendorTypeViews),
         business_name: draft.businessName.trim() || null,
       };
 
@@ -434,6 +496,9 @@ function AccountOnboardingFlow({
 
       if (!isCurrentOperation(sessionGeneration, navigation)) {
         return;
+      }
+      if (vendorTypeViews && isVendorBusinessType(draft.vendorBusinessType)) {
+        writeVendorBusinessTypeLocal(userId, draft.vendorBusinessType);
       }
       clearLocalDraft(userId);
       // Keep the submit lock until navigation/unmount, so repeats cannot resend.
@@ -470,6 +535,7 @@ function AccountOnboardingFlow({
     sessionGeneration,
     t,
     userId,
+    vendorTypeViews,
   ]);
 
   if (loading || !isCurrentSession(sessionGeneration)) {
@@ -549,9 +615,12 @@ function AccountOnboardingFlow({
           businessName={draft.businessName}
           businessCategory={draft.businessCategory}
           businessArchetype={draft.businessArchetype}
+          vendorBusinessType={draft.vendorBusinessType}
+          typeViewsMode={vendorTypeViews}
           onBusinessNameChange={(value) => updateDraft({ businessName: value })}
           onBusinessCategoryChange={(value) => updateDraft({ businessCategory: value })}
           onBusinessArchetypeChange={(value) => updateDraft({ businessArchetype: value })}
+          onVendorBusinessTypeChange={(value) => updateDraft({ vendorBusinessType: value })}
           onContinue={() => {
             void handleBusinessContinue();
           }}
@@ -567,6 +636,7 @@ function AccountOnboardingFlow({
             archetypeLabel: t("onboarding.business.archetypeLabel"),
             archetypePlaceholder: t("onboarding.business.archetypePlaceholder"),
             archetypes: archetypeLabels,
+            vendorTypes: vendorTypeLabels,
             continue: t("onboarding.business.continue"),
             saving: t("onboarding.business.saving"),
             required: t("onboarding.errors.required"),

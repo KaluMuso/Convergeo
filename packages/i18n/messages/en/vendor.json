@@ -234,6 +234,14 @@
         "importer_wholesaler": "I import or sell in bulk",
         "event_organiser": "I run events"
       },
+      "vendorTypes": {
+        "shop": "Shop (retail)",
+        "wholesaler": "Wholesaler",
+        "service_provider": "Service provider",
+        "event_organiser": "Event organiser",
+        "transporter": "Transporter / delivery",
+        "institution": "Institution (school, NGO, church…)"
+      },
       "continue": "Continue",
       "saving": "Saving…"
     },

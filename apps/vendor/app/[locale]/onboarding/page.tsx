@@ -1,6 +1,8 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { isVendorTypeViewsEnabled } from "../../../lib/route-capabilities";
+
 import { VendorPage } from "../_components/vendor-page";
 
 import { OnboardingFlow } from "./_components/onboarding-flow";
@@ -32,9 +34,11 @@ export default async function OnboardingPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
+  const vendorTypeViews = await isVendorTypeViewsEnabled();
+
   return (
     <VendorPage width="form">
-      <OnboardingFlow locale={locale} />
+      <OnboardingFlow locale={locale} vendorTypeViews={vendorTypeViews} />
     </VendorPage>
   );
 }

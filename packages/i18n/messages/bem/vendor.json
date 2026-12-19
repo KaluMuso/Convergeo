@@ -234,6 +234,14 @@
         "importer_wholesaler": "Uwingisha nangu uwashitisha ifintu ifingi",
         "event_organiser": "Uwapanga imipikilo"
       },
+      "vendorTypes": {
+        "shop": "⚠ Shop (retail)",
+        "wholesaler": "⚠ Wholesaler",
+        "service_provider": "⚠ Service provider",
+        "event_organiser": "⚠ Event organiser",
+        "transporter": "⚠ Transporter / delivery",
+        "institution": "⚠ Institution (school, NGO, church…)"
+      },
       "continue": "Continue",
       "saving": "Saving…"
     },

@@ -43,6 +43,8 @@ export type OnboardingDraft = {
   businessName: string;
   businessCategory: string;
   businessArchetype: string;
+  /** Canonical slug when `vendor_type_views` is on (see vendor-business-type.ts). */
+  vendorBusinessType: string;
   legalName: string;
   momoPhone: string;
   nrcPath: string | null;
@@ -70,6 +72,11 @@ export const BUSINESS_ARCHETYPES = [
 ] as const;
 
 export type BusinessArchetype = (typeof BUSINESS_ARCHETYPES)[number];
+
+export {
+  VENDOR_BUSINESS_TYPES,
+  type VendorBusinessType,
+} from "../../../../lib/vendor-business-type";
 
 export const LOCAL_STORAGE_KEY = "vergeo5-vendor-onboarding";
 
