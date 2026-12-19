@@ -167,6 +167,12 @@ export const SPEC_CLASSIFICATION: readonly SpecEntry[] = [
       "REQUIRED_STRICT vendor sell flow; navigates the vendor origin via requireVendorBaseUrl()/urlOn(), covered by the portalBypass auto-fixture on any project.",
   },
   {
+    file: "vendor-mobile-layout.spec.ts",
+    class: "BEHAVIORAL_ONCE",
+    rationale:
+      "vendor shell overflow and touch targets at pinned 360×800 with loopback fixture auth; skips when vendor dev + mock are not running.",
+  },
+  {
     file: "locale-smoke.spec.ts",
     class: "BEHAVIORAL_ONCE",
     rationale:

@@ -1,5 +1,7 @@
 import { PageHeader } from "@vergeo/ui/src/page-header";
 
+import { VENDOR_STICKY_ACTIONS_OFFSET } from "../../../lib/vendor-chrome";
+
 import type { ReactNode } from "react";
 
 const WIDTH_CLASSES = {
@@ -35,9 +37,13 @@ export function VendorPage({
   children,
   className = "",
 }: VendorPageProps) {
+  const safePad =
+    "px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]";
+  const formPad = width === "form" ? "max-lg:pb-24" : "";
+
   return (
     <main
-      className={`animate-page-in flex w-full flex-col space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 ${WIDTH_CLASSES[width]} ${className}`.trim()}
+      className={`animate-page-in flex w-full max-w-full flex-col space-y-4 overflow-x-hidden py-4 sm:px-6 sm:py-6 lg:px-8 ${safePad} ${WIDTH_CLASSES[width]} ${formPad} ${className}`.trim()}
     >
       {title ? (
         <PageHeader title={title} subtitle={subtitle} actions={actions} className="!pb-4" />
@@ -84,5 +90,30 @@ export function VendorGrid({
     <Tag className={`${GRID_CLASSES[cols]} ${listReset} ${className}`.replace(/\s+/g, " ").trim()}>
       {children}
     </Tag>
+  );
+}
+
+type VendorStickyActionsProps = {
+  children: ReactNode;
+  className?: string;
+};
+
+/** Primary form actions pinned above the mobile bottom nav on long pages. */
+export function VendorStickyActions({ children, className = "" }: VendorStickyActionsProps) {
+  return (
+    <div
+      className={[
+        "sticky z-30 -mx-[max(1rem,env(safe-area-inset-left))] flex flex-col gap-2 border-t border-border bg-bg/95 px-[max(1rem,env(safe-area-inset-left))] py-3 backdrop-blur-sm sm:-mx-6 sm:px-6",
+        "lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none",
+        "[&_button]:min-h-11 [&_a]:min-h-11",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={{ bottom: VENDOR_STICKY_ACTIONS_OFFSET }}
+      data-testid="vendor-sticky-actions"
+    >
+      {children}
+    </div>
   );
 }

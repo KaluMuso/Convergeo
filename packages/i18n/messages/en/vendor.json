@@ -2675,6 +2675,7 @@
     }
   },
   "shell": {
+    "skipToContent": "Skip to content",
     "groups": {
       "operate": "Daily work",
       "sell": "Sell more",
