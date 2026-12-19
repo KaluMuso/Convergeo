@@ -403,21 +403,28 @@ def test_an_old_failed_dispatch_with_an_unsettled_session_does_not_block_redeliv
     guard.assert_door_payment_resolved(order_id)  # the dead dispatch is not judged
 
 
-def test_an_old_expired_prompt_on_a_dead_dispatch_no_longer_blocks_cash(
+def test_an_old_expired_prompt_on_a_dead_dispatch_still_blocks_until_the_provider_is_final(
     db: PgConn, flag_on: None
 ) -> None:
     order_id, dispatch_id = _at_door(db)
     door.mark_arrived(dispatch_id=dispatch_id, actor_id=ADMIN_ID)
     _insert_attempt(db, order_id, dispatch_id, "expired")
     _fail_dispatch(db, dispatch_id)
-    with pytest.raises(AppError):
-        guard.assert_door_payment_resolved(order_id)  # fresh: it could still turn successful
     assert db.run(
         "BEGIN; SET LOCAL session_replication_role = replica; "
-        "UPDATE public.door_payment_attempts SET updated_at = now() - interval '3 days' "
+        "UPDATE public.door_payment_attempts SET updated_at = now() - interval '30 days' "
         f"WHERE dispatch_request_id = '{dispatch_id}'; COMMIT;"
     ).ok
 
+    with pytest.raises(AppError) as exc:  # age alone never resolves it
+        guard.assert_door_payment_resolved(order_id)
+    assert exc.value.code == "door_payment_unresolved"
+
+    # A terminal provider result (the status query moved it expired -> failed) clears it.
+    assert db.run(
+        "UPDATE public.door_payment_attempts SET status = 'failed' "
+        f"WHERE dispatch_request_id = '{dispatch_id}';"
+    ).ok
     guard.assert_door_payment_resolved(order_id)
 
 

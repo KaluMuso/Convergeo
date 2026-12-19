@@ -58,6 +58,7 @@ from app.services.orders.state import (
 )
 from app.services.payments.cod_booking_guard import (
     assert_door_payment_resolved,
+    collection_guard_sql,
     release_guard_sql,
     revert_release_claim,
 )
@@ -572,19 +573,32 @@ def confirm_cod_collection(
     # first under the shared cod-collect key; the post below then resolves to it.
     from app.services.payments import door as door_payments
 
-    door_payments.book_door_collection_for_order(order_id)
+    paid_by_door_mobile_money = door_payments.book_door_collection_for_order(order_id)
 
-    collected = post_transaction(
-        idempotency_key=collect_key,
-        template=(
-            LedgerTemplate.COD_COLLECTED_BY_VENDOR
-            if collected_by == COLLECTED_BY_VENDOR
-            else LedgerTemplate.COD_COLLECTED
-        ),
-        order_id=order_id,
-        collected_ngwee=ctx.collectable_ngwee,
-        vendor_id=ctx.vendor_id,
-    )
+    try:
+        collected = post_transaction(
+            idempotency_key=collect_key,
+            template=(
+                LedgerTemplate.COD_COLLECTED_BY_VENDOR
+                if collected_by == COLLECTED_BY_VENDOR
+                else LedgerTemplate.COD_COLLECTED
+            ),
+            order_id=order_id,
+            collected_ngwee=ctx.collectable_ngwee,
+            vendor_id=ctx.vendor_id,
+            # Order lock + dispute re-check in the collection's own transaction.
+            precondition_sql=collection_guard_sql(order_id),
+        )
+    except LedgerError as exc:
+        if "release_held_open_dispute" in str(exc):
+            revert_release_claim(order_id)
+            raise CodError(
+                code="release_held",
+                message="This order has an open dispute. Resolve it before confirming the cash",
+                http_status=409,
+                details={"reason": "open_dispute"},
+            ) from exc
+        raise
     txn_ids.append(collected.id)
     # Always: a retry after a crash between the collection and its audit writes the audit
     # it is missing, exactly once (the write is guarded under the order lock).
@@ -592,7 +606,8 @@ def confirm_cod_collection(
         ctx=ctx,
         actor_id=actor_id,
         actor_role=actor_role,
-        collected_by=collected_by,
+        # The rail that actually took the money: a door Mobile Money payment is not rider cash.
+        collected_by="mobile_money" if paid_by_door_mobile_money else collected_by,
         transaction_id=collected.id,
         net_vendor_ngwee=amounts.net_ngwee,
         repaired=not collected.created,

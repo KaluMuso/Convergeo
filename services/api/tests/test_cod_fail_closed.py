@@ -288,6 +288,7 @@ def test_dispute_opening_inside_the_release_transaction_is_a_409_not_a_payout() 
         patch("app.services.payments.cod.record_cod_receivable"),
         patch("app.services.payments.door.book_door_collection_for_order"),
         patch("app.services.payments.cod.post_transaction", side_effect=post),
+        patch("app.services.payments.cod.revert_release_claim"),
         patch("app.services.payments.cod._record_collection_audit"),
         patch("app.services.payments.cod.capture_order_commission") as capture,
         patch("app.services.escrow.release_accounting.capture_order_delivery_fee"),
@@ -356,3 +357,83 @@ def test_a_settled_or_absent_door_payment_passes() -> None:
     clean = MagicMock(ok=True, rows=[json.dumps({"sessions": 0})], error=None)
     with patch.object(guard, "run_sql_script", return_value=clean):
         guard.assert_door_payment_resolved(_ORDER)
+
+
+def _booking_patches(
+    ctx: MagicMock, amounts: ReleaseAccountingAmounts, post: object, door_mm: bool
+):
+    return (
+        patch("app.services.payments.cod._load_cod_order", return_value=ctx),
+        patch("app.services.payments.cod._assert_cod_order"),
+        patch("app.services.payments.cod._fetch_transaction_by_idempotency_key", return_value=None),
+        patch("app.services.escrow.release_accounting.release_blocked_reason", return_value=None),
+        patch(
+            "app.services.escrow.release_accounting.compute_release_amounts", return_value=amounts
+        ),
+        patch("app.services.escrow.order_money_gate.claim_release_gate"),
+        patch("app.services.payments.cod.record_cod_receivable"),
+        patch("app.services.payments.door.book_door_collection_for_order", return_value=door_mm),
+        patch("app.services.payments.cod.post_transaction", side_effect=post),
+        patch("app.services.payments.cod.revert_release_claim"),
+        patch("app.services.payments.cod.capture_order_commission"),
+        patch("app.services.escrow.release_accounting.capture_order_delivery_fee"),
+        patch("app.services.escrow.release_accounting.post_order_delivery_funding"),
+    )
+
+
+def _run_booking(post: object, door_mm: bool = False) -> MagicMock:
+    from contextlib import ExitStack
+
+    ctx = _dispute_ctx()
+    ctx.items_ngwee = 100_000
+    ctx.delivery_fee_ngwee = 0
+    ctx.fulfilment = "delivery"
+    amounts = ReleaseAccountingAmounts(
+        order_id=_ORDER, gross_ngwee=100_000, commission_ngwee=8_000, net_ngwee=92_000
+    )
+    with ExitStack() as stack:
+        for p in _booking_patches(ctx, amounts, post, door_mm):
+            stack.enter_context(p)
+        audit = stack.enter_context(patch("app.services.payments.cod._record_collection_audit"))
+        stack.enter_context(patch("app.services.orders.state.transition_order", create=True))
+        stack.enter_context(patch("app.services.payments.cod.transition_order"))
+        try:
+            confirm_cod_collection(order_id=_ORDER, actor_id=_ACTOR, note="collect")
+        finally:
+            _run_booking.audit = audit  # type: ignore[attr-defined]
+    return audit
+
+
+def test_dispute_opening_inside_the_collection_transaction_posts_nothing_and_is_a_409() -> None:
+    from app.services.ledger.engine import LedgerError
+
+    posted: list[str] = []
+
+    def post(**kwargs: object) -> MagicMock:
+        key = str(kwargs["idempotency_key"])
+        posted.append(key)
+        if key.startswith("cod-collect-"):
+            sql = str(kwargs["precondition_sql"])
+            assert "order_escrow" in sql and "disputes" in sql
+            raise LedgerError("ledger post failed: release_held_open_dispute")
+        return MagicMock(id="txn-1", created=True)
+
+    with pytest.raises(CodError) as exc_info:
+        _run_booking(post)
+    assert (exc_info.value.code, exc_info.value.http_status) == ("release_held", 409)
+    assert not any(k.startswith("cod-release-") for k in posted)
+
+
+@pytest.mark.parametrize(("door_mm", "expected"), [(True, "mobile_money"), (False, "platform_courier")])
+def test_audit_collector_is_the_rail_that_took_the_money(door_mm: bool, expected: str) -> None:
+    audit = _run_booking(lambda **_: MagicMock(id="txn-1", created=True), door_mm=door_mm)
+    assert audit.call_args.kwargs["collected_by"] == expected
+
+
+def test_collection_guard_skips_a_replay_and_checks_every_open_dispute_status() -> None:
+    from app.services.escrow.release_accounting import OPEN_DISPUTE_STATUSES
+    from app.services.payments.cod_booking_guard import collection_guard_sql
+
+    sql = collection_guard_sql(_ORDER)
+    assert f"cod-collect-{_ORDER}" in sql and "RETURN;" in sql
+    assert all(f"'{s}'" in sql for s in OPEN_DISPUTE_STATUSES)
