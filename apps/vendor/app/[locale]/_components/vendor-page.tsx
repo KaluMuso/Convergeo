@@ -37,7 +37,7 @@ export function VendorPage({
 }: VendorPageProps) {
   return (
     <main
-      className={`animate-page-in flex w-full flex-col space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 ${WIDTH_CLASSES[width]} ${className}`.trim()}
+      className={`animate-page-in mx-auto flex w-full min-w-0 max-w-full flex-col space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 ${WIDTH_CLASSES[width]} ${className}`.trim()}
     >
       {title ? (
         <PageHeader title={title} subtitle={subtitle} actions={actions} className="!pb-4" />

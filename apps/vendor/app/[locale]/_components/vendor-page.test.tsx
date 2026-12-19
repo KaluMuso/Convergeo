@@ -13,10 +13,11 @@ describe("VendorPage", () => {
     );
     const main = container.querySelector("main");
     expect(main?.className).toContain("max-w-[1400px]");
-    expect(main?.className).not.toContain("mx-auto");
+    expect(main?.className).toContain("mx-auto");
+    expect(main?.className).toContain("min-w-0");
   });
 
-  it("applies the wide form shell without centering", () => {
+  it("applies the wide form shell with min-w-0 overflow guard", () => {
     const { container } = render(
       <VendorPage width="form">
         <p>form</p>
@@ -24,7 +25,8 @@ describe("VendorPage", () => {
     );
     const main = container.querySelector("main");
     expect(main?.className).toContain("max-w-[1400px]");
-    expect(main?.className).not.toContain("mx-auto");
+    expect(main?.className).toContain("mx-auto");
+    expect(main?.className).toContain("min-w-0");
   });
 
   it("renders optional title", () => {
