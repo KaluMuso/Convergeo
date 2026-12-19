@@ -214,6 +214,27 @@ export function localizeHref(href: string, locale: string): string {
   return repairServiceVerticalHref(localized, locale);
 }
 
+/**
+ * Removes closed verticals from admin-governed feed sections: whole services/events
+ * sections go, and service/event items inside mixed sections are dropped.
+ */
+export function restrictFeedSections(
+  sections: FeedSection[],
+  availability: { services: boolean; events: boolean },
+): FeedSection[] {
+  return sections
+    .filter(
+      (section) =>
+        !(section.section_type === "services" && !availability.services) &&
+        !(section.section_type === "events" && !availability.events),
+    )
+    .map((section) => ({
+      ...section,
+      services: availability.services ? section.services : [],
+      events: availability.events ? section.events : [],
+    }));
+}
+
 /** Sections that must render (non-ad sections need content; ad needs a creative). */
 export function isRenderableSection(section: FeedSection): boolean {
   if (section.section_type === "ad_slot") return section.ad !== null;
@@ -223,6 +244,19 @@ export function isRenderableSection(section: FeedSection): boolean {
     section.events.length > 0 ||
     section.vendors.length > 0
   );
+}
+
+/**
+ * Admin feed vs legacy rails. The API paginates BEFORE the availability filter, so a
+ * first page made only of closed-vertical sections can still have later pages with
+ * sellable sections: keep the feed (and its loader) while a continuation cursor exists.
+ */
+export function shouldUseAdminFeed(
+  page: HomeFeedPage,
+  availability: { services: boolean; events: boolean },
+): boolean {
+  if (restrictFeedSections(page.sections, availability).some(isRenderableSection)) return true;
+  return page.sections.length > 0 && Boolean(page.next_cursor);
 }
 
 /** Wire type for `GET /home/stream` (services/api/app/services/home_feed/stream.py). */

@@ -59,9 +59,29 @@ def compute_lane2_refund(
     outbound_delivery_ngwee: int,
     return_transport_ngwee: int,
     restocking_fee_bps: int,
+    full_item_refund: bool = False,
 ) -> Lane2RefundBreakdown:
-    """Lane 2 — item − outbound delivery − return transport − restocking fee (≥ 0)."""
+    """Lane 2 — item − outbound delivery − return transport − restocking fee (≥ 0).
+
+    ``full_item_refund`` is the pilot change-of-mind rule (King, 18 Dec 2026): the
+    customer gets the full item price back with NO deductions (no outbound delivery,
+    no return transport, no restocking fee) and Convergeo pays the return trip outside
+    this ledger. The delivery fee is never part of the escrow released for the item, so
+    it stays in escrow for the normal vendor release. Refund = item, retained = 0,
+    restocking = 0, escrow_release = item.
+    """
     item = max(0, item_ngwee)
+    if full_item_refund:
+        return Lane2RefundBreakdown(
+            item_ngwee=item,
+            outbound_delivery_ngwee=0,
+            return_transport_ngwee=0,
+            restocking_fee_bps=0,
+            restocking_fee_ngwee=0,
+            vendor_retained_ngwee=0,
+            refund_ngwee=item,
+            escrow_release_ngwee=item,
+        )
     outbound = max(0, outbound_delivery_ngwee)
     return_transport = max(0, return_transport_ngwee)
     bps = normalize_restocking_fee_bps(restocking_fee_bps)

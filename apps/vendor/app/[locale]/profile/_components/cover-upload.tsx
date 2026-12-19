@@ -88,7 +88,7 @@ export function CoverUpload({
 
   return (
     <div className="space-y-3">
-      <div className="flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-bg-2 sm:h-36">
+      <div className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-bg-2 sm:h-36">
         {coverUrl ? (
           <img
             src={cloudinaryPreviewUrl(coverUrl, 800)}
@@ -99,7 +99,18 @@ export function CoverUpload({
         ) : (
           <span className="text-xs text-text-3">{t("profile.cover.empty")}</span>
         )}
+        {/* Safe zone: keep text and faces in the centre 60% (edges crop on small screens). */}
+        <div
+          aria-hidden
+          data-testid="cover-safe-zone"
+          className="pointer-events-none absolute inset-y-[10%] left-[20%] right-[20%] rounded-md border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)]"
+        >
+          <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-semibold text-white">
+            {t("profile.cover.safeZone")}
+          </span>
+        </div>
       </div>
+      <p className="text-xs text-text-3">{t("profile.cover.safeZoneHelp")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex cursor-pointer">
           <input

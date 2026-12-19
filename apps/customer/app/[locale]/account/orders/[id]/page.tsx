@@ -27,6 +27,7 @@ import { PickupCredentialsBlock } from "../_components/pickup-credentials";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -146,6 +147,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       cancelled: t("timeline.explain.cancelled"),
       refunded: t("timeline.explain.refunded"),
     },
+    paymentPending: {
+      label: t("list.paymentPending"),
+      explain: t("list.paymentPendingHint"),
+    },
     now: t("timeline.now"),
   };
   const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
@@ -164,7 +169,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // Pay at the door (flag pay_at_door) — COD delivery only; failures degrade to
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
-  if (courierDelivery && order.payment_mode === "cod") {
+  // A finished delivery has nothing left to pay or hand over (#1601).
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
+  if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
       doorPayment = door.enabled ? door : null;
@@ -205,7 +212,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ? t("detail.fulfilmentPickup")
             : t("detail.fulfilmentDelivery")}
           {" · "}
-          {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
+          {order.payment_mode === "cod"
+            ? t("list.paymentCod")
+            : order.paid
+              ? t("list.paymentPrepaid")
+              : t("list.paymentPending")}
         </p>
         {(order.discount_ngwee ?? 0) > 0 ? (
           <OrderYouSavedLine
@@ -231,7 +242,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <OrderTimeline
             timeline={order.timeline}
             labels={timelineLabels}
+            locale={locale}
             paymentMode={order.payment_mode}
+            paid={order.paid}
           />
         </div>
 
@@ -239,6 +252,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
               delivery={courierDelivery}
+              locale={locale}
               labels={{
                 title: t("courier.title"),
                 courier: t("courier.courier"),
@@ -272,7 +286,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               initial={doorPayment}
               labels={{
                 title: t("doorPay.title"),
-                intro: (amount) => t("doorPay.intro", { amount }),
+                intro: t.raw("doorPay.intro") as string,
                 waitingRider: t("doorPay.waitingRider"),
                 payNow: t("doorPay.payNow"),
                 sending: t("doorPay.sending"),
@@ -283,10 +297,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 checkStatus: t("doorPay.checkStatus"),
                 checking: t("doorPay.checking"),
                 failed: t("doorPay.failed"),
-                attemptsLeft: (count) => t("doorPay.attemptsLeft", { count }),
+                attemptsLeftOne: t.raw("doorPay.attemptsLeftOne") as string,
+                attemptsLeftOther: t.raw("doorPay.attemptsLeftOther") as string,
                 noAttemptsLeft: t("doorPay.noAttemptsLeft"),
                 paid: t("doorPay.paid"),
-                cash: (amount) => t("doorPay.cash", { amount }),
+                cash: t.raw("doorPay.cash") as string,
                 apiErrors: apiErrorMessages((key) => commonT(key as never)),
                 errors: {
                   invalidPhone: t("doorPay.errors.invalidPhone"),
@@ -302,6 +317,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? null : (
           <div className="min-w-0 order-6">
             <DispatchTimeline
+              locale={locale}
               fulfilment={order.fulfilment}
               status={order.status}
               courier={dispatchDetails.courier}

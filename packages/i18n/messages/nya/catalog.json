@@ -23,7 +23,7 @@
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "Fananizani ogulitsa, konzeni delivery ya Lusaka kapena pickup nationwide, ndi pezani zomwe zili pafupi.",
+      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
       "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
@@ -35,7 +35,9 @@
         "previous": "Slide yapitayo",
         "next": "Slide yotsatira",
         "slideOf": "Slide {current} pa {total}",
-        "ariaLabel": "Hero carousel ya homepage"
+        "ariaLabel": "⚠ Homepage hero carousel",
+        "pause": "⚠ Pause",
+        "resume": "⚠ Resume"
       },
       "slides": {
         "fashion": {
@@ -57,12 +59,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — pay cash on delivery, Lusaka delivery, nationwide pickup.",
+      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — cash on delivery up to K500, Lusaka delivery.",
       "title": "Pezani Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "Cash on delivery · Delivery ku Lusaka · Pickup nationwide"
+      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -91,14 +93,14 @@
       "recentViewProduct": "Onani {name}"
     },
     "sellCta": {
-      "body": "⚠ Create a seller account, verify your ID and start listing. See how it works.",
-      "cta": "Phunzirani za kugulitsa",
+      "body": "⚠ During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
+      "cta": "⚠ Book a visit",
       "title": "⚠ Want to sell on Convergeo?"
     },
     "trust": {
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "Delivery ya Lusaka kapena pickup nationwide pamene listing imalola",
+      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
       "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
     },
@@ -141,7 +143,7 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · COD under K500",
+      "cod": "⚠ Mobile Money escrow · Cash on delivery up to K500",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Easy returns"
@@ -295,7 +297,8 @@
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",
-      "seller": "Agulitsa {name}"
+      "seller": "Agulitsa {name}",
+      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours for a full refund."
     },
     "vendor": {
       "heading": "Wogulitsa",
@@ -377,6 +380,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Sankhani {group}",
+      "selected": "Mwasankha: {value}",
       "soldOut": "{value} (zatha)",
       "unavailable": "{value} (sizikupezeka ndi zomwe mwasankha)",
       "required": "Sankhani {options} kuti muonjezere ku cart",
@@ -566,9 +570,9 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Delivery in Lusaka today",
-    "deliveryTomorrow": "Delivery in Lusaka tomorrow",
-    "deliveryDays": "Delivery in Lusaka in {min}–{max} days",
+    "deliveryToday": "⚠ Leaves the shop today. Most arrive tomorrow",
+    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",
     "pickupDays": "Pickup in {min}–{max} days"

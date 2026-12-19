@@ -260,3 +260,68 @@ jobs:
           name: rc744-image-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: candidate-image-receipt.json
           if-no-files-found: error
+  build-release-sha:
+    # Pilot release branches: build the exact dispatched SHA under its own SHA tag only.
+    # Never pushes :latest and never touches a tag built from master (a SHA tag is immutable:
+    # an existing tag is reused, not overwritten).
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      startsWith(github.ref, 'refs/heads/release/pilot-') &&
+      github.repository == 'KaluMuso/Convergeo'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Bind release ref and exact source SHA
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "${GITHUB_REF}" =~ ^refs/heads/release/pilot-[A-Za-z0-9._-]+$ ]]
+          [[ "${EXPECTED_SHA}" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          test "${GITHUB_SHA}" = "${EXPECTED_SHA}"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Skip when this SHA tag already exists
+        id: exists
+        run: |
+          set -euo pipefail
+          if docker buildx imagetools inspect "ghcr.io/kalumuso/convergeo-api:${GITHUB_SHA}" >/dev/null 2>&1; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::image for ${GITHUB_SHA} already exists; reusing it"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        if: steps.exists.outputs.present != 'true'
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Buildx
+        if: steps.exists.outputs.present != 'true'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and publish only the source SHA tag
+        if: steps.exists.outputs.present != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: infra/api.Dockerfile
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            API_IMAGE_TAG=${{ github.sha }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/kalumuso/convergeo-api:${{ github.sha }}

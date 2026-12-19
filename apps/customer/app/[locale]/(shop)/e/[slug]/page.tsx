@@ -6,6 +6,7 @@ import {
   buildLocaleCanonical,
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import dynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -15,7 +16,6 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
-import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
@@ -162,29 +162,6 @@ function formatInstanceDate(iso: string, locale: string): string {
 
 function directionsUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-}
-
-function organiserLogo(logoUrl: string, _organiserName: string) {
-  if (logoUrl.startsWith("http://") || logoUrl.startsWith("https://")) {
-    return (
-      <ExternalUrlImage
-        src={logoUrl}
-        alt=""
-        className="h-full w-full object-cover"
-        width={96}
-        height={96}
-      />
-    );
-  }
-  return (
-    <CloudinaryImageStatic
-      publicId={logoUrl}
-      alt=""
-      width={96}
-      ratio="1/1"
-      className="h-full w-full object-cover"
-    />
-  );
 }
 
 export function generateStaticParams() {
@@ -511,9 +488,12 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             </p>
             <div className="mt-3 flex items-start gap-3">
               {event.organiser.logo_url ? (
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-border bg-bg">
-                  {organiserLogo(event.organiser.logo_url, event.organiser.display_name)}
-                </div>
+                <VendorLogo
+                  src={event.organiser.logo_url}
+                  name={event.organiser.display_name}
+                  size={48}
+                  ring="var(--border)"
+                />
               ) : null}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

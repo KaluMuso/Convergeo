@@ -28,8 +28,7 @@
         "body": "Conçu pour les écrans de 360px et la 3G. Des pages légères, de petites images, aucune donnée gaspillée."
       },
       "fair": {
-        "title": "Équitable pour les vendeurs",
-        "body": "Commissions transparentes affichées avant publication. Les versements en ligne arrivent bientôt."
+        "title": "Équitable pour les vendeurs"
       }
     },
     "howItWorks": {
@@ -49,12 +48,12 @@
   "contact": {
     "meta": {
       "title": "Contacter Convergeo",
-      "description": "Contactez l'équipe Convergeo sur WhatsApp pour une réponse rapide, ou envoyez-nous un message et nous vous répondrons par e-mail."
+      "description": "Contactez l'équipe Convergeo par téléphone ou par e-mail, ou envoyez-nous un message et nous vous répondrons par e-mail."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "WhatsApp est le moyen le plus rapide de nous joindre. Vous préférez écrire ? Envoyez un message ci-dessous et nous répondrons par e-mail."
+      "subhead": "Appelez-nous ou écrivez-nous, ou envoyez un message ci-dessous et nous répondrons par e-mail."
     },
     "whatsapp": {
       "heading": "Discuter sur WhatsApp",
@@ -70,7 +69,7 @@
       "heading": "Envoyer un message",
       "nameLabel": "Votre nom",
       "namePlaceholder": "ex. Chanda Mwansa",
-      "phoneLabel": "Téléphone ou e-mail (facultatif)",
+      "phoneLabel": "Téléphone ou e-mail",
       "phonePlaceholder": "Pour que nous puissions vous répondre",
       "messageLabel": "Message",
       "messagePlaceholder": "Comment pouvons-nous vous aider ?",
@@ -78,16 +77,18 @@
       "submit": "Envoyer le message",
       "submitting": "Envoi en cours…",
       "success": "Merci — votre message est en route. Nous vous recontacterons bientôt.",
-      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou contactez-nous sur WhatsApp.",
+      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou appelez-nous ou écrivez-nous.",
       "errorRateLimited": "Vous avez déjà envoyé plusieurs messages. Veuillez patienter un instant avant d'en envoyer un autre.",
-      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Écrivez-nous sur WhatsApp ou réessayez plus tard.",
+      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Appelez-nous ou écrivez-nous, ou réessayez plus tard.",
       "validation": {
         "nameRequired": "Veuillez indiquer votre nom.",
         "nameTooLong": "Ce nom est trop long.",
         "messageRequired": "Veuillez écrire un message.",
         "messageTooShort": "Veuillez ajouter un peu plus de détails.",
         "messageTooLong": "Ce message est trop long — veuillez le raccourcir.",
-        "contactTooLong": "Cette coordonnée est trop longue."
+        "contactTooLong": "Cette coordonnée est trop longue.",
+        "contactRequired": "Indiquez un numéro de téléphone ou un e-mail pour que nous puissions vous répondre.",
+        "contactInvalid": "Saisissez un numéro de téléphone ou une adresse e-mail valide."
       }
     }
   },
@@ -98,16 +99,14 @@
     },
     "hero": {
       "eyebrow": "Centre d'aide",
-      "headline": "Comment pouvons-nous vous aider ?",
-      "subhead": "Recherchez dans nos guides ou parcourez par thème. Toujours bloqué ? Écrivez-nous sur WhatsApp."
+      "headline": "Comment pouvons-nous vous aider ?"
     },
     "search": {
       "label": "Rechercher des articles d'aide",
       "placeholder": "Rechercher — p. ex. paiement, livraison, remboursement",
       "clear": "Effacer la recherche",
       "resultsCount": "{count, plural, =0 {Aucun article trouvé} one {# article} other {# articles}}",
-      "noResults": "Aucun article ne correspond à votre recherche.",
-      "noResultsHint": "Essayez un autre mot, ou écrivez-nous sur WhatsApp."
+      "noResults": "Aucun article ne correspond à votre recherche."
     },
     "categories": {
       "buying": "Achats et paiements",

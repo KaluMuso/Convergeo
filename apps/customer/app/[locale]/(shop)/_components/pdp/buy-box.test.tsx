@@ -233,15 +233,44 @@ describe("BuyBox", () => {
     );
 
     expect(screen.getByTestId("pdp-stock-state")).toHaveTextContent("Out of stock");
+    // The state sits beside the price, and no delivery/total estimate is shown.
+    expect(screen.getByTestId("pdp-stock-state").parentElement).toBe(
+      screen.getByTestId("price-block")?.parentElement ?? null,
+    );
+    expect(screen.queryByTestId("pdp-total-pay-breakdown")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pdp-payment-methods")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pdp-qty-decrease")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pdp-add-to-cart")).not.toBeInTheDocument();
     // Lazy chunk (next/dynamic) — wait for it.
     expect(await screen.findByTestId("pdp-notify-me", {}, { timeout: 5000 })).toBeInTheDocument();
+    // No related rail on the page: "See similar items" must not be offered.
     expect(
       screen.getByTestId("pdp-out-of-stock").querySelector('a[href="#pdp-related"]'),
-    ).not.toBeNull();
+    ).toBeNull();
     expect(screen.getByTestId("pdp-single-vendor")).toBeInTheDocument();
   });
+
+  it("offers See similar items once the related rail has rendered", async () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="pdp-related"><section data-testid="pdp-related"></section></div>',
+    );
+    render(
+      <BuyBox
+        listing={outOfStockListing}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+      />,
+    );
+    await waitFor(
+      () => {
+        expect(document.querySelector('a[href="#pdp-related"]')).not.toBeNull();
+      },
+      { timeout: 8000 },
+    );
+    document.getElementById("pdp-related")?.remove();
+  }, 15_000);
 
   it("surfaces preferred seller at the purchase moment", () => {
     render(

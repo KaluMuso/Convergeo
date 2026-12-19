@@ -66,6 +66,14 @@ class _Query:
         self.filters = (self.filters or []) + [("in", column, values)]
         return self
 
+    def neq(self, column: str, value: Any) -> _Query:
+        self.filters = (self.filters or []) + [("neq", column, value)]
+        return self
+
+    @property
+    def not_(self) -> _NotQuery:
+        return _NotQuery(self)
+
     def order(self, column: str, *, desc: bool = False) -> _Query:
         self.order_by = (column, desc)
         return self
@@ -99,6 +107,14 @@ class _Query:
                     clauses.append(f"{column} = '{value}'")
                 else:
                     clauses.append(f"{column} = {value}")
+            elif op == "neq":
+                if isinstance(value, str):
+                    clauses.append(f"{column} <> '{value}'")
+                else:
+                    clauses.append(f"{column} <> {value}")
+            elif op == "not_in" and isinstance(value, list):
+                quoted = ", ".join(f"'{item}'" for item in value)
+                clauses.append(f"{column} NOT IN ({quoted})")
             elif op == "in" and isinstance(value, list):
                 quoted = ", ".join(f"'{item}'" for item in value)
                 clauses.append(f"{column} IN ({quoted})")
@@ -173,6 +189,16 @@ class _Query:
                 }
             )
         return rows
+
+
+class _NotQuery:
+    def __init__(self, query: _Query) -> None:
+        self._query = query
+
+    def in_(self, column: str, values: list[str]) -> _Query:
+        q = self._query
+        q.filters = (q.filters or []) + [("not_in", column, values)]
+        return q
 
 
 class _PgClient:
@@ -343,10 +369,17 @@ def _outbox_count(conn: PgConn, order_id: str) -> int:
     return int(result.rows[0])
 
 
-def _group_status(conn: PgConn, session_id: str) -> str:
+def release_cod_slot(conn: PgConn, customer_id: str = CUSTOMER_ID) -> None:
+    """Pilot rule: one open cash order per account. Tests share one customer, so
+    detach earlier COD orders from the rule before placing another."""
     result = conn.run(
-        f"SELECT status FROM public.checkout_groups WHERE id = '{session_id}';"
+        f"UPDATE public.orders SET cod = false WHERE customer_id = '{customer_id}' AND cod;"
     )
+    assert result.ok, result.error
+
+
+def _group_status(conn: PgConn, session_id: str) -> str:
+    result = conn.run(f"SELECT status FROM public.checkout_groups WHERE id = '{session_id}';")
     assert result.ok and result.rows
     return result.rows[0]
 
@@ -419,12 +452,8 @@ class TestCreateOrdersAtomic:
             delivery_fee=delivery_a,
             total=total,
         )
-        claim_reservation(
-            listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
-        claim_reservation(
-            listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
+        claim_reservation(listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15)
+        claim_reservation(listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15)
 
         lines = _build_lines(listing_a, listing_b, 1, 1, price_a, price_b)
         groups = [
@@ -538,6 +567,7 @@ class TestCreateOrdersAtomic:
     def test_multi_vendor_split_math_ngwee_exact(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
     ) -> None:
+        release_cod_slot(db)
         ids = _load_ids()
         session_id = str(uuid.uuid4())
         listing_a = str(uuid.uuid4())
@@ -573,12 +603,8 @@ class TestCreateOrdersAtomic:
             delivery_fee=delivery_a,
             total=total,
         )
-        claim_reservation(
-            listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
-        claim_reservation(
-            listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15
-        )
+        claim_reservation(listing_id=listing_a, checkout_group_id=session_id, qty=1, ttl_minutes=15)
+        claim_reservation(listing_id=listing_b, checkout_group_id=session_id, qty=1, ttl_minutes=15)
 
         result = create_orders_atomic(
             client=pg_service.client,
@@ -702,6 +728,7 @@ class TestCreateOrdersAtomic:
     def test_cod_vendor_new_order_enqueued_at_create(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
     ) -> None:
+        release_cod_slot(db)
         ids = _load_ids()
         session_id = str(uuid.uuid4())
         listing_id = str(uuid.uuid4())
