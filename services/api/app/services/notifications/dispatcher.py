@@ -639,9 +639,9 @@ class NotificationDispatcher:
             # An earlier worker got as far as the provider call and never recorded the result.
             # The provider may have accepted it, so do not send again and do not fall back to
             # another channel (that could double-notify): park it for review.
-            logger.warning(
+            logger.error(
                 "Outbox row has an unrecorded send attempt; parking without resend",
-                extra={"row_id": row_id},
+                extra={"event": "outbox_delivery_unknown", "row_id": row_id},
             )
             self.mark_delivery_unknown(row_id, payload=raw_payload)
             return "failed"
@@ -842,11 +842,10 @@ class NotificationDispatcher:
         failure_kind = result.failure_kind or FailureKind.RETRYABLE
 
         if failure_kind is FailureKind.PERMANENT or attempts >= self._max_attempts:
-            # This channel is done; queue the next fallback channel before giving up
-            # so a WhatsApp outage doesn't silently drop the notification. Only the worker
-            # that still owns the row may do either.
-            if not self.mark_failed(row_id, attempts=attempts, payload=original_payload):
-                return "skipped"
+            # This channel is done; queue the next fallback channel BEFORE marking the row
+            # failed so a crash between the two cannot drop the fallback (the fallback row has
+            # its own dedupe key, so a re-run never duplicates it). A worker that no longer
+            # owns the row must not report it failed.
             self._enqueue_channel_fallback(
                 dedupe_key=str(fresh.get("dedupe_key", "")),
                 channel=channel,
@@ -856,6 +855,8 @@ class NotificationDispatcher:
                 payload=original_payload,
                 attempts=attempts,
             )
+            if not self.mark_failed(row_id, attempts=attempts, payload=original_payload):
+                return "skipped"
             return "failed"
 
         delay_seconds = compute_backoff_seconds(

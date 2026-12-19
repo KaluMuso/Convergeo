@@ -1164,3 +1164,48 @@ async def test_no_send_when_claim_ownership_is_lost_before_provider_call(
     assert outcome == "skipped"
     assert noop.sent == []
     assert store.outbox[row_id]["status"] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_fallback_is_enqueued_before_the_row_is_marked_failed(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash between the two steps must not lose the fallback."""
+    order: list[str] = []
+    orig_fallback = dispatcher._enqueue_channel_fallback
+    orig_failed = dispatcher.mark_failed
+
+    def fallback(**kwargs: Any) -> None:
+        order.append("fallback")
+        orig_fallback(**kwargs)
+
+    def failed(*args: Any, **kwargs: Any) -> bool:
+        order.append("failed")
+        return orig_failed(*args, **kwargs)
+
+    dispatcher._enqueue_channel_fallback = fallback  # type: ignore[method-assign]
+    dispatcher.mark_failed = failed  # type: ignore[method-assign]
+    seeded = _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-order",
+        payload={"recipient_id": "user-1"},
+    )
+
+    class _FailingWhatsApp:
+        async def send(self, message: Any) -> SendResult:
+            return SendResult(success=False, failure_kind=FailureKind.PERMANENT)
+
+    dispatcher._adapters["whatsapp"] = _FailingWhatsApp()
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+
+    await dispatcher._process_row(copy.deepcopy(seeded), now=datetime.now(UTC))
+
+    assert order == ["fallback", "failed"]
