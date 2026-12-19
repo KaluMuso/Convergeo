@@ -475,7 +475,9 @@ async def create_orders(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
     )
-    require_verified_phone_for_cod(service, method=body.method, user_id=current_user.id)
+    require_verified_phone_for_cod(
+        service, method=body.method, user_id=current_user.id, session_id=body.session_id
+    )
 
     # Delivery vs pickup comes from what the fulfilment step recorded, never
     # from the request body.

@@ -29,7 +29,15 @@ class JsonFormatter(logging.Formatter):
         # These are explicitly enumerated to keep logs structured while never
         # serialising arbitrary ``extra`` data (which may contain a payload, URL,
         # credentials, or PII). They are all low-cardinality operational fields.
-        for field in ("dependency", "failure_kind", "method", "status_code", "duration_ms"):
+        for field in (
+            "dependency",
+            "failure_kind",
+            "method",
+            "status_code",
+            "duration_ms",
+            "vendor_id",
+            "rail",
+        ):
             value = getattr(record, field, None)
             if isinstance(value, (str, int, float)):
                 payload[field] = value

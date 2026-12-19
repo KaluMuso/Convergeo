@@ -3,7 +3,12 @@
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 
-import { isPilotVisibleFeedSection, type FeedLabels, type FeedSection } from "./feed-types";
+import {
+  isPilotVisibleFeedSection,
+  restrictFeedSections,
+  type FeedLabels,
+  type FeedSection,
+} from "./feed-types";
 
 /**
  * Infinite-scroll trigger for the home feed. Deliberately tiny: the renderer +
@@ -30,12 +35,14 @@ export function HomeFeedLoader({
   locale,
   labels,
   hideEnd = false,
+  availability = { services: true, events: true },
 }: {
   initialCursor: string | null;
   locale: string;
   labels: FeedLabels;
   /** True when a listing stream follows: it owns the single end-of-feed message. */
   hideEnd?: boolean;
+  availability?: { services: boolean; events: boolean };
 }) {
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [sections, setSections] = useState<FeedSection[]>([]);
@@ -64,7 +71,7 @@ export function HomeFeedLoader({
         const seen = new Set(current.map((section) => section.id));
         return [
           ...current,
-          ...page.sections.filter(
+          ...restrictFeedSections(page.sections, availability).filter(
             (section) => !seen.has(section.id) && isPilotVisibleFeedSection(section),
           ),
         ];
@@ -76,7 +83,7 @@ export function HomeFeedLoader({
     } finally {
       inFlight.current = false;
     }
-  }, [cursor, locale]);
+  }, [cursor, locale, availability.services, availability.events]);
 
   useEffect(() => {
     const node = sentinelRef.current;

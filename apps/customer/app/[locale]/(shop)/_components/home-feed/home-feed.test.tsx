@@ -14,6 +14,8 @@ import {
   isRenderableSection,
   localizeHref,
   resolveSectionTitle,
+  restrictFeedSections,
+  shouldUseAdminFeed,
   type FeedLabels,
   type FeedSection,
 } from "./feed-types";
@@ -245,5 +247,59 @@ describe("HomeFeed infinite loading", () => {
     await act(async () => FakeObserver.instances.at(-1)?.trigger());
     await waitFor(() => expect(screen.getByText(labels.loadError)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: labels.retry })).toBeInTheDocument();
+  });
+});
+
+describe("restrictFeedSections", () => {
+  const svc = { id: "s1", name: "x" } as unknown as FeedSection["services"][number];
+  const evt = { id: "e1", name: "y" } as unknown as FeedSection["events"][number];
+
+  it("drops closed services/events sections and strips them from mixed sections", () => {
+    const sections = [
+      section({ id: "a", section_type: "services", services: [svc] }),
+      section({ id: "b", section_type: "events", events: [evt] }),
+      section({ id: "c", section_type: "rule", services: [svc], events: [evt] }),
+    ];
+    const out = restrictFeedSections(sections, { services: false, events: false });
+    expect(out.map((s) => s.id)).toEqual(["c"]);
+    expect(out[0]!.services).toEqual([]);
+    expect(out[0]!.events).toEqual([]);
+    expect(out.every((s) => !isRenderableSection(s))).toBe(true);
+  });
+
+  it("keeps open verticals untouched", () => {
+    const sections = [section({ id: "a", section_type: "services", services: [svc] })];
+    const out = restrictFeedSections(sections, { services: true, events: false });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.services).toHaveLength(1);
+  });
+});
+
+describe("shouldUseAdminFeed", () => {
+  const svc = { id: "s1", name: "x" } as unknown as FeedSection["services"][number];
+  const closed = { services: false, events: false };
+  const hiddenOnly = [section({ id: "a", section_type: "services", services: [svc] })];
+
+  it("keeps the feed mounted when the first page is all closed verticals but more pages follow", () => {
+    expect(
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: "c1" }, closed),
+    ).toBe(true);
+  });
+
+  it("falls back to the default rails when nothing is visible and there is no next page", () => {
+    expect(
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: null }, closed),
+    ).toBe(false);
+    expect(shouldUseAdminFeed({ sections: [], carousel: [], next_cursor: "c1" }, closed)).toBe(
+      false,
+    );
+  });
+
+  it("uses the feed when a visible section exists", () => {
+    const visible = [section({ id: "p", section_type: "rule" })];
+    const withListing = [{ ...visible[0]!, listings: [{ id: "l1" } as never] }];
+    expect(
+      shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
+    ).toBe(true);
   });
 });

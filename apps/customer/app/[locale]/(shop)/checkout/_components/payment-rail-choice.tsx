@@ -31,7 +31,8 @@ export function PaymentRailChoice({
     <label
       htmlFor={id}
       className={[
-        "flex min-h-11 cursor-pointer items-center gap-3 rounded-card border px-3 py-2 transition-[border-color,background-color] duration-fast ease-std",
+        "flex min-h-11 cursor-pointer items-center gap-3 rounded-card border px-3 py-2 transition-[border-color,background-color,box-shadow] duration-fast ease-std",
+        "has-[:focus-visible]:shadow-focusRing",
         checked
           ? "border-primary bg-primary/5"
           : "border-border bg-surface hover:border-primary/40",

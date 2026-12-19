@@ -22,14 +22,22 @@ from app.services.listings.csv_import import (
     preview_import_csv_bytes,
     preview_import_rows,
 )
+from app.services.pilot_hide import VENDOR_IMPORTS_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import Field
 
+
+def _require_vendor_imports(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, VENDOR_IMPORTS_FLAG)
+
+
 router = APIRouter(
     prefix="/listings",
     tags=["listing-import"],
-    dependencies=[Depends(enforce_registered_policy)],
+    dependencies=[Depends(_require_vendor_imports), Depends(enforce_registered_policy)],
 )
 
 

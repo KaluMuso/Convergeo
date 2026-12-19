@@ -56,13 +56,25 @@ it("mounts preview/apply and displays the server's preserved-stock outcome", asy
   mocks.apply.mockResolvedValue({
     accepted: 1,
     rejected: 0,
-    rows: [{ row: 1, ok: true, errors: [], listing_id: "listing", stock_preserved: true }],
+    rows: [
+      {
+        row: 1,
+        ok: true,
+        errors: [],
+        listing_id: "listing",
+        stock_preserved: true,
+      },
+    ],
   });
   render(<ImportFlow />);
   fireEvent.change(screen.getByLabelText("listings.import.upload.fileLabel"), {
     target: { files: [new File(["csv"], "stock.csv", { type: "text/csv" })] },
   });
-  fireEvent.click(screen.getByRole("button", { name: "listings.import.preview.previewButton" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "listings.import.preview.previewButton",
+    }),
+  );
   fireEvent.click(await screen.findByRole("button", { name: "listings.import.apply.button" }));
   await screen.findByText("listings.import.results.stockPreserved");
   expect(mocks.apply.mock.calls[0]?.[0]).toEqual([raw]);

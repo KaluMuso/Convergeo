@@ -3,12 +3,15 @@
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { Checkbox } from "@vergeo/ui/src/checkbox";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { isConsentCurrent, saveDeliveryConsent } from "../../../../../lib/delivery-consent";
 import { estimateReadyDate, formatEstimateDate } from "../../../../../lib/delivery-estimate";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
 import { VariantLineLabel } from "../../_components/cart/variant-line-label";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 import {
   formatListingQuantity,
   formatMadeToOrderLeadTime,
@@ -75,6 +78,8 @@ export type ReviewStepLabels = {
   platformFee?: string;
   /** Zambia DPA notice: share delivery details with the courier (optional choice). */
   deliveryConsent?: ReviewDeliveryConsentLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type ReviewDeliveryConsentLabels = {
@@ -117,6 +122,7 @@ type StepReviewProps = {
   onPlaceOrder?: () => void | Promise<void>;
   /** Coupon / gift disclosures, rendered just above the totals. */
   extras?: ReactNode;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 function lineTitle(
@@ -135,10 +141,16 @@ export function StepReview({
   fulfilment,
   onPlaceOrder,
   extras,
+  pilotMaxOrderNgwee = null,
 }: StepReviewProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const submittingRef = useRef(false);
   const nextId = useId();
+  const consentHintId = useId();
+  const consentErrorId = useId();
+  const deliveryConsentHintId = useId();
+  const deliveryConsentErrorId = useId();
+  const pilotCapNoticeId = useId();
   const [consent, setConsent] = useState(false);
   const [shareConsent, setShareConsent] = useState(false);
   const [shareSaving, setShareSaving] = useState(false);
@@ -154,6 +166,15 @@ export function StepReview({
     totals.total_ngwee - totals.subtotal_ngwee - totals.delivery_fee_ngwee,
   );
   const placeOrderAvailable = typeof onPlaceOrder === "function";
+  const overPilotCap = useMemo(
+    () => isOverPilotOrderCap(totals.total_ngwee, pilotMaxOrderNgwee),
+    [totals.total_ngwee, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
 
   const paymentLabel = (() => {
     if (payment.method === "cod") {
@@ -261,7 +282,7 @@ export function StepReview({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </div>
 
@@ -481,6 +502,11 @@ export function StepReview({
             label={labels.deliveryConsent.label}
             checked={shareConsent}
             disabled={shareSaving}
+            aria-describedby={
+              [deliveryConsentHintId, shareError ? deliveryConsentErrorId : null]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             onChange={(event) => {
               const next = event.target.checked;
               setShareSaving(true);
@@ -493,9 +519,11 @@ export function StepReview({
                 .finally(() => setShareSaving(false));
             }}
           />
-          <p className="font-body text-xs text-muted">{labels.deliveryConsent.hint}</p>
+          <p id={deliveryConsentHintId} className="font-body text-xs text-muted">
+            {labels.deliveryConsent.hint}
+          </p>
           {shareError ? (
-            <p role="alert" className="font-body text-xs text-danger">
+            <p id={deliveryConsentErrorId} role="alert" className="font-body text-xs text-danger">
               {shareError}
             </p>
           ) : null}
@@ -506,6 +534,12 @@ export function StepReview({
         id="checkout-consent"
         label={labels.consentLabel}
         checked={consent}
+        aria-describedby={
+          [consentHintId, errorMessage && !consent ? consentErrorId : null]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        aria-invalid={errorMessage && !consent ? true : undefined}
         onChange={(event) => {
           setConsent(event.target.checked);
           if (event.target.checked) {
@@ -514,16 +548,27 @@ export function StepReview({
         }}
       />
 
-      {!consent && !errorMessage ? (
-        <p className="font-body text-xs text-text-3" data-testid="checkout-consent-hint">
-          {labels.consentRequired}
+      <p
+        id={consentHintId}
+        className="font-body text-xs text-text-3"
+        data-testid="checkout-consent-hint"
+      >
+        {labels.consentRequired}
+      </p>
+
+      {errorMessage ? (
+        <p
+          id={consentErrorId}
+          ref={errorRef}
+          role="alert"
+          className="font-body text-sm text-danger"
+        >
+          {errorMessage}
         </p>
       ) : null}
 
-      {errorMessage ? (
-        <p ref={errorRef} role="alert" className="font-body text-sm text-danger">
-          {errorMessage}
-        </p>
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
       ) : null}
 
       <p className="sr-only" aria-live="polite">
@@ -536,8 +581,9 @@ export function StepReview({
         className="w-full min-h-11"
         loading={loading}
         loadingLabel={labels.placingOrder}
-        disabled={!consent || loading || !placeOrderAvailable}
+        disabled={!consent || loading || !placeOrderAvailable || overPilotCap}
         aria-busy={loading}
+        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
         data-testid="checkout-place-order"
         onClick={() => {
           void handleSubmit();

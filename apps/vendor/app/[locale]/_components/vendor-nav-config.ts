@@ -14,6 +14,7 @@ export type VendorNavItemKey =
   | "jobs"
   | "clips"
   | "reviews"
+  | "questions"
   | "profile"
   | "payouts"
   | "disputes"
@@ -69,6 +70,7 @@ export const VENDOR_NAV_GROUPS: VendorNavGroup[] = [
       { key: "jobs", href: "/jobs" },
       { key: "clips", href: "/clips" },
       { key: "reviews", href: "/reviews" },
+      { key: "questions", href: "/questions" },
       { key: "coupons", href: "/coupons" },
     ],
   },

@@ -6,6 +6,7 @@ import {
   HOME_FEED_PAGE_SIZE,
   isPilotVisibleFeedSection,
   isRenderableSection,
+  restrictFeedSections,
   type FeedLabels,
   type HomeFeedPage,
 } from "./feed-types";
@@ -88,14 +89,19 @@ export function HomeFeed({
   locale,
   labels,
   streamFollows = false,
+  availability = { services: true, events: true },
 }: {
   page: HomeFeedPage;
   locale: string;
   labels: FeedLabels;
   /** A "Popular now" stream renders after this feed and owns the end message. */
   streamFollows?: boolean;
+  /** Closed verticals are stripped from every page of the feed. */
+  availability?: { services: boolean; events: boolean };
 }) {
-  const sections = page.sections.filter(isRenderableSection).filter(isPilotVisibleFeedSection);
+  const sections = restrictFeedSections(page.sections, availability)
+    .filter(isRenderableSection)
+    .filter(isPilotVisibleFeedSection);
   let listingSectionsSeen = 0;
   return (
     <div className="flex flex-col gap-6 lg:gap-10" data-testid="home-feed">
@@ -123,6 +129,7 @@ export function HomeFeed({
         locale={locale}
         labels={labels}
         hideEnd={streamFollows}
+        availability={availability}
       />
     </div>
   );

@@ -48,11 +48,19 @@ describe("PaymentRailChoice", () => {
 
     render(<RailHarness />);
 
-    expect(screen.getByTestId("payment-rail-mtn")).toHaveAttribute(
-      "data-selected",
-      "true",
-    );
+    expect(screen.getByTestId("payment-rail-mtn")).toHaveAttribute("data-selected", "true");
     await user.click(screen.getByLabelText("Airtel Money"));
     expect(screen.getByTestId("selected-rail")).toHaveTextContent("airtel");
+  });
+
+  it("shows a visible focus ring on the selected rail card", () => {
+    render(<RailHarness />);
+    const mtnCard = screen.getByTestId("payment-rail-mtn");
+    const mtnInput = mtnCard.querySelector("input");
+    expect(mtnInput).toBeTruthy();
+    mtnInput?.focus();
+    expect(screen.getByTestId("payment-rail-mtn")).toHaveClass(
+      "has-[:focus-visible]:shadow-focusRing",
+    );
   });
 });

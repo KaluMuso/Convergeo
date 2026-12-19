@@ -224,20 +224,21 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
             {error}
           </p>
         ) : null}
-        {newOrderCount > 0 ? (
-          <button
-            type="button"
-            data-testid="new-order-alert"
-            role="status"
-            className="rounded-md bg-success/10 px-3 py-2 text-left text-sm font-medium text-text"
-            onClick={() => {
-              setNewOrderCount(0);
-              setStatusFilter("needs_action");
-            }}
-          >
-            {t("queue.newOrderAlert", { count: newOrderCount })}
-          </button>
-        ) : null}
+        <div aria-live="polite" role="status">
+          {newOrderCount > 0 ? (
+            <button
+              type="button"
+              data-testid="new-order-alert"
+              className="rounded-md bg-success/10 px-3 py-2 text-left text-sm font-medium text-text"
+              onClick={() => {
+                setNewOrderCount(0);
+                setStatusFilter("needs_action");
+              }}
+            >
+              {t("queue.newOrderAlert", { count: newOrderCount })}
+            </button>
+          ) : null}
+        </div>
         {refreshing ? <p className="text-xs text-text-3">{t("queue.refreshing")}</p> : null}
 
         <div className="flex gap-2 overflow-x-auto pb-1">

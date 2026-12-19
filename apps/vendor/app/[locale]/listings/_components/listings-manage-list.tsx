@@ -211,7 +211,9 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                       </span>{" "}
                       {listing.stock_mode === "always_available"
                         ? t("listings.manage.stockAlways")
-                        : t("listings.manage.stockValue", { qty: listing.stock_qty ?? 0 })}
+                        : t("listings.manage.stockValue", {
+                            qty: listing.stock_qty ?? 0,
+                          })}
                     </p>
 
                     {listing.stock_mode === "tracked" ? (
