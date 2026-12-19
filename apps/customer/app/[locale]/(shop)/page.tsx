@@ -13,6 +13,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
 import { BackToTop } from "./_components/back-to-top";
@@ -48,6 +49,7 @@ import { planHomeLayout } from "./_components/home-layout";
 import { HomeRailFallback } from "./_components/home-rail-fallback";
 import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
+import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
@@ -320,9 +322,10 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   }
 
   async function HomeLowerSections() {
-    const [defaultData, streamLoad] = await Promise.all([
+    const [defaultData, streamLoad, pilotHide] = await Promise.all([
       eagerDefault ?? defaultPromise,
       streamPromise,
+      fetchPilotHideConfig(),
     ]);
     const fullPlan = planHomeLayout(merch.slots, merch.categories, defaultData);
     const homeIsEmpty =
@@ -360,6 +363,17 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
               />
             ))}
           </>
+        ) : null}
+
+        {pilotHide.businessBuyers ? (
+          <HomeWholesaleRail
+            locale={locale}
+            labels={{
+              title: t("home.rails.wholesale.title"),
+              body: t("home.rails.wholesale.body"),
+              cta: t("home.rails.wholesale.cta"),
+            }}
+          />
         ) : null}
 
         {showEventsRow
