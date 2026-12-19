@@ -207,6 +207,47 @@ def _load_order(
     return row
 
 
+#: A return in any of these states already owns the item's refund (a rejected one does not).
+LIVE_RETURN_STATUSES = frozenset({"requested", "approved", "awaiting_hand_refund", "completed"})
+
+
+def _assert_no_live_return_for_item(
+    service_client: ServiceRoleClient, *, order_item_id: str
+) -> None:
+    """One live return per order item: a second request (double tap, a second tab, lane 1
+    plus lane 2) must not be refunded again. The database unique index that closes the
+    simultaneous-request race ships with #1608; this is the application check.
+    """
+    response = (
+        service_client.client.table("returns")
+        .select("id, status")
+        .eq("order_item_id", order_item_id)
+        .execute()
+    )
+    if any(str(row.get("status")) in LIVE_RETURN_STATUSES for row in _rows(response)):
+        raise AppError(
+            "return_already_filed",
+            "A return for this item is already filed",
+            409,
+            {"order_item_id": order_item_id},
+        )
+
+
+def _listing_id_for_order_item(
+    service_client: ServiceRoleClient, *, order_item_id: str
+) -> str | None:
+    response = (
+        service_client.client.table("order_item_products")
+        .select("listing_id")
+        .eq("order_item_id", order_item_id)
+        .maybe_single()
+        .execute()
+    )
+    link = _single_row(response)
+    listing_id = link.get("listing_id") if link else None
+    return str(listing_id) if listing_id else None
+
+
 def _load_listing_for_order_item(
     service_client: ServiceRoleClient,
     *,
@@ -402,6 +443,7 @@ def create_lane2_return(
     if str(order.get("customer_id")) != customer_id:
         raise AppError("not_found", "Order item not found", 404)
 
+    _assert_no_live_return_for_item(service_client, order_item_id=order_item_id)
     item_ngwee = _item_ngwee(order_item)
     outbound_delivery = _prorated_outbound_delivery(
         service_client,
@@ -473,6 +515,9 @@ def create_lane2_return(
         item_ngwee_override=item_ngwee,
         delivery_fee_ngwee_override=outbound_delivery,
         full_item_refund=full_item_refund,
+        commission_listing_id=_listing_id_for_order_item(
+            service_client, order_item_id=order_item_id
+        ),
     )
 
     if refund.amount_ngwee != breakdown.refund_ngwee:
