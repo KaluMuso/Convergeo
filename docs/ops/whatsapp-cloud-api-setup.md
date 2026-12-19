@@ -67,3 +67,12 @@ Test number covers all development + internal beta (5 recipients). If public bet
 ## Order wording swap (order_accepted, out_for_delivery)
 
 The new `order_accepted` and `out_for_delivery` templates replace the wording of the existing `order_confirmed` (vendor accepts) and `order_shipped` (courier pickup) events; no new events. The API sends the old template names until `WHATSAPP_ORDER_TEMPLATES_V2=true` is set, so set it only after Meta shows both new templates (en, bem_ZM, nya_ZM) as Approved. Variables: `order_accepted` {{1}} order ref, {{2}} shop name (`vendor_name`, falls back to "the shop" until the emitter adds it), {{3}} track URL; `out_for_delivery` {{1}} order ref, {{2}} delivery note (`tracking_info`), {{3}} track URL. Template text is in `docs/ops/whatsapp-templates.md`.
+
+## Production send guard (fail closed)
+
+Setting the token and phone number ID does NOT start WhatsApp sends. Two more env values, both closed by default:
+
+- `WHATSAPP_SEND_ENABLED=true`: master kill switch. Unset or anything else means no WhatsApp sends and WhatsApp-first digests go by email.
+- `WHATSAPP_PROD_ALLOWLIST`: comma-separated numbers allowed to receive WhatsApp (for example `+260971715270`). Empty or unset means nobody. `*` means everyone (set only at general launch).
+
+A blocked WhatsApp send counts as a permanent failure, so the same message goes by SMS/email as before. Remove `WHATSAPP_SEND_ENABLED` to stop all sends at once; restart the API after changing env.
