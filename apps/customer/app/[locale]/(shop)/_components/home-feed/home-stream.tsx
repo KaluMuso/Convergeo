@@ -12,7 +12,7 @@ import {
   type StreamLabels,
 } from "./feed-types";
 import { HomeStreamClient } from "./home-stream-client-lazy";
-import { HomeStreamEmpty, type HomeStreamEmptyLabels } from "./home-stream-empty";
+import { type HomeStreamEmptyLabels } from "./home-stream-empty";
 
 export type HomeStreamFirstPageResult =
   { status: "ok"; page: HomeStreamPage } | { status: "error" };
@@ -74,24 +74,12 @@ export function HomeListingStream({
   const page = stream.page;
   const shown = new Set(sectionListingIds);
   const first: FeedListingWire[] = page.items.filter((item) => !shown.has(item.id));
-  const { title, empty, ...controlLabels } = labels;
+  const { title, empty: _empty, ...controlLabels } = labels;
 
   if (first.length === 0 && !page.next_cursor) {
-    if (page.items.length > 0) {
-      return null;
-    }
-    return (
-      <section
-        aria-labelledby="home-stream-title"
-        className="home-rail flex flex-col gap-3 lg:gap-4"
-        data-testid="home-stream"
-      >
-        <h2 id="home-stream-title" className="font-display text-h2 text-display-ink">
-          {title}
-        </h2>
-        <HomeStreamEmpty locale={locale} labels={empty} />
-      </section>
-    );
+    // Nothing to show (already above, or nothing at all): hide the whole section
+    // rather than a "Popular now" heading over an empty state.
+    return null;
   }
 
   const seenIds = [...sectionListingIds, ...first.map((item) => item.id)];
@@ -110,6 +98,7 @@ export function HomeListingStream({
         locale={locale}
         cardLabels={cardLabels}
         labels={controlLabels}
+        hasInitialItems={first.length > 0}
       >
         {first.length > 0 ? (
           <ListingGrid
