@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import collections
 
-from fastapi.routing import APIRoute
-
 from app.main import create_app, discover_routers
+from fastapi.routing import APIRoute
 
 
 def test_discover_routers_returns_each_router_object_once() -> None:
