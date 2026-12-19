@@ -234,7 +234,12 @@ class PsycopgReadOnlyConnection:
 
 def fetch_outbox(conn: ReadOnlyConnection, *, digits: str) -> list[dict[str, Any]]:
     assert_select_only(OUTBOX_SQL)
-    return conn.execute(OUTBOX_SQL, {"digits": digits})
+    rows = conn.execute(OUTBOX_SQL, {"digits": digits})
+    # Sanitize here so every output path (text and --json) only sees allowlisted codes.
+    return [
+        {**row, "error_reason": safe_error_reason(row.get("error_reason"))}
+        for row in rows
+    ]
 
 
 def fetch_inbound(conn: ReadOnlyConnection, *, digits: str) -> list[dict[str, Any]]:

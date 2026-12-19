@@ -236,5 +236,22 @@ class SafeErrorReasonTests(TestCase):
         self.assertNotIn("260971234567", report)
 
 
+class JsonLeakTests(TestCase):
+    def test_fetch_outbox_sanitizes_for_json_output(self) -> None:
+        raw = "boom 260971234567 secret-token"
+
+        class Conn:
+            def execute(
+                self, sql: str, params: dict[str, Any] | None = None
+            ) -> list[dict[str, Any]]:
+                return [{"template": "t", "error_reason": raw}]
+
+        rows = mod.fetch_outbox(Conn(), digits="260971234567")
+        dumped = mod.json.dumps(rows)
+        self.assertNotIn("secret-token", dumped)
+        self.assertNotIn("260971234567", dumped)
+        self.assertEqual(rows[0]["error_reason"], "other")
+
+
 if __name__ == "__main__":
     main()
