@@ -110,6 +110,14 @@ const labels = {
 };
 
 describe("ShopHeader", () => {
+  it("hides the Services and Events links while their pilot flags are off", () => {
+    render(<ShopHeader locale="en" labels={labels} showServices={false} showEvents={false} />);
+
+    expect(screen.getByRole("link", { name: "Vendors" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Services" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
+  });
+
   it("exposes search-forward primary nav with Directory and without theme control", () => {
     render(<ShopHeader locale="en" labels={labels} />);
 
