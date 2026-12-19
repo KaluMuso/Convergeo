@@ -120,6 +120,12 @@ def test_intent_classification() -> None:
     assert classify_intent("hi, order status please") == "order_status"
     assert classify_intent("ord-ab12cd34") == "order_status"
     assert classify_intent("I want a refund") == "other"
+    # Mentioning an order is not a status request: these must stay open for a person.
+    assert classify_intent("Please cancel my order") == "other"
+    assert classify_intent("I need a refund for my order") == "other"
+    assert classify_intent("My order arrived damaged") == "other"
+    assert classify_intent("where is my order, I want to cancel") == "other"
+    assert classify_intent("my order") == "other"
     assert classify_intent(None) == "other"
 
 

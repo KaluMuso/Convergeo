@@ -18,6 +18,7 @@ from app.routers.webhooks_whatsapp import verify_hub_signature
 from app.services.notifications.dedupe import build_dedupe_key
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 VERIFY_TOKEN = "test-verify-token"
 APP_SECRET = "test-app-secret"
@@ -63,6 +64,10 @@ class _FakeQuery:
         self._filters.append(("eq", column, value))
         return self
 
+    def gte(self, column: str, value: Any) -> _FakeQuery:
+        self._filters.append(("gte", column, value))
+        return self
+
     def contains(self, column: str, value: dict[str, Any]) -> _FakeQuery:
         self._contains = {column: value}
         return self
@@ -98,6 +103,9 @@ class _FakeQuery:
                 return MagicMock(data=rows[0] if rows else None)
             return MagicMock(data=rows)
 
+        if self._table == "whatsapp_inbound_messages":
+            return self._store.inbound_execute(self._operation, self._filters, self._payload)
+
         if self._table == "profiles":
             if self._operation == "update":
                 assert self._payload is not None
@@ -118,6 +126,8 @@ class InMemoryStore:
         self.outbox_updates = 0
         self.profile_updates = 0
         self.outbox_inserts = 0
+        self.inbound: dict[str, dict[str, Any]] = {}
+        self.inbound_unavailable = False
 
     def table(self, name: str) -> _FakeQuery:
         return _FakeQuery(self, name)
@@ -143,6 +153,37 @@ class InMemoryStore:
         }
         self.outbox[row_id] = row
         return copy.deepcopy(row)
+
+    def inbound_execute(
+        self,
+        operation: str,
+        filters: list[tuple[str, str, Any]],
+        payload: dict[str, Any] | None,
+    ) -> MagicMock:
+        if self.inbound_unavailable:
+            raise RuntimeError("inbound table unavailable")
+
+        def matches(row: dict[str, Any]) -> bool:
+            for op, col, val in filters:
+                if op == "eq" and row.get(col) != val:
+                    return False
+                if op == "gte" and not str(row.get(col)) >= str(val):
+                    return False
+            return True
+
+        if operation == "insert":
+            assert payload is not None
+            key = payload["wa_message_id"]
+            if key in self.inbound:
+                raise APIError({"code": "23505", "message": "duplicate", "details": "", "hint": ""})
+            self.inbound[key] = copy.deepcopy(payload)
+            return MagicMock(data=[copy.deepcopy(payload)])
+        if operation == "delete":
+            for key in [k for k, row in self.inbound.items() if matches(row)]:
+                del self.inbound[key]
+            return MagicMock(data=[])
+        rows = [copy.deepcopy(r) for r in self.inbound.values() if matches(r)]
+        return MagicMock(data=rows)
 
     def delete_outbox(self, filters: list[tuple[str, str, Any]]) -> None:
         for row_id, row in list(self.outbox.items()):
@@ -603,6 +644,72 @@ def test_start_write_failure_releases_claim_so_retry_can_finish(
     # Meta retries the same message id: it now completes.
     assert _post_opt(webhook_client, body="START", message_id="wamid.start-6") == 200
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+
+
+def test_older_start_after_newer_stop_does_not_resubscribe(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+
+    # STOP typed at now-30s is processed first; a START typed earlier (now-60s, different
+    # message id) arrives late. STOP wins even though the START is "new" to us.
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-1", timestamp=now - 30) == 200
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.a-1", timestamp=now - 60) == 200
+    )
+
+    prefs = store.profiles[PROFILE_ID]["notif_prefs"]
+    assert prefs["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+    assert not [
+        r for r in store.outbox.values() if r["dedupe_key"].startswith("whatsapp_opt_start")
+    ]
+
+
+def test_start_at_same_second_as_stop_loses(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    stamp = int(time.time()) - 20
+
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-2", timestamp=stamp) == 200
+    assert _post_opt(webhook_client, body="START", message_id="wamid.a-2", timestamp=stamp) == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+
+
+def test_start_newer_than_stop_resubscribes(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-3", timestamp=now - 60) == 200
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.a-3", timestamp=now - 10) == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
+
+
+def test_consent_ledger_down_ignores_start_but_stop_still_applies(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    store.inbound_unavailable = True
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.a-4") == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+
+    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-4") == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
 def test_stale_start_is_ignored(

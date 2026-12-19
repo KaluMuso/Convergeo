@@ -16,8 +16,8 @@ from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services import whatsapp_consent as consent
 from app.services.notifications.dedupe import (
-    build_dedupe_key,
     enqueue_outbox_row,
     split_dedupe_key,
 )
@@ -448,24 +448,6 @@ def _write_notif_prefs(
     ).execute()
 
 
-def _release_opt_claim(
-    client: Any, *, kind: Literal["stop", "start"], inbound_message_id: str
-) -> None:
-    """Best-effort undo of ``_enqueue_opt_confirmation`` when the START write failed."""
-    event_type = EVENT_OPT_STOP if kind == "stop" else EVENT_OPT_START
-    dedupe_key = build_dedupe_key(event_type, inbound_message_id, CHANNEL_WHATSAPP)
-    try:
-        client.table("notification_outbox").delete().eq("dedupe_key", dedupe_key).eq(
-            "status", "pending"
-        ).execute()
-    except Exception:
-        logger.warning(
-            "Failed to release WhatsApp opt claim after preference write error",
-            exc_info=True,
-            extra={"inbound_message_id": inbound_message_id, "kind": kind},
-        )
-
-
 #: A START older than this is a late redelivery, not the person typing it now.
 _START_MAX_AGE_SECONDS = 600
 
@@ -478,6 +460,14 @@ def _start_is_fresh(message_timestamp: str | None, *, now: datetime) -> bool:
         return False
     age = (now - sent_at).total_seconds()
     return -60 <= age <= _START_MAX_AGE_SECONDS
+
+
+def _ignore_start(profile_id: str, *, reason: str) -> bool:
+    logger.info(
+        "whatsapp START ignored",
+        extra={"event": "opt_start_ignored", "profile_id": profile_id, "reason": reason},
+    )
+    return True
 
 
 def _handle_opt_keyword(
@@ -508,40 +498,51 @@ def _handle_opt_keyword(
         )
         return True
 
-    # Replay guard first: the confirmation row's unique dedupe key (event + message id)
-    # proves whether this exact inbound message was already handled.
-    if kind == "start" and not _start_is_fresh(message_timestamp, now=datetime.now(UTC)):
-        # Never queue a "you are subscribed" confirmation for a START we will not apply.
-        logger.info(
-            "whatsapp START ignored (stale or unverifiable timestamp)",
-            extra={"event": "opt_start_ignored", "profile_id": str(profile["id"])},
-        )
-        return True
-
-    claim = (
-        _enqueue_opt_confirmation(
-            client, profile=profile, inbound_message_id=inbound_message_id, kind=kind
-        )
-        if inbound_message_id
-        else "unavailable"
-    )
+    profile_id = str(profile["id"])
+    event_iso = consent.meta_timestamp_iso(message_timestamp)
 
     if kind == "stop":
-        # STOP is always safe to (re)apply: idempotent, and the safe direction.
-        prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
-    else:
-        # START re-subscribes WhatsApp only, and only for a message we can prove is new
-        # and current: not a redelivery, not an old message replayed after a later STOP.
-        if claim != "queued":
-            logger.info(
-                "whatsapp START ignored (replay, stale or unverifiable)",
-                extra={
-                    "event": "opt_start_ignored",
-                    "profile_id": str(profile["id"]),
-                    "claim": claim,
-                },
+        # STOP always applies: idempotent and the safe direction. Record it first so a START
+        # sent before it can never re-subscribe the person later.
+        if inbound_message_id:
+            consent.record_consent_event(
+                client,
+                wa_message_id=inbound_message_id,
+                from_phone=phone,
+                profile_id=profile_id,
+                kind="stop",
+                keyword=normalized,
+                occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
-            return True
+        prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
+        _write_notif_prefs(client, profile_id, prefs, opted_in=False)
+        if inbound_message_id:
+            _enqueue_opt_confirmation(
+                client, profile=profile, inbound_message_id=inbound_message_id, kind="stop"
+            )
+    else:
+        # START re-subscribes WhatsApp only, and only when it is provably new, current and not
+        # older than a STOP: unusable timestamp, redelivery, stale message, or a STOP at the
+        # same time or later all mean "ignore" (STOP wins).
+        if (
+            not inbound_message_id
+            or event_iso is None
+            or not _start_is_fresh(message_timestamp, now=datetime.now(UTC))
+        ):
+            return _ignore_start(profile_id, reason="stale_or_unverifiable")
+        recorded = consent.record_consent_event(
+            client,
+            wa_message_id=inbound_message_id,
+            from_phone=phone,
+            profile_id=profile_id,
+            kind="start",
+            keyword=normalized,
+            occurred_at_iso=event_iso,
+        )
+        if recorded != "recorded":
+            return _ignore_start(profile_id, reason=f"event_{recorded}")
+        if consent.stop_at_or_after(client, profile_id=profile_id, occurred_at_iso=event_iso):
+            return _ignore_start(profile_id, reason="stop_wins")
         existing = profile.get("notif_prefs")
         prefs = (
             {k: v for k, v in existing.items() if isinstance(v, bool)}
@@ -550,16 +551,16 @@ def _handle_opt_keyword(
         )
         # Never switch SMS or email on: those are separate consents the person controls.
         prefs["whatsapp"] = True
-
-    try:
-        _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
-    except Exception:
-        if kind == "start" and claim == "queued" and inbound_message_id:
-            # The claim row is also the replay marker. Without the preference change it
-            # would swallow Meta's retry and promise a subscription that never happened,
-            # so release it (only while still unsent) and let the 5xx trigger a redelivery.
-            _release_opt_claim(client, kind=kind, inbound_message_id=inbound_message_id)
-        raise
+        try:
+            _write_notif_prefs(client, profile_id, prefs, opted_in=True)
+        except Exception:
+            # Release the replay marker so the 5xx makes Meta redeliver and the retry can finish.
+            consent.release_consent_event(client, wa_message_id=inbound_message_id)
+            raise
+        # Only now promise the subscription.
+        _enqueue_opt_confirmation(
+            client, profile=profile, inbound_message_id=inbound_message_id, kind="start"
+        )
     logger.info(
         "whatsapp opt keyword applied",
         extra={

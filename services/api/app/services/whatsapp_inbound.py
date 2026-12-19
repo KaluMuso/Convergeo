@@ -36,7 +36,13 @@ _FALLBACK_LOCALE = "en"
 
 _ORDER_STATUS_RE = re.compile(
     r"(where\s+is\s+my\s+order|where'?s\s+my\s+order|order\s+status|track(ing)?\s+(my\s+)?order"
-    r"|my\s+order|status\s+of\s+my\s+order|delivery\s+status|\bord-[a-z0-9]{4,})",
+    r"|status\s+of\s+my\s+order|delivery\s+status|\bord-[a-z0-9]{4,})",
+    re.IGNORECASE,
+)
+# A request that needs a person even when it mentions an order: never auto-answer it.
+_NEEDS_HUMAN_RE = re.compile(
+    r"\b(cancel\w*|refund\w*|return\w*|complain\w*|damag\w*|broken|wrong|missing|stolen|"
+    r"scam\w*|fraud\w*|dispute\w*|charge\w*|overcharg\w*|double\s+paid)\b",
     re.IGNORECASE,
 )
 
@@ -45,7 +51,7 @@ LoadMessages = Callable[[str], dict[str, Any]]
 
 
 def classify_intent(text: str | None) -> str:
-    if text and _ORDER_STATUS_RE.search(text):
+    if text and _ORDER_STATUS_RE.search(text) and not _NEEDS_HUMAN_RE.search(text):
         return "order_status"
     return "other"
 
