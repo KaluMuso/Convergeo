@@ -97,6 +97,31 @@
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
       }
+    },
+    "views": {
+      "ordersToday": {
+        "title": "Today's orders",
+        "subtitle": "Orders placed since midnight Lusaka time, grouped by status. Read-only.",
+        "dayLabel": "Lusaka day {day}",
+        "statusHeading": "By status",
+        "listHeading": "Newest first",
+        "empty": "No orders yet today.",
+        "loading": "Loading today's orders…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view orders.",
+        "error": "Could not load today's orders.",
+        "openOrder": "Open order",
+        "statuses": {
+          "placed": "Placed",
+          "confirmed": "Confirmed",
+          "processing": "Processing",
+          "ready": "Ready",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "completed": "Completed",
+          "cancelled": "Cancelled"
+        }
+      }
     }
   },
   "hubs": {
