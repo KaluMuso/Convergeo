@@ -7,7 +7,7 @@ import {
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,25 +19,28 @@ import { eventAccessCookieName } from "../../../../../lib/event-access";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
+import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
 import { EventJsonLd, isEventIndexable, type EventJsonLdInput } from "./_components/event-jsonld";
 import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
+import { shouldShowEventStickyTicketCta } from "./_lib/event-ticket-cta";
 import { isPastEventInstance } from "./_lib/instance-time";
 
 import type { Metadata } from "next";
 
-export const revalidate = 300;
+/** Private-event access reads cookies; do not mix with static/ISR (#1662). */
+export const dynamic = "force-dynamic";
 
-const EventPageSticky = dynamic(
+const EventPageSticky = nextDynamic(
   () => import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
   { loading: () => null },
 );
 
-const TicketPicker = dynamic(
+const TicketPicker = nextDynamic(
   () => import("./_components/ticket-picker").then((mod) => mod.TicketPicker),
   {
     loading: () => (
@@ -200,11 +203,28 @@ function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInpu
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
+  const t = await getEventsTranslator(locale);
+  const eventsLive = await isPilotAreaLive("events");
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "event") {
+      return {
+        title: t("detail.metaTitle", { title: eventResult.data.title }),
+        description: t("detail.pilotGate.body"),
+        robots: { index: false, follow: false },
+      };
+    }
+    return {
+      title: t("detail.pilotGate.metaTitle"),
+      description: t("detail.pilotGate.body"),
+      robots: { index: false, follow: false },
+    };
+  }
+
   const query = await searchParams;
   const privateGate =
     query.private === "1" || Boolean((await cookies()).get(eventAccessCookieName(slug)));
   const eventResult = await loadEvent(slug, privateGate, await eventAccessProofFor(slug));
-  const t = await getEventsTranslator(locale);
 
   if (eventResult.kind !== "event") {
     return {
@@ -262,15 +282,23 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const { locale, slug } = await params;
   const query = await searchParams;
   setRequestLocale(locale);
+  const [t, tCatalog, eventsLive] = await Promise.all([
+    getEventsTranslator(locale),
+    getCatalogTranslator(locale),
+    isPilotAreaLive("events"),
+  ]);
+
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "not_found") notFound();
+    const title = eventResult.kind === "event" ? eventResult.data.title : undefined;
+    return <EventDetailPilotGate locale={locale} slug={slug} title={title} />;
+  }
+
   const cookieStore = await cookies();
   const privateGate =
     query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
-  const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
-    getEventsTranslator(locale),
-    getCatalogTranslator(locale),
-    eventAccessProofFor(slug),
-    isPilotAreaLive("events"),
-  ]);
+  const eventAccessProof = await eventAccessProofFor(slug);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
   if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
   if (eventResult.kind === "not_found") notFound();
@@ -298,6 +326,11 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const featuredInstance =
     event.instances.find((instance) => !isPastEventInstance(instance)) ??
     event.instances[event.instances.length - 1];
+  const showStickyTicketCta = shouldShowEventStickyTicketCta(
+    event.ticket_types.length,
+    event.is_sold_out,
+    event.instances,
+  );
 
   return (
     <article className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 pb-28 lg:pb-10">
@@ -468,19 +501,15 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
               unknown: t("detail.refund.unknown"),
             }}
           />
-          {eventsLive ? (
-            <TicketPicker
-              eventSlug={event.slug}
-              instances={event.instances}
-              ticketTypes={event.ticket_types}
-              isSoldOut={event.is_sold_out}
-              eventAccessProof={eventAccessProof}
-              platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
-              platformFeeBps={event.platform_fee_bps ?? null}
-            />
-          ) : (
-            <PilotComingSoon locale={locale} area="events" />
-          )}
+          <TicketPicker
+            eventSlug={event.slug}
+            instances={event.instances}
+            ticketTypes={event.ticket_types}
+            isSoldOut={event.is_sold_out}
+            eventAccessProof={eventAccessProof}
+            platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
+            platformFeeBps={event.platform_fee_bps ?? null}
+          />
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
@@ -530,17 +559,19 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
           />
         </Suspense>
       ) : null}
-      <EventPageSticky
-        priceLine={stickyPriceLine}
-        isSoldOut={event.is_sold_out}
-        isFree={event.is_free}
-        labels={{
-          ariaLabel: t("detail.stickyCta.ariaLabel"),
-          cta: t("detail.getTickets"),
-          free: t("detail.free"),
-          soldOut: t("detail.soldOut"),
-        }}
-      />
+      {showStickyTicketCta ? (
+        <EventPageSticky
+          priceLine={stickyPriceLine}
+          isSoldOut={event.is_sold_out}
+          isFree={event.is_free}
+          labels={{
+            ariaLabel: t("detail.stickyCta.ariaLabel"),
+            cta: t("detail.getTickets"),
+            free: t("detail.free"),
+            soldOut: t("detail.soldOut"),
+          }}
+        />
+      ) : null}
     </article>
   );
 }
