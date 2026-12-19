@@ -96,6 +96,17 @@
       "orders": {
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
+      },
+      "oversight": {
+        "emptyTitle": "No records yet",
+        "emptyBody": "When vendors publish services or inventory listings they appear in this read-only overview.",
+        "emptySearchTitle": "No matches",
+        "emptySearchBody": "Try a shorter or different search term.",
+        "errorBody": "Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "No offers in this view",
+        "emptyBody": "Widen the filters or wait until vendors publish bundles and promotions."
       }
     }
   },

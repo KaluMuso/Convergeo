@@ -1,10 +1,15 @@
 "use client";
 
 import { formatK } from "@vergeo/i18n";
+import { Button } from "@vergeo/ui/src/button";
+import { SearchField } from "@vergeo/ui/src/search-field";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { rolesApi, useAdminPermissions } from "../../../lib/roles-api";
+
+import { AdminStatusPill, adminStatusToneFromKey } from "./admin-status-pill";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "./StateBlocks";
 
 type Kind = "services" | "inventory";
 type Snapshot = {
@@ -40,6 +45,7 @@ function itemTitle(item: Record<string, unknown>): string | null {
 
 export function OversightList({ kind }: { kind: Kind }) {
   const t = useTranslations("admin.oversightUi");
+  const tStates = useTranslations("admin.boards.states.oversight");
   const grants = useAdminPermissions();
   const allowed =
     !!grants &&
@@ -118,25 +124,29 @@ export function OversightList({ kind }: { kind: Kind }) {
   }
 
   const current = snapshot?.kind === kind ? snapshot : null;
+  const searchActive = appliedSearch.trim().length > 0;
+
   return (
-    <div className="space-y-3">
-      <h1 className="font-serif text-xl">{t(kind)}</h1>
-      <p className="text-sm text-muted">{t("subtitle")}</p>
+    <div className="max-w-full space-y-4 overflow-x-hidden">
+      <header className="space-y-1">
+        <h1 className="m-0 font-display text-h2 text-display-ink">{t(kind)}</h1>
+        <p className="m-0 text-sm text-text-2">{t("subtitle")}</p>
+      </header>
       {allowed ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="block w-full max-w-md text-sm">
-            {t("search")}
-            <input
-              type="search"
+          <label className="block w-full min-w-0 max-w-md text-sm text-text">
+            <span className="mb-1 block font-medium">{t("search")}</span>
+            <SearchField
               value={search}
               placeholder={t(kind === "services" ? "searchServices" : "searchInventory")}
               onChange={(event) => setSearch(event.target.value)}
-              className="min-h-11 w-full rounded-md border border-border bg-surface p-2"
+              aria-label={t("search")}
               data-testid="oversight-search"
+              className="min-h-11"
             />
           </label>
           {current?.items && current.total !== null ? (
-            <p className="text-sm text-muted" data-testid="oversight-count">
+            <p className="text-sm text-text-2" data-testid="oversight-count">
               {t("showing", {
                 shown: current.items.length,
                 total: current.total,
@@ -146,58 +156,84 @@ export function OversightList({ kind }: { kind: Kind }) {
         </div>
       ) : null}
       {!allowed ? (
-        <p role="alert">{t("permissionDenied")}</p>
+        <p role="alert" className="text-sm text-danger">
+          {t("permissionDenied")}
+        </p>
       ) : current?.error ? (
-        <div>
-          <p role="alert">{t("loadFailed")}</p>
-          <button className="min-h-11 underline" onClick={() => setAttempt((value) => value + 1)}>
-            {t("retry")}
-          </button>
-        </div>
+        <ErrorBlock
+          title={t("loadFailed")}
+          body={tStates("errorBody")}
+          retryLabel={t("retry")}
+          onRetry={() => setAttempt((value) => value + 1)}
+        />
       ) : !current?.items ? (
-        <p role="status">{t("loading")}</p>
+        <LoadingBlock label={t("loading")} rows={5} />
       ) : current.items.length === 0 ? (
-        <p>{appliedSearch.trim() ? t("noMatches") : t("empty")}</p>
+        searchActive ? (
+          <EmptyBlock
+            title={tStates("emptySearchTitle")}
+            body={tStates("emptySearchBody")}
+            illustration="no-results"
+          />
+        ) : (
+          <EmptyBlock
+            title={tStates("emptyTitle")}
+            body={tStates("emptyBody")}
+            illustration="no-products"
+          />
+        )
       ) : (
-        <ul className="space-y-2">
-          {current.items.map((item) => (
-            <li
-              key={String(item.id)}
-              className="rounded-lg border border-border bg-surface p-3 text-sm"
-            >
-              <strong>{itemTitle(item) ?? t("untitled")}</strong>
-              <span className="block text-muted">
-                {t("vendor", {
-                  vendorName:
-                    typeof item.vendor_display_name === "string"
-                      ? item.vendor_display_name
-                      : t("unknownVendor"),
-                  status: String(item.status),
-                })}
-                {kind === "inventory" && typeof item.price_ngwee === "number"
-                  ? ` · ${t("price", { price: formatK(item.price_ngwee) })}`
-                  : null}
-                {kind === "inventory" && typeof item.product_name === "string"
-                  ? ` · ${t("product", { name: item.product_name })}`
-                  : null}
-                {kind === "inventory"
-                  ? ` · ${t("stock", { quantity: String(item.stock_qty ?? t("unknownStock")) })}`
-                  : ""}
-              </span>
-              {kind === "services" ? <PackageLines raw={item.packages} t={t} /> : null}
-            </li>
-          ))}
+        <ul className="space-y-2" aria-label={t(kind)}>
+          {current.items.map((item) => {
+            const status = String(item.status ?? "");
+            return (
+              <li
+                key={String(item.id)}
+                className="rounded-lg border border-border bg-surface p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <strong className="min-w-0 break-words font-medium text-text">
+                    {itemTitle(item) ?? t("untitled")}
+                  </strong>
+                  {status ? (
+                    <AdminStatusPill label={status} tone={adminStatusToneFromKey(status)} />
+                  ) : null}
+                </div>
+                <span className="mt-1 block text-text-2">
+                  {t("vendor", {
+                    vendorName:
+                      typeof item.vendor_display_name === "string"
+                        ? item.vendor_display_name
+                        : t("unknownVendor"),
+                    status,
+                  })}
+                  {kind === "inventory" && typeof item.price_ngwee === "number"
+                    ? ` · ${t("price", { price: formatK(item.price_ngwee) })}`
+                    : null}
+                  {kind === "inventory" && typeof item.product_name === "string"
+                    ? ` · ${t("product", { name: item.product_name })}`
+                    : null}
+                  {kind === "inventory"
+                    ? ` · ${t("stock", { quantity: String(item.stock_qty ?? t("unknownStock")) })}`
+                    : ""}
+                </span>
+                {kind === "services" ? <PackageLines raw={item.packages} t={t} /> : null}
+              </li>
+            );
+          })}
         </ul>
       )}
       {current?.items && current.nextOffset !== null ? (
-        <button
+        <Button
           type="button"
-          className="min-h-11 rounded-md border border-border px-4 text-sm font-medium"
-          disabled={loadingMore}
+          variant="secondary"
+          className="min-h-11 w-full sm:w-auto"
+          loading={loadingMore}
+          loadingLabel={t("loading")}
           onClick={() => void loadMore(current)}
         >
-          {loadingMore ? t("loading") : t("more")}
-        </button>
+          {t("more")}
+        </Button>
       ) : null}
     </div>
   );
@@ -221,19 +257,28 @@ function PackageLines({
 }) {
   const rows = Array.isArray(raw) ? (raw as ServicePackageRow[]) : [];
   return (
-    <span className="mt-1 block text-xs text-muted" data-testid="oversight-service-packages">
+    <span className="mt-1 block text-xs text-text-2" data-testid="oversight-service-packages">
       {t("packages", { count: rows.length })}
       {rows.map((row) => (
-        <span key={row.id} className="block">
-          {t("packageLine", {
-            name: row.name,
-            price:
-              typeof row.price_ngwee === "number" && Number.isInteger(row.price_ngwee)
-                ? formatK(row.price_ngwee)
-                : t("packagePriceQuote"),
-            days: row.delivery_days ?? 0,
-            status: row.status,
-          })}
+        <span key={row.id} className="flex flex-wrap items-center gap-2 py-0.5">
+          <span>
+            {t("packageLine", {
+              name: row.name,
+              price:
+                typeof row.price_ngwee === "number" && Number.isInteger(row.price_ngwee)
+                  ? formatK(row.price_ngwee)
+                  : t("packagePriceQuote"),
+              days: row.delivery_days ?? 0,
+              status: row.status,
+            })}
+          </span>
+          {row.status ? (
+            <AdminStatusPill
+              label={row.status}
+              tone={adminStatusToneFromKey(row.status)}
+              className="normal-case"
+            />
+          ) : null}
         </span>
       ))}
     </span>

@@ -21,6 +21,7 @@ import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
+import { CheckoutStickyActions } from "./checkout-sticky-actions";
 import { PaymentRailChoice } from "./payment-rail-choice";
 
 export type PaymentMethod = "momo" | "card" | "cod";
@@ -423,7 +424,7 @@ export function StepPayment({
   const codGuide = labels.codGuide;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28">
       <div className="space-y-1">
         <h2 id={groupLabelId} {...checkoutStepHeadingProps()}>
           {labels.title}
@@ -672,35 +673,37 @@ export function StepPayment({
         <span ref={errorRef} className="sr-only" aria-hidden="true" />
       ) : null}
 
-      {pilotCapMessage ? (
-        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-      ) : null}
+      <CheckoutStickyActions>
+        {pilotCapMessage ? (
+          <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+        ) : null}
 
-      {nothingOffered ? (
-        <p
-          role="alert"
-          className="font-body text-sm text-danger"
-          data-testid="checkout-payments-off"
-        >
-          {labels.paymentsDisabled}
-        </p>
-      ) : (
-        <Button
-          type="button"
-          size="lg"
-          className="w-full min-h-11"
-          loading={loading}
-          loadingLabel={labels.loading}
-          disabled={loading || overPilotCap || (method === "momo" && networkProblem !== null)}
-          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-          data-testid="checkout-payment-continue"
-          onClick={() => {
-            void handleSubmit();
-          }}
-        >
-          {preset?.continueLabel ?? labels.continue}
-        </Button>
-      )}
+        {nothingOffered ? (
+          <p
+            role="alert"
+            className="font-body text-sm text-danger"
+            data-testid="checkout-payments-off"
+          >
+            {labels.paymentsDisabled}
+          </p>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            className="w-full min-h-11"
+            loading={loading}
+            loadingLabel={labels.loading}
+            disabled={loading || overPilotCap || (method === "momo" && networkProblem !== null)}
+            aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+            data-testid="checkout-payment-continue"
+            onClick={() => {
+              void handleSubmit();
+            }}
+          >
+            {preset?.continueLabel ?? labels.continue}
+          </Button>
+        )}
+      </CheckoutStickyActions>
     </div>
   );
 }

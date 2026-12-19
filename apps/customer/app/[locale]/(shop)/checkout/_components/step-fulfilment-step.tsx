@@ -21,6 +21,7 @@ import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
+import { CheckoutStickyActions } from "./checkout-sticky-actions";
 import { ReservationCountdown } from "./reservation-countdown";
 
 import type {
@@ -300,7 +301,7 @@ export function StepFulfilment({
     : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-28">
       <ReservationCountdown
         expiresAt={session.expires_at}
         label={countdownLabels.label}
@@ -501,31 +502,33 @@ export function StepFulfilment({
         </div>
       </div>
 
-      {errorMessage ? (
-        <p role="alert" className="font-body text-sm text-danger">
-          {errorMessage}
-        </p>
-      ) : null}
+      <CheckoutStickyActions>
+        {errorMessage ? (
+          <p role="alert" className="font-body text-sm text-danger">
+            {errorMessage}
+          </p>
+        ) : null}
 
-      {pilotCapMessage ? (
-        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-      ) : null}
+        {pilotCapMessage ? (
+          <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+        ) : null}
 
-      <Button
-        type="button"
-        size="lg"
-        className="w-full min-h-11"
-        loading={loading}
-        loadingLabel={labels.loading}
-        disabled={loading || overPilotCap}
-        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-        data-testid="checkout-fulfilment-continue"
-        onClick={() => {
-          void handleSubmit();
-        }}
-      >
-        {labels.continue}
-      </Button>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full min-h-11"
+          loading={loading}
+          loadingLabel={labels.loading}
+          disabled={loading || overPilotCap}
+          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+          data-testid="checkout-fulfilment-continue"
+          onClick={() => {
+            void handleSubmit();
+          }}
+        >
+          {labels.continue}
+        </Button>
+      </CheckoutStickyActions>
 
       <p className="sr-only" aria-live="assertive">
         {timedOut ? reservationExpiredMessage : ""}
