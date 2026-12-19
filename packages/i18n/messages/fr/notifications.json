@@ -236,7 +236,8 @@
       "order_refund_required": "Le vendeur n'a pas pu honorer votre commande ; nous organisons votre remboursement.",
       "payment_received": "Nous avons reçu votre paiement. Il est conservé en sécurité par Convergeo jusqu'à la livraison.",
       "rfq_expired": "Votre demande de service a expiré sans devis. Vous pouvez la republier.",
-      "rfq_reply": "Vous avez une nouvelle réponse à votre demande."
+      "rfq_reply": "Vous avez une nouvelle réponse à votre demande.",
+      "refund_sent": "Votre remboursement a été envoyé sur votre numéro Mobile Money."
     },
     "vendor": {
       "order_placed": "Nouvelle commande {ref}. Confirmez-la pour commencer.",

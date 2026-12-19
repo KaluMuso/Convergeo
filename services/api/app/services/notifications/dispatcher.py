@@ -90,6 +90,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "dispute_opened": TemplateClass.TRANSACTIONAL,
     "dispute_resolved": TemplateClass.TRANSACTIONAL,
     "payout_sent": TemplateClass.TRANSACTIONAL,
+    "refund_sent": TemplateClass.TRANSACTIONAL,
     "payout_failed": TemplateClass.TRANSACTIONAL,
     "gift_recipient_notice": TemplateClass.TRANSACTIONAL,
     "gift_ready_pickup": TemplateClass.TRANSACTIONAL,

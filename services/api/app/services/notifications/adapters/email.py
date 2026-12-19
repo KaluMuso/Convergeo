@@ -358,6 +358,18 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             ),
         },
     },
+    "refund_sent": {
+        "en": {
+            "subject_key": "notifications.email.refund_sent.subject",
+            "subject": "Your refund for order {order_id} was sent",
+            "body_key": "notifications.email.refund_sent.body",
+            "body": (
+                "<p>We sent your refund of K{amount} for order {order_id} "
+                "to your {destination_label}.</p>"
+                "<p>It can take a few minutes to show on your Mobile Money account.</p>"
+            ),
+        },
+    },
     "payout_sent": {
         "en": {
             "subject_key": "notifications.email.payout_sent.subject",
@@ -409,6 +421,7 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
     "payment_received": PAYMENTS_STREAM,
     "payment_failed": PAYMENTS_STREAM,
     "payout_sent": PAYMENTS_STREAM,
+    "refund_sent": PAYMENTS_STREAM,
     "payout_failed": PAYMENTS_STREAM,
     # KYC and vendor/business account.
     "kyc_approved": VENDORS_STREAM,

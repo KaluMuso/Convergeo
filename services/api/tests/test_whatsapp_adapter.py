@@ -122,6 +122,9 @@ def _fixture_payload_for(template_id: str, base: dict[str, Any]) -> dict[str, An
         payload["refund_detail"] = "Your refund is being processed."
     elif template_id in {"payment_failed", "payout_failed"}:
         payload["amount_ngwee"] = MONEY_NGEWEE
+    elif template_id == "refund_sent":
+        payload["amount_ngwee"] = MONEY_NGEWEE
+        payload["destination_label"] = "MTN number ending 1234"
     elif template_id == "payout_sent":
         payload["amount_ngwee"] = MONEY_NGEWEE
         payload["fee_ngwee"] = 850

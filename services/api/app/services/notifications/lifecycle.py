@@ -147,6 +147,75 @@ def _destination_label(vendor: dict[str, Any]) -> str:
     return "Mobile Money number"
 
 
+REFUND_SENT_FLAG = "whatsapp_refund_sent"
+
+
+def _flag_on(service: Any, flag: str) -> bool:
+    """Fail-closed ``feature_flags`` lookup: a missing row or any error means OFF."""
+    try:
+        row = _one(
+            service.table("feature_flags")
+            .select("enabled")
+            .eq("flag", flag)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        return False
+    return row is not None and row.get("enabled") is True
+
+
+def notify_customer_refund_sent(payout_id: str, *, service: Any, payout: dict[str, Any]) -> None:
+    """refund_sent to the customer once the refund payout reached the paying number.
+
+    Flag ``whatsapp_refund_sent`` (absent row = OFF). Idempotent per payout via the
+    outbox dedupe key; never raises.
+    """
+    try:
+        if not _flag_on(service, REFUND_SENT_FLAG):
+            return
+        snapshot = payout.get("resolve_snapshot")
+        if not isinstance(snapshot, dict):
+            return
+        refund_id = snapshot.get("refund_id")
+        amount = payout.get("amount_ngwee")
+        if not refund_id or not isinstance(amount, int) or amount <= 0:
+            return
+        refund = _one(
+            service.table("refunds")
+            .select("order_id")
+            .eq("id", str(refund_id))
+            .maybe_single()
+            .execute()
+        )
+        refund_order_id = str(refund["order_id"]) if refund and refund.get("order_id") else ""
+        order = _order_row(service, refund_order_id) if refund_order_id else None
+        customer_id = order.get("customer_id") if order else None
+        if not customer_id:
+            return
+        rail = str(snapshot.get("rail") or "").strip().upper()
+        digits = "".join(ch for ch in str(snapshot.get("customer_momo") or "") if ch.isdigit())
+        destination = (
+            f"{rail + ' ' if rail else ''}number ending {digits[-4:]}"
+            if len(digits) >= 4
+            else "your Mobile Money number"
+        )
+        emit_event(
+            service,
+            event="refund_sent",
+            entity_id=payout_id,
+            recipient_id=str(customer_id),
+            payload={
+                "payout_id": payout_id,
+                "order_reference": _short_ref(refund_order_id),
+                "amount_ngwee": amount,
+                "destination_label": destination,
+            },
+        )
+    except Exception:
+        logger.warning("refund_sent notification failed for %s", payout_id, exc_info=True)
+
+
 def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = None) -> None:
     """payout_sent / payout_failed to the vendor owner. Customer refund payouts are skipped."""
     try:
@@ -162,6 +231,8 @@ def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = Non
             return
         snapshot = payout.get("resolve_snapshot")
         if isinstance(snapshot, dict) and snapshot.get("kind") == "customer_refund":
+            if sent:
+                notify_customer_refund_sent(payout_id, service=service, payout=payout)
             return
         amount = payout.get("amount_ngwee")
         if not payout.get("vendor_id") or not isinstance(amount, int):
@@ -237,5 +308,6 @@ __all__ = [
     "notify_order_transition",
     "notify_payment_failed",
     "notify_tickets_issued",
+    "notify_customer_refund_sent",
     "notify_vendor_payout",
 ]

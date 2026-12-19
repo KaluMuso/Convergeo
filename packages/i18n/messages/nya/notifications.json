@@ -86,6 +86,9 @@
     },
     "service_quote_accepted": {
       "body": "⚠ Good news! Your quote was accepted. A deposit of {deposit} (job total {total}) is secured in Convergeo escrow. Open the app to start the job."
+    },
+    "refund_sent": {
+      "body": "Refund yanu ya {amount} ya order {order_reference} yatumizidwa ku {destination_label}. Lembani STOP kuleka."
     }
   },
   "sms": {
@@ -154,6 +157,9 @@
     },
     "payout_failed": {
       "body": "⚠ Convergeo: your payout of K{amount} could not be sent. Check your payout number in the vendor app."
+    },
+    "refund_sent": {
+      "body": "Convergeo: refund yanu ya K{amount} ya order {order_reference} yatumizidwa ku {destination_label}."
     }
   },
   "email": {
@@ -253,7 +259,8 @@
       "order_refund_required": "⚠ The seller could not complete your order, so we are arranging your refund.",
       "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
       "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
-      "rfq_reply": "⚠ You have a new reply on your request."
+      "rfq_reply": "⚠ You have a new reply on your request.",
+      "refund_sent": "Refund yanu yatumizidwa ku nambala yanu ya Mobile Money."
     },
     "vendor": {
       "order_placed": "Order yatsopano {ref}. Ivomerezeni kuti muyambe.",
