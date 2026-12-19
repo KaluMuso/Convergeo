@@ -25,7 +25,11 @@ describe("normaliseSocialUrl", () => {
 
 describe("getSocialLinks", () => {
   it("defaults to no links at all", () => {
-    expect(getSocialLinks()).toEqual({ facebook: null, twitter: null, instagram: null });
+    expect(getSocialLinks()).toEqual({
+      facebook: null,
+      twitter: null,
+      instagram: null,
+    });
   });
 
   it("never returns an X link, even when the env var is set", () => {

@@ -90,7 +90,7 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait dans tout le pays."
+      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait auprès des vendeurs participants."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
@@ -98,8 +98,8 @@
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
-      "fallbackTitle": "Achetez produits, services et événements partout en Zambie",
-      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ou retrait partout en Zambie.",
+      "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
+      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait auprès des vendeurs participants.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
       "placeholder": {
@@ -140,7 +140,7 @@
     "trust": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
-      "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
+      "fulfillment": "Livraison à Lusaka. Retrait auprès des vendeurs participants.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
@@ -400,7 +400,8 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt."
+      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt.",
+      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures pour un remboursement complet."
     },
     "condition": {
       "new": "Neuf",

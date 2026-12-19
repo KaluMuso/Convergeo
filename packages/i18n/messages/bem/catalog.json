@@ -23,7 +23,7 @@
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "Compare basellers, arrange delivery ya Lusaka nangu pickup nationwide, no sanga ifyo fli pepi.",
+      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
       "fallbackTitle": "Shiteni ifintu, services, no events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "Cash on delivery · Delivery ya Lusaka · Pickup nationwide"
+      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -100,7 +100,7 @@
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "Delivery ya Lusaka nangu pickup nationwide ilyo listing yaisa",
+      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
       "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
     },
@@ -298,7 +298,8 @@
       "pickup": "Pickup yaisa ku seller uyu",
       "preferredSeller": "Seller preferred — {name}",
       "returns": "Returns no refunds",
-      "seller": "Ashitisha {name}"
+      "seller": "Ashitisha {name}",
+      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours for a full refund."
     },
     "vendor": {
       "heading": "Ushitisha",
