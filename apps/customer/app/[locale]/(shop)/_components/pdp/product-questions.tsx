@@ -61,6 +61,22 @@ export function ProductQuestions({ productSlug, locale }: ProductQuestionsProps)
 
   if (questions === "disabled") return null;
 
+  if (questions === undefined) {
+    return (
+      <section
+        aria-busy="true"
+        aria-labelledby={`${inputId}-title`}
+        className="flex flex-col gap-3"
+        data-testid="pdp-qa-loading"
+      >
+        <h2 id={`${inputId}-title`} className="m-0 font-display text-h3 font-bold text-text">
+          {t("title")}
+        </h2>
+        <p className="m-0 text-sm text-text-3">{t("loading")}</p>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby={`${inputId}-title`}

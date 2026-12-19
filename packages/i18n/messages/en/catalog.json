@@ -684,7 +684,8 @@
     "tooShort": "Write at least 5 characters.",
     "sellerAnswer": "Seller",
     "buyerAnswer": "Buyer",
-    "loadFailed": "Questions couldn't load."
+    "loadFailed": "Questions couldn't load.",
+    "loading": "Loading questions…"
   },
   "saveSearch": {
     "cta": "Save search",

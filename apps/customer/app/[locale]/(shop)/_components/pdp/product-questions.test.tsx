@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +28,19 @@ function renderQa() {
 }
 
 describe("ProductQuestions", () => {
+  it("shows loading state until the questions request settles (flag ON)", () => {
+    api.fetchProductQuestions.mockReturnValue(new Promise(() => {}));
+    renderQa();
+    expect(screen.getByTestId("pdp-qa-loading")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
+  });
+
+  it("renders nothing when the API reports the feature disabled (flag OFF)", async () => {
+    api.fetchProductQuestions.mockResolvedValue("disabled");
+    const { container } = renderQa();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
   it("lists published questions with seller answers", async () => {
     api.fetchProductQuestions.mockResolvedValue([
       {
@@ -50,9 +57,7 @@ describe("ProductQuestions", () => {
       },
     ]);
     renderQa();
-    expect(
-      await screen.findByText("Is the charger included?"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Is the charger included?")).toBeInTheDocument();
     expect(screen.getByText("Lusaka Solar")).toBeInTheDocument();
   });
 
@@ -72,10 +77,7 @@ describe("ProductQuestions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     });
-    expect(api.askProductQuestion).toHaveBeenCalledWith(
-      "solar-panel",
-      "Does it work with 12V?",
-    );
+    expect(api.askProductQuestion).toHaveBeenCalledWith("solar-panel", "Does it work with 12V?");
     expect(screen.getByRole("status")).toHaveTextContent("Question sent");
   });
 });
