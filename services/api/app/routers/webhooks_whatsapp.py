@@ -504,8 +504,9 @@ def _handle_opt_keyword(
     if kind == "stop":
         # STOP always applies: idempotent and the safe direction. Record it first so a START
         # sent before it can never re-subscribe the person later.
+        stop_recorded = "recorded"
         if inbound_message_id:
-            consent.record_consent_event(
+            stop_recorded = consent.record_consent_event(
                 client,
                 wa_message_id=inbound_message_id,
                 from_phone=phone,
@@ -515,7 +516,12 @@ def _handle_opt_keyword(
                 occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
         prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
+        # Apply the opt-out immediately, whatever happened to the ledger write.
         _write_notif_prefs(client, profile_id, prefs, opted_in=False)
+        if stop_recorded == "unavailable":
+            # The STOP is in force but not on the ledger: an older START could still pass the
+            # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
+            raise RuntimeError("whatsapp STOP applied but consent ledger write failed")
         if inbound_message_id:
             _enqueue_opt_confirmation(
                 client, profile=profile, inbound_message_id=inbound_message_id, kind="stop"
@@ -557,6 +563,11 @@ def _handle_opt_keyword(
             # Release the replay marker so the 5xx makes Meta redeliver and the retry can finish.
             consent.release_consent_event(client, wa_message_id=inbound_message_id)
             raise
+        # STOP and START are not serialized by a transaction, so verify after the write: a STOP
+        # recorded meanwhile (its own write may have landed before ours) must still win.
+        if consent.stop_at_or_after(client, profile_id=profile_id, occurred_at_iso=event_iso):
+            _write_notif_prefs(client, profile_id, dict(_ALL_CHANNELS_OFF), opted_in=False)
+            return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.
         _enqueue_opt_confirmation(
             client, profile=profile, inbound_message_id=inbound_message_id, kind="start"

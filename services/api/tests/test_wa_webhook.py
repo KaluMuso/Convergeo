@@ -697,7 +697,7 @@ def test_start_newer_than_stop_resubscribes(
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
 
 
-def test_consent_ledger_down_ignores_start_but_stop_still_applies(
+def test_consent_ledger_down_ignores_start_and_stop_applies_but_asks_for_redelivery(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -708,8 +708,59 @@ def test_consent_ledger_down_ignores_start_but_stop_still_applies(
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
     store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
-    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-4") == 200
+    # The opt-out is applied at once, but the ledger write failed: 5xx so Meta redelivers.
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-4") == 500
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+
+
+def test_stop_ledger_failure_then_recovery_still_blocks_older_start(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+    store.inbound_unavailable = True
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-9", timestamp=now - 30) == 500
+
+    # Ledger recovers; Meta redelivers the STOP (now recorded), then an older START arrives.
+    store.inbound_unavailable = False
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.s-9", timestamp=now - 30) == 200
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.a-9", timestamp=now - 60) == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+
+def test_stop_landing_between_start_check_and_write_still_wins(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    real_update = store.update_profile
+    calls = {"n": 0}
+
+    def racing(filters: list[tuple[str, str, Any]], payload: dict[str, Any]) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            # A STOP recorded (newer than the START) just before this START write lands.
+            store.inbound["wamid.s-race"] = {
+                "wa_message_id": "wamid.s-race",
+                "profile_id": PROFILE_ID,
+                "message_type": "consent_stop",
+                "received_at": datetime.fromtimestamp(time.time() + 1, tz=UTC).isoformat(),
+            }
+        return real_update(filters, payload)
+
+    monkeypatch.setattr(store, "update_profile", racing)
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.a-race") == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
 def test_stale_start_is_ignored(

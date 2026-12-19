@@ -148,6 +148,14 @@ def test_verified_phone_gets_order_status_once() -> None:
     assert len(sent) == 1
 
 
+def test_explicit_order_reference_is_left_for_a_person() -> None:
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "status of ord-12345678 please", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
+
+
 def test_unverified_phone_never_gets_order_status_and_goes_to_inbox() -> None:
     db = _FakeDb(confirmed=False)
     sent: list[tuple[str, str]] = []

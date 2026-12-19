@@ -50,6 +50,9 @@ SendText = Callable[[str, str], bool]
 LoadMessages = Callable[[str], dict[str, Any]]
 
 
+_EXPLICIT_ORDER_REF_RE = re.compile(r"\bord-[a-z0-9]{4,}", re.IGNORECASE)
+
+
 def classify_intent(text: str | None) -> str:
     if text and _ORDER_STATUS_RE.search(text) and not _NEEDS_HUMAN_RE.search(text):
         return "order_status"
@@ -203,6 +206,10 @@ def handle_inbound_message(
     if intent != "order_status" or not isinstance(profile_id, str):
         return "stored"
     if not _sender_owns_confirmed_phone(client, profile_id, sender):
+        return "stored"
+    if isinstance(body, str) and _EXPLICIT_ORDER_REF_RE.search(body):
+        # They named a specific order; we only know their newest one, so a canned status could
+        # describe the wrong order. Leave it open for a person.
         return "stored"
 
     locale = str(profile.get("locale") or _FALLBACK_LOCALE) if profile else _FALLBACK_LOCALE
