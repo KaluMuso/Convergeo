@@ -266,7 +266,7 @@ The program's seven utility templates map onto the registry like this. Four are 
 
 | Program name        | Registry / Meta name | Status                         |
 | ------------------- | -------------------- | ------------------------------ |
-| `order_placed`      | `order_confirmed` (#1) | Exists, submit as is         |
+| `order_placed`      | `order_confirmed` (#1) | Template exists, submit as is. **Event wiring is missing:** `events.py` maps `order_placed` only to the vendor (`vendor_new_order`); `order_confirmed` is the later vendor-accepts event. Code follow-up: add a customer notification at order placement, separate from `order_accepted` |
 | `order_accepted`    | `order_accepted`     | **NEW, below.** Replaces the wording of `order_confirmed` (same event: vendor confirms). Code follow-up |
 | `out_for_delivery`  | `out_for_delivery`   | **NEW, below.** Replaces the wording of `order_shipped` at courier pickup. Code follow-up |
 | `delivered`         | `order_delivered` (#5) | Exists                       |
