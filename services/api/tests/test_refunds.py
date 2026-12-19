@@ -671,7 +671,11 @@ class TestExecuteRefundPaths:
         assert call["vendor_retained_ngwee"] == 0
 
     def _post_release_full_item(
-        self, mock_post: MagicMock, *, existing: dict | None = None, captured: int = 10_000
+        self,
+        mock_post: MagicMock,
+        *,
+        existing: dict[str, Any] | None = None,
+        captured: int = 10_000,
     ) -> tuple[FakeSupabaseClient, Any]:
         mock_post.return_value = _posted_txn("post-lane2-full")
         fake = FakeSupabaseClient()

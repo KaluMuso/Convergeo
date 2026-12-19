@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,7 +20,7 @@ SNAPSHOT = {
 }
 
 
-def _by_account(legs: tuple) -> dict[str, int]:
+def _by_account(legs: tuple[Any, ...]) -> dict[str, int]:
     out: dict[str, int] = {}
     for leg in legs:
         out[leg.account.kind] = out.get(leg.account.kind, 0) + leg.amount_ngwee
