@@ -330,6 +330,11 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/support/lookup"): "support.manage",
     ("GET", "/admin/support/log"): "support.manage",
     ("POST", "/admin/support/send"): "support.manage",
+    ("GET", "/admin/whatsapp/outbox"): (
+        "support.manage",
+        "finance.read",
+        "finance.operate",
+    ),
     # Logistics: courier dispatch board and manual dispatch.
     ("POST", "/admin/orders/{order_id}/dispatch"): "logistics.manage",
     # Logistics phase 1: limited logistics login (dispatch board, couriers,

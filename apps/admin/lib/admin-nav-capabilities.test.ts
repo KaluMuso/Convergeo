@@ -79,7 +79,7 @@ describe("admin navigation from current API permissions", () => {
 
   it.each([
     // Analytics: revenue dashboards need finance (D3), the rest analytics.read.
-    ["finance.read", ["analytics", "orders"]],
+    ["finance.read", ["analytics", "whatsapp", "orders"]],
     ["events.manage", ["catalog", "events"]],
     ["products.manage", ["moderation", "catalog"]],
     [
@@ -101,8 +101,8 @@ describe("admin navigation from current API permissions", () => {
     ["services.read", ["services"]],
     ["inventory.read", ["inventory"]],
     // 2026-11 governance permissions.
-    ["finance.operate", ["analytics", "disputes", "orders"]],
-    ["support.manage", ["disputes", "support"]],
+    ["finance.operate", ["analytics", "disputes", "whatsapp", "orders"]],
+    ["support.manage", ["disputes", "support", "whatsapp"]],
     ["services.manage", ["services"]],
     ["audit.read", ["auditLog"]],
     ["logistics.manage", ["dispatch"]],
@@ -117,6 +117,7 @@ describe("admin navigation from current API permissions", () => {
       "branches",
       "moderation",
       "catalog",
+      "whatsapp",
       "intake",
       "orders",
       "business",
@@ -142,7 +143,7 @@ describe("admin navigation from current API permissions", () => {
     expect(keys).toContain("askAudit");
     expect(keys).toContain("importRequests");
     expect(keys).toContain("vendorListingPack");
-    expect(keys).toHaveLength(30);
+    expect(keys).toHaveLength(31);
     expect(keys).not.toContain("roles");
     expect(visible([], true, true)).toContain("roles");
   });
@@ -157,7 +158,7 @@ describe("admin navigation from current API permissions", () => {
   });
 
   it("removes previously visible items on role update and revocation", () => {
-    expect(visible(["finance.read"])).toEqual(["analytics", "orders"]);
+    expect(visible(["finance.read"])).toEqual(["analytics", "whatsapp", "orders"]);
     expect(visible(["products.manage"])).toEqual(["moderation", "catalog"]);
     expect(visible([])).toEqual([]);
   });
@@ -321,7 +322,7 @@ describe("mounted current-permission shell", () => {
       request.resolve(reply(grants()));
     });
     expect(container.querySelector('[data-protected-route="/en/orders"]')).not.toBeNull();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/orders"]);
+    expect(navHrefs()).toEqual(["/en/analytics", "/en/whatsapp", "/en/orders"]);
     expect(calls[0]?.init.cache).toBe("no-store");
   });
 
@@ -365,7 +366,13 @@ describe("mounted current-permission shell", () => {
     await renderRoute("/en/orders");
     current = grants(["finance.read", "products.manage"]);
     await refocus();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/moderation", "/en/catalog", "/en/orders"]);
+    expect(navHrefs()).toEqual([
+      "/en/analytics",
+      "/en/moderation",
+      "/en/catalog",
+      "/en/whatsapp",
+      "/en/orders",
+    ]);
     current = grants(["products.manage"]);
     await refocus();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");

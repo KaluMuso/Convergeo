@@ -54,6 +54,7 @@ export const ROUTE_SPEC = {
   roles: { admin: ["common", "rolesUi"] },
   services: { admin: ["oversightUi"] },
   support: { admin: ["boards", "support"] },
+  whatsapp: { admin: ["whatsapp", "boards"] },
   theme: {},
   translations: { admin: ["translations"] },
   trials: { admin: ["trials"] },

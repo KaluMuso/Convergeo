@@ -81,7 +81,8 @@
     "importRequests": "Import requests",
     "vendorListingPack": "Vendor listing pack",
     "madeInZambia": "Made in Zambia",
-    "askAudit": "Ask Vergeo audit"
+    "askAudit": "Ask Vergeo audit",
+    "whatsapp": "WhatsApp outbox"
   },
   "boards": {
     "states": {
@@ -3152,6 +3153,27 @@
       "saved": "Saved.",
       "placeholder": "Starter price, please review",
       "current": "Now {price}"
+    }
+  },
+  "whatsapp": {
+    "title": "WhatsApp & notification outbox",
+    "subtitle": "Read-only view of notification_outbox rows for an order (WhatsApp, SMS, and email).",
+    "orderId": "Order ID",
+    "orderIdPlaceholder": "30303030-3030-3030-3030-303030303030",
+    "searchAction": "Load outbox",
+    "hint": "Enter an order UUID to inspect delivery status, template, and fallback errors.",
+    "invalidOrderId": "Enter a valid order UUID.",
+    "emptyTitle": "No outbox rows",
+    "emptyBody": "Nothing was queued for this order, or the ID does not match payload or dedupe keys.",
+    "retry": "Retry",
+    "columns": {
+      "channel": "Channel",
+      "status": "Status",
+      "template": "Template",
+      "delivery": "Delivery",
+      "error": "Error reason",
+      "attempts": "Attempts",
+      "created": "Created"
     }
   },
   "trials": {

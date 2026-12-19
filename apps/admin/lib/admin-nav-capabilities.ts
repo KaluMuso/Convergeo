@@ -28,6 +28,7 @@ export function resolveAdminNavCapabilities(
     catalog: has("products.manage") || has("events.manage") || has("vendors.manage"),
     disputes: any("finance.operate", "support.manage"),
     support: has("support.manage"),
+    whatsapp: any("support.manage", "finance.read", "finance.operate"),
     intake: has("vendors.manage"),
     orders: any("finance.read", "finance.operate"),
     // Courier dispatch board: the API gates it on logistics.manage alone (finance roles get 403).

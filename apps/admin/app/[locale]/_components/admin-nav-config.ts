@@ -9,6 +9,7 @@ export type AdminNavItemKey =
   | "catalog"
   | "disputes"
   | "support"
+  | "whatsapp"
   | "intake"
   | "orders"
   | "dispatch"
@@ -64,6 +65,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { key: "catalog", href: "catalog" },
       { key: "disputes", href: "disputes" },
       { key: "support", href: "support" },
+      { key: "whatsapp", href: "whatsapp" },
       { key: "intake", href: "intake" },
       { key: "events", href: "events" },
       { key: "askAudit", href: "ask-audit" },
