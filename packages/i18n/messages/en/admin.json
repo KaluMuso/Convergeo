@@ -97,6 +97,19 @@
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
       }
+    },
+    "views": {
+      "returnsInProgress": {
+        "title": "Returns in progress",
+        "subtitle": "Return requests awaiting completion. Read-only.",
+        "empty": "No returns in progress.",
+        "loading": "Loading returns…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view returns.",
+        "error": "Could not load returns.",
+        "lane": "Lane {lane}",
+        "openOrder": "Open order"
+      }
     }
   },
   "hubs": {
