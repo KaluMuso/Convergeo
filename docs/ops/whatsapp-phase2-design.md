@@ -9,7 +9,7 @@ Scope: one Convergeo number, Cloud API only (D35). WAHA stays limited to vendor 
 
 ## 1. Cost per message type
 
-Meta bills per delivered template message (since July 2025). Rates are the figures in `whatsapp-cloud-api-setup.md` for the "Rest of Africa" band. **Re-check the live rate card before launch; these are planning numbers.**
+Phone number ID for the Convergeo number is 1431282673411399 (not a secret). Meta bills per delivered template message (since July 2025). Rates are the figures in `whatsapp-cloud-api-setup.md` for the "Rest of Africa" band. **Re-check the live rate card before launch; these are planning numbers.**
 
 | Type | Use here | Price | Notes |
 | --- | --- | --- | --- |
@@ -65,8 +65,8 @@ Security for all Flows: sign every endpoint response, short-lived flow token bou
 
 Each step is its own PR behind its own flag, with failure-path tests (rate limit, opt-out respected, unverified phone refused, duplicate delivery idempotent).
 
-## 6. Open questions for King
+## 6. Decisions (King, 19 Dec 2026)
 
-- Marketing monthly cap: $15 acceptable?
-- Quiet hours 20:00 to 07:00: acceptable?
-- Is a Zambian-language Flow review available before launch, or English-only first?
+- Marketing monthly cap: **$15/month**, enforced in `platform_config` with a kill switch.
+- Quiet hours: **20:00 to 07:00 Lusaka**; marketing alerts are queued, not dropped.
+- Flows launch **English first**; Bemba/Nyanja screens follow after native review.
