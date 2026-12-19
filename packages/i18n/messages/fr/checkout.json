@@ -8,7 +8,7 @@
     "emptyBody": "Trouvez un article qui vous plaît et ajoutez-le ici.",
     "emptyTrustEscrow": "Payez en espèces à l'arrivée de votre commande. Rien n'est débité en ligne.",
     "emptyTrustDelivery": "Vous voyez les frais de livraison à Lusaka avant de commander.",
-    "emptyTrustPickup": "Hors de Lusaka ? Utilisez le retrait chez le vendeur.",
+    "emptyTrustPickup": "Hors de Lusaka ? Retrait chez le vendeur lorsqu'il le propose.",
     "browseCta": "Continuer les achats",
     "emptyReturnsCta": "Retours ou signaler un problème",
     "itemCount": "{count, plural, one {# article} other {# articles}}",

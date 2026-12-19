@@ -18,7 +18,7 @@
     "emptyTitle": "Cart yanu ndi yopanda kanthu",
     "emptyTrustDelivery": "Ma-zone a delivery a Lusaka amatsimikizidwa pa checkout musanalipire.",
     "emptyTrustEscrow": "Lipirani mu cash order ikafika pa ma-order oyenera — palibe kulipira pa intaneti.",
-    "emptyTrustPickup": "Pickup ya dziko lonse imakhalabe ilipo pamene delivery palibe.",
+    "emptyTrustPickup": "⚠ Mulibe mu Lusaka? Pickup kwa ogulitsa pomwe shop imapereka.",
     "freeDeliveryProgress": "{amount} ya {threshold} ku free Lusaka delivery",
     "freeDeliveryUnlocked": "Subtotal ya vendor iyi ikuyenera free Lusaka delivery",
     "itemCount": "{count, plural, one {# item} other {# ma-items}}",

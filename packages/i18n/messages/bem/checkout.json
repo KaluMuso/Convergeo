@@ -18,7 +18,7 @@
     "emptyTitle": "Cart yenu iyapwa",
     "emptyTrustDelivery": "Ama-zone ya delivery ya Lusaka yalasuminishwa pa checkout ilyo tamulalipila.",
     "emptyTrustEscrow": "Lipileni mu cash ilyo order yafika ku ma-order ayasuminishwa — tapali ukulipila pa intaneti.",
-    "emptyTrustPickup": "Pickup ya mu Zambia yonse ikalipo ilyo delivery tayaisa.",
+    "emptyTrustPickup": "⚠ Muli kunshi kwa Lusaka? Pickup kuli seller ilyo shop ipeela.",
     "freeDeliveryProgress": "{amount} ya {threshold} ku free Lusaka delivery",
     "freeDeliveryUnlocked": "Subtotal ya vendor iyi yaisuminisha free Lusaka delivery",
     "itemCount": "{count, plural, one {# item} other {# ama-items}}",
