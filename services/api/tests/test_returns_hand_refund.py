@@ -327,6 +327,59 @@ def test_record_hand_refund_completes_and_reports_who_amount_reference_time() ->
     assert not [k for k in fake.tables["returns"].rows[0] if k.startswith("hand_refund")]
 
 
+def _coupon_return(fake: FakeSupabaseClient, *, funder: str) -> None:
+    """Change of mind on a cash order: item 100,000, shop-funded coupon share 20,000."""
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    fake.tables["returns"].rows[0]["fee_breakdown"] = {
+        "item_ngwee": 80_000,
+        "delivery_ngwee": 0,
+        "total_ngwee": 80_000,
+    }
+    order = fake.tables["orders"].rows[0]
+    order["coupon_discount_ngwee"] = 20_000
+    order["coupon_funder"] = funder
+
+
+def test_record_after_a_coupon_splits_the_amount_the_buyer_paid(
+    ledger: _Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The parked total is the item less its coupon share; the split must add up to it."""
+    seen: list[int] = []
+
+    def commission(*_a: Any, item_ngwee: int, **_k: Any) -> int:
+        seen.append(item_ngwee)
+        return 8_000
+
+    monkeypatch.setattr("app.services.returns.hand_refund._item_commission_ngwee", commission)
+    fake = FakeSupabaseClient()
+    _coupon_return(fake, funder="vendor")
+
+    result = _record(fake, amount_ngwee=80_000)
+
+    assert result.status == "completed"
+    # Commission is looked up on the discounted line it was charged on, not the gross price.
+    assert seen == [80_000]
+    post = ledger.posts[0]
+    assert post["vendor_net_ngwee"] == 72_000
+    assert post["commission_ngwee"] == 8_000
+    assert post["delivery_ngwee"] == 0
+    assert 72_000 + 8_000 == 80_000
+
+
+def test_record_after_a_platform_funded_coupon_is_refused_not_guessed(
+    ledger: _Ledger,
+) -> None:
+    fake = FakeSupabaseClient()
+    _coupon_return(fake, funder="platform")
+
+    with pytest.raises(AppError) as caught:
+        _record(fake, amount_ngwee=80_000)
+
+    assert caught.value.code == "hand_refund_breakdown_mismatch"
+    assert ledger.posts == []
+    assert fake.tables["returns"].rows[0]["status"] == "awaiting_hand_refund"
+
+
 @pytest.mark.parametrize("amount", [0, -5, REFUND_CAP + 1])
 def test_record_hand_refund_rejects_bad_amounts(amount: int, ledger: _Ledger) -> None:
     fake = FakeSupabaseClient()

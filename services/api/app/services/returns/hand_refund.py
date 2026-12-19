@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from app.errors import AppError
 from app.services.escrow.release_accounting import delivery_funding_idempotency_key
@@ -202,6 +202,40 @@ def _item_listing_id(service_client: ServiceRoleClient, item_id: str) -> str | N
     return str(rows[0]["listing_id"]) if rows and rows[0].get("listing_id") else None
 
 
+def _paid_item_ngwee(service_client: ServiceRoleClient, *, order_id: str, item_ngwee: int) -> int:
+    """The item price less its coupon share: what the buyer actually paid for it.
+
+    Pilot coupons are shop-funded. A platform-funded coupon would split differently (the
+    platform, not the shop, carries the discount), so it is refused rather than guessed.
+    """
+    from app.services.refunds.execute import ServiceRoleClient as RefundClient
+    from app.services.refunds.execute import _coupon_share
+
+    rows = _rows(
+        service_client.client.table("orders")
+        .select("coupon_discount_ngwee, coupon_funder")
+        .eq("id", order_id)
+        .limit(1)
+        .execute()
+    )
+    order = rows[0] if rows else {}
+    share = _coupon_share(
+        cast("RefundClient", service_client),
+        order=order,
+        order_id=order_id,
+        refunded_items_ngwee=item_ngwee,
+    )
+    if share.discount_ngwee <= 0:
+        return item_ngwee
+    if share.funder == "platform":
+        raise AppError(
+            code="hand_refund_breakdown_mismatch",
+            message="A platform-funded coupon cannot be split by hand yet",
+            http_status=409,
+        )
+    return max(0, item_ngwee - share.discount_ngwee)
+
+
 @dataclass(frozen=True, slots=True)
 class _Split:
     order_id: str
@@ -237,10 +271,14 @@ def _split_refund(service_client: ServiceRoleClient, *, return_row: dict[str, An
             message="The returned item does not fit the order total",
             http_status=409,
         )
+    # A coupon reduced what the buyer paid for the item and, when the shop funded it, the line
+    # the purchase-time commission was taken on. The refund (and the parked amount) is the
+    # item less its coupon share, so the split works from that same figure.
+    paid_item_ngwee = _paid_item_ngwee(service_client, order_id=order_id, item_ngwee=item_ngwee)
     commission = _item_commission_ngwee(
         ctx.commission_snapshot,
         listing_id=_item_listing_id(service_client, str(items[0]["id"])),
-        item_ngwee=item_ngwee,
+        item_ngwee=paid_item_ngwee,
     )
     breakdown = return_row.get("fee_breakdown")
     delivery = breakdown.get("delivery_ngwee") if isinstance(breakdown, dict) else 0
@@ -248,7 +286,7 @@ def _split_refund(service_client: ServiceRoleClient, *, return_row: dict[str, An
     return _Split(
         order_id=order_id,
         vendor_id=ctx.vendor_id,
-        vendor_net=item_ngwee - commission,
+        vendor_net=paid_item_ngwee - commission,
         commission=commission,
         delivery=delivery,
         collectable=ctx.collectable_ngwee,
