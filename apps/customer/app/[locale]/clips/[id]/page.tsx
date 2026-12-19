@@ -121,18 +121,19 @@ export default async function SharedClipPage({ params }: PageProps) {
   const rendition = clip.renditions["480p"] ?? Object.values(clip.renditions)[0] ?? null;
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
+    <main className="mx-auto flex w-full max-w-lg flex-col gap-4 overflow-x-hidden p-4">
       <h1 className="text-h2 font-semibold text-text">{t("feed.byVendor", { vendor })}</h1>
 
       {/* preload="none" and no autoplay: the poster is all that loads until a tap. */}
       <video
         data-testid="shared-clip-video"
+        aria-label={t("a11y.playerLabel")}
         poster={clip.poster_url ?? undefined}
         src={rendition?.url}
         controls
         preload="none"
         playsInline
-        className="w-full rounded-2 bg-bg-2"
+        className="w-full max-w-full rounded-2 bg-bg-2 focus-visible:shadow-focusRing focus-visible:outline-none"
       >
         <track kind="captions" />
       </video>
@@ -140,8 +141,10 @@ export default async function SharedClipPage({ params }: PageProps) {
       {clip.caption ? <p className="text-sm text-text">{clip.caption}</p> : null}
 
       {clip.listings.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-h3 font-semibold text-text">{t("overlay.title")}</h2>
+        <section aria-labelledby="clip-listings-heading" className="flex flex-col gap-2">
+          <h2 id="clip-listings-heading" className="text-h3 font-semibold text-text">
+            {t("overlay.title")}
+          </h2>
           <ul className="flex flex-col gap-2">
             {clip.listings.map((listing) => (
               <li

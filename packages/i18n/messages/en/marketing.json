@@ -94,6 +94,7 @@
     }
   },
   "help": {
+    "loading": "Loading Help Centre…",
     "meta": {
       "title": "Help Centre",
       "description": "Answers about payments, delivery, returns, tickets and selling on Convergeo."
@@ -121,6 +122,7 @@
       "account": "Account & privacy"
     },
     "article": {
+      "loading": "Loading article…",
       "backToHelp": "Back to Help Centre",
       "inCategory": "In {category}",
       "relatedHeading": "Related articles",
@@ -157,7 +159,14 @@
     "home": "Go to homepage",
     "help": "Visit the Help Centre"
   },
+  "browse": {
+    "loading": "Opening categories…"
+  },
+  "calendar": {
+    "loading": "Opening events…"
+  },
   "beta": {
+    "loading": "Loading beta access…",
     "meta": {
       "title": "Convergeo beta access",
       "description": "Convergeo is in invite-only beta. Enter your invite code to get early access to Zambia's marketplace."
@@ -213,6 +222,7 @@
     }
   },
   "bookAVisit": {
+    "loading": "Loading visit booking…",
     "meta": {
       "title": "Book a visit — Convergeo",
       "description": "Arrange a Convergeo team visit to your shop in Lusaka — call or email us."

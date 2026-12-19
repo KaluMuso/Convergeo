@@ -28,7 +28,10 @@ export function FeedSkeleton() {
 export function FeedEmpty() {
   const t = useTranslations("clips");
   return (
-    <div data-testid="clips-empty" className="mx-auto max-w-md px-4 py-16 text-center">
+    <div
+      data-testid="clips-empty"
+      className="mx-auto max-w-md overflow-x-hidden px-4 py-16 text-center"
+    >
       <h2 className="text-h3 font-semibold text-text">{t("feed.empty.title")}</h2>
       <p className="mt-2 text-sm text-muted">{t("feed.empty.body")}</p>
     </div>
@@ -38,7 +41,11 @@ export function FeedEmpty() {
 export function FeedError({ onRetry }: { onRetry?: () => void }) {
   const t = useTranslations("clips");
   return (
-    <div role="alert" data-testid="clips-error" className="mx-auto max-w-md px-4 py-16 text-center">
+    <div
+      role="alert"
+      data-testid="clips-error"
+      className="mx-auto max-w-md overflow-x-hidden px-4 py-16 text-center"
+    >
       <h2 className="text-h3 font-semibold text-text">{t("feed.error.title")}</h2>
       <p className="mt-2 text-sm text-muted">{t("feed.error.body")}</p>
       {onRetry ? (

@@ -89,7 +89,10 @@ export default async function HelpArticlePage({ params }: PageProps) {
   };
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main
+      id="marketing-main"
+      className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8"
+    >
       <div className="mx-auto max-w-3xl">
         <script
           dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
@@ -135,7 +138,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
               {related.map((item) => (
                 <li key={item.slug}>
                   <Link
-                    className="text-primary underline-offset-2 hover:underline"
+                    className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
                     href={`/${locale}/help/${item.slug}`}
                   >
                     {item.title}

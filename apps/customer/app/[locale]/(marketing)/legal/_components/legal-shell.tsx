@@ -49,7 +49,7 @@ export function LegalShell({
   return (
     <main
       id="marketing-main"
-      className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
+      className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
     >
       <header className="mx-auto mb-6 max-w-3xl space-y-4 border-b border-border pb-6">
         <h1 className="font-display text-h1 font-bold text-display-ink">{title}</h1>
