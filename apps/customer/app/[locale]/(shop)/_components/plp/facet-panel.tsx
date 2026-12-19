@@ -5,7 +5,7 @@ import { Checkbox } from "@vergeo/ui/src/checkbox";
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useId, useMemo, useState, useTransition } from "react";
 
 import { encodePlpFilters, type PlpFilterState } from "./plp-filters";
 
@@ -37,6 +37,7 @@ export type FacetPanelLabels = {
   radiusKm: string;
   apply: string;
   clear: string;
+  priceRangeInvalid?: string;
 };
 
 type FacetPanelProps = {
@@ -64,6 +65,11 @@ export function FacetPanel({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<PlpFilterState>(initialState);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const priceGroupId = useId();
+  const minPriceId = `${priceGroupId}-min`;
+  const maxPriceId = `${priceGroupId}-max`;
+  const priceErrorId = `${priceGroupId}-error`;
 
   const sortParam = searchParams.get("sort");
 
@@ -83,6 +89,18 @@ export function FacetPanel({
       });
     },
     [onApplied, pathname, router, sortParam, startTransition],
+  );
+
+  const applyPriceValidated = useCallback(
+    (next: PlpFilterState) => {
+      if (next.minPrice && next.maxPrice && Number(next.minPrice) > Number(next.maxPrice)) {
+        setPriceError(labels.priceRangeInvalid ?? labels.price);
+        return;
+      }
+      setPriceError(null);
+      pushFilters(next);
+    },
+    [labels.price, labels.priceRangeInvalid, pushFilters],
   );
 
   const toggleValue = useCallback((key: "condition" | "availability", value: string) => {
@@ -116,38 +134,64 @@ export function FacetPanel({
     >
       <h2 className="text-[var(--fs-h3)] font-semibold text-[var(--text)]">{labels.heading}</h2>
 
-      <fieldset className="flex flex-col gap-2 border-0 p-0">
+      <fieldset
+        className="flex flex-col gap-2 border-0 p-0"
+        aria-describedby={priceError ? priceErrorId : undefined}
+      >
         <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.price}</legend>
         <div className="grid grid-cols-2 gap-2">
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            placeholder={labels.minPrice}
-            value={state.minPrice ?? ""}
-            onChange={(event) =>
-              setState((current) => ({
-                ...current,
-                minPrice: event.target.value || undefined,
-              }))
-            }
-            aria-label={labels.minPrice}
-          />
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            placeholder={labels.maxPrice}
-            value={state.maxPrice ?? ""}
-            onChange={(event) =>
-              setState((current) => ({
-                ...current,
-                maxPrice: event.target.value || undefined,
-              }))
-            }
-            aria-label={labels.maxPrice}
-          />
+          <div className="flex flex-col gap-1">
+            <label htmlFor={minPriceId} className="text-sm font-medium text-[var(--text)]">
+              {labels.minPrice}
+            </label>
+            <Input
+              id={minPriceId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder={labels.minPrice}
+              value={state.minPrice ?? ""}
+              error={Boolean(priceError)}
+              aria-invalid={priceError ? true : undefined}
+              aria-describedby={priceError ? priceErrorId : undefined}
+              onChange={(event) => {
+                setPriceError(null);
+                setState((current) => ({
+                  ...current,
+                  minPrice: event.target.value || undefined,
+                }));
+              }}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={maxPriceId} className="text-sm font-medium text-[var(--text)]">
+              {labels.maxPrice}
+            </label>
+            <Input
+              id={maxPriceId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder={labels.maxPrice}
+              value={state.maxPrice ?? ""}
+              error={Boolean(priceError)}
+              aria-invalid={priceError ? true : undefined}
+              aria-describedby={priceError ? priceErrorId : undefined}
+              onChange={(event) => {
+                setPriceError(null);
+                setState((current) => ({
+                  ...current,
+                  maxPrice: event.target.value || undefined,
+                }));
+              }}
+            />
+          </div>
         </div>
+        {priceError ? (
+          <p id={priceErrorId} role="alert" className="text-sm text-danger">
+            {priceError}
+          </p>
+        ) : null}
       </fieldset>
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
@@ -244,13 +288,13 @@ export function FacetPanel({
                     lng: String(position.coords.longitude),
                   };
                   setState(withLocation);
-                  pushFilters(withLocation);
+                  applyPriceValidated(withLocation);
                 },
-                () => pushFilters(state),
+                () => applyPriceValidated(state),
               );
               return;
             }
-            pushFilters(state);
+            applyPriceValidated(state);
           }}
         >
           {labels.apply}

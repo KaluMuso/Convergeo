@@ -1,9 +1,10 @@
 import { browseCardGridClass } from "@vergeo/ui/src/browse-grid";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
 import { categoryDisplayName } from "../category-display-name";
 
-import { vendorInitials, VendorCoverImage, VendorLogoImage } from "./vendor-media";
+import { VendorCoverImage } from "./vendor-media";
 
 export type ShopDirectoryVendor = {
   id: string;
@@ -74,22 +75,15 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
                   )}
                 </div>
                 <div
-                  className="pointer-events-none absolute bottom-0 left-3 z-10 flex h-[3.5rem] w-[3.5rem] translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[3px] border-surface bg-surface shadow-sm sm:h-16 sm:w-16"
+                  className="pointer-events-none absolute bottom-0 left-3 z-10 translate-y-1/2"
                   aria-hidden
                 >
-                  {vendor.logoUrl ? (
-                    <VendorLogoImage
-                      logoUrl={vendor.logoUrl}
-                      alt=""
-                      contain
-                      priority={!lazyCover}
-                      sizes="80px"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center bg-primary-tint font-display text-lg font-bold text-primary-deep">
-                      {vendorInitials(vendor.displayName)}
-                    </span>
-                  )}
+                  <VendorLogo
+                    src={vendor.logoUrl}
+                    name={vendor.displayName}
+                    size={56}
+                    priority={!lazyCover}
+                  />
                 </div>
               </div>
 
