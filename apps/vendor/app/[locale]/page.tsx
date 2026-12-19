@@ -19,7 +19,7 @@ export default async function HomePage({ params }: PageProps) {
 
   return (
     <RouteMessages locale={locale} route="home">
-      <VendorPage width="full">
+      <VendorPage width="full" className="min-w-0 overflow-x-clip">
         <VendorHomeView locale={locale} />
       </VendorPage>
     </RouteMessages>

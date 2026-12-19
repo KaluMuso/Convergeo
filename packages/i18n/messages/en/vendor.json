@@ -2383,6 +2383,8 @@
       "submitting": "Submitting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Please try again.",
+      "loadFailed": "Could not load this dispute. Try again.",
+      "authRequired": "Sign in to view this dispute.",
       "back": "Back to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -3305,6 +3307,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "Loading shop details…",
+      "loadFailed": "Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",
