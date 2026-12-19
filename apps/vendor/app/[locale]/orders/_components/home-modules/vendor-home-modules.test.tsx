@@ -70,6 +70,21 @@ describe("VendorHomeModules", () => {
     );
   });
 
+  it("shows events when events_live and organise_events are on", () => {
+    renderModules(
+      {
+        counts: { products: 0, services: null, events: 0, wholesale: null },
+        kycCapabilities: { wholesale: false, organiseEvents: true },
+      },
+      { ...ALL_NAV, services: false, events: true },
+    );
+    expect(screen.getByTestId("vendor-home-module-events")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create your first event" })).toHaveAttribute(
+      "href",
+      "/en/events/new",
+    );
+  });
+
   it("shows services when services_live is on", () => {
     renderModules(
       { counts: { products: 0, services: 0, events: null, wholesale: null } },

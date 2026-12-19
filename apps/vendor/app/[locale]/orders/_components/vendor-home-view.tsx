@@ -28,12 +28,13 @@ import {
   createAnalyticsClient,
   type VendorAnalyticsSummary,
 } from "../../analytics/_lib/analytics-client";
+import { createEventsClient } from "../../events/_lib/events-client";
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
-import { createServicesClient } from "../../services/_lib/services-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
+import { createServicesClient } from "../../services/_lib/services-client";
 import { homeKycCapabilitiesFromApplication } from "../_lib/home-kyc-capabilities";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
@@ -70,6 +71,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
   const [productCount, setProductCount] = useState<number | null>(null);
   const [serviceCount, setServiceCount] = useState<number | null>(null);
+  const [eventCount, setEventCount] = useState<number | null>(null);
   const cutoff = useDispatchCutoff();
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -79,6 +81,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
   const servicesClient = useMemo(() => createServicesClient(getToken), [getToken]);
+  const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
 
   const load = useCallback(async () => {
     if (!session) {
@@ -258,6 +261,30 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     };
   }, [servicesClient, session]);
 
+  useEffect(() => {
+    if (!session) {
+      setEventCount(null);
+      return;
+    }
+    let cancelled = false;
+    void eventsClient
+      .listEvents()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        setEventCount(result.items.length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEventCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventsClient, session]);
+
   if (sessionLoading || (loading && !dashboard)) {
     return <DashboardSkeleton label={t("home.loading")} />;
   }
@@ -435,7 +462,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         counts={{
           products: productCount,
           services: serviceCount,
-          events: null,
+          events: eventCount,
           wholesale: null,
         }}
       />
