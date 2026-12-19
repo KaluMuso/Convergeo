@@ -44,6 +44,12 @@ added by this draft.
 
 Mocked checks: `node --test scripts/ci/n8n-workflow-outcome.test.mjs`.
 
+**Pilot services/events ticks (Batch Q8):** `event-release.json`, `event-refund-jobs.json`,
+`rfq-job-expiry.json`, and `service-auto-confirm.json` share one generator:
+`node scripts/n8n/build-pilot-services-events-ticks.mjs` (tests:
+`node --test scripts/n8n/build-pilot-services-events-ticks.test.mjs`). Activation is
+**docs-only** in `docs/ops/n8n-pilot-services-events-activation.md` — do not import from CI/agents.
+
 `scripts/n8n/prepare-combined-repair-drafts.mjs` prepares **inactive** copies of
 the installed combined nudges and payment/reconciliation workflows from the
 scrubbed, read-only reference `convergeo-n8n-installed-scrubbed-2026-10-05.json`.

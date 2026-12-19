@@ -1,0 +1,195 @@
+{
+  "name": "RFQ Job Expiry Tick",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every Six Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "dry-run-on",
+              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-dry-run",
+      "name": "Dry Run Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [{ json: { dry_run: true, scanned: 0, expired: 0, skipped: 0 } }];"
+      },
+      "id": "dry-run-outcome",
+      "name": "Emit Dry Run Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.API_URL}}/internal/jobs/expire-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_JOB_JOBS_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "http-tick",
+      "name": "Expire Stale Open RFQ Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal Job Jobs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const item = $input.first();\nif (!item || !item.json) throw new Error('tick returned no HTTP item');\nconst res = item.json;\nconst status = res.statusCode;\nif (status !== 200) throw new Error('tick HTTP status ' + status);\nlet body = res.body;\nif (body === null || body === undefined) throw new Error('tick missing body');\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch (e) { throw new Error('tick body is not JSON'); }\n}\nif (!body || typeof body !== 'object' || Array.isArray(body)) {\n  throw new Error('tick body must be a JSON object');\n}\nfunction validInt(v, key) {\n  if (!Number.isSafeInteger(v) || v < 0) throw new Error('tick invalid counter: ' + key);\n}\nvalidInt(body.scanned, 'scanned');\nvalidInt(body.expired, 'expired');\nvalidInt(body.skipped, 'skipped');\n\nreturn [{ json: { dry_run: false, scanned: body.scanned, expired: body.expired, skipped: body.skipped } }];"
+      },
+      "id": "assert-tick-outcome",
+      "name": "Assert HTTP 200 And Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Every Six Hours": {
+      "main": [
+        [
+          {
+            "node": "Dry Run Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Emit Dry Run Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Expire Stale Open RFQ Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expire Stale Open RFQ Jobs": {
+      "main": [
+        [
+          {
+            "node": "Assert HTTP 200 And Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 180,
+    "errorWorkflow": "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID"
+  },
+  "versionId": "batch-q8-rfq-job-expiry",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Pilot services RFQ expiry (inactive). Auto-closes open jobs with no accepted quote after the API window. Transport retry, HTTP assertion, errorWorkflow -> money-workflow-error-alert, N8N_PILOT_TICKS_DRY_RUN for wiring tests without writes."
+  },
+  "tags": [
+    {
+      "name": "M11",
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "updatedAt": "2026-12-19T00:00:00.000Z"
+    },
+    {
+      "name": "Batch-Q8",
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "updatedAt": "2026-12-19T00:00:00.000Z"
+    }
+  ]
+}

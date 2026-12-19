@@ -16,7 +16,57 @@
       "name": "Every Five Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [260, 300]
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "dry-run-on",
+              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-dry-run",
+      "name": "Dry Run Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [{ json: { dry_run: true, scanned: 0, executed: 0, awaiting_payout: 0, needs_destination: 0, manual_review: 0, completed: 0, retried: 0, dead: 0, skipped: 0 } }];"
+      },
+      "id": "dry-run-outcome",
+      "name": "Emit Dry Run Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        180
+      ]
     },
     {
       "parameters": {
@@ -34,15 +84,26 @@
           ]
         },
         "options": {
-          "timeout": 120000
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
         }
       },
-      "id": "event-refund-jobs-tick",
+      "id": "http-tick",
       "name": "Sweep Cancellation Refund Jobs",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [520, 300],
-      "retryOnFail": false,
+      "position": [
+        780,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -54,18 +115,39 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const src = ($input.first() && $input.first().json) || {};\nconst dead = Number(src.dead || 0);\nconst manualReview = Number(src.manual_review || 0);\nif (!Number.isFinite(dead) || dead < 0) {\n  throw new Error('Event refund jobs tick returned invalid dead counter');\n}\nif (!Number.isFinite(manualReview) || manualReview < 0) {\n  throw new Error('Event refund jobs tick returned invalid manual_review counter');\n}\nif (dead > 0) {\n  throw new Error(`Event refund jobs dead-lettered ${dead} item(s)`);\n}\nif (manualReview > 0) {\n  throw new Error(`Event refund jobs need manual review for ${manualReview} item(s)`);\n}\nreturn $input.all();"
+        "jsCode": "const item = $input.first();\nif (!item || !item.json) throw new Error('tick returned no HTTP item');\nconst res = item.json;\nconst status = res.statusCode;\nif (status !== 200) throw new Error('tick HTTP status ' + status);\nlet body = res.body;\nif (body === null || body === undefined) throw new Error('tick missing body');\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch (e) { throw new Error('tick body is not JSON'); }\n}\nif (!body || typeof body !== 'object' || Array.isArray(body)) {\n  throw new Error('tick body must be a JSON object');\n}\nfunction validInt(v, key) {\n  if (!Number.isSafeInteger(v) || v < 0) throw new Error('tick invalid counter: ' + key);\n}\nvalidInt(body.scanned, 'scanned');\nvalidInt(body.executed, 'executed');\nvalidInt(body.awaiting_payout, 'awaiting_payout');\nvalidInt(body.needs_destination, 'needs_destination');\nvalidInt(body.manual_review, 'manual_review');\nvalidInt(body.completed, 'completed');\nvalidInt(body.retried, 'retried');\nvalidInt(body.dead, 'dead');\nvalidInt(body.skipped, 'skipped');\nif (body.dead > 0) throw new Error('Event refund jobs dead-lettered ' + body.dead + ' item(s)');\nif (body.manual_review > 0) throw new Error('Event refund jobs need manual review for ' + body.manual_review + ' item(s)');\nreturn [{ json: { dry_run: false, scanned: body.scanned, executed: body.executed, awaiting_payout: body.awaiting_payout, needs_destination: body.needs_destination, manual_review: body.manual_review, completed: body.completed, retried: body.retried, dead: body.dead, skipped: body.skipped } }];"
       },
-      "id": "assert-refund-jobs-healthy",
-      "name": "Assert Refund Jobs Healthy",
+      "id": "assert-tick-outcome",
+      "name": "Assert HTTP 200 And Body",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [780, 300]
+      "position": [
+        1040,
+        420
+      ]
     }
   ],
   "connections": {
     "Every Five Minutes": {
       "main": [
+        [
+          {
+            "node": "Dry Run Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Emit Dry Run Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Sweep Cancellation Refund Jobs",
@@ -79,7 +161,7 @@
       "main": [
         [
           {
-            "node": "Assert Refund Jobs Healthy",
+            "node": "Assert HTTP 200 And Body",
             "type": "main",
             "index": 0
           }
@@ -90,22 +172,24 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "executionTimeout": 300
+    "executionTimeout": 300,
+    "errorWorkflow": "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID"
   },
-  "versionId": "prompt-g-event-refund-jobs",
+  "versionId": "batch-q8-event-refund-jobs",
   "meta": {
-    "templateCredsSetupCompleted": false
+    "templateCredsSetupCompleted": false,
+    "description": "Pilot events cancellation refunds (inactive). Fails the run when dead or manual_review counters are non-zero so the money error handler pages ops. Transport retry 3x/5s; bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call."
   },
   "tags": [
     {
       "name": "M10",
-      "createdAt": "2026-08-16T00:00:00.000Z",
-      "updatedAt": "2026-08-16T00:00:00.000Z"
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "updatedAt": "2026-12-19T00:00:00.000Z"
     },
     {
-      "name": "Prompt-G",
-      "createdAt": "2026-08-16T00:00:00.000Z",
-      "updatedAt": "2026-08-16T00:00:00.000Z"
+      "name": "Batch-Q8",
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "updatedAt": "2026-12-19T00:00:00.000Z"
     }
   ]
 }

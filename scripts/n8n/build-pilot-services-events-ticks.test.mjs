@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../infra/n8n/");
+
+const BATCH_Q8 = [
+  ["event-release.json", "/internal/event-release/tick", ["scanned", "released", "held", "already_released", "not_eligible", "blocked_cancelled"]],
+  [
+    "event-refund-jobs.json",
+    "/internal/event-refund-jobs/tick",
+    ["scanned", "executed", "awaiting_payout", "needs_destination", "manual_review", "completed", "retried", "dead", "skipped"],
+  ],
+  ["rfq-job-expiry.json", "/internal/jobs/expire-tick", ["scanned", "expired", "skipped"]],
+  ["service-auto-confirm.json", "/internal/job-completion/auto-confirm", ["scanned", "confirmed", "skipped"]],
+];
+
+function load(name) {
+  return JSON.parse(readFileSync(join(root, name), "utf8"));
+}
+
+function nodeByName(workflow, name) {
+  return workflow.nodes.find((n) => n.name === name);
+}
+
+function runCode(node, response) {
+  const $input = { first: () => ({ json: response }), all: () => [{ json: response }] };
+  return vm.runInNewContext(`(() => { ${node.parameters.jsCode} })()`, { $input }, { timeout: 1000 });
+}
+
+for (const [file, endpoint, counters] of BATCH_Q8) {
+  test(`${file}: inactive money tick with retry, timeout, errorWorkflow, dry-run`, () => {
+    const workflow = load(file);
+    const http = workflow.nodes.find((n) => n.type === "n8n-nodes-base.httpRequest");
+    assert.equal(workflow.active, false);
+    assert.equal(workflow.settings.errorWorkflow, "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID");
+    assert.ok(workflow.settings.executionTimeout >= 180);
+    assert.equal(http.retryOnFail, true);
+    assert.equal(http.maxTries, 3);
+    assert.equal(http.waitBetweenTries, 5000);
+    assert.ok(http.parameters.options.response?.response?.fullResponse);
+    assert.ok(http.parameters.url.endsWith(endpoint));
+    assert.equal(nodeByName(workflow, "Dry Run Enabled?")?.type, "n8n-nodes-base.if");
+  });
+
+  test(`${file}: dry-run branch emits zero counters`, () => {
+    const dry = nodeByName(load(file), "Emit Dry Run Outcome");
+    const out = runCode(dry, {})[0].json;
+    assert.equal(out.dry_run, true);
+    for (const key of counters) {
+      assert.equal(out[key], 0);
+    }
+  });
+
+  test(`${file}: assert node requires HTTP 200 and valid counters`, () => {
+    const check = nodeByName(load(file), "Assert HTTP 200 And Body");
+    const good = Object.fromEntries(counters.map((k) => [k, 0]));
+    const parsed = runCode(check, { statusCode: 200, body: good })[0].json;
+    assert.equal(parsed.dry_run, false);
+    for (const key of counters) {
+      assert.equal(parsed[key], 0);
+    }
+    assert.throws(() => runCode(check, { statusCode: 500, body: good }), /HTTP status 500/);
+    assert.throws(
+      () => runCode(check, { statusCode: 200, body: { ...good, scanned: -1 } }),
+      /invalid counter/,
+    );
+  });
+}
+
+test("event-refund-jobs: surfaces dead-letter and manual review", () => {
+  const check = nodeByName(load("event-refund-jobs.json"), "Assert HTTP 200 And Body");
+  const body = {
+    scanned: 1,
+    executed: 0,
+    awaiting_payout: 0,
+    needs_destination: 0,
+    manual_review: 1,
+    completed: 0,
+    retried: 0,
+    dead: 0,
+    skipped: 0,
+  };
+  assert.throws(() => runCode(check, { statusCode: 200, body }), /manual review/);
+});
