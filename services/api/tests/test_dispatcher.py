@@ -605,8 +605,10 @@ async def test_marketing_falls_back_to_enabled_channel(
     now = datetime(2026, 7, 8, 12, 0, tzinfo=UTC)
     stats = await dispatcher.run_batch(now=now)
 
-    assert stats.sent == 1
-    assert noop.sent[0].channel == "sms"
+    # Marketing never uses SMS, even when SMS is the only enabled channel.
+    assert stats.sent == 0
+    assert noop.sent == []
+    assert store.outbox[row["id"]]["payload"]["suppression_reason"] == "marketing_opt_out"
 
 
 @pytest.fixture
@@ -1190,3 +1192,48 @@ async def test_marketing_fallback_never_uses_a_channel_without_consent(
     assert stats.skipped == 1
     assert noop.sent == []
     assert store.outbox[row_id]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_marketing_never_falls_back_to_sms(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    row_id = _seed_marketing(
+        store,
+        {"notif_prefs": {"whatsapp": True, "sms": True}, "whatsapp_opt_in_at": None},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_review_request_respects_topic_unsubscribe_at_dispatch(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    row_id = _seed_marketing(
+        store,
+        {
+            "notif_prefs": {"whatsapp": True, "review_request": False},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+        },
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "topic_unsubscribed"

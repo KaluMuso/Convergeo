@@ -143,6 +143,9 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
+#: Marketing topics a person can switch off individually via ``notif_prefs[<template>] = False``.
+TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
+
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
 
 
@@ -150,6 +153,9 @@ def marketing_consent_ok(
     channel: str, recipient: dict[str, Any], notif_prefs: dict[str, Any]
 ) -> bool:
     """True only with an explicit channel preference (and, for WhatsApp, an opt-in timestamp)."""
+    if channel == "sms":
+        # Marketing is never sent by SMS, whatever the stored preference says.
+        return False
     if not channel_consented(channel, notif_prefs):
         return False
     if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
@@ -662,6 +668,12 @@ class NotificationDispatcher:
                 return "skipped"
             channel = "email"
 
+        if template_name in TOPIC_OPT_OUT_TEMPLATES and notif_prefs.get(template_name) is False:
+            # Topic-level unsubscribe (e.g. review requests), checked at dispatch time so a
+            # change after enqueue still wins.
+            self.mark_suppressed(row_id, reason="topic_unsubscribed", payload=original_payload)
+            return "skipped"
+
         if is_marketing_template(template_name):
             # Marketing fails closed on the FINAL channel: no profile (or a failed lookup),
             # a missing/null preference, or (WhatsApp) no recorded opt-in timestamp = no send.
@@ -686,11 +698,8 @@ class NotificationDispatcher:
             if not marketing_consent_ok(channel, recipient, notif_prefs):
                 # Try a channel the person explicitly consented to before giving up (e.g.
                 # email yes, WhatsApp opt-in timestamp missing). Never a channel without consent.
-                alternatives = (
-                    ("email",)
-                    if template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
-                    else ("sms", "email")
-                )
+                # Marketing never falls back to SMS (paid, no per-message consent trail).
+                alternatives = ("email",)
                 consented = next(
                     (
                         alt
