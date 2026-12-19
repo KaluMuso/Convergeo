@@ -19,7 +19,7 @@ Phone number ID for the Convergeo number is 1431282673411399 (not a secret). Met
 | Marketing template | Back-in-stock, price drop, review request promos | about $0.0225 | About 4x utility; needs explicit opt-in |
 | Flow messages | Flows launched from a template or an open window | Priced as the carrying message | No extra Flow fee |
 
-Budget guide: 1,000 alerts/month costs about $22 as marketing or $6 as utility. A review request sent right after a delivery message can ride the open window for free only if the customer replied; otherwise it is marketing. Keep a monthly marketing cap in `platform_config` (suggest $15) with a kill switch, same pattern as the AI cap.
+Budget guide: 1,000 alerts/month costs about $22 as marketing or $6 as utility. A review request sent right after a delivery message can ride the open window for free only if the customer replied; otherwise it is marketing and needs explicit consent. Keep a monthly marketing cap in `platform_config` (suggest $15) with a kill switch, same pattern as the AI cap.
 
 ## 2. Opt-in and opt-out
 
@@ -54,7 +54,7 @@ Security for all Flows: sign every endpoint response, short-lived flow token bou
 
 - **Back in stock:** subscription per product/variant; fired by the stock-change job when quantity goes from 0 to above 0; one message per subscription, then it is closed. Marketing category.
 - **Price drop:** subscription per product with the price at subscription time; fire when the lowest live offer drops by at least 10 percent and K20; one alert per drop, 7-day cooldown. Marketing category. Never AI-generated prices.
-- **Review request:** utility-toned, sent N days after `order_completed` for verified purchases only; sent as a utility template if the person has not opted into marketing, one reminder at most. Falls under the existing "verified-purchase reviews only" rule.
+- **Review request:** marketing category, always. Sent N days after `order_completed` for verified purchases only, and **only with explicit consent** (the `review_request` alert subscription plus a recorded WhatsApp opt-in timestamp). No consent, no send: it is never downgraded to a utility template to get around a missing opt-in. One reminder at most. Falls under the existing "verified-purchase reviews only" rule. The dispatcher enforces this (marketing fails closed: missing, null or malformed preference, missing opt-in timestamp or a failed lookup means no send).
 
 ## 5. Rollout order
 
