@@ -817,13 +817,16 @@ const waEnv = {
   WHATSAPP_PHONE_NUMBER_ID: "1431282673411399",
 };
 
-Deno.test("WhatsApp OTP success skips SMS and uses the pending new_phone", async () => {
+Deno.test("WhatsApp OTP success still sends SMS and uses the pending new_phone", async () => {
   const calls: string[] = [];
   const bodies: string[] = [];
   const fetchImpl = ((url: string, init?: RequestInit) => {
     calls.push(String(url));
     bodies.push(String(init?.body ?? ""));
-    return Promise.resolve(new Response("{}", { status: 200 }));
+    if (String(url).includes("graph.facebook.com")) {
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    }
+    return Promise.resolve(new Response(atSuccessBody(101), { status: 201 }));
   }) as typeof fetch;
   const res = await makeHookRequest(
     { user: { phone: "+260971000001", new_phone: "+260971000077" }, sms: { otp: "12345678" } },
@@ -832,13 +835,14 @@ Deno.test("WhatsApp OTP success skips SMS and uses the pending new_phone", async
     waEnv,
   );
   assertEquals(res.status, 200);
-  assertEquals(calls.length, 1);
+  // 200 from the Cloud API is not delivery (non-WhatsApp numbers fail later), so SMS also goes out.
+  assertEquals(calls.length, 2);
   assertEquals(calls[0].startsWith("https://graph.facebook.com/"), true);
   assertEquals(bodies[0].includes("260971000077"), true);
   assertEquals(bodies[0].includes("260971000001"), false);
 });
 
-Deno.test("WhatsApp failure falls back to Africa's Talking SMS", async () => {
+Deno.test("WhatsApp failure still delivers via Africa's Talking SMS", async () => {
   const calls: string[] = [];
   const fetchImpl = ((url: string) => {
     calls.push(String(url));
@@ -872,4 +876,20 @@ Deno.test("WhatsApp is never tried when the flag is off", async () => {
   );
   assertEquals(res.status, 200);
   assertEquals(calls.some((u) => u.includes("graph.facebook.com")), false);
+});
+
+Deno.test("WhatsApp accepted but SMS provider down still returns 200", async () => {
+  const fetchImpl = ((url: string) => {
+    if (String(url).includes("graph.facebook.com")) {
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    }
+    return Promise.resolve(new Response("down", { status: 503 }));
+  }) as typeof fetch;
+  const res = await makeHookRequest(
+    { user: { phone: "+260971000888" }, sms: { otp: "12345678" } },
+    {},
+    fetchImpl,
+    waEnv,
+  );
+  assertEquals(res.status, 200);
 });

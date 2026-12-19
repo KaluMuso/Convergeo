@@ -154,19 +154,19 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
     );
   }
 
-  // WhatsApp first (official Cloud API only), then SMS. Any miss falls through.
+  // WhatsApp (official Cloud API only) AND SMS. The Cloud API answers 200 for numbers that are not
+  // on WhatsApp and only fails later via the status webhook (131026), so a 200 is not delivery.
+  // SMS is therefore always sent too; the code is never stored for a later webhook fallback.
+  let whatsappAccepted = false;
   if (whatsappOtpEnabled(env)) {
     if (!whatsappOtpAllowed(to)) {
       logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     } else {
       const wa = await sendWhatsAppOtp(to, hookPayload.sms.otp, env, deps.fetchImpl ?? fetch);
-      if (wa.ok) {
-        logSmsOtpEvent("whatsapp_otp_sent", { to_tail: maskedRecipient(to) });
-        return new Response(null, { status: 200 });
-      }
-      logSmsOtpEvent("whatsapp_otp_fallback_to_sms", {
+      whatsappAccepted = wa.ok;
+      logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
         to_tail: maskedRecipient(to),
-        provider_outcome: wa.reason,
+        provider_outcome: wa.ok ? "accepted" : wa.reason,
       });
     }
   }
@@ -183,7 +183,7 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
     deps.fetchImpl ?? fetch,
   );
 
-  if (result.ok) {
+  if (result.ok || whatsappAccepted) {
     return new Response(null, { status: 200 });
   }
 

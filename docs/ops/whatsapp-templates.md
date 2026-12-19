@@ -261,8 +261,9 @@ Ready for founder action **F5** (Meta Business / WhatsApp Manager). Create each 
 ## OTP over WhatsApp (send-SMS hook)
 
 The `send-sms-otp` edge function can send the sign-in code through the `otp_login`
-authentication template (copy-code button) on the official Cloud API, with Africa's
-Talking SMS as the automatic fallback. WAHA is never used for codes (D35).
+authentication template (copy-code button) on the official Cloud API, and always also sends
+the code by Africa's Talking SMS (the Cloud API returns 200 for numbers not on WhatsApp and only
+fails later with error 131026 on the status webhook, so a 200 is not delivery). WAHA is never used for codes (D35).
 
 - Default OFF. Turns on only with `SMS_OTP_WHATSAPP_ENABLED=true` plus `WHATSAPP_TOKEN`
   (or `WHATSAPP_ACCESS_TOKEN`) and `WHATSAPP_PHONE_NUMBER_ID` set as Supabase function secrets,
@@ -270,6 +271,7 @@ Talking SMS as the automatic fallback. WAHA is never used for codes (D35).
 - Optional: `WHATSAPP_OTP_TEMPLATE` (default `otp_login`), `WHATSAPP_OTP_LANGUAGE` (default `en`),
   `WHATSAPP_API_VERSION` (default v23.0).
 - The code goes to the pending `new_phone` when present, otherwise `phone`.
-- Any WhatsApp miss (rate limit, HTTP error, timeout) falls through to SMS. Best-effort limit of
+- WhatsApp misses (rate limit, HTTP error, timeout) never block the SMS. A webhook-driven
+  WhatsApp-only mode would require storing the code; not built. Best-effort limit of
   3 WhatsApp codes per number per 10 minutes per function instance; Supabase Auth limits stay authoritative.
 - Codes and tokens are never logged; only the last four digits of the number.
