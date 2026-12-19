@@ -171,6 +171,7 @@ DASHBOARD_FINANCE_PERMISSIONS = frozenset({"finance.read", "finance.operate"})
 
 _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/orders/search"): ("finance.read", "finance.operate"),
+    ("GET", "/admin/boards/service-requests"): ("services.read", "services.manage"),
     ("GET", "/admin/orders/{order_id}"): ("finance.read", "finance.operate", "logistics.manage"),
     ("GET", "/admin/disputes"): ("finance.read", "finance.operate", "support.manage"),
     ("GET", "/admin/disputes/{dispute_id}"): ("finance.read", "finance.operate", "support.manage"),

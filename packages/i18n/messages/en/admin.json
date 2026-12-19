@@ -97,6 +97,18 @@
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
       }
+    },
+    "views": {
+      "serviceRequests": {
+        "title": "Open service requests",
+        "subtitle": "Jobs open for quotes — no actions from this view. Read-only.",
+        "empty": "No open service requests.",
+        "loading": "Loading open requests…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view service requests.",
+        "error": "Could not load service requests.",
+        "quotes": "{count, plural, one {# quote} other {# quotes}}"
+      }
     }
   },
   "hubs": {
