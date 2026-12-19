@@ -21,7 +21,7 @@
       },
       "local": {
         "title": "为赞比亚打造",
-        "body": "货到付款、地标式地址、卢萨卡配送和全国自提，以克瓦查计价。"
+        "body": "货到付款、地标式地址、卢萨卡配送和参与卖家自提，以克瓦查计价。"
       },
       "fast": {
         "title": "任何网络都快",
@@ -33,7 +33,7 @@
     },
     "howItWorks": {
       "heading": "Convergeo 如何运作",
-      "step1": "发现来自赞比亚各地卖家的商品、服务与活动。",
+      "step1": "发现来自赞比亚各地卖家的商品。",
       "step2": "下单后在送达时现金支付。线上支付即将推出。",
       "step3": "您的订单将送达或备好待自提。",
       "step4": "若出现问题，我们会介入处理。"
@@ -69,7 +69,7 @@
       "heading": "发送消息",
       "nameLabel": "您的姓名",
       "namePlaceholder": "例如 Chanda Mwansa",
-      "phoneLabel": "电话或电子邮件（可选）",
+      "phoneLabel": "电话或电子邮件",
       "phonePlaceholder": "以便我们回复您",
       "messageLabel": "消息",
       "messagePlaceholder": "我们能帮您什么？",
@@ -86,7 +86,9 @@
         "messageRequired": "请写下消息内容。",
         "messageTooShort": "请再补充一些细节。",
         "messageTooLong": "该消息过长——请缩短后再试。",
-        "contactTooLong": "该联系方式过长。"
+        "contactTooLong": "该联系方式过长。",
+        "contactRequired": "请提供电话号码或电子邮箱，以便我们回复您。",
+        "contactInvalid": "请输入有效的电话号码或电子邮箱。"
       }
     }
   },
