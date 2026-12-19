@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { isVendorAuthSetupPath } from "../../../lib/password-recovery-path";
+import { VendorTypeViewsProvider } from "../../../lib/vendor-type-views-context";
 
 import { BusinessSwitcher } from "./business-switcher";
 import { TrialBanner } from "./trial-banner";
@@ -69,34 +70,43 @@ export function VendorShell({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header
-        className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
-      >
-        <Link href={`/${locale}`} className="font-display text-base font-semibold text-display-ink">
-          {tCommon("app.name")}
-        </Link>
-        <div className="flex min-w-0 items-center gap-1">
-          <BusinessSwitcher locale={locale} />
-          <VendorNotificationBell locale={locale} />
-          <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
-            <ThemeToggle
-              label={tCommon("theme.label")}
-              lightLabel={tCommon("theme.light")}
-              darkLabel={tCommon("theme.dark")}
-              systemLabel={tCommon("theme.system")}
-            />
-          </span>
-        </div>
-      </header>
-      <TrialBanner />
+    <VendorTypeViewsProvider enabled={vendorTypeViews}>
+      <div className="flex min-h-dvh flex-col">
+        <header
+          className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
+        >
+          <Link
+            href={`/${locale}`}
+            className="font-display text-base font-semibold text-display-ink"
+          >
+            {tCommon("app.name")}
+          </Link>
+          <div className="flex min-w-0 items-center gap-1">
+            <BusinessSwitcher locale={locale} />
+            <VendorNotificationBell locale={locale} />
+            <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
+              <ThemeToggle
+                label={tCommon("theme.label")}
+                lightLabel={tCommon("theme.light")}
+                darkLabel={tCommon("theme.dark")}
+                systemLabel={tCommon("theme.system")}
+              />
+            </span>
+          </div>
+        </header>
+        <TrialBanner />
 
-      <div className="flex min-h-0 flex-1">
-        <VendorNav locale={locale} capabilities={capabilities} vendorTypeViews={vendorTypeViews} />
-        <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-          {children}
+        <div className="flex min-h-0 flex-1">
+          <VendorNav
+            locale={locale}
+            capabilities={capabilities}
+            vendorTypeViews={vendorTypeViews}
+          />
+          <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+            {children}
+          </div>
         </div>
       </div>
-    </div>
+    </VendorTypeViewsProvider>
   );
 }

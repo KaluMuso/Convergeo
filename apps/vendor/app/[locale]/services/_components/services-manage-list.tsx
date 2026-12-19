@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorErrorState } from "../../_components/async-state";
+import { VendorTypeEmptyState } from "../../orders/_components/vendor-type-empty-state";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { createServicesClient, type ServiceSummary } from "../_lib/services-client";
 import { Badge } from "../_lib/ui";
@@ -139,7 +140,8 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
       </header>
 
       {items.length === 0 ? (
-        <VendorEmptyState
+        <VendorTypeEmptyState
+          surface="services"
           illustration="no-results"
           title={tEmpty("emptyTitle")}
           body={tEmpty("emptyBody")}

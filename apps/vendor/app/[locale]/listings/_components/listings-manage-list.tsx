@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorErrorState } from "../../_components/async-state";
+import { VendorTypeEmptyState } from "../../orders/_components/vendor-type-empty-state";
 import { VendorGrid } from "../../_components/vendor-page";
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
@@ -132,7 +133,8 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
 
       {listings.length === 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <VendorEmptyState
+          <VendorTypeEmptyState
+            surface="listings"
             illustration="no-products"
             title={t("listings.manage.emptyTitle")}
             body={t("listings.manage.empty")}

@@ -8,7 +8,8 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../lib/api-base-url";
-import { VendorEmptyState, VendorErrorState } from "../_components/async-state";
+import { VendorErrorState } from "../_components/async-state";
+import { VendorTypeEmptyState } from "../orders/_components/vendor-type-empty-state";
 import { VendorPage } from "../_components/vendor-page";
 import { ListSkeleton } from "../_components/vendor-skeletons";
 import { formatOrderCode } from "../_lib/order-code";
@@ -300,7 +301,8 @@ export default function VendorRfqPage({ params }: PageProps) {
       {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
       {threads.length === 0 ? (
-        <VendorEmptyState
+        <VendorTypeEmptyState
+          surface="rfq"
           illustration="no-results"
           title={tEmpty("emptyTitle")}
           body={tEmpty("emptyBody")}

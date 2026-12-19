@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorErrorState } from "../../_components/async-state";
 import { HomeTaskList } from "../../_components/home-tasks";
 import { VendorGrid } from "../../_components/vendor-page";
 import { VendorQuickActionGrid } from "../../_components/vendor-quick-action-grid";
@@ -39,7 +39,9 @@ import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 import { useVendorBusinessType } from "../../../../lib/use-vendor-business-type";
 
 import { OrderCard } from "./order-card";
+import { VendorTypeEmptyState } from "./vendor-type-empty-state";
 import { VendorTypeHomePanel } from "./vendor-type-home-panel";
+import { VendorTypeWeekChecklist } from "./vendor-type-week-checklist";
 import { useDispatchCutoff } from "./order-guidance";
 import {
   createOrdersQueueClient,
@@ -323,7 +325,12 @@ export function VendorHomeView({ locale, vendorTypeViews = false }: VendorHomeVi
 
       <VendorQuickActionGrid locale={locale} />
 
-      {showTypePanel ? <VendorTypeHomePanel locale={locale} type={resolvedBusinessType} /> : null}
+      {showTypePanel ? (
+        <>
+          <VendorTypeHomePanel locale={locale} type={resolvedBusinessType} />
+          <VendorTypeWeekChecklist locale={locale} type={resolvedBusinessType} />
+        </>
+      ) : null}
 
       <VendorShopStatusCard
         shopLive={shopLive}
@@ -404,7 +411,8 @@ export function VendorHomeView({ locale, vendorTypeViews = false }: VendorHomeVi
           </div>
 
           {!dashboard || dashboard.needs_action.length === 0 ? (
-            <VendorEmptyState
+            <VendorTypeEmptyState
+              surface="orders"
               title={t("home.needsAction.emptyTitle")}
               body={t("home.needsAction.empty")}
             />
