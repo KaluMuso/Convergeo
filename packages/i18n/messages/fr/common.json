@@ -5,7 +5,9 @@
   },
   "meta": {
     "defaultDescription": "Achetez des produits, réservez des services et trouvez des événements en Zambie sur Convergeo — la place de marché multi-vendeurs.",
-    "defaultTitle": "Convergeo — Produits, services et événements en Zambie"
+    "defaultTitle": "Convergeo — Produits, services et événements en Zambie",
+    "defaultDescriptionProducts": "Achetez des produits auprès de vendeurs vérifiés en Zambie sur Convergeo — comparez les prix, payez en sécurité et suivez la livraison.",
+    "defaultTitleProducts": "Convergeo — Acheter des produits en Zambie"
   },
   "common": {
     "loading": "Chargement…",

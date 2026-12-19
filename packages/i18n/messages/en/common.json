@@ -5,7 +5,9 @@
   },
   "meta": {
     "defaultDescription": "Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
-    "defaultTitle": "Convergeo — Shop, services & events in Zambia"
+    "defaultTitle": "Convergeo — Shop, services & events in Zambia",
+    "defaultDescriptionProducts": "Shop products from verified vendors across Zambia on Convergeo — compare prices, pay safely, and track delivery.",
+    "defaultTitleProducts": "Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Loading…",

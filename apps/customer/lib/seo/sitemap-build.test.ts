@@ -24,6 +24,19 @@ vi.mock("./sitemap-events", () => ({
   fetchEventSitemapSlugs: vi.fn(async () => ["lusaka-night-market"]),
 }));
 
+vi.mock("../storefront-config", () => ({
+  fetchStorefrontConfig: vi.fn(async () => ({
+    freeDeliveryThresholdNgwee: null,
+    lowStockThreshold: null,
+    coupons: false,
+    giftOrders: false,
+    birthdays: false,
+    servicesLive: false,
+    eventsLive: false,
+    pilotMaxOrderNgwee: null,
+  })),
+}));
+
 describe("parseSitemapChunkSegment", () => {
   it("accepts bare ids and .xml suffixes used by public chunk URLs", () => {
     expect(parseSitemapChunkSegment("0")).toBe(0);
@@ -83,8 +96,8 @@ describe("chunked sitemap manifest", () => {
     // Fresh module so manifest cache is empty under mocks.
     const mod = await import("./sitemap-build");
     const ids = await mod.listSitemapChunkIds();
-    // 0 static, 1 product chunk (2 slugs), then vendor/event/category/service → 0..5
-    expect(ids).toEqual([0, 1, 2, 3, 4, 5]);
+    // Pilot flags off: static, 1 product chunk, vendor, categories (no event/service shards)
+    expect(ids).toEqual([0, 1, 2, 3]);
 
     const urls = await mod.listSitemapChunkUrls("https://vergeo5.com");
     expect(urls).toEqual([
@@ -92,13 +105,11 @@ describe("chunked sitemap manifest", () => {
       "https://vergeo5.com/sitemap/1.xml",
       "https://vergeo5.com/sitemap/2.xml",
       "https://vergeo5.com/sitemap/3.xml",
-      "https://vergeo5.com/sitemap/4.xml",
-      "https://vergeo5.com/sitemap/5.xml",
     ]);
 
     const indexXml = mod.toSitemapIndexXml(urls);
     expect(indexXml).toContain("https://vergeo5.com/sitemap/0.xml");
-    expect(indexXml).toContain("https://vergeo5.com/sitemap/5.xml");
+    expect(indexXml).toContain("https://vergeo5.com/sitemap/3.xml");
   });
 
   it("builds chunk 0 with SEO_INDEXABLE_LOCALES only (excludes bem/nya/zh)", async () => {
@@ -125,6 +136,8 @@ describe("chunked sitemap manifest", () => {
       "/beta",
       "/ask",
       "/ui",
+      "/services",
+      "/events",
     ]) {
       expect(locs.some((url) => url.includes(forbidden))).toBe(false);
     }

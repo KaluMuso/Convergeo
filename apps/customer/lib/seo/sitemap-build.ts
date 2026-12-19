@@ -9,6 +9,8 @@
 
 import { buildAbsoluteUrl, buildLocaleCanonical, getSiteUrl } from "@vergeo/ui/src/seo/json-ld";
 
+import { fetchStorefrontConfig } from "../storefront-config";
+
 import { coerceSitemapId, sitemapLocales, SITEMAP_STATIC_SEGMENTS } from "./sitemap-eligibility";
 import { fetchEventSitemapSlugs } from "./sitemap-events";
 import {
@@ -27,7 +29,23 @@ export type SitemapUrlEntry = MetadataRoute.Sitemap[number];
 type SitemapManifest = {
   productChunks: number;
   chunkIds: number[];
+  vendorChunkId: number;
+  eventChunkId: number | null;
+  categoryChunkId: number;
+  serviceChunkId: number | null;
 };
+
+function staticHubSegments(servicesLive: boolean, eventsLive: boolean) {
+  return SITEMAP_STATIC_SEGMENTS.filter((segment) => {
+    if (segment === "services" && !servicesLive) {
+      return false;
+    }
+    if (segment === "events" && !eventsLive) {
+      return false;
+    }
+    return true;
+  });
+}
 
 let manifestPromise: Promise<SitemapManifest> | null = null;
 let productSlugsPromise: Promise<string[]> | null = null;
@@ -79,18 +97,38 @@ async function getProductSlugs(): Promise<string[]> {
 async function getSitemapManifest(): Promise<SitemapManifest> {
   if (!manifestPromise) {
     manifestPromise = (async () => {
-      const productSlugs = await getProductSlugs();
+      const [productSlugs, storefront] = await Promise.all([
+        getProductSlugs(),
+        fetchStorefrontConfig(),
+      ]);
       const productChunks = Math.max(1, Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE));
       const chunkIds: number[] = [0];
       for (let chunk = 0; chunk < productChunks; chunk += 1) {
         chunkIds.push(chunk + 1);
       }
-      // After products: vendors, events, categories, services
-      chunkIds.push(productChunks + 1);
-      chunkIds.push(productChunks + 2);
-      chunkIds.push(productChunks + 3);
-      chunkIds.push(productChunks + 4);
-      return { productChunks, chunkIds };
+      let nextId = productChunks + 1;
+      const vendorChunkId = nextId++;
+      chunkIds.push(vendorChunkId);
+      let eventChunkId: number | null = null;
+      if (storefront.eventsLive) {
+        eventChunkId = nextId++;
+        chunkIds.push(eventChunkId);
+      }
+      const categoryChunkId = nextId++;
+      chunkIds.push(categoryChunkId);
+      let serviceChunkId: number | null = null;
+      if (storefront.servicesLive) {
+        serviceChunkId = nextId++;
+        chunkIds.push(serviceChunkId);
+      }
+      return {
+        productChunks,
+        chunkIds,
+        vendorChunkId,
+        eventChunkId,
+        categoryChunkId,
+        serviceChunkId,
+      };
     })();
   }
   return manifestPromise;
@@ -114,23 +152,24 @@ export async function listSitemapChunkUrls(siteUrl: string = getSiteUrl()): Prom
  * current manifest (caller should 404).
  */
 export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] | null> {
-  const { productChunks, chunkIds } = await getSitemapManifest();
+  const manifest = await getSitemapManifest();
+  const { productChunks, chunkIds, vendorChunkId, eventChunkId, categoryChunkId, serviceChunkId } =
+    manifest;
   if (!chunkIds.includes(id)) {
     return null;
   }
 
-  const vendorChunkId = productChunks + 1;
-  const eventChunkId = productChunks + 2;
-  const categoryChunkId = productChunks + 3;
-  const serviceChunkId = productChunks + 4;
-
   if (id === 0) {
-    const categoryEntries = await fetchCategorySitemapEntries();
+    const [categoryEntries, storefront] = await Promise.all([
+      fetchCategorySitemapEntries(),
+      fetchStorefrontConfig(),
+    ]);
     const hasPublicCategories = categoryEntries.some((row) => row.path !== "all");
+    const staticSegments = staticHubSegments(storefront.servicesLive, storefront.eventsLive);
     const entries: SitemapUrlEntry[] = [];
     // Only SEO-published locales (not routable-but-unreviewed bem/nya).
     for (const locale of sitemapLocales()) {
-      for (const segment of SITEMAP_STATIC_SEGMENTS) {
+      for (const segment of staticSegments) {
         // Omit the empty categories hub from the sitemap (page is also noindex).
         if (segment === "categories" && !hasPublicCategories) {
           continue;
@@ -166,7 +205,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === eventChunkId) {
+  if (eventChunkId !== null && id === eventChunkId) {
     const eventSlugs = await fetchEventSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -195,7 +234,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === serviceChunkId) {
+  if (serviceChunkId !== null && id === serviceChunkId) {
     const serviceSlugs = await fetchServiceSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {

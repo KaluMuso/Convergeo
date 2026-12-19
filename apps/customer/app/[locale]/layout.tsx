@@ -22,6 +22,7 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
 import { PilotHideProvider } from "../../lib/pilot-hide-context";
 import { defaultSocialImages } from "../../lib/seo/social-image";
+import { fetchStorefrontConfig } from "../../lib/storefront-config";
 import { SentryInit } from "../sentry-init";
 
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
@@ -62,11 +63,17 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "common" });
+  const [t, storefront] = await Promise.all([
+    getTranslations({ locale, namespace: "common" }),
+    fetchStorefrontConfig(),
+  ]);
   const appName = t("app.name");
-  const description = t("meta.defaultDescription");
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
+  const description = productsOnlyPilot
+    ? t("meta.defaultDescriptionProducts")
+    : t("meta.defaultDescription");
 
-  const defaultTitle = t("meta.defaultTitle");
+  const defaultTitle = productsOnlyPilot ? t("meta.defaultTitleProducts") : t("meta.defaultTitle");
 
   const base: Metadata = {
     metadataBase: getMetadataBase(),

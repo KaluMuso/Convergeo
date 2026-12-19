@@ -5,7 +5,9 @@
   },
   "meta": {
     "defaultDescription": "在 Convergeo 上选购商品、预订服务并发现赞比亚各地活动——多商家市场平台。",
-    "defaultTitle": "Convergeo — 赞比亚购物、服务与活动"
+    "defaultTitle": "Convergeo — 赞比亚购物、服务与活动",
+    "defaultDescriptionProducts": "在 Convergeo 向已认证商家选购赞比亚商品——比价、安全支付并跟踪配送。",
+    "defaultTitleProducts": "Convergeo — 在赞比亚选购商品"
   },
   "common": {
     "loading": "加载中…",
