@@ -265,7 +265,7 @@ authentication template (copy-code button) on the official Cloud API, and always
 the code by Africa's Talking SMS (the Cloud API returns 200 for numbers not on WhatsApp and only
 fails later with error 131026 on the status webhook, so a 200 is not delivery). WAHA is never used for codes (D35).
 
-- Default OFF. Turns on only with `SMS_OTP_WHATSAPP_ENABLED=true` plus `WHATSAPP_TOKEN`
+- Default OFF. Turns on only with `SMS_OTP_WHATSAPP_ENABLED=true`, the master switch `WHATSAPP_SEND_ENABLED=true`, a matching `WHATSAPP_PROD_ALLOWLIST` entry (or `*`), plus `WHATSAPP_TOKEN`
   (or `WHATSAPP_ACCESS_TOKEN`) and `WHATSAPP_PHONE_NUMBER_ID` set as Supabase function secrets,
   and an SMS transport already selected (`SMS_OTP_TRANSPORT=at`).
 - Optional: `WHATSAPP_OTP_TEMPLATE` (default `otp_login`), `WHATSAPP_OTP_LANGUAGE` (default `en`),

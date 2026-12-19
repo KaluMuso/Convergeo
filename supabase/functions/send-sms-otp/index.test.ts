@@ -813,6 +813,8 @@ Deno.test("otpRecipient rejects a payload with no phone", () => {
 const waEnv = {
   ...testEnv,
   SMS_OTP_WHATSAPP_ENABLED: "true",
+  WHATSAPP_SEND_ENABLED: "true",
+  WHATSAPP_PROD_ALLOWLIST: "*",
   WHATSAPP_TOKEN: "wa-test-token",
   WHATSAPP_PHONE_NUMBER_ID: "1431282673411399",
 };
@@ -892,4 +894,22 @@ Deno.test("WhatsApp accepted but SMS provider down still returns 200", async () 
     waEnv,
   );
   assertEquals(res.status, 200);
+});
+
+Deno.test("WhatsApp is never tried when the master switch or allowlist is closed", async () => {
+  for (const extra of [{ WHATSAPP_SEND_ENABLED: undefined }, { WHATSAPP_PROD_ALLOWLIST: "" }]) {
+    const calls: string[] = [];
+    const fetchImpl = ((url: string) => {
+      calls.push(String(url));
+      return Promise.resolve(new Response(atSuccessBody(101), { status: 201 }));
+    }) as typeof fetch;
+    const res = await makeHookRequest(
+      { user: { phone: "+260971000777" }, sms: { otp: "12345678" } },
+      {},
+      fetchImpl,
+      { ...waEnv, ...extra },
+    );
+    assertEquals(res.status, 200);
+    assertEquals(calls.some((u) => u.includes("graph.facebook.com")), false);
+  }
 });

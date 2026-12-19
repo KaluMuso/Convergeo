@@ -9,6 +9,7 @@ import {
   sendWhatsAppOtp,
   whatsappOtpAllowed,
   whatsappOtpEnabled,
+  whatsappOtpRecipientAllowed,
 } from "./whatsapp_otp.ts";
 
 type HandlerDeps = {
@@ -158,7 +159,7 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
   // on WhatsApp and only fails later via the status webhook (131026), so a 200 is not delivery.
   // SMS is therefore always sent too; the code is never stored for a later webhook fallback.
   let whatsappAccepted = false;
-  if (whatsappOtpEnabled(env)) {
+  if (whatsappOtpEnabled(env) && whatsappOtpRecipientAllowed(to, env)) {
     if (!whatsappOtpAllowed(to)) {
       logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     } else {
