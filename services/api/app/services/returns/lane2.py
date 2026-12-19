@@ -522,6 +522,9 @@ def create_lane2_return(
         service_client, order_id=order_id, customer_id=customer_id
     )
 
+    # Read before the return row exists: a failed lookup then leaves nothing behind.
+    commission_listing_id = _listing_id_for_order_item(service_client, order_item_id=order_item_id)
+
     return_id = str(uuid.uuid4())
     fee_breakdown = breakdown.as_dict()
     insert_row = {
@@ -551,9 +554,7 @@ def create_lane2_return(
         item_ngwee_override=item_ngwee,
         delivery_fee_ngwee_override=outbound_delivery,
         full_item_refund=full_item_refund,
-        commission_listing_id=_listing_id_for_order_item(
-            service_client, order_item_id=order_item_id
-        ),
+        commission_listing_id=commission_listing_id,
     )
 
     if refund.amount_ngwee != breakdown.refund_ngwee:

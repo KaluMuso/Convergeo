@@ -1143,9 +1143,14 @@ def execute_refund(
             # Pilot change-of-mind after the shop was paid: the shop gives back only the net
             # it received; Convergeo refunds its own commission on the item (decided once
             # here, so a crash-resume posts the same split).
+            # The commission was captured on the snapshot line total, which a vendor-funded
+            # coupon already reduced; a platform-funded coupon leaves it at full price.
+            commission_basis = item_ngwee_override
+            if coupon_share.discount_ngwee > 0 and coupon_share.funder != "platform":
+                commission_basis = max(0, item_ngwee_override - coupon_share.discount_ngwee)
             commission_back = commission_for_refunded_item(
                 order.get("commission_snapshot") or {},
-                item_ngwee=item_ngwee_override,
+                item_ngwee=commission_basis,
                 listing_id=commission_listing_id,
             )
             if commission_back > 0:

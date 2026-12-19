@@ -736,6 +736,61 @@ class TestExecuteRefundPaths:
         assert fake.tables["refunds"].rows[0]["breakdown"]["commission_return_ngwee"] == 10_000
 
     @patch("app.services.refunds.execute.post_transaction")
+    def test_vendor_coupon_commission_return_uses_the_discounted_basis(
+        self, mock_post: MagicMock
+    ) -> None:
+        """10_000 item, 2_000 vendor coupon, 10%: 800 captured, so 800 (not 1_000) comes back."""
+        mock_post.return_value = _posted_txn("post-lane2-coupon")
+        fake = FakeSupabaseClient()
+        _seed_order(fake, item_total=10_000, delivery_fee=500, released=True)
+        order = fake.tables["orders"].rows[0]
+        order["coupon_discount_ngwee"] = 2_000
+        order["coupon_funder"] = "vendor"
+        order["commission_snapshot"] = {
+            "lines": [
+                {
+                    "listing_id": "listing-1",
+                    "category_key": "a",
+                    "rate_bps": 1000,
+                    "line_total_ngwee": 8_000,
+                }
+            ]
+        }
+        released = OrderReleaseLedgerSummary(
+            order_id=ORDER_ID,
+            charge_received_ngwee=8_500,
+            commission_captured_ngwee=800,
+            vendor_released_ngwee=7_700,
+            refund_drained_ngwee=0,
+        )
+        with (
+            patch(
+                "app.services.refunds.execute.decide_refund_phase_under_gate",
+                side_effect=_gate_decision_for_fake(fake),
+            ),
+            patch(
+                "app.services.refunds.execute.summarize_order_release_ledger",
+                return_value=released,
+            ),
+            patch("app.services.refunds.execute.delivery_revenue_held_ngwee", return_value=0),
+        ):
+            result = execute_refund(
+                service_client=FakeServiceClient(fake),
+                order_id=ORDER_ID,
+                lane=2,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key="return-pr-2",
+                item_ngwee_override=10_000,
+                delivery_fee_ngwee_override=500,
+                full_item_refund=True,
+                commission_listing_id="listing-1",
+            )
+        assert result.amount_ngwee == 8_000
+        call = mock_post.call_args.kwargs
+        assert call["clawback_ngwee"] == 8_000
+        assert call["commission_return_ngwee"] == 800
+
+    @patch("app.services.refunds.execute.post_transaction")
     def test_resume_replays_the_stored_commission_return(self, mock_post: MagicMock) -> None:
         """A crash-resumed post-release refund posts the split decided the first time."""
         source_key = "return-pr-1"
