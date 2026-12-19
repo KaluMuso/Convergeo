@@ -211,7 +211,7 @@
         "cta": "Demander un remboursement",
         "optOutCta": "Refuser le report",
         "submitting": "Envoi…",
-        "queued": "Remboursement de {amount} mis en file. Vous serez payé sur le même mobile money.",
+        "queued": "Remboursement de {amount} mis en file. Vous serez payé sur le même Mobile Money.",
         "voidedNoRefund": "Billet annulé. Aucun remboursement n'est dû pour cette fenêtre.",
         "tooLate": "Ce billet ne peut plus être annulé pour un remboursement. Transférez-le plutôt.",
         "thisRefund": "Remboursement estimé si vous annulez maintenant : {amount}",

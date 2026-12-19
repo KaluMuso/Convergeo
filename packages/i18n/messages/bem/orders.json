@@ -30,7 +30,7 @@
   "escrow": {
     "cod": "Lipileni mu cash ilyo mwapokelela order yenu.",
     "held": "⚠ Your payment is held by Convergeo through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
-    "refunded": "Refund ilebwelela ku mobile money wallet yenu.",
+    "refunded": "Refund ilebwelela ku Mobile Money wallet yenu.",
     "released": "Indalama shyasuminishwa ku vendor pantu fulfilment.",
     "strip": {
       "paid": "Mwalishe kale",
@@ -72,7 +72,7 @@
     "placed": "Order yaiswa",
     "processing": "Vendor ilepanga order yenu",
     "ready": "Yikwete kale ku pickup",
-    "refunded": "Refund ku mobile money yenu",
+    "refunded": "Refund ku Mobile Money yenu",
     "shipped": "Ileisa kuli imwe",
     "title": "Progress ya order",
     "explain": {
@@ -86,7 +86,7 @@
       "delivered": "Order yenu yafika. Lolesheni ifintu fyenu, lyena suminisheni panshi.",
       "completed": "Iyi order yapwa.",
       "cancelled": "Iyi order yafumishiwapo. Tumineni support nga tamwalecitenekela.",
-      "refunded": "Indalama yenu ileya ku mobile money wallet yenu."
+      "refunded": "Indalama yenu ileya ku Mobile Money wallet yenu."
     },
     "now": "Nomba",
     "completedCod": "Order yapwa"
@@ -122,8 +122,8 @@
   },
   "doorPay": {
     "title": "Lipileni pa mwinshi",
-    "intro": "Lipileni {amount} na mobile money ilyo rider ali pa mwinshi, napo mwapwisha ukumona ifintu fyenu.",
-    "amountDue": "Lipileni {amount} na mobile money pa mwinshi, napo mwapwisha ukumona ifintu fyenu.",
+    "intro": "Lipileni {amount} na Mobile Money ilyo rider ali pa mwinshi, napo mwapwisha ukumona ifintu fyenu.",
+    "amountDue": "Lipileni {amount} na Mobile Money pa mwinshi, napo mwapwisha ukumona ifintu fyenu.",
     "waitingRider": "Akabatani ka kulipila kalaboneka apa ilyo rider aleta amashiwi ukuti afika.",
     "payNow": "Lipileni nomba pa foni",
     "sending": "Tulletuma ukulomba kwa malipilo…",

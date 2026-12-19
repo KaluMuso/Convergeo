@@ -105,7 +105,7 @@
       "removeLabel": "⚠ Remove tickets for {title}",
       "unavailable": "⚠ These tickets can no longer be bought. Remove them to check out.",
       "platformFee": "⚠ Ticket service fee",
-      "prepaidOnly": "⚠ Event tickets are paid online (mobile money or card) and are not available for cash on delivery.",
+      "prepaidOnly": "⚠ Event tickets are paid online (Mobile Money or card) and are not available for cash on delivery.",
       "oneEvent": "⚠ Your cart already has tickets for another event or date. Check those out first, or remove them.",
       "added": "⚠ Tickets added to your cart",
       "addToCart": "⚠ Add to cart",
@@ -149,7 +149,7 @@
       "verifying": "Ilelola payment yenu…",
       "viewOrders": "Loleni ama-order yenu",
       "widgetLabel": "⚠ Order ya Convergeo",
-      "widgetUnavailable": "Card payments tashaisa nomba. Wesheni mobile money nangu limbi."
+      "widgetUnavailable": "Card payments tashaisa nomba. Wesheni Mobile Money nangu limbi."
     },
     "doneIndicator": "✓",
     "emptyCart": "Cart yenu iyapwa.",
@@ -254,7 +254,7 @@
     "payment": {
       "card": "Debit nangu credit card",
       "cardExplainer": "⚠ Pantu mwaisa place order, mukompleta card payment pa Lenco secure hosted page. Convergeo tayamona ifya card yenu.",
-      "providerFeeNote": "Akalipilo akanono aka kampani ya mobile money nangu ya card kalalundwako ilyo mwasuminisha ukulipila.",
+      "providerFeeNote": "Akalipilo akanono aka kampani ya Mobile Money nangu ya card kalalundwako ilyo mwasuminisha ukulipila.",
       "cod": "Cash ilyo yafika",
       "codIneligible": "Cash on delivery yaisa fye ku ama-order mpaka {cap}.",
       "codRejected": "Cash on delivery teyaisa ku total iyi ya order",
@@ -281,7 +281,7 @@
       "railRejected": "Mobile money network iyi teyasuminishwa",
       "railMismatch": "⚠ This number is on a different network. Pick the network that matches it.",
       "railZamtel": "⚠ We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
-      "railRequired": "Saleni mobile money network",
+      "railRequired": "Saleni Mobile Money network",
       "required": "Lemeni nambala ya payer",
       "subtitle": "Saleni ifyo mukalipila. Mukamona fyonse pa step ikonkapo ilyo order tailatumwa.",
       "title": "Mufwaya ukulipila shani?",
@@ -302,7 +302,7 @@
       "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "pending": {
-      "cancelledBody": "Mwakana mobile money prompt. Mungawesha limbi nangu saleni payment method yambi pa checkout.",
+      "cancelledBody": "Mwakana Mobile Money prompt. Mungawesha limbi nangu saleni payment method yambi pa checkout.",
       "cancelledCta": "Bweleleni ku checkout",
       "cancelledTitle": "Payment yafutwa",
       "codBody": "Sungeni {amount} mu cash ilyo order yenu yafika. Courier wesu akapoka payment pa delivery.",
@@ -314,7 +314,7 @@
       "error": "Tatwaishibe ukuleta payment status. Wesheni limbi.",
       "loading": "Ilelola payment status…",
       "pageTitle": "Suminisheni payment",
-      "pollAria": "Tuletekele approval ya mobile money",
+      "pollAria": "Tuletekele approval ya Mobile Money",
       "retry": "Wesheni payment",
       "retryError": "Tatwaishibe ukuwesha payment. Checkeni connection no wesheni limbi.",
       "retrying": "Tulemituma prompt yambi…",
@@ -432,7 +432,7 @@
       "applied": "{code} applied: {amount} off",
       "paidByPlatform": "⚠ Convergeo pays this discount. The shop still gets its full price.",
       "paidByShop": "This discount is a gift from the shop.",
-      "prepaidOnly": "Coupons work with mobile money or card, not cash on delivery.",
+      "prepaidOnly": "Coupons work with Mobile Money or card, not cash on delivery.",
       "errors": {
         "generic": "That code didn't work. Check it and try again.",
         "not_found": "We couldn't find that code.",
@@ -445,7 +445,7 @@
         "already_used": "You've already used this code.",
         "budget_exhausted": "This offer has ended for this month.",
         "changed": "Your cart changed. Apply the code again.",
-        "cod_not_allowed": "Coupons need mobile money or card payment.",
+        "cod_not_allowed": "Coupons need Mobile Money or card payment.",
         "tooManyAttempts": "Too many tries. Wait a few minutes and try again.",
         "featureUnavailable": "Coupons aren't available yet."
       }
@@ -466,14 +466,14 @@
       "saving": "Saving…",
       "remove": "Te cabupe",
       "saved": "Gift for {name} ({phone})",
-      "prepaidOnly": "Gifts need mobile money or card payment.",
+      "prepaidOnly": "Gifts need Mobile Money or card payment.",
       "errors": {
         "generic": "We couldn't save the gift details. Try again.",
         "consent": "Tick the box to confirm they agreed.",
         "name": "Enter their name.",
         "phone": "Enter a Zambian mobile number, like 097 123 4567.",
         "message": "Gift messages can't include links.",
-        "codNotAllowed": "Gifts need mobile money or card payment.",
+        "codNotAllowed": "Gifts need Mobile Money or card payment.",
         "tooMany": "Too many changes. Wait a few minutes.",
         "featureUnavailable": "Gifts aren't available yet."
       }

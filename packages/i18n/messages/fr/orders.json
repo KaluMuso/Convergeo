@@ -62,7 +62,7 @@
     "delivered": "Livrée",
     "completed": "Le vendeur a été payé",
     "cancelled": "Commande annulée",
-    "refunded": "Remboursement sur votre mobile money",
+    "refunded": "Remboursement sur votre Mobile Money",
     "explain": {
       "placed": "Nous avons reçu votre commande et l'avons transmise au vendeur.",
       "paymentHeld": "Nous gardons votre argent. Le vendeur le reçoit seulement après votre réception.",
@@ -74,7 +74,7 @@
       "delivered": "Votre commande a été livrée. Vérifiez vos articles, puis confirmez ci-dessous.",
       "completed": "Cette commande est terminée.",
       "cancelled": "Cette commande a été annulée. Contactez-nous si c'est inattendu.",
-      "refunded": "Votre remboursement est en route vers votre portefeuille mobile money."
+      "refunded": "Votre remboursement est en route vers votre portefeuille Mobile Money."
     },
     "now": "En cours",
     "completedCod": "Commande terminée"
@@ -82,7 +82,7 @@
   "escrow": {
     "held": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
     "released": "Le vendeur a été payé.",
-    "refunded": "Votre argent retourne sur votre mobile money.",
+    "refunded": "Votre argent retourne sur votre Mobile Money.",
     "cod": "Payez en espèces à la réception de votre commande.",
     "strip": {
       "paid": "You paid",
@@ -248,8 +248,8 @@
   },
   "doorPay": {
     "title": "Payer à la porte",
-    "intro": "Payez {amount} par mobile money quand le livreur est à votre porte, après avoir vérifié vos articles.",
-    "amountDue": "Payez {amount} par mobile money à la porte, après avoir vérifié vos articles.",
+    "intro": "Payez {amount} par Mobile Money quand le livreur est à votre porte, après avoir vérifié vos articles.",
+    "amountDue": "Payez {amount} par Mobile Money à la porte, après avoir vérifié vos articles.",
     "waitingRider": "Le bouton de paiement apparaît ici quand le livreur signale son arrivée.",
     "payNow": "Payer maintenant sur mon téléphone",
     "sending": "Envoi de la demande de paiement…",
