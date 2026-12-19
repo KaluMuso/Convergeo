@@ -20,21 +20,16 @@ vi.mock("./sitemap-sources", () => ({
   fetchVendorSitemapSlugs: vi.fn(async () => ["tech-hub-lusaka"]),
 }));
 
-vi.mock("./sitemap-events", () => ({
-  fetchEventSitemapSlugs: vi.fn(async () => ["lusaka-night-market"]),
+const availabilityMock = vi.hoisted(() => ({
+  value: { services: true, events: true } as { services: boolean; events: boolean },
 }));
 
-vi.mock("../storefront-config", () => ({
-  fetchStorefrontConfig: vi.fn(async () => ({
-    freeDeliveryThresholdNgwee: null,
-    lowStockThreshold: null,
-    coupons: false,
-    giftOrders: false,
-    birthdays: false,
-    servicesLive: false,
-    eventsLive: false,
-    pilotMaxOrderNgwee: null,
-  })),
+vi.mock("../storefront-availability", () => ({
+  getStorefrontAvailability: vi.fn(async () => availabilityMock.value),
+}));
+
+vi.mock("./sitemap-events", () => ({
+  fetchEventSitemapSlugs: vi.fn(async () => ["lusaka-night-market"]),
 }));
 
 describe("parseSitemapChunkSegment", () => {
@@ -96,8 +91,8 @@ describe("chunked sitemap manifest", () => {
     // Fresh module so manifest cache is empty under mocks.
     const mod = await import("./sitemap-build");
     const ids = await mod.listSitemapChunkIds();
-    // Pilot flags off: static, 1 product chunk, vendor, categories (no event/service shards)
-    expect(ids).toEqual([0, 1, 2, 3]);
+    // 0 static, 1 product chunk (2 slugs), then vendor/event/category/service → 0..5
+    expect(ids).toEqual([0, 1, 2, 3, 4, 5]);
 
     const urls = await mod.listSitemapChunkUrls("https://vergeo5.com");
     expect(urls).toEqual([
@@ -105,11 +100,13 @@ describe("chunked sitemap manifest", () => {
       "https://vergeo5.com/sitemap/1.xml",
       "https://vergeo5.com/sitemap/2.xml",
       "https://vergeo5.com/sitemap/3.xml",
+      "https://vergeo5.com/sitemap/4.xml",
+      "https://vergeo5.com/sitemap/5.xml",
     ]);
 
     const indexXml = mod.toSitemapIndexXml(urls);
     expect(indexXml).toContain("https://vergeo5.com/sitemap/0.xml");
-    expect(indexXml).toContain("https://vergeo5.com/sitemap/3.xml");
+    expect(indexXml).toContain("https://vergeo5.com/sitemap/5.xml");
   });
 
   it("builds chunk 0 with SEO_INDEXABLE_LOCALES only (excludes bem/nya/zh)", async () => {
@@ -136,14 +133,29 @@ describe("chunked sitemap manifest", () => {
       "/beta",
       "/ask",
       "/ui",
-      "/services",
-      "/events",
     ]) {
       expect(locs.some((url) => url.includes(forbidden))).toBe(false);
     }
 
     for (const url of locs) {
       expect(mod.isCanonicalPublicSitemapUrl(url, "https://vergeo5.com")).toBe(true);
+    }
+  });
+
+  it("leaves services and events out of the sitemap while their flags are off", async () => {
+    const mod = await import("./sitemap-build");
+    availabilityMock.value = { services: false, events: false };
+    try {
+      const chunk0 = (await mod.buildSitemapChunk(0)) ?? [];
+      const locs = chunk0.map((entry) => entry.url);
+      expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
+      expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
+      const ids = await mod.listSitemapChunkIds();
+      const products = ids.length - 5;
+      expect(await mod.buildSitemapChunk(products + 2)).toEqual([]);
+      expect(await mod.buildSitemapChunk(products + 4)).toEqual([]);
+    } finally {
+      availabilityMock.value = { services: true, events: true };
     }
   });
 

@@ -26,7 +26,7 @@ describe("return trip is paid by Convergeo in the pilot", () => {
   it("public returns policy does not charge return shipping to the vendor", () => {
     const legal = messages("legal");
     expect(legal).not.toMatch(/return shipping is charged to the vendor/i);
-    expect(legal).toMatch(/Convergeo pays the return shipping/);
+    expect(legal).toMatch(/Convergeo pays the return trip/);
   });
 
   it("the faulty-or-wrong help article agrees", () => {
@@ -35,6 +35,6 @@ describe("return trip is paid by Convergeo in the pilot", () => {
       "utf8",
     );
     expect(article).not.toMatch(/charged to the vendor/i);
-    expect(article).toMatch(/Convergeo pays the return shipping/);
+    expect(article).toMatch(/Convergeo pays the return trip/);
   });
 });
