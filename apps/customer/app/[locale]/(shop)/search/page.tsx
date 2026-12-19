@@ -11,6 +11,7 @@ import { Suspense } from "react";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../lib/api-base-url";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { BackToTop } from "../_components/back-to-top";
 import { BrowseDiscoveryChips } from "../_components/browse-discovery-chips";
 import { fetchCategoriesResult, type CategoryRow } from "../_components/merch-data";
@@ -44,9 +45,10 @@ import {
   parseSearchPage,
   resolveSearchPageView,
 } from "../_components/search/search-view";
+import { withVisibleResults } from "../_components/search/visible-results";
 import { ZeroResults } from "../_components/search/zero-results";
 
-import type { SearchKind } from "../_components/search/search-kinds";
+import type { SearchKind, SearchKindFilter } from "../_components/search/search-kinds";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
@@ -151,6 +153,16 @@ function buildCategoryLabelMap(
   return Object.fromEntries(options.map((option) => [option.path, option.label]));
 }
 
+/** Zeroes the closed verticals and takes their hits out of the "all" total. */
+function withoutHiddenKinds(counts: TabCounts, hidden: readonly SearchKindFilter[]): TabCounts {
+  const next = { ...counts };
+  for (const kind of hidden) {
+    next.all = Math.max(0, next.all - next[kind]);
+    next[kind] = 0;
+  }
+  return next;
+}
+
 function kindTotalsToTabCounts(totals: SearchKindTotals): TabCounts {
   return {
     all: totals.all,
@@ -207,6 +219,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
 
   setRequestLocale(locale);
   const pilotHide = await fetchPilotHideConfig();
+  const availability = await getStorefrontAvailability();
   const baseMessages = await getMessages();
   const [searchMessages, catalogMessages, navMessages] = await Promise.all([
     loadNamespace(locale as Locale, "search"),
@@ -232,7 +245,13 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
   const tNav = createTranslator({ locale, messages, namespace: "nav" });
 
   const normalized = normalizeSearchQuery(q);
-  const activeKind = parseSearchKind(kindParam);
+  // Closed pilot verticals: their tab, their kind filter and their hits all disappear.
+  const hiddenKinds: SearchKindFilter[] = [
+    ...(availability.services ? [] : (["services"] as const)),
+    ...(availability.events ? [] : (["events"] as const)),
+  ];
+  const requestedKind = parseSearchKind(kindParam);
+  const activeKind = hiddenKinds.includes(requestedKind) ? "all" : requestedKind;
   const page = parseSearchPage(pageParam);
   const query = normalized.status === "ok" ? normalized.query : "";
   const filterParams = new URLSearchParams();
@@ -274,13 +293,22 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
         })
       : null;
 
-  const tabCounts =
+  const rawTabCounts =
     searchResponse?.kind_totals != null ? kindTotalsToTabCounts(searchResponse.kind_totals) : null;
+  const tabCounts = rawTabCounts ? withoutHiddenKinds(rawTabCounts, hiddenKinds) : null;
+  const visibleResponse = searchResponse
+    ? withVisibleResults(
+        searchResponse,
+        availability,
+        tabCounts,
+        activeKind === "all" && encodeSearchFilters(filterState).toString().length === 0,
+      )
+    : null;
 
   const view = resolveSearchPageView({
     normalized,
     kind: activeKind,
-    searchResponse,
+    searchResponse: visibleResponse,
     tabCounts,
   });
 
@@ -306,16 +334,24 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
       href: `/${locale}/vendors`,
       label: tNav("shop.directory"),
     },
-    {
-      key: "services",
-      href: `/${locale}/services`,
-      label: tNav("shop.services"),
-    },
-    {
-      key: "events",
-      href: `/${locale}/events`,
-      label: tNav("shop.events"),
-    },
+    ...(availability.services
+      ? [
+          {
+            key: "services",
+            href: `/${locale}/services`,
+            label: tNav("shop.services"),
+          },
+        ]
+      : []),
+    ...(availability.events
+      ? [
+          {
+            key: "events",
+            href: `/${locale}/events`,
+            label: tNav("shop.events"),
+          },
+        ]
+      : []),
   ];
   const browseDiscoveryAria = tNav("shop.browseChipsAria");
 
@@ -569,6 +605,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
                   page={page}
                   response={view.response}
                   tabCounts={view.tabCounts}
+                  hiddenKinds={hiddenKinds}
                   apiBaseUrl={getApiBaseUrl()}
                   filterState={filterState}
                   userLat={userLat}
@@ -586,6 +623,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
               page={page}
               response={view.response}
               tabCounts={view.tabCounts}
+              hiddenKinds={hiddenKinds}
               apiBaseUrl={getApiBaseUrl()}
               userLat={userLat}
               userLng={userLng}

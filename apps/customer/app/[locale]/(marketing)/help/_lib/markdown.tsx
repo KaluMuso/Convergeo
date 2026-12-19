@@ -48,8 +48,16 @@ export function parseBlocks(markdown: string): Block[] {
     const items = [first];
     let index = startIndex;
     while (index + 1 < lines.length) {
-      const next = matchItem(re, (lines[index + 1] ?? "").trim());
+      const rawNext = lines[index + 1] ?? "";
+      const next = matchItem(re, rawNext.trim());
       if (next === null) {
+        // An indented, non-empty line continues the previous item (wrapped list text),
+        // so inline markers like **bold** that span the wrap still render.
+        if (/^\s+\S/.test(rawNext) && re !== QUOTE) {
+          items[items.length - 1] = `${items[items.length - 1] ?? ""} ${rawNext.trim()}`;
+          index += 1;
+          continue;
+        }
         break;
       }
       items.push(next);
