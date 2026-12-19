@@ -120,9 +120,10 @@ describe("buildElsewhereCards", () => {
 
 describe("OtherShopsRail", () => {
   it("renders other shops' items under a detail page", async () => {
-    const fetchMock = vi.fn(
-      async (_url: string) =>
-        new Response(JSON.stringify(DATA), { status: 200 }),
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes("/public/config/storefront")
+        ? new Response(JSON.stringify({ services_live: true, events_live: true }), { status: 200 })
+        : new Response(JSON.stringify(DATA), { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
     render(
@@ -133,7 +134,7 @@ describe("OtherShopsRail", () => {
         focusProductSlug: "itel-a70",
       }),
     );
-    expect(String(fetchMock.mock.calls[0]![0])).toBe(
+    expect(fetchMock.mock.calls.map((call) => String(call[0]))).toContain(
       "https://api.test/directory/tech-hub/elsewhere?product=itel-a70",
     );
     const rail = screen.getByRole("region", { name: "From other shops" });
@@ -143,24 +144,43 @@ describe("OtherShopsRail", () => {
     expect(within(rail).getByText("Battery swap")).toBeInTheDocument();
   });
 
+  it("hides service and event cards while their pilot flags are off", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/public/config/storefront")
+          ? new Response(JSON.stringify({ services_live: false, events_live: false }), {
+              status: 200,
+            })
+          : new Response(JSON.stringify(DATA), { status: 200 }),
+      ),
+    );
+    render(
+      await OtherShopsRail({
+        locale: "en",
+        vendorSlug: "tech-hub",
+        lead: "product",
+      }),
+    );
+    const rail = screen.getByRole("region", { name: "From other shops" });
+    expect(within(rail).getByText("Tecno Spark")).toBeInTheDocument();
+    expect(within(rail).queryByText("Battery swap")).not.toBeInTheDocument();
+    expect(within(rail).queryByText(/expo/i)).not.toBeInTheDocument();
+  });
+
   it("renders nothing when the API fails or has nothing (never an empty rail)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
-    expect(
-      await OtherShopsRail({ locale: "en", vendorSlug: "x", lead: "event" }),
-    ).toBeNull();
+    expect(await OtherShopsRail({ locale: "en", vendorSlug: "x", lead: "event" })).toBeNull();
     vi.stubGlobal(
       "fetch",
       vi.fn(
         async () =>
-          new Response(
-            JSON.stringify({ products: [], services: [], events: [] }),
-            {
-              status: 200,
-            },
-          ),
+          new Response(JSON.stringify({ products: [], services: [], events: [] }), {
+            status: 200,
+          }),
       ),
     );
     const { container } = render(
