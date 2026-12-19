@@ -38,6 +38,16 @@ export function HandRefundBoard() {
     void load();
   }, [load]);
 
+  // Cancelling a return can hand its delivery fee to a sibling return on the same order, which
+  // changes that sibling's refund total. Re-read the queue quietly so no card keeps a stale amount.
+  const refreshQuietly = useCallback(async () => {
+    try {
+      setItems(await handRefundsApi.request<HandRefundItem[]>("/admin/returns/hand-refunds"));
+    } catch {
+      // Keep the list we have; the admin can still reload the page.
+    }
+  }, []);
+
   if (loading) {
     return (
       <div className="space-y-3" data-testid="hand-refunds-loading" aria-busy="true">
@@ -66,12 +76,17 @@ export function HandRefundBoard() {
   return (
     <ul className="space-y-3" data-testid="hand-refund-list">
       {items.map((item) => (
-        <li key={item.id}>
+        // The refund total can change after a sibling is cancelled; remount so the form restarts.
+        <li key={`${item.id}:${item.refund_ngwee}`}>
           <HandRefundCard
             item={item}
             onRecorded={(id) => {
               setItems((current) => current.filter((row) => row.id !== id));
               notify.success(t("recorded"));
+            }}
+            onCancelled={(id) => {
+              setItems((current) => current.filter((row) => row.id !== id));
+              void refreshQuietly();
             }}
           />
         </li>

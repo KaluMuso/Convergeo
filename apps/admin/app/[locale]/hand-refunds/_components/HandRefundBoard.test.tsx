@@ -178,6 +178,10 @@ describe("HandRefundBoard", () => {
     await act(async () => {
       root.render(<HandRefundBoard />);
     });
+    request.mockClear();
+    request.mockImplementation((path: string) =>
+      path === "/admin/returns/hand-refunds" ? Promise.resolve([]) : Promise.resolve({}),
+    );
     await act(async () =>
       (host.querySelector('[data-testid="hand-refund-cancel-r1"]') as HTMLElement).click(),
     );
@@ -185,9 +189,42 @@ describe("HandRefundBoard", () => {
       (host.querySelector('[data-testid="confirm-yes"]') as HTMLElement).click(),
     );
 
-    const [path, init] = request.mock.calls[1] as [string, { method: string }];
+    const [path, init] = request.mock.calls[0] as [string, { method: string }];
     expect(path).toBe("/admin/returns/r1/cancel-hand-refund");
     expect(init.method).toBe("POST");
     expect(host.querySelector('[data-testid="hand-refund-r1"]')).toBeNull();
+  });
+
+  it("reloads the queue after a cancel so a sibling shows its reassigned amount", async () => {
+    const SIBLING = { ...ROW, id: "r2", refund_ngwee: 10000 };
+    let listCalls = 0;
+    request.mockImplementation((path: string) => {
+      if (path === "/admin/returns/hand-refunds") {
+        listCalls += 1;
+        return Promise.resolve(
+          listCalls === 1 ? [ROW, SIBLING] : [{ ...SIBLING, refund_ngwee: 15000 }],
+        );
+      }
+      return Promise.resolve({});
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<HandRefundBoard />);
+    });
+    await act(async () =>
+      (host.querySelector('[data-testid="hand-refund-cancel-r1"]') as HTMLElement).click(),
+    );
+    await act(async () =>
+      (host.querySelector('[data-testid="confirm-yes"]') as HTMLElement).click(),
+    );
+
+    expect(listCalls).toBe(2);
+    expect(host.querySelector('[data-testid="hand-refund-r1"]')).toBeNull();
+    const amount = host.querySelector(
+      '[data-testid="hand-refund-r2"] input[inputmode="decimal"]',
+    ) as HTMLInputElement | null;
+    expect(amount?.value).toBe("150.00");
   });
 });

@@ -314,7 +314,18 @@ export function ReturnForm({
         <p className="text-xs text-text-2">{labels.lane2Unavailable}</p>
       )}
 
-      {shownStatusKey ? (
+      {shownStatusKey === "notAccepted" ? (
+        <p
+          className="rounded border border-border bg-surface p-4 text-sm font-medium text-display-ink"
+          role="status"
+          data-testid="return-status"
+        >
+          {statusLabel(shownStatusKey, labels)}
+        </p>
+      ) : null}
+
+      {/* A rejected return does not block a new request while the window is open. */}
+      {shownStatusKey && shownStatusKey !== "notAccepted" ? (
         <p
           className="rounded border border-border bg-surface p-4 text-sm font-medium text-display-ink"
           role="status"

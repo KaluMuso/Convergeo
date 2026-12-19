@@ -28,9 +28,10 @@ function todayIso(): string {
 type HandRefundCardProps = {
   item: HandRefundItem;
   onRecorded: (id: string) => void;
+  onCancelled: (id: string) => void;
 };
 
-export function HandRefundCard({ item, onRecorded }: HandRefundCardProps) {
+export function HandRefundCard({ item, onRecorded, onCancelled }: HandRefundCardProps) {
   const t = useTranslations("admin.handRefunds");
   const [today] = useState(todayIso);
   const [amount, setAmount] = useState(() => ngweeToKwachaInput(item.refund_ngwee));
@@ -95,7 +96,7 @@ export function HandRefundCard({ item, onRecorded }: HandRefundCardProps) {
         method: "POST",
         body: JSON.stringify({ reason: cancelReason.trim() }),
       });
-      onRecorded(item.id);
+      onCancelled(item.id);
       return true;
     } catch (err) {
       setCancelError(err instanceof ApiError && err.message ? err.message : t("cancel.failure"));
