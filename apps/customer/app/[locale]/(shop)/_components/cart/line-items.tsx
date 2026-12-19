@@ -7,11 +7,14 @@ import {
   formatMadeToOrderLeadTime,
   formatListingQuantity,
   formatSaleIncrement,
-  resolveMinimumSteps,
   resolveSaleUnit,
   type LeadTimePhrases,
   type SaleUnitLabels,
 } from "../sale-quantity";
+
+import { effectiveCartLineMinimumQty } from "../../../../../lib/wholesale-pricing";
+import { useWholesaleEligibility } from "../../../../../lib/use-wholesale-eligibility";
+import { WholesaleTierLadder } from "../pdp/wholesale-tier-ladder";
 
 import { QtyStepper, type QtyStepperLabels } from "./qty-stepper";
 import { VariantLineLabel } from "./variant-line-label";
@@ -44,6 +47,7 @@ export type CartLineItemLabels = QtyStepperLabels & {
   variantSeparator?: string;
   /** W8: "Offer saving {amount}" under a line an offer priced. */
   offerSaving?: string;
+  wholesaleMoq?: string;
 };
 
 type CartLineItemProps = {
@@ -75,6 +79,7 @@ export function CartLineItem({
   onRemove,
   onSaveForLater,
 }: CartLineItemProps) {
+  const wholesaleEligible = useWholesaleEligibility();
   const lineRef = useRef<HTMLElement>(null);
   const title = cartLineTitle(item, labels.untitledItem);
   const outOfStock = unavailable || isOutOfStock(notice);
@@ -84,7 +89,7 @@ export function CartLineItem({
       : 0;
   const maxQty = notice?.kind === "qty_reduced" ? (notice.available_qty ?? item.qty) : 99;
   const saleUnit = resolveSaleUnit(item.sale_unit);
-  const minimum = resolveMinimumSteps(item.min_steps);
+  const minimum = effectiveCartLineMinimumQty(item);
   const formatQuantity = (qty: number) =>
     formatListingQuantity(qty, saleUnit, item.unit_step_milli, locale, labels.saleUnits);
   const unitPriceLabel =
@@ -140,6 +145,26 @@ export function CartLineItem({
             testId={`cart-line-variant-${item.listing_id}`}
           />
           <p className="text-sm text-text-2">{unitPriceLabel}</p>
+          {item.wholesale &&
+          wholesaleEligible &&
+          item.moq != null &&
+          item.moq > 1 &&
+          labels.wholesaleMoq ? (
+            <p
+              className="text-xs font-medium text-text-2"
+              data-testid={`cart-line-moq-${item.listing_id}`}
+            >
+              {labels.wholesaleMoq.replace("{count}", String(item.moq))}
+            </p>
+          ) : null}
+          {item.wholesale && item.price_tiers?.length ? (
+            <WholesaleTierLadder
+              basePriceNgwee={item.unit_price_ngwee}
+              tiers={item.price_tiers}
+              wholesaleEligible={wholesaleEligible}
+              className="mt-1"
+            />
+          ) : null}
           {leadTimeLabel ? (
             <p
               className="text-xs font-medium text-text-2"

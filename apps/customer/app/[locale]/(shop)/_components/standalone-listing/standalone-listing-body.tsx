@@ -11,6 +11,8 @@ import type { PickupLocationPickerLabels } from "../pdp/pickup-location-picker";
 export type StandaloneListingBodyProps = {
   locale: string;
   listing: BuyBoxListing;
+  wholesaleTiers?: Array<{ min_qty: number; price_ngwee: number }> | null;
+  listingWholesale?: boolean;
   images: PdpGalleryImage[];
   sellerName: string;
   cloudName?: string;
@@ -32,6 +34,8 @@ export function StandaloneListingBody({
   galleryLabels,
   buyBoxLabels,
   pickupLabels,
+  wholesaleTiers,
+  listingWholesale = false,
 }: StandaloneListingBodyProps) {
   const t = useTranslations("catalog");
   const indicatorLabel = useCallback(
@@ -54,7 +58,8 @@ export function StandaloneListingBody({
       />
       <div data-pdp-zoom-target className="min-w-0">
         <BuyBox
-          listing={listing}
+          listing={{ ...listing, wholesale: listingWholesale }}
+          wholesaleTiers={wholesaleTiers ?? null}
           labels={buyBoxLabels}
           pickupLabels={pickupLabels}
           singleVendor={false}

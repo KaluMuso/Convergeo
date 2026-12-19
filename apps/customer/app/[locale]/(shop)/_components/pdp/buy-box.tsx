@@ -22,7 +22,14 @@ import {
   type SaleUnitLabels,
   translateMadeToOrder,
 } from "../sale-quantity";
+import {
+  selectWholesaleUnitPriceNgwee,
+  type ApiPriceTier,
+} from "../../../../../lib/wholesale-pricing";
+import { useWholesaleEligibility } from "../../../../../lib/use-wholesale-eligibility";
 import { SoldByVendorLabel } from "../seller-name-link";
+
+import { WholesaleTierLadder } from "./wholesale-tier-ladder";
 
 import { ConditionBadge, type ListingCondition } from "./condition-badge";
 import { PickupLocationPicker, type PickupLocationPickerLabels } from "./pickup-location-picker";
@@ -48,6 +55,7 @@ export type BuyBoxListing = {
   /** platform_config low_stock_threshold from the public config API; null/undefined = no low-stock label. */
   lowStockThreshold?: number | null;
   moq: number;
+  wholesale?: boolean;
   inStock: boolean;
   saleUnit?: SaleUnit;
   unitStepMilli?: number;
@@ -109,15 +117,37 @@ export type BuyBoxProps = {
   variantSlot?: ReactNode;
   /** Struck-through "was" price for the chosen variant, in ngwee. */
   compareAtNgwee?: number | null;
+  wholesaleTiers?: readonly ApiPriceTier[] | null;
   locale?: string;
 };
 
-export function getMinimumQuantity(listing: BuyBoxListing): number {
-  return Math.max(1, listing.moq, resolveMinimumSteps(listing.minSteps));
+export function getMinimumQuantity(
+  listing: BuyBoxListing,
+  options?: { wholesaleEligible?: boolean; listingWholesale?: boolean },
+): number {
+  const moq =
+    options?.wholesaleEligible && options?.listingWholesale ? Math.max(1, listing.moq) : 1;
+  return Math.max(1, moq, resolveMinimumSteps(listing.minSteps));
 }
 
-export function getMaxQuantity(listing: BuyBoxListing): number | null {
-  const minimum = getMinimumQuantity(listing);
+function wholesaleContext(
+  listing: BuyBoxListing,
+  wholesaleEligible: boolean,
+): { wholesaleEligible: boolean; listingWholesale: boolean } {
+  return {
+    wholesaleEligible,
+    listingWholesale: Boolean(listing.wholesale),
+  };
+}
+
+export function getMaxQuantity(
+  listing: BuyBoxListing,
+  opts?: { wholesaleEligible?: boolean },
+): number | null {
+  const minimum = getMinimumQuantity(
+    listing,
+    wholesaleContext(listing, opts?.wholesaleEligible ?? false),
+  );
   if (!listing.inStock) {
     return minimum;
   }
@@ -137,9 +167,14 @@ export function getMaxQuantity(listing: BuyBoxListing): number | null {
   return Math.max(minimum, listing.stockQty);
 }
 
-export function clampQuantity(value: number, listing: BuyBoxListing): number {
-  const min = getMinimumQuantity(listing);
-  const max = getMaxQuantity(listing);
+export function clampQuantity(
+  value: number,
+  listing: BuyBoxListing,
+  opts?: { wholesaleEligible?: boolean },
+): number {
+  const ctx = wholesaleContext(listing, opts?.wholesaleEligible ?? false);
+  const min = getMinimumQuantity(listing, ctx);
+  const max = getMaxQuantity(listing, opts);
   if (max === null) {
     return Math.max(min, value);
   }
@@ -187,14 +222,21 @@ export function BuyBox({
   wishlistSlot,
   variantSlot,
   compareAtNgwee,
+  wholesaleTiers,
   deliveryFeeNgwee,
   codCapNgwee = 50_000,
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
+  const wholesaleEligible = useWholesaleEligibility();
   const { askVergeo } = usePilotHideConfig();
+  const listingWholesale = Boolean(listing.wholesale);
   const [quantity, setQuantity] = useState(() =>
-    clampQuantity(getMinimumQuantity(listing), listing),
+    clampQuantity(
+      getMinimumQuantity(listing, wholesaleContext(listing, wholesaleEligible)),
+      listing,
+      { wholesaleEligible },
+    ),
   );
   const [adding, setAdding] = useState(false);
   const addingRef = useRef(false);
@@ -204,7 +246,18 @@ export function BuyBox({
   // when it is, the caller's useListingPurchase() already owns this state.
   const internalPickup = usePickupLocationSelection(purchase ? null : listing.id);
 
-  const maxQuantity = useMemo(() => getMaxQuantity(listing), [listing]);
+  const maxQuantity = useMemo(
+    () => getMaxQuantity(listing, { wholesaleEligible }),
+    [listing, wholesaleEligible],
+  );
+  const activeQty = purchase?.quantity ?? quantity;
+  const displayUnitNgwee = useMemo(() => {
+    const tiers = wholesaleTiers ?? [];
+    if (!wholesaleEligible || tiers.length === 0) {
+      return listing.priceNgwee;
+    }
+    return selectWholesaleUnitPriceNgwee(listing.priceNgwee, activeQty, tiers, true);
+  }, [activeQty, listing.priceNgwee, wholesaleEligible, wholesaleTiers]);
   const unitLabels: SaleUnitLabels = useMemo(() => catalogSaleUnitLabels(t), [t]);
   const saleUnit = resolveSaleUnit(listing.saleUnit);
   const formattedQuantity = formatListingQuantity(
@@ -214,8 +267,9 @@ export function BuyBox({
     locale,
     unitLabels,
   );
+  const minimumQuantity = getMinimumQuantity(listing, wholesaleContext(listing, wholesaleEligible));
   const formattedMinimum = formatListingQuantity(
-    getMinimumQuantity(listing),
+    minimumQuantity,
     saleUnit,
     listing.unitStepMilli,
     locale,
@@ -257,11 +311,11 @@ export function BuyBox({
     listing.leadTimeDays != null && listing.leadTimeDays > 0 ? listing.leadTimeDays : null;
 
   const decrease = useCallback(() => {
-    setQuantity((current) => clampQuantity(current - 1, listing));
+    setQuantity((current) => clampQuantity(current - 1, listing, { wholesaleEligible }));
   }, [listing]);
 
   const increase = useCallback(() => {
-    setQuantity((current) => clampQuantity(current + 1, listing));
+    setQuantity((current) => clampQuantity(current + 1, listing, { wholesaleEligible }));
   }, [listing]);
 
   const handleAddToCart = useCallback(async () => {
@@ -322,7 +376,9 @@ export function BuyBox({
 
   const onDecrease = purchase?.decrease ?? decrease;
   const onIncrease = purchase?.increase ?? increase;
-  const atMin = purchase?.atMin ?? quantity <= getMinimumQuantity(listing);
+  const atMin =
+    purchase?.atMin ??
+    quantity <= getMinimumQuantity(listing, wholesaleContext(listing, wholesaleEligible));
   const atMax = purchase?.atMax ?? (maxQuantity !== null && quantity >= maxQuantity);
   const isAdding = purchase?.adding ?? adding;
   const errorMessage = purchase?.addError ?? addError;
@@ -339,8 +395,7 @@ export function BuyBox({
   const stockLabel = purchase?.stockLabel || localStockLabel;
   const onAdd = purchase?.handleAddToCart ?? (() => void handleAddToCart());
 
-  const activeQty = purchase?.quantity ?? quantity;
-  const itemSubtotalNgwee = listing.priceNgwee * activeQty;
+  const itemSubtotalNgwee = displayUnitNgwee * activeQty;
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
   const codEligible = listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
@@ -390,7 +445,7 @@ export function BuyBox({
         </p>
         {/* Unavailable: say so right beside the price instead of below the estimate. */}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <PriceBlock ngwee={listing.priceNgwee} />
+          <PriceBlock ngwee={displayUnitNgwee} />
           {listing.inStock ? null : stockPill}
         </div>
         {compareAtNgwee != null && compareAtNgwee > listing.priceNgwee ? (
@@ -473,10 +528,17 @@ export function BuyBox({
         </p>
       ) : null}
 
-      {getMinimumQuantity(listing) > 1 ? (
+      <WholesaleTierLadder
+        basePriceNgwee={listing.priceNgwee}
+        tiers={wholesaleTiers ?? []}
+        wholesaleEligible={wholesaleEligible && listingWholesale}
+        className="mt-1"
+      />
+
+      {minimumQuantity > 1 ? (
         <p className="text-sm text-text-2" data-testid="pdp-moq">
           {saleUnit === "each"
-            ? t("pdp.buyBox.moq", { count: getMinimumQuantity(listing) })
+            ? t("pdp.buyBox.moq", { count: minimumQuantity })
             : t("pdp.buyBox.minimumOrderQuantity", {
                 quantity: formattedMinimum,
               })}

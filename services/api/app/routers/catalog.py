@@ -13,10 +13,12 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.comparison import is_lusaka_delivery_available
 from app.schemas.offers import OfferBadgeOut
+from app.services.business.access import BusinessAccess, get_business_access
 from app.services.categories.public import list_public_categories
 from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
 from app.services.listings.availability import is_listing_available
 from app.services.listings.demo import fetch_demo_listing_ids
+from app.services.listings.price_tiers import price_tiers_for_response
 from app.services.vendor_plans.canonical_photos import load_canonical_images
 from app.services.vendor_plans.resolver import shared_photos_enabled
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -109,6 +111,11 @@ class StandaloneListingLocation(BaseModel):
     lng: float | None = None
 
 
+class PriceTierResponse(BaseModel):
+    min_qty: int = Field(ge=1)
+    price_ngwee: int = Field(ge=1)
+
+
 class StandaloneListingImage(BaseModel):
     cloudinary_public_id: str
     position: int = Field(ge=1, le=8)
@@ -134,6 +141,7 @@ class StandaloneListingResponse(BaseModel):
     stock_qty: int | None = Field(default=None, ge=0)
     moq: int = Field(default=1, ge=1)
     wholesale: bool = False
+    price_tiers: list[PriceTierResponse] | None = None
     in_stock: bool
     vendor: StandaloneListingVendor
     location: StandaloneListingLocation | None = None
@@ -439,7 +447,7 @@ def _first_landmark(locations: list[dict[str, Any]]) -> str | None:
 _STANDALONE_LISTING_SELECT = (
     "id,product_id,title_override,price_ngwee,compare_at_ngwee,condition,product_class,"
     "sale_unit,unit_step_milli,min_steps,fulfilment_mode,lead_time_days,"
-    "vendor_capacity_per_week,defect_notes,stock_mode,stock_qty,moq,wholesale,status,"
+    "vendor_capacity_per_week,defect_notes,stock_mode,stock_qty,moq,wholesale,price_tiers,status,"
     "vendors!inner("
     "id,slug,display_name,status,vendor_locations(landmark,lat,lng,created_at)"
     "),"
@@ -497,6 +505,8 @@ def _standalone_listing_location(
 def get_standalone_listing(
     client: Any,
     listing_id: str,
+    *,
+    include_wholesale: bool = False,
 ) -> StandaloneListingResponse:
     """Fetch one public standalone listing through the server-only client.
 
@@ -523,7 +533,7 @@ def get_standalone_listing(
         raise _standalone_listing_not_found()
     if str(row.get("product_class") or "A") not in _customer_released_product_classes(client):
         raise _standalone_listing_not_found()
-    if bool(row.get("wholesale")):
+    if bool(row.get("wholesale")) and not include_wholesale:
         raise _standalone_listing_not_found()
     if listing_id in fetch_demo_listing_ids(client, [listing_id]):
         raise _standalone_listing_not_found()
@@ -558,6 +568,7 @@ def get_standalone_listing(
     capacity_raw = row.get("vendor_capacity_per_week")
     defect_notes_raw = row.get("defect_notes")
     vendor_slug_raw = vendor.get("slug")
+    tier_payload = price_tiers_for_response(row, include_wholesale=include_wholesale)
     return StandaloneListingResponse(
         id=str(row["id"]),
         title=title,
@@ -582,6 +593,9 @@ def get_standalone_listing(
         stock_qty=int(stock_qty_raw) if stock_qty_raw is not None else None,
         moq=int(row.get("moq") or 1),
         wholesale=bool(row.get("wholesale")),
+        price_tiers=(
+            [PriceTierResponse(**tier) for tier in tier_payload] if tier_payload else None
+        ),
         in_stock=_standalone_listing_in_stock(row),
         vendor=StandaloneListingVendor(
             id=str(vendor["id"]),
@@ -1287,8 +1301,17 @@ async def catalog_listings(
 
 
 @router.get("/listings/{listing_id}", response_model=StandaloneListingResponse)
-def catalog_listing_detail(
+async def catalog_listing_detail(
     listing_id: UUID,
+    request: Request,
+    response: Response,
     supabase: Annotated[Any, Depends(get_supabase_client)],
+    access: Annotated[BusinessAccess, Depends(get_business_access)],
 ) -> StandaloneListingResponse:
-    return get_standalone_listing(supabase.client, str(listing_id))
+    authorization = request.headers.get("Authorization", "")
+    if access.eligible or authorization.startswith("Bearer "):
+        response.headers["Vary"] = "Authorization"
+        response.headers["Cache-Control"] = "private, no-store"
+    return get_standalone_listing(
+        supabase.client, str(listing_id), include_wholesale=access.eligible
+    )

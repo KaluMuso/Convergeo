@@ -29,6 +29,7 @@ export type StandaloneListing = {
   in_stock: boolean;
   moq: number;
   wholesale: boolean;
+  price_tiers?: Array<{ min_qty: number; price_ngwee: number }> | null;
   vendor: {
     id: string;
     name: string;
@@ -43,9 +44,7 @@ export type StandaloneListing = {
 };
 
 export type StandaloneListingFetchResult =
-  | { kind: "listing"; data: StandaloneListing }
-  | { kind: "not_found" }
-  | { kind: "unavailable" };
+  { kind: "listing"; data: StandaloneListing } | { kind: "not_found" } | { kind: "unavailable" };
 
 export function standaloneListingCacheTag(id: string): string {
   return `listing:${id}`;

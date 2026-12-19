@@ -46,6 +46,8 @@ export type CartLine = {
   qty: number;
   unit_price_ngwee: number;
   wholesale: boolean;
+  moq?: number;
+  price_tiers?: Array<{ min_qty: number; price_ngwee: number }> | null;
   line_total_ngwee: number;
   title_override: string | null;
   sale_unit?: SaleUnit;
@@ -342,6 +344,18 @@ function isCartLine(value: unknown): boolean {
     isNgwee(value.unit_price_ngwee) &&
     isNgwee(value.line_total_ngwee) &&
     typeof value.wholesale === "boolean" &&
+    (value.moq === undefined || (isNgwee(value.moq) && value.moq >= 1)) &&
+    (value.price_tiers === undefined ||
+      value.price_tiers === null ||
+      (Array.isArray(value.price_tiers) &&
+        value.price_tiers.every(
+          (tier) =>
+            isRecord(tier) &&
+            isNgwee(tier.min_qty) &&
+            tier.min_qty >= 1 &&
+            isNgwee(tier.price_ngwee) &&
+            tier.price_ngwee >= 1,
+        ))) &&
     (value.title_override === null || typeof value.title_override === "string") &&
     (value.sale_unit === undefined || SALE_UNITS.includes(value.sale_unit as SaleUnit)) &&
     (value.unit_step_milli === undefined ||

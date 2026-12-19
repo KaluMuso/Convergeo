@@ -32,6 +32,11 @@ export type VendorSummary = {
   member_since?: string | null;
 };
 
+export type ListingPriceTier = {
+  min_qty: number;
+  price_ngwee: number;
+};
+
 export type Listing = {
   id: string;
   title: string;
@@ -42,6 +47,7 @@ export type Listing = {
   stock_qty: number | null;
   moq: number;
   wholesale: boolean;
+  price_tiers?: ListingPriceTier[] | null;
   in_stock: boolean;
   sale_unit?: SaleUnit;
   unit_step_milli?: number;
@@ -116,20 +122,34 @@ function parseRedirectSlug(location: string, currentSlug: string): string | null
  * - not_found: API confirmed the product does not exist (404)
  * - unavailable: network / 5xx / missing API base (safe retry UI, not a soft-404)
  */
-export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
+export async function fetchProduct(
+  slug: string,
+  accessToken?: string | null,
+): Promise<ProductFetchResult> {
   const url = absoluteApiUrl(`/products/${encodeURIComponent(slug)}`);
   if (!url) {
     return { kind: "unavailable" };
   }
 
+  const identitySensitive = Boolean(accessToken);
+
   try {
-    const response = await fetch(url, {
-      next: {
-        revalidate: PRODUCT_REVALIDATE_SECONDS,
-        tags: [productCacheTag(slug), "products"],
-      },
-      redirect: "manual",
-    });
+    const response = await fetch(
+      url,
+      identitySensitive
+        ? {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: "no-store",
+            redirect: "manual",
+          }
+        : {
+            next: {
+              revalidate: PRODUCT_REVALIDATE_SECONDS,
+              tags: [productCacheTag(slug), "products"],
+            },
+            redirect: "manual",
+          },
+    );
 
     if (response.status === 301 || response.status === 302 || response.status === 308) {
       const location = response.headers.get("location");
@@ -155,7 +175,10 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
     // Transient transport failure — try the shared client once before surfacing
     // an unavailable state (never collapse into a soft-404).
     try {
-      const client = createApiClient({ baseUrl: getApiBaseUrl() });
+      const client = createApiClient({
+        baseUrl: getApiBaseUrl(),
+        getToken: identitySensitive ? () => accessToken ?? null : undefined,
+      });
       const data = await client.request<ProductDetail>(`/products/${encodeURIComponent(slug)}`);
       return { kind: "product", data };
     } catch (error) {

@@ -106,6 +106,8 @@ export type ProductListing = {
   stockQty: number | null;
   lowStockThreshold?: number | null;
   moq: number;
+  wholesale?: boolean;
+  priceTiers?: Array<{ min_qty: number; price_ngwee: number }> | null;
   inStock: boolean;
   saleUnit?: SaleUnit;
   unitStepMilli?: number;
@@ -307,6 +309,7 @@ export function PdpInteractiveBody({
           : selectedListing.stockQty,
       lowStockThreshold: selectedListing.lowStockThreshold,
       moq: selectedListing.moq,
+      wholesale: selectedListing.wholesale,
       inStock: selectedVariant
         ? selectedListing.inStock && selectedVariant.inStock
         : selectedListing.inStock,
@@ -437,6 +440,7 @@ export function PdpInteractiveBody({
             compareHref={compareHref}
             compareLabel={comparePageLabel}
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
+            wholesaleTiers={selectedListing.priceTiers ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
             codCapNgwee={comparisonCodCapNgwee}
             variantSlot={

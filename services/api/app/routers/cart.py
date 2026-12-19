@@ -57,6 +57,7 @@ from app.services.listings.class_rules import (
     listing_lead_time_days,
     validate_listing_purchasable_for_cart,
 )
+from app.services.listings.price_tiers import normalized_price_tiers
 from app.services.listings.variants import (
     EMPTY_SET,
     ListingVariant,
@@ -134,6 +135,11 @@ class VariantOptionResponse(BaseModel):
     value: str
 
 
+class CartPriceTierResponse(BaseModel):
+    min_qty: int
+    price_ngwee: int
+
+
 class CartLineResponse(BaseModel):
     id: str
     listing_id: str
@@ -141,6 +147,9 @@ class CartLineResponse(BaseModel):
     qty: int
     unit_price_ngwee: int
     wholesale: bool
+    moq: int = 1
+    #: Bulk tiers for display when the line is wholesale (read-path metadata only).
+    price_tiers: list[CartPriceTierResponse] | None = None
     line_total_ngwee: int
     title_override: str | None = None
     product_class: str = "A"
@@ -545,6 +554,43 @@ def _price_cart_with_tickets(
         return line_views, ticket_lines, None
 
 
+def _cart_line_response(
+    line: CartLineView, listings_by_id: dict[str, dict[str, Any]]
+) -> CartLineResponse:
+    listing = listings_by_id.get(line.listing_id, {})
+    tier_rows = (
+        normalized_price_tiers(listing.get("price_tiers")) if line.wholesale else None
+    )
+    return CartLineResponse(
+        id=line.id,
+        listing_id=line.listing_id,
+        vendor_id=line.vendor_id,
+        qty=line.qty,
+        unit_price_ngwee=line.unit_price_ngwee,
+        wholesale=line.wholesale,
+        moq=int(listing.get("moq") or 1),
+        price_tiers=(
+            [CartPriceTierResponse(**tier) for tier in tier_rows] if tier_rows else None
+        ),
+        line_total_ngwee=line.line_total_ngwee,
+        title_override=line.title_override,
+        product_class=line.product_class,
+        condition=line.condition,
+        sale_unit=line.sale_unit,
+        unit_step_milli=line.unit_step_milli,
+        min_steps=line.min_steps,
+        fulfilment_mode=line.fulfilment_mode,
+        lead_time_days=line.lead_time_days,
+        vendor_capacity_per_week=line.vendor_capacity_per_week,
+        defect_notes=line.defect_notes,
+        is_rfq_quote=line.is_rfq_quote,
+        listing_variant_id=line.listing_variant_id,
+        variant_options=_variant_option_responses(line),
+        list_line_total_ngwee=line.list_line_total_ngwee,
+        offer_id=line.offer_id,
+    )
+
+
 def _build_cart_response(
     *,
     cart_id: str,
@@ -609,64 +655,12 @@ def _build_cart_response(
 
     return CartResponse(
         cart_id=cart_id,
-        items=[
-            CartLineResponse(
-                id=line.id,
-                listing_id=line.listing_id,
-                vendor_id=line.vendor_id,
-                qty=line.qty,
-                unit_price_ngwee=line.unit_price_ngwee,
-                wholesale=line.wholesale,
-                line_total_ngwee=line.line_total_ngwee,
-                title_override=line.title_override,
-                product_class=line.product_class,
-                condition=line.condition,
-                sale_unit=line.sale_unit,
-                unit_step_milli=line.unit_step_milli,
-                min_steps=line.min_steps,
-                fulfilment_mode=line.fulfilment_mode,
-                lead_time_days=line.lead_time_days,
-                vendor_capacity_per_week=line.vendor_capacity_per_week,
-                defect_notes=line.defect_notes,
-                is_rfq_quote=line.is_rfq_quote,
-                listing_variant_id=line.listing_variant_id,
-                variant_options=_variant_option_responses(line),
-                list_line_total_ngwee=line.list_line_total_ngwee,
-                offer_id=line.offer_id,
-            )
-            for line in line_views
-        ],
+        items=[_cart_line_response(line, listings_by_id) for line in line_views],
         vendor_groups=[
             VendorGroupResponse(
                 vendor_id=group.vendor_id,
                 vendor_name=vendor_names.get(group.vendor_id),
-                items=[
-                    CartLineResponse(
-                        id=item.id,
-                        listing_id=item.listing_id,
-                        vendor_id=item.vendor_id,
-                        qty=item.qty,
-                        unit_price_ngwee=item.unit_price_ngwee,
-                        wholesale=item.wholesale,
-                        line_total_ngwee=item.line_total_ngwee,
-                        title_override=item.title_override,
-                        product_class=item.product_class,
-                        condition=item.condition,
-                        sale_unit=item.sale_unit,
-                        unit_step_milli=item.unit_step_milli,
-                        min_steps=item.min_steps,
-                        fulfilment_mode=item.fulfilment_mode,
-                        lead_time_days=item.lead_time_days,
-                        vendor_capacity_per_week=item.vendor_capacity_per_week,
-                        defect_notes=item.defect_notes,
-                        is_rfq_quote=item.is_rfq_quote,
-                        listing_variant_id=item.listing_variant_id,
-                        variant_options=_variant_option_responses(item),
-                        list_line_total_ngwee=item.list_line_total_ngwee,
-                        offer_id=item.offer_id,
-                    )
-                    for item in group.items
-                ],
+                items=[_cart_line_response(item, listings_by_id) for item in group.items],
                 subtotal_ngwee=group.subtotal_ngwee,
                 delivery_eligible=group.delivery_eligible,
                 gifts=[

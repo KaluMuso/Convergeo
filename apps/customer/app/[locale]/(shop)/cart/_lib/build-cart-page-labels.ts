@@ -115,6 +115,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       madeToOrderLeadTime: raw("cart.madeToOrderLeadTime"),
       leadTimeWhen: readLeadTimePhrases((form) => raw(`cart.leadTimeWhen.${form}`)),
       lineTotal: raw("cart.lineTotal"),
+      wholesaleMoq: raw("cart.cartWholesaleMoq"),
       quotedPriceBadge: t("cart.quotedPriceBadge"),
       remove: t("cart.remove"),
       untitledItem: t("cart.untitledItem"),

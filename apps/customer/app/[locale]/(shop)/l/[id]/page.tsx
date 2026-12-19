@@ -284,6 +284,8 @@ export default async function StandaloneListingPage({ params }: PageProps) {
       <StandaloneListingBody
         locale={locale}
         listing={toBuyBoxListing(listing, storefrontConfig.lowStockThreshold)}
+        listingWholesale={listing.wholesale}
+        wholesaleTiers={listing.price_tiers ?? null}
         sellerName={listing.vendor.name}
         images={images}
         cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}

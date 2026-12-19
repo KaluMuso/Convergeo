@@ -1,3 +1,4 @@
+import { createServerClient } from "@vergeo/auth/server-client";
 import { createApiClient } from "@vergeo/config";
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
@@ -15,6 +16,7 @@ import {
 import { buildOgImageUrl, buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
@@ -330,6 +332,15 @@ const ReviewsSection = dynamic(() =>
   import("./_components/reviews-section").then((mod) => mod.ReviewsSection),
 );
 
+async function getOptionalAccessToken(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const supabase = createServerClient(cookieStore);
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
 function selectListing(listings: Listing[], listingId?: string): Listing | null {
   if (listings.length === 0) {
     return null;
@@ -405,6 +416,8 @@ function toProductListings(
     stockQty: listing.stock_qty,
     lowStockThreshold,
     moq: listing.moq,
+    wholesale: listing.wholesale,
+    priceTiers: listing.price_tiers ?? null,
     inStock: listing.in_stock,
     saleUnit: listing.sale_unit ?? "each",
     unitStepMilli: listing.unit_step_milli ?? 1_000,
@@ -591,8 +604,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
+  const accessToken = await getOptionalAccessToken();
   const [result, contactVendorEnabled, storefrontConfig, categoriesResult] = await Promise.all([
-    fetchProduct(slug),
+    fetchProduct(slug, accessToken),
     contactVendorCapabilityAvailable(),
     fetchStorefrontConfig(),
     fetchCategoriesResult(),

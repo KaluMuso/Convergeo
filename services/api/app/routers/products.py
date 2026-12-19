@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal, Protocol
 from app.core.local_ttl import get_local, set_local
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.business.access import BusinessAccess, get_business_access
 from app.services.cart.store import fetch_listing
 from app.services.db_chunk import chunked_in_query
 from app.services.inventory.location_stock import (
@@ -19,6 +20,7 @@ from app.services.listings.demo import (
     fetch_demo_only_vendor_ids,
     is_non_genuine_public_id,
 )
+from app.services.listings.price_tiers import price_tiers_for_response
 from app.services.listings.variants import (
     ListingVariantSet,
     effective_price_ngwee,
@@ -32,7 +34,7 @@ from app.services.vendor_plans.canonical_photos import (
     merge_listing_gallery,
 )
 from app.services.vendor_plans.resolver import shared_photos_enabled
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -111,6 +113,11 @@ class OptionGroupResponse(BaseModel):
     values: list[OptionValueResponse] = Field(default_factory=list)
 
 
+class PriceTierResponse(BaseModel):
+    min_qty: int = Field(ge=1)
+    price_ngwee: int = Field(ge=1)
+
+
 class VariantResponse(BaseModel):
     id: str
     sku: str | None = None
@@ -137,6 +144,8 @@ class ListingResponse(BaseModel):
     stock_qty: int | None = None
     moq: int = 1
     wholesale: bool = False
+    #: Verified business buyers only (D28); null for guests/consumers.
+    price_tiers: list[PriceTierResponse] | None = None
     in_stock: bool
     fulfilment_mode: str = "stocked"
     lead_time_days: int | None = None
@@ -468,6 +477,8 @@ def _variant_payload(
 def build_product_detail(
     client: Any,
     slug: str,
+    *,
+    include_wholesale: bool = False,
 ) -> ProductDetailResponse | RedirectResponse:
     product = _fetch_product_by_slug(client, slug)
     if product is None and _UUID_RE.match(slug):
@@ -504,7 +515,7 @@ def build_product_detail(
         client.table("vendor_listings")
         .select(
             "id, title_override, price_ngwee, condition, product_class, stock_mode, stock_qty, "
-            "moq, wholesale, status, sale_unit, unit_step_milli, min_steps, "
+            "moq, wholesale, price_tiers, status, sale_unit, unit_step_milli, min_steps, "
             "fulfilment_mode, lead_time_days, vendor_capacity_per_week, defect_notes, "
             "vendors!inner("
             "id, slug, display_name, preferred_badge, status, kyc_tier, created_at, "
@@ -518,15 +529,15 @@ def build_product_detail(
         .execute()
     )
     listing_rows = listings_response.data or []
-    # Wholesale prices live only in the vendor app: wholesale listings never
-    # reach the customer product page (gallery, vendor comparison, count).
     retail_rows = [row for row in listing_rows if not row.get("wholesale")]
-    # When the filter empties the page, the product is wholesale-only and must
-    # be indistinguishable from one that does not exist (D36): a listing-less
-    # page would confirm the product is real and merely withheld.
-    if listing_rows and not retail_rows:
-        raise AppError("product.not_found", "Product not found", 404)
-    listing_rows = retail_rows
+    if include_wholesale:
+        visible_rows = listing_rows
+    else:
+        # D36 — wholesale-only products 404 for ineligible callers; dual-mode keeps retail.
+        if listing_rows and not retail_rows:
+            raise AppError("product.not_found", "Product not found", 404)
+        visible_rows = retail_rows
+    listing_rows = visible_rows
 
     listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
     # D25 / VC-P06: hide demo seed inventory on the public PDP. When every
@@ -643,6 +654,7 @@ def build_product_detail(
         if variants:
             listing_in_stock = listing_in_stock and any(variant.in_stock for variant in variants)
 
+        tier_rows = price_tiers_for_response(row, include_wholesale=include_wholesale)
         listings.append(
             ListingResponse(
                 id=listing_id,
@@ -657,6 +669,9 @@ def build_product_detail(
                 stock_qty=parsed_stock_qty,
                 moq=moq,
                 wholesale=bool(row.get("wholesale")),
+                price_tiers=(
+                    [PriceTierResponse(**tier) for tier in tier_rows] if tier_rows else None
+                ),
                 in_stock=listing_in_stock,
                 fulfilment_mode=fulfilment_mode,
                 lead_time_days=parsed_lead_time,
@@ -969,22 +984,31 @@ def get_pickup_locations(
 
 
 @router.get("/{slug}", response_model=ProductDetailResponse)
-def get_product(
+async def get_product(
     slug: str,
+    request: Request,
     response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
+    access: Annotated[BusinessAccess, Depends(get_business_access)],
 ) -> ProductDetailResponse | RedirectResponse:
-    cache_key = f"pdp:detail:{slug}"
-    cached = get_local(cache_key)
-    if isinstance(cached, ProductDetailResponse):
-        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
-        return cached
-    result = build_product_detail(supabase.client, slug)
+    include_wholesale = access.eligible
+    authorization = request.headers.get("Authorization", "")
+    identity_sensitive = include_wholesale or authorization.startswith("Bearer ")
+    if not identity_sensitive:
+        cache_key = f"pdp:detail:{slug}"
+        cached = get_local(cache_key)
+        if isinstance(cached, ProductDetailResponse):
+            response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+            return cached
+    result = build_product_detail(supabase.client, slug, include_wholesale=include_wholesale)
     if isinstance(result, RedirectResponse):
         return result
-    set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
-    # Anonymous, identical for every shopper (no per-user fields): safe to share briefly.
-    response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+    if identity_sensitive:
+        response.headers["Vary"] = "Authorization"
+        response.headers["Cache-Control"] = "private, no-store"
+    else:
+        set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
+        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
     return result
 
 
