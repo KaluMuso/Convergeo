@@ -894,6 +894,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             delivery: t("pdp.trust.delivery"),
             pickup: t("pdp.trust.pickup"),
             returns: t("pdp.trust.returns"),
+            returnEligibility: t("pdp.trust.returnEligibility"),
             escrow: t("pdp.trust.escrow"),
           }}
           wishlistLabels={{

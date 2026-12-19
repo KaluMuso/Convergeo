@@ -123,6 +123,8 @@ export type ResultsTabsProps = {
   page: number;
   response: SearchResponse;
   tabCounts: TabCounts;
+  /** Tabs to leave out (a closed pilot vertical, for example services or events). */
+  hiddenKinds?: readonly SearchKindFilter[];
   labels: ResultsTabsLabels;
   /** API origin for client page appends (same base as SSR). */
   apiBaseUrl: string;
@@ -415,6 +417,8 @@ function nextPageCursor(response: SearchResponse): string | null {
   return null;
 }
 
+const NO_HIDDEN_KINDS: readonly SearchKindFilter[] = [];
+
 export function ResultsTabs({
   locale,
   query,
@@ -422,6 +426,7 @@ export function ResultsTabs({
   page,
   response,
   tabCounts,
+  hiddenKinds = NO_HIDDEN_KINDS,
   labels,
   apiBaseUrl,
   filterState = {},
@@ -457,12 +462,13 @@ export function ResultsTabs({
         throw new Error(`Search load failed (${res.status})`);
       }
       const body = (await res.json()) as SearchResponse;
+      const hiddenEntities = new Set(hiddenKinds.map((kind) => kind.replace(/s$/, "")));
       return {
-        items: body.results,
+        items: body.results.filter((hit) => !hiddenEntities.has(hit.entity_kind)),
         nextCursor: nextPageCursor(body),
       };
     },
-    [activeKind, apiBaseUrl, filterState, query, response.page_size, userLat, userLng],
+    [activeKind, apiBaseUrl, filterState, hiddenKinds, query, response.page_size, userLat, userLng],
   );
 
   const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
@@ -502,7 +508,7 @@ export function ResultsTabs({
   );
 
   const tabItems = useMemo(() => {
-    const kinds = searchTabKinds();
+    const kinds = searchTabKinds().filter((kind) => !hiddenKinds.includes(kind));
     return kinds.map((kind) => ({
       key: kind,
       label: (
@@ -547,6 +553,7 @@ export function ResultsTabs({
     sentinelRef,
     status,
     tabCounts,
+    hiddenKinds,
   ]);
 
   return (

@@ -162,6 +162,7 @@ export type PdpInteractiveBodyProps = {
     delivery: string;
     pickup: string;
     returns: string;
+    returnEligibility?: string;
     escrow: string;
   };
   wishlistLabels: {
@@ -486,6 +487,7 @@ export function PdpInteractiveBody({
             pickupAvailable={selectedComparison?.pickupAvailable ?? false}
             logisticsPillLabels={logisticsPillLabels}
             returnsLabel={trustLabels.returns}
+            returnEligibilityLabel={trustLabels.returnEligibility}
             returnsHref={`/${locale}/legal/returns`}
             escrowLabel={trustLabels.escrow}
             deliveryEstimate={formatDeliveryEstimate(
