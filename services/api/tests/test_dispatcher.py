@@ -725,7 +725,7 @@ def _seed_digest_row(store: InMemoryOutboxStore) -> None:
         "id": "owner-1",
         "phone": "+260970000001",
         "locale": "en",
-        "notif_prefs": {},
+        "notif_prefs": {"whatsapp": True, "email": True},
         "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
     }
     row = enqueue_outbox_row(
@@ -811,7 +811,7 @@ async def test_email_only_nudges_skip_whatsapp_even_when_configured(
         "id": "owner-1",
         "phone": "+260970000001",
         "locale": "en",
-        "notif_prefs": {},
+        "notif_prefs": {"email": True},
     }
     row = enqueue_outbox_row(
         store,
@@ -951,7 +951,7 @@ async def test_flag_on_sends_email_only_template_to_email_never_sms(
         "id": "user-1",
         "phone": "+260970000000",
         "locale": "en",
-        "notif_prefs": {},
+        "notif_prefs": {"email": True},
     }
     store.user_emails["user-1"] = "vendor@example.com"
     _seed_row(
@@ -1032,3 +1032,118 @@ async def test_fallback_row_keeps_only_original_payload_without_injected_contact
         assert "+260970000000" not in str(fallback["payload"])
         assert "phone" not in fallback["payload"]
         assert "to" not in fallback["payload"]
+
+
+# --- Marketing consent fails closed (Codex audit 2a) ---------------------------------------
+
+_OFF_QUIET_HOURS = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
+
+
+def _seed_marketing(store: InMemoryOutboxStore, profile: dict[str, Any] | None) -> str:
+    if profile is not None:
+        store.profiles["user-1"] = {
+            "id": "user-1",
+            "phone": "+260970000000",
+            "locale": "en",
+            **profile,
+        }
+    row = _seed_row(
+        store,
+        event_type="review_request",
+        entity_id="ord-mkt",
+        template="review_request",
+        payload={"recipient_id": "user-1"},
+    )
+    return str(row["id"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "profile",
+    [
+        {"notif_prefs": {}, "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00"},
+        {"notif_prefs": {"whatsapp": None}, "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00"},
+        {"notif_prefs": {"whatsapp": "yes"}, "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00"},
+        {"notif_prefs": {"whatsapp": True}, "whatsapp_opt_in_at": None},
+        {"notif_prefs": {"whatsapp": True}},
+    ],
+    ids=["no-pref", "null-pref", "malformed-pref", "no-timestamp", "no-timestamp-key"],
+)
+async def test_marketing_without_explicit_consent_is_not_sent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+    profile: dict[str, Any],
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    row_id = _seed_marketing(store, profile)
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_marketing_with_explicit_consent_and_timestamp_is_sent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    _seed_marketing(
+        store,
+        {"notif_prefs": {"whatsapp": True}, "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00"},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["whatsapp"]
+
+
+@pytest.mark.asyncio
+async def test_marketing_with_unreadable_profile_retries_then_suppresses(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """A failed/empty profile lookup must never send marketing (fail closed)."""
+    row_id = _seed_marketing(store, None)
+
+    first = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+    assert first.retried == 1
+    assert noop.sent == []
+    row = store.outbox[row_id]
+    assert row["status"] == "pending"
+    # Skip the backoff and run out the attempts (max_attempts=3).
+    for _attempt in (2, 3):
+        row["next_retry_at"] = None
+        await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+    assert noop.sent == []
+    assert row["status"] == "sent"
+    assert row["payload"]["suppression_reason"] == "marketing_consent_unknown"
+
+
+@pytest.mark.asyncio
+async def test_transactional_still_sends_with_no_preferences(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    _seed_row(store, event_type="order_confirmed", entity_id="ord-tx")
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.sent == 1

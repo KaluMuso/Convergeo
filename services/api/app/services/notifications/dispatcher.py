@@ -23,6 +23,7 @@ from app.services.notifications.dedupe import (
 )
 from app.services.notifications.fallback import (
     DeliveryContext,
+    channel_consented,
     channel_enabled,
     enqueue_fallback_row,
     log_fallback_decision,
@@ -143,6 +144,17 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+
+
+def marketing_consent_ok(
+    channel: str, recipient: dict[str, Any], notif_prefs: dict[str, Any]
+) -> bool:
+    """True only with an explicit channel preference (and, for WhatsApp, an opt-in timestamp)."""
+    if not channel_consented(channel, notif_prefs):
+        return False
+    if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
+        return False
+    return True
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -649,6 +661,35 @@ class NotificationDispatcher:
                 )
                 return "skipped"
             channel = "email"
+
+        if is_marketing_template(template_name):
+            # Marketing fails closed on the FINAL channel: no profile (or a failed lookup),
+            # a missing/null preference, or (WhatsApp) no recorded opt-in timestamp = no send.
+            if not recipient:
+                attempts = int(fresh.get("attempts", 0)) + 1
+                if attempts >= self._max_attempts:
+                    self.mark_suppressed(
+                        row_id, reason="marketing_consent_unknown", payload=original_payload
+                    )
+                    return "skipped"
+                self.schedule_retry(
+                    row_id,
+                    attempts=attempts,
+                    next_retry_at=now
+                    + timedelta(
+                        seconds=compute_backoff_seconds(
+                            attempts, base_seconds=self._backoff_base_seconds
+                        )
+                    ),
+                )
+                return "retried"
+            if not marketing_consent_ok(channel, recipient, notif_prefs):
+                self.mark_suppressed(
+                    row_id,
+                    reason="marketing_opt_out",
+                    payload=original_payload,
+                )
+                return "skipped"
 
         adapter = self._adapters.get(channel)
         if adapter is None:
