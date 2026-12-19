@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+          "description": "⚠ New orders appear in your app. We add online payments to your balance when the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts by hand via Mobile Money."
         }
       }
     },
@@ -157,8 +157,8 @@
     },
     "payout": {
       "heading": "⚠ Payouts to Mobile Money",
-      "promise": "⚠ During the pilot, customers pay cash on delivery.",
-      "body": "⚠ We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "⚠ Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",

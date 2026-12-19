@@ -1124,3 +1124,23 @@ def test_losing_the_resume_claim_does_no_money_work(
 
     assert (caught.value.code, caught.value.http_status) == ("return_transition_conflict", 409)
     mock_execute_refund.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["requested", "approved", "completed"])
+def test_lane1_refused_while_any_live_or_completed_return_owns_the_item(status: str) -> None:
+    """A completed lane-2 (change-of-mind) return must block a lane-1 report too."""
+    fake = FakeSupabaseClient()
+    _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=5))
+    fake.tables["returns"].rows.append(
+        {"id": "prior", "order_item_id": ORDER_ITEM_A_ID, "lane": 2, "status": status}
+    )
+
+    with pytest.raises(AppError) as exc:
+        lane1_service.create_lane1_return(
+            _FakeServiceWrapper(fake),
+            order_item_id=ORDER_ITEM_A_ID,
+            customer_id=CUSTOMER_A_ID,
+            evidence_paths=[EVIDENCE_PATH],
+            now=datetime.now(tz=UTC),
+        )
+    assert exc.value.http_status == 409

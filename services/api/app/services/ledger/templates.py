@@ -288,8 +288,13 @@ def clawback(
     vendor_id: str,
     delivery_fee_ngwee: int = 0,
     promo_return_ngwee: int = 0,
+    commission_return_ngwee: int = 0,
 ) -> TemplateResult:
     """Post-release refund clawback — recover funds from vendor payable.
+
+    ``commission_return_ngwee``: the commission Convergeo captured on the refunded item.
+    Convergeo gives it back itself (debit commission_revenue), so the vendor is clawed
+    for the item price minus that commission, i.e. only the net it was actually paid.
 
     Debit vendor_payable (vendor) (+clawback − delivery_fee).
     Debit delivery_revenue (+delivery_fee) — the refunded delivery fee the platform
@@ -305,12 +310,18 @@ def clawback(
     if fee > amount:
         msg = "delivery_fee_ngwee must not exceed clawback_ngwee"
         raise ValueError(msg)
-    vendor_part = amount - fee
+    commission_back = 0 if commission_return_ngwee == 0 else parse_ngwee(commission_return_ngwee)
+    if fee + commission_back > amount:
+        msg = "delivery fee plus commission return must not exceed clawback_ngwee"
+        raise ValueError(msg)
+    vendor_part = amount - fee - commission_back
     debit_legs: list[PostingLeg] = []
     if vendor_part > 0:
         debit_legs.append(PostingLeg(AccountRef("vendor_payable", vendor_id), vendor_part))
     if fee > 0:
         debit_legs.append(PostingLeg(AccountRef("delivery_revenue"), fee))
+    if commission_back > 0:
+        debit_legs.append(PostingLeg(AccountRef("commission_revenue"), commission_back))
     legs = (*debit_legs, PostingLeg(AccountRef("platform_cash"), -amount))
     if promo:
         legs = (
