@@ -90,7 +90,12 @@
       "viewAll": "Onani zonse",
       "recentTitle": "Zomwe mwaonapo",
       "recentView": "Onani",
-      "recentViewProduct": "Onani {name}"
+      "recentViewProduct": "Onani {name}",
+      "wholesale": {
+        "title": "⚠ Wholesale & bulk",
+        "body": "⚠ Buying for a shop, school or business? Open a business account to buy in bulk.",
+        "cta": "⚠ Open a business account"
+      }
     },
     "sellCta": {
       "body": "⚠ During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
