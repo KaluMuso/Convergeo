@@ -1,0 +1,184 @@
+"""Inbound WhatsApp: store once, auto-reply only to a verified phone, else admin inbox."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+from app.services.whatsapp_inbound import classify_intent, handle_inbound_message
+
+PROFILE = {"id": "11111111-2222-3333-4444-555555555555", "phone": "+260971000001", "locale": "en"}
+ORDER_ID = "abcdef12-0000-0000-0000-000000000000"
+MESSAGES = {
+    "en": {
+        "inbound": {
+            "orderStatus": {"shipped": "Order {ref} is out for delivery."},
+            "noOrders": "We could not find a recent order for this number.",
+        }
+    }
+}
+
+
+class _Result:
+    def __init__(self, data: Any) -> None:
+        self.data = data
+
+
+class _Query:
+    def __init__(self, db: _FakeDb, table: str) -> None:
+        self.db, self.table_name = db, table
+        self.op = "select"
+        self.payload: Any = None
+
+    def select(self, *_a: Any) -> _Query:
+        return self
+
+    def eq(self, *_a: Any) -> _Query:
+        return self
+
+    def order(self, *_a: Any, **_k: Any) -> _Query:
+        return self
+
+    def limit(self, *_a: Any) -> _Query:
+        return self
+
+    def maybe_single(self) -> _Query:
+        return self
+
+    def upsert(self, payload: dict[str, Any], **_k: Any) -> _Query:
+        self.op, self.payload = "upsert", payload
+        return self
+
+    def update(self, payload: dict[str, Any]) -> _Query:
+        self.op, self.payload = "update", payload
+        return self
+
+    def execute(self) -> _Result:
+        db = self.db
+        if self.table_name == "feature_flags":
+            return _Result({"enabled": db.flag_on} if db.flag_on is not None else None)
+        if self.table_name == "orders":
+            return _Result(db.orders)
+        if self.op == "upsert":
+            key = self.payload["wa_message_id"]
+            if key in db.rows:
+                return _Result([])
+            db.rows[key] = dict(self.payload)
+            return _Result([self.payload])
+        if self.op == "update":
+            for row in db.rows.values():
+                row.update(self.payload)
+            return _Result([])
+        return _Result(None)
+
+
+class _FakeDb:
+    def __init__(self, *, flag_on: bool | None = True, confirmed: bool = True) -> None:
+        self.flag_on = flag_on
+        self.rows: dict[str, dict[str, Any]] = {}
+        self.orders: list[dict[str, Any]] = [{"id": ORDER_ID, "status": "shipped"}]
+        phone = "2026" if confirmed else None
+        self.auth = SimpleNamespace(
+            admin=SimpleNamespace(
+                get_user_by_id=lambda _i: SimpleNamespace(
+                    user=SimpleNamespace(phone_confirmed_at=phone)
+                )
+            )
+        )
+
+    def table(self, name: str) -> _Query:
+        return _Query(self, name)
+
+
+def _item(text: str, msg_id: str = "wamid.1") -> dict[str, Any]:
+    return {"id": msg_id, "from": "260971000001", "type": "text", "text": {"body": text}}
+
+
+def _run(db: _FakeDb, text: str, sent: list[tuple[str, str]], msg_id: str = "wamid.1") -> str:
+    def send(to: str, body: str) -> bool:
+        sent.append((to, body))
+        return True
+
+    return handle_inbound_message(
+        db,
+        sender="260971000001",
+        item=_item(text, msg_id),
+        profile=PROFILE,
+        load_messages=lambda loc: MESSAGES.get(loc, {}),
+        send=send,
+    )
+
+
+def test_intent_classification() -> None:
+    assert classify_intent("Where is my order?") == "order_status"
+    assert classify_intent("hi, order status please") == "order_status"
+    assert classify_intent("ord-ab12cd34") == "order_status"
+    assert classify_intent("I want a refund") == "other"
+    assert classify_intent(None) == "other"
+
+
+def test_flag_off_or_missing_stores_nothing_and_never_replies() -> None:
+    for flag in (False, None):
+        db, sent = _FakeDb(flag_on=flag), []
+        assert _run(db, "where is my order", sent) == "disabled"
+        assert db.rows == {} and sent == []
+
+
+def test_verified_phone_gets_order_status_once() -> None:
+    db, sent = _FakeDb(), []
+    assert _run(db, "Where is my order?", sent) == "auto_replied"
+    assert sent == [("260971000001", "Order ABCDEF12 is out for delivery.")]
+    assert db.rows["wamid.1"]["status"] == "auto_replied"
+    # Meta retry of the same message: stored once, no second reply.
+    assert _run(db, "Where is my order?", sent) == "duplicate"
+    assert len(sent) == 1
+
+
+def test_unverified_phone_never_gets_order_status_and_goes_to_inbox() -> None:
+    db, sent = _FakeDb(confirmed=False), []
+    assert _run(db, "where is my order", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
+
+
+def test_other_messages_route_to_admin_inbox_without_reply() -> None:
+    db, sent = _FakeDb(), []
+    assert _run(db, "my vendor is rude", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
+    assert db.rows["wamid.1"]["intent"] == "other"
+
+
+def test_blocked_reply_leaves_message_open_for_admin() -> None:
+    db = _FakeDb()
+    result = handle_inbound_message(
+        db,
+        sender="260971000001",
+        item=_item("where is my order"),
+        profile=PROFILE,
+        load_messages=lambda loc: MESSAGES.get(loc, {}),
+        send=lambda _to, _body: False,
+    )
+    assert result == "stored"
+    assert db.rows["wamid.1"]["status"] == "open"
+
+
+def test_unknown_sender_is_stored_but_never_answered() -> None:
+    db, sent = _FakeDb(), []
+    result = handle_inbound_message(
+        db,
+        sender="260971009999",
+        item=_item("where is my order"),
+        profile=None,
+        load_messages=lambda loc: MESSAGES.get(loc, {}),
+        send=lambda to, body: sent.append((to, body)) or True,
+    )
+    assert result == "stored" and sent == []
+
+
+def test_no_orders_reply_and_long_body_is_truncated() -> None:
+    db, sent = _FakeDb(), []
+    db.orders = []
+    assert _run(db, "where is my order " + "x" * 5000, sent) == "auto_replied"
+    assert sent[0][1].startswith("We could not find")
+    assert len(db.rows["wamid.1"]["body"]) == 2000

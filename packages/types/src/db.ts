@@ -11100,6 +11100,59 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_inbound_messages: {
+        Row: {
+          auto_replied_at: string | null
+          body: string | null
+          from_phone: string
+          id: string
+          intent: string
+          message_type: string
+          profile_id: string | null
+          received_at: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          wa_message_id: string
+        }
+        Insert: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id: string
+        }
+        Update: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone?: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       analytics_event_stream: {

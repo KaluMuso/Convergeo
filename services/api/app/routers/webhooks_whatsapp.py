@@ -30,6 +30,7 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     evaluate_lifecycle_fallback,
 )
+from app.services.whatsapp_inbound import handle_inbound_message
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import PlainTextResponse
 
@@ -525,7 +526,15 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         ):
             continue
 
-        _log_unknown_inbound(phone=sender, message=item)
+        outcome = handle_inbound_message(
+            client,
+            sender=sender,
+            item=item,
+            profile=_resolve_profile_by_phone(client, sender),
+            load_messages=_load_notifications_messages,
+        )
+        if outcome == "disabled":
+            _log_unknown_inbound(phone=sender, message=item)
 
 
 def _process_webhook_payload(client: Any, payload: dict[str, Any]) -> None:

@@ -1,0 +1,211 @@
+"""Inbound WhatsApp messages: store, answer "where is my order", else route to admin.
+
+Behind the DB flag ``whatsapp_inbound`` (missing row = OFF, so the webhook keeps only
+logging unknown messages). Every message is stored once (unique ``wa_message_id``), so
+Meta retries never double-reply. Order status is only ever sent to the number on a
+profile whose auth phone is confirmed. Replies go through the production WhatsApp guard
+(master switch + allowlist); a blocked or failed reply leaves the message ``open`` in
+the admin support inbox. Phone numbers are logged masked only.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+from app.services.notifications.templates.whatsapp import (
+    DEFAULT_API_VERSION,
+    WHATSAPP_ACCESS_TOKEN_ENV,
+    WHATSAPP_API_VERSION_ENV,
+    WHATSAPP_PHONE_NUMBER_ID_ENV,
+    WHATSAPP_TOKEN_ENV,
+)
+from app.services.notifications.whatsapp_guard import mask_recipient, whatsapp_recipient_allowed
+
+logger = logging.getLogger(__name__)
+
+INBOUND_FLAG = "whatsapp_inbound"
+INBOUND_TABLE = "whatsapp_inbound_messages"
+MAX_BODY_CHARS = 2000
+_FALLBACK_LOCALE = "en"
+
+_ORDER_STATUS_RE = re.compile(
+    r"(where\s+is\s+my\s+order|where'?s\s+my\s+order|order\s+status|track(ing)?\s+(my\s+)?order"
+    r"|my\s+order|status\s+of\s+my\s+order|delivery\s+status|\bord-[a-z0-9]{4,})",
+    re.IGNORECASE,
+)
+
+SendText = Callable[[str, str], bool]
+LoadMessages = Callable[[str], dict[str, Any]]
+
+
+def classify_intent(text: str | None) -> str:
+    if text and _ORDER_STATUS_RE.search(text):
+        return "order_status"
+    return "other"
+
+
+def inbound_enabled(client: Any) -> bool:
+    """DB flag, fail closed: missing row or any read error means OFF."""
+    try:
+        data = (
+            client.table("feature_flags")
+            .select("enabled")
+            .eq("flag", INBOUND_FLAG)
+            .maybe_single()
+            .execute()
+            .data
+        )
+    except Exception:
+        logger.warning("whatsapp_inbound flag read failed", exc_info=True)
+        return False
+    return isinstance(data, dict) and data.get("enabled") is True
+
+
+def send_text_reply(to_phone: str, body: str) -> bool:
+    """Free-form text inside the 24h customer-service window, via the official API only."""
+    digits = re.sub(r"\D", "", to_phone)
+    if not digits or not whatsapp_recipient_allowed(digits):
+        return False
+    token = (
+        os.environ.get(WHATSAPP_TOKEN_ENV, "").strip()
+        or os.environ.get(WHATSAPP_ACCESS_TOKEN_ENV, "").strip()
+    )
+    phone_id = os.environ.get(WHATSAPP_PHONE_NUMBER_ID_ENV, "").strip()
+    if not token or not phone_id.isdigit():
+        return False
+    version = os.environ.get(WHATSAPP_API_VERSION_ENV, "").strip() or DEFAULT_API_VERSION
+    try:
+        response = httpx.post(
+            f"https://graph.facebook.com/{version}/{phone_id}/messages",
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": digits,
+                "type": "text",
+                "text": {"preview_url": False, "body": body},
+            },
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=5.0,
+        )
+    except httpx.HTTPError:
+        logger.warning(
+            "whatsapp inbound reply transport error", extra={"to": mask_recipient(digits)}
+        )
+        return False
+    return response.is_success
+
+
+def _message(messages: dict[str, Any], key: str, **fmt: str) -> str | None:
+    section = messages.get("inbound")
+    if not isinstance(section, dict):
+        return None
+    node: Any = section
+    for part in key.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    if isinstance(node, str) and node.strip():
+        return node.strip().format(**fmt) if fmt else node.strip()
+    return None
+
+
+def _text(load: LoadMessages, locale: str, key: str, **fmt: str) -> str:
+    for candidate in (locale.strip().lower(), _FALLBACK_LOCALE):
+        value = _message(load(candidate), key, **fmt)
+        if value:
+            return value
+    return ""
+
+
+def _phone_confirmed(client: Any, user_id: str) -> bool:
+    try:
+        user = getattr(client.auth.admin.get_user_by_id(user_id), "user", None)
+    except Exception:
+        return False
+    return getattr(user, "phone_confirmed_at", None) is not None
+
+
+def _latest_order(client: Any, customer_id: str) -> dict[str, Any] | None:
+    data = (
+        client.table("orders")
+        .select("id,status")
+        .eq("customer_id", customer_id)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+        .data
+    )
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return data[0]
+    return None
+
+
+def _update(client: Any, wa_message_id: str, values: dict[str, Any]) -> None:
+    client.table(INBOUND_TABLE).update(values).eq("wa_message_id", wa_message_id).execute()
+
+
+def handle_inbound_message(
+    client: Any,
+    *,
+    sender: str,
+    item: dict[str, Any],
+    profile: dict[str, Any] | None,
+    load_messages: LoadMessages,
+    send: SendText = send_text_reply,
+) -> str:
+    """Return: disabled | duplicate | stored | auto_replied."""
+    if not inbound_enabled(client):
+        return "disabled"
+    wa_id = item.get("id")
+    if not isinstance(wa_id, str) or not wa_id:
+        return "disabled"
+    text_node = item.get("text")
+    body = text_node.get("body") if isinstance(text_node, dict) else None
+    body = body[:MAX_BODY_CHARS] if isinstance(body, str) else None
+    intent = classify_intent(body)
+    profile_id = profile.get("id") if isinstance(profile, dict) else None
+
+    inserted = (
+        client.table(INBOUND_TABLE)
+        .upsert(
+            {
+                "wa_message_id": wa_id,
+                "from_phone": re.sub(r"\D", "", sender),
+                "profile_id": profile_id,
+                "message_type": str(item.get("type") or "unknown")[:32],
+                "body": body,
+                "intent": intent,
+                "status": "open",
+            },
+            on_conflict="wa_message_id",
+            ignore_duplicates=True,
+        )
+        .execute()
+        .data
+    )
+    if not inserted:
+        return "duplicate"
+
+    if intent != "order_status" or not isinstance(profile_id, str):
+        return "stored"
+    if not _phone_confirmed(client, profile_id):
+        return "stored"
+
+    locale = str(profile.get("locale") or _FALLBACK_LOCALE) if profile else _FALLBACK_LOCALE
+    order = _latest_order(client, profile_id)
+    if order is None:
+        reply = _text(load_messages, locale, "noOrders")
+    else:
+        ref = str(order.get("id", ""))[:8].upper()
+        status = str(order.get("status", ""))
+        reply = _text(load_messages, locale, f"orderStatus.{status}", ref=ref)
+    if not reply or not send(sender, reply):
+        return "stored"
+    _update(
+        client, wa_id, {"status": "auto_replied", "auto_replied_at": datetime.now(UTC).isoformat()}
+    )
+    return "auto_replied"
