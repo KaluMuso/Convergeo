@@ -237,6 +237,35 @@ class SafeErrorReasonTests(TestCase):
 
 
 class JsonLeakTests(TestCase):
+    def test_main_json_never_prints_raw_last_error(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        raw = "boom 260971234567 secret-token"
+
+        class Conn:
+            def execute(
+                self, sql: str, params: dict[str, Any] | None = None
+            ) -> list[dict[str, Any]]:
+                if "notification_outbox" in sql:
+                    return [{"template": "t", "error_reason": raw}]
+                return []
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(mod, "guard_staging_target", return_value="ref"),
+            mock.patch.object(mod, "resolve_db_url", return_value="dsn"),
+            mock.patch.object(mod, "guard_dsn_not_production"),
+            mock.patch.object(mod, "PsycopgReadOnlyConnection", return_value=Conn()),
+            contextlib.redirect_stdout(out),
+        ):
+            code = mod.main(["+260971234567", "--json"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("secret-token", out.getvalue())
+        self.assertNotIn("260971234567", out.getvalue())
+        self.assertIn('"other"', out.getvalue())
+
     def test_fetch_outbox_sanitizes_for_json_output(self) -> None:
         raw = "boom 260971234567 secret-token"
 
