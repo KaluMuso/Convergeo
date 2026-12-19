@@ -10,6 +10,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
+  applyVendorTypeNavOrdering,
+  buildVendorMobilePrimaryForType,
+} from "../../../lib/vendor-type-nav";
+import { useVendorBusinessType } from "../../../lib/use-vendor-business-type";
+
+import {
   buildVendorMobilePrimary,
   buildVendorMoreMenuGroups,
   filterVendorNavGroups,
@@ -27,6 +33,7 @@ import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
 type VendorNavProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
+  vendorTypeViews?: boolean;
 };
 
 function navLinkClass(active: boolean): string {
@@ -48,20 +55,29 @@ function vendorMobileBottomNavClassName(): string {
   ].join(" ");
 }
 
-export function VendorNav({ locale, capabilities }: VendorNavProps) {
+export function VendorNav({ locale, capabilities, vendorTypeViews = false }: VendorNavProps) {
   const pathname = usePathname();
   const t = useTranslations("vendor");
+  const businessType = useVendorBusinessType(vendorTypeViews);
   const menuId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const navGroups = useMemo(
-    () => filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
-    [capabilities],
-  );
+  const navGroups = useMemo(() => {
+    const filtered = filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS);
+    if (vendorTypeViews && businessType) {
+      return applyVendorTypeNavOrdering(filtered, businessType);
+    }
+    return filtered;
+  }, [businessType, capabilities, vendorTypeViews]);
   const moreMenuGroups = useMemo(() => buildVendorMoreMenuGroups(navGroups), [navGroups]);
   const visibleItems = useMemo(() => flattenVendorNavItems(navGroups), [navGroups]);
-  const mobilePrimary = useMemo(() => buildVendorMobilePrimary(navGroups), [navGroups]);
+  const mobilePrimary = useMemo(() => {
+    if (vendorTypeViews && businessType) {
+      return buildVendorMobilePrimaryForType(navGroups, businessType);
+    }
+    return buildVendorMobilePrimary(navGroups);
+  }, [businessType, navGroups, vendorTypeViews]);
 
   const rest = pathname.replace(/^\/[^/]+/, "") || "/";
   const activeKey = resolveVendorActiveItem(rest, visibleItems);

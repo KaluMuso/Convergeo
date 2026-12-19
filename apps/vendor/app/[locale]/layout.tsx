@@ -8,6 +8,7 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { resolveVendorNavCapabilities } from "../../lib/nav-capabilities";
+import { isVendorTypeViewsEnabled } from "../../lib/route-capabilities";
 import { BASE_SPEC, pickMessages, specNamespaces } from "../../lib/route-messages";
 import { SentryInit } from "../sentry-init";
 
@@ -73,10 +74,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Capabilities run in the same batch as the catalogs so the slowest probe is not
   // serialised behind them.
   const baseNamespaces = specNamespaces(BASE_SPEC);
-  const [baseMessages, baseLoaded, navCapabilities] = await Promise.all([
+  const [baseMessages, baseLoaded, navCapabilities, vendorTypeViews] = await Promise.all([
     getMessages(),
     Promise.all(baseNamespaces.map((namespace) => loadNamespace(locale as Locale, namespace))),
     resolveVendorNavCapabilities(),
+    isVendorTypeViewsEnabled(),
   ]);
   const messages: Record<string, unknown> = { ...baseMessages };
   baseNamespaces.forEach((namespace, index) => {
@@ -105,7 +107,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
             <SentryInit />
             {/* Authenticated chrome; header + nav, bare children on the login route. */}
             <ToastProvider dismissLabel={toastDismiss} copy={toastCopy}>
-              <VendorShell locale={locale} capabilities={navCapabilities}>
+              <VendorShell
+                locale={locale}
+                capabilities={navCapabilities}
+                vendorTypeViews={vendorTypeViews}
+              >
                 {children}
               </VendorShell>
             </ToastProvider>

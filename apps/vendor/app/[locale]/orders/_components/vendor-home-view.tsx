@@ -36,7 +36,10 @@ import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
+import { useVendorBusinessType } from "../../../../lib/use-vendor-business-type";
+
 import { OrderCard } from "./order-card";
+import { VendorTypeHomePanel } from "./vendor-type-home-panel";
 import { useDispatchCutoff } from "./order-guidance";
 import {
   createOrdersQueueClient,
@@ -49,12 +52,14 @@ import type { KycApplication } from "../../onboarding/_lib/types";
 
 type VendorHomeViewProps = {
   locale: string;
+  vendorTypeViews?: boolean;
 };
 
-export function VendorHomeView({ locale }: VendorHomeViewProps) {
+export function VendorHomeView({ locale, vendorTypeViews = false }: VendorHomeViewProps) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
+  const resolvedBusinessType = useVendorBusinessType(vendorTypeViews);
   const [dashboard, setDashboard] = useState<VendorDashboard | null>(null);
   const [analyticsSummary, setAnalyticsSummary] = useState<VendorAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -310,12 +315,15 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   });
 
   const shopLive = kycApproved;
+  const showTypePanel = vendorTypeViews && resolvedBusinessType !== null;
 
   return (
     <div className="flex flex-col gap-4 pb-4">
       <VendorRouteHeader title={t("home.title")} subtitle={t("home.eyebrow")} />
 
       <VendorQuickActionGrid locale={locale} />
+
+      {showTypePanel ? <VendorTypeHomePanel locale={locale} type={resolvedBusinessType} /> : null}
 
       <VendorShopStatusCard
         shopLive={shopLive}
@@ -416,7 +424,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       </VendorGrid>
 
-      {businessType ? (
+      {businessType && !showTypePanel ? (
         <section className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-text-3">
             {t("home.quickStart.eyebrow", { businessType })}

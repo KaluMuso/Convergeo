@@ -1383,6 +1383,56 @@
       "openQueue": "Tsegulani order queue",
       "confirmOrders": "Tsimikizani new orders"
     },
+    "typeViews": {
+      "eyebrow": "⚠ Tailored for {type}",
+      "types": {
+        "shop": "⚠ your shop",
+        "wholesaler": "⚠ wholesale",
+        "service_provider": "⚠ services",
+        "event_organiser": "⚠ events",
+        "transporter": "⚠ delivery",
+        "institution": "⚠ your organisation"
+      },
+      "shop": {
+        "heading": "⚠ Stock and orders first",
+        "body": "⚠ Keep listings up to date, then work the order queue.",
+        "links": { "stock": "⚠ Manage stock (listings)", "orders": "⚠ Orders queue" }
+      },
+      "wholesaler": {
+        "heading": "⚠ Wholesale tools up front",
+        "body": "⚠ Tiers, MOQ, quotes, and buyer sourcing shortcuts.",
+        "links": {
+          "tiers": "⚠ Price tiers (listings)",
+          "moq": "⚠ MOQ and bundles",
+          "quotes": "⚠ Quote requests",
+          "buyers": "⚠ Find buyers (source)"
+        }
+      },
+      "service_provider": {
+        "heading": "⚠ Jobs and quotes",
+        "body": "⚠ Your calendar lives in Services; RFQs and jobs stay one tap away.",
+        "links": {
+          "calendar": "⚠ Services calendar",
+          "quotes": "⚠ Open quote requests",
+          "jobs": "⚠ Jobs board"
+        }
+      },
+      "event_organiser": {
+        "heading": "⚠ Sales and check-in",
+        "body": "⚠ Track ticket sales, then scan at the door.",
+        "links": { "sales": "⚠ Event sales", "checkIn": "⚠ Scan tickets" }
+      },
+      "transporter": {
+        "heading": "⚠ Jobs and cash to remit",
+        "body": "⚠ Pick up delivery jobs and reconcile cash collections.",
+        "links": { "board": "⚠ Delivery jobs", "cash": "⚠ Cash to remit (payouts)" }
+      },
+      "institution": {
+        "heading": "⚠ Catalogue and profile",
+        "body": "⚠ Publish what you offer and keep public details accurate.",
+        "links": { "catalog": "⚠ Your catalogue", "profile": "⚠ Shop profile" }
+      }
+    },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
       "products": {
