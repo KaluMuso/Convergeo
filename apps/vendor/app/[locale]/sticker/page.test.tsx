@@ -11,7 +11,9 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: () => undefined }));
 vi.mock("@vergeo/i18n", () => ({
-  loadNamespace: async () => ({}),
+  loadNamespace: async () => ({
+    sticker: { meta: { title: "Shop sticker", description: "Print your QR" } },
+  }),
   LOCALES: ["en"],
 }));
 vi.mock("../../../lib/route-capabilities", () => ({
@@ -20,7 +22,7 @@ vi.mock("../../../lib/route-capabilities", () => ({
 vi.mock("../_components/vendor-page", () => ({ VendorPage: () => null }));
 vi.mock("./_components/sticker-view", () => ({ StickerView: () => null }));
 
-import StickerPage from "./page";
+import StickerPage, { generateMetadata } from "./page";
 
 beforeEach(() => {
   mocks.flagOn = false;
@@ -39,5 +41,12 @@ describe("sticker page", () => {
       params: Promise.resolve({ locale: "en" }),
     });
     expect(element).toBeTruthy();
+  });
+
+  it("exposes sticker metadata when the flag is on", async () => {
+    mocks.flagOn = true;
+    const meta = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
+    expect(meta.title).toBe("Shop sticker");
+    expect(meta.robots).toEqual({ index: false, follow: false });
   });
 });
