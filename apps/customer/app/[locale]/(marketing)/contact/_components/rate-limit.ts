@@ -4,7 +4,11 @@
  * first line of defence against bursts — not a distributed guarantee.
  */
 
-export type RateLimitResult = { allowed: boolean; remaining: number; resetAt: number };
+export type RateLimitResult = {
+  allowed: boolean;
+  remaining: number;
+  resetAt: number;
+};
 
 type Bucket = { count: number; resetAt: number };
 
@@ -32,7 +36,11 @@ export function checkRateLimit(
   }
 
   existing.count += 1;
-  return { allowed: true, remaining: limit - existing.count, resetAt: existing.resetAt };
+  return {
+    allowed: true,
+    remaining: limit - existing.count,
+    resetAt: existing.resetAt,
+  };
 }
 
 /** Test helper — clears all buckets. */

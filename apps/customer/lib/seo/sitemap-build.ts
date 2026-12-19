@@ -9,6 +9,8 @@
 
 import { buildAbsoluteUrl, buildLocaleCanonical, getSiteUrl } from "@vergeo/ui/src/seo/json-ld";
 
+import { getStorefrontAvailability } from "../storefront-availability";
+
 import { coerceSitemapId, sitemapLocales, SITEMAP_STATIC_SEGMENTS } from "./sitemap-eligibility";
 import { fetchEventSitemapSlugs } from "./sitemap-events";
 import {
@@ -124,6 +126,10 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
   const categoryChunkId = productChunks + 3;
   const serviceChunkId = productChunks + 4;
 
+  // Services and events stay out of the sitemap while their pilot flags are off
+  // (chunk ids stay stable; their chunks are simply empty).
+  const availability = await getStorefrontAvailability();
+
   if (id === 0) {
     const categoryEntries = await fetchCategorySitemapEntries();
     const hasPublicCategories = categoryEntries.some((row) => row.path !== "all");
@@ -133,6 +139,12 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
       for (const segment of SITEMAP_STATIC_SEGMENTS) {
         // Omit the empty categories hub from the sitemap (page is also noindex).
         if (segment === "categories" && !hasPublicCategories) {
+          continue;
+        }
+        if (
+          (segment === "services" && !availability.services) ||
+          (segment === "events" && !availability.events)
+        ) {
           continue;
         }
         entries.push(segment ? sitemapEntry(locale, {}, segment) : sitemapEntry(locale, {}));
@@ -167,6 +179,9 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
   }
 
   if (id === eventChunkId) {
+    if (!availability.events) {
+      return [];
+    }
     const eventSlugs = await fetchEventSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -196,6 +211,9 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
   }
 
   if (id === serviceChunkId) {
+    if (!availability.services) {
+      return [];
+    }
     const serviceSlugs = await fetchServiceSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {

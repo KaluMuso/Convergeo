@@ -65,6 +65,8 @@ function buildLabels(t: MarketingTranslator): ContactFormLabels {
       messageTooShort: t("form.validation.messageTooShort"),
       messageTooLong: t("form.validation.messageTooLong"),
       contactTooLong: t("form.validation.contactTooLong"),
+      contactRequired: t("form.validation.contactRequired"),
+      contactInvalid: t("form.validation.contactInvalid"),
     },
   };
 }
