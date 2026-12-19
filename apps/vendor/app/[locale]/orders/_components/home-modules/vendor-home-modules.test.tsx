@@ -70,6 +70,21 @@ describe("VendorHomeModules", () => {
     );
   });
 
+  it("shows wholesale when KYC wholesale capability is on", () => {
+    renderModules(
+      {
+        counts: { products: 0, services: null, events: null, wholesale: 0 },
+        kycCapabilities: { wholesale: true, organiseEvents: false },
+      },
+      { ...ALL_NAV, services: false, events: false },
+    );
+    expect(screen.getByTestId("vendor-home-module-wholesale")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a wholesale listing" })).toHaveAttribute(
+      "href",
+      "/en/listings/new#wholesale",
+    );
+  });
+
   it("shows events when events_live and organise_events are on", () => {
     renderModules(
       {

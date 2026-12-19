@@ -11,6 +11,7 @@ import { useVendorNavCapabilities } from "../../../_components/vendor-nav-capabi
 
 import { VendorHomeModuleProducts } from "./vendor-home-module-products";
 import { VendorHomeModuleEvents } from "./vendor-home-module-events";
+import { VendorHomeModuleWholesale } from "./vendor-home-module-wholesale";
 import { VendorHomeModuleServices } from "./vendor-home-module-services";
 
 export type VendorHomeModuleCounts = {
@@ -71,6 +72,9 @@ export function VendorHomeModules({
       ) : null}
       {visible.includes("events") ? (
         <VendorHomeModuleEvents locale={locale} eventCount={counts.events} />
+      ) : null}
+      {visible.includes("wholesale") ? (
+        <VendorHomeModuleWholesale locale={locale} wholesaleCount={counts.wholesale} />
       ) : null}
     </section>
   );

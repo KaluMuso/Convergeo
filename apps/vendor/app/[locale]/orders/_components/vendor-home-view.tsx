@@ -72,6 +72,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [productCount, setProductCount] = useState<number | null>(null);
   const [serviceCount, setServiceCount] = useState<number | null>(null);
   const [eventCount, setEventCount] = useState<number | null>(null);
+  const [wholesaleCount, setWholesaleCount] = useState<number | null>(null);
   const cutoff = useDispatchCutoff();
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -214,6 +215,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   useEffect(() => {
     if (!session) {
       setProductCount(null);
+      setWholesaleCount(null);
       return;
     }
     let cancelled = false;
@@ -225,10 +227,12 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         }
         const live = listings.filter((row) => row.status === "active" || row.status === "paused");
         setProductCount(live.length);
+        setWholesaleCount(listings.filter((row) => row.wholesale && row.status !== "draft").length);
       })
       .catch(() => {
         if (!cancelled) {
           setProductCount(null);
+          setWholesaleCount(null);
         }
       });
     return () => {
@@ -463,7 +467,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
           products: productCount,
           services: serviceCount,
           events: eventCount,
-          wholesale: null,
+          wholesale: wholesaleCount,
         }}
       />
 
