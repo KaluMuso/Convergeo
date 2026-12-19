@@ -267,10 +267,10 @@ The program's seven utility templates map onto the registry like this. Four are 
 | Program name        | Registry / Meta name | Status                         |
 | ------------------- | -------------------- | ------------------------------ |
 | `order_placed`      | `order_confirmed` (#1) | Exists, submit as is         |
-| `order_accepted`    | `order_accepted`     | **NEW, below**                 |
-| `out_for_delivery`  | `out_for_delivery`   | **NEW, below**                 |
+| `order_accepted`    | `order_accepted`     | **NEW, below.** Replaces the wording of `order_confirmed` (same event: vendor confirms). Code follow-up |
+| `out_for_delivery`  | `out_for_delivery`   | **NEW, below.** Replaces the wording of `order_shipped` at courier pickup. Code follow-up |
 | `delivered`         | `order_delivered` (#5) | Exists                       |
-| `refund_sent`       | `refund_sent`        | **NEW, below**                 |
+| `refund_sent`       | `refund_sent`        | **NEW, below.** Code in PR #1679 (flag `whatsapp_refund_sent`) |
 | `vendor_new_order`  | `vendor_new_order` (#6) | Exists                      |
 | `payout_sent`       | `payout_sent`        | Exists (4 variables)           |
 
