@@ -1065,4 +1065,20 @@ def test_claim_row_fails_closed_on_error(
         raise RuntimeError("db down")
 
     store.update_outbox = boom  # type: ignore[method-assign]
-    assert dispatcher.claim_row(seeded, now=datetime.now(UTC)) is False
+    assert dispatcher.claim_row(seeded) is False
+
+
+@pytest.mark.asyncio
+async def test_claim_lease_starts_at_claim_time_not_batch_start(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """A batch older than the lease must not give later rows an already-expired lease."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-lease")
+    batch_started = datetime.now(UTC) - timedelta(hours=1)
+
+    assert dispatcher.claim_row(copy.deepcopy(seeded)) is True
+
+    lease = datetime.fromisoformat(store.outbox[seeded["id"]]["next_retry_at"])
+    assert lease > datetime.now(UTC)
+    assert lease > batch_started + timedelta(hours=1)

@@ -428,7 +428,7 @@ class NotificationDispatcher:
             return len(data) > 0
         return bool(data)
 
-    def claim_row(self, fresh: dict[str, Any], *, now: datetime) -> bool:
+    def claim_row(self, fresh: dict[str, Any]) -> bool:
         """Atomically claim a pending row before sending (compare-and-swap on ``updated_at``).
 
         ``UPDATE ... WHERE id = ? AND status = 'pending' AND updated_at = <value we read>``:
@@ -442,7 +442,9 @@ class NotificationDispatcher:
         version = fresh.get("updated_at")
         if not row_id or not isinstance(version, str) or not version:
             return False
-        lease_until = now + timedelta(seconds=CLAIM_LEASE_SECONDS)
+        # From the real claim time, not the batch start: a long batch must not hand later
+        # rows an already-expired lease.
+        lease_until = datetime.now(UTC) + timedelta(seconds=CLAIM_LEASE_SECONDS)
         try:
             response = (
                 self.client.table(OUTBOX_TABLE)
@@ -564,7 +566,7 @@ class NotificationDispatcher:
             return "skipped"
 
         # Claim before any side effect (in-app row, send): two workers must never both send.
-        if not self.claim_row(fresh, now=now):
+        if not self.claim_row(fresh):
             return "skipped"
 
         payload = fresh.get("payload")
