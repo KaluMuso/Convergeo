@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -14,6 +15,8 @@ from app.services.refunds.execute import RefundExecutionResult, _coupon_share, e
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
+
+logger = logging.getLogger(__name__)
 
 # Pilot rule (King, 18 Dec 2026): a change-of-mind return refunds the full item price with
 # no deductions (no outbound delivery, no return transport, no restocking fee) and
@@ -231,6 +234,38 @@ def _assert_no_live_return_for_item(
             409,
             {"order_item_id": order_item_id},
         )
+
+
+def _release_return_without_refund(service_client: ServiceRoleClient, *, return_id: str) -> None:
+    """Free the item when the refund failed before any refund row existed.
+
+    The return row is inserted first. If ``execute_refund`` then fails before it writes a
+    refund (a refused payout destination, a lookup error), the return would stay
+    ``requested`` and the one-live-return check would refuse every retry. Only a return
+    with NO refund row is released; one whose refund exists (processing, failed, awaiting
+    the provider) keeps owning the item so it cannot be refunded twice.
+    """
+    from app.services.refunds.execute import _latest_refund_row
+
+    try:
+        if _latest_refund_row(service_client, source_key=f"return-{return_id}") is not None:
+            return
+        service_client.client.table("returns").update({"status": "rejected"}).eq(
+            "id", return_id
+        ).eq("status", "requested").execute()
+    except Exception:
+        logger.exception("could not release return %s after a failed refund", return_id)
+
+
+def _execute_refund_or_release(
+    service_client: ServiceRoleClient, *, return_id: str, **kwargs: Any
+) -> RefundExecutionResult:
+    """``execute_refund`` for this return; a failure that left no refund row frees the item."""
+    try:
+        return execute_refund(service_client=service_client, **kwargs)
+    except Exception:
+        _release_return_without_refund(service_client, return_id=return_id)
+        raise
 
 
 def _listing_id_for_order_item(
@@ -502,8 +537,9 @@ def create_lane2_return(
     if inserted is not None and inserted.get("id"):
         return_id = str(inserted["id"])
 
-    refund = execute_refund(
-        service_client=service_client,
+    refund = _execute_refund_or_release(
+        service_client,
+        return_id=return_id,
         order_id=order_id,
         lane=2,
         return_transport_ngwee=breakdown.return_transport,

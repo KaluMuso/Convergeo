@@ -92,3 +92,38 @@ def test_a_second_return_for_the_same_item_is_refused(status: str) -> None:
 def test_a_rejected_return_does_not_block_a_new_one() -> None:
     _assert_no_live_return_for_item(_client(["rejected"]), order_item_id="i")
     _assert_no_live_return_for_item(_client([]), order_item_id="i")
+
+
+def _release_client() -> MagicMock:
+    return MagicMock()
+
+
+def test_a_return_whose_refund_never_started_is_released_for_retry() -> None:
+    from app.services.returns import lane2
+
+    client = _release_client()
+    with patch("app.services.refunds.execute._latest_refund_row", return_value=None):
+        lane2._release_return_without_refund(client, return_id="r1")
+    update = client.client.table.return_value.update
+    update.assert_called_once_with({"status": "rejected"})
+
+
+def test_a_return_that_already_has_a_refund_row_keeps_owning_the_item() -> None:
+    from app.services.returns import lane2
+
+    client = _release_client()
+    with patch("app.services.refunds.execute._latest_refund_row", return_value={"id": "f"}):
+        lane2._release_return_without_refund(client, return_id="r1")
+    client.client.table.return_value.update.assert_not_called()
+
+
+def test_a_failed_refund_releases_the_return() -> None:
+    from app.services.returns import lane2
+
+    with (
+        patch.object(lane2, "execute_refund", side_effect=AppError("x", "boom", 503)),
+        patch.object(lane2, "_release_return_without_refund") as release,
+        pytest.raises(AppError),
+    ):
+        lane2._execute_refund_or_release(MagicMock(), return_id="r1", order_id="o")
+    release.assert_called_once()
