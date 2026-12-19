@@ -1369,7 +1369,29 @@
       "heading": "Do this now",
       "empty": "Nothing to do — no orders are waiting for you.",
       "emptyTitle": "All done",
-      "count": "{count, plural, one {# order needs you} other {# orders need you}}"
+      "count": "{count, plural, one {# order needs you} other {# orders need you}}",
+      "emptyByType": {
+        "orders": {
+          "title": "All done",
+          "body": "Nothing to do — no orders are waiting for you."
+        },
+        "requests": {
+          "title": "No requests yet",
+          "body": "New price requests and bookings will show here."
+        },
+        "tickets": {
+          "title": "Nothing to do yet",
+          "body": "Ticket sales and check-in tasks will show here."
+        },
+        "jobs": {
+          "title": "No jobs waiting",
+          "body": "New delivery jobs will show here as soon as they are assigned to you."
+        },
+        "enquiries": {
+          "title": "No questions yet",
+          "body": "Questions from the public will show here."
+        }
+      }
     },
     "actions": {
       "openQueue": "See orders",
@@ -1391,6 +1413,46 @@
         "heading": "Your events",
         "body": "Make events, set ticket prices and get your door team ready.",
         "cta": "See my events"
+      },
+      "typeLabels": {
+        "shop": "shop",
+        "wholesaler": "wholesale",
+        "service_provider": "services",
+        "event_organiser": "events",
+        "transporter": "transport and delivery",
+        "institution": "organisation"
+      },
+      "byType": {
+        "shop": {
+          "heading": "Your shop",
+          "body": "Keep your stock and prices up to date so buyers can order.",
+          "cta": "See my products"
+        },
+        "wholesaler": {
+          "heading": "Your wholesale stock",
+          "body": "List bulk items with their prices, then check new orders every day.",
+          "cta": "See my products"
+        },
+        "service_provider": {
+          "heading": "Your services",
+          "body": "Show your services and answer price requests.",
+          "cta": "See my services"
+        },
+        "event_organiser": {
+          "heading": "Your events",
+          "body": "Make events, set ticket prices and get your door team ready.",
+          "cta": "See my events"
+        },
+        "transporter": {
+          "heading": "Your delivery jobs",
+          "body": "See delivery jobs, collect parcels and confirm each handover.",
+          "cta": "See my jobs"
+        },
+        "institution": {
+          "heading": "Your page",
+          "body": "Keep your details up to date and answer questions from the public.",
+          "cta": "Open my profile"
+        }
       }
     },
     "businessArchetypes": {
