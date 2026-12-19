@@ -63,3 +63,12 @@ English first; add Bemba/Nyanja translations as separate template languages late
 
 ### Interim before the real number is live
 Test number covers all development + internal beta (5 recipients). If public beta starts before display-name/verification clears: SMS-only for order-critical messages. **Never WAHA** — a banned number mid-beta is a trust catastrophe the platform can't afford.
+
+## Production send guard (fail closed)
+
+Setting the token and phone number ID does NOT start WhatsApp sends. Two more env values, both closed by default:
+
+- `WHATSAPP_SEND_ENABLED=true`: master kill switch. Unset or anything else means no WhatsApp sends and WhatsApp-first digests go by email.
+- `WHATSAPP_PROD_ALLOWLIST`: comma-separated numbers allowed to receive WhatsApp (for example `+260971715270`). Empty or unset means nobody. `*` means everyone (set only at general launch).
+
+A blocked WhatsApp send counts as a permanent failure, so the same message goes by SMS/email as before. Remove `WHATSAPP_SEND_ENABLED` to stop all sends at once; restart the API after changing env.
