@@ -1,6 +1,4 @@
 {
-  "issue": 2356,
-  "description": "bem/nya keys whose on-disk value carries the ⚠ prefix: unreviewed draft text (English or machine-drafted vernacular), awaiting native review. The prefix is stripped at runtime in loadNamespace; the text itself is NOT verified English.",
   "bem": [
     "account.hub.description",
     "account.nav.people",
@@ -80,6 +78,9 @@
     "catalog.home.hero.placeholder.title",
     "catalog.home.meta.description",
     "catalog.home.rails.newTitle",
+    "catalog.home.rails.wholesale.body",
+    "catalog.home.rails.wholesale.cta",
+    "catalog.home.rails.wholesale.title",
     "catalog.home.sellCta.body",
     "catalog.home.sellCta.cta",
     "catalog.home.sellCta.title",
@@ -1260,6 +1261,9 @@
     "catalog.home.hero.placeholder.title",
     "catalog.home.meta.description",
     "catalog.home.rails.newTitle",
+    "catalog.home.rails.wholesale.body",
+    "catalog.home.rails.wholesale.cta",
+    "catalog.home.rails.wholesale.title",
     "catalog.home.sellCta.body",
     "catalog.home.sellCta.cta",
     "catalog.home.sellCta.title",
@@ -2360,5 +2364,6 @@
     "vendor.trial.banner",
     "vendor.trial.detail",
     "vendor.vendor.payout.pending"
-  ]
+  ],
+  "issue": 2362
 }
