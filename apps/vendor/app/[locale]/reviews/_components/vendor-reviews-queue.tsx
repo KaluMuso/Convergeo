@@ -53,7 +53,7 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
   const tR = useTranslations("vendor.requests.reviews");
   const tEmpty = useTranslations("vendor.boards.states.reviews");
   const tCommon = useTranslations("common");
-  const { session } = useSession();
+  const { session, loading: sessionLoading } = useSession();
   const [reviews, setReviews] = useState<VendorReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -64,7 +64,11 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
   const loadReviews = useCallback(async () => {
     const token = session?.access_token;
     if (!token) {
-      setLoading(false);
+      // Keep the skeleton up until the session has resolved, so a signed-in shop
+      // never sees "No reviews yet" for a moment (#1606).
+      if (!sessionLoading) {
+        setLoading(false);
+      }
       return;
     }
     setLoadFailed(false);
@@ -83,7 +87,7 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, sessionLoading]);
 
   useEffect(() => {
     void loadReviews();
@@ -110,6 +114,11 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
         setReviews((current) =>
           current.map((row) => (row.id === reviewId ? { ...row, ...updated } : row)),
         );
+        // Show the stored (masked) text, not what was typed (#1604).
+        setDrafts((current) => ({
+          ...current,
+          [reviewId]: updated.vendor_reply ?? current[reviewId] ?? "",
+        }));
       } catch {
         setActionError(t("errors.replyFailed"));
       } finally {
