@@ -70,7 +70,6 @@ _START_KEYWORDS = frozenset({"start", "subscribe", "unstop"})
 _DELIVERY_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 0}
 
 _ALL_CHANNELS_OFF = {"whatsapp": False, "sms": False, "email": False}
-_ALL_CHANNELS_ON = {"whatsapp": True, "sms": True, "email": True}
 
 
 class _ServiceRoleClient(Protocol):
@@ -379,11 +378,17 @@ def _enqueue_opt_confirmation(
     profile: dict[str, Any],
     inbound_message_id: str,
     kind: Literal["stop", "start"],
-) -> None:
+) -> Literal["queued", "duplicate", "unavailable"]:
+    """Queue the STOP/START confirmation; its unique dedupe key doubles as the replay guard.
+
+    ``queued`` = first time this inbound message id was seen; ``duplicate`` = Meta redelivered
+    it (or we already processed it); ``unavailable`` = could not claim (no phone, missing
+    copy, DB error), so the caller cannot prove the message is new.
+    """
     profile_id = str(profile.get("id", ""))
     phone = profile.get("phone")
     if not profile_id or not isinstance(phone, str) or not phone.strip():
-        return
+        return "unavailable"
 
     locale = profile.get("locale")
     locale_str = locale.strip().lower() if isinstance(locale, str) and locale.strip() else "en"
@@ -394,11 +399,11 @@ def _enqueue_opt_confirmation(
             "whatsapp opt confirmation skipped: missing i18n copy",
             extra={"profile_id": profile_id, "kind": kind, "locale": locale_str},
         )
-        return
+        return "unavailable"
 
     event_type = EVENT_OPT_STOP if kind == "stop" else EVENT_OPT_START
     try:
-        enqueue_outbox_row(
+        inserted = enqueue_outbox_row(
             client,
             event_type=event_type,
             entity_id=inbound_message_id,
@@ -421,6 +426,8 @@ def _enqueue_opt_confirmation(
                 "kind": kind,
             },
         )
+        return "unavailable"
+    return "queued" if inserted is not None else "duplicate"
 
 
 def _write_notif_prefs(
@@ -437,19 +444,32 @@ def _write_notif_prefs(
     ).execute()
 
 
+#: A START older than this is a late redelivery, not the person typing it now.
+_START_MAX_AGE_SECONDS = 600
+
+
+def _start_is_fresh(message_timestamp: str | None, *, now: datetime) -> bool:
+    """True only for a START whose Meta timestamp (epoch seconds) is recent. Fails closed."""
+    try:
+        sent_at = datetime.fromtimestamp(int(str(message_timestamp)), tz=UTC)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return False
+    age = (now - sent_at).total_seconds()
+    return -60 <= age <= _START_MAX_AGE_SECONDS
+
+
 def _handle_opt_keyword(
     client: Any,
     *,
     phone: str,
     keyword: str,
     inbound_message_id: str | None = None,
+    message_timestamp: str | None = None,
 ) -> bool:
     normalized = keyword.strip().lower()
     if normalized in _STOP_KEYWORDS:
-        prefs = dict(_ALL_CHANNELS_OFF)
         kind: Literal["stop", "start"] = "stop"
     elif normalized in _START_KEYWORDS:
-        prefs = dict(_ALL_CHANNELS_ON)
         kind = "start"
     else:
         return False
@@ -466,14 +486,42 @@ def _handle_opt_keyword(
         )
         return True
 
-    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
-    if inbound_message_id:
+    # Replay guard first: the confirmation row's unique dedupe key (event + message id)
+    # proves whether this exact inbound message was already handled.
+    claim = (
         _enqueue_opt_confirmation(
-            client,
-            profile=profile,
-            inbound_message_id=inbound_message_id,
-            kind=kind,
+            client, profile=profile, inbound_message_id=inbound_message_id, kind=kind
         )
+        if inbound_message_id
+        else "unavailable"
+    )
+
+    if kind == "stop":
+        # STOP is always safe to (re)apply: idempotent, and the safe direction.
+        prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
+    else:
+        # START re-subscribes WhatsApp only, and only for a message we can prove is new
+        # and current: not a redelivery, not an old message replayed after a later STOP.
+        if claim != "queued" or not _start_is_fresh(message_timestamp, now=datetime.now(UTC)):
+            logger.info(
+                "whatsapp START ignored (replay, stale or unverifiable)",
+                extra={
+                    "event": "opt_start_ignored",
+                    "profile_id": str(profile["id"]),
+                    "claim": claim,
+                },
+            )
+            return True
+        existing = profile.get("notif_prefs")
+        prefs = (
+            {k: v for k, v in existing.items() if isinstance(v, bool)}
+            if isinstance(existing, dict)
+            else {}
+        )
+        # Never switch SMS or email on: those are separate consents the person controls.
+        prefs["whatsapp"] = True
+
+    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
     logger.info(
         "whatsapp opt keyword applied",
         extra={
@@ -551,6 +599,7 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             phone=sender,
             keyword=body,
             inbound_message_id=message_id,
+            message_timestamp=str(item.get("timestamp")) if item.get("timestamp") else None,
         ):
             continue
 

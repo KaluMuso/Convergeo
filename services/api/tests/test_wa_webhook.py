@@ -4,6 +4,7 @@ import copy
 import hashlib
 import hmac
 import json
+import time
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime
@@ -298,7 +299,9 @@ def _inbound_payload(
     body: str,
     sender: str = PHONE_WA,
     message_id: str = "wamid.inbound",
+    timestamp: int | None = None,
 ) -> dict[str, Any]:
+    ts = str(int(time.time()) if timestamp is None else timestamp)
     return {
         "object": "whatsapp_business_account",
         "entry": [
@@ -314,7 +317,7 @@ def _inbound_payload(
                                 {
                                     "from": sender,
                                     "id": message_id,
-                                    "timestamp": "1710000001",
+                                    "timestamp": ts,
                                     "text": {"body": body},
                                     "type": "text",
                                 }
@@ -502,28 +505,94 @@ def test_duplicate_stop_inbound_does_not_double_enqueue_confirmation(
     assert store.outbox_inserts == 1
 
 
-def test_start_reenables_all_channels(
+def _post_opt(webhook_client: TestClient, **kwargs: Any) -> int:
+    body = json.dumps(_inbound_payload(**kwargs)).encode("utf-8")
+    response = webhook_client.post(
+        "/webhooks/whatsapp",
+        content=body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(body)},
+    )
+    return int(response.status_code)
+
+
+def test_start_reenables_whatsapp_only(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
     store.seed_profile(
         notif_prefs={"whatsapp": False, "sms": False, "email": False},
     )
-    body = json.dumps(_inbound_payload(body="start")).encode("utf-8")
 
-    response = webhook_client.post(
-        "/webhooks/whatsapp",
-        content=body,
-        headers={
-            "Content-Type": "application/json",
-            "X-Hub-Signature-256": _sign_body(body),
-        },
-    )
+    assert _post_opt(webhook_client, body="start", message_id="wamid.start-1") == 200
 
-    assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
-    assert prefs == {"whatsapp": True, "sms": True, "email": True}
+    # START must never switch on SMS or email.
+    assert prefs == {"whatsapp": True, "sms": False, "email": False}
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
+
+
+def test_start_keeps_existing_sms_and_email_choices(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": True, "email": False})
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-2") == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == {
+        "whatsapp": True,
+        "sms": True,
+        "email": False,
+    }
+
+
+def test_replayed_start_after_stop_does_not_resubscribe(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-3") == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-3") == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+    # Meta redelivers the old START (same message id): it must stay opted out.
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-3") == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+
+def test_stale_start_is_ignored(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    old = int(time.time()) - 3600
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-4", timestamp=old) == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID].get("whatsapp_opt_in_at") is None
+
+
+def test_stop_still_applies_when_replayed(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
+    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == {
+        "whatsapp": False,
+        "sms": False,
+        "email": False,
+    }
 
 
 def test_duplicate_status_events_are_idempotent(
