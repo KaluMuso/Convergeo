@@ -143,11 +143,11 @@
       },
       "lane2Refund": {
         "heading": "Volet 2 — Calcul du remboursement",
-        "body": "Remboursement = prix de l'article moins les frais de livraison aller moins le coût de transport retour moins des frais de remise en stock de 10 % (ajustables entre 5 % et 15 % selon les paramètres de la plateforme). Les remboursements sont versés sur votre numéro mobile money ou en crédit boutique instantané lorsque la fonctionnalité portefeuille sera disponible."
+        "body": "Si le vendeur accepte le retour pour changement d’avis, nous vous remboursons la totalité du prix de l’article. Les frais de livraison initiaux ne sont pas remboursés. Nous ne déduisons ni frais de remise en stock ni frais de transport retour."
       },
       "lane2Steps": {
         "heading": "Volet 2 — Comment retourner",
-        "body": "1. Vérifiez que l'annonce indique Retours acceptés. 2. Demandez un retour dans la fenêtre définie par le vendeur. 3. Expédiez ou déposez l'article comme indiqué. 4. Le vendeur confirme la réception en état d'origine. 5. Le remboursement est traité selon la formule ci-dessus."
+        "body": "1. Vérifiez que l'annonce indique Retours acceptés. 2. Demandez un retour dans la fenêtre définie par le vendeur. 3. Expédiez ou déposez l'article comme indiqué. 4. Le vendeur confirme la réception en état d'origine. 5. Nous remboursons la totalité du prix de l’article."
       },
       "escrow": {
         "heading": "Séquestre et remboursements après versement",
