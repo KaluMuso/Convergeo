@@ -203,6 +203,10 @@ def _notify_customer_refund_paid(
 
         sync_event_refund_job_for_refund(service_client, refund_id=str(refund_row["id"]))
 
+    # Payout committed as paid and the refund is completed: tell the customer
+    # (flag whatsapp_refund_sent, best-effort, deduped per payout).
+    _notify_vendor_payout(service_client, payout_id, sent=True)
+
 
 def _claim_first_dispatch(
     service_client: ServiceRoleClient,

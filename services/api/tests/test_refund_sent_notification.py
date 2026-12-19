@@ -111,3 +111,20 @@ def test_float_amount_is_rejected() -> None:
             "refund_sent",
             {"to": "+260971234567", "order_reference": "X", "amount_ngwee": 250.0},
         )
+
+
+def test_production_completion_path_sends_refund_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real success path (payouts.retry) must reach the notification, not just the helper."""
+    from app.services.payouts import retry
+
+    client = _client()
+    client.tables["refunds"].rows[0]["payout_ref"] = PAYOUT_ID
+    monkeypatch.setattr(retry, "complete_refund_from_provider_payout", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.events.refund_jobs.sync_event_refund_job_for_refund",
+        lambda *a, **k: None,
+    )
+    service = type("S", (), {"client": client})()
+    retry._notify_customer_refund_paid(service, payout_id=PAYOUT_ID, provider_status="successful")
+    retry._notify_customer_refund_paid(service, payout_id=PAYOUT_ID, provider_status="successful")
+    assert [r["template"] for r in _outbox(client)] == ["refund_sent"]
