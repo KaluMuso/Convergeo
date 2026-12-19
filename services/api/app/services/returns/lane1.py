@@ -975,11 +975,16 @@ def _buyer_visible_status(return_status: str, refund_status: str | None) -> str:
     A card or Mobile Money change-of-mind return refunds on the spot and its own row stays
     ``requested``, so reading it raw would say "waiting for the shop" after the money moved.
     A return still ``requested``/``approved`` with a live refund behind it reads as accepted
-    (refund on its way) or, once the refund completed, refunded.
+    (refund on its way) or, once the refund completed, refunded. A ``completed`` return whose
+    refund is still pending or paying out reads as accepted too, never as refunded early.
     """
-    if return_status not in {"requested", "approved"} or refund_status is None:
+    if refund_status is None or return_status not in {"requested", "approved", "completed"}:
         return return_status
-    return "completed" if refund_status == "completed" else "awaiting_hand_refund"
+    if refund_status == "completed":
+        return "completed"
+    # A lane-1 online return is marked completed when the shop accepts, but its payout may
+    # still be pending (or fail later), so "Refunded" waits for the refund itself.
+    return "awaiting_hand_refund"
 
 
 def list_customer_returns_for_order(

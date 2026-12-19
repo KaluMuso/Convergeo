@@ -1523,6 +1523,33 @@ def test_an_online_return_is_shown_by_its_refund_not_as_still_waiting(
     assert _buyer_rows(fake)[0]["status"] == shown
 
 
+@pytest.mark.parametrize(
+    ("refund_status", "shown"),
+    [
+        ("completed", "completed"),
+        ("awaiting_payout", "awaiting_hand_refund"),
+        ("processing", "awaiting_hand_refund"),
+    ],
+)
+def test_a_lane1_return_marked_completed_is_refunded_only_once_the_refund_is(
+    refund_status: str, shown: str
+) -> None:
+    """Shop accept marks the return completed while the payout is still pending."""
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="completed")
+    _add_refund(fake, source_key=f"return-{RETURN_A_ID}-refund", status=refund_status)
+
+    assert _buyer_rows(fake)[0]["status"] == shown
+
+
+def test_a_completed_return_with_a_failed_refund_is_left_as_it_is() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="completed")
+    _add_refund(fake, source_key=f"return-{RETURN_A_ID}-refund", status="failed")
+
+    assert _buyer_rows(fake)[0]["status"] == "completed"
+
+
 def test_a_requested_return_with_no_refund_still_reads_as_waiting() -> None:
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=False, status="requested")
