@@ -81,7 +81,6 @@ their own documented activation gates.
 | `funnel-abandon.json`             | Every 5m                                                     | `POST /internal/funnel/abandon-tick`                                                 | Sweep abandoned checkout funnels for analytics                                                                                                                                                                                                                                                                                                                                                                                                                      | M07-P08                |
 | `waha-intake-sweeps.json`         | Every 1h                                                     | `POST /internal/intake/{expire-sessions,purge-messages,purge-links}`                 | D35 intake ops: expire stale sessions via the guarded transition · null `raw_excerpt` past `purge_after` (§12 retention, IDs/dispositions kept) · delete expired **unredeemed** review links                                                                                                                                                                                                                                                                        | M18-P07                |
 | `waha-intake-digest.json`         | Daily 07:00 UTC                                              | `GET /internal/intake/metrics`                                                       | Reviewer-queue digest: sessions awaiting admin review, completion mix, listings created, drop dispositions → founder WhatsApp (Lane 1)                                                                                                                                                                                                                                                                                                                              | M18-P07                |
-| `waha-otp-handoff.json`           | Authenticated webhook (inactive; WAHA send disabled)         | Private WAHA `POST /api/sendText`                                                    | Source-only staging Supabase Auth OTP transport draft; see the [OTP draft gates](#otp-draft-gates). No runtime acceptance or delivery claim.                                                                                                                                                                                                                                                                                                                        | Staging OTP draft      |
 | `birthday-greetings.json`         | Daily 08:00 Africa/Lusaka                                    | `POST /internal/birthdays/tick` → `POST /internal/gifts/redact-tick`                 | Growth (flags `birthday_greetings` + `coupons`, default off): one consented birthday greeting (in-app + WhatsApp outbox, marketing class) and a single-use personal coupon per adult per calendar year — idempotent via `birthday_greetings` unique key; 29 Feb greeted on 28 Feb in non-leap years. Then redacts gift recipients' phone/message 30 days after the gift's orders finish (DPA)                                                                       | growth-coupons         |
 | `analytics-retention.json`        | Daily 03:00 UTC                                              | `POST /internal/analytics/{retention-tick,v2-retention-tick}`                        | DPA retention sweep: NULL person-links >30d (search_query_log / funnel_events / analytics_events), then the flag-gated analytics_v2 sweep (1A-07)                                                                                                                                                                                                                                                                                                                   | M16-P07                |
 | `analytics-rollup.json`           | Daily 02:15 UTC                                              | `POST /internal/analytics/rollup-tick`                                               | Flag-gated (`analytics_v2_rollups`) daily rollups: missing days of the last 7 plus yesterday → `analytics_daily_rollup` / `analytics_search_daily` (aggregates only)                                                                                                                                                                                                                                                                                                | Intel 1B-01            |
@@ -107,35 +106,9 @@ their own documented activation gates.
 > Consolidated review + **unchecked founder activation checklist** for backup **and** the shared
 > failure alert: `docs/ops/n8n-backup-and-alerts.md`.
 
-### OTP draft gates
+### OTP
 
-`infra/n8n/build-waha-otp-handoff.mjs` generates `waha-otp-handoff.json` locally.
-The draft is unpublished and inactive; its HMAC and WAHA send nodes are disabled. It consumes
-the Edge transport's signed version-1 envelope and returns only
-`{ accepted: true, requestId }` after a matching provider acceptance. `PENDING`
-alone is insufficient; acceptance is not handset delivery. There is no automatic
-retry or SMS fallback, including after an uncertain send outcome.
-
-Do not import, activate, or send from this draft. The repository-pinned n8n 1.82.1
-Crypto node is version 1 and requires a secret parameter; it does not declare a
-`crypto` credential. This template leaves that parameter empty and the HMAC node
-disabled: validated input has no calculated HMAC, so signature verification fails
-before reservation or provider work. An owner must separately review a supported secret binding without
-plaintext secrets in workflow exports. The actual target n8n version and all node
-and response behavior still require verification. The dedicated webhook, replay
-database, and WAHA credential IDs are placeholders, not provisioned credentials.
-See the [pinned Crypto node source](https://github.com/n8n-io/n8n/blob/n8n%401.82.1/packages/nodes-base/nodes/Crypto/Crypto.node.ts).
-
-Durable replay requires the separately owned private `otp_replay` schema, restricted
-login and pinned search path, expiry maintenance, and native concurrency/outage
-proof. Those dependencies are not applied by this unit. The draft stores only a
-request ID and expiry in its reservation query; it does not store OTP or phone
-content there. Completed, error, manual, and progress execution saving are disabled,
-but these settings do not prove zero in-flight persistence, backup retention, or
-operator access. Retention/deletion, backups, access, credential bindings, deployed
-Edge/Auth hook identity, and bounded staging acceptance remain owner gates. Keep
-`SMS_OTP_TRANSPORT=disabled` and `WAHA_OTP_ENABLED=false`; source selection defaults
-and placeholder references are not evidence of actual hosted configuration.
+The WAHA OTP handoff draft was removed (D35: sign-in codes use the official WhatsApp Cloud API or SMS only). Keep `SMS_OTP_TRANSPORT=disabled` until a transport is approved.
 
 ### Founder digest aggregates (`admin-digest.json`)
 
