@@ -110,7 +110,12 @@ export function ContactForm({ labels }: { labels: ContactFormLabels }) {
         />
       </FormField>
 
-      <FormField label={labels.contactLabel} errorMessage={errorText("contact")}>
+      <FormField
+        label={labels.contactLabel}
+        required
+        requiredMarker={labels.requiredMarker}
+        errorMessage={errorText("contact")}
+      >
         <Input
           name="contact"
           value={contact}

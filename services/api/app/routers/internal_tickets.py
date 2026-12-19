@@ -8,6 +8,7 @@ from app.core.internal_token import InternalTokenMisconfigured, resolve_internal
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.pilot_gate import require_events_live
 from app.services.tickets.purchase import (
     TicketCheckoutResult,
     add_ticket_to_checkout,
@@ -108,6 +109,7 @@ async def ticket_checkout(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: Annotated[Any, Depends(get_supabase_client)],
 ) -> TicketCheckoutResponse:
+    require_events_live(service)
     result = add_ticket_to_checkout(
         service,
         customer_id=current_user.id,
@@ -150,6 +152,7 @@ async def ticket_rsvp(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: Annotated[Any, Depends(get_supabase_client)],
 ) -> RsvpResponse:
+    require_events_live(service)
     _rate_limit_rsvp(request, current_user.id, service)
     result = rsvp(
         service,
