@@ -6,6 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/en/p/sample-product",
+}));
+
 import commonMessages from "../../../../../../packages/i18n/messages/en/common.json";
 
 import InstallPrompt, {
@@ -24,11 +28,7 @@ beforeEach(() => {
 
 function renderPrompt() {
   return render(
-    <NextIntlClientProvider
-      locale="en"
-      messages={{ common: commonMessages }}
-      onError={() => {}}
-    >
+    <NextIntlClientProvider locale="en" messages={{ common: commonMessages }} onError={() => {}}>
       <InstallPrompt />
     </NextIntlClientProvider>,
   );
@@ -54,13 +54,18 @@ describe("install prompt frequency cap", () => {
   it("suppresses within the re-prompt window, re-shows after it", () => {
     const now = 1_000_000_000_000;
     expect(shouldShowInstallPrompt(now - 1000, now)).toBe(false);
-    expect(shouldShowInstallPrompt(now - INSTALL_REPROMPT_MS - 1, now)).toBe(
-      true,
-    );
+    expect(shouldShowInstallPrompt(now - INSTALL_REPROMPT_MS - 1, now)).toBe(true);
   });
 });
 
 describe("install prompt component", () => {
+  it("lifts above the sticky buy box on product routes", () => {
+    renderPrompt();
+    fireBeforeInstall();
+    const shell = document.querySelector(".v-pwa-install-prompt");
+    expect(shell).toHaveClass("v-pwa-install-prompt--raised");
+  });
+
   it("appears on beforeinstallprompt and dismiss caps re-prompts", async () => {
     const user = userEvent.setup();
     renderPrompt();

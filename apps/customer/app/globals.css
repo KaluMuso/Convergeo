@@ -185,6 +185,28 @@ body {
   }
 }
 
+/* PWA install / update toast — clear the shop bottom tab bar and sticky buy box. */
+.v-pwa-install-prompt {
+  z-index: 45;
+}
+
+@media (max-width: 47.99rem) {
+  .v-pwa-install-prompt {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .v-pwa-install-prompt--raised {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 48rem) {
+  .v-pwa-install-prompt,
+  .v-pwa-install-prompt--raised {
+    bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Section header rows ("All categories", "View all") keep their right-hand link
    out of the floating-button column so the round buttons never cover it. */
 .v-fab-clear {

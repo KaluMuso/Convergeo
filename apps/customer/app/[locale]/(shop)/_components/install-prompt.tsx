@@ -1,7 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { hasStickyBuyBar } from "../../_components/floating-actions";
 
 /**
  * PWA install prompt + safe SW-update prompt — M16-P02.
@@ -20,10 +23,7 @@ export const INSTALL_DISMISS_KEY = "vergeo:pwa-install-dismissed-at";
 export const INSTALL_REPROMPT_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Frequency cap: show only if never dismissed, or the cap window has elapsed. */
-export function shouldShowInstallPrompt(
-  lastDismissedAt: number | null,
-  now: number,
-): boolean {
+export function shouldShowInstallPrompt(lastDismissedAt: number | null, now: number): boolean {
   if (lastDismissedAt === null || Number.isNaN(lastDismissedAt)) {
     return true;
   }
@@ -31,9 +31,7 @@ export function shouldShowInstallPrompt(
 }
 
 /** Ask a waiting service worker to activate — the app then reloads on takeover. */
-export function promptSkipWaiting(
-  registration: ServiceWorkerRegistration,
-): void {
+export function promptSkipWaiting(registration: ServiceWorkerRegistration): void {
   registration.waiting?.postMessage({ type: "SKIP_WAITING" });
 }
 
@@ -53,6 +51,8 @@ function readLastDismissed(): number | null {
 
 export default function InstallPrompt() {
   const t = useTranslations("common.install");
+  const pathname = usePathname() ?? "";
+  const raised = hasStickyBuyBar(pathname);
   const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
   const [installVisible, setInstallVisible] = useState(false);
   const [updateVisible, setUpdateVisible] = useState(false);
@@ -68,8 +68,7 @@ export default function InstallPrompt() {
       }
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
-    return () =>
-      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
 
   // Safe SW-update detection (never silently activates a new worker).
@@ -83,10 +82,7 @@ export default function InstallPrompt() {
       reloading = true;
       window.location.reload();
     };
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      onControllerChange,
-    );
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
     void navigator.serviceWorker.getRegistration().then((registration) => {
       if (!registration) return;
@@ -98,10 +94,7 @@ export default function InstallPrompt() {
         const installing = registration.installing;
         if (!installing) return;
         installing.addEventListener("statechange", () => {
-          if (
-            installing.state === "installed" &&
-            navigator.serviceWorker.controller
-          ) {
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
             updateRegRef.current = registration;
             setUpdateVisible(true);
           }
@@ -110,10 +103,7 @@ export default function InstallPrompt() {
     });
 
     return () => {
-      navigator.serviceWorker.removeEventListener(
-        "controllerchange",
-        onControllerChange,
-      );
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
     };
   }, []);
 
@@ -148,7 +138,14 @@ export default function InstallPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-[360px] p-3">
+    <div
+      className={[
+        "v-pwa-install-prompt fixed inset-x-0 mx-auto w-full max-w-[360px] p-3",
+        raised ? "v-pwa-install-prompt--raised" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {updateVisible ? (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4 shadow-2">
           <p className="text-body font-medium text-text">{t("updateBody")}</p>

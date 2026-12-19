@@ -172,6 +172,13 @@
       "viewAll": "All categories",
       "browseLabel": "Browse {category}"
     },
+    "mobileFooter": {
+      "navLabel": "Site links",
+      "terms": "Terms",
+      "returns": "Returns",
+      "help": "Help",
+      "contact": "Contact"
+    },
     "rails": {
       "newTitle": "New on Convergeo",
       "departmentTitle": "New in {category}",
