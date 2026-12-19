@@ -14,6 +14,8 @@ import {
   type OrderItem,
 } from "../../_components/orders-api";
 
+import { existingReturnStatus } from "./_components/return-status";
+
 import type { Metadata } from "next";
 
 const ReturnForm = dynamic(() => import("./_components/return-form").then((mod) => mod.ReturnForm));
@@ -78,7 +80,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
   let existingStatus: string | null = null;
   try {
     const mine = await api.listMyReturns(id);
-    existingStatus = mine.find((r) => r.order_item_id === orderItem.id)?.status ?? null;
+    existingStatus = existingReturnStatus(mine, orderItem.id);
   } catch {
     existingStatus = null;
   }
