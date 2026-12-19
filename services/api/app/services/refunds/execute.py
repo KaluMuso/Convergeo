@@ -409,6 +409,33 @@ def _post_post_release_clawback(
     return posted.id
 
 
+def _commission_still_returnable(service_client: ServiceRoleClient, order_id: str) -> int:
+    """Commission captured at release minus what earlier refunds already gave back."""
+    try:
+        captured = summarize_order_release_ledger(order_id).commission_captured_ngwee
+    except ReleaseAccountingError as exc:
+        raise AppError(
+            "refund_ledger_lookup_failed",
+            "Could not read the order's captured commission; retry the refund",
+            503,
+            {"order_id": order_id},
+        ) from exc
+    response = (
+        service_client.client.table("refunds")
+        .select("status, breakdown")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    returned = 0
+    for row in _rows(response):
+        if row.get("status") not in ACTIVE_REFUND_STATUSES:
+            continue
+        breakdown = row.get("breakdown")
+        if isinstance(breakdown, dict):
+            returned += _stored_commission_return(breakdown)
+    return max(0, captured - returned)
+
+
 def _stored_commission_return(breakdown: Mapping[str, Any]) -> int:
     raw = breakdown.get("commission_return_ngwee")
     return raw if isinstance(raw, int) and raw > 0 else 0
@@ -1153,6 +1180,18 @@ def execute_refund(
                 item_ngwee=commission_basis,
                 listing_id=commission_listing_id,
             )
+            if coupon_share.promo_return_ngwee > 0:
+                # Platform-funded coupon: the split is not bounded against the promo
+                # share yet, so keep the old full-net clawback (pilot coupons are
+                # vendor-funded only).
+                commission_back = 0
+            if commission_back > 0:
+                # Never return more than the commission actually captured at release
+                # (a pre-release partial refund scaled it) less earlier returns.
+                commission_back = min(
+                    commission_back,
+                    _commission_still_returnable(service_client, order_id),
+                )
             if commission_back > 0:
                 breakdown["commission_return_ngwee"] = commission_back
     if coupon_share.discount_ngwee > 0:

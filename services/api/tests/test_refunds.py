@@ -671,7 +671,7 @@ class TestExecuteRefundPaths:
         assert call["vendor_retained_ngwee"] == 0
 
     def _post_release_full_item(
-        self, mock_post: MagicMock, *, existing: dict | None = None
+        self, mock_post: MagicMock, *, existing: dict | None = None, captured: int = 10_000
     ) -> tuple[FakeSupabaseClient, Any]:
         mock_post.return_value = _posted_txn("post-lane2-full")
         fake = FakeSupabaseClient()
@@ -691,8 +691,8 @@ class TestExecuteRefundPaths:
         released = OrderReleaseLedgerSummary(
             order_id=ORDER_ID,
             charge_received_ngwee=105_000,
-            commission_captured_ngwee=10_000,
-            vendor_released_ngwee=95_000,
+            commission_captured_ngwee=captured,
+            vendor_released_ngwee=105_000 - captured,
             refund_drained_ngwee=0,
         )
         service = FakeServiceClient(fake)
@@ -734,6 +734,16 @@ class TestExecuteRefundPaths:
         assert call["clawback_ngwee"] == 100_000
         assert call["commission_return_ngwee"] == 10_000
         assert fake.tables["refunds"].rows[0]["breakdown"]["commission_return_ngwee"] == 10_000
+
+    @patch("app.services.refunds.execute.post_transaction")
+    def test_commission_return_never_exceeds_the_commission_actually_captured(
+        self, mock_post: MagicMock
+    ) -> None:
+        """A pre-release partial refund scaled the capture to 500: only 500 comes back."""
+        fake, _ = self._post_release_full_item(mock_post, captured=500)
+
+        assert mock_post.call_args.kwargs["commission_return_ngwee"] == 500
+        assert fake.tables["refunds"].rows[0]["breakdown"]["commission_return_ngwee"] == 500
 
     @patch("app.services.refunds.execute.post_transaction")
     def test_vendor_coupon_commission_return_uses_the_discounted_basis(
