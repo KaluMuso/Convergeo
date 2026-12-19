@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, describe, expect, it } from "vitest";
+
+import vendorMessages from "../../../../../../../packages/i18n/messages/en/vendor.json";
+import { VendorNavCapabilitiesProvider } from "../../../_components/vendor-nav-capabilities-context";
+
+import { VendorHomeModules } from "./vendor-home-modules";
+
+import type { VendorNavCapabilities } from "../../../../../lib/nav-capabilities";
+import type { ComponentProps } from "react";
+
+afterEach(() => {
+  cleanup();
+});
+
+const ALL_NAV: VendorNavCapabilities = {
+  home: true,
+  orders: true,
+  listings: true,
+  source: true,
+  scan: true,
+  returns: true,
+  analytics: true,
+  services: true,
+  events: true,
+  rfq: false,
+  jobs: false,
+  clips: false,
+  reviews: true,
+  questions: true,
+  profile: true,
+  payouts: true,
+  disputes: true,
+  intake: false,
+  coupons: false,
+  settings: true,
+  offers: false,
+  extras: true,
+};
+
+function renderModules(
+  props: Partial<ComponentProps<typeof VendorHomeModules>> = {},
+  nav: VendorNavCapabilities = { ...ALL_NAV, services: false, events: false },
+) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={{ vendor: vendorMessages }}>
+      <VendorNavCapabilitiesProvider capabilities={nav}>
+        <VendorHomeModules
+          locale="en"
+          kycCapabilities={{ wholesale: false, organiseEvents: false }}
+          counts={{ products: 0, services: null, events: null, wholesale: null }}
+          {...props}
+        />
+      </VendorNavCapabilitiesProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("VendorHomeModules", () => {
+  it("always shows the products module with an empty-state CTA", () => {
+    renderModules();
+    expect(screen.getByTestId("vendor-home-module-products")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add your first product" })).toHaveAttribute(
+      "href",
+      "/en/listings/new",
+    );
+  });
+
+  it("hides services until the services_live gate is on", () => {
+    renderModules({}, { ...ALL_NAV, services: true, events: false });
+    expect(screen.queryByTestId("vendor-home-module-services")).not.toBeInTheDocument();
+  });
+});

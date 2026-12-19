@@ -72,6 +72,11 @@ function application(userId: string, status: KycStatus = "draft"): KycApplicatio
     rejection_reason: null,
     rejected_docs: null,
     updated_at: "",
+    capabilities: {
+      wholesale: false,
+      organise_events: false,
+      directory_verified: false,
+    },
   };
 }
 

@@ -11,6 +11,7 @@ import { isVendorAuthSetupPath } from "../../../lib/password-recovery-path";
 import { BusinessSwitcher } from "./business-switcher";
 import { TrialBanner } from "./trial-banner";
 import { VendorNav } from "./vendor-nav";
+import { VendorNavCapabilitiesProvider } from "./vendor-nav-capabilities-context";
 import { VendorNotificationBell } from "./vendor-notification-bell";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
@@ -88,7 +89,9 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
       <div className="flex min-h-0 flex-1">
         <VendorNav locale={locale} capabilities={capabilities} />
         <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-          {children}
+          <VendorNavCapabilitiesProvider capabilities={capabilities}>
+            {children}
+          </VendorNavCapabilitiesProvider>
         </div>
       </div>
     </div>

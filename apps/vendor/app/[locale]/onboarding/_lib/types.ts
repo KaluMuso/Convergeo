@@ -36,6 +36,11 @@ export type KycApplication = {
   rejection_reason: string | null;
   rejected_docs: KycDocType[] | null;
   updated_at: string;
+  capabilities: {
+    wholesale: boolean;
+    organise_events: boolean;
+    directory_verified: boolean;
+  };
 };
 
 export type OnboardingDraft = {

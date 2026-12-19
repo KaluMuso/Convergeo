@@ -33,9 +33,11 @@ import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
+import { homeKycCapabilitiesFromApplication } from "../_lib/home-kyc-capabilities";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
+import { VendorHomeModules } from "./home-modules/vendor-home-modules";
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
 import {
@@ -65,6 +67,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [payoutMissing, setPayoutMissing] = useState<boolean | null>(null);
   const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
+  const [productCount, setProductCount] = useState<number | null>(null);
   const cutoff = useDispatchCutoff();
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -202,6 +205,31 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     };
   }, [manageClient, session]);
 
+  useEffect(() => {
+    if (!session) {
+      setProductCount(null);
+      return;
+    }
+    let cancelled = false;
+    void manageClient
+      .listListings()
+      .then((listings) => {
+        if (cancelled) {
+          return;
+        }
+        const live = listings.filter((row) => row.status === "active" || row.status === "paused");
+        setProductCount(live.length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProductCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manageClient, session]);
+
   if (sessionLoading || (loading && !dashboard)) {
     return <DashboardSkeleton label={t("home.loading")} />;
   }
@@ -253,51 +281,8 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     businessArchetype === "service_professional" ||
     (businessArchetype === null && category === "services");
   const isEventOrganiser = businessArchetype === "event_organiser";
-  let businessType: string | null = null;
-  switch (businessArchetype) {
-    case "market_trader":
-      businessType = t("home.businessArchetypes.market_trader");
-      break;
-    case "registered_retailer":
-      businessType = t("home.businessArchetypes.registered_retailer");
-      break;
-    case "service_professional":
-      businessType = t("home.businessArchetypes.service_professional");
-      break;
-    case "manufacturer":
-      businessType = t("home.businessArchetypes.manufacturer");
-      break;
-    case "importer_wholesaler":
-      businessType = t("home.businessArchetypes.importer_wholesaler");
-      break;
-    case "event_organiser":
-      businessType = t("home.businessArchetypes.event_organiser");
-      break;
-  }
-  if (businessType === null) {
-    switch (category) {
-      case "electronics":
-        businessType = t("home.businessTypes.electronics");
-        break;
-      case "home":
-        businessType = t("home.businessTypes.home");
-        break;
-      case "fashion_beauty":
-        businessType = t("home.businessTypes.fashion_beauty");
-        break;
-      case "services":
-        businessType = t("home.businessTypes.services");
-        break;
-      case "groceries":
-        businessType = t("home.businessTypes.groceries");
-        break;
-      case "other":
-        businessType = t("home.businessTypes.other");
-        break;
-      default:
-        businessType = null;
-    }
-  }
+
+  const homeKycCapabilities = homeKycCapabilitiesFromApplication(kycApp);
 
   const tasks = buildHomeTasks({
     kycOverall,
@@ -315,7 +300,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     <div className="flex flex-col gap-4 pb-4">
       <VendorRouteHeader title={t("home.title")} subtitle={t("home.eyebrow")} />
 
-      <VendorQuickActionGrid locale={locale} />
+      <VendorQuickActionGrid locale={locale} kycCapabilities={homeKycCapabilities} />
 
       <VendorShopStatusCard
         shopLive={shopLive}
@@ -416,53 +401,16 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       </VendorGrid>
 
-      {businessType ? (
-        <section className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-            {t("home.quickStart.eyebrow", { businessType })}
-          </p>
-          {isServicesVendor ? (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.services.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.services.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/services`}
-              >
-                {t("home.quickStart.services.cta")}
-              </Link>
-            </>
-          ) : isEventOrganiser ? (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.events.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.events.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/events`}
-              >
-                {t("home.quickStart.events.cta")}
-              </Link>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.products.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.products.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/listings`}
-              >
-                {t("home.quickStart.products.cta")}
-              </Link>
-            </>
-          )}
-        </section>
-      ) : null}
+      <VendorHomeModules
+        locale={locale}
+        kycCapabilities={homeKycCapabilities}
+        counts={{
+          products: productCount,
+          services: null,
+          events: null,
+          wholesale: null,
+        }}
+      />
 
       <section
         className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}

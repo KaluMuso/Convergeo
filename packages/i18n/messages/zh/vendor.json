@@ -1327,6 +1327,45 @@
       "openQueue": "查看订单",
       "confirmOrders": "确认新订单"
     },
+    "modules": {
+      "ariaLabel": "您的销售模块",
+      "products": {
+        "title": "商品",
+        "body": "及时更新价格和库存，方便买家比价。",
+        "cta": "查看我的商品",
+        "emptyTitle": "第一件商品",
+        "emptyBody": "添加商品，让买家可以找到并下单。",
+        "emptyCta": "添加第一件商品",
+        "count": "{count, plural, other {# 件在售商品}}"
+      },
+      "services": {
+        "title": "服务",
+        "body": "更新价目表并回复预约与询价。",
+        "cta": "查看我的服务",
+        "emptyTitle": "第一项服务",
+        "emptyBody": "列出您提供的服务，方便买家询价或预约。",
+        "emptyCta": "添加第一项服务",
+        "count": "{count, plural, other {# 项服务}}"
+      },
+      "events": {
+        "title": "活动",
+        "body": "查看票务销售并为检票做好准备。",
+        "cta": "查看我的活动",
+        "emptyTitle": "第一个活动",
+        "emptyBody": "创建活动并设置票种后即可开售。",
+        "emptyCta": "创建第一个活动",
+        "count": "{count, plural, other {# 个活动}}"
+      },
+      "wholesale": {
+        "title": "批发与大单",
+        "body": "为已认证企业买家设置阶梯价与起订量。",
+        "cta": "查看批发商品",
+        "emptyTitle": "批发定价",
+        "emptyBody": "在商品上开启批发，向认证企业批量销售。",
+        "emptyCta": "添加批发商品",
+        "count": "{count, plural, other {# 个批发商品}}"
+      }
+    },
     "quickStart": {
       "eyebrow": "为您的{businessType}业务",
       "products": {

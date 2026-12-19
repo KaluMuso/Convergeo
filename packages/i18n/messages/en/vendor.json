@@ -1375,6 +1375,45 @@
       "openQueue": "See orders",
       "confirmOrders": "Say yes to new orders"
     },
+    "modules": {
+      "ariaLabel": "Your selling modules",
+      "products": {
+        "title": "Products",
+        "body": "Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "Your first product",
+        "emptyBody": "Add a product so buyers can find and order from your shop.",
+        "emptyCta": "Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "Services",
+        "body": "Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "Your first service",
+        "emptyBody": "List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "Events",
+        "body": "Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "Your first event",
+        "emptyBody": "Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "Wholesale and bulk",
+        "body": "Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "Wholesale pricing",
+        "emptyBody": "Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
+    },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
       "products": {
