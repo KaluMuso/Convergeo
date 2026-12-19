@@ -12,6 +12,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services.rfq.broadcast import RFQ_MATCH_EVENT
+from app.services.rfq.quote_expiry import persist_expired_submitted_quotes
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -43,6 +44,14 @@ class FakeQuery:
 
     def eq(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("eq", column, value))
+        return self
+
+    def lte(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("lte", column, value))
+        return self
+
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gt", column, value))
         return self
 
     def in_(self, column: str, values: list[Any]) -> FakeQuery:
@@ -122,7 +131,12 @@ class FakeQuery:
 
     def _matches(self, row: dict[str, Any]) -> bool:
         for op, column, value in self._filters:
-            if op == "eq" and row.get(column) != value:
+            cell = row.get(column)
+            if op == "eq" and cell != value:
+                return False
+            if op == "lte" and not (cell is not None and str(cell) <= str(value)):
+                return False
+            if op == "gt" and not (cell is not None and str(cell) > str(value)):
                 return False
         if self._in_filter is not None:
             column, values = self._in_filter
@@ -135,6 +149,10 @@ class FakeQuery:
         for op, column, value in self._filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "lte":
+                rows = [row for row in rows if row.get(column) is not None and str(row[column]) <= str(value)]
+            elif op == "gt":
+                rows = [row for row in rows if row.get(column) is not None and str(row[column]) > str(value)]
         if self._in_filter is not None:
             column, values = self._in_filter
             rows = [row for row in rows if row.get(column) in values]
@@ -417,7 +435,44 @@ class TestQuoteValidityExpiry:
         expired_row = next(
             row for row in seeded_fake.tables["job_quotes"].rows if row["id"] == QUOTE_B_ID
         )
-        assert expired_row["status"] == "expired"
+        assert expired_row["status"] == "submitted"
+
+    def test_list_quotes_does_not_persist_expiry(
+        self, seeded_fake: FakeSupabaseClient
+    ) -> None:
+        for row in seeded_fake.tables["job_quotes"].rows:
+            if row["id"] == QUOTE_B_ID:
+                row["expires_at"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+                row["status"] = "submitted"
+
+        client = _make_client_app(
+            seeded_fake,
+            CurrentUser(id=CUSTOMER_A_ID, roles=frozenset({"customer"}), token="token-c"),
+        )
+        client.get(f"/jobs/{JOB_ID}/quotes")
+        client.get(f"/jobs/{JOB_ID}/quotes")
+        expired_row = next(
+            row for row in seeded_fake.tables["job_quotes"].rows if row["id"] == QUOTE_B_ID
+        )
+        assert expired_row["status"] == "submitted"
+
+    def test_expire_quotes_tick_persists_eligible_rows(
+        self, seeded_fake: FakeSupabaseClient
+    ) -> None:
+        accepted = next(
+            row for row in seeded_fake.tables["job_quotes"].rows if row["id"] == QUOTE_A_ID
+        )
+        accepted["status"] = "accepted"
+        expired = next(
+            row for row in seeded_fake.tables["job_quotes"].rows if row["id"] == QUOTE_B_ID
+        )
+        expired["expires_at"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+        expired["status"] = "submitted"
+
+        updated, _ = persist_expired_submitted_quotes(seeded_fake.client)
+        assert updated == 1
+        assert expired["status"] == "expired"
+        assert accepted["status"] == "accepted"
 
     @pytest.mark.parametrize("job_status", ["accepted", "completed"])
     def test_accepted_quote_remains_visible_after_offer_deadline(
