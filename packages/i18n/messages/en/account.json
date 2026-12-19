@@ -258,6 +258,7 @@
     "returnsTitle": "Returns & problems",
     "returnsBody": "Request a return or report a problem on a paid order. We hold Mobile Money and card payments in escrow until delivery is confirmed.",
     "returnsCta": "Start from your orders",
+    "returnsRedirecting": "Taking you to your orders…",
     "savedTitle": "Saved items",
     "savedEmpty": "No saved products on this device yet.",
     "savedCount": "{count} saved on this device",

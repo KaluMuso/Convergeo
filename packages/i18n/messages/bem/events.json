@@ -246,6 +246,7 @@
     "cancelling": "Ilecancel…",
     "cancelledNotice": "Transfer yacancelwa.",
     "pendingNotice": "Pending transfer ku {phone}",
+    "loginRequired": "⚠ Sign in to transfer this ticket",
     "claimBanner": {
       "title": "Umwanakashi amutumine ticket",
       "body": "{event} itampa {datetime}. Pokeni before ilexpira.",

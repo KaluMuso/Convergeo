@@ -41,6 +41,7 @@
     "returnsTitle": "Returns ndi mavuto",
     "returnsBody": "Pemphani return kapena nenani vuto pa order yolipidwa. Timasunga ndalama za Mobile Money ndi card mu escrow mpaka kutumiza kutsimikizidwe.",
     "returnsCta": "Yambani kuchokera ku ma-order anu",
+    "returnsRedirecting": "⚠ Taking you to your orders…",
     "savedTitle": "Zosungidwa",
     "savedEmpty": "Palibe zosungidwa pa device iyi.",
     "savedCount": "Zosungidwa {count} pa device iyi",

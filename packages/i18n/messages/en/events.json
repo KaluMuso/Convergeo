@@ -246,6 +246,7 @@
     "cancelling": "Cancelling…",
     "cancelledNotice": "Transfer cancelled.",
     "pendingNotice": "Waiting for {phone} to accept this ticket",
+    "loginRequired": "Sign in to transfer this ticket",
     "claimBanner": {
       "title": "A friend sent you a ticket",
       "body": "{event} starts {datetime}. Claim it before it expires.",

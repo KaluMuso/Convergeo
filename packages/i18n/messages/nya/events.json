@@ -246,6 +246,7 @@
     "cancelling": "Ikucancel…",
     "cancelledNotice": "Transfer yacancelled.",
     "pendingNotice": "Pending transfer ku {phone}",
+    "loginRequired": "⚠ Sign in to transfer this ticket",
     "claimBanner": {
       "title": "Bwenzi akutumizirani ticket",
       "body": "{event} imayamba {datetime}. Pezani isanathe.",

@@ -51,7 +51,10 @@ export default async function AccountProfilePage({ params }: PageProps) {
   const showBirthday = config.birthdays || Boolean(birthday?.consented);
 
   return (
-    <section className="space-y-4 sm:space-y-6">
+    <section
+      className="min-w-0 space-y-4 overflow-x-hidden sm:space-y-6"
+      data-testid="profile-page"
+    >
       <header className="max-w-2xl space-y-1">
         <h2 className="font-display text-h2 text-display-ink">{t("profile.title")}</h2>
         <p className="text-sm text-text-2">{t("profile.description")}</p>
