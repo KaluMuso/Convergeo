@@ -66,7 +66,8 @@
     "facebookAria": "⚠ Convergeo pa Facebook",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
-    "countryCode": "ZM"
+    "countryCode": "ZM",
+    "whatsappAria": "⚠ Message Convergeo on WhatsApp"
   },
   "toast": {
     "dismiss": "Dismiss notification",

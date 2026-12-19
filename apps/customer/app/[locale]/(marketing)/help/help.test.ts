@@ -110,12 +110,14 @@ describe("payment help copy (live MoMo + escrow)", () => {
     }
   });
 
-  it("help CTA offers no WhatsApp while WhatsApp is not live", async () => {
+  it("help CTA includes call and WhatsApp labels for pilot support", async () => {
     const { default: marketing } =
       await import("../../../../../../packages/i18n/messages/en/marketing.json");
     const cta = (marketing as { help: { cta: Record<string, string> } }).help.cta;
-    expect(cta.whatsapp).toBeUndefined();
+    expect(cta.whatsapp).toMatch(/whatsapp/i);
     expect(cta.phone).toContain("+260761359005");
+    expect(cta.body).toMatch(/whatsapp/i);
+    expect(cta.body).not.toMatch(/reply by email/i);
   });
 });
 

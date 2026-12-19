@@ -9,6 +9,12 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 
+import {
+  buildWhatsappLink,
+  getSupportPhoneDisplay,
+  getSupportPhoneTelHref,
+} from "../contact/_components/config";
+import { SupportChannelLinks } from "../contact/_components/support-channel-links";
 import { HelpSearch } from "./_components/help-search";
 import { buildSearchIndex, getAllArticles, isHelpArticleVisible } from "./_lib/content";
 
@@ -64,9 +70,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-// King, 11 Dec 2026: pilot support number is +260761359005 (call-only), hours Mon–Sat 08:00–18:00.
-const SUPPORT_PHONE = "+260761359005";
-
 export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -77,6 +80,9 @@ export default async function HelpPage({ params }: PageProps) {
     getAllArticles().filter((article) => isHelpArticleVisible(article, availability)),
   );
   const clientMessages = await loadMarketing(locale);
+  const phoneHref = getSupportPhoneTelHref();
+  const phoneDisplay = getSupportPhoneDisplay();
+  const whatsappHref = buildWhatsappLink();
 
   return (
     <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -94,16 +100,19 @@ export default async function HelpPage({ params }: PageProps) {
       <section className="mx-auto mt-6 max-w-3xl space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
         <h2 className="font-display text-h2 text-display-ink">{t("cta.heading")}</h2>
         <p className="text-body text-text-2">{t("cta.body")}</p>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3">
           <LinkButton href={`/${locale}/contact`} variant="secondary" LinkComponent={Link}>
             {t("cta.contact")}
           </LinkButton>
-          <a
-            className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-body font-medium text-text"
-            href={`tel:${SUPPORT_PHONE}`}
-          >
-            {t("cta.phone")}
-          </a>
+          <SupportChannelLinks
+            phoneHref={phoneHref}
+            phoneLabel={phoneDisplay ? t("cta.phone") : null}
+            whatsappHref={whatsappHref}
+            whatsappLabel={t("cta.whatsapp")}
+            phoneVariant="secondary"
+            whatsappVariant="secondary"
+            testIdPrefix="help-cta"
+          />
         </div>
       </section>
     </main>

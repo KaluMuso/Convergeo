@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,6 +21,7 @@ const labels = {
   facebookAria: "Facebook",
   instagramAria: "Instagram",
   emailAria: "Email",
+  whatsappAria: "WhatsApp support",
 };
 
 describe("TopUtilityBar X link", () => {
@@ -28,6 +32,7 @@ describe("TopUtilityBar X link", () => {
         labels={labels}
         links={{
           phoneHref: null,
+          whatsappHref: null,
           emailHref: "mailto:a@b.co",
           facebook: "https://www.facebook.com/convergeozm",
           instagram: "https://www.instagram.com/convergeozm",
@@ -38,13 +43,39 @@ describe("TopUtilityBar X link", () => {
     expect(screen.getByLabelText("Instagram")).toBeTruthy();
   });
 
+  it("renders phone and WhatsApp in the contact strip when links are set", () => {
+    render(
+      <TopUtilityBar
+        locale="en"
+        labels={{ ...labels, phone: "+260761359005" }}
+        links={{
+          phoneHref: "tel:+260761359005",
+          whatsappHref: "https://wa.me/260761359005",
+          emailHref: "mailto:a@b.co",
+          facebook: null,
+          instagram: null,
+        }}
+      />,
+    );
+    expect(screen.getByText("+260761359005")).toBeTruthy();
+    expect(screen.getByLabelText("WhatsApp support")).toHaveAttribute(
+      "href",
+      "https://wa.me/260761359005",
+    );
+  });
+
   it("renders no X link even when the X env var is set", () => {
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_TWITTER_URL", "https://x.com/somehandle");
     render(
       <TopUtilityBar
         locale="en"
         labels={labels}
-        links={{ phoneHref: null, emailHref: "mailto:a@b.co", ...getSocialLinks() }}
+        links={{
+          phoneHref: null,
+          whatsappHref: null,
+          emailHref: "mailto:a@b.co",
+          ...getSocialLinks(),
+        }}
       />,
     );
     expect(screen.queryByLabelText("X")).toBeNull();

@@ -48,18 +48,19 @@
   "contact": {
     "meta": {
       "title": "Contacter Convergeo",
-      "description": "Contactez l'équipe Convergeo par téléphone ou par e-mail, ou envoyez-nous un message et nous vous répondrons par e-mail."
+      "description": "Appelez ou écrivez à l'équipe Convergeo sur WhatsApp, ou envoyez-nous un message."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "Appelez-nous ou écrivez-nous, ou envoyez un message ci-dessous et nous répondrons par e-mail."
+      "subhead": "Appelez-nous ou contactez-nous sur WhatsApp, ou envoyez un message ci-dessous."
     },
     "call": {
-      "heading": "Appelez-nous ou écrivez-nous",
-      "body": "Appelez notre équipe d'assistance au +260761359005 ou écrivez à support@vergeo5.com — du lundi au samedi, de 08h00 à 18h00.",
+      "heading": "Appelez-nous ou écrivez sur WhatsApp",
+      "body": "Joignez notre équipe au +260761359005 ou sur WhatsApp — du lundi au samedi, de 08h00 à 18h00.",
       "cta": "Appeler le +260761359005",
-      "hint": "Vous préférez l'e-mail ? Écrivez à support@vergeo5.com."
+      "hint": "Vous préférez WhatsApp ? Utilisez le bouton ci-dessus — nous répondons pendant les heures d'assistance.",
+      "whatsappCta": "Nous écrire sur WhatsApp"
     },
     "hours": {
       "heading": "Nos horaires",
@@ -128,7 +129,9 @@
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
       "contact": "Envoyez-nous un message",
-      "phone": "Appeler le +260761359005"
+      "phone": "Appeler le +260761359005",
+      "body": "Appelez-nous ou écrivez sur WhatsApp au +260 761 359 005. Nous répondons du lundi au samedi, de 08h00 à 18h00.",
+      "whatsapp": "Nous écrire sur WhatsApp"
     }
   },
   "notFound": {
@@ -207,5 +210,19 @@
         "messageRequired": "Veuillez ajouter un peu de détail avant d'envoyer."
       }
     }
+  },
+  "bookAVisit": {
+    "meta": {
+      "description": "Planifiez une visite de l'équipe Convergeo dans votre boutique à Lusaka — appelez-nous ou écrivez sur WhatsApp."
+    },
+    "hero": {
+      "subhead": "Nous vous aidons à vendre sur Convergeo. Appelez-nous ou écrivez sur WhatsApp — aucun formulaire sur cette page."
+    },
+    "methods": {
+      "whatsapp": {
+        "label": "Nous écrire sur WhatsApp"
+      }
+    },
+    "scheduleLine": "Nous visitons les boutiques de Lusaka du lundi au samedi. Appelez-nous ou écrivez sur WhatsApp de 08h00 à 18h00."
   }
 }

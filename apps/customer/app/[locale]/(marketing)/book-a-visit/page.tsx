@@ -48,6 +48,7 @@ export default async function BookAVisitPage({ params }: PageProps) {
 
   const labels = {
     cta: t("cta"),
+    whatsappCta: t("methods.whatsapp.label"),
     email: {
       label: t("methods.email.label"),
       hint: t("methods.email.hint"),

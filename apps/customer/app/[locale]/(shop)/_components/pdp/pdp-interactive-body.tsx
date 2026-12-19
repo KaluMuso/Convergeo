@@ -20,6 +20,7 @@ import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
 import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
+import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
@@ -175,6 +176,12 @@ export type PdpInteractiveBodyProps = {
   contactVendorEnabled: boolean;
   requestQuoteLabels: RequestQuoteLabels;
   reportListingLabels: ReportListingLabels;
+  platformSupport?:
+    | (Omit<PdpPlatformSupportProps, "phoneHref" | "whatsappHref"> & {
+        phoneHref: string | null;
+        whatsappHref: string | null;
+      })
+    | null;
   comparePageLabel: string;
   /** Product title block rendered at the top of the buy-box column. */
   headerSlot?: ReactNode;
@@ -219,6 +226,7 @@ export function PdpInteractiveBody({
   contactVendorEnabled,
   requestQuoteLabels,
   reportListingLabels,
+  platformSupport,
   comparePageLabel,
   headerSlot,
   relatedLabels,
@@ -560,6 +568,16 @@ export function PdpInteractiveBody({
             />
           ) : null}
           <ReportListing listingId={selectedListing.id} labels={reportListingLabels} />
+          {platformSupport ? (
+            <PdpPlatformSupport
+              heading={platformSupport.heading}
+              body={platformSupport.body}
+              phoneHref={platformSupport.phoneHref}
+              phoneLabel={platformSupport.phoneLabel}
+              whatsappHref={platformSupport.whatsappHref}
+              whatsappLabel={platformSupport.whatsappLabel}
+            />
+          ) : null}
         </div>
       ) : null}
 

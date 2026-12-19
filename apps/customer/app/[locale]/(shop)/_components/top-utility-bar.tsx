@@ -3,6 +3,7 @@
 import { PUBLIC_LOCALES } from "@vergeo/i18n";
 import { usePathname } from "next/navigation";
 
+import { WhatsappIcon } from "../../(marketing)/contact/_components/whatsapp-icon";
 import { swapLocaleInPath } from "../../../../lib/locale-path";
 
 export type TopUtilityBarLabels = {
@@ -16,10 +17,12 @@ export type TopUtilityBarLabels = {
   facebookAria: string;
   instagramAria: string;
   emailAria: string;
+  whatsappAria: string;
 };
 
 export type TopUtilityBarLinks = {
   phoneHref: string | null;
+  whatsappHref: string | null;
   emailHref: string;
   /** Profile URLs; `null` hides that network's icon. */
   facebook: string | null;
@@ -127,9 +130,21 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
           {labels.phone && links.phoneHref ? (
             <a
               href={links.phoneHref}
-              className="inline-flex min-h-6 items-center truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              className="inline-flex min-h-6 items-center gap-1.5 truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {labels.phone}
+            </a>
+          ) : null}
+          {links.whatsappHref ? (
+            <a
+              href={links.whatsappHref}
+              className="inline-flex min-h-6 items-center gap-1.5 truncate transition-colors hover:text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              rel="noopener noreferrer"
+              target="_blank"
+              aria-label={labels.whatsappAria}
+            >
+              <WhatsappIcon className="h-3.5 w-3.5 shrink-0" />
+              WhatsApp
             </a>
           ) : null}
           <a
