@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError, createApiClient } from "@vergeo/config";
+import { createApiClient } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { StatusChip } from "@vergeo/ui/src/status-chip";
 import { notify } from "@vergeo/ui/src/toast";
@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { formatOrderCode } from "../../_lib/order-code";
 import { Button } from "../../listings/new/_lib/ui";
@@ -35,20 +36,28 @@ type PendingAction = { returnId: string; action: "accept" | "contest"; item: Ven
 
 export function VendorReturnsQueue({ locale }: { locale: string }) {
   const t = useTranslations("vendor.returns");
-  const { session } = useSession();
+  const tEmpty = useTranslations("vendor.boards.states.returns");
+  const tCommon = useTranslations("common");
+  const { session, loading: sessionLoading } = useSession();
   const [items, setItems] = useState<VendorReturnItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | undefined>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | undefined>();
   const [actingId, setActingId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
   const loadQueue = useCallback(async () => {
     const token = session?.access_token;
     if (!token) {
-      setLoading(false);
+      // Keep the skeleton up until the session has resolved, so a shop never sees
+      // "No return requests" for a moment (#1606).
+      if (!sessionLoading) {
+        setLoading(false);
+      }
       return;
     }
-    setError(undefined);
+    setLoadFailed(false);
+    setActionError(undefined);
     try {
       const client = createApiClient({
         baseUrl: getApiBaseUrl(),
@@ -56,16 +65,13 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
       });
       const rows = await client.request<VendorReturnItem[]>("/returns/vendor");
       setItems(rows);
-    } catch (caught) {
-      if (caught instanceof ApiError) {
-        setError(t("errors.loadFailed"));
-      } else {
-        setError(t("errors.loadFailed"));
-      }
+    } catch {
+      setItems([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, t]);
+  }, [session?.access_token, sessionLoading]);
 
   useEffect(() => {
     void loadQueue();
@@ -78,7 +84,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
         return;
       }
       setActingId(returnId);
-      setError(undefined);
+      setActionError(undefined);
       try {
         const client = createApiClient({
           baseUrl: getApiBaseUrl(),
@@ -95,7 +101,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
             : t("toast.contested"),
         );
       } catch {
-        setError(t("errors.actionFailed"));
+        setActionError(t("errors.actionFailed"));
       } finally {
         setActingId(null);
         setPending(null);
@@ -121,6 +127,30 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
     return <ListSkeleton label={t("loading")} rows={2} />;
   }
 
+  if (loadFailed) {
+    return (
+      <VendorErrorState
+        title={tEmpty("errorTitle")}
+        body={tEmpty("errorBody")}
+        retryLabel={tCommon("common.retry")}
+        onRetry={() => {
+          setLoading(true);
+          void loadQueue();
+        }}
+        data-testid="returns-error-state"
+      />
+    );
+  }
+
+  const emptyCta = (
+    <Link
+      href={`/${locale}/orders`}
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+    >
+      {tEmpty("emptyCta")}
+    </Link>
+  );
+
   return (
     <div className="space-y-4">
       <header className="space-y-1">
@@ -128,14 +158,20 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
         <p className="text-sm text-text-2">{t("intro")}</p>
       </header>
 
-      {error ? (
+      {actionError ? (
         <p className="text-sm text-danger" role="alert">
-          {error}
+          {actionError}
         </p>
       ) : null}
 
       {items.length === 0 ? (
-        <p className="text-sm text-text-2">{t("empty")}</p>
+        <VendorEmptyState
+          illustration="no-results"
+          title={tEmpty("emptyTitle")}
+          body={tEmpty("emptyBody")}
+          action={emptyCta}
+          data-testid="returns-empty-state"
+        />
       ) : (
         <ul className="space-y-3">
           {items.map((item) => (
@@ -157,6 +193,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
                     amount: formatK(item.fee_breakdown.total_ngwee ?? 0),
                   })}
                 </p>
+                <p className="text-sm text-text-2">{t("card.returnTripPilot")}</p>
                 {item.evidence_count > 0 ? (
                   <div className="flex flex-col gap-2">
                     <p className="text-sm text-text-2">

@@ -32,6 +32,7 @@
       "price": "Price (K)",
       "minPrice": "Min",
       "maxPrice": "Max",
+      "priceRangeInvalid": "Minimum price must be less than or equal to maximum.",
       "condition": "Condition",
       "conditionNew": "New",
       "conditionRefurbished": "Refurbished",
@@ -90,19 +91,19 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers, book services, and find events across Zambia on Convergeo — Mobile Money, card and escrow, COD up to K500, Lusaka delivery, nationwide pickup."
+      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money & card escrow · COD up to K500 · Lusaka delivery · Nationwide pickup"
+      "message": "Mobile Money & card escrow · Cash on delivery up to K500 · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
     },
     "hero": {
       "eyebrow": "Zambia's marketplace",
-      "fallbackTitle": "Shop products, services, and events across Zambia",
-      "fallbackSubtitle": "Find sellers near you. Get it delivered in Lusaka, or collect it anywhere in Zambia.",
+      "fallbackTitle": "Shop products from sellers across Zambia",
+      "fallbackSubtitle": "Find sellers near you. Lusaka delivery; collect from participating sellers.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
       "placeholder": {
@@ -117,7 +118,9 @@
         "previous": "Previous slide",
         "next": "Next slide",
         "slideOf": "Slide {current} of {total}",
-        "ariaLabel": "Homepage hero carousel"
+        "ariaLabel": "Homepage hero carousel",
+        "pause": "Pause",
+        "resume": "Resume"
       },
       "slides": {
         "fashion": {
@@ -141,7 +144,7 @@
     "trust": {
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
-      "fulfillment": "Delivery in Lusaka. Pickup across Zambia.",
+      "fulfillment": "Delivery in Lusaka. Collect from participating sellers.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
@@ -197,8 +200,8 @@
     },
     "sellCta": {
       "title": "Want to sell on Convergeo?",
-      "body": "Create a seller account, verify your ID and start listing. See how it works.",
-      "cta": "See how selling works"
+      "body": "During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
+      "cta": "Book a visit"
     },
     "flash": {
       "defaultTag": "⚡ Flash deal",
@@ -250,7 +253,7 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · COD under K500",
+      "cod": "Mobile Money escrow · Cash on delivery up to K500",
       "verified": "Verified sellers",
       "lusaka": "Lusaka delivery",
       "returns": "Easy returns"
@@ -485,7 +488,8 @@
       "delivery": "Delivery available for this seller",
       "pickup": "Pickup available for this seller",
       "returns": "Returns & refunds",
-      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders."
+      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders.",
+      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund."
     },
     "condition": {
       "new": "New",
@@ -497,6 +501,7 @@
     "variants": {
       "groupLabel": "{group}: {value}",
       "choose": "Choose {group}",
+      "selected": "Selected: {value}",
       "soldOut": "{value} (sold out)",
       "unavailable": "{value} (not available with your other choices)",
       "required": "Choose {options} to add this to your cart",
@@ -557,7 +562,7 @@
   "browseCategories": {
     "title": "Browse categories",
     "subtitle": "Browse every department and subcategory.",
-    "metaDescription": "Browse every Convergeo department and subcategory: electronics, fashion, home, food and more, with prices in kwacha and delivery across Zambia.",
+    "metaDescription": "Browse every Convergeo department and subcategory: electronics, fashion, home, food and more, with prices in kwacha and delivery in Lusaka.",
     "emptyTitle": "No categories yet",
     "emptyBody": "The catalogue has no public categories right now. Check back soon, or use search.",
     "unavailableTitle": "Categories unavailable",
@@ -688,9 +693,9 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Delivery in Lusaka today",
-    "deliveryTomorrow": "Delivery in Lusaka tomorrow",
-    "deliveryDays": "Delivery in Lusaka in {min}–{max} days",
+    "deliveryToday": "Leaves the shop today. Most arrive tomorrow",
+    "deliveryTomorrow": "Leaves the shop tomorrow",
+    "deliveryDays": "Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",
     "pickupDays": "Pickup in {min}–{max} days"

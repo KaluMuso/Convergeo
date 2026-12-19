@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +13,8 @@ import {
   isRenderableSection,
   localizeHref,
   resolveSectionTitle,
+  restrictFeedSections,
+  shouldUseAdminFeed,
   type FeedLabels,
   type FeedSection,
 } from "./feed-types";
@@ -39,8 +34,7 @@ vi.mock("../../../../../lib/customer-session", () => ({
 
 const fetchFeedPage = vi.fn();
 vi.mock("./feed-pages", async () => {
-  const actual =
-    await vi.importActual<typeof import("./feed-pages")>("./feed-pages");
+  const actual = await vi.importActual<typeof import("./feed-pages")>("./feed-pages");
   return {
     ...actual,
     fetchFeedPage: (...args: unknown[]) => fetchFeedPage(...args),
@@ -115,10 +109,7 @@ class FakeObserver {
   observe() {}
   disconnect() {}
   trigger() {
-    this.cb(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      this as never,
-    );
+    this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
   }
 }
 
@@ -136,15 +127,9 @@ afterEach(() => {
 
 describe("feed-types helpers", () => {
   it("resolves admin text before i18n keys", () => {
-    expect(resolveSectionTitle(section({}), labels)).toBe(
-      "Cheap finds under K100",
-    );
-    expect(resolveSectionTitle(section({ title: "Custom" }), labels)).toBe(
-      "Custom",
-    );
-    expect(
-      resolveSectionTitle(section({ title_key: "unknown.key" }), labels),
-    ).toBeNull();
+    expect(resolveSectionTitle(section({}), labels)).toBe("Cheap finds under K100");
+    expect(resolveSectionTitle(section({ title: "Custom" }), labels)).toBe("Custom");
+    expect(resolveSectionTitle(section({ title_key: "unknown.key" }), labels)).toBeNull();
   });
 
   it("locale-prefixes internal links and passes external through", () => {
@@ -155,9 +140,7 @@ describe("feed-types helpers", () => {
 
   it("treats empty sections and creative-less ad slots as non-renderable", () => {
     expect(isRenderableSection(section({}))).toBe(false);
-    expect(
-      isRenderableSection(section({ section_type: "ad_slot", layout: "ad" })),
-    ).toBe(false);
+    expect(isRenderableSection(section({ section_type: "ad_slot", layout: "ad" }))).toBe(false);
     expect(isRenderableSection(section({ listings: [listing] }))).toBe(true);
   });
 });
@@ -165,19 +148,10 @@ describe("feed-types helpers", () => {
 describe("FeedSectionView", () => {
   it("renders a listing rail with localized view-all", () => {
     render(
-      <FeedSectionView
-        section={section({ listings: [listing] })}
-        locale="en"
-        labels={labels}
-      />,
+      <FeedSectionView section={section({ listings: [listing] })} locale="en" labels={labels} />,
     );
-    expect(
-      screen.getByRole("heading", { name: "Cheap finds under K100" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute(
-      "href",
-      "/en/c/all",
-    );
+    expect(screen.getByRole("heading", { name: "Cheap finds under K100" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute("href", "/en/c/all");
   });
 
   it("marks sponsored placements accessibly and counts impression + click", () => {
@@ -200,9 +174,7 @@ describe("FeedSectionView", () => {
     vi.runAllTimers();
     vi.useRealTimers();
     const bodies = sendBeacon.mock.calls.map((call) => (call as unknown[])[0]);
-    expect(
-      bodies.every((url) => url === "https://api.test/home/ads/events"),
-    ).toBe(true);
+    expect(bodies.every((url) => url === "https://api.test/home/ads/events")).toBe(true);
     expect(sendBeacon).toHaveBeenCalled();
   });
 
@@ -246,9 +218,7 @@ describe("HomeFeed infinite loading", () => {
     expect(screen.queryByTestId("home-feed-end")).not.toBeInTheDocument();
     await act(async () => FakeObserver.instances.at(-1)?.trigger());
     await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { name: "Trending" }),
-      ).toBeInTheDocument(),
+      expect(screen.getByRole("heading", { name: "Trending" })).toBeInTheDocument(),
     );
     expect(fetchFeedPage).toHaveBeenCalledWith("v1.4", "en", null);
     expect(screen.getByTestId("home-feed-end")).toHaveTextContent(labels.end);
@@ -268,11 +238,61 @@ describe("HomeFeed infinite loading", () => {
       />,
     );
     await act(async () => FakeObserver.instances.at(-1)?.trigger());
-    await waitFor(() =>
-      expect(screen.getByText(labels.loadError)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(labels.loadError)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: labels.retry })).toBeInTheDocument();
+  });
+});
+
+describe("restrictFeedSections", () => {
+  const svc = { id: "s1", name: "x" } as unknown as FeedSection["services"][number];
+  const evt = { id: "e1", name: "y" } as unknown as FeedSection["events"][number];
+
+  it("drops closed services/events sections and strips them from mixed sections", () => {
+    const sections = [
+      section({ id: "a", section_type: "services", services: [svc] }),
+      section({ id: "b", section_type: "events", events: [evt] }),
+      section({ id: "c", section_type: "rule", services: [svc], events: [evt] }),
+    ];
+    const out = restrictFeedSections(sections, { services: false, events: false });
+    expect(out.map((s) => s.id)).toEqual(["c"]);
+    expect(out[0]!.services).toEqual([]);
+    expect(out[0]!.events).toEqual([]);
+    expect(out.every((s) => !isRenderableSection(s))).toBe(true);
+  });
+
+  it("keeps open verticals untouched", () => {
+    const sections = [section({ id: "a", section_type: "services", services: [svc] })];
+    const out = restrictFeedSections(sections, { services: true, events: false });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.services).toHaveLength(1);
+  });
+});
+
+describe("shouldUseAdminFeed", () => {
+  const svc = { id: "s1", name: "x" } as unknown as FeedSection["services"][number];
+  const closed = { services: false, events: false };
+  const hiddenOnly = [section({ id: "a", section_type: "services", services: [svc] })];
+
+  it("keeps the feed mounted when the first page is all closed verticals but more pages follow", () => {
     expect(
-      screen.getByRole("button", { name: labels.retry }),
-    ).toBeInTheDocument();
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: "c1" }, closed),
+    ).toBe(true);
+  });
+
+  it("falls back to the default rails when nothing is visible and there is no next page", () => {
+    expect(
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: null }, closed),
+    ).toBe(false);
+    expect(shouldUseAdminFeed({ sections: [], carousel: [], next_cursor: "c1" }, closed)).toBe(
+      false,
+    );
+  });
+
+  it("uses the feed when a visible section exists", () => {
+    const visible = [section({ id: "p", section_type: "rule" })];
+    const withListing = [{ ...visible[0]!, listings: [{ id: "l1" } as never] }];
+    expect(
+      shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
+    ).toBe(true);
   });
 });

@@ -20,6 +20,14 @@ vi.mock("./sitemap-sources", () => ({
   fetchVendorSitemapSlugs: vi.fn(async () => ["tech-hub-lusaka"]),
 }));
 
+const availabilityMock = vi.hoisted(() => ({
+  value: { services: true, events: true } as { services: boolean; events: boolean },
+}));
+
+vi.mock("../storefront-availability", () => ({
+  getStorefrontAvailability: vi.fn(async () => availabilityMock.value),
+}));
+
 vi.mock("./sitemap-events", () => ({
   fetchEventSitemapSlugs: vi.fn(async () => ["lusaka-night-market"]),
 }));
@@ -131,6 +139,23 @@ describe("chunked sitemap manifest", () => {
 
     for (const url of locs) {
       expect(mod.isCanonicalPublicSitemapUrl(url, "https://vergeo5.com")).toBe(true);
+    }
+  });
+
+  it("leaves services and events out of the sitemap while their flags are off", async () => {
+    const mod = await import("./sitemap-build");
+    availabilityMock.value = { services: false, events: false };
+    try {
+      const chunk0 = (await mod.buildSitemapChunk(0)) ?? [];
+      const locs = chunk0.map((entry) => entry.url);
+      expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
+      expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
+      const ids = await mod.listSitemapChunkIds();
+      const products = ids.length - 5;
+      expect(await mod.buildSitemapChunk(products + 2)).toEqual([]);
+      expect(await mod.buildSitemapChunk(products + 4)).toEqual([]);
+    } finally {
+      availabilityMock.value = { services: true, events: true };
     }
   });
 

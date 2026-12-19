@@ -5,9 +5,16 @@ import { BottomSheet } from "@vergeo/ui/src/bottom-sheet";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useReducer } from "react";
+import { useEffect, useId, useMemo, useReducer, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
+import {
+  checkoutTotalNgwee,
+  isOverPilotOrderCap,
+  pilotOrderLimitMessage,
+} from "../../../../../lib/pilot-order-cap";
+import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
+import { PilotOrderCapNotice } from "../pilot-order-cap-notice";
 import { formatListingQuantity, formatMadeToOrderLeadTime } from "../sale-quantity";
 
 import { CartEmptyTrustList } from "./cart-empty-trust-list";
@@ -92,6 +99,36 @@ export function MiniCartDrawer({ locale, labels }: MiniCartDrawerProps) {
   // rather than interpolated from a template label.
   const tCheckout = useTranslations("checkout");
   const count = getCartItemCount(cart);
+  const [pilotMaxOrderNgwee, setPilotMaxOrderNgwee] = useState<number | null>(null);
+  const pilotCapNoticeId = useId();
+
+  // Same pilot per-checkout cap the cart page shows, so the pop-up's Checkout button
+  // never invites an order the cart page then refuses (#1581).
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    let active = true;
+    void fetchStorefrontConfigClient()
+      .then((config) => {
+        if (active) setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [drawerOpen]);
+
+  const pilotCapMessage = useMemo(() => {
+    if (!cart || pilotMaxOrderNgwee === null) return null;
+    const payable = checkoutTotalNgwee({
+      subtotalNgwee: cart.subtotal_ngwee,
+      platformFeeNgwee: cart.platform_fee_ngwee ?? 0,
+    });
+    if (!isOverPilotOrderCap(payable, pilotMaxOrderNgwee)) return null;
+    return pilotOrderLimitMessage(
+      String(tCheckout.raw("cart.pilotOrderLimit")),
+      pilotMaxOrderNgwee,
+    );
+  }, [cart, pilotMaxOrderNgwee, tCheckout]);
 
   useEffect(() => {
     void refreshCart();
@@ -196,12 +233,16 @@ export function MiniCartDrawer({ locale, labels }: MiniCartDrawerProps) {
                 {formatK(cart.subtotal_ngwee)}
               </span>
             </div>
+            {pilotCapMessage ? (
+              <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+            ) : null}
             <div className="flex flex-col gap-2">
               <LinkButton
                 href={`/${locale}/checkout`}
                 variant="primary"
                 size="lg"
                 className="w-full min-h-11"
+                aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
                 onClick={closeDrawer}
                 LinkComponent={Link}
               >

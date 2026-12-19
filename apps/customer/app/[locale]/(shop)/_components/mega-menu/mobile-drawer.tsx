@@ -1,6 +1,6 @@
 "use client";
 
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { useFocusTrap, useScrollLock } from "@vergeo/ui/src/modal";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,6 +26,7 @@ export type MobileDrawerProps = {
   labels: MegaMenuLabels;
   onClose: () => void;
   loadCategories?: () => Promise<NavCategory[]>;
+  showFlashDeals?: boolean;
 };
 
 const rowClass =
@@ -61,6 +62,7 @@ export default function MobileDrawer({
   labels,
   onClose,
   loadCategories,
+  showFlashDeals = true,
 }: MobileDrawerProps) {
   const pathname = usePathname();
   const firstPathRef = useRef(pathname);
@@ -88,8 +90,15 @@ export default function MobileDrawer({
     [tree, labels, locale],
   );
   const drillDepts = useMemo<MenuDept[]>(
-    () => (model ? [...model.products, model.services, model.events] : []),
-    [model],
+    () =>
+      model
+        ? [
+            ...model.products,
+            ...(labels.showServices !== false ? [model.services] : []),
+            ...(labels.showEvents !== false ? [model.events] : []),
+          ]
+        : [],
+    [model, labels.showServices, labels.showEvents],
   );
   const drill = drillId ? (drillDepts.find((dept) => dept.id === drillId) ?? null) : null;
 
@@ -114,7 +123,11 @@ export default function MobileDrawer({
   };
 
   const navigate = (link: MenuLink) => () => {
-    recordBrowsedCategory({ slug: link.slug, label: link.label, href: link.href });
+    recordBrowsedCategory({
+      slug: link.slug,
+      label: link.label,
+      href: link.href,
+    });
     onClose();
   };
 
@@ -154,7 +167,9 @@ export default function MobileDrawer({
         aria-hidden="true"
         onClick={onClose}
         className="fixed inset-0 z-[70]"
-        style={{ backgroundColor: "color-mix(in srgb, var(--panel) 55%, transparent)" }}
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--panel) 55%, transparent)",
+        }}
       />
       <div
         ref={drawerRef}
@@ -162,7 +177,7 @@ export default function MobileDrawer({
         aria-modal="true"
         aria-label={labels.drawerAria}
         tabIndex={-1}
-        className={`${glassClass("overlay")} fixed inset-y-0 left-0 z-[71] flex w-[min(20.5rem,calc(100vw-2.5rem))] max-w-full flex-col overflow-hidden rounded-r-lg`}
+        className={`${chromeClass("side")} fixed inset-y-0 left-0 z-[71] flex w-[min(20.5rem,calc(100vw-2.5rem))] max-w-full flex-col overflow-hidden rounded-r-lg`}
       >
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-primary px-4 text-[var(--primary-btn-fg)]">
           {user ? (
@@ -235,15 +250,17 @@ export default function MobileDrawer({
                 <ul className="m-0 list-none p-0 pt-2">
                   {model ? (
                     <>
-                      <li>{deptRow(model.services)}</li>
-                      <li>{deptRow(model.events)}</li>
+                      {labels.showServices !== false ? <li>{deptRow(model.services)}</li> : null}
+                      {labels.showEvents !== false ? <li>{deptRow(model.events)}</li> : null}
                     </>
                   ) : null}
-                  <li>
-                    <Link href={`/${locale}/deals`} onClick={onClose} className={rowClass}>
-                      {labels.deals}
-                    </Link>
-                  </li>
+                  {showFlashDeals ? (
+                    <li>
+                      <Link href={`/${locale}/deals`} onClick={onClose} className={rowClass}>
+                        {labels.deals}
+                      </Link>
+                    </li>
+                  ) : null}
                   <li>
                     <Link href={`/${locale}/sell`} onClick={onClose} className={rowClass}>
                       {labels.sell}
@@ -268,6 +285,21 @@ export default function MobileDrawer({
                   <li>
                     <Link href={`/${locale}/help`} onClick={onClose} className={rowClass}>
                       {labels.help}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/terms`} onClick={onClose} className={rowClass}>
+                      {labels.legalTerms}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/privacy`} onClick={onClose} className={rowClass}>
+                      {labels.legalPrivacy}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href={`/${locale}/legal/returns`} onClick={onClose} className={rowClass}>
+                      {labels.legalReturns}
                     </Link>
                   </li>
                 </ul>

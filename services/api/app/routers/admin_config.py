@@ -10,7 +10,7 @@ from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services import busy_mode
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # ---------------------------------------------------------------------------
 # Validation bounds (API stricter than DB where noted)
@@ -763,6 +763,80 @@ def update_platform_config(
         value=body.value,
         description=after_row.get("description"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Platform TPIN (Convergeo's own Turnover Tax number, printed on receipts and invoices)
+# ---------------------------------------------------------------------------
+PLATFORM_TPIN_KEY = "invoice_platform_tpin"
+
+
+class PlatformTpinOut(BaseModel):
+    tpin: str | None
+
+
+class PlatformTpinUpdate(BaseModel):
+    # None (or blank) clears the setting; receipts then fall back to INVOICE_PLATFORM_TPIN.
+    tpin: str | None = None
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("tpin")
+    @classmethod
+    def _ten_digits(cls, value: str | None) -> str | None:
+        cleaned = "".join((value or "").split())
+        if not cleaned:
+            return None
+        if not (cleaned.isascii() and cleaned.isdigit() and len(cleaned) == 10):
+            raise ValueError("TPIN must be exactly 10 digits")
+        return cleaned
+
+
+def _read_platform_tpin(service_client: Any) -> str | None:
+    rows = (
+        _table(service_client, "platform_config")
+        .select("value")
+        .eq("key", PLATFORM_TPIN_KEY)
+        .execute()
+        .data
+    )
+    if isinstance(rows, list) and rows:
+        value = rows[0].get("value")
+        return str(value).strip() or None if value is not None else None
+    return None
+
+
+@config_router.get("/platform-tpin", response_model=PlatformTpinOut)
+def get_platform_tpin(
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> PlatformTpinOut:
+    return PlatformTpinOut(tpin=_read_platform_tpin(service_client))
+
+
+@config_router.put("/platform-tpin", response_model=PlatformTpinOut)
+def set_platform_tpin(
+    body: PlatformTpinUpdate,
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> PlatformTpinOut:
+    before = _read_platform_tpin(service_client)
+    _table(service_client, "platform_config").upsert(
+        {
+            "key": PLATFORM_TPIN_KEY,
+            # jsonb scalar; clearing stores an empty string so receipts fall back to the env.
+            "value": body.tpin or "",
+            "description": "Convergeo's own TPIN, printed on receipts and invoices",
+        },
+        on_conflict="key",
+    ).execute()
+    recorder.record(
+        action="config.platform_tpin.update",
+        entity_type="platform_config",
+        entity_id=PLATFORM_TPIN_KEY,
+        before={"key": PLATFORM_TPIN_KEY, "tpin": before},
+        after={"key": PLATFORM_TPIN_KEY, "tpin": body.tpin},
+        reason=body.reason,
+    )
+    return PlatformTpinOut(tpin=body.tpin)
 
 
 # ---------------------------------------------------------------------------

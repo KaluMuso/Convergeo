@@ -19,7 +19,13 @@ from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import sql_literal
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
-from app.services.pilot_limits import enforce_pilot_limits
+from app.services.pilot_limits import (
+    COD_OPEN_ORDER_MARKER,
+    cod_open_order_error,
+    cod_open_order_guard_sql,
+    enforce_one_open_cod_order,
+    enforce_pilot_limits,
+)
 from app.services.stock.claim import run_sql_script, sql_uuid
 
 _UUID_RE = re.compile(
@@ -1405,6 +1411,8 @@ def create_orders_atomic(
             http_status=422,
             details={"message_key": "checkout.payment.codNotForTickets", "field": "method"},
         )
+    if payment_method == "cod":
+        enforce_one_open_cod_order(client, customer_id=customer_id, checkout_group_id=session_id)
     if ticket_order is not None and not ticket_order.lines:
         ticket_order = None
     session_subtotal = int(session.get("subtotal_ngwee", 0))
@@ -1524,6 +1532,8 @@ def create_orders_atomic(
 
     statements: list[str] = ["BEGIN;"]
     statements.append(_lock_and_recheck_sql(session_sql, customer_sql))
+    if cod:
+        statements.append(cod_open_order_guard_sql(customer_sql, session_sql))
     if address_id is not None:
         statements.append(
             _require_own_address_sql(sql_uuid(address_id, "address_id"), customer_sql)
@@ -1750,6 +1760,8 @@ WHERE id = {session_sql};
         coupon_error = map_reservation_error(error)
         if coupon_error is not None:
             raise coupon_error
+        if COD_OPEN_ORDER_MARKER in error:
+            raise cod_open_order_error()
         if _ADDRESS_NOT_OWNED_MARKER in error:
             raise AppError(
                 code="checkout.address_invalid",

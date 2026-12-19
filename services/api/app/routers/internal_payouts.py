@@ -53,7 +53,7 @@ async def require_internal_payouts_token(request: Request) -> None:
 class ExecutePayoutBody(BaseModel):
     vendor_id: str
     amount_ngwee: int | None = Field(default=None, gt=0)
-    # Vendor offboarding: pay any balance above the transfer fee (below the K150
+    # Vendor offboarding: pay any balance above the transfer fee (below the K300
     # threshold). A balance not above the fee is skipped and flagged to admin.
     offboarding: bool = False
 

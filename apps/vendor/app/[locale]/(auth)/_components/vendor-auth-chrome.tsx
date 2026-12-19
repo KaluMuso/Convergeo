@@ -1,4 +1,4 @@
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 
 import type { ReactNode } from "react";
 
@@ -14,7 +14,7 @@ export function VendorAuthChrome({ appName, children }: VendorAuthChromeProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
       <header
-        className={`sticky top-0 z-40 flex items-center justify-center px-4 py-6 ${glassClass("bar")}`}
+        className={`sticky top-0 z-40 flex items-center justify-center px-4 py-6 ${chromeClass("top")}`}
       >
         <p className="font-display text-lg text-display-ink">{appName}</p>
       </header>

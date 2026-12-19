@@ -14,6 +14,7 @@ type MobileMenuHostProps = {
   locale: string;
   labels: MegaMenuLabels;
   loadCategories?: () => Promise<NavCategory[]>;
+  showFlashDeals?: boolean;
 };
 
 /**
@@ -21,7 +22,12 @@ type MobileMenuHostProps = {
  * "Browse" tab open it through `openMobileMenu()`; it restores focus to
  * whatever opened it.
  */
-export function MobileMenuHost({ locale, labels, loadCategories }: MobileMenuHostProps) {
+export function MobileMenuHost({
+  locale,
+  labels,
+  loadCategories,
+  showFlashDeals = true,
+}: MobileMenuHostProps) {
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
 
@@ -48,6 +54,7 @@ export function MobileMenuHost({ locale, labels, loadCategories }: MobileMenuHos
       <MobileDrawer
         locale={locale}
         labels={labels}
+        showFlashDeals={showFlashDeals}
         onClose={close}
         loadCategories={loadCategories}
       />

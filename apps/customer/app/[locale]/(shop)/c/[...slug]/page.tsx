@@ -270,6 +270,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     price: t("plp.facets.price"),
     minPrice: t("plp.facets.minPrice"),
     maxPrice: t("plp.facets.maxPrice"),
+    priceRangeInvalid: t("plp.facets.priceRangeInvalid"),
     condition: t("plp.facets.condition"),
     conditionNew: t("plp.facets.conditionNew"),
     conditionRefurbished: t("plp.facets.conditionRefurbished"),
