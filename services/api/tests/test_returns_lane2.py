@@ -21,6 +21,7 @@ from app.services.returns.lane2 import (
     compute_lane2_breakdown,
     create_lane2_return,
     normalize_return_window_hours,
+    preview_breakdown,
 )
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
@@ -409,6 +410,7 @@ class TestCreateLane2Return:
             outbound_delivery_ngwee=10_000,
             return_transport_ngwee=5_000,
             restocking_fee_bps=1000,
+            full_item_refund=True,
         )
         mock_execute.return_value = RefundExecutionResult(
             refund_id="refund-1",
@@ -438,7 +440,16 @@ class TestCreateLane2Return:
         assert fake.tables["returns"].rows[0]["lane"] == 2
         mock_execute.assert_called_once()
         assert mock_execute.call_args.kwargs["lane"] == 2
-        assert mock_execute.call_args.kwargs["return_transport_ngwee"] == 5_000
+        # Pilot rule: the caller's return transport is ignored, nothing is deducted.
+        assert mock_execute.call_args.kwargs["return_transport_ngwee"] == 0
+        assert mock_execute.call_args.kwargs["full_item_refund"] is True
+        assert record.fee_breakdown == {
+            "item": 200_000,
+            "outbound_delivery": 0,
+            "return_transport": 0,
+            "restocking": 0,
+            "refund_ngwee": 200_000,
+        }
 
     @patch("app.services.returns.lane2.execute_refund")
     def test_multi_item_order_refunds_only_returned_item(self, mock_execute: MagicMock) -> None:
@@ -467,6 +478,7 @@ class TestCreateLane2Return:
             outbound_delivery_ngwee=prorated_delivery,
             return_transport_ngwee=5_000,
             restocking_fee_bps=1000,
+            full_item_refund=True,
         )
         mock_execute.return_value = RefundExecutionResult(
             refund_id="refund-1",
@@ -513,6 +525,7 @@ class TestCreateLane2Return:
             outbound_delivery_ngwee=10_000,
             return_transport_ngwee=0,
             restocking_fee_bps=1000,
+            full_item_refund=True,
         )
         mock_execute.return_value = RefundExecutionResult(
             refund_id="refund-1",
@@ -553,6 +566,7 @@ class TestCreateLane2Return:
             outbound_delivery_ngwee=0,
             return_transport_ngwee=0,
             restocking_fee_bps=1000,
+            full_item_refund=True,
         )
         mock_execute.return_value = RefundExecutionResult(
             refund_id="refund-1",
@@ -655,3 +669,221 @@ class TestCreateLane2Return:
                 customer_momo=CUSTOMER_MOMO,
             )
         assert exc.value.code == "validation_error"
+
+
+class TestPilotFullItemRefund:
+    """Pilot rule (King, 18 Dec 2026): change-of-mind = full item price, no deductions."""
+
+    @pytest.mark.parametrize(
+        ("item", "outbound", "transport", "bps"),
+        [
+            (200_000, 10_000, 5_000, 1000),
+            (200_000, 0, 0, 500),
+            (1_000, 500, 400, 1500),
+            (123_457, 99_999, 99_999, 1500),
+        ],
+    )
+    def test_math_refunds_item_with_zero_deductions(
+        self, item: int, outbound: int, transport: int, bps: int
+    ) -> None:
+        result = compute_lane2_refund(
+            item_ngwee=item,
+            outbound_delivery_ngwee=outbound,
+            return_transport_ngwee=transport,
+            restocking_fee_bps=bps,
+            full_item_refund=True,
+        )
+        assert result.refund_ngwee == item
+        assert result.restocking_fee_ngwee == 0
+        assert result.vendor_retained_ngwee == 0
+        assert result.escrow_release_ngwee == item
+        # Escrow identity the ledger template enforces still holds.
+        assert (
+            result.escrow_release_ngwee
+            == result.refund_ngwee + result.vendor_retained_ngwee + result.restocking_fee_ngwee
+        )
+
+    def test_math_default_still_deducts_fees(self) -> None:
+        """Dispute / admin lane-2 callers keep the fee-based math (no flag)."""
+        result = compute_lane2_refund(
+            item_ngwee=200_000,
+            outbound_delivery_ngwee=10_000,
+            return_transport_ngwee=5_000,
+            restocking_fee_bps=1000,
+        )
+        assert result.refund_ngwee == 165_000
+
+    def test_math_negative_item_never_refunds_money(self) -> None:
+        result = compute_lane2_refund(
+            item_ngwee=-5,
+            outbound_delivery_ngwee=0,
+            return_transport_ngwee=0,
+            restocking_fee_bps=1000,
+            full_item_refund=True,
+        )
+        assert result.refund_ngwee == 0
+        assert result.escrow_release_ngwee == 0
+
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_zero_value_item_is_refused_before_any_write(self, mock_execute: MagicMock) -> None:
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=0,
+            delivery_fee=10_000,
+        )
+        with pytest.raises(AppError) as exc:
+            create_lane2_return(
+                FakeServiceClient(fake),
+                order_item_id=ORDER_ITEM_ID,
+                customer_id=CUSTOMER_ID,
+                unused_declared=True,
+            )
+        assert exc.value.code == "refund_amount_zero"
+        assert fake.tables["returns"].rows == []
+        mock_execute.assert_not_called()
+
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_executed_amount_mismatch_is_a_hard_error(self, mock_execute: MagicMock) -> None:
+        """If the executor pays anything but the full item price, fail loudly."""
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        mock_execute.return_value = RefundExecutionResult(
+            refund_id="refund-1",
+            order_id=ORDER_ID,
+            lane=2,
+            phase=RefundPhase.PRE_RELEASE,
+            amount_ngwee=165_000,  # the old fee-based figure
+            payout_id="payout-1",
+            lenco_reference="pay-ref",
+            ledger_transaction_ids=("ledger-1",),
+            breakdown={},
+            created=True,
+        )
+        with pytest.raises(AppError) as exc:
+            create_lane2_return(
+                FakeServiceClient(fake),
+                order_item_id=ORDER_ITEM_ID,
+                customer_id=CUSTOMER_ID,
+                unused_declared=True,
+            )
+        assert exc.value.code == "refund_mismatch"
+        assert exc.value.details["expected_ngwee"] == 200_000
+
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_switch_off_restores_fee_based_math(
+        self, mock_execute: MagicMock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("app.services.returns.lane2.CHANGE_OF_MIND_FULL_ITEM_REFUND", False)
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        mock_execute.return_value = RefundExecutionResult(
+            refund_id="refund-1",
+            order_id=ORDER_ID,
+            lane=2,
+            phase=RefundPhase.PRE_RELEASE,
+            amount_ngwee=165_000,
+            payout_id="payout-1",
+            lenco_reference="pay-ref",
+            ledger_transaction_ids=("ledger-1",),
+            breakdown={},
+            created=True,
+        )
+        record = create_lane2_return(
+            FakeServiceClient(fake),
+            order_item_id=ORDER_ITEM_ID,
+            customer_id=CUSTOMER_ID,
+            unused_declared=True,
+            return_transport_ngwee=5_000,
+        )
+        assert record.fee_breakdown["refund_ngwee"] == 165_000
+        assert mock_execute.call_args.kwargs["full_item_refund"] is False
+        assert mock_execute.call_args.kwargs["return_transport_ngwee"] == 5_000
+
+    def test_preview_matches_what_create_will_refund(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        shown = preview_breakdown(FakeServiceClient(fake), order_item_id=ORDER_ITEM_ID)
+        assert shown == {
+            "item": 200_000,
+            "outbound_delivery": 0,
+            "return_transport": 0,
+            "restocking": 0,
+            "refund_ngwee": 200_000,
+        }
+
+
+class TestPilotFullItemRefundWithCoupon:
+    """A coupon order refunds what the buyer paid (item less coupon share), and the
+    preview and post-execution check agree with it (issue #1633, Codex P2 on #1631)."""
+
+    @staticmethod
+    def _coupon_order(fake: FakeSupabaseClient) -> None:
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        fake.tables["orders"].rows[0]["coupon_discount_ngwee"] = 20_000
+        fake.tables["orders"].rows[0]["coupon_funder"] = "vendor"
+
+    def test_preview_shows_what_the_buyer_paid_for_the_item(self) -> None:
+        fake = FakeSupabaseClient()
+        self._coupon_order(fake)
+        shown = preview_breakdown(FakeServiceClient(fake), order_item_id=ORDER_ITEM_ID)
+        assert shown["item"] == 180_000
+        assert shown["refund_ngwee"] == 180_000
+
+    @patch("app.services.returns.lane2.execute_refund")
+    def test_create_matches_executor_on_a_coupon_order(self, mock_execute: MagicMock) -> None:
+        fake = FakeSupabaseClient()
+        self._coupon_order(fake)
+        mock_execute.return_value = RefundExecutionResult(
+            refund_id="refund-1",
+            order_id=ORDER_ID,
+            lane=2,
+            phase=RefundPhase.PRE_RELEASE,
+            amount_ngwee=180_000,  # execute_refund pays item minus the coupon share
+            payout_id="payout-1",
+            lenco_reference="pay-ref",
+            ledger_transaction_ids=("ledger-1",),
+            breakdown={},
+            created=True,
+        )
+        record = create_lane2_return(
+            FakeServiceClient(fake),
+            order_item_id=ORDER_ITEM_ID,
+            customer_id=CUSTOMER_ID,
+            unused_declared=True,
+        )
+        assert record.fee_breakdown["refund_ngwee"] == 180_000
+        # The executor still receives the gross item and applies the share itself.
+        assert mock_execute.call_args.kwargs["item_ngwee_override"] == 200_000
+
+    def test_order_without_coupon_is_unchanged(self) -> None:
+        fake = FakeSupabaseClient()
+        _seed_eligible_order(
+            fake,
+            delivered_at=datetime.now(tz=UTC) - timedelta(hours=24),
+            item_ngwee=200_000,
+            delivery_fee=10_000,
+        )
+        shown = preview_breakdown(FakeServiceClient(fake), order_item_id=ORDER_ITEM_ID)
+        assert shown["refund_ngwee"] == 200_000

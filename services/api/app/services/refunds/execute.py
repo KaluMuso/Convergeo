@@ -470,6 +470,7 @@ def _compute_lane_amounts(
     item_ngwee_override: int | None = None,
     delivery_fee_ngwee_override: int | None = None,
     coupon_share: CouponRefundShare | None = None,
+    full_item_refund: bool = False,
 ) -> tuple[int, Lane1RefundAmount | None, Lane2RefundBreakdown | None]:
     delivery_fee = (
         delivery_fee_ngwee_override
@@ -493,6 +494,7 @@ def _compute_lane_amounts(
         outbound_delivery_ngwee=delivery_fee,
         return_transport_ngwee=return_transport_ngwee,
         restocking_fee_bps=restocking_bps,
+        full_item_refund=full_item_refund,
     )
     return lane2.refund_ngwee, None, lane2
 
@@ -793,6 +795,7 @@ def _resume_processing_refund(
             int(delivery_override) if isinstance(delivery_override, int) else None
         ),
         coupon_share=resume_share,
+        full_item_refund=breakdown.get("full_item_refund") is True,
     )
     stored_amount = int(existing.get("amount_ngwee") or 0)
     if stored_amount > 0:
@@ -927,6 +930,7 @@ def execute_refund(
     from_suspense: bool = False,
     override_service_booking_block: bool = False,
     override_actor: str | None = None,
+    full_item_refund: bool = False,
 ) -> RefundExecutionResult:
     """Execute or return an existing refund for a caller source_key (double-execution guarded).
 
@@ -1024,6 +1028,7 @@ def execute_refund(
             item_ngwee_override=item_ngwee_override,
             delivery_fee_ngwee_override=delivery_fee_ngwee_override,
             coupon_share=share,
+            full_item_refund=full_item_refund,
         )
         if amount <= 0:
             raise AppError(
@@ -1187,6 +1192,8 @@ def execute_refund(
         breakdown["item_ngwee_override"] = item_ngwee_override
     if delivery_fee_ngwee_override is not None:
         breakdown["delivery_fee_ngwee_override"] = delivery_fee_ngwee_override
+    if full_item_refund:
+        breakdown["full_item_refund"] = True
     if coupon_share.discount_ngwee > 0:
         # What the customer did not pay is never refunded to them: the share
         # stays with the funder (platform share returns to marketing_expense).

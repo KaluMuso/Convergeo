@@ -15,6 +15,7 @@ from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import (
     RefundExecutionResult,
     _cod_cash_collected,
+    _coupon_share,
     _order_is_cod,
     execute_refund,
 )
@@ -22,6 +23,11 @@ from app.services.refunds.math import compute_lane2_refund, normalize_restocking
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
 from postgrest.exceptions import APIError
+
+# Pilot rule (King, 18 Dec 2026): a change-of-mind return refunds the full item price with
+# no deductions (no outbound delivery, no return transport, no restocking fee) and
+# Convergeo pays the return trip. Set False to restore the fee-based lane-2 math.
+CHANGE_OF_MIND_FULL_ITEM_REFUND = True
 
 MIN_RETURN_WINDOW_HOURS = 48
 MAX_RETURN_WINDOW_HOURS = 168
@@ -121,6 +127,7 @@ def compute_lane2_breakdown(
     outbound_delivery_ngwee: int,
     return_transport_ngwee: int,
     restocking_fee_bps: int,
+    full_item_refund: bool = False,
 ) -> Lane2Breakdown:
     """Itemized lane-2 refund preview — integer ngwee, matches M08-P10 lane-2 math.
 
@@ -136,6 +143,7 @@ def compute_lane2_breakdown(
         outbound_delivery_ngwee=outbound_delivery_ngwee,
         return_transport_ngwee=return_transport_ngwee,
         restocking_fee_bps=normalize_restocking_fee_bps(restocking_fee_bps),
+        full_item_refund=full_item_refund,
     )
     return Lane2Breakdown(
         item=lane2.item_ngwee,
@@ -199,7 +207,7 @@ def _load_order(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee, cod")
+        .select("id, customer_id, delivery_fee_ngwee, coupon_discount_ngwee, coupon_funder, cod")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -245,6 +253,28 @@ def _item_ngwee(order_item: dict[str, Any]) -> int:
     return max(0, qty * unit)
 
 
+def _net_item_ngwee(
+    service_client: ServiceRoleClient,
+    *,
+    order: dict[str, Any],
+    order_id: str,
+    item_ngwee: int,
+) -> int:
+    """Item price less its coupon share — what the buyer actually paid for it.
+
+    ``execute_refund`` refunds this figure, so the preview and the post-execution
+    amount check must use it too (a coupon order otherwise shows more than is paid
+    and trips ``refund_mismatch`` after the money has moved).
+    """
+    share = _coupon_share(
+        service_client,
+        order=order,
+        order_id=order_id,
+        refunded_items_ngwee=item_ngwee,
+    )
+    return max(0, item_ngwee - share.discount_ngwee)
+
+
 def _prorated_outbound_delivery(
     service_client: ServiceRoleClient,
     *,
@@ -272,6 +302,35 @@ def _prorated_outbound_delivery(
 
     item_subtotal = _item_ngwee(order_item)
     return (max(0, delivery_fee_ngwee) * item_subtotal) // order_subtotal
+
+
+def preview_breakdown(
+    service_client: ServiceRoleClient,
+    *,
+    order_item_id: str,
+) -> dict[str, int]:
+    """Itemized refund shown to the buyer before they submit — same math as create."""
+    order_item = _load_order_item_context(service_client, order_item_id=order_item_id)
+    order_id = str(order_item["order_id"])
+    order = _load_order(service_client, order_id=order_id)
+    outbound_delivery = _prorated_outbound_delivery(
+        service_client,
+        order_id=order_id,
+        order_item=order_item,
+        delivery_fee_ngwee=int(order.get("delivery_fee_ngwee", 0)),
+    )
+    return compute_lane2_breakdown(
+        item_ngwee=_net_item_ngwee(
+            service_client,
+            order=order,
+            order_id=order_id,
+            item_ngwee=_item_ngwee(order_item),
+        ),
+        outbound_delivery_ngwee=outbound_delivery,
+        return_transport_ngwee=0,
+        restocking_fee_bps=load_restocking_fee_bps(service_client),
+        full_item_refund=CHANGE_OF_MIND_FULL_ITEM_REFUND,
+    ).as_dict()
 
 
 def check_eligibility(
@@ -461,7 +520,11 @@ def create_lane2_return(
             service_client,
             order_id=order_id,
             order_item_id=order_item_id,
-            item_ngwee=item_ngwee,
+            # What the buyer actually paid for the item (coupon share taken off),
+            # the same figure the card path previews and refunds.
+            item_ngwee=_net_item_ngwee(
+                service_client, order=order, order_id=order_id, item_ngwee=item_ngwee
+            ),
         )
     outbound_delivery = _prorated_outbound_delivery(
         service_client,
@@ -469,12 +532,20 @@ def create_lane2_return(
         order_item=order_item,
         delivery_fee_ngwee=int(order.get("delivery_fee_ngwee", 0)),
     )
+    full_item_refund = CHANGE_OF_MIND_FULL_ITEM_REFUND
+    if full_item_refund:
+        # Pilot: the buyer's return transport is never deducted (Convergeo pays the
+        # trip), whatever a caller passes.
+        return_transport_ngwee = 0
     restocking_fee_bps = load_restocking_fee_bps(service_client)
     breakdown = compute_lane2_breakdown(
-        item_ngwee=item_ngwee,
+        item_ngwee=_net_item_ngwee(
+            service_client, order=order, order_id=order_id, item_ngwee=item_ngwee
+        ),
         outbound_delivery_ngwee=outbound_delivery,
         return_transport_ngwee=max(0, return_transport_ngwee),
         restocking_fee_bps=restocking_fee_bps,
+        full_item_refund=full_item_refund,
     )
 
     if breakdown.refund_ngwee <= 0:
@@ -525,6 +596,7 @@ def create_lane2_return(
             # delivery) instead of the whole order, matching the previewed breakdown.
             item_ngwee_override=item_ngwee,
             delivery_fee_ngwee_override=outbound_delivery,
+            full_item_refund=full_item_refund,
         )
     except Exception:
         # A return left 'requested' with no refund behind it would hold the shop's earnings
