@@ -444,7 +444,8 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   }
 
   return (
-    <div className="v-home-fab-pad flex flex-col gap-4 lg:gap-6">
+    <div className="v-home-fab-pad flex flex-col gap-4 overflow-x-clip lg:gap-6">
+      <h1 className="sr-only">{t("home.meta.title")}</h1>
       <JsonLdScript data={[organizationJsonLd, websiteJsonLd]} />
       {merch.isPreviewMode ? <MerchPreviewBanner message={t("home.merchPreview.banner")} /> : null}
       {plan.useCampaignHero ? (

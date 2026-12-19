@@ -44,6 +44,9 @@
       "browse": "Browse the marketplace",
       "sell": "Start selling",
       "help": "Visit the Help Centre"
+    },
+    "states": {
+      "loading": "Loading the about page…"
     }
   },
   "contact": {

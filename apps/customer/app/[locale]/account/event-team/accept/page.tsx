@@ -3,6 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { EventTeamAcceptFallback } from "./_components/event-team-accept-fallback";
 import { EventTeamAcceptForm } from "./_components/event-team-accept-form";
 
 import type { Metadata } from "next";
@@ -31,14 +32,17 @@ export default async function EventTeamAcceptPage({ params }: PageProps) {
   }) as unknown as (key: string) => string;
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8">
+    <main
+      id="event-team-accept-main"
+      className="mx-auto flex w-full max-w-xl flex-col gap-4 overflow-x-clip px-4 py-8"
+    >
       <header className="space-y-1">
-        <h1 className="font-display text-xl">{t("teamAccept.title")}</h1>
+        <h1 className="font-display text-xl text-display-ink">{t("teamAccept.title")}</h1>
         <p className="text-sm text-text-2">{t("teamAccept.intro")}</p>
       </header>
-      <Suspense fallback={null}>
+      <Suspense fallback={<EventTeamAcceptFallback />}>
         <EventTeamAcceptForm />
       </Suspense>
-    </div>
+    </main>
   );
 }
