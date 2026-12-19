@@ -196,6 +196,11 @@
         "verified": "Verified",
         "location": "Zambia",
         "view": "Visit store"
+      },
+      "wholesale": {
+        "title": "Wholesale & bulk",
+        "body": "Buying for a shop, school or business? Open a business account to buy in bulk.",
+        "cta": "Open a business account"
       }
     },
     "sellCta": {

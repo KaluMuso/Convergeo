@@ -43,7 +43,7 @@ Founder answered all 28 discovery questions; where a recommendation was delegate
 
 **D12 — COD:** allowed for orders **≤ K500** (fraud cap per Master Plan Q25); above K500 → pay-at-pickup via mobile-money push or prepay. ⚠ Founder's reply read "greater than 500 is okay" — assumed to be agreement with the ≤K500 cap, **flagged for explicit confirmation** (if you truly want COD only _above_ K500, say so — it inverts the fraud logic and is NOT recommended).
 
-**D13 — Tax/legal posture:** launch under **Turnover Tax** (5%, sub-K5M) with company TPIN (F2); ZRA-ready sequential invoicing from day 1, architected for **Smart Invoice VSDC API** activation at VAT registration (K800k/12mo or K200k/3mo threshold). Per-category VAT flag in schema from day 1.
+**D13 — Tax/legal posture:** launch under **Turnover Tax** (4%, below K800,000 turnover; amended 19 Dec 2026 per the ZRA certificate, was 5% sub-K5M) with company TPIN (F2); ZRA-ready sequential invoicing from day 1, architected for **Smart Invoice VSDC API** activation at VAT registration (K800k/12mo or K200k/3mo threshold). Per-category VAT flag in schema from day 1.
 
 **D14 — Escrow structure:** **Lenco-held funds** (collections settle to Lenco-managed account) + **platform ledger-of-record** driving releases/payouts via Lenco API. Platform never pools funds in its own bank account. **Zambian counsel review of the flow under NPS Act 2026 is a pre-real-money launch gate** (F4) — not blocking development.
 
