@@ -145,11 +145,11 @@
       },
       "lane2Refund": {
         "heading": "Lane 2 — Refund calculation",
-        "body": "Refund = item price minus outbound delivery fee minus return transport cost minus a 10% restocking fee (configurable between 5% and 15% per platform settings). Refunds go to your mobile money number or instant store credit when the wallet feature is available."
+        "body": "For an accepted change-of-mind return, you get the full item price back. The original delivery fee is not refunded. We do not deduct a restocking fee or the cost of the return trip."
       },
       "lane2Steps": {
         "heading": "Lane 2 — How to return",
-        "body": "1. Confirm the listing shows Returns accepted. 2. Request a return within the vendor's window. 3. Ship or drop off the item as instructed. 4. Vendor confirms receipt in original condition. 5. Refund is processed per the formula above."
+        "body": "1. Confirm the listing shows Returns accepted. 2. Request a return within the vendor's window. 3. Ship or drop off the item as instructed. 4. Vendor confirms receipt in original condition. 5. We refund the full item price."
       },
       "escrow": {
         "heading": "Escrow & post-release refunds",
