@@ -64,6 +64,10 @@ English first; add Bemba/Nyanja translations as separate template languages late
 ### Interim before the real number is live
 Test number covers all development + internal beta (5 recipients). If public beta starts before display-name/verification clears: SMS-only for order-critical messages. **Never WAHA** — a banned number mid-beta is a trust catastrophe the platform can't afford.
 
+## Order wording swap (order_accepted, out_for_delivery)
+
+The new `order_accepted` and `out_for_delivery` templates replace the wording of the existing `order_confirmed` (vendor accepts) and `order_shipped` (courier pickup) events; no new events. The API sends the old template names until `WHATSAPP_ORDER_TEMPLATES_V2=true` is set, so set it only after Meta shows both new templates (en, bem_ZM, nya_ZM) as Approved. Variables: `order_accepted` {{1}} order ref, {{2}} shop name (`vendor_name`, falls back to "the shop" until the emitter adds it), {{3}} track URL; `out_for_delivery` {{1}} order ref, {{2}} delivery note (`tracking_info`), {{3}} track URL. Template text is in `docs/ops/whatsapp-templates.md`.
+
 ## Production send guard (fail closed)
 
 Setting the token and phone number ID does NOT start WhatsApp sends. Two more env values, both closed by default:
