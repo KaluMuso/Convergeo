@@ -1147,3 +1147,46 @@ async def test_transactional_still_sends_with_no_preferences(
     stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
 
     assert stats.sent == 1
+
+
+@pytest.mark.asyncio
+async def test_marketing_without_whatsapp_timestamp_falls_back_to_consented_email(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.user_emails["user-1"] = "buyer@example.com"
+    _seed_marketing(
+        store,
+        {"notif_prefs": {"whatsapp": True, "email": True}, "whatsapp_opt_in_at": None},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+async def test_marketing_fallback_never_uses_a_channel_without_consent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.user_emails["user-1"] = "buyer@example.com"
+    row_id = _seed_marketing(
+        store,
+        {"notif_prefs": {"whatsapp": True, "email": None}, "whatsapp_opt_in_at": None},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "marketing_opt_out"

@@ -684,12 +684,29 @@ class NotificationDispatcher:
                 )
                 return "retried"
             if not marketing_consent_ok(channel, recipient, notif_prefs):
-                self.mark_suppressed(
-                    row_id,
-                    reason="marketing_opt_out",
-                    payload=original_payload,
+                # Try a channel the person explicitly consented to before giving up (e.g.
+                # email yes, WhatsApp opt-in timestamp missing). Never a channel without consent.
+                alternatives = (
+                    ("email",)
+                    if template_name in EMAIL_WHEN_WHATSAPP_UNAVAILABLE
+                    else ("sms", "email")
                 )
-                return "skipped"
+                consented = next(
+                    (
+                        alt
+                        for alt in alternatives
+                        if alt != channel and marketing_consent_ok(alt, recipient, notif_prefs)
+                    ),
+                    None,
+                )
+                if consented is None:
+                    self.mark_suppressed(
+                        row_id,
+                        reason="marketing_opt_out",
+                        payload=original_payload,
+                    )
+                    return "skipped"
+                channel = consented
 
         adapter = self._adapters.get(channel)
         if adapter is None:
