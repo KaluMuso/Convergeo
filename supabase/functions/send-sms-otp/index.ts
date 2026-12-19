@@ -4,6 +4,12 @@ import { buildOtpMessage, otpRecipient, verifySendSmsHook } from "./hook.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import { selectOtpTransport, sendWahaOtp } from "./waha_transport.ts";
+import {
+  maskedRecipient,
+  sendWhatsAppOtp,
+  whatsappOtpAllowed,
+  whatsappOtpEnabled,
+} from "./whatsapp_otp.ts";
 
 type HandlerDeps = {
   fetchImpl?: typeof fetch;
@@ -146,6 +152,23 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
       }),
       { status: 400, headers: { "Content-Type": "application/json" } },
     );
+  }
+
+  // WhatsApp first (official Cloud API only), then SMS. Any miss falls through.
+  if (whatsappOtpEnabled(env)) {
+    if (!whatsappOtpAllowed(to)) {
+      logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
+    } else {
+      const wa = await sendWhatsAppOtp(to, hookPayload.sms.otp, env, deps.fetchImpl ?? fetch);
+      if (wa.ok) {
+        logSmsOtpEvent("whatsapp_otp_sent", { to_tail: maskedRecipient(to) });
+        return new Response(null, { status: 200 });
+      }
+      logSmsOtpEvent("whatsapp_otp_fallback_to_sms", {
+        to_tail: maskedRecipient(to),
+        provider_outcome: wa.reason,
+      });
+    }
   }
 
   const result = await sendAtSms(
