@@ -57,4 +57,11 @@ describe("SortBar chips", () => {
     fireEvent.click(screen.getByRole("button", { name: "Best match" }));
     expect(push).toHaveBeenCalledWith("/en/c/all", { scroll: false });
   });
+
+  it("hides the Bundles chip when bundles flag is off (no label)", () => {
+    const withoutBundles = { ...labels, bundles: undefined };
+    render(<SortBar labels={withoutBundles} value="cheapest" hasLocation />);
+    expect(screen.queryByRole("button", { name: "Bundles" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Verified sellers" })).toBeInTheDocument();
+  });
 });
