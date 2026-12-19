@@ -854,6 +854,29 @@ def _order_advance_recovered(order_id: str) -> bool:
     return summary.advance_recovered_ngwee > 0
 
 
+def _return_or_resume_same_key(
+    service_client: ServiceRoleClient,
+    *,
+    row: dict[str, Any],
+    return_transport_ngwee: int,
+    customer_rail: CustomerRail,
+    customer_momo: str,
+) -> RefundExecutionResult:
+    """Another call with our source_key got there first: return or resume its refund."""
+    status = str(row.get("status") or "")
+    if status == "completed" or status in AWAITING_PROVIDER_STATUSES:
+        return _result_from_existing(row)
+    if status in {"processing", "pending"}:
+        return _resume_processing_refund(
+            service_client=service_client,
+            existing=row,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
+    return _result_from_existing(row)
+
+
 def execute_refund(
     *,
     service_client: ServiceRoleClient,
@@ -1102,13 +1125,31 @@ def execute_refund(
     # Cumulative cap, both phases: refunds already committed on this order plus this
     # one must not exceed what the customer paid (double refund on a released order,
     # return + dispute on the same order, ...).
-    _assert_within_paid_cap(
-        service_client,
-        order=order,
-        order_id=order_id,
-        new_refund_ngwee=refund_amount,
-        new_promo_return_ngwee=coupon_share.promo_return_ngwee,
-    )
+    try:
+        _assert_within_paid_cap(
+            service_client,
+            order=order,
+            order_id=order_id,
+            new_refund_ngwee=refund_amount,
+            new_promo_return_ngwee=coupon_share.promo_return_ngwee,
+        )
+    except AppError as exc:
+        # A concurrent call with the SAME key may have inserted its row between our
+        # first lookup and this check; that row then counts against the cap, so it
+        # would make us reject our own refund. Return/resume the winner instead.
+        # Any other (genuine) overrun, or no same-key row, still fails closed.
+        if getattr(exc, "code", None) != "refund_exceeds_paid":
+            raise
+        winner = _find_existing_refund(service_client, source_key=source_key)
+        if winner is None:
+            raise
+        return _return_or_resume_same_key(
+            service_client,
+            row=winner,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
 
     refund_id = str(uuid.uuid4())
     breakdown: dict[str, Any]
@@ -1155,20 +1196,13 @@ def execute_refund(
         raced = _find_existing_refund(service_client, source_key=source_key)
         if raced is None:
             raise
-        raced_status = str(raced.get("status") or "")
-        if raced_status == "completed":
-            return _result_from_existing(raced)
-        if raced_status in AWAITING_PROVIDER_STATUSES:
-            return _result_from_existing(raced)
-        if raced_status in {"processing", "pending"}:
-            return _resume_processing_refund(
-                service_client=service_client,
-                existing=raced,
-                return_transport_ngwee=return_transport_ngwee,
-                customer_rail=customer_rail,
-                customer_momo=customer_momo,
-            )
-        return _result_from_existing(raced)
+        return _return_or_resume_same_key(
+            service_client,
+            row=raced,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
     inserted = _single_row(insert_response)
     if inserted is not None:
         refund_id = str(inserted.get("id", refund_id))
