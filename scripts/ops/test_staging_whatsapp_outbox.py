@@ -20,7 +20,9 @@ class FakeConnection:
     def __init__(self) -> None:
         self.queries: list[tuple[str, dict[str, Any] | None]] = []
 
-    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    def execute(
+        self, sql: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
         mod.assert_select_only(sql)
         self.queries.append((sql, params))
         if "notification_outbox" in sql:
@@ -75,7 +77,12 @@ class StagingWhatsAppOutboxTests(TestCase):
         ):
             self.assertIn(column, ddl)
             self.assertIn(column, mod.INBOUND_SQL)
-        for ghost in ("provider_message_id", "signature_verified", "sender_msisdn", "from_e164"):
+        for ghost in (
+            "provider_message_id",
+            "signature_verified",
+            "sender_msisdn",
+            "from_e164",
+        ):
             self.assertNotIn(ghost, mod.INBOUND_SQL)
 
     def test_unexpected_errors_never_echo_driver_text(self) -> None:
@@ -86,7 +93,9 @@ class StagingWhatsAppOutboxTests(TestCase):
         secret = "postgres://user:hunter2@db.example.supabase.co/postgres"
         err = io.StringIO()
         with (
-            mock.patch.object(mod, "guard_staging_target", side_effect=RuntimeError(secret)),
+            mock.patch.object(
+                mod, "guard_staging_target", side_effect=RuntimeError(secret)
+            ),
             contextlib.redirect_stderr(err),
         ):
             code = mod.main(["+260761359005"])
@@ -180,13 +189,51 @@ class ProdGuardTests(TestCase):
 
     def test_psycopg_connection_rejects_write_before_connect(self) -> None:
         class ExplodingConnection(mod.PsycopgReadOnlyConnection):
-            def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+            def execute(
+                self, sql: str, params: dict[str, Any] | None = None
+            ) -> list[dict[str, Any]]:
                 mod.assert_select_only(sql)
                 return super().execute(sql, params)
 
         conn = ExplodingConnection("postgresql://invalid/")
         with self.assertRaises(mod.StagingWhatsAppOutboxError):
             conn.execute("DELETE FROM notification_outbox")
+
+
+class SafeErrorReasonTests(TestCase):
+    def test_allowlisted_and_numeric_codes_pass(self) -> None:
+        self.assertEqual(
+            mod.safe_error_reason("marketing_opt_out"), "marketing_opt_out"
+        )
+        self.assertEqual(mod.safe_error_reason("131047"), "131047")
+        self.assertIsNone(mod.safe_error_reason(None))
+
+    def test_raw_provider_text_is_never_printed(self) -> None:
+        raw = "(#131030) Recipient 260971234567 not in allowed list token=abc123"
+        self.assertEqual(mod.safe_error_reason(raw), "other")
+
+    def test_report_masks_raw_last_error(self) -> None:
+        raw = "boom 260971234567 secret-token"
+        rows = [
+            {
+                "template": "t",
+                "status": "failed",
+                "attempts": 1,
+                "error_reason": raw,
+                "dedupe_key": "k",
+                "created_at": None,
+                "updated_at": None,
+            }
+        ]
+        report = mod.render_report(
+            masked_phone="260****4567",
+            project_ref=mod.STAGING_SUPABASE_PROJECT_REF,
+            outbox_rows=rows,
+            inbound_rows=[],
+        )
+        self.assertIn("error_reason='other'", report)
+        self.assertNotIn("secret-token", report)
+        self.assertNotIn("260971234567", report)
 
 
 if __name__ == "__main__":
