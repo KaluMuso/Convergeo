@@ -1,0 +1,62 @@
+{
+  "generated_at_utc": "2026-12-19T23:45:00Z",
+  "open_issue_count": 99,
+  "close": [
+    {
+      "issue": 1367,
+      "pr": 1655,
+      "commit": "26bfb02dcd0d0d79be0c7d7c04757578d12eb5a8",
+      "comment": "Fixed by #1655 (`26bfb02dc`). Duplicate `/admin` routes came from including the same `APIRouter` object multiple times in discovery.\n\nProof: `services/api/app/main.py` lines 44–48 — each router object is included once via `seen: set[int]` keyed on `id(router)`."
+    },
+    {
+      "issue": 1108,
+      "pr": 1175,
+      "commit": "4c7cc944fbc146a29fafd12f3f7bb9c4b826c335",
+      "comment": "Fixed by #1175 (`4c7cc944f`). Bundle booking guard follow-ups: open paid/unpaid service bookings are resolved via SQL RPC so PostgREST row caps cannot hide stranded bookings; vendor offer mutations call the guard.\n\nProof: `services/api/app/services/offers/service_bookings.py` lines 227–244 (`open_paid_service_bookings` → `offer_open_service_bookings` RPC). Related UI follow-up landed in #1110."
+    }
+  ],
+  "possibly_fixed": [
+    {
+      "issue": 1662,
+      "pr": 1087,
+      "comment": "possibly fixed by #1087 — needs check\n\nOn current `master`, event PDP renders `PilotComingSoon` when `events_live` is off instead of running ticket checkout (`apps/customer/app/[locale]/(shop)/e/[slug]/page.tsx` lines 271–273 and 471–482). Please re-hit staging `/en/e/stg-bundle-e2e-event` with `events_live` OFF and confirm no HTTP 500 / no `DYNAMIC_SERVER_USAGE` in Vercel logs."
+    },
+    {
+      "issue": 1653,
+      "pr": null,
+      "comment": "possibly fixed by #1256 / mini-cart honesty commits — needs check\n\n`cart-store.tsx` keeps `loadError` distinct from empty (lines 11–24). Failed refresh sets `loadError: true` in `mini-cart-drawer.tsx` (~655, 677, 724) and `/cart` surfaces error via `vendor-groups.tsx` (~661). Please reproduce a rejected `GET /cart` on staging and confirm the audit scenario no longer shows a false empty cart."
+    }
+  ],
+  "comment_only": [
+    {
+      "issue": 1179,
+      "comment": "Batch Q7: partly addressed on `master`. #1180 merged footer CLS + hero autoplay; customer home/cart LCP and categories CLS called out in the issue are still over the 2.5s / 0.1 CLS budget on staging — remains open."
+    },
+    {
+      "issue": 1226,
+      "comment": "Batch Q7: **needs-king** (money). #1239 merged parts 1–2; part 3 (48h hold policy / starvation scenarios) still needs King decision — not auto-closed."
+    },
+    {
+      "issue": 1258,
+      "comment": "Batch Q7: #1524 merged pooled-stock UX note; whether a new vendor stocked listing is orderable without a location remains a pilot-blocker — left open."
+    },
+    {
+      "issue": 1195,
+      "comment": "Batch Q7: **needs-king** (security / rate limits). #1197 fixed money-route limits; six routers listed in the issue still declare limits without enforcement — left open for King/security review."
+    },
+    {
+      "issue": 1178,
+      "comment": "Batch Q7: **needs-king** (money-adjacent AI spend). #1177 ships flag-off baseline only; spend accounting, bem/nya gate and atomic cap blockers in the issue remain — left open."
+    },
+    {
+      "issue": 1660,
+      "comment": "Batch Q7: **needs-king** (tax copy). #1719 (`66575e3af`) removed the published rate/threshold from `packages/i18n/messages/en/legal.json` `terms.sections.tax.body` — issue was reopened for PwC/ZRA confirmation; not closed."
+    }
+  ],
+  "needs_king_label": {
+    "note": "Apply label needs-king (create if missing) to every open issue touching money, auth, or security per Batch Q7. Includes all issues with labels money, area:security, king-decision, or titles/bodies matching payout/KYC/RLS/webhook/refund/escrow/Lenco/authz/privacy audit IDs.",
+    "issue_numbers": [
+      917, 1089, 1185, 1195, 1226, 1227, 1242, 1245, 1253, 1273, 1329, 1333, 1334, 1338, 1353, 1356, 1361, 1362, 1363, 1368, 1538, 1549, 1574, 1589, 1600, 1616, 1619, 1621, 1622, 1623, 1634, 1635, 1636, 1637, 1638, 1639, 1640, 1641, 1643, 1644, 1645, 1646, 1647, 1648, 1649, 1650, 1654, 1737
+    ]
+  }
+}
