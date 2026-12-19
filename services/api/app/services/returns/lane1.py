@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, cast
 from uuid import UUID, uuid4
@@ -945,6 +946,42 @@ def list_vendor_pending_returns(
     return pending
 
 
+_RETURN_REFUND_KEY = re.compile(r"^return-([0-9a-fA-F-]{36})(?:-refund)?$")
+
+
+def _refund_states_by_return(service_client: ServiceRoleClient, *, order_id: str) -> dict[str, str]:
+    """Best refund state per return on one order: ``completed`` beats other live states."""
+    rows = _rows(
+        service_client.client.table("refunds")
+        .select("source_key, status")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    states: dict[str, str] = {}
+    for row in rows:
+        match = _RETURN_REFUND_KEY.match(str(row.get("source_key") or ""))
+        status = str(row.get("status") or "")
+        if not match or status not in ACTIVE_REFUND_STATUSES:
+            continue
+        key = match.group(1)
+        if states.get(key) != "completed":
+            states[key] = status
+    return states
+
+
+def _buyer_visible_status(return_status: str, refund_status: str | None) -> str:
+    """What the buyer sees for a return.
+
+    A card or Mobile Money change-of-mind return refunds on the spot and its own row stays
+    ``requested``, so reading it raw would say "waiting for the shop" after the money moved.
+    A return still ``requested``/``approved`` with a live refund behind it reads as accepted
+    (refund on its way) or, once the refund completed, refunded.
+    """
+    if return_status not in {"requested", "approved"} or refund_status is None:
+        return return_status
+    return "completed" if refund_status == "completed" else "awaiting_hand_refund"
+
+
 def list_customer_returns_for_order(
     service_client: ServiceRoleClient, *, order_id: str, customer_id: str
 ) -> list[dict[str, Any]]:
@@ -976,6 +1013,7 @@ def list_customer_returns_for_order(
             .execute()
         )
         refunded_on = {str(r["return_id"]): str(r["refunded_on"]) for r in recorded}
+    refund_states = _refund_states_by_return(service_client, order_id=order_id)
     for ret in returns_rows:
         breakdown = ret.get("fee_breakdown")
         total = breakdown.get("total_ngwee") if isinstance(breakdown, dict) else None
@@ -984,7 +1022,9 @@ def list_customer_returns_for_order(
                 "id": str(ret["id"]),
                 "order_item_id": str(ret["order_item_id"]),
                 "lane": int(ret.get("lane") or 0),
-                "status": str(ret.get("status")),
+                "status": _buyer_visible_status(
+                    str(ret.get("status")), refund_states.get(str(ret["id"]))
+                ),
                 "refund_ngwee": total if isinstance(total, int) else 0,
                 "hand_refund_date": refunded_on.get(str(ret["id"])),
             }

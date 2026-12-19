@@ -1491,6 +1491,56 @@ def test_buyer_status_line_gets_the_refund_date_from_the_admin_only_table() -> N
     assert rows[0]["hand_refund_date"] == "2026-12-17"
 
 
+def _buyer_rows(fake: FakeSupabaseClient) -> list[dict[str, Any]]:
+    return lane1_service.list_customer_returns_for_order(
+        _FakeServiceWrapper(fake),
+        order_id=ORDER_A_ID,
+        customer_id="11111111-1111-1111-1111-111111111111",
+    )
+
+
+def _add_refund(fake: FakeSupabaseClient, *, source_key: str, status: str) -> None:
+    refunds = fake.tables.setdefault("refunds", type(fake.tables["returns"])())
+    refunds.rows.append({"order_id": ORDER_A_ID, "source_key": source_key, "status": status})
+
+
+@pytest.mark.parametrize(
+    ("refund_status", "shown"),
+    [
+        ("completed", "completed"),
+        ("processing", "awaiting_hand_refund"),
+        ("awaiting_payout", "awaiting_hand_refund"),
+    ],
+)
+def test_an_online_return_is_shown_by_its_refund_not_as_still_waiting(
+    refund_status: str, shown: str
+) -> None:
+    """Card and Mobile Money change-of-mind returns stay `requested` after refunding on the spot."""
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="requested")
+    _add_refund(fake, source_key=f"return-{RETURN_A_ID}", status=refund_status)
+
+    assert _buyer_rows(fake)[0]["status"] == shown
+
+
+def test_a_requested_return_with_no_refund_still_reads_as_waiting() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="requested")
+    _add_refund(fake, source_key=f"return-{RETURN_A_ID}", status="failed")
+
+    assert _buyer_rows(fake)[0]["status"] == "requested"
+
+
+def test_a_refund_for_another_return_does_not_change_this_one() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="requested")
+    _add_refund(
+        fake, source_key="return-99999999-9999-9999-9999-999999999999-refund", status="completed"
+    )
+
+    assert _buyer_rows(fake)[0]["status"] == "requested"
+
+
 class _Static:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
