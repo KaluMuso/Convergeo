@@ -31,6 +31,7 @@ const PUBLIC_SEGMENTS = new Set([
   "privacy",
   "terms",
   "sell",
+  "book-a-visit",
   "offline",
   "clips",
 ]);

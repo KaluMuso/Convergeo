@@ -74,6 +74,19 @@ def is_staging_synthetic_public_id(public_id: str | None) -> bool:
     )
 
 
+def is_staging_synthetic_slug(slug: str | None, *, env: str | None = None) -> bool:
+    """True when a slug is a staging synthetic seed slug (``stg-rv-*``) on a non-staging plane.
+
+    Fail-closed like ``is_non_genuine_public_id``: only the exact ``staging`` plane
+    may serve synthetic events.
+    """
+    if not slug or not isinstance(slug, str):
+        return False
+    if not slug.strip().lower().startswith("stg-rv-"):
+        return False
+    return _resolve_deployment_plane(env=env) != "staging"
+
+
 def is_non_genuine_public_id(public_id: str | None, *, env: str | None = None) -> bool:
     """Return True when inventory must not appear on this plane's public surfaces.
 

@@ -11,7 +11,8 @@
     "loading": "Ilekete…",
     "retry": "Wesheni limbi",
     "servicesComingSoon": "Ama services yalesa. Ukubuka kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
-    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa."
+    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -63,7 +64,6 @@
     "ariaLabel": "Ululimi, contact, no social links",
     "socialAria": "Social media",
     "facebookAria": "⚠ Convergeo pa Facebook",
-    "twitterAria": "⚠ Convergeo pa X",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
@@ -138,7 +138,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {

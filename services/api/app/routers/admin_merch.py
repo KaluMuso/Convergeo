@@ -17,6 +17,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.pilot_hide import ADS_FLASH_DEALS_FLAG, pilot_hide_enabled
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
@@ -657,7 +658,10 @@ def get_public_merch_slots(
 ) -> list[ResolvedMerchSlotOut]:
     include_drafts = _preview_token_matches(merch_preview)
     rows = _load_all_slots(service_client)
-    return resolve_slots_for_display(rows, include_drafts=include_drafts)
+    resolved = resolve_slots_for_display(rows, include_drafts=include_drafts)
+    if not pilot_hide_enabled(service_client, ADS_FLASH_DEALS_FLAG):
+        resolved = [slot for slot in resolved if slot.slot_key != "flash_deal"]
+    return resolved
 
 
 admin_router.include_router(merch_admin_router)

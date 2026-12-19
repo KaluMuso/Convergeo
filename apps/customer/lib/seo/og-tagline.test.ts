@@ -10,8 +10,15 @@ describe("resolveOgTagline", () => {
     expect(resolveOgTagline("en")).toContain("Zambia");
     expect(resolveOgTagline("fr")).not.toBe(resolveOgTagline("en"));
     expect(resolveOgTagline("zh")).not.toBe(resolveOgTagline("en"));
-    expect(resolveOgTagline("bem")).not.toBe(resolveOgTagline("en"));
-    expect(resolveOgTagline("nya")).not.toBe(resolveOgTagline("en"));
+  });
+
+  it("never shows the English-placeholder prefix for bem/nya (unreviewed draft text)", () => {
+    // bem/nya taglines still carry the ⚠ prefix on disk; the OG image strips it,
+    // so until native review lands they render as plain English.
+    for (const locale of ["bem", "nya"]) {
+      expect(resolveOgTagline(locale)).not.toContain("⚠");
+      expect(resolveOgTagline(locale)).toContain("Zambia");
+    }
   });
 
   it("falls back to English for unknown locales", () => {

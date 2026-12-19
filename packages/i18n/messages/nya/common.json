@@ -11,7 +11,8 @@
     "loading": "Ikuyenda…",
     "retry": "Yesaninso",
     "servicesComingSoon": "Ntchito (services) zikubwera posachedwa. Kusungitsa kutsegulidwa zonse zikakonzeka.",
-    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka."
+    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -63,7 +64,6 @@
     "ariaLabel": "Chilankhulo, contact, ndi social links",
     "socialAria": "Social media",
     "facebookAria": "⚠ Convergeo pa Facebook",
-    "twitterAria": "⚠ Convergeo pa X",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
@@ -138,7 +138,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {

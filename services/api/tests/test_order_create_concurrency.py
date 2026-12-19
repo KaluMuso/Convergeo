@@ -37,6 +37,7 @@ from tests.test_order_creation import (
     _order_count,
     _PgClient,
     _reservation_count,
+    release_cod_slot,
 )
 
 
@@ -447,6 +448,7 @@ class TestConcurrentSubmit:
     def test_sequential_double_submit_is_idempotent(
         self, db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
     ) -> None:
+        release_cod_slot(db)
         ids = _load_ids()
         session_id = str(uuid.uuid4())
         listing_a = str(uuid.uuid4())

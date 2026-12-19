@@ -1,3 +1,4 @@
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { glassClass } from "@vergeo/ui/src/glass";
 
 import type { TimelineStep } from "./orders-api";
@@ -14,6 +15,8 @@ export type OrderTimelineLabels = {
   };
   /** Plain-language "what this means" per step key (camelCase), shown on the current step. */
   explain?: Record<string, string>;
+  /** Shown instead of "You paid" while a prepaid order has no confirmed payment. */
+  paymentPending?: { label: string; explain: string };
   /** Badge on the current step, e.g. "Now". */
   now?: string;
 };
@@ -21,7 +24,10 @@ export type OrderTimelineLabels = {
 type OrderTimelineProps = {
   timeline: TimelineStep[];
   labels: OrderTimelineLabels;
+  locale: string;
   paymentMode?: "cod" | "prepaid";
+  /** Confirmed payment on a prepaid order. Defaults to true (older callers). */
+  paid?: boolean;
 };
 
 const STEP_LABEL_KEY: Record<string, keyof OrderTimelineLabels["steps"]> = {
@@ -82,10 +88,19 @@ function escrowStripPhase(timeline: TimelineStep[]): EscrowStripPhase | null {
   return paymentHeld?.state === "completed" ? "held" : "paid";
 }
 
-export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelineProps) {
+export function OrderTimeline({
+  timeline,
+  labels,
+  locale,
+  paymentMode,
+  paid = true,
+}: OrderTimelineProps) {
+  const unpaidPrepaid = paymentMode === "prepaid" && !paid;
   const visibleSteps = timeline.filter((step) => step.state !== "skipped");
   const stripLabels = labels.escrow.strip;
-  const stripPhase = paymentMode === "prepaid" && stripLabels ? escrowStripPhase(timeline) : null;
+  // An unpaid order must never say "You paid": no escrow strip until money is confirmed.
+  const stripPhase =
+    paymentMode === "prepaid" && !unpaidPrepaid && stripLabels ? escrowStripPhase(timeline) : null;
   const showEscrowStrip = Boolean(stripLabels && stripPhase);
   const activeStripIndex = stripPhase ? STRIP_STEPS.indexOf(stripPhase) : -1;
 
@@ -147,6 +162,8 @@ export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelinePr
             (step.escrow_copy_key === "held" || step.escrow_copy_key === "released");
           const isCurrent = step.state === "current";
           const isCompleted = step.state === "completed";
+          const showPending =
+            unpaidPrepaid && step.step_key === "payment_held" && Boolean(labels.paymentPending);
 
           return (
             <li
@@ -179,7 +196,9 @@ export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelinePr
                         isCurrent || isCompleted ? "text-display-ink" : "text-text-2",
                       ].join(" ")}
                     >
-                      {stepLabel(step.step_key, labels)}
+                      {showPending && labels.paymentPending
+                        ? labels.paymentPending.label
+                        : stepLabel(step.step_key, labels)}
                     </p>
                     {isCurrent && labels.now ? (
                       <span className="rounded-full bg-primary-tint px-2 py-0.5 text-xs font-medium text-primary-deep">
@@ -187,20 +206,22 @@ export function OrderTimeline({ timeline, labels, paymentMode }: OrderTimelinePr
                       </span>
                     ) : null}
                   </div>
-                  {isCurrent && explainLabel(step.step_key, labels) ? (
+                  {isCurrent && (showPending || explainLabel(step.step_key, labels)) ? (
                     <p
                       className="text-sm text-text-2"
                       data-testid={`order-timeline-explain-${step.step_key}`}
                     >
-                      {explainLabel(step.step_key, labels)}
+                      {showPending && labels.paymentPending
+                        ? labels.paymentPending.explain
+                        : explainLabel(step.step_key, labels)}
                     </p>
                   ) : null}
-                  {escrow && !hideEscrowLine ? (
+                  {escrow && !hideEscrowLine && !unpaidPrepaid ? (
                     <p className="text-xs text-text-2">{escrow}</p>
                   ) : null}
                   {step.occurred_at ? (
                     <time className="font-mono text-xs text-text-2" dateTime={step.occurred_at}>
-                      {new Date(step.occurred_at).toLocaleString()}
+                      {formatLusakaDateTime(new Date(step.occurred_at), locale)}
                     </time>
                   ) : null}
                 </div>
