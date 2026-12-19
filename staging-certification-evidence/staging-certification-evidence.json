@@ -10,6 +10,6 @@
   "staging_deploy_workflow_run_id": "111111111",
   "certification_workflow_run_id": "222222222",
   "certification_run_attempt": 1,
-  "certified_at": "2026-12-19T22:48:54Z",
+  "certified_at": "2026-11-07T15:19:17Z",
   "source_workflow": ".github/workflows/release-certify.yml"
 }

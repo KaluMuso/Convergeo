@@ -30,7 +30,7 @@ NON_RUNTIME_TEST_PREFIX = "services/api/tests/"
 
 # Branches that carry a release candidate. The merge gate always applies its
 # path-based rules to these; ordinary PR branches skip the gate (RELCTRL-01).
-RELEASE_BRANCH_PREFIX = "release/pilot-"
+RELEASE_BRANCH_PREFIX = "release/"
 
 
 def is_release_branch(head_ref: str) -> bool:
@@ -81,8 +81,8 @@ def main(argv: list[str] | None = None) -> int:
         "--head-ref",
         default=None,
         help=(
-            "PR head branch name. When given and it is not release/pilot-*, the PR "
-            "is ordinary and merge evidence is not required. Omitted = fail-closed "
+            "PR head branch name. When given and it does not start with release/, the PR "
+            "is ordinary and merge evidence is not required. Empty or omitted = fail-closed "
             "path rules only."
         ),
     )
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.base or not args.head:
             parser.error("--base and --head are required unless --paths is provided")
         paths = changed_files(args.base, args.head)
-    ordinary = args.head_ref is not None and not is_release_branch(args.head_ref)
+    ordinary = bool(args.head_ref) and not is_release_branch(args.head_ref)
     required = False if ordinary else requires_merge_evidence(paths)
 
     if args.github_output is not None:
@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"required={'true' if required else 'false'}\n")
 
     if ordinary:
-        print("ordinary PR (not release/pilot-*) — merge evidence not required")
+        print("ordinary PR (not release/*) — merge evidence not required")
     elif required:
         print("merge evidence required")
     else:

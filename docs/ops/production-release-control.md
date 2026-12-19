@@ -211,5 +211,5 @@ files.
 - `scripts/ci/staging_deploy_provenance.py` — certifiable deploy run + staging-sha-proof
 - `scripts/ci/emit_staging_certification_evidence.py` — certification artifact emitter
 - `scripts/ci/validate_merge_release_evidence.py` — legacy checked-in JSON validator (regression tests only)
-- `scripts/ci/detect_merge_evidence_scope.py` — governance-only exemption detector; also skips ordinary PRs (head branch not `release/pilot-*`). `release/pilot-*` branches keep the path rules, and prod deploys do not use this skip.
+- `scripts/ci/detect_merge_evidence_scope.py` — governance-only exemption detector; also skips ordinary PRs (head branch not `release/*`). `release/*` branches (including `release/pilot-*`) keep the path rules, and prod deploys do not use this skip.
 - `scripts/ci/validate_release_parity.py` — post-merge verify parity gate

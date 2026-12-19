@@ -498,6 +498,20 @@ else
   bad "release/pilot-* branch must require evidence for runtime paths"
 fi
 
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref release/hotfix-1 \
+  --paths apps/customer/src/page.tsx | grep -qi 'merge evidence required'; then
+  ok "any release/* branch requires evidence"
+else
+  bad "any release/* branch must require evidence"
+fi
+
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref "" \
+  --paths apps/customer/src/page.tsx | grep -qi 'merge evidence required'; then
+  ok "empty --head-ref is not ordinary (fail-closed)"
+else
+  bad "empty --head-ref must fail closed"
+fi
+
 OUT_ORD="$(mktemp)"; OUT_REL="$(mktemp)"
 python3 scripts/ci/detect_merge_evidence_scope.py --head-ref feature/x \
   --paths services/api/app/main.py --github-output "$OUT_ORD" >/dev/null
