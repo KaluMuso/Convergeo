@@ -121,12 +121,16 @@ def _text(load: LoadMessages, locale: str, key: str, **fmt: str) -> str:
     return ""
 
 
-def _phone_confirmed(client: Any, user_id: str) -> bool:
+def _sender_owns_confirmed_phone(client: Any, user_id: str, sender: str) -> bool:
+    """True only when the auth user's CONFIRMED phone equals the number that wrote to us."""
     try:
         user = getattr(client.auth.admin.get_user_by_id(user_id), "user", None)
     except Exception:
         return False
-    return getattr(user, "phone_confirmed_at", None) is not None
+    if getattr(user, "phone_confirmed_at", None) is None:
+        return False
+    confirmed = re.sub(r"\D", "", str(getattr(user, "phone", "") or ""))
+    return bool(confirmed) and confirmed == re.sub(r"\D", "", sender)
 
 
 def _latest_order(client: Any, customer_id: str) -> dict[str, Any] | None:
@@ -192,7 +196,7 @@ def handle_inbound_message(
 
     if intent != "order_status" or not isinstance(profile_id, str):
         return "stored"
-    if not _phone_confirmed(client, profile_id):
+    if not _sender_owns_confirmed_phone(client, profile_id, sender):
         return "stored"
 
     locale = str(profile.get("locale") or _FALLBACK_LOCALE) if profile else _FALLBACK_LOCALE

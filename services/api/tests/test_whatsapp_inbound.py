@@ -73,15 +73,21 @@ class _Query:
 
 
 class _FakeDb:
-    def __init__(self, *, flag_on: bool | None = True, confirmed: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        flag_on: bool | None = True,
+        confirmed: bool = True,
+        auth_phone: str = "260971000001",
+    ) -> None:
         self.flag_on = flag_on
         self.rows: dict[str, dict[str, Any]] = {}
         self.orders: list[dict[str, Any]] = [{"id": ORDER_ID, "status": "shipped"}]
-        phone = "2026" if confirmed else None
+        confirmed_at = "2026-01-01T00:00:00Z" if confirmed else None
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(
                 get_user_by_id=lambda _i: SimpleNamespace(
-                    user=SimpleNamespace(phone_confirmed_at=phone)
+                    user=SimpleNamespace(phone_confirmed_at=confirmed_at, phone=auth_phone)
                 )
             )
         )
@@ -182,3 +188,47 @@ def test_no_orders_reply_and_long_body_is_truncated() -> None:
     assert _run(db, "where is my order " + "x" * 5000, sent) == "auto_replied"
     assert sent[0][1].startswith("We could not find")
     assert len(db.rows["wamid.1"]["body"]) == 2000
+
+
+def test_sender_must_equal_the_confirmed_auth_phone() -> None:
+    # The profile phone matches the sender, but the user's CONFIRMED auth phone is a
+    # different number: never reveal order status.
+    db, sent = _FakeDb(auth_phone="260971555555"), []
+    assert _run(db, "where is my order", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
+
+
+def test_plus_prefix_and_spacing_do_not_break_the_phone_match() -> None:
+    db, sent = _FakeDb(auth_phone="+260 971 000 001"), []
+    assert _run(db, "where is my order", sent) == "auto_replied"
+
+
+class _ProfilesClient:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    def table(self, _name: str) -> _ProfilesClient:
+        return self
+
+    def select(self, *_a: Any) -> _ProfilesClient:
+        return self
+
+    def eq(self, *_a: Any) -> _ProfilesClient:
+        return self
+
+    def limit(self, *_a: Any) -> _ProfilesClient:
+        return self
+
+    def execute(self) -> _Result:
+        return _Result(self.rows)
+
+
+def test_duplicate_profiles_phone_is_ambiguous_and_never_answered() -> None:
+    from app.routers.webhooks_whatsapp import _resolve_unique_profile_by_phone
+
+    one = {"id": "p1", "phone": "+260971000001", "locale": "en"}
+    two = {"id": "p2", "phone": "+260971000001", "locale": "en"}
+    assert _resolve_unique_profile_by_phone(_ProfilesClient([one, two]), "260971000001") is None
+    assert _resolve_unique_profile_by_phone(_ProfilesClient([]), "260971000001") is None
+    assert _resolve_unique_profile_by_phone(_ProfilesClient([one]), "260971000001") == one

@@ -317,6 +317,34 @@ def _resolve_profile_by_phone(client: Any, phone: str) -> dict[str, Any] | None:
     return None
 
 
+def _resolve_unique_profile_by_phone(client: Any, phone: str) -> dict[str, Any] | None:
+    """Profile for the sender, or None when absent OR ambiguous (duplicate profiles.phone).
+
+    ``profiles.phone`` is neither verified nor unique, so more than one match is treated
+    as ambiguous: the message is stored for admin but never auto-answered.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    for candidate in _normalize_phone_candidates(phone):
+        try:
+            response = (
+                client.table(PROFILES_TABLE)
+                .select("id,phone,locale")
+                .eq("phone", candidate)
+                .limit(2)
+                .execute()
+            )
+        except Exception:
+            logger.warning("whatsapp inbound profile lookup failed", exc_info=True)
+            return None
+        rows = _extract_data(response)
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                found[row["id"]] = row
+    if len(found) != 1:
+        return None
+    return next(iter(found.values()))
+
+
 def _load_notifications_messages(locale: str) -> dict[str, Any]:
     base = _notifications_i18n_dir()
     if base is None:
@@ -530,7 +558,7 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             client,
             sender=sender,
             item=item,
-            profile=_resolve_profile_by_phone(client, sender),
+            profile=_resolve_unique_profile_by_phone(client, sender),
             load_messages=_load_notifications_messages,
         )
         if outcome == "disabled":
