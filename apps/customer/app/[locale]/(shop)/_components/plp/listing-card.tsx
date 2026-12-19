@@ -72,6 +72,10 @@ export type ListingCardLabels = {
   sellersFrom?: string;
   /** common.value.listing.deliversToday — short pill when ETA is today in Lusaka. */
   deliversTodayPill?: string;
+  /** catalog.wholesale.cardFrom — `{price}` pre-formatted. */
+  wholesaleFrom?: string;
+  /** catalog.wholesale.cardMoq — `{count}` minimum order. */
+  wholesaleMoq?: string;
 };
 
 /** Map listing.condition to a label; unknown values render nothing (no invention). */
@@ -278,6 +282,18 @@ export function ListingCard({
     ? formatMadeToOrderBadge(listing.fulfilmentMode, listing.leadTimeDays, labels.madeToOrder)
     : null;
 
+  const wholesaleTierLine =
+    listing.priceTiers?.length && labels.wholesaleFrom
+      ? labels.wholesaleFrom.replace("{price}", formatK(listing.priceNgwee))
+      : null;
+  const wholesaleMoqLine =
+    listing.priceTiers?.length &&
+    labels.wholesaleMoq &&
+    typeof listing.moq === "number" &&
+    listing.moq > 1
+      ? labels.wholesaleMoq.replace("{count}", String(listing.moq))
+      : null;
+
   // Dense cards already carry the delivery line; the pill row is for roomy layouts only.
   const showLogisticsPills = Boolean(labels.logistics) && density !== "compact";
 
@@ -317,8 +333,23 @@ export function ListingCard({
           deliveryLine ||
           madeToOrderLine ||
           sellersFromLine ||
-          deliversTodayPill ? (
+          deliversTodayPill ||
+          wholesaleTierLine ||
+          wholesaleMoqLine ? (
             <div className="flex flex-col gap-0.5">
+              {wholesaleTierLine ? (
+                <span
+                  className="text-xs font-semibold text-text"
+                  data-testid="listing-card-wholesale-tier"
+                >
+                  {wholesaleTierLine}
+                </span>
+              ) : null}
+              {wholesaleMoqLine ? (
+                <span className="text-xs text-text-2" data-testid="listing-card-wholesale-moq">
+                  {wholesaleMoqLine}
+                </span>
+              ) : null}
               {sellersFromLine ? (
                 <span
                   className="text-xs font-medium text-text-2"

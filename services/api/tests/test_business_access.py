@@ -285,12 +285,8 @@ class TestAdminBusinessNotification:
         assert store["notification_outbox"] == []
 
 
-class TestNoCustomerWholesaleSurface:
-    """Wholesale prices are vendor-app only: the customer gate and feed are gone."""
+class TestWholesaleDiscoverySurface:
+    def test_wholesale_feed_exported(self) -> None:
+        from app.routers.catalog import list_wholesale_supplies
 
-    def test_wholesale_feed_and_gate_removed(self) -> None:
-        import app.routers.catalog as catalog
-        import app.services.business.access as access
-
-        assert not hasattr(catalog, "list_wholesale_supplies")
-        assert not hasattr(access, "require_wholesale_access")
+        assert callable(list_wholesale_supplies)

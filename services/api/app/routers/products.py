@@ -6,6 +6,11 @@ from typing import Annotated, Any, Literal, Protocol
 
 from app.core.local_ttl import get_local, set_local
 from app.deps import get_supabase_client
+from app.services.business.access import ANON_ACCESS, BusinessAccess, get_business_access
+from app.services.business.wholesale_visibility import (
+    listing_visible_in_consumer_catalog,
+    tier_fields_for_listing,
+)
 from app.errors import AppError
 from app.services.cart.store import fetch_listing
 from app.services.db_chunk import chunked_in_query
@@ -124,6 +129,11 @@ class VariantResponse(BaseModel):
     image_public_id: str | None = None
 
 
+class PriceTierOut(BaseModel):
+    min_qty: int = Field(ge=1)
+    price_ngwee: int = Field(ge=1)
+
+
 class ListingResponse(BaseModel):
     id: str
     title: str
@@ -147,6 +157,7 @@ class ListingResponse(BaseModel):
     option_groups: list[OptionGroupResponse] = Field(default_factory=list)
     #: Active variants only; archived ones are never offered.
     variants: list[VariantResponse] = Field(default_factory=list)
+    price_tiers: list[PriceTierOut] | None = None
 
 
 class ProductDetailResponse(BaseModel):
@@ -468,6 +479,8 @@ def _variant_payload(
 def build_product_detail(
     client: Any,
     slug: str,
+    *,
+    access: BusinessAccess = ANON_ACCESS,
 ) -> ProductDetailResponse | RedirectResponse:
     product = _fetch_product_by_slug(client, slug)
     if product is None and _UUID_RE.match(slug):
@@ -504,7 +517,7 @@ def build_product_detail(
         client.table("vendor_listings")
         .select(
             "id, title_override, price_ngwee, condition, product_class, stock_mode, stock_qty, "
-            "moq, wholesale, status, sale_unit, unit_step_milli, min_steps, "
+            "moq, wholesale, price_tiers, status, sale_unit, unit_step_milli, min_steps, "
             "fulfilment_mode, lead_time_days, vendor_capacity_per_week, defect_notes, "
             "vendors!inner("
             "id, slug, display_name, preferred_badge, status, kyc_tier, created_at, "
@@ -518,15 +531,14 @@ def build_product_detail(
         .execute()
     )
     listing_rows = listings_response.data or []
-    # Wholesale prices live only in the vendor app: wholesale listings never
-    # reach the customer product page (gallery, vendor comparison, count).
-    retail_rows = [row for row in listing_rows if not row.get("wholesale")]
-    # When the filter empties the page, the product is wholesale-only and must
-    # be indistinguishable from one that does not exist (D36): a listing-less
-    # page would confirm the product is real and merely withheld.
-    if listing_rows and not retail_rows:
+    visible_rows = [
+        row for row in listing_rows if listing_visible_in_consumer_catalog(row, access)
+    ]
+    # When every active listing is wholesale-only and the caller is ineligible,
+    # the product must be indistinguishable from one that does not exist (D36).
+    if listing_rows and not visible_rows:
         raise AppError("product.not_found", "Product not found", 404)
-    listing_rows = retail_rows
+    listing_rows = visible_rows
 
     listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
     # D25 / VC-P06: hide demo seed inventory on the public PDP. When every
@@ -643,6 +655,10 @@ def build_product_detail(
         if variants:
             listing_in_stock = listing_in_stock and any(variant.in_stock for variant in variants)
 
+        tier_rows = tier_fields_for_listing(row, access)
+        wire_tiers = (
+            [PriceTierOut.model_validate(tier) for tier in tier_rows] if tier_rows else None
+        )
         listings.append(
             ListingResponse(
                 id=listing_id,
@@ -670,6 +686,7 @@ def build_product_detail(
                 images=listing_images,
                 option_groups=option_groups,
                 variants=variants,
+                price_tiers=wire_tiers,
             )
         )
 
@@ -973,18 +990,25 @@ def get_product(
     slug: str,
     response: Response,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
+    access: Annotated[BusinessAccess, Depends(get_business_access)],
 ) -> ProductDetailResponse | RedirectResponse:
     cache_key = f"pdp:detail:{slug}"
-    cached = get_local(cache_key)
-    if isinstance(cached, ProductDetailResponse):
-        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
-        return cached
-    result = build_product_detail(supabase.client, slug)
+    use_shared_cache = not access.eligible
+    if use_shared_cache:
+        cached = get_local(cache_key)
+        if isinstance(cached, ProductDetailResponse):
+            response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+            response.headers["Vary"] = "Authorization"
+            return cached
+    result = build_product_detail(supabase.client, slug, access=access)
     if isinstance(result, RedirectResponse):
         return result
-    set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
-    # Anonymous, identical for every shopper (no per-user fields): safe to share briefly.
-    response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+    if use_shared_cache:
+        set_local(cache_key, result, ttl_seconds=PUBLIC_PRODUCT_LOCAL_TTL_SECONDS)
+        response.headers["Cache-Control"] = PUBLIC_PRODUCT_CACHE_CONTROL
+    else:
+        response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
     return result
 
 

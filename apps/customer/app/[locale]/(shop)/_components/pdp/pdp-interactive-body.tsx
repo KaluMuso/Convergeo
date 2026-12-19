@@ -19,6 +19,7 @@ import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
+import { PdpWholesalePanel } from "../wholesale/pdp-wholesale-panel";
 import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
@@ -459,6 +460,12 @@ export function PdpInteractiveBody({
                 savedAnnounceLabel={wishlistLabels.saved}
               />
             }
+          />
+          <PdpWholesalePanel
+            locale={locale}
+            productSlug={productSlug}
+            listingId={selectedListing.id}
+            retailMoq={selectedListing.moq}
           />
           {askVergeo ? (
             <PriceDropAlert

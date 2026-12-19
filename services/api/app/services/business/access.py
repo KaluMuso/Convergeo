@@ -1,9 +1,9 @@
 """Shared B2B business-buyer access resolver.
 
 Resolves a user's ``business_buyers`` status for the business-application flow
-(``/business/status``) and search personalisation. Wholesale and tier prices are
-vendor-app only (founder decision): this eligibility never unlocks wholesale
-listings or tier pricing on any customer path (catalog, PDP, cart, checkout).
+(``/business/status``), search personalisation, and wholesale discovery visibility
+(catalog rail, PDP tier tables). Cart and checkout pricing are unchanged and
+remain retail-only.
 """
 
 from __future__ import annotations

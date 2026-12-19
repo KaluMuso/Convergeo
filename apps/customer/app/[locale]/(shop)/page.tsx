@@ -13,6 +13,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
 import { BackToTop } from "./_components/back-to-top";
@@ -48,6 +49,7 @@ import { planHomeLayout } from "./_components/home-layout";
 import { HomeRailFallback } from "./_components/home-rail-fallback";
 import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
+import { WholesaleHomeRail } from "./_components/wholesale/wholesale-home-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
@@ -194,13 +196,15 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   // Started before any await so it overlaps with merch/feed; consumed (awaited)
   // only inside the streamed Suspense sections below.
   const streamPromise = loadHomeStreamFirstPage();
-  const [tRaw, merch, baseMessages, directoryMessages, feedPage, availability] = await Promise.all([
+  const [tRaw, merch, baseMessages, directoryMessages, feedPage, availability, pilotHide] =
+    await Promise.all([
     getCatalogTranslator(locale),
     loadHomeMerchData({ merchPreview }),
     getMessages(),
     loadNamespace(locale as Locale, "directory"),
     loadHomeFeedFirstPage(locale),
     getStorefrontAvailability(),
+    fetchPilotHideConfig(),
   ]);
   const t = tRaw as unknown as CatalogTranslator;
   // Card/rail labels cross into client components as serializable strings and are
@@ -261,6 +265,8 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       pickup: t("plp.card.pill.pickup"),
     },
     offerBadge: buildOfferBadgeLabels(raw),
+    wholesaleFrom: raw("wholesale.cardFrom"),
+    wholesaleMoq: raw("wholesale.cardMoq"),
   };
 
   // Admin-governed feed (home_feed_sections) supersedes the hard-coded default
@@ -359,6 +365,16 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
                 labels={railLabels}
               />
             ))}
+            {pilotHide.businessBuyers ? (
+              <WholesaleHomeRail
+                locale={locale}
+                title={t("wholesale.railTitle")}
+                gateTitle={t("wholesale.buyForBusinessHeading")}
+                gateBody={t("wholesale.buyForBusinessBody")}
+                applyLabel={t("wholesale.buyForBusinessCta")}
+                labels={railLabels}
+              />
+            ) : null}
           </>
         ) : null}
 

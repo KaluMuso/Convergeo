@@ -720,6 +720,19 @@
       "failed": "Could not add the bundle. Try again."
     }
   },
+  "wholesale": {
+    "railTitle": "Wholesale & bulk",
+    "buyForBusinessHeading": "Buy for my business",
+    "buyForBusinessBody": "Verify your business to see bulk prices and MOQs from suppliers on Convergeo.",
+    "buyForBusinessCta": "Apply as a business buyer",
+    "tierHeading": "Bulk prices",
+    "tierRange": "{min}–{max}",
+    "tierOpenRange": "{min}+",
+    "unitEach": "each",
+    "moq": "Minimum order: {count}",
+    "cardFrom": "Bulk from {price}",
+    "cardMoq": "MOQ {count}"
+  },
   "madeToOrder": {
     "when": {
       "oneDay": "within a day",

@@ -40,6 +40,9 @@ export type CatalogListing = {
   productSellerCount?: number;
   /** Lowest listing price for the product in ngwee (optional, with seller count). */
   productLowestPriceNgwee?: number;
+  wholesale?: boolean;
+  moq?: number;
+  priceTiers?: { min_qty: number; price_ngwee: number }[];
 };
 
 type ListingGridLabels = ListingCardLabels;
