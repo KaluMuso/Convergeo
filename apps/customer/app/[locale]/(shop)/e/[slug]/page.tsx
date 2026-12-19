@@ -7,7 +7,7 @@ import {
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,16 +28,19 @@ import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
 import { isPastEventInstance } from "./_lib/instance-time";
 
+import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
+
 import type { Metadata } from "next";
 
-export const revalidate = 300;
+/** Private-event access reads cookies; do not mix with static/ISR (#1662). */
+export const dynamic = "force-dynamic";
 
-const EventPageSticky = dynamic(
+const EventPageSticky = nextDynamic(
   () => import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
   { loading: () => null },
 );
 
-const TicketPicker = dynamic(
+const TicketPicker = nextDynamic(
   () => import("./_components/ticket-picker").then((mod) => mod.TicketPicker),
   {
     loading: () => (
@@ -200,11 +203,28 @@ function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInpu
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
+  const t = await getEventsTranslator(locale);
+  const eventsLive = await isPilotAreaLive("events");
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "event") {
+      return {
+        title: t("detail.metaTitle", { title: eventResult.data.title }),
+        description: t("detail.pilotGate.body"),
+        robots: { index: false, follow: false },
+      };
+    }
+    return {
+      title: t("detail.pilotGate.metaTitle"),
+      description: t("detail.pilotGate.body"),
+      robots: { index: false, follow: false },
+    };
+  }
+
   const query = await searchParams;
   const privateGate =
     query.private === "1" || Boolean((await cookies()).get(eventAccessCookieName(slug)));
   const eventResult = await loadEvent(slug, privateGate, await eventAccessProofFor(slug));
-  const t = await getEventsTranslator(locale);
 
   if (eventResult.kind !== "event") {
     return {
@@ -262,15 +282,23 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const { locale, slug } = await params;
   const query = await searchParams;
   setRequestLocale(locale);
+  const [t, tCatalog, eventsLive] = await Promise.all([
+    getEventsTranslator(locale),
+    getCatalogTranslator(locale),
+    isPilotAreaLive("events"),
+  ]);
+
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "not_found") notFound();
+    const title = eventResult.kind === "event" ? eventResult.data.title : undefined;
+    return <EventDetailPilotGate locale={locale} slug={slug} title={title} />;
+  }
+
   const cookieStore = await cookies();
   const privateGate =
     query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
-  const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
-    getEventsTranslator(locale),
-    getCatalogTranslator(locale),
-    eventAccessProofFor(slug),
-    isPilotAreaLive("events"),
-  ]);
+  const eventAccessProof = await eventAccessProofFor(slug);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
   if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
   if (eventResult.kind === "not_found") notFound();
