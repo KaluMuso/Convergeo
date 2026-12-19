@@ -47,6 +47,10 @@ class _FakeQuery:
         self._payload = payload
         return self
 
+    def delete(self) -> _FakeQuery:
+        self._operation = "delete"
+        return self
+
     def insert(self, payload: dict[str, Any] | list[dict[str, Any]]) -> _FakeQuery:
         self._operation = "insert"
         if isinstance(payload, list):
@@ -77,6 +81,9 @@ class _FakeQuery:
                 assert self._payload is not None
                 row = self._store.insert_outbox(self._payload)
                 return MagicMock(data=[row] if row else None)
+            if self._operation == "delete":
+                self._store.delete_outbox(self._filters)
+                return MagicMock(data=[])
             if self._operation == "update":
                 assert self._payload is not None
                 updated = self._store.update_outbox(self._filters, self._payload)
@@ -136,6 +143,11 @@ class InMemoryStore:
         }
         self.outbox[row_id] = row
         return copy.deepcopy(row)
+
+    def delete_outbox(self, filters: list[tuple[str, str, Any]]) -> None:
+        for row_id, row in list(self.outbox.items()):
+            if all(row.get(column) == value for _op, column, value in filters):
+                del self.outbox[row_id]
 
     def seed_outbox(
         self,
@@ -563,6 +575,34 @@ def test_replayed_start_after_stop_does_not_resubscribe(
 
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+
+def test_start_write_failure_releases_claim_so_retry_can_finish(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    real_update = store.update_profile
+    calls = {"n": 0}
+
+    def flaky(filters: list[tuple[str, str, Any]], payload: dict[str, Any]) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("db down")
+        return real_update(filters, payload)
+
+    monkeypatch.setattr(store, "update_profile", flaky)
+
+    # 5xx makes Meta redeliver the message.
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-6") == 500
+    # Claim released: no confirmation promising a subscription that never happened.
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+
+    # Meta retries the same message id: it now completes.
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-6") == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
 
 
 def test_stale_start_is_ignored(

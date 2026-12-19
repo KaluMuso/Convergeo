@@ -16,7 +16,11 @@ from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.services.notifications.dedupe import enqueue_outbox_row, split_dedupe_key
+from app.services.notifications.dedupe import (
+    build_dedupe_key,
+    enqueue_outbox_row,
+    split_dedupe_key,
+)
 from app.services.notifications.dispatcher import (
     EMAIL_WHEN_WHATSAPP_UNAVAILABLE,
     is_marketing_template,
@@ -444,6 +448,24 @@ def _write_notif_prefs(
     ).execute()
 
 
+def _release_opt_claim(
+    client: Any, *, kind: Literal["stop", "start"], inbound_message_id: str
+) -> None:
+    """Best-effort undo of ``_enqueue_opt_confirmation`` when the START write failed."""
+    event_type = EVENT_OPT_STOP if kind == "stop" else EVENT_OPT_START
+    dedupe_key = build_dedupe_key(event_type, inbound_message_id, CHANNEL_WHATSAPP)
+    try:
+        client.table("notification_outbox").delete().eq("dedupe_key", dedupe_key).eq(
+            "status", "pending"
+        ).execute()
+    except Exception:
+        logger.warning(
+            "Failed to release WhatsApp opt claim after preference write error",
+            exc_info=True,
+            extra={"inbound_message_id": inbound_message_id, "kind": kind},
+        )
+
+
 #: A START older than this is a late redelivery, not the person typing it now.
 _START_MAX_AGE_SECONDS = 600
 
@@ -521,7 +543,15 @@ def _handle_opt_keyword(
         # Never switch SMS or email on: those are separate consents the person controls.
         prefs["whatsapp"] = True
 
-    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
+    try:
+        _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
+    except Exception:
+        if kind == "start" and claim == "queued" and inbound_message_id:
+            # The claim row is also the replay marker. Without the preference change it
+            # would swallow Meta's retry and promise a subscription that never happened,
+            # so release it (only while still unsent) and let the 5xx trigger a redelivery.
+            _release_opt_claim(client, kind=kind, inbound_message_id=inbound_message_id)
+        raise
     logger.info(
         "whatsapp opt keyword applied",
         extra={
