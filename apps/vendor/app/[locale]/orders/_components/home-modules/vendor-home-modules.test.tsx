@@ -70,8 +70,15 @@ describe("VendorHomeModules", () => {
     );
   });
 
-  it("hides services until the services_live gate is on", () => {
-    renderModules({}, { ...ALL_NAV, services: true, events: false });
-    expect(screen.queryByTestId("vendor-home-module-services")).not.toBeInTheDocument();
+  it("shows services when services_live is on", () => {
+    renderModules(
+      { counts: { products: 0, services: 0, events: null, wholesale: null } },
+      { ...ALL_NAV, services: true, events: false },
+    );
+    expect(screen.getByTestId("vendor-home-module-services")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add your first service" })).toHaveAttribute(
+      "href",
+      "/en/services/new",
+    );
   });
 });

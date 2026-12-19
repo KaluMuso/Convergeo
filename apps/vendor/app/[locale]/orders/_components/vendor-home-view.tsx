@@ -29,6 +29,7 @@ import {
   type VendorAnalyticsSummary,
 } from "../../analytics/_lib/analytics-client";
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
+import { createServicesClient } from "../../services/_lib/services-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
@@ -68,6 +69,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
   const [productCount, setProductCount] = useState<number | null>(null);
+  const [serviceCount, setServiceCount] = useState<number | null>(null);
   const cutoff = useDispatchCutoff();
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -76,6 +78,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const analyticsClient = useMemo(() => createAnalyticsClient(getToken), [getToken]);
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
+  const servicesClient = useMemo(() => createServicesClient(getToken), [getToken]);
 
   const load = useCallback(async () => {
     if (!session) {
@@ -229,6 +232,31 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       cancelled = true;
     };
   }, [manageClient, session]);
+
+  useEffect(() => {
+    if (!session) {
+      setServiceCount(null);
+      return;
+    }
+    let cancelled = false;
+    void servicesClient
+      .listServices()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        const items = result.items.filter((row) => row.status !== "draft");
+        setServiceCount(items.length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setServiceCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [servicesClient, session]);
 
   if (sessionLoading || (loading && !dashboard)) {
     return <DashboardSkeleton label={t("home.loading")} />;
@@ -406,7 +434,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         kycCapabilities={homeKycCapabilities}
         counts={{
           products: productCount,
-          services: null,
+          services: serviceCount,
           events: null,
           wholesale: null,
         }}
