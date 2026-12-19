@@ -21,7 +21,7 @@
       },
       "local": {
         "title": "Conçu pour la Zambie",
-        "body": "Paiement à la livraison, adresses par points de repère, livraison à Lusaka et retrait dans tout le pays, prix en Kwacha."
+        "body": "Paiement à la livraison, adresses par points de repère, livraison à Lusaka et retrait auprès des vendeurs participants, prix en Kwacha."
       },
       "fast": {
         "title": "Rapide sur tous les réseaux",
@@ -33,7 +33,7 @@
     },
     "howItWorks": {
       "heading": "Comment fonctionne Convergeo",
-      "step1": "Découvrez des produits, services et événements proposés par des vendeurs partout en Zambie.",
+      "step1": "Découvrez des produits proposés par des vendeurs partout en Zambie.",
       "step2": "Passez votre commande et payez en espèces à la livraison. Le paiement en ligne arrive bientôt.",
       "step3": "Votre commande est livrée ou prête à être retirée.",
       "step4": "Nous intervenons en cas de problème."
@@ -69,7 +69,7 @@
       "heading": "Envoyer un message",
       "nameLabel": "Votre nom",
       "namePlaceholder": "ex. Chanda Mwansa",
-      "phoneLabel": "Téléphone ou e-mail (facultatif)",
+      "phoneLabel": "Téléphone ou e-mail",
       "phonePlaceholder": "Pour que nous puissions vous répondre",
       "messageLabel": "Message",
       "messagePlaceholder": "Comment pouvons-nous vous aider ?",
@@ -86,7 +86,9 @@
         "messageRequired": "Veuillez écrire un message.",
         "messageTooShort": "Veuillez ajouter un peu plus de détails.",
         "messageTooLong": "Ce message est trop long — veuillez le raccourcir.",
-        "contactTooLong": "Cette coordonnée est trop longue."
+        "contactTooLong": "Cette coordonnée est trop longue.",
+        "contactRequired": "Indiquez un numéro de téléphone ou un e-mail pour que nous puissions vous répondre.",
+        "contactInvalid": "Saisissez un numéro de téléphone ou une adresse e-mail valide."
       }
     }
   },
