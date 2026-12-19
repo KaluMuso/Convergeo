@@ -33,7 +33,7 @@ import {
   type HomeDefaultData,
 } from "./_components/home-default";
 import { HomeEmptyRails } from "./_components/home-empty-rails";
-import { isRenderableSection, restrictFeedSections } from "./_components/home-feed/feed-types";
+import { shouldUseAdminFeed } from "./_components/home-feed/feed-types";
 import {
   buildFeedLabels,
   HomeFeed,
@@ -266,9 +266,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   // Admin-governed feed (home_feed_sections) supersedes the hard-coded default
   // rails whenever it resolves to at least one section; otherwise the legacy
   // rails below remain the fallback (API down / feed not configured).
-  const useAdminFeed = restrictFeedSections(feedPage.sections, availability).some(
-    isRenderableSection,
-  );
+  const useAdminFeed = shouldUseAdminFeed(feedPage, availability);
   const feedLabels = buildFeedLabels(
     tRaw as unknown as Parameters<typeof buildFeedLabels>[0],
     railLabels,

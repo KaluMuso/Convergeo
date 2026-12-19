@@ -14,6 +14,7 @@ import {
   localizeHref,
   resolveSectionTitle,
   restrictFeedSections,
+  shouldUseAdminFeed,
   type FeedLabels,
   type FeedSection,
 } from "./feed-types";
@@ -264,5 +265,34 @@ describe("restrictFeedSections", () => {
     const out = restrictFeedSections(sections, { services: true, events: false });
     expect(out).toHaveLength(1);
     expect(out[0]!.services).toHaveLength(1);
+  });
+});
+
+describe("shouldUseAdminFeed", () => {
+  const svc = { id: "s1", name: "x" } as unknown as FeedSection["services"][number];
+  const closed = { services: false, events: false };
+  const hiddenOnly = [section({ id: "a", section_type: "services", services: [svc] })];
+
+  it("keeps the feed mounted when the first page is all closed verticals but more pages follow", () => {
+    expect(
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: "c1" }, closed),
+    ).toBe(true);
+  });
+
+  it("falls back to the default rails when nothing is visible and there is no next page", () => {
+    expect(
+      shouldUseAdminFeed({ sections: hiddenOnly, carousel: [], next_cursor: null }, closed),
+    ).toBe(false);
+    expect(shouldUseAdminFeed({ sections: [], carousel: [], next_cursor: "c1" }, closed)).toBe(
+      false,
+    );
+  });
+
+  it("uses the feed when a visible section exists", () => {
+    const visible = [section({ id: "p", section_type: "rule" })];
+    const withListing = [{ ...visible[0]!, listings: [{ id: "l1" } as never] }];
+    expect(
+      shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
+    ).toBe(true);
   });
 });
