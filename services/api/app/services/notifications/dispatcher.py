@@ -51,6 +51,8 @@ WHATSAPP_OPT_IN_EXEMPT_TEMPLATES = frozenset({"otp_login", "compliance_confirmat
 #: every existing profile (opt-in NULL) would silently drop to SMS.
 WHATSAPP_OPT_IN_FLAG = "whatsapp_opt_in_required"
 DEFAULT_MAX_ATTEMPTS = 5
+#: How long a claimed outbox row stays hidden from other workers (crash recovery).
+CLAIM_LEASE_SECONDS = 300
 DEFAULT_BACKOFF_BASE_SECONDS = 60
 DEFAULT_CHANNEL_PACE_SECONDS: dict[str, float] = {
     "whatsapp": 0.05,
@@ -426,6 +428,36 @@ class NotificationDispatcher:
             return len(data) > 0
         return bool(data)
 
+    def claim_row(self, fresh: dict[str, Any], *, now: datetime) -> bool:
+        """Atomically claim a pending row before sending (compare-and-swap on ``updated_at``).
+
+        ``UPDATE ... WHERE id = ? AND status = 'pending' AND updated_at = <value we read>``:
+        the ``set_updated_at`` trigger changes ``updated_at`` on every update, so when two
+        workers read the same row only one UPDATE matches and the other gets no row back and
+        must not send. The claim also pushes ``next_retry_at`` out by a lease, so a worker that
+        crashes after claiming leaves the row to be retried after the lease, not at once.
+        Fails closed: a claim error counts as not claimed.
+        """
+        row_id = str(fresh.get("id", ""))
+        version = fresh.get("updated_at")
+        if not row_id or not isinstance(version, str) or not version:
+            return False
+        lease_until = now + timedelta(seconds=CLAIM_LEASE_SECONDS)
+        try:
+            response = (
+                self.client.table(OUTBOX_TABLE)
+                .update({"next_retry_at": lease_until.isoformat()})
+                .eq("id", row_id)
+                .eq("status", "pending")
+                .eq("updated_at", version)
+                .execute()
+            )
+        except Exception:
+            logger.warning("Outbox claim failed; skipping row", exc_info=True)
+            return False
+        data = response.data
+        return bool(isinstance(data, list) and len(data) > 0)
+
     def mark_failed(self, row_id: str, *, attempts: int) -> None:
         self.client.table(OUTBOX_TABLE).update(
             {
@@ -529,6 +561,10 @@ class NotificationDispatcher:
 
         next_retry_at = _parse_timestamp(fresh.get("next_retry_at"))
         if next_retry_at is not None and next_retry_at > now:
+            return "skipped"
+
+        # Claim before any side effect (in-app row, send): two workers must never both send.
+        if not self.claim_row(fresh, now=now):
             return "skipped"
 
         payload = fresh.get("payload")

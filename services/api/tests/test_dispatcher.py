@@ -1032,3 +1032,37 @@ async def test_fallback_row_keeps_only_original_payload_without_injected_contact
         assert "+260970000000" not in str(fallback["payload"])
         assert "phone" not in fallback["payload"]
         assert "to" not in fallback["payload"]
+
+
+@pytest.mark.asyncio
+async def test_two_workers_reading_same_row_send_once(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Both workers read the row as pending; only the one that wins the claim sends."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-race")
+    stale = copy.deepcopy(seeded)
+    now = datetime.now(UTC)
+
+    first = await dispatcher._process_row(stale, now=now)
+    # The second worker read the row before the first claimed it: replay its stale read.
+    dispatcher.fetch_row = lambda _row_id: copy.deepcopy(stale)  # type: ignore[method-assign,assignment]
+    second = await dispatcher._process_row(stale, now=now)
+
+    assert first == "sent"
+    assert second == "skipped"
+    assert len(noop.sent) == 1
+
+
+def test_claim_row_fails_closed_on_error(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-err")
+
+    def boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("db down")
+
+    store.update_outbox = boom  # type: ignore[method-assign]
+    assert dispatcher.claim_row(seeded, now=datetime.now(UTC)) is False
