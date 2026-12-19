@@ -10,6 +10,7 @@ from app.services.notifications.events import (
     Audience,
     emit_event,
 )
+from app.services.orders.email_context import build_order_email_context
 
 # Money fields (integer ngwee) copied into the notification payload when present.
 _MONEY_KEYS: tuple[str, ...] = (
@@ -92,6 +93,9 @@ def emit_order_lifecycle(
         value = order_row.get(key)
         if isinstance(value, int):
             payload[key] = value
+    if mapping.audience is Audience.CUSTOMER:
+        # Items, photo, address label and links for rich emails; {} on any failure.
+        payload.update(build_order_email_context(client, order_id))
     if extra:
         payload.update(extra)
 
