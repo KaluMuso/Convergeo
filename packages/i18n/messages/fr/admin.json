@@ -865,6 +865,28 @@
       "invalidAmount": "Saisissez un montant en Kwacha tel que 150 ou 99.50.",
       "permissionDenied": "Permission refusée — rôle admin requis pour le séquestre manuel."
     },
+    "cashCollection": {
+      "title": "Espèces non encore comptabilisées",
+      "explain": "Cette commande payable en espèces est livrée, mais les espèces n'ont aucune écriture comptable. Si le client a payé en espèces, confirmez-le ici pour que la boutique et Convergeo soient comptabilisés correctement. Un second appui ne comptabilise rien deux fois.",
+      "button": "Confirmer l'encaissement des espèces",
+      "confirmTitle": "Confirmer l'encaissement des espèces",
+      "confirmSummary": "Vous confirmez que {amount} en espèces ont été encaissés pour cette commande. Cela comptabilise les espèces, la commission de Convergeo et les gains de la boutique.",
+      "note": "Note (qui a remis les espèces, et quand)",
+      "confirm": "Confirmer l'encaissement",
+      "success": "Espèces comptabilisées pour cette commande : {amount}.",
+      "failure": "Impossible de comptabiliser les espèces. Réessayez.",
+      "permissionDenied": "Permission refusée. Seuls les administrateurs financiers peuvent confirmer les espèces.",
+      "finishTitle": "Enregistrement de l'espèce inachevé",
+      "finishExplain": "L'espèce de cette commande a été enregistrée, mais une étape suivante n'a pas abouti. Terminez l'enregistrement pour compléter ce qui manque. Rien de déjà enregistré n'est enregistré une seconde fois.",
+      "finishButton": "Terminer l'enregistrement de l'espèce",
+      "finishSummary": "Cela complète uniquement les étapes manquantes de l'enregistrement de l'espèce pour cette commande. Rien de déjà enregistré n'est enregistré une seconde fois.",
+      "missing": {
+        "commission": "La commission de Convergeo",
+        "delivery_fee": "Les frais de livraison",
+        "release": "Les gains de la boutique",
+        "audit": "L'entrée d'audit"
+      }
+    },
     "timeline": {
       "empty": "Aucun événement dans la chronologie pour le moment.",
       "statusChange": "{from} → {to}",

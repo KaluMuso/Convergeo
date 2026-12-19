@@ -865,6 +865,28 @@
       "invalidAmount": "请输入 Kwacha 金额，例如 150 或 99.50。",
       "permissionDenied": "权限不足——手动托管需要 admin 角色。"
     },
+    "cashCollection": {
+      "title": "现金尚未入账",
+      "explain": "这笔现金订单已送达，但现金没有账本记录。如果顾客已付现金，请在此确认，让店铺和 Convergeo 正确入账。重复点击不会重复入账。",
+      "button": "确认已收现金",
+      "confirmTitle": "确认已收现金",
+      "confirmSummary": "您确认此订单已收到 {amount} 现金。这将记录现金、Convergeo 的佣金和店铺的收入。",
+      "note": "备注（谁交的现金，何时）",
+      "confirm": "确认已收现金",
+      "success": "此订单的现金已入账：{amount}。",
+      "failure": "无法入账现金。请重试。",
+      "permissionDenied": "权限不足。只有财务管理员可以确认现金。",
+      "finishTitle": "现金入账未完成",
+      "finishExplain": "此订单的现金已入账，但之后的某一步未完成。请完成入账以补全缺失的部分。已入账的内容不会重复入账。",
+      "finishButton": "完成现金入账",
+      "finishSummary": "这只会补全此订单现金入账中缺失的步骤。已入账的内容不会重复入账。",
+      "missing": {
+        "commission": "Convergeo 的佣金",
+        "delivery_fee": "配送费",
+        "release": "店铺收入",
+        "audit": "审计记录"
+      }
+    },
     "timeline": {
       "empty": "暂无时间线事件。",
       "statusChange": "{from} → {to}",

@@ -37,7 +37,7 @@ from app.services.commissions.engine import compute_order_commission, parse_snap
 from app.services.db import SqlResult
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, sql_literal
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 
 
@@ -270,22 +270,37 @@ def remaining_escrow_ngwee(order_id: str) -> int:
 ESCROW_RELEASE_EXCEEDS_HELD = "escrow_release_exceeds_held"
 
 
-def manual_release_guard_sql(order_id: str, amount_ngwee: int) -> str:
+def manual_release_guard_sql(
+    order_id: str, amount_ngwee: int, *, replay_key: str | None = None
+) -> str:
     """``precondition_sql`` for a manual escrow release: lock + authoritative re-check.
 
     Takes the same per-order ``order_escrow`` advisory lock the other escrow money
     paths use, then recomputes the held escrow INSIDE the posting transaction and
     aborts it when ``amount_ngwee`` exceeds it. A read in the router is only advisory:
     two concurrent releases that each fit alone would otherwise both pass.
+
+    ``replay_key``: a release already posted under this idempotency key is a retry, which
+    posts nothing, so it is not judged against the (already reduced) held escrow.
     """
     order_sql = _sql_uuid(order_id)
+    replay_sql = (
+        f"""IF EXISTS (SELECT 1 FROM public.ledger_transactions
+             WHERE idempotency_key = {sql_literal(replay_key)}) THEN
+    RETURN;
+  END IF;
+  """
+        if replay_key
+        else ""
+    )
     return f"""
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DO $release_guard$
 DECLARE
   v_held bigint;
 BEGIN
-  SELECT
+  {replay_sql}SELECT
       coalesce(sum(CASE WHEN lt.kind IN (
         'charge_received', 'escrow_hold', 'cod_receivable_opened', 'coupon_funding'
       ) THEN abs(lp.amount_ngwee) ELSE 0 END), 0)

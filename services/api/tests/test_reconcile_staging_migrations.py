@@ -225,6 +225,8 @@ PENDING_REPAIR_VERSIONS = {
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000",
     "20261214200000",
+    # Open disputes and cash booking share the order lock (additive, documented down).
+    "20261217120000",
 }
 
 

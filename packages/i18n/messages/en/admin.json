@@ -1164,6 +1164,28 @@
       "invalidAmount": "Enter a Kwacha amount such as 150 or 99.50.",
       "permissionDenied": "Permission denied — admin role required for manual escrow."
     },
+    "cashCollection": {
+      "title": "Cash not yet booked",
+      "explain": "This cash order is delivered, but the cash has no ledger entry. If the customer paid the cash, confirm it here so the shop and Convergeo are booked correctly. Pressing it twice books nothing twice.",
+      "button": "Confirm cash collected",
+      "confirmTitle": "Confirm cash collected",
+      "confirmSummary": "You confirm that {amount} in cash was collected for this order. This books the cash, Convergeo's commission and the shop's earnings.",
+      "note": "Note (who handed over the cash, and when)",
+      "confirm": "Confirm cash collected",
+      "success": "Cash booked for this order: {amount}.",
+      "failure": "Could not book the cash. Try again.",
+      "permissionDenied": "Permission denied. Only finance admins can confirm cash.",
+      "finishTitle": "Cash booking not finished",
+      "finishExplain": "The cash for this order was booked, but a step after it did not finish. Finish the booking to complete what is missing. Nothing already booked is booked again.",
+      "finishButton": "Finish cash booking",
+      "finishSummary": "This completes only the missing steps of the cash booking for this order. Nothing already booked is booked again.",
+      "missing": {
+        "commission": "Convergeo's commission",
+        "delivery_fee": "The delivery fee",
+        "release": "The shop's earnings",
+        "audit": "The audit record"
+      }
+    },
     "timeline": {
       "empty": "No timeline events yet.",
       "statusChange": "{from} → {to}",

@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import order_row_share_lock_sql, run_sql_script, sql_literal
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 
 RELEASE_LEDGER_KIND = "release_to_vendor"
@@ -90,6 +90,7 @@ def claim_release_gate(order_id: str) -> None:
     rem_cte = _escrow_remainder_cte(order_sql)
     script = f"""
 BEGIN;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 
 WITH {rem_cte}
@@ -161,6 +162,7 @@ def decide_refund_phase_under_gate(order_id: str) -> RefundGateDecision:
     order_sql = _sql_uuid(order_id)
     script = f"""
 BEGIN;
+{order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 
 INSERT INTO public.order_money_gates (order_id, gate)
