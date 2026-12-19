@@ -167,12 +167,27 @@ export async function isCouponsRouteAccessible(): Promise<boolean> {
   return flagAccessible(COUPONS_FLAG);
 }
 
+/** Personalisation is optional: past this budget the standard app renders (null). */
+export const BUSINESS_TYPE_BUDGET_MS = 2000;
+
 /**
  * The signed-in vendor's business type, or null when the `vendor_business_types` flag is
  * OFF (the default), nobody is signed in, the vendor has no archetype yet, or anything
  * fails. Null means "show the standard app", so this can never take a screen away.
  */
 export async function resolveVendorBusinessType(): Promise<BusinessType | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BUSINESS_TYPE_BUDGET_MS);
+  });
+  try {
+    return await Promise.race([lookupVendorBusinessType(), budget]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function lookupVendorBusinessType(): Promise<BusinessType | null> {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(cookieStore);

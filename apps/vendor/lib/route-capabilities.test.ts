@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: "user-1" } as { id: string } | null,
   vendorId: "vendor-1" as string | null,
   archetype: null as string | null,
+  vendorHangs: false,
   vendorLookupColumn: null as string | null,
   vendorLookupUserId: null as string | null,
   vendorLookupThrows: false,
@@ -38,6 +39,9 @@ vi.mock("@vergeo/auth/server-client", () => ({
               mocks.vendorLookupUserId = userId;
               return {
                 maybeSingle: async () => {
+                  if (mocks.vendorHangs) {
+                    return new Promise(() => {});
+                  }
                   if (mocks.vendorLookupThrows) {
                     throw new Error("vendor lookup failed");
                   }
@@ -75,6 +79,7 @@ import {
   isShopStickerRouteAccessible,
   resetCapabilityFlagCache,
   resolveVendorBusinessType,
+  BUSINESS_TYPE_BUDGET_MS,
 } from "./route-capabilities";
 
 beforeEach(() => {
@@ -91,6 +96,7 @@ beforeEach(() => {
   mocks.user = { id: "user-1" };
   mocks.vendorId = "vendor-1";
   mocks.archetype = null;
+  mocks.vendorHangs = false;
   mocks.vendorLookupColumn = null;
   mocks.vendorLookupUserId = null;
   mocks.vendorLookupThrows = false;
@@ -239,5 +245,18 @@ describe("resolveVendorBusinessType", () => {
     mocks.archetype = "market_trader";
     mocks.vendorLookupThrows = true;
     expect(await resolveVendorBusinessType()).toBeNull();
+  });
+});
+
+describe("resolveVendorBusinessType budget", () => {
+  it("returns null instead of holding the layout when Supabase is slow", async () => {
+    vi.useFakeTimers();
+    mocks.flagRows = [{ flag: "vendor_business_types", enabled: true }];
+    mocks.archetype = "market_trader";
+    mocks.vendorHangs = true;
+    const pending = resolveVendorBusinessType();
+    await vi.advanceTimersByTimeAsync(BUSINESS_TYPE_BUDGET_MS);
+    expect(await pending).toBeNull();
+    vi.useRealTimers();
   });
 });
