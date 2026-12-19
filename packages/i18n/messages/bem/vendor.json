@@ -2925,7 +2925,13 @@
       "whatsappOptIn": "⚠ Send new-order alerts on WhatsApp",
       "whatsappStopHint": "⚠ Reply STOP to opt out.",
       "whatsappSaving": "⚠ Saving…",
-      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
+      "loading": "Ilekete ifyo mulefwaya pa notifications…",
+      "sms": "SMS",
+      "smsHelp": "Mafyebo ya phone nga WhatsApp tailepomba.",
+      "email": "Email",
+      "emailHelp": "Ama-receipt na ama-alert kwa email.",
+      "channelSaveFailed": "Twafilwa ukusunga ifyo mwasala. Esheni na kabili."
     },
     "payout": {
       "heading": "⚠ Payout method",

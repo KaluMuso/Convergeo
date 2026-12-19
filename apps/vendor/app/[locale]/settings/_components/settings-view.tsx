@@ -18,7 +18,7 @@ import { Button, FormField, Select, Switch } from "../../listings/new/_lib/ui";
 import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 
 import { DeliveryTermsCard } from "./delivery-terms-card";
-import { VendorWhatsappOptIn } from "./vendor-whatsapp-opt-in";
+import { VendorNotificationPreferences } from "./vendor-notification-preferences";
 
 import type { PayoutBalances } from "../../payouts/_lib/payouts-client";
 
@@ -196,21 +196,13 @@ export function SettingsView({ locale }: Props) {
 
       <Section id="notifications" title={t("settings.notifications.heading")}>
         <p className="text-sm text-text-2">{t("settings.notifications.body")}</p>
-        <VendorWhatsappOptIn accessToken={session?.access_token ?? null} />
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/${locale}/notifications`}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-          >
-            {t("settings.notifications.open")}
-          </Link>
-          <Link
-            href={`/${locale}/profile`}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-          >
-            {t("settings.notifications.whatsapp")}
-          </Link>
-        </div>
+        <VendorNotificationPreferences accessToken={session?.access_token ?? null} />
+        <Link
+          href={`/${locale}/notifications`}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+        >
+          {t("settings.notifications.open")}
+        </Link>
       </Section>
 
       <Section id="payout" title={t("settings.payout.heading")}>

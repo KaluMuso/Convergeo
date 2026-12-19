@@ -107,6 +107,26 @@
     "loadMore": "Show more",
     "viewFeed": "See new from stores you follow"
   },
+  "preferences": {
+    "title": "Zomwe mukufuna",
+    "description": "Sinthani mmene Convergeo ikukudzutsani pa ma-order, ma-ticket ndi account.",
+    "themeTitle": "Display",
+    "themeDescription": "Sankhani light, dark, kapena kutsata chipangizo chanu.",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "notificationsTitle": "Notifications",
+    "whatsapp": "WhatsApp",
+    "whatsappHelp": "Zosintha za order ndi delivery pa WhatsApp. Lembani STOP kuti muleke.",
+    "sms": "SMS",
+    "smsHelp": "Mauthenga pamene WhatsApp sichitike.",
+    "email": "Email",
+    "emailHelp": "Ma-receipt, ma-alamu a chitetezo, ndi marketing mukasankha.",
+    "save": "Sungani zomwe mukufuna",
+    "saving": "Ikuyeseka…",
+    "saved": "Zomwe mukufuna zasungidwa",
+    "error": "Sitinathe kusunga. Yesani kachiwiri."
+  },
   "privacy": {
     "deliveryConsent": {
       "title": "Kugawana zambiri ndi a delivery",
