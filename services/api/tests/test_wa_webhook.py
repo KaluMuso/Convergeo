@@ -616,6 +616,8 @@ def test_stale_start_is_ignored(
 
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
     assert store.profiles[PROFILE_ID].get("whatsapp_opt_in_at") is None
+    # No "you are subscribed" confirmation for a START that was not applied.
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
 def test_stop_still_applies_when_replayed(

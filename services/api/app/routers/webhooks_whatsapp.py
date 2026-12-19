@@ -510,6 +510,14 @@ def _handle_opt_keyword(
 
     # Replay guard first: the confirmation row's unique dedupe key (event + message id)
     # proves whether this exact inbound message was already handled.
+    if kind == "start" and not _start_is_fresh(message_timestamp, now=datetime.now(UTC)):
+        # Never queue a "you are subscribed" confirmation for a START we will not apply.
+        logger.info(
+            "whatsapp START ignored (stale or unverifiable timestamp)",
+            extra={"event": "opt_start_ignored", "profile_id": str(profile["id"])},
+        )
+        return True
+
     claim = (
         _enqueue_opt_confirmation(
             client, profile=profile, inbound_message_id=inbound_message_id, kind=kind
@@ -524,7 +532,7 @@ def _handle_opt_keyword(
     else:
         # START re-subscribes WhatsApp only, and only for a message we can prove is new
         # and current: not a redelivery, not an old message replayed after a later STOP.
-        if claim != "queued" or not _start_is_fresh(message_timestamp, now=datetime.now(UTC)):
+        if claim != "queued":
             logger.info(
                 "whatsapp START ignored (replay, stale or unverifiable)",
                 extra={
