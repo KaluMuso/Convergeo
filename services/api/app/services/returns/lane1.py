@@ -30,6 +30,7 @@ from app.services.refunds.execute import (
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns import hand_refund_policy as policy
+from app.services.returns.park import park_return_for_hand_refund
 
 logger = logging.getLogger(__name__)
 
@@ -645,62 +646,22 @@ def _accept_cod_return_for_hand_refund(
     Writes only the status. No refund row, no ledger leg, no payout and no Lenco call:
     an admin records the refund the business sent by hand (``hand_refund.py``).
     """
-    # The delivery fee is refunded once per order. The return claims the order's delivery
-    # through a unique index (returns_delivery_once_per_order_uidx); if another return
-    # already holds it, this one parks with the item price only. Race-safe: the database,
-    # not a read, decides.
+    # The delivery fee is refunded once per order. Whether this return gets it is decided
+    # inside one database transaction under the order lock (``park.py``), the same lock the
+    # admin cancel and the record take, so it cannot race a re-assignment. If another return
+    # holds it, or an earlier refund already gave it back, this one parks item only.
     breakdown = _load_return_row(service_client, return_id).get("fee_breakdown")
     paid_delivery = isinstance(breakdown, dict) and int(breakdown.get("delivery_ngwee") or 0) > 0
-    claims_delivery = paid_delivery or (
+    wants_delivery = paid_delivery or (
         shop_funded_delivery_ngwee(order) > 0 and policy.SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY
     )
-    if claims_delivery and _delivery_already_refunded(
-        service_client, order_id=str(order["id"]), own_source_key=f"return-{return_id}-refund"
-    ):
-        # An earlier refund on this order already gave the delivery back: item only.
-        claims_delivery = False
-        if isinstance(breakdown, dict):
-            updated = _cas_update_return_status(
-                service_client,
-                return_id,
-                expected_status="requested",
-                new_status=HAND_REFUND_PENDING_STATUS,
-                extra={
-                    "fee_breakdown": {
-                        **breakdown,
-                        "delivery_ngwee": 0,
-                        "total_ngwee": _item_ngwee(item),
-                    }
-                },
-            )
-            updated["_order_item_title"] = item.get("title_snapshot")
-            updated["_hand_refund"] = True
-            return updated
-    try:
-        updated = _cas_update_return_status(
-            service_client,
-            return_id,
-            expected_status="requested",
-            new_status=HAND_REFUND_PENDING_STATUS,
-            extra={"delivery_refund_order_id": str(order["id"])} if claims_delivery else None,
-        )
-    except Exception as exc:  # noqa: BLE001 - postgrest error type varies by client version
-        if not (claims_delivery and _is_unique_violation(exc)):
-            raise
-        assert isinstance(breakdown, dict)
-        updated = _cas_update_return_status(
-            service_client,
-            return_id,
-            expected_status="requested",
-            new_status=HAND_REFUND_PENDING_STATUS,
-            extra={
-                "fee_breakdown": {
-                    **breakdown,
-                    "delivery_ngwee": 0,
-                    "total_ngwee": _item_ngwee(item),
-                }
-            },
-        )
+    park_return_for_hand_refund(
+        return_id=return_id,
+        order_id=str(order["id"]),
+        wants_delivery=wants_delivery,
+        item_ngwee=_item_ngwee(item),
+    )
+    updated = _load_return_row(service_client, return_id)
     updated["_order_item_title"] = item.get("title_snapshot")
     updated["_hand_refund"] = True
     return updated

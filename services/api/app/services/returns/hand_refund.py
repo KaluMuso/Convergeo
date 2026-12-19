@@ -85,6 +85,71 @@ def list_awaiting_hand_refunds(service_client: ServiceRoleClient) -> list[dict[s
     return out
 
 
+def list_failed_refund_returns(service_client: ServiceRoleClient) -> list[dict[str, Any]]:
+    """Open paid-order returns whose automatic refund failed and has nothing live behind it.
+
+    Each one holds the shop's earnings until an admin closes it (``cancel_hand_refund``).
+    """
+    failed = _rows(
+        service_client.client.table("refunds")
+        .select("order_id, source_key, status")
+        .eq("status", "failed")
+        .execute()
+    )
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for refund in failed:
+        match = re.fullmatch(
+            r"return-([0-9a-fA-F-]{36})(?:-refund)?", str(refund.get("source_key") or "")
+        )
+        if match is None or match.group(1) in seen:
+            continue
+        return_id = match.group(1)
+        seen.add(return_id)
+        rows = _rows(
+            service_client.client.table("returns").select("*").eq("id", return_id).execute()
+        )
+        if not rows or str(rows[0].get("status")) not in ("requested", "approved"):
+            continue
+        live = [
+            r
+            for r in _rows(
+                service_client.client.table("refunds")
+                .select("source_key, status")
+                .eq("order_id", str(refund["order_id"]))
+                .execute()
+            )
+            if str(r.get("source_key") or "").startswith(f"return-{return_id}")
+            and str(r.get("status")) in ACTIVE_REFUND_STATUSES
+        ]
+        if live:
+            continue
+        ret = rows[0]
+        items = _rows(
+            service_client.client.table("order_items")
+            .select("id, order_id, qty, title_snapshot")
+            .eq("id", str(ret["order_item_id"]))
+            .execute()
+        )
+        if not items:
+            continue
+        order = _load_order_row(service_client, str(items[0]["order_id"]))
+        out.append(
+            {
+                "id": return_id,
+                "order_id": str(items[0]["order_id"]),
+                "customer_id": str(order.get("customer_id") or ""),
+                "item_title": items[0].get("title_snapshot") or "Item",
+                "item_qty": items[0].get("qty", 1),
+                "refund_ngwee": _refund_cap_ngwee(ret),
+                "created_at": ret.get("created_at"),
+                "updated_at": ret.get("updated_at"),
+            }
+        )
+    out.sort(key=lambda row: str(row.get("updated_at") or ""))
+    return out
+
+
 def _item_commission_ngwee(
     snapshot: dict[str, Any], *, listing_id: str | None, item_ngwee: int
 ) -> int:
@@ -682,6 +747,9 @@ def cancel_hand_refund(
 ) -> dict[str, Any]:
     """Admin cancels a return waiting for a hand refund (e.g. the item never came back).
 
+    Also the recovery for a paid-order return whose automatic refund failed for good: it
+    is closed here (with a reason, audited) so its earnings freeze ends.
+
     One transaction: take the order lock, require the return is still
     ``awaiting_hand_refund`` with no recorded refund, set it ``rejected``, hand the order's
     delivery claim (and the delivery fee it carries) to the oldest sibling return that
@@ -712,18 +780,17 @@ def cancel_hand_refund(
     )
     if not items:
         raise AppError(code="not_found", message="Order item not found", http_status=404)
+    require_failed_refund = False
     if current != HAND_REFUND_PENDING_STATUS and not _order_is_cod(
         _load_order_row(service_client, str(items[0]["order_id"]))
     ):
-        # A stuck requested/approved return can only be closed here on a cash order: on a
-        # paid order the automatic refund owns it.
-        raise AppError(
-            code="return_not_awaiting_hand_refund",
-            message="Only a cash-order return can be closed this way",
-            http_status=409,
-            details={"status": current},
-        )
+        # On a paid order the automatic refund owns a requested/approved return. The only
+        # one an admin may close here is one whose refund failed for good: it would
+        # otherwise hold the shop's earnings for ever. The database re-checks this (and
+        # that no refund is still live) under the order lock.
+        require_failed_refund = True
     return _cancel_in_db(
+        require_failed_refund=require_failed_refund,
         prior_status=current,
         return_id=return_id,
         order_id=str(items[0]["order_id"]),
@@ -741,6 +808,7 @@ def _cancel_in_db(
     admin_user_id: str,
     request_id: str | None,
     prior_status: str = HAND_REFUND_PENDING_STATUS,
+    require_failed_refund: bool = False,
 ) -> dict[str, Any]:
     text = reason
     order_sql = _uuid_sql(order_id)
@@ -769,6 +837,9 @@ BEGIN
     FROM public.returns WHERE id = {return_sql} FOR UPDATE;
   -- Also closes a cash return stuck as requested/approved (its refund can never run).
   IF v_status IS NULL OR v_status NOT IN ({cancellable_sql})
+     OR ({"true" if require_failed_refund else "false"} AND NOT EXISTS (
+           SELECT 1 FROM public.refunds
+            WHERE source_key LIKE {sql_literal(f"return-{return_id}%")} AND status = 'failed'))
      OR EXISTS (SELECT 1 FROM public.return_hand_refunds WHERE return_id = {return_sql})
      OR EXISTS (SELECT 1 FROM public.refunds
                 WHERE source_key LIKE {sql_literal(f"return-{return_id}%")}

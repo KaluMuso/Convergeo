@@ -143,7 +143,51 @@ def _recording_sql(scripts: list[str]) -> Callable[[str], Any]:
     return run
 
 
+_CURRENT_FAKE: list[FakeSupabaseClient] = []
+
+
+@pytest.fixture(autouse=True)
+def _park_on_the_fake(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stand-in for the locked SQL park step, applied to the in-memory fake.
+
+    Same rules as ``park.py`` (the SQL itself is tested against Postgres): only a
+    ``requested`` return moves; the delivery claim goes to it unless a sibling holds it or an
+    earlier active refund already returned the delivery.
+    """
+
+    def park(*, return_id: str, order_id: str, wants_delivery: bool, item_ngwee: int) -> None:
+        fake = _CURRENT_FAKE[-1]
+        rows = fake.tables["returns"].rows
+        row = next(r for r in rows if r["id"] == return_id)
+        if row["status"] != "requested":
+            raise AppError(code="return_transition_conflict", message="moved", http_status=409)
+        claims = wants_delivery
+        if claims and any(
+            r["id"] != return_id and r.get("delivery_refund_order_id") == order_id for r in rows
+        ):
+            claims = False
+        if claims and "refunds" in fake.tables:
+            claims = not any(
+                f.get("order_id") == order_id
+                and f.get("status") in ("completed", "pending", "processing")
+                and int((f.get("breakdown") or {}).get("delivery_fee_ngwee") or 0) > 0
+                for f in fake.tables["refunds"].rows
+            )
+        row["status"] = "awaiting_hand_refund"
+        if claims:
+            row["delivery_refund_order_id"] = order_id
+        elif wants_delivery:
+            row["fee_breakdown"] = {
+                **row["fee_breakdown"],
+                "delivery_ngwee": 0,
+                "total_ngwee": item_ngwee,
+            }
+
+    monkeypatch.setattr(lane1_service, "park_return_for_hand_refund", park)
+
+
 def _seed_return(fake: FakeSupabaseClient, *, cod: bool, status: str = "requested") -> None:
+    _CURRENT_FAKE.append(fake)
     _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
     fake.tables["orders"].rows[0]["cod"] = cod
     fake.tables["returns"].rows.append(
@@ -562,6 +606,28 @@ def test_changed_mind_on_cash_order_refunds_item_only_by_hand(
     assert record.refund is None
 
 
+@patch("app.services.returns.lane2.execute_refund")
+def test_changed_mind_on_cash_order_refunds_what_was_paid_for_the_item_after_a_coupon(
+    mock_execute_refund: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Same figure the card path refunds (item less its coupon share), never the gross price."""
+    monkeypatch.setattr("app.services.returns.lane2._cod_cash_collected", lambda _o: True)
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    fake.tables["returns"].rows.clear()
+    order = fake.tables["orders"].rows[0]
+    order["coupon_discount_ngwee"] = 20_000
+    order["coupon_funder"] = "vendor"
+    _lane2_cod(monkeypatch, fake)
+
+    _create_lane2(fake)
+
+    mock_execute_refund.assert_not_called()
+    row = fake.tables["returns"].rows[0]
+    assert row["fee_breakdown"]["total_ngwee"] == 80_000
+    assert row["fee_breakdown"]["delivery_ngwee"] == 0
+
+
 def test_changed_mind_on_cash_order_needs_collected_cash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -810,45 +876,30 @@ def test_accept_does_not_claim_delivery_an_earlier_refund_already_returned() -> 
     assert row["fee_breakdown"]["total_ngwee"] < 105_000  # item only
 
 
-def test_lost_delivery_claim_race_falls_back_to_item_only() -> None:
-    """Another return took the delivery claim between our read and write: the unique index
-    rejects ours, and the return parks with the item price only (never delivery twice)."""
+def test_accept_hands_the_claim_decision_to_the_locked_database_step() -> None:
+    """The delivery claim is not decided in Python: the park step does it under the order lock
+    (its real SQL, including the races, is covered by tests/test_returns_hand_refund_pg.py)."""
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True)
-    real = lane1_service._cas_update_return_status
-    calls: list[dict[str, Any] | None] = []
+    seen: list[dict[str, Any]] = []
 
-    def racing(*args: Any, **kwargs: Any) -> Any:
-        calls.append(kwargs.get("extra"))
-        extra = kwargs.get("extra") or {}
-        if "delivery_refund_order_id" in extra:
-            raise RuntimeError(
-                "duplicate key value violates unique constraint "
-                '"returns_delivery_once_per_order_uidx" (23505)'
-            )
-        return real(*args, **kwargs)
+    def spy(**kwargs: Any) -> None:
+        seen.append(kwargs)
+        raise AppError(code="return_transition_conflict", message="moved", http_status=409)
 
-    with patch.object(lane1_service, "_cas_update_return_status", racing):
-        result = _accept(fake)
-
-    assert result["status"] == "awaiting_hand_refund"
-    row = fake.tables["returns"].rows[0]
-    assert row["fee_breakdown"]["delivery_ngwee"] == 0
-    assert row["fee_breakdown"]["total_ngwee"] == 100_000
-    assert row.get("delivery_refund_order_id") is None
-    assert len(calls) == 2
-
-
-def test_other_database_errors_are_not_swallowed_as_a_lost_race() -> None:
-    fake = FakeSupabaseClient()
-    _seed_return(fake, cod=True)
-
-    def boom(*args: Any, **kwargs: Any) -> Any:
-        raise RuntimeError("connection reset")
-
-    with patch.object(lane1_service, "_cas_update_return_status", boom):
-        with pytest.raises(RuntimeError):
+    with patch.object(lane1_service, "park_return_for_hand_refund", spy):
+        with pytest.raises(AppError) as caught:
             _accept(fake)
+
+    assert caught.value.http_status == 409
+    assert seen == [
+        {
+            "return_id": RETURN_A_ID,
+            "order_id": ORDER_A_ID,
+            "wants_delivery": True,
+            "item_ngwee": 100_000,
+        }
+    ]
     assert fake.tables["returns"].rows[0]["status"] == "requested"
 
 
@@ -930,15 +981,100 @@ def test_cancel_hand_refund_only_from_open_statuses(status: str) -> None:
 
 
 @pytest.mark.parametrize("status", ["requested", "approved"])
-def test_a_paid_order_return_cannot_be_closed_as_a_hand_refund(status: str) -> None:
+def test_a_paid_order_return_is_closed_only_with_a_failed_refund_behind_it(
+    status: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A paid-order return is owned by its automatic refund. The close route reaches the
+    database step with ``require_failed_refund`` so only one whose refund failed can go."""
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=False, status=status)
+    seen: dict[str, Any] = {}
 
-    with pytest.raises(AppError) as caught:
-        _cancel(fake, reason="x")
+    def fake_close(**kwargs: Any) -> dict[str, Any]:
+        seen.update(kwargs)
+        return {"before": {}, "after": {}}
 
-    assert caught.value.code == "return_not_awaiting_hand_refund"
-    assert fake.tables["returns"].rows[0]["status"] == status
+    monkeypatch.setattr(hand_refund_service, "_cancel_in_db", fake_close)
+    _cancel(fake, reason="refund failed")
+
+    assert seen["require_failed_refund"] is True
+    assert seen["prior_status"] == status
+
+
+def test_a_cash_return_close_does_not_need_a_failed_refund(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True, status="awaiting_hand_refund")
+    seen: dict[str, Any] = {}
+
+    def fake_close(**kwargs: Any) -> dict[str, Any]:
+        seen.update(kwargs)
+        return {"before": {}, "after": {}}
+
+    monkeypatch.setattr(hand_refund_service, "_cancel_in_db", fake_close)
+    _cancel(fake)
+
+    assert seen["require_failed_refund"] is False
+
+
+def test_the_close_script_requires_a_failed_refund_for_a_paid_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scripts: list[str] = []
+    monkeypatch.setattr(hand_refund_service, "run_sql_script", _recording_sql(scripts))
+    for flag in (True, False):
+        hand_refund_service._cancel_in_db(
+            return_id=RETURN_A_ID,
+            order_id=ORDER_A_ID,
+            reason="r",
+            admin_user_id=ADMIN_ID,
+            request_id=None,
+            require_failed_refund=flag,
+        )
+    assert "(true AND NOT EXISTS" in scripts[0]
+    assert "(false AND NOT EXISTS" in scripts[1]
+
+
+def test_list_failed_refund_returns_shows_open_returns_with_nothing_live_behind_them() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="approved")
+    refunds = fake.tables.setdefault("refunds", type(fake.tables["returns"])())
+    refunds.rows.append(
+        {
+            "id": "r1",
+            "order_id": ORDER_A_ID,
+            "source_key": f"return-{RETURN_A_ID}-refund",
+            "status": "failed",
+        }
+    )
+
+    rows = hand_refund_service.list_failed_refund_returns(_FakeServiceWrapper(fake))
+    assert [r["id"] for r in rows] == [RETURN_A_ID]
+
+    refunds.rows.append(
+        {
+            "id": "r2",
+            "order_id": ORDER_A_ID,
+            "source_key": f"return-{RETURN_A_ID}-refund",
+            "status": "processing",
+        }
+    )
+    assert hand_refund_service.list_failed_refund_returns(_FakeServiceWrapper(fake)) == []
+
+
+def test_list_failed_refund_returns_skips_returns_that_are_no_longer_open() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="rejected")
+    fake.tables.setdefault("refunds", type(fake.tables["returns"])()).rows.append(
+        {
+            "id": "r1",
+            "order_id": ORDER_A_ID,
+            "source_key": f"return-{RETURN_A_ID}",
+            "status": "failed",
+        }
+    )
+    assert hand_refund_service.list_failed_refund_returns(_FakeServiceWrapper(fake)) == []
 
 
 @pytest.mark.parametrize("status", ["requested", "approved"])

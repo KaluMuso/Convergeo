@@ -61,6 +61,16 @@ async def list_hand_refunds(
     return [HandRefundQueueItem(**row) for row in rows]
 
 
+@return_hand_refunds_router.get("/failed-refunds", response_model=list[HandRefundQueueItem])
+async def list_failed_refund_returns(
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> list[HandRefundQueueItem]:
+    """Open returns on paid orders whose refund failed: close each with the cancel route."""
+    rows = hand_refund_service.list_failed_refund_returns(service_client)
+    return [HandRefundQueueItem(**row) for row in rows]
+
+
 @return_hand_refunds_router.post(
     "/{return_id}/hand-refund", response_model=RecordHandRefundResponse
 )

@@ -19,6 +19,7 @@ import pytest
 from app.errors import AppError
 from app.services.ledger.engine import ensure_vendor_ledger_accounts
 from app.services.returns import hand_refund as hr
+from app.services.returns.park import park_return_for_hand_refund
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
@@ -896,3 +897,197 @@ def test_a_failed_refund_does_not_release_the_hold(db: PgConn) -> None:
     ret = _return(db, _first_item(db, order_id), lane=2, status="requested")
     _refund_for_return(db, order_id, ret, status="failed")
     assert _frozen(db) == before + 90_000
+
+
+# --- the delivery claim is decided under the order lock (Codex re-review, P1-1608-B) ---
+
+
+def _park(return_id: str, order_id: str, *, wants: bool = True, item: int = 100_000) -> None:
+    park_return_for_hand_refund(
+        return_id=return_id, order_id=order_id, wants_delivery=wants, item_ngwee=item
+    )
+
+
+def _claim(db: PgConn, return_id: str) -> str:
+    return _scalar(
+        db,
+        f"SELECT coalesce(delivery_refund_order_id::text, '') FROM public.returns "
+        f"WHERE id = '{return_id}';",
+    )
+
+
+def _fee(db: PgConn, return_id: str) -> dict[str, int]:
+    fee: dict[str, int] = json.loads(
+        _scalar(db, f"SELECT fee_breakdown::text FROM public.returns WHERE id = '{return_id}';")
+    )
+    return fee
+
+
+def test_park_gives_the_first_return_the_delivery_claim(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="requested", delivery=5_000, total=105_000)
+    _park(ret, order_id)
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == (
+        "awaiting_hand_refund"
+    )
+    assert _claim(db, ret) == order_id
+    assert _fee(db, ret)["delivery_ngwee"] == 5_000
+
+
+def test_park_goes_item_only_when_a_sibling_already_holds_the_claim(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    _return(db, _first_item(db, order_id), delivery=5_000, claim_order=order_id, total=105_000)
+    second = _return(db, _item(db, order_id), status="requested", delivery=5_000, total=105_000)
+    _park(second, order_id)
+    assert _claim(db, second) == ""
+    assert _fee(db, second) == {"delivery_ngwee": 0, "total_ngwee": 100_000}
+
+
+def test_park_goes_item_only_when_an_earlier_refund_returned_the_delivery(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="requested", delivery=5_000, total=105_000)
+    other = _return(db, _item(db, order_id), status="completed")
+    db.run(
+        "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key, breakdown) "
+        f"VALUES ('{order_id}', 1, 105000, 'completed', 'return-{other}-refund', "
+        "'{\"delivery_fee_ngwee\": 5000}'::jsonb);"
+    )
+    _park(ret, order_id)
+    assert _claim(db, ret) == ""
+    assert _fee(db, ret)["delivery_ngwee"] == 0
+
+
+def test_park_refuses_a_return_that_is_no_longer_requested(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="rejected")
+    with pytest.raises(AppError) as exc:
+        _park(ret, order_id)
+    assert exc.value.code == "return_transition_conflict"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "rejected"
+
+
+def test_park_without_a_delivery_claim_changes_only_the_status(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    ret = _return(db, _first_item(db, order_id), status="requested", lane=2, total=100_000)
+    _park(ret, order_id, wants=False)
+    assert _claim(db, ret) == ""
+    assert _fee(db, ret) == {"delivery_ngwee": 0, "total_ngwee": 100_000}
+
+
+@pytest.mark.parametrize("round_", range(6))
+def test_a_cancel_racing_a_sibling_accept_leaves_exactly_one_delivery_claim(
+    db: PgConn, round_: int
+) -> None:
+    order_id = _cash_order(db)
+    first = _return(
+        db, _first_item(db, order_id), delivery=5_000, claim_order=order_id, total=105_000
+    )
+    second = _return(db, _item(db, order_id), status="requested", delivery=5_000, total=105_000)
+
+    def cancel() -> str:
+        hr._cancel_in_db(
+            return_id=first,
+            order_id=order_id,
+            reason="race",
+            admin_user_id=ADMIN_ID,
+            request_id=None,
+        )
+        return "cancelled"
+
+    results = _race(cancel, lambda: _park(second, order_id))
+    assert not any(isinstance(r, AppError) for r in results), results
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{first}';") == "rejected"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{second}';") == (
+        "awaiting_hand_refund"
+    )
+    # The remaining return carries the claim and the delivery fee, whichever ran first.
+    assert _claim(db, second) == order_id
+    assert _claim(db, first) == ""
+    assert _fee(db, second) == {"delivery_ngwee": 5_000, "total_ngwee": 105_000}
+
+
+def test_two_accepts_racing_for_one_delivery_fee_give_it_to_exactly_one(db: PgConn) -> None:
+    order_id = _cash_order(db)
+    a = _return(db, _first_item(db, order_id), status="requested", delivery=5_000, total=105_000)
+    b = _return(db, _item(db, order_id), status="requested", delivery=5_000, total=105_000)
+    results = _race(lambda: _park(a, order_id), lambda: _park(b, order_id))
+    assert not any(isinstance(r, AppError) for r in results), results
+    claims = [_claim(db, a), _claim(db, b)]
+    assert sorted(claims) == ["", order_id]
+    assert sorted([_fee(db, a)["delivery_ngwee"], _fee(db, b)["delivery_ngwee"]]) == [0, 5_000]
+
+
+# --- a failed refund cannot freeze the shop's earnings for ever (P1-1608-C) ---
+
+
+def _paid_order(db: PgConn) -> str:
+    order_id = _cash_order(db)
+    db.run(f"UPDATE public.orders SET cod = false WHERE id = '{order_id}';")
+    return order_id
+
+
+def _close_failed(ret: str, order_id: str, prior: str) -> None:
+    hr._cancel_in_db(
+        return_id=ret,
+        order_id=order_id,
+        reason="refund failed; closing",
+        admin_user_id=ADMIN_ID,
+        request_id="req-f",
+        prior_status=prior,
+        require_failed_refund=True,
+    )
+
+
+@pytest.mark.parametrize("stuck", ["requested", "approved"])
+def test_an_admin_can_close_a_paid_order_return_whose_refund_failed(db: PgConn, stuck: str) -> None:
+    order_id = _paid_order(db)
+    ret = _return(db, _first_item(db, order_id), status=stuck)
+    _insert_refund_for(db, order_id, ret, "failed")
+    _close_failed(ret, order_id, stuck)
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "rejected"
+    assert (
+        _scalar(
+            db,
+            f"SELECT count(*) FROM public.audit_log WHERE entity_id = '{ret}' "
+            "AND action = 'admin.returns.hand_refund_cancelled';",
+        )
+        == "1"
+    )
+
+
+def test_a_paid_order_return_with_no_failed_refund_cannot_be_closed_this_way(
+    db: PgConn,
+) -> None:
+    order_id = _paid_order(db)
+    ret = _return(db, _first_item(db, order_id), status="requested")
+    with pytest.raises(AppError) as exc:
+        _close_failed(ret, order_id, "requested")
+    assert exc.value.code == "return_transition_conflict"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "requested"
+
+
+def test_a_failed_refund_next_to_a_live_one_does_not_let_the_return_be_closed(
+    db: PgConn,
+) -> None:
+    order_id = _paid_order(db)
+    ret = _return(db, _first_item(db, order_id), status="approved")
+    _insert_refund_for(db, order_id, ret, "failed")
+    db.run(
+        "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key) "
+        f"VALUES ('{order_id}', 1, 1000, 'processing', 'return-{ret}-refund');"
+    )
+    with pytest.raises(AppError) as exc:
+        _close_failed(ret, order_id, "approved")
+    assert exc.value.code == "return_transition_conflict"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "approved"
+
+
+def test_closing_the_return_ends_the_earnings_freeze(db: PgConn) -> None:
+    order_id = _paid_order(db)
+    _seed_release(db, order_id, 90_000)
+    before = _frozen(db)
+    ret = _return(db, _first_item(db, order_id), status="approved")
+    _insert_refund_for(db, order_id, ret, "failed")
+    assert _frozen(db) == before + 90_000  # a failed refund still holds the earnings
+    _close_failed(ret, order_id, "approved")
+    assert _frozen(db) == before
