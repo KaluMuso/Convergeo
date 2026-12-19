@@ -126,6 +126,30 @@ def compute_order_commission(snapshot: Mapping[str, Any]) -> OrderCommissionResu
     )
 
 
+def commission_for_refunded_item(
+    snapshot: Mapping[str, Any], *, item_ngwee: int, listing_id: str | None = None
+) -> int:
+    """Commission Convergeo captured on a refunded item (same floor maths as the capture).
+
+    Uses the snapshot line of the item's listing; when that is unknown or ambiguous, the
+    order's blended rate. Never more than the item price, never negative.
+    """
+    item = max(0, item_ngwee)
+    result = compute_order_commission(snapshot)
+    lines = [ln for ln in result.lines if ln.line_total_ngwee > 0]
+    matching = [ln for ln in lines if listing_id is not None and ln.listing_id == listing_id]
+    if matching:
+        rates = {ln.effective_rate_bps for ln in matching}
+        if len(rates) == 1:
+            return min(item, commission_ngwee_for_line(line_total_ngwee=item, rate_bps=rates.pop()))
+    if not lines or result.gross_ngwee <= 0:
+        return 0
+    rates = {ln.effective_rate_bps for ln in lines}
+    if len(rates) == 1:
+        return min(item, commission_ngwee_for_line(line_total_ngwee=item, rate_bps=rates.pop()))
+    return min(item, (result.commission_ngwee * item) // result.gross_ngwee)
+
+
 def capture_order_commission(
     *,
     order_id: str,
