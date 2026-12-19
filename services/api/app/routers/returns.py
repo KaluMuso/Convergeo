@@ -259,12 +259,19 @@ async def preview_return(
         "return_window_expired",
         "order_not_delivered",
     )
+    fee_breakdown: dict[str, int] = {}
+    preview_fn = getattr(lane2, "preview_breakdown", None)
+    if result.eligible and callable(preview_fn):
+        try:
+            fee_breakdown = preview_fn(service_client, order_item_id=order_item_id)
+        except AppError:
+            fee_breakdown = {}
     return ReturnPreviewResponse(
         lane=2,
         order_item_id=order_item_id,
         order_id=order_id,
         within_window=within_window,
-        fee_breakdown={},
+        fee_breakdown=fee_breakdown,
         lane2_eligible=result.eligible,
         lane2_reason=result.reason,
     )
