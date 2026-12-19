@@ -71,13 +71,15 @@ limit 50
 INBOUND_SQL = """
 select
   id::text,
-  provider_message_id,
-  signature_verified,
-  created_at
+  wa_message_id,
+  message_type,
+  intent,
+  status,
+  received_at,
+  auto_replied_at
 from public.whatsapp_inbound_messages
-where regexp_replace(coalesce(sender_msisdn, ''), '\\D', '', 'g') = %(digits)s
-   or regexp_replace(coalesce(from_e164, ''), '\\D', '', 'g') = %(digits)s
-order by created_at desc
+where from_phone = %(digits)s
+order by received_at desc
 limit 50
 """
 
@@ -242,9 +244,10 @@ def render_report(
     for row in inbound_rows:
         lines.append(
             "  - "
-            f"id={row.get('id')!s} provider_message_id={row.get('provider_message_id')!s} "
-            f"signature_verified={row.get('signature_verified')!s} "
-            f"created_at={_format_ts(row.get('created_at'))}"
+            f"id={row.get('id')!s} wa_message_id={row.get('wa_message_id')!s} "
+            f"type={row.get('message_type')!s} intent={row.get('intent')!s} "
+            f"status={row.get('status')!s} "
+            f"received_at={_format_ts(row.get('received_at'))}"
         )
     return "\n".join(lines)
 
@@ -311,6 +314,13 @@ def main(argv: list[str] | None = None) -> int:
             )
     except (StagingWhatsAppOutboxError, StagingIsolationError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 — never echo driver text (can contain DSN/host/SQL)
+        print(
+            f"error: unexpected {type(exc).__name__}; check the DB connection settings "
+            "(details withheld on purpose)",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

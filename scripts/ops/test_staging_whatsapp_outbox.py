@@ -41,15 +41,60 @@ class FakeConnection:
             return [
                 {
                     "id": "in-1",
-                    "provider_message_id": "wamid.test",
-                    "signature_verified": True,
-                    "created_at": "2026-12-19T12:05:00+00:00",
+                    "wa_message_id": "wamid.test",
+                    "message_type": "text",
+                    "intent": "other",
+                    "status": "open",
+                    "received_at": "2026-12-19T12:05:00+00:00",
+                    "auto_replied_at": None,
                 }
             ]
         raise AssertionError("unexpected SQL in fake")
 
 
 class StagingWhatsAppOutboxTests(TestCase):
+    def test_inbound_sql_uses_only_columns_from_the_inbound_migration(self) -> None:
+        """Pins the SELECT to the real table (20261219230000_whatsapp_inbound_messages.sql)."""
+        migration = (
+            Path(__file__).resolve().parents[2]
+            / "supabase"
+            / "migrations"
+            / "20261219230000_whatsapp_inbound_messages.sql"
+        )
+        if not migration.exists():  # stacked on a branch that predates the migration
+            self.skipTest("inbound migration not on this branch")
+        ddl = migration.read_text()
+        for column in (
+            "wa_message_id",
+            "from_phone",
+            "message_type",
+            "intent",
+            "status",
+            "received_at",
+            "auto_replied_at",
+        ):
+            self.assertIn(column, ddl)
+            self.assertIn(column, mod.INBOUND_SQL)
+        for ghost in ("provider_message_id", "signature_verified", "sender_msisdn", "from_e164"):
+            self.assertNotIn(ghost, mod.INBOUND_SQL)
+
+    def test_unexpected_errors_never_echo_driver_text(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        secret = "postgres://user:hunter2@db.example.supabase.co/postgres"
+        err = io.StringIO()
+        with (
+            mock.patch.object(mod, "guard_staging_target", side_effect=RuntimeError(secret)),
+            contextlib.redirect_stderr(err),
+        ):
+            code = mod.main(["+260761359005"])
+        self.assertEqual(code, 1)
+        self.assertNotIn("hunter2", err.getvalue())
+        self.assertNotIn("supabase.co", err.getvalue())
+        self.assertIn("RuntimeError", err.getvalue())
+
     def test_mask_phone_e164_style(self) -> None:
         self.assertEqual(mod.mask_phone_e164("+260761359005"), "+260XXXXX9005")
         self.assertEqual(mod.mask_phone_e164("0761359005"), "+260XXXXX9005")
