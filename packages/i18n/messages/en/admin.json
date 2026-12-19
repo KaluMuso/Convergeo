@@ -3,6 +3,27 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "listKit": {
+    "toolbar": {
+      "search": "Search",
+      "searchPlaceholder": "Name, phone, or reference",
+      "status": "Status",
+      "statusAny": "Any status",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "apply": "Apply filters",
+      "reset": "Clear filters"
+    },
+    "table": {
+      "sortable": "Sort by {column}",
+      "sortAscending": "{column}, sorted ascending",
+      "sortDescending": "{column}, sorted descending",
+      "paginationAria": "List pages",
+      "paginationPrevious": "Previous page",
+      "paginationNext": "Next page",
+      "paginationPage": "Page {page}"
+    }
+  },
   "shell": {
     "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
@@ -1831,6 +1852,15 @@
     "search": "Search",
     "searchServices": "Service title",
     "searchInventory": "Listing or product name",
+    "listingTitle": "Listing",
+    "vendorColumn": "Vendor",
+    "priceColumn": "Price",
+    "stockColumn": "Stock",
+    "statuses": {
+      "active": "Active",
+      "draft": "Draft",
+      "hidden": "Hidden"
+    },
     "showing": "Showing {shown} of {total}",
     "noMatches": "Nothing matches that search.",
     "untitled": "Untitled",
