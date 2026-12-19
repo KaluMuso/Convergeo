@@ -1,0 +1,148 @@
+"""Offline safety tests for staging_whatsapp_outbox.py (no live database)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from typing import Any
+from unittest import TestCase, main
+
+SCRIPT = Path(__file__).with_name("staging_whatsapp_outbox.py")
+SPEC = importlib.util.spec_from_file_location("staging_whatsapp_outbox", SCRIPT)
+mod = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+sys.modules[SPEC.name] = mod
+SPEC.loader.exec_module(mod)
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.queries: list[tuple[str, dict[str, Any] | None]] = []
+
+    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        mod.assert_select_only(sql)
+        self.queries.append((sql, params))
+        if "notification_outbox" in sql:
+            return [
+                {
+                    "id": "row-1",
+                    "dedupe_key": "order_confirmed:ord-1:whatsapp",
+                    "channel": "whatsapp",
+                    "template": "order_confirmed",
+                    "status": "sent",
+                    "attempts": 1,
+                    "error_reason": None,
+                    "created_at": "2026-12-19T12:00:00+00:00",
+                    "updated_at": "2026-12-19T12:00:01+00:00",
+                }
+            ]
+        if "whatsapp_inbound_messages" in sql:
+            return [
+                {
+                    "id": "in-1",
+                    "provider_message_id": "wamid.test",
+                    "signature_verified": True,
+                    "created_at": "2026-12-19T12:05:00+00:00",
+                }
+            ]
+        raise AssertionError("unexpected SQL in fake")
+
+
+class StagingWhatsAppOutboxTests(TestCase):
+    def test_mask_phone_e164_style(self) -> None:
+        self.assertEqual(mod.mask_phone_e164("+260761359005"), "+260XXXXX9005")
+        self.assertEqual(mod.mask_phone_e164("0761359005"), "+260XXXXX9005")
+
+    def test_assert_select_only_blocks_writes(self) -> None:
+        for sql in (
+            "UPDATE notification_outbox SET status='sent'",
+            "INSERT INTO notification_outbox DEFAULT VALUES",
+            "DELETE FROM whatsapp_inbound_messages",
+        ):
+            with self.subTest(sql=sql):
+                with self.assertRaises(mod.StagingWhatsAppOutboxError):
+                    mod.assert_select_only(sql)
+
+    def test_inspect_masks_output_and_uses_select_only(self) -> None:
+        import os
+
+        fake = FakeConnection()
+        old = os.environ.copy()
+        os.environ.update(
+            {
+                "SUPABASE_URL": f"https://{mod.STAGING_SUPABASE_PROJECT_REF}.supabase.co",
+            }
+        )
+        try:
+            report = mod.inspect(
+                "+260761359005",
+                conn=fake,
+                env="staging",
+            )
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertIn("+260XXXXX9005", report)
+        self.assertNotIn("761359005", report)
+        self.assertEqual(len(fake.queries), 2)
+        for sql, _params in fake.queries:
+            self.assertTrue(sql.strip().lower().startswith("select"), sql[:40])
+
+
+class ProdGuardTests(TestCase):
+    def test_guard_staging_target_requires_canonical_ref(self) -> None:
+        import os
+
+        env = {
+            "ENV": "staging",
+            "SUPABASE_URL": f"https://{mod.PROD_SUPABASE_PROJECT_REF}.supabase.co",
+        }
+        old = os.environ.copy()
+        try:
+            os.environ.clear()
+            os.environ.update(env)
+            with self.assertRaises(mod.StagingIsolationError):
+                mod.guard_staging_target()
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+
+    def test_guard_staging_target_accepts_sandbox_ref(self) -> None:
+        import os
+
+        env = {
+            "ENV": "staging",
+            "SUPABASE_URL": f"https://{mod.STAGING_SUPABASE_PROJECT_REF}.supabase.co",
+        }
+        old = os.environ.copy()
+        try:
+            os.environ.clear()
+            os.environ.update(env)
+            ref = mod.guard_staging_target()
+            self.assertEqual(ref, mod.STAGING_SUPABASE_PROJECT_REF)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+
+    def test_guard_dsn_not_production(self) -> None:
+        dsn = (
+            f"postgresql://postgres:pass@db.{mod.PROD_SUPABASE_PROJECT_REF}"
+            ".supabase.co:5432/postgres"
+        )
+        with self.assertRaises(mod.StagingIsolationError):
+            mod.guard_dsn_not_production(dsn)
+
+    def test_psycopg_connection_rejects_write_before_connect(self) -> None:
+        class ExplodingConnection(mod.PsycopgReadOnlyConnection):
+            def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+                mod.assert_select_only(sql)
+                return super().execute(sql, params)
+
+        conn = ExplodingConnection("postgresql://invalid/")
+        with self.assertRaises(mod.StagingWhatsAppOutboxError):
+            conn.execute("DELETE FROM notification_outbox")
+
+
+if __name__ == "__main__":
+    main()
