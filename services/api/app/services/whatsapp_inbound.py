@@ -222,6 +222,11 @@ def handle_inbound_message(
         reply = _text(load_messages, locale, f"orderStatus.{status}", ref=ref)
     if not reply or not send(sender, reply):
         return "stored"
+    if order is None:
+        # The "no order found" text promises a person will follow up, so the row must stay in the
+        # open human queue. Record that the acknowledgement went out, but do not close it.
+        _update(client, wa_id, {"auto_replied_at": datetime.now(UTC).isoformat()})
+        return "stored"
     _update(
         client, wa_id, {"status": "auto_replied", "auto_replied_at": datetime.now(UTC).isoformat()}
     )

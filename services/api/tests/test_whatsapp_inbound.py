@@ -210,8 +210,10 @@ def test_no_orders_reply_and_long_body_is_truncated() -> None:
     db = _FakeDb()
     sent: list[tuple[str, str]] = []
     db.orders = []
-    assert _run(db, "where is my order " + "x" * 5000, sent) == "auto_replied"
+    # The reply promises a person will follow up, so the row stays open for the human queue.
+    assert _run(db, "where is my order " + "x" * 5000, sent) == "stored"
     assert sent[0][1].startswith("We could not find")
+    assert db.rows["wamid.1"]["status"] == "open"
     assert len(db.rows["wamid.1"]["body"]) == 2000
 
 
