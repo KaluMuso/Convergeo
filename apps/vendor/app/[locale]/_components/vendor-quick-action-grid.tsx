@@ -40,6 +40,12 @@ export function VendorQuickActionGrid({ locale }: VendorQuickActionGridProps) {
       label: t("home.quickActions.payouts"),
       ...VendorQuickActionIcons.payouts,
     },
+    {
+      key: "productQuestions",
+      href: `/${locale}/questions`,
+      label: t("home.quickActions.productQuestions"),
+      ...VendorQuickActionIcons.questions,
+    },
   ] as const;
   return (
     <section aria-label={t("home.quickActions.ariaLabel")} data-testid="vendor-home-quick-actions">

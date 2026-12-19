@@ -28,9 +28,13 @@ function setup() {
 }
 
 async function fill() {
-  fireEvent.change(await screen.findByLabelText("branch"), { target: { value: "branch-a" } });
+  fireEvent.change(await screen.findByLabelText("branch"), {
+    target: { value: "branch-a" },
+  });
   fireEvent.change(screen.getByLabelText("delta"), { target: { value: "-2" } });
-  fireEvent.change(screen.getByLabelText("reason"), { target: { value: "damaged" } });
+  fireEvent.change(screen.getByLabelText("reason"), {
+    target: { value: "damaged" },
+  });
 }
 
 afterEach(() => {
@@ -62,7 +66,11 @@ describe("intentional stock adjustment", () => {
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
     await screen.findByRole("status");
     expect(adjustStock.mock.calls[1]?.[1]).toEqual(first);
-    expect(first).toMatchObject({ delta: -2, reason: "damaged", location_id: "branch-a" });
+    expect(first).toMatchObject({
+      delta: -2,
+      reason: "damaged",
+      location_id: "branch-a",
+    });
     expect(sessionStorage.getItem("stock-adjustment:owner:listing")).toBeNull();
   });
 

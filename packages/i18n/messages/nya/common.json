@@ -11,7 +11,8 @@
     "loading": "Ikuyenda…",
     "retry": "Yesaninso",
     "servicesComingSoon": "Ntchito (services) zikubwera posachedwa. Kusungitsa kutsegulidwa zonse zikakonzeka.",
-    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka."
+    "eventsComingSoon": "Zochitika (events) zikubwera posachedwa. Kugulitsa matikiti kutsegulidwa zonse zikakonzeka.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",

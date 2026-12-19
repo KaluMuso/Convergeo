@@ -138,6 +138,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "PATCH /admin/products/canonical/{product_id}",
             "PATCH /admin/products/canonical/{product_id}/status",
             "POST /admin/products/merge",
+            "GET /admin/qa/questions",
             "POST /admin/qa/{kind}/{item_id}/moderate",
             "PUT /admin/products/{product_id}/relations",
         }
@@ -344,6 +345,7 @@ MODERATOR_ROUTES: frozenset[str] = frozenset(
         "POST /admin/intake/{session_id}/attach-canonical",
         "POST /admin/intake/{session_id}/reject",
         "POST /admin/intake/{session_id}/request-changes",
+        "GET /admin/qa/questions",
         "POST /admin/qa/{kind}/{item_id}/moderate",
         "PUT /admin/products/{product_id}/relations",
     }
@@ -381,6 +383,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/clips/reports",
         "GET /admin/clips/{clip_id}",
         "GET /admin/config/busy-mode",
+        "GET /admin/config/platform-tpin",
         "GET /admin/config/categories",
         # Category icon / banner / banner copy (20261128190000): same as the tree.
         "GET /admin/config/categories/presentations",
@@ -395,6 +398,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/ai-assist/reset-text-kill",
         "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
+        # AI listing media: read-only cost table and flag state (same tier as AI status).
+        "GET /admin/ai-media/costs",
         "GET /admin/config/categories/ai/status",
         "POST /admin/config/categories/ai/{category_id}/adopt-image",
         "POST /admin/config/categories/ai/{category_id}/generate-images",
@@ -450,6 +455,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/config/flags/{flag}",
         "PATCH /admin/config/platform/{key}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
         "POST /admin/ai-spend/reset-kill-switch",
         "POST /admin/clip-analytics/reset-kill-switch",
         "POST /admin/clip-pilot/vendors",
@@ -497,6 +503,7 @@ CONTROL_MUTATIONS: frozenset[str] = frozenset(
         "PATCH /admin/config/platform/{key}",
         "PATCH /admin/config/flags/{flag}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
     }
 )
 

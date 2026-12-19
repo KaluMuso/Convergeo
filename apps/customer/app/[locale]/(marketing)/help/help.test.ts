@@ -111,9 +111,49 @@ describe("payment help copy (live MoMo + escrow)", () => {
   });
 
   it("help CTA offers no WhatsApp while WhatsApp is not live", async () => {
-    const { default: marketing } = await import("../../../../../../packages/i18n/messages/en/marketing.json");
+    const { default: marketing } =
+      await import("../../../../../../packages/i18n/messages/en/marketing.json");
     const cta = (marketing as { help: { cta: Record<string, string> } }).help.cta;
     expect(cta.whatsapp).toBeUndefined();
     expect(cta.phone).toContain("+260761359005");
+  });
+});
+
+describe("help markdown wrapped list items", () => {
+  it("joins an indented continuation line into the list item so bold spans render", () => {
+    const blocks = parseBlocks(
+      "- **After:** recover them from the\n  vendor's **next payouts**.\n- two",
+    );
+    expect(blocks).toEqual([
+      {
+        kind: "ul",
+        items: ["**After:** recover them from the vendor's **next payouts**.", "two"],
+      },
+    ]);
+  });
+
+  it("leaves no unbalanced bold markers in any article body", () => {
+    for (const article of getAllArticles()) {
+      const text = parseBlocks(article.body)
+        .map((block) =>
+          block.kind === "ul" || block.kind === "ol"
+            ? block.items.join("\n")
+            : "text" in block
+              ? block.text
+              : "",
+        )
+        .join("\n");
+      const markers = (text.match(/\*\*/g) ?? []).length;
+      expect(markers % 2, `${article.slug} has unbalanced ** markers`).toBe(0);
+    }
+  });
+});
+
+describe("help pilot visibility", () => {
+  it("hides event articles while events_live is off", async () => {
+    const { isHelpArticleVisible } = await import("./_lib/content");
+    expect(isHelpArticleVisible({ category: "events" }, { events: false })).toBe(false);
+    expect(isHelpArticleVisible({ category: "events" }, { events: true })).toBe(true);
+    expect(isHelpArticleVisible({ category: "buying" }, { events: false })).toBe(true);
   });
 });

@@ -34,6 +34,7 @@ import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
@@ -121,6 +122,22 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       setDashboard(cached.dashboard);
     }
   }, []);
+
+  // Orders poll on their own screen; keep this count live too (#1576).
+  useDashboardRefresh(
+    queueClient,
+    (data) => {
+      setDashboard(data);
+      setError(null);
+      setOffline(false);
+      writeQueueCache({
+        saved_at: new Date().toISOString(),
+        dashboard: data,
+        queue: data.needs_action,
+      });
+    },
+    Boolean(session),
+  );
 
   useEffect(() => {
     if (sessionLoading) {

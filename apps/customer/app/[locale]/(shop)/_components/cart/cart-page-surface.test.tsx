@@ -106,6 +106,14 @@ const labels = {
   escrowTeaser: cartMessages.escrowTeaser,
   escrowSteps: ["You pay", "Held by Convergeo", "Released"],
   stockUnavailableNotice: cartMessages.stockUnavailableNotice,
+  unavailableRecovery: {
+    title: cartMessages.unavailableRecoveryTitle,
+    body: cartMessages.unavailableRecoveryBody,
+    removeCta: cartMessages.removeUnavailableCta,
+    removingCta: cartMessages.removingUnavailableCta,
+    conflictLine: cartMessages.unavailableConflictLine,
+    conflictLineLabel: cartMessages.unavailableInactiveLine,
+  },
   checkoutEmptyNotice: checkoutMessages.checkout.emptyCart as string,
   reservationExpiredNotice: "Your reservation expired — items were returned to your cart.",
   summaryHeading: cartMessages.summaryHeading,
@@ -145,6 +153,7 @@ const labels = {
     outOfStock: cartMessages.noticeOutOfStock,
     qtyReduced: cartMessages.noticeQtyReduced,
   },
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
   miniCart: {
     title: cartMessages.title,
     close: cartMessages.miniCartClose,

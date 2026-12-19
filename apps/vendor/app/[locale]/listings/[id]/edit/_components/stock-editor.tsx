@@ -93,7 +93,11 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       setDelta("");
       setReason("");
       setMessage(
-        t("saved", { old: outcome.old_qty, next: outcome.new_qty, id: outcome.operation_id }),
+        t("saved", {
+          old: outcome.old_qty,
+          next: outcome.new_qty,
+          id: outcome.operation_id,
+        }),
       );
       await refresh();
     } catch (caught) {

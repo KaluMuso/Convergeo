@@ -47,7 +47,10 @@ async function authHeaders(
   getToken: () => string | null | Promise<string | null>,
   contentType: string,
 ): Promise<Headers> {
-  const headers = new Headers({ "Content-Type": contentType, ...actingBranchHeaders() });
+  const headers = new Headers({
+    "Content-Type": contentType,
+    ...actingBranchHeaders(),
+  });
   const token = await getToken();
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
@@ -64,7 +67,9 @@ export async function downloadTemplateCsv(
     headers: await authHeaders(getToken, "text/csv"),
   });
   if (!response.ok) {
-    throw new ApiError("template_failed", "Template request failed", { status: response.status });
+    throw new ApiError("template_failed", "Template request failed", {
+      status: response.status,
+    });
   }
   return response.text();
 }
@@ -85,11 +90,15 @@ async function postJson<T>(
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("network_error", "Network request failed", { status: 0 });
+    throw new ApiError("network_error", "Network request failed", {
+      status: 0,
+    });
   }
   const payload: unknown = await response.json();
   if (!response.ok) {
-    throw new ApiError(errorCode, "Import request failed", { status: response.status });
+    throw new ApiError(errorCode, "Import request failed", {
+      status: response.status,
+    });
   }
   return payload as T;
 }
@@ -110,11 +119,15 @@ export async function previewCsv(
       body: csvText,
     });
   } catch {
-    throw new ApiError("network_error", "Network request failed", { status: 0 });
+    throw new ApiError("network_error", "Network request failed", {
+      status: 0,
+    });
   }
   const payload: unknown = await response.json();
   if (!response.ok) {
-    throw new ApiError("preview_failed", "Preview request failed", { status: response.status });
+    throw new ApiError("preview_failed", "Preview request failed", {
+      status: response.status,
+    });
   }
   return payload as ImportPreview;
 }
@@ -148,12 +161,16 @@ export async function importCsv(
       body: csvText,
     });
   } catch {
-    throw new ApiError("network_error", "Network request failed", { status: 0 });
+    throw new ApiError("network_error", "Network request failed", {
+      status: 0,
+    });
   }
 
   const payload: unknown = await response.json();
   if (!response.ok) {
-    throw new ApiError("import_failed", "Import request failed", { status: response.status });
+    throw new ApiError("import_failed", "Import request failed", {
+      status: response.status,
+    });
   }
 
   return payload as ImportSummary;

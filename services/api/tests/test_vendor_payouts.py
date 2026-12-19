@@ -745,3 +745,26 @@ def test_method_change_refuses_zamtel_number_on_another_rail(
             assert response.json()["error"]["code"] == "payout.rail_number_mismatch"
 
     assert vendor_row == before
+
+
+@pytest.mark.parametrize("number", ["0260951111111", "00260951111111", "095111111"])
+def test_method_change_refuses_non_canonical_numbers(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+    number: str,
+) -> None:
+    """A Zamtel number written 0260.../00260... must not save on the MTN rail."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": number, "payout_rail": "mtn", "otp": "000000"},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_msisdn"
+    otp_mock.assert_not_called()
+    assert vendor_row == before

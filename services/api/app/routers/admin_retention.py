@@ -13,7 +13,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 retention_admin_router = APIRouter(tags=["admin-retention"])
@@ -199,6 +199,23 @@ class ModerateIn(BaseModel):
 
     status: Literal["published", "hidden"]
     reason: str | None = Field(default=None, max_length=500)
+
+
+@retention_admin_router.get("/qa/questions")
+async def list_qa_questions(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+    status: Literal["pending", "published", "hidden"] = "pending",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[dict[str, Any]]:
+    """Admin moderation queue (default: pending questions, oldest first)."""
+    return _rows(
+        supabase.client.table("product_questions")
+        .select("id, product_id, body, status, flag_count, created_at")
+        .eq("status", status)
+        .order("created_at", desc=False)
+        .limit(limit)
+        .execute()
+    )
 
 
 @retention_admin_router.post("/qa/{kind}/{item_id}/moderate", status_code=200)

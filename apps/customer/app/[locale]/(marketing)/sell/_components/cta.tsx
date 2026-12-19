@@ -26,7 +26,11 @@ export function Cta({ locale, t }: CtaProps) {
           {t("cta.heading")}
         </h2>
         <p className="text-body text-text-2">{t("cta.body")}</p>
-        <Link className={BUTTON_CLASS} data-testid="vendor-signup-cta" href={bookAVisitPath(locale)}>
+        <Link
+          className={BUTTON_CLASS}
+          data-testid="vendor-signup-cta"
+          href={bookAVisitPath(locale)}
+        >
           {t("cta.button")}
         </Link>
         <p className="text-sm text-text-2">

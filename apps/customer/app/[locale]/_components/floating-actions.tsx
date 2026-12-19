@@ -27,6 +27,8 @@ type FloatingActionsProps = {
   footer: ReactNode;
   /** When false, the caller already renders the footer (avoids remount CLS). */
   inlineFooter?: boolean;
+  /** Off when ``ask_vergeo`` pilot-hide flag is disabled. */
+  showAskVergeo?: boolean;
 };
 
 /* Minimal Web Speech API typing (Chrome/Edge/Safari expose webkitSpeechRecognition). */
@@ -105,6 +107,7 @@ export function FloatingActions({
   labels,
   footer,
   inlineFooter = true,
+  showAskVergeo = true,
 }: FloatingActionsProps) {
   const pathname = usePathname() ?? `/${locale}`;
   const router = useRouter();
@@ -249,7 +252,7 @@ export function FloatingActions({
               </svg>
             </button>
           ) : null}
-          {onAskPage ? null : (
+          {!showAskVergeo || onAskPage ? null : (
             <button
               ref={askTriggerRef}
               type="button"
@@ -284,7 +287,7 @@ export function FloatingActions({
         </div>
       ) : null}
 
-      {askOpen ? (
+      {showAskVergeo && askOpen ? (
         <div
           role="dialog"
           aria-modal="false"

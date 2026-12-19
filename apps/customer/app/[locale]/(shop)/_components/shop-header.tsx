@@ -52,6 +52,11 @@ export type ShopHeaderLabels = {
 type ShopHeaderProps = {
   locale: string;
   labels: ShopHeaderLabels;
+  showAskVergeo?: boolean;
+  showFlashDeals?: boolean;
+  /** Pilot gate: false hides the Services / Events links while services_live / events_live are off. */
+  showServices?: boolean;
+  showEvents?: boolean;
   /** @deprecated Locale lives in the utility bar; kept for call-site compatibility. */
   localeSwitcher?: React.ReactNode;
   /** Mobile search affordance — typically `MobileHeaderSearch` from the layout. */
@@ -86,6 +91,10 @@ export function ShopHeader({
   mobileSearchSlot,
   notificationSlot,
   mainId = "shop-main",
+  showAskVergeo = true,
+  showFlashDeals = true,
+  showServices = true,
+  showEvents = true,
 }: ShopHeaderProps) {
   const previewToken = useMerchPreviewToken();
   const { cart } = useCartStore();
@@ -156,8 +165,16 @@ export function ShopHeader({
   // moved into the search field as the sparkle button).
   const navLinks = [
     { key: "directory", href: `/${locale}/vendors`, label: labels.directory },
-    { key: "services", href: `/${locale}/services`, label: labels.services },
-    { key: "events", href: `/${locale}/events`, label: labels.events },
+    ...(showServices
+      ? [
+          {
+            key: "services",
+            href: `/${locale}/services`,
+            label: labels.services,
+          },
+        ]
+      : []),
+    ...(showEvents ? [{ key: "events", href: `/${locale}/events`, label: labels.events }] : []),
   ].map((link) => ({
     ...link,
     href: withMerchPreviewParam(link.href, previewToken),
@@ -284,7 +301,7 @@ export function ShopHeader({
           <DesktopHeaderSearch
             locale={locale}
             labels={labels.searchInput}
-            askLabel={labels.askVergeo}
+            askLabel={showAskVergeo ? labels.askVergeo : undefined}
           />
         </div>
         <div className="order-3 ml-auto flex shrink-0 items-center gap-0.5 lg:order-5 lg:ml-0">
@@ -306,7 +323,9 @@ export function ShopHeader({
           </ul>
         </div>
       </nav>
-      {labels.megaMenu ? <MobileMenuHost locale={locale} labels={labels.megaMenu} /> : null}
+      {labels.megaMenu ? (
+        <MobileMenuHost locale={locale} labels={labels.megaMenu} showFlashDeals={showFlashDeals} />
+      ) : null}
     </header>
   );
 }

@@ -490,6 +490,19 @@
         "add": "添加详情",
         "remove": "删除详情",
         "invalid": "请填写每个项目和内容，或删除它。每个项目名只能用一次，并保持在显示的字数限制内。"
+      },
+      "photoDraft": {
+        "button": "根据照片填写详情",
+        "disclosure": "只有当您点按此按钮时，照片才会发送给 AI 服务。使用前请先检查所有内容。",
+        "working": "正在查看您的照片…",
+        "failed": "暂时无法完成。请手动填写详情。",
+        "proposalHeading": "建议的详情",
+        "categoryHint": "看起来像：{category}。请在下方选择类别。",
+        "use": "使用这些详情",
+        "dismiss": "暂不",
+        "descriptionButton": "建议描述",
+        "descriptionHeading": "建议的描述",
+        "descriptionUse": "使用此描述"
       }
     },
     "quickList": {
@@ -576,8 +589,9 @@
       "fulfilmentOptionsHelp": "勾选您提供的所有方式。结账时只显示订单内所有商品都支持的方式。",
       "fulfilmentOptionsInvalid": "请至少选择一种买家获取方式。",
       "optionLusakaDelivery": "卢萨卡市内配送",
+      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
       "optionPickupShop": "到我的店铺或分店自提",
-      "optionPickupNationwide": "全国自提（赞比亚各地买家均可提货）",
+      "optionPickupNationwide": "到店自取（买家上门提货）",
       "stockLockedHint": "按订单制作的商品不统计库存，因此始终可订。"
     },
     "success": {
@@ -751,7 +765,11 @@
       },
       "delete": {
         "paused_instead": "此商品存在未完成的订单，因此已暂停而非删除。",
-        "removed": "商品已删除。"
+        "removed": "商品已删除。",
+        "confirmTitle": "⚠ Delete this listing?",
+        "confirmBody": "⚠ Are you sure? Buyers won't see this listing anymore. You can't undo this.",
+        "confirmAction": "⚠ Delete listing",
+        "confirmCancel": "⚠ Cancel"
       },
       "errors": {
         "loadFailed": "无法加载商品，请重试。",
@@ -828,6 +846,7 @@
       "groupNameHint": "例如颜色、尺码或存储容量。",
       "showAsSwatches": "以色块显示",
       "valueLabel": "选项 {number}",
+      "valueCounter": "{count}/{max} 个字符",
       "swatchColour": "颜色",
       "removeValue": "删除选项 {value}",
       "remove": "删除",
@@ -860,6 +879,7 @@
         "duplicateGroup": "每个规格的名称必须不同。",
         "valuesRequired": "请为此规格至少添加一个选项。",
         "valueLabelRequired": "请填写此选项或将其删除。",
+        "valueLabelTooLong": "最多 {max} 个字符。",
         "duplicateValue": "此选项重复了。",
         "invalidSwatch": "请为此色块选择颜色。",
         "tooManyGroups": "最多可添加 {max} 个规格。",
@@ -1247,6 +1267,10 @@
         },
         "awaitDelivery": {
           "title": "骑手配送中",
+          "body": "现在无需操作。骑手负责送货，我们会与顾客确认收货。"
+        },
+        "awaitDeliveryCode": {
+          "title": "骑手配送中",
           "body": "现在无需操作。顾客会向骑手提供验证码以确认收货。"
         },
         "awaitConfirmation": {
@@ -1424,7 +1448,8 @@
       "sellWholesale": "Sell wholesale",
       "scan": "Scan",
       "orders": "Orders",
-      "payouts": "Payouts"
+      "payouts": "Payouts",
+      "productQuestions": "商品问答"
     },
     "stats": {
       "live": "Live today",
@@ -1459,6 +1484,14 @@
     },
     "sheet": {
       "title": "{action}？",
+      "titles": {
+        "confirm": "⚠ Do you have this order ready to sell?",
+        "pack": "⚠ Start packing this order?",
+        "ship": "⚠ Mark this order as sent?",
+        "ready_for_pickup": "⚠ Is this order ready for the rider?",
+        "ready_for_collection": "⚠ Is this order ready for the buyer to collect?",
+        "reject": "⚠ Cancel this order?"
+      },
       "body": "{title} · {amount}",
       "confirm": "是，继续",
       "cancel": "暂不"
@@ -2407,6 +2440,38 @@
       "alreadyQuoted": "您已对此任务提交了有效报价。"
     }
   },
+  "productQuestions": {
+    "meta": {
+      "title": "商品问答 — Convergeo 商家",
+      "description": "审核并回复买家对您在售商品的提问。"
+    },
+    "title": "商品问答",
+    "intro": "买家对您销售的商品发起了提问。批准问题可公开发布，或直接回复以一并发布您的答案。",
+    "loading": "正在加载问题…",
+    "empty": "暂无待处理问题",
+    "results": "{count, plural, other {有 # 个待处理问题}}",
+    "card": {
+      "productLink": "查看商品",
+      "productUnknown": "商品",
+      "answerLabel": "您的回复"
+    },
+    "actions": {
+      "approve": "批准",
+      "approving": "正在批准…",
+      "publishAnswer": "发布回复",
+      "submitting": "正在保存…"
+    },
+    "status": {
+      "approved": "问题已批准。",
+      "answered": "回复已发布。"
+    },
+    "errors": {
+      "loadTitle": "无法加载问题",
+      "loadFailed": "请检查网络后重试。",
+      "actionFailed": "操作失败，请重试。",
+      "alreadyHandled": "该问题已处理，正在刷新列表。"
+    }
+  },
   "reviews": {
     "meta": {
       "title": "客户评价 — Convergeo 商家",
@@ -2553,6 +2618,7 @@
       "jobs": "Jobs",
       "clips": "Videos",
       "reviews": "Reviews",
+      "questions": "商品问答",
       "payouts": "Payouts",
       "disputes": "Disputes",
       "intake": "Products from WhatsApp",
@@ -3266,6 +3332,9 @@
     },
     "reviews": {
       "posted": "Posted {date}"
+    },
+    "productQuestions": {
+      "posted": "提问于 {date}"
     }
   },
   "source": {

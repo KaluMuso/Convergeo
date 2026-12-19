@@ -4,7 +4,7 @@ import { Button } from "@vergeo/ui/src/button";
 import { Input } from "@vergeo/ui/src/input";
 import { Select } from "@vergeo/ui/src/select";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useId, useState, useTransition } from "react";
 
 import { encodeSearchFilters, type SearchFilterState } from "./search-filters";
 
@@ -23,6 +23,7 @@ export type SearchFilterPanelLabels = {
   apply: string;
   clear: string;
   facetCount: string;
+  priceRangeInvalid?: string;
 };
 
 type SearchFilterPanelProps = {
@@ -36,10 +37,7 @@ type SearchFilterPanelProps = {
   showPriceFilters?: boolean;
 };
 
-function mergeSearchParams(
-  current: URLSearchParams,
-  filters: SearchFilterState,
-): URLSearchParams {
+function mergeSearchParams(current: URLSearchParams, filters: SearchFilterState): URLSearchParams {
   const next = new URLSearchParams(current.toString());
   next.delete("page");
   next.delete("min_price");
@@ -68,6 +66,11 @@ export function SearchFilterPanel({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<SearchFilterState>(initialState);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const priceGroupId = useId();
+  const minPriceId = `${priceGroupId}-min`;
+  const maxPriceId = `${priceGroupId}-max`;
+  const priceErrorId = `${priceGroupId}-error`;
 
   const pushFilters = useCallback(
     (next: SearchFilterState) => {
@@ -94,52 +97,72 @@ export function SearchFilterPanel({
       aria-label={labels.heading}
       data-testid="search-filter-panel"
     >
-      <h2 className="text-[var(--fs-h3)] font-semibold text-[var(--text)]">
-        {labels.heading}
-      </h2>
+      <h2 className="text-[var(--fs-h3)] font-semibold text-[var(--text)]">{labels.heading}</h2>
 
       {showPriceFilters ? (
-        <fieldset className="flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-            {labels.price}
-          </legend>
+        <fieldset
+          className="flex flex-col gap-2 border-0 p-0"
+          aria-describedby={priceError ? priceErrorId : undefined}
+        >
+          <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.price}</legend>
           <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder={labels.minPrice}
-              value={state.minPrice ?? ""}
-              onChange={(event) =>
-                setState((current) => ({
-                  ...current,
-                  minPrice: event.target.value || undefined,
-                }))
-              }
-              aria-label={labels.minPrice}
-            />
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder={labels.maxPrice}
-              value={state.maxPrice ?? ""}
-              onChange={(event) =>
-                setState((current) => ({
-                  ...current,
-                  maxPrice: event.target.value || undefined,
-                }))
-              }
-              aria-label={labels.maxPrice}
-            />
+            <div className="flex flex-col gap-1">
+              <label htmlFor={minPriceId} className="text-sm font-medium text-[var(--text)]">
+                {labels.minPrice}
+              </label>
+              <Input
+                id={minPriceId}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder={labels.minPrice}
+                value={state.minPrice ?? ""}
+                error={Boolean(priceError)}
+                aria-invalid={priceError ? true : undefined}
+                aria-describedby={priceError ? priceErrorId : undefined}
+                onChange={(event) => {
+                  setPriceError(null);
+                  setState((current) => ({
+                    ...current,
+                    minPrice: event.target.value || undefined,
+                  }));
+                }}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={maxPriceId} className="text-sm font-medium text-[var(--text)]">
+                {labels.maxPrice}
+              </label>
+              <Input
+                id={maxPriceId}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder={labels.maxPrice}
+                value={state.maxPrice ?? ""}
+                error={Boolean(priceError)}
+                aria-invalid={priceError ? true : undefined}
+                aria-describedby={priceError ? priceErrorId : undefined}
+                onChange={(event) => {
+                  setPriceError(null);
+                  setState((current) => ({
+                    ...current,
+                    maxPrice: event.target.value || undefined,
+                  }));
+                }}
+              />
+            </div>
           </div>
+          {priceError ? (
+            <p id={priceErrorId} role="alert" className="text-sm text-danger">
+              {priceError}
+            </p>
+          ) : null}
         </fieldset>
       ) : null}
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-medium text-[var(--text)]">
-          {labels.category}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.category}</legend>
         <Select
           value={state.categoryPath ?? ""}
           onChange={(event) =>
@@ -174,7 +197,18 @@ export function SearchFilterPanel({
           disabled={isPending}
           loading={isPending}
           loadingLabel={labels.apply}
-          onClick={() => pushFilters(state)}
+          onClick={() => {
+            if (
+              state.minPrice &&
+              state.maxPrice &&
+              Number(state.minPrice) > Number(state.maxPrice)
+            ) {
+              setPriceError(labels.priceRangeInvalid ?? labels.price);
+              return;
+            }
+            setPriceError(null);
+            pushFilters(state);
+          }}
         >
           {labels.apply}
         </Button>

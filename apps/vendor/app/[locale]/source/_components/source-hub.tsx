@@ -32,13 +32,19 @@ type Category = { id: string; name: string; parent_id: string | null };
  * Tab, search and category live in the URL so a view can be shared and reloaded.
  * Read-only discovery plus a data-only import request form: no payments here.
  */
-export function SourceHub() {
+type SourceHubProps = {
+  /** When false, the Import tab and panel are hidden (``vendor_imports`` pilot-hide flag). */
+  showImportTab?: boolean;
+};
+
+export function SourceHub({ showImportTab = true }: SourceHubProps) {
   const t = useTranslations("vendor.source");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = parseTab(params.get("tab"));
+  const tabs = showImportTab ? SOURCE_TABS : SOURCE_TABS.filter((key) => key !== "import");
   const urlQuery = params.get("q") ?? "";
   const category = params.get("category") ?? "";
   const { client, ready } = useSourceApi();
@@ -62,6 +68,12 @@ export function SourceHub() {
   );
 
   useEffect(() => setDraft(urlQuery), [urlQuery]);
+
+  useEffect(() => {
+    if (!showImportTab && tab === "import") {
+      go({ tab: "suppliers" });
+    }
+  }, [showImportTab, tab, go]);
 
   useEffect(() => {
     if (!ready || !categoryEnabled(tab) || categories.length > 0) return;
@@ -108,7 +120,7 @@ export function SourceHub() {
     <div className="space-y-4">
       <div className={`${chromeClass("top")} sticky top-0 z-10 -mx-1 px-1 py-2`}>
         <div role="tablist" aria-label={t("tabsLabel")} className="flex gap-2 overflow-x-auto">
-          {SOURCE_TABS.map((key) => (
+          {tabs.map((key) => (
             <button
               key={key}
               type="button"
