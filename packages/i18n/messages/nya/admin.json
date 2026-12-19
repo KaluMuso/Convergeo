@@ -1,0 +1,21 @@
+{
+  "hubs": {
+    "moderation": {
+      "loading": "⚠ Ikukonza ukufikira moderation…",
+      "emptyPermissionTitle": "⚠ Muyenera kukhala ndi moderation access",
+      "emptyPermissionBody": "⚠ Akaunti yanu imafuna products.manage pa moderation queues."
+    }
+  },
+  "accessDenied": {
+    "title": "⚠ Kulandira kunakana",
+    "body": "⚠ Mwalowa koma akaunti yanu ilibe admin role.",
+    "hint": "⚠ Lowani ndi akaunti ya admin mu user_roles.",
+    "signInLink": "⚠ Lowani ndi ina"
+  },
+  "extras": {
+    "catalogue": {
+      "emptyTitle": "⚠ Palibe extras mu catalogue",
+      "emptyBody": "⚠ Extras zidzawonekera pano akadzatuluka ku API."
+    }
+  }
+}
