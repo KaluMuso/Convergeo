@@ -86,6 +86,7 @@ function renderHomeHeroBand(props: {
   locale: string;
   t: (key: string, values?: Record<string, string | number>) => string;
   brandName: string;
+  heroCategorySignals?: Array<{ slug: string; has_listings?: boolean | null }>;
 }) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ catalog: catalogMessages }} onError={() => {}}>
@@ -256,7 +257,18 @@ describe("HomeHeroBand", () => {
 
   it("leads with the brand illustration and curated Cloudinary slides after it", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "convergeo");
-    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
+    const heroCategorySignals = [
+      { slug: "chitenge-fabric", has_listings: true },
+      { slug: "laptops-computers", has_listings: true },
+      { slug: "solar-power", has_listings: true },
+      { slug: "kitchenware", has_listings: true },
+    ];
+    renderHomeHeroBand({
+      locale: "en",
+      t,
+      brandName: "Convergeo",
+      heroCategorySignals,
+    });
     const slide1 = screen.getByTestId("hero-carousel-slide-0");
     const illustration = slide1.querySelector("img");
     expect(illustration?.getAttribute("src")).toContain("marketplace-1280.webp");

@@ -11,6 +11,8 @@
     "breadcrumbAria": "Fil d'Ariane",
     "results": "{count, plural, one {# annonce} other {# annonces}}",
     "emptyTitle": "Rien ici pour l'instant",
+    "emptyBodyNoFilters": "De nouveaux vendeurs arrivent chaque semaine. Parcourez les catégories ou revenez bientôt.",
+    "emptyBodyFiltered": "Effacez les filtres ou regardez une autre catégorie.",
     "emptyBody": "Effacez les filtres ou regardez une autre catégorie.",
     "unavailableTitle": "Impossible de charger cette page",
     "unavailableBody": "Vérifiez votre connexion et réessayez, ou utilisez la recherche.",
@@ -90,16 +92,16 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait auprès des vendeurs participants."
+      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison jusqu'à K500, livraison à Lusaka."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison · Livraison à Lusaka · Retrait national"
+      "message": "Paiement à la livraison jusqu'à K500 (livraison incluse) · Livraison à Lusaka"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
       "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
-      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait auprès des vendeurs participants.",
+      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait lorsque la boutique le propose.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
       "placeholder": {
@@ -140,7 +142,7 @@
     "trust": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
-      "fulfillment": "Livraison à Lusaka. Retrait auprès des vendeurs participants.",
+      "fulfillment": "Livraison à Lusaka. Retrait lorsque la boutique le propose.",
       "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
@@ -414,6 +416,13 @@
       "authenticity": "État et authenticité"
     },
     "leadTime": "Nécessite {days} jours de délai",
+    "support": {
+      "heading": "Besoin d'aide de Convergeo ?",
+      "body": "Appelez-nous ou écrivez sur WhatsApp — du lundi au samedi, 08h00–18h00.",
+      "phone": "Appeler l'assistance",
+      "whatsapp": "Assistance WhatsApp",
+      "whatsappPrefill": "Bonjour Convergeo — j'ai besoin d'aide avec un produit sur le site."
+    },
     "reportListing": {
       "cta": "Signaler l'annonce",
       "heading": "Signaler cette annonce",

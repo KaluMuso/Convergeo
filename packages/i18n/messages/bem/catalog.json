@@ -23,7 +23,7 @@
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
+      "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
       "fallbackTitle": "Shiteni ifintu, services, no events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Cash on delivery kufika K500 (na delivery) · Delivery ya Lusaka"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -105,7 +105,7 @@
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
+      "fulfillment": "⚠ Delivery mu Lusaka. Pickup ilyo shop ipeela.",
       "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
     },
@@ -362,6 +362,13 @@
         "signInRequired": "Ingileni mukati ukufwaya quote."
       }
     },
+    "support": {
+      "heading": "⚠ Need help from Convergeo?",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "⚠ Call support",
+      "whatsapp": "⚠ WhatsApp support",
+      "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."
+    },
     "reportListing": {
       "cta": "Reporteni listing",
       "heading": "Reporteni listing iyi",
@@ -476,6 +483,8 @@
       }
     },
     "defaultCategory": "Ifintu fyonse",
+    "emptyBodyNoFilters": "Abacushi bakwisa bululu umuli umo. Langeni categories nangu bweleni limbi.",
+    "emptyBodyFiltered": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyBody": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyTitle": "Takwaba listings",
     "filters": {
