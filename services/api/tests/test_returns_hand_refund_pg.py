@@ -1049,7 +1049,7 @@ def test_an_admin_can_close_a_paid_order_return_whose_refund_failed(db: PgConn, 
         _scalar(
             db,
             f"SELECT count(*) FROM public.audit_log WHERE entity_id = '{ret}' "
-            "AND action = 'admin.returns.hand_refund_cancelled';",
+            "AND action = 'admin.returns.failed_refund_closed';",
         )
         == "1"
     )
@@ -1091,3 +1091,18 @@ def test_closing_the_return_ends_the_earnings_freeze(db: PgConn) -> None:
     assert _frozen(db) == before + 90_000  # a failed refund still holds the earnings
     _close_failed(ret, order_id, "approved")
     assert _frozen(db) == before
+
+
+def test_a_refund_that_failed_ambiguously_does_not_let_the_return_be_closed(db: PgConn) -> None:
+    """An ambiguous failure may have moved money: finance settles it, not this close."""
+    order_id = _paid_order(db)
+    ret = _return(db, _first_item(db, order_id), status="approved")
+    db.run(
+        "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key, breakdown) "
+        f"VALUES ('{order_id}', 1, 1000, 'failed', 'return-{ret}-refund', "
+        '\'{"ledger_reversal": "manual_review_ambiguous_failure"}\'::jsonb);'
+    )
+    with pytest.raises(AppError) as exc:
+        _close_failed(ret, order_id, "approved")
+    assert exc.value.code == "return_transition_conflict"
+    assert _scalar(db, f"SELECT status FROM public.returns WHERE id = '{ret}';") == "approved"

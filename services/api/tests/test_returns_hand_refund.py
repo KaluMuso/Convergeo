@@ -1063,6 +1063,21 @@ def test_list_failed_refund_returns_shows_open_returns_with_nothing_live_behind_
     assert hand_refund_service.list_failed_refund_returns(_FakeServiceWrapper(fake)) == []
 
 
+def test_list_failed_refund_returns_skips_an_ambiguous_failure() -> None:
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=False, status="approved")
+    fake.tables.setdefault("refunds", type(fake.tables["returns"])()).rows.append(
+        {
+            "id": "r1",
+            "order_id": ORDER_A_ID,
+            "source_key": f"return-{RETURN_A_ID}-refund",
+            "status": "failed",
+            "breakdown": {"ledger_reversal": "manual_review_ambiguous_failure"},
+        }
+    )
+    assert hand_refund_service.list_failed_refund_returns(_FakeServiceWrapper(fake)) == []
+
+
 def test_list_failed_refund_returns_skips_returns_that_are_no_longer_open() -> None:
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=False, status="rejected")

@@ -92,7 +92,7 @@ def list_failed_refund_returns(service_client: ServiceRoleClient) -> list[dict[s
     """
     failed = _rows(
         service_client.client.table("refunds")
-        .select("order_id, source_key, status")
+        .select("order_id, source_key, status, breakdown")
         .eq("status", "failed")
         .execute()
     )
@@ -102,7 +102,13 @@ def list_failed_refund_returns(service_client: ServiceRoleClient) -> list[dict[s
         match = re.fullmatch(
             r"return-([0-9a-fA-F-]{36})(?:-refund)?", str(refund.get("source_key") or "")
         )
-        if match is None or match.group(1) in seen:
+        breakdown = refund.get("breakdown")
+        ambiguous = (
+            isinstance(breakdown, dict)
+            and breakdown.get("ledger_reversal") == "manual_review_ambiguous_failure"
+        )
+        # An ambiguous failure may have moved money: finance settles it, never this list.
+        if match is None or match.group(1) in seen or ambiguous:
             continue
         return_id = match.group(1)
         seen.add(return_id)
@@ -839,7 +845,9 @@ BEGIN
   IF v_status IS NULL OR v_status NOT IN ({cancellable_sql})
      OR ({"true" if require_failed_refund else "false"} AND NOT EXISTS (
            SELECT 1 FROM public.refunds
-            WHERE source_key LIKE {sql_literal(f"return-{return_id}%")} AND status = 'failed'))
+            WHERE source_key LIKE {sql_literal(f"return-{return_id}%")} AND status = 'failed'
+              AND coalesce(breakdown ->> 'ledger_reversal', '')
+                    <> 'manual_review_ambiguous_failure'))
      OR EXISTS (SELECT 1 FROM public.return_hand_refunds WHERE return_id = {return_sql})
      OR EXISTS (SELECT 1 FROM public.refunds
                 WHERE source_key LIKE {sql_literal(f"return-{return_id}%")}
@@ -874,7 +882,11 @@ BEGIN
   {
         _audit_insert_sql(
             actor_id=admin_user_id,
-            action="admin.returns.hand_refund_cancelled",
+            action=(
+                "admin.returns.failed_refund_closed"
+                if require_failed_refund
+                else "admin.returns.hand_refund_cancelled"
+            ),
             return_id=return_id,
             before=before,
             after=after,
