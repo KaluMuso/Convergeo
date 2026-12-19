@@ -125,13 +125,15 @@ def test_intent_classification() -> None:
 
 def test_flag_off_or_missing_stores_nothing_and_never_replies() -> None:
     for flag in (False, None):
-        db, sent = _FakeDb(flag_on=flag), []
+        db = _FakeDb(flag_on=flag)
+        sent: list[tuple[str, str]] = []
         assert _run(db, "where is my order", sent) == "disabled"
         assert db.rows == {} and sent == []
 
 
 def test_verified_phone_gets_order_status_once() -> None:
-    db, sent = _FakeDb(), []
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
     assert _run(db, "Where is my order?", sent) == "auto_replied"
     assert sent == [("260971000001", "Order ABCDEF12 is out for delivery.")]
     assert db.rows["wamid.1"]["status"] == "auto_replied"
@@ -141,14 +143,16 @@ def test_verified_phone_gets_order_status_once() -> None:
 
 
 def test_unverified_phone_never_gets_order_status_and_goes_to_inbox() -> None:
-    db, sent = _FakeDb(confirmed=False), []
+    db = _FakeDb(confirmed=False)
+    sent: list[tuple[str, str]] = []
     assert _run(db, "where is my order", sent) == "stored"
     assert sent == []
     assert db.rows["wamid.1"]["status"] == "open"
 
 
 def test_other_messages_route_to_admin_inbox_without_reply() -> None:
-    db, sent = _FakeDb(), []
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
     assert _run(db, "my vendor is rude", sent) == "stored"
     assert sent == []
     assert db.rows["wamid.1"]["status"] == "open"
@@ -170,20 +174,27 @@ def test_blocked_reply_leaves_message_open_for_admin() -> None:
 
 
 def test_unknown_sender_is_stored_but_never_answered() -> None:
-    db, sent = _FakeDb(), []
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
+
+    def _send(to: str, body: str) -> bool:
+        sent.append((to, body))
+        return True
+
     result = handle_inbound_message(
         db,
         sender="260971009999",
         item=_item("where is my order"),
         profile=None,
         load_messages=lambda loc: MESSAGES.get(loc, {}),
-        send=lambda to, body: sent.append((to, body)) or True,
+        send=_send,
     )
     assert result == "stored" and sent == []
 
 
 def test_no_orders_reply_and_long_body_is_truncated() -> None:
-    db, sent = _FakeDb(), []
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
     db.orders = []
     assert _run(db, "where is my order " + "x" * 5000, sent) == "auto_replied"
     assert sent[0][1].startswith("We could not find")
@@ -193,14 +204,16 @@ def test_no_orders_reply_and_long_body_is_truncated() -> None:
 def test_sender_must_equal_the_confirmed_auth_phone() -> None:
     # The profile phone matches the sender, but the user's CONFIRMED auth phone is a
     # different number: never reveal order status.
-    db, sent = _FakeDb(auth_phone="260971555555"), []
+    db = _FakeDb(auth_phone="260971555555")
+    sent: list[tuple[str, str]] = []
     assert _run(db, "where is my order", sent) == "stored"
     assert sent == []
     assert db.rows["wamid.1"]["status"] == "open"
 
 
 def test_plus_prefix_and_spacing_do_not_break_the_phone_match() -> None:
-    db, sent = _FakeDb(auth_phone="+260 971 000 001"), []
+    db = _FakeDb(auth_phone="+260 971 000 001")
+    sent: list[tuple[str, str]] = []
     assert _run(db, "where is my order", sent) == "auto_replied"
 
 
