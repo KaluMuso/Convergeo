@@ -17,7 +17,7 @@ def test_no_method_path_registered_twice() -> None:
     counts: collections.Counter[tuple[str, str]] = collections.Counter()
     for route in create_app().routes:
         if isinstance(route, APIRoute):
-            for method in route.methods:
+            for method in route.methods or set():
                 counts[(method, route.path)] += 1
     dupes = {k: v for k, v in counts.items() if v > 1}
     assert not dupes, dupes
