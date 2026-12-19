@@ -23,12 +23,11 @@ import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
+import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
 import { EventJsonLd, isEventIndexable, type EventJsonLdInput } from "./_components/event-jsonld";
 import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
 import { isPastEventInstance } from "./_lib/instance-time";
-
-import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
 
 import type { Metadata } from "next";
 
