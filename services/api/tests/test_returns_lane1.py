@@ -73,6 +73,10 @@ class FakeQuery:
         self._filters.append(("eq", column, value))
         return self
 
+    def is_(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("is", column, None if value == "null" else value))
+        return self
+
     def in_(self, column: str, values: list[Any]) -> FakeQuery:
         self._in_filter = (column, values)
         return self
@@ -129,7 +133,7 @@ class FakeQuery:
 
     def _matches(self, row: dict[str, Any]) -> bool:
         for op, column, value in self._filters:
-            if op == "eq" and row.get(column) != value:
+            if op in ("eq", "is") and row.get(column) != value:
                 return False
         if self._in_filter is not None:
             column, values = self._in_filter
@@ -140,7 +144,7 @@ class FakeQuery:
     def _filtered_rows(self) -> list[dict[str, Any]]:
         rows = list(self._parent.rows)
         for op, column, value in self._filters:
-            if op == "eq":
+            if op in ("eq", "is"):
                 rows = [row for row in rows if row.get(column) == value]
         if self._in_filter is not None:
             column, values = self._in_filter

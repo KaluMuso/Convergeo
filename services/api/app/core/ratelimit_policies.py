@@ -282,6 +282,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/events/{event_id}/unpublish": ADMIN_WRITE,
     "POST /admin/events/{event_id}/cancel": SENSITIVE_WRITE,
     "POST /admin/disputes/{dispute_id}/notes": ADMIN_WRITE,
+    "POST /returns/{return_id}/hand-refund": ADMIN_WRITE,
+    "POST /returns/{return_id}/cancel-hand-refund": ADMIN_WRITE,
     "POST /admin/accounts/{user_id}/deactivate": SENSITIVE_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-collection": PAYMENT_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,

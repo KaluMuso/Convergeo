@@ -81,7 +81,8 @@
     "importRequests": "Import requests",
     "vendorListingPack": "Vendor listing pack",
     "madeInZambia": "Made in Zambia",
-    "askAudit": "Ask Vergeo audit"
+    "askAudit": "Ask Vergeo audit",
+    "handRefunds": "Hand refunds"
   },
   "boards": {
     "states": {
@@ -3453,5 +3454,46 @@
     "empty": "No answers logged yet.",
     "emptyFlagged": "No flagged answers. Untick \"Flagged only\" to see every answer.",
     "loadMore": "Load more"
+  },
+  "handRefunds": {
+    "title": "Hand refunds",
+    "subtitle": "Accepted cash-order returns waiting for a Mobile Money refund. Pay the amount shown, then record it here. Shop's fault: item plus delivery. Changed mind: item only.",
+    "loading": "Loading hand refunds…",
+    "retry": "Retry",
+    "error": "Could not load hand refunds.",
+    "permissionDenied": "Permission denied — a finance role is required.",
+    "emptyTitle": "Nothing to refund",
+    "empty": "No accepted returns are waiting for a hand refund.",
+    "recorded": "Hand refund recorded.",
+    "itemFallback": "Item",
+    "qty": "Qty {qty}",
+    "order": "Order {id}",
+    "amountToPay": "Refund to pay:",
+    "form": {
+      "amount": "Amount sent (K)",
+      "amountInvalid": "Enter an amount above K0.",
+      "amountTooHigh": "The amount cannot be more than {max}.",
+      "date": "Date sent",
+      "dateInvalid": "Choose today or an earlier date.",
+      "momo": "Mobile Money number used",
+      "momoInvalid": "Enter the number as +260 followed by 9 digits.",
+      "reference": "Mobile Money reference",
+      "referenceInvalid": "Enter the reference (up to 120 characters).",
+      "review": "Review",
+      "failure": "Could not record this refund. Try again."
+    },
+    "confirm": {
+      "title": "Record hand refund",
+      "summary": "Record that you already sent {amount} to {momo} by Mobile Money. This cannot be recorded twice.",
+      "confirm": "Record refund"
+    },
+    "cancel": {
+      "button": "Cancel this refund",
+      "title": "Cancel hand refund",
+      "summary": "Use this when the item never came back or the refund is no longer owed. The return is closed, nothing is paid, and the shop's earnings on this order are released.",
+      "reason": "Reason (required)",
+      "confirm": "Cancel refund",
+      "failure": "Could not cancel this refund. Try again."
+    }
   }
 }

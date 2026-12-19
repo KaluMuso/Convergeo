@@ -7972,9 +7972,58 @@ export type Database = {
           },
         ]
       }
+      return_hand_refunds: {
+        Row: {
+          amount_ngwee: number
+          msisdn: string
+          order_id: string
+          recorded_at: string
+          recorded_by: string
+          reference: string
+          refunded_on: string
+          return_id: string
+        }
+        Insert: {
+          amount_ngwee: number
+          msisdn: string
+          order_id: string
+          recorded_at?: string
+          recorded_by: string
+          reference: string
+          refunded_on: string
+          return_id: string
+        }
+        Update: {
+          amount_ngwee?: number
+          msisdn?: string
+          order_id?: string
+          recorded_at?: string
+          recorded_by?: string
+          reference?: string
+          refunded_on?: string
+          return_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "return_hand_refunds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "return_hand_refunds_return_id_fkey"
+            columns: ["return_id"]
+            isOneToOne: true
+            referencedRelation: "returns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       returns: {
         Row: {
           created_at: string
+          delivery_refund_order_id: string | null
           evidence_paths: string[]
           fee_breakdown: Json
           id: string
@@ -7985,6 +8034,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
           id?: string
@@ -7995,6 +8045,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          delivery_refund_order_id?: string | null
           evidence_paths?: string[]
           fee_breakdown?: Json
           id?: string
@@ -8004,6 +8055,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "returns_delivery_refund_order_id_fkey"
+            columns: ["delivery_refund_order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "returns_order_item_id_fkey"
             columns: ["order_item_id"]

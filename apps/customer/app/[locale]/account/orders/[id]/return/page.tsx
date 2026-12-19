@@ -74,6 +74,15 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
     notFound();
   }
 
+  // Best effort: the status line is extra context, so a failure never blocks the form.
+  let existingStatus: string | null = null;
+  try {
+    const mine = await api.listMyReturns(id);
+    existingStatus = mine.find((r) => r.order_item_id === orderItem.id)?.status ?? null;
+  } catch {
+    existingStatus = null;
+  }
+
   return (
     <section className="mx-auto w-full max-w-[360px] space-y-4 p-4">
       <Link
@@ -87,7 +96,12 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
         orderId={id}
         orderItemId={orderItem.id}
         accessToken={accessToken}
+        existingStatus={existingStatus}
         labels={{
+          statusWaiting: t("return.status.waiting"),
+          statusAccepted: t("return.status.accepted"),
+          statusRefunded: t("return.status.refunded"),
+          statusNotAccepted: t("return.status.notAccepted"),
           apiErrors: apiErrorMessages((key) => commonT(key as never)),
           title: t("return.title"),
           body: t("return.body"),

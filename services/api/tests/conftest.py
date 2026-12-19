@@ -81,6 +81,14 @@ def _clear_local_ttl_memo() -> Generator[None, None, None]:
 
 
 @pytest.fixture(autouse=True)
+def _no_open_return_freeze_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DB-free tests: no open returns freeze payouts (tests/test_return_freeze.py opts in)."""
+    monkeypatch.setattr(
+        "app.services.payouts.eligibility.frozen_by_open_returns_ngwee", lambda _vendor_id: 0
+    )
+
+
+@pytest.fixture(autouse=True)
 def _ticket_payment_gate_open(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:

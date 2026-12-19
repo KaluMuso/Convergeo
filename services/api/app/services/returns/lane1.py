@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
@@ -21,9 +21,15 @@ from app.services.ledger.engine import (
 from app.services.ledger.templates import TEMPLATE_REGISTRY, AccountRef, LedgerTemplate
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
-from app.services.refunds.execute import ensure_refund_allowed, execute_refund
+from app.services.refunds.execute import (
+    _cod_cash_collected,
+    _order_is_cod,
+    ensure_refund_allowed,
+    execute_refund,
+)
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
+from app.services.returns import hand_refund_policy as policy
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +144,10 @@ def _delivery_already_refunded(
 def _load_order_row(service_client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, vendor_id, delivery_fee_ngwee, status")
+        .select(
+            "id, customer_id, vendor_id, delivery_fee_ngwee, status, cod, "
+            "delivery_funding, delivery_funded_ngwee, fulfilment"
+        )
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -329,7 +338,7 @@ def create_lane1_return(
         service_client.client.table("returns")
         .select("id, status")
         .eq("order_item_id", order_item_id)
-        .in_("status", ["requested", "approved"])
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
         .limit(1)
         .execute()
     )
@@ -350,7 +359,17 @@ def create_lane1_return(
         "fee_breakdown": fee_breakdown,
         "status": "requested",
     }
-    response = service_client.client.table("returns").insert(row).execute()
+    try:
+        response = service_client.client.table("returns").insert(row).execute()
+    except Exception as exc:  # noqa: BLE001 - postgrest error type varies by client version
+        if _is_unique_violation(exc):
+            # Two simultaneous requests for one item: the unique index lets one in.
+            raise AppError(
+                code="validation_error",
+                message="A return is already in progress for this item",
+                http_status=409,
+            ) from exc
+        raise
     inserted = _single_row(response)
     if inserted is None:
         rows = _rows(response)
@@ -385,10 +404,11 @@ def _cas_update_return_status(
     *,
     expected_status: str,
     new_status: str,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("returns")
-        .update({"status": new_status})
+        .update({"status": new_status, **(extra or {})})
         .eq("id", return_id)
         .eq("status", expected_status)
         .execute()
@@ -598,6 +618,94 @@ def _claim_approved_return_for_resume(
         )
 
 
+HAND_REFUND_PENDING_STATUS = "awaiting_hand_refund"
+
+
+def _is_unique_violation(exc: Exception) -> bool:
+    return "returns_delivery_once_per_order_uidx" in str(exc)
+
+
+def shop_funded_delivery_ngwee(order: dict[str, Any]) -> int:
+    """Delivery charge the shop carried for a free-delivery order (0 when it paid none)."""
+    if order.get("delivery_funding") != "vendor" or order.get("fulfilment") != "delivery":
+        return 0
+    funded = order.get("delivery_funded_ngwee")
+    return funded if isinstance(funded, int) and funded > 0 else 0
+
+
+def _accept_cod_return_for_hand_refund(
+    service_client: ServiceRoleClient,
+    *,
+    return_id: str,
+    item: dict[str, Any],
+    order: dict[str, Any],
+) -> dict[str, Any]:
+    """Vendor accepted a return on a cash order: wait for the hand refund.
+
+    Writes only the status. No refund row, no ledger leg, no payout and no Lenco call:
+    an admin records the refund the business sent by hand (``hand_refund.py``).
+    """
+    # The delivery fee is refunded once per order. The return claims the order's delivery
+    # through a unique index (returns_delivery_once_per_order_uidx); if another return
+    # already holds it, this one parks with the item price only. Race-safe: the database,
+    # not a read, decides.
+    breakdown = _load_return_row(service_client, return_id).get("fee_breakdown")
+    paid_delivery = isinstance(breakdown, dict) and int(breakdown.get("delivery_ngwee") or 0) > 0
+    claims_delivery = paid_delivery or (
+        shop_funded_delivery_ngwee(order) > 0 and policy.SHOP_FAULT_REVERSES_SHOP_FUNDED_DELIVERY
+    )
+    if claims_delivery and _delivery_already_refunded(
+        service_client, order_id=str(order["id"]), own_source_key=f"return-{return_id}-refund"
+    ):
+        # An earlier refund on this order already gave the delivery back: item only.
+        claims_delivery = False
+        if isinstance(breakdown, dict):
+            updated = _cas_update_return_status(
+                service_client,
+                return_id,
+                expected_status="requested",
+                new_status=HAND_REFUND_PENDING_STATUS,
+                extra={
+                    "fee_breakdown": {
+                        **breakdown,
+                        "delivery_ngwee": 0,
+                        "total_ngwee": _item_ngwee(item),
+                    }
+                },
+            )
+            updated["_order_item_title"] = item.get("title_snapshot")
+            updated["_hand_refund"] = True
+            return updated
+    try:
+        updated = _cas_update_return_status(
+            service_client,
+            return_id,
+            expected_status="requested",
+            new_status=HAND_REFUND_PENDING_STATUS,
+            extra={"delivery_refund_order_id": str(order["id"])} if claims_delivery else None,
+        )
+    except Exception as exc:  # noqa: BLE001 - postgrest error type varies by client version
+        if not (claims_delivery and _is_unique_violation(exc)):
+            raise
+        assert isinstance(breakdown, dict)
+        updated = _cas_update_return_status(
+            service_client,
+            return_id,
+            expected_status="requested",
+            new_status=HAND_REFUND_PENDING_STATUS,
+            extra={
+                "fee_breakdown": {
+                    **breakdown,
+                    "delivery_ngwee": 0,
+                    "total_ngwee": _item_ngwee(item),
+                }
+            },
+        )
+    updated["_order_item_title"] = item.get("title_snapshot")
+    updated["_hand_refund"] = True
+    return updated
+
+
 def vendor_accept_lane1_return(
     service_client: ServiceRoleClient,
     *,
@@ -632,6 +740,32 @@ def vendor_accept_lane1_return(
     order_id = str(order["id"])
     customer_id = str(order["customer_id"])
     vendor_id = str(order["vendor_id"])
+
+    # Cash (pay at the door) orders have no Mobile Money number that paid, so no
+    # automatic payout can run. Park the return for a refund sent by hand; the
+    # Mobile Money / card guards below are untouched for every other order.
+    if _order_is_cod(order):
+        if resuming:
+            # An `approved` cash return was started down the automatic path before cash
+            # returns were hand-refunded. Never resume it into Lenco: an admin settles it.
+            raise AppError(
+                code="cod_return_manual_review",
+                message="This cash order return needs a manual review by Convergeo",
+                http_status=409,
+                details={"order_id": order_id},
+            )
+        # Same rule as execute_refund: never refund a cash order whose cash the
+        # platform has not booked as collected.
+        if not _cod_cash_collected(order_id):
+            raise AppError(
+                code="cod_not_collected",
+                message="The cash for this order has not been confirmed as collected yet",
+                http_status=409,
+                details={"order_id": order_id},
+            )
+        return _accept_cod_return_for_hand_refund(
+            service_client, return_id=return_id, item=item, order=order
+        )
 
     # Payout kill switch: accepting a lane-1 return creates a customer refund
     # payout. Refuse before the CAS so the return stays `requested` (re-drivable).
@@ -782,7 +916,7 @@ def list_vendor_pending_returns(
 
     orders_response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee, created_at")
+        .select("id, customer_id, delivery_fee_ngwee, created_at, cod")
         .eq("vendor_id", vendor_id)
         .execute()
     )
@@ -842,8 +976,56 @@ def list_vendor_pending_returns(
                 "item_qty": item.get("qty", 1),
                 "created_at": ret.get("created_at"),
                 "order_created_at": order.get("created_at"),
+                "cod": _order_is_cod(order),
                 "bundled_gifts": gifts_by_parent.get(str(item["id"]), []),
             }
         )
     pending.sort(key=lambda row: str(row.get("created_at", "")), reverse=True)
     return pending
+
+
+def list_customer_returns_for_order(
+    service_client: ServiceRoleClient, *, order_id: str, customer_id: str
+) -> list[dict[str, Any]]:
+    """Returns on one order for its owner. 404 (same as missing) for anyone else."""
+    try:
+        UUID(order_id)
+    except ValueError as exc:
+        raise AppError(code="not_found", message="Order not found", http_status=404) from exc
+    order = _load_order_row(service_client, order_id)
+    if str(order.get("customer_id")) != customer_id:
+        raise AppError(code="not_found", message="Order not found", http_status=404)
+    items = _rows(
+        service_client.client.table("order_items").select("id").eq("order_id", order_id).execute()
+    )
+    item_ids = {str(row["id"]) for row in items}
+    out: list[dict[str, Any]] = []
+    if not item_ids:
+        return []
+    returns = (
+        service_client.client.table("returns").select("*").in_("order_item_id", sorted(item_ids))
+    )
+    returns_rows = _rows(returns.execute())
+    refunded_on: dict[str, str] = {}
+    if returns_rows:
+        recorded = _rows(
+            service_client.client.table("return_hand_refunds")
+            .select("return_id, refunded_on")
+            .in_("return_id", [str(r["id"]) for r in returns_rows])
+            .execute()
+        )
+        refunded_on = {str(r["return_id"]): str(r["refunded_on"]) for r in recorded}
+    for ret in returns_rows:
+        breakdown = ret.get("fee_breakdown")
+        total = breakdown.get("total_ngwee") if isinstance(breakdown, dict) else None
+        out.append(
+            {
+                "id": str(ret["id"]),
+                "order_item_id": str(ret["order_item_id"]),
+                "lane": int(ret.get("lane") or 0),
+                "status": str(ret.get("status")),
+                "refund_ngwee": total if isinstance(total, int) else 0,
+                "hand_refund_date": refunded_on.get(str(ret["id"])),
+            }
+        )
+    return out

@@ -219,6 +219,12 @@
     "submitting": "Envoi…",
     "success": "Votre demande de retour est envoyée. Le vendeur répondra bientôt.",
     "error": "Impossible d'envoyer votre retour. Vérifiez votre connexion et réessayez.",
+    "status": {
+      "waiting": "En attente de la réponse de la boutique",
+      "accepted": "Accepté — remboursement sous 24 heures par Mobile Money",
+      "refunded": "Remboursé",
+      "notAccepted": "Non accepté"
+    },
     "errors": {
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez."
     }

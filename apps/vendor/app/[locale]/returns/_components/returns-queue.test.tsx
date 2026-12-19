@@ -42,6 +42,32 @@ describe("VendorReturnsQueue", () => {
     expect(screen.getByText("vendor.boards.states.returns.emptyTitle")).toBeTruthy();
   });
 
+  it("shows the server's real reason when accept fails, not the generic text", async () => {
+    const user = userEvent.setup();
+    request.mockResolvedValueOnce([
+      {
+        id: "r1",
+        order_id: "o1",
+        order_item_id: "i1",
+        lane: 1,
+        status: "requested",
+        fee_breakdown: { total_ngwee: 1000 },
+        evidence_count: 0,
+        item_title: "Kettle",
+        item_qty: 1,
+        created_at: null,
+        cod: true,
+      },
+    ]);
+    request.mockRejectedValueOnce(new Error("Refunds are paused right now."));
+    render(<VendorReturnsQueue locale="en" />);
+    await user.click(await screen.findByText("vendor.returns.actions.accept"));
+    expect(screen.getByText("vendor.returns.confirm.acceptBodyCash")).toBeTruthy();
+    await user.click(screen.getByText("vendor.returns.confirm.acceptCta"));
+    expect(await screen.findByText("Refunds are paused right now.")).toBeTruthy();
+    expect(screen.queryByText("vendor.returns.errors.actionFailed")).toBeNull();
+  });
+
   it("keeps the loading skeleton, not the empty state, while the session resolves (#1606)", () => {
     sessionState.value = { session: null, loading: true };
     render(<VendorReturnsQueue locale="en" />);

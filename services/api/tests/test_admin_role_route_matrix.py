@@ -38,6 +38,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/analytics/status",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
+            "GET /admin/returns/hand-refunds",
             "GET /admin/disputes/{dispute_id}/notes",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
@@ -54,6 +55,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes/{dispute_id}/notes",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
+            "GET /admin/returns/hand-refunds",
             "POST /admin/disputes/{dispute_id}/decide",
             "POST /admin/disputes/{dispute_id}/notes",
             "POST /admin/orders/{order_id}/cod/confirm-collection",
@@ -61,6 +63,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
             "POST /admin/refunds/execute",
+            "POST /admin/returns/{return_id}/hand-refund",
+            "POST /admin/returns/{return_id}/cancel-hand-refund",
         }
     ),
     "support.manage": frozenset(
@@ -492,6 +496,8 @@ MONEY_MUTATIONS: frozenset[str] = frozenset(
         "POST /admin/orders/{order_id}/cod/confirm-collection",
         "POST /admin/orders/{order_id}/cod/refuse-collection",
         "POST /admin/disputes/{dispute_id}/decide",
+        "POST /admin/returns/{return_id}/hand-refund",
+        "POST /admin/returns/{return_id}/cancel-hand-refund",
     }
 )
 # Platform money/config controls stay with the unrestricted roles only.
