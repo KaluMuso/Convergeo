@@ -1082,3 +1082,85 @@ async def test_claim_lease_starts_at_claim_time_not_batch_start(
     lease = datetime.fromisoformat(store.outbox[seeded["id"]]["next_retry_at"])
     assert lease > datetime.now(UTC)
     assert lease > batch_started + timedelta(hours=1)
+
+
+@pytest.mark.asyncio
+async def test_row_with_unrecorded_send_attempt_is_parked_not_resent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Provider may have accepted before the worker crashed: never a blind resend or fallback."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-crash")
+    store.outbox[seeded["id"]]["payload"]["_send_started_at"] = "2026-12-19T10:00:00+00:00"
+
+    stats = await dispatcher.run_batch(now=datetime.now(UTC))
+
+    assert noop.sent == []
+    assert stats.failed == 1
+    row = store.outbox[seeded["id"]]
+    assert row["status"] == "failed"
+    assert row["payload"]["delivery_unknown"] is True
+    assert "_send_started_at" not in row["payload"]
+    assert len(store.outbox) == 1  # no fallback row queued
+
+
+@pytest.mark.asyncio
+async def test_send_marker_is_cleared_after_a_normal_send(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-clean")
+
+    await dispatcher.run_batch(now=datetime.now(UTC))
+
+    assert len(noop.sent) == 1
+    assert "_send_started_at" not in store.outbox[seeded["id"]]["payload"]
+
+
+@pytest.mark.asyncio
+async def test_stale_worker_cannot_complete_a_reassigned_row(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """After the lease expires another worker re-claims; the first worker's writes must miss."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-stale")
+    row_id = seeded["id"]
+    assert dispatcher.claim_row(copy.deepcopy(store.outbox[row_id])) is True
+
+    # Another worker re-claims the row (rotating updated_at) while we still hold the old token.
+    store.update_outbox(
+        [("eq", "id", row_id)],
+        {"next_retry_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()},
+    )
+
+    assert dispatcher.mark_sent(row_id, payload={}, provider_message_id="wamid.1") is False
+    assert dispatcher.mark_failed(row_id, attempts=1) is False
+    assert dispatcher.schedule_retry(row_id, attempts=1, next_retry_at=datetime.now(UTC)) is False
+    assert store.outbox[row_id]["status"] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_no_send_when_claim_ownership_is_lost_before_provider_call(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-lost")
+    row_id = seeded["id"]
+    original = dispatcher.mark_send_started
+
+    def lose_ownership(rid: str, **kwargs: Any) -> bool:
+        # Someone else re-claimed between our claim and the pre-send marker.
+        store.update_outbox([("eq", "id", rid)], {"attempts": 0})
+        return original(rid, **kwargs)
+
+    dispatcher.mark_send_started = lose_ownership  # type: ignore[method-assign,assignment]
+
+    outcome = await dispatcher._process_row(copy.deepcopy(seeded), now=datetime.now(UTC))
+
+    assert outcome == "skipped"
+    assert noop.sent == []
+    assert store.outbox[row_id]["status"] == "pending"
