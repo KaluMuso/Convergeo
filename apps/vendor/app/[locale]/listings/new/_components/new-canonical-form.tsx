@@ -1,8 +1,16 @@
 "use client";
 
+import {
+  EMPTY_ELECTRONICS_SPEC,
+  electronicsSpecToRecord,
+  isElectronicsCategory,
+  isReservedElectronicsSpecKey,
+  mergeElectronicsAndFreeformSpec,
+  type ElectronicsSpecFormValues,
+} from "@vergeo/config";
 import { CategorySelection, categoryPath } from "@vergeo/ui/src/category-selection";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { describeListingError } from "../_lib/listing-errors";
 import { Button, FormField, Input, Spinner } from "../_lib/ui";
@@ -18,6 +26,7 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { ElectronicsSpecFields, type ElectronicsSpecLabels } from "./electronics-spec-fields";
 import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
 
 import type { createListingClient } from "../_lib/listing-client";
@@ -56,6 +65,7 @@ type NewCanonicalFormProps = {
     listingLimit?: string;
     required: string;
     photoDraft?: PhotoDraftLabels;
+    electronicsSpec?: ElectronicsSpecLabels;
   };
 };
 
@@ -74,6 +84,8 @@ export function NewCanonicalForm({
   const [productName, setProductName] = useState("");
   const [description, setDescription] = useState("");
   const [details, setDetails] = useState<DetailEntry[]>([]);
+  const [electronicsSpec, setElectronicsSpec] =
+    useState<ElectronicsSpecFormValues>(EMPTY_ELECTRONICS_SPEC);
   const [brand, setBrand] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_LISTING_FIELDS);
@@ -105,6 +117,14 @@ export function NewCanonicalForm({
   }, [client, labels.submitError, onError]);
 
   const selectedCategory = categories.find((item) => item.id === categoryId) ?? null;
+  const showElectronicsSpec = isElectronicsCategory(selectedCategory?.commission_key);
+  const freeformDetails = useMemo(
+    () =>
+      showElectronicsSpec
+        ? details.filter((entry) => !isReservedElectronicsSpecKey(entry.name))
+        : details,
+    [details, showElectronicsSpec],
+  );
 
   const handleSubmit = async () => {
     const nextErrors: Record<string, string> = {
@@ -134,7 +154,10 @@ export function NewCanonicalForm({
     }
     setFieldErrors({});
 
-    const spec = buildCanonicalSpec(details);
+    const freeform = buildCanonicalSpec(freeformDetails);
+    const spec = showElectronicsSpec
+      ? mergeElectronicsAndFreeformSpec(electronicsSpecToRecord(electronicsSpec), freeform)
+      : freeform;
     if (spec === null || description.length > 5000) {
       onError(labels.details.invalid);
       return;
@@ -265,12 +288,28 @@ export function NewCanonicalForm({
         />
       ) : null}
 
+      {showElectronicsSpec && labels.electronicsSpec ? (
+        <ElectronicsSpecFields
+          values={electronicsSpec}
+          onChange={setElectronicsSpec}
+          labels={labels.electronicsSpec}
+        />
+      ) : null}
+
       <CanonicalDetailsFields
         description={description}
         entries={details}
         onDescription={setDescription}
         onEntries={setDetails}
-        labels={labels.details}
+        labels={
+          showElectronicsSpec && labels.electronicsSpec
+            ? {
+                ...labels.details,
+                heading: labels.electronicsSpec.extraDetailsHeading,
+                help: labels.details.help,
+              }
+            : labels.details
+        }
       />
 
       <ListingFields

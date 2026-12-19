@@ -3,13 +3,15 @@
 import { useState, type HTMLAttributes } from "react";
 
 import { formatSpecKey, type SpecGroup } from "./spec-groups";
+import { formatSpecRowValue, resolveSpecRowLabel, type SpecDisplayLabels } from "./spec-display";
 
 export type PdpSpecTableProps = {
   groups: SpecGroup[];
   emptyLabel: string;
+  specLabels?: SpecDisplayLabels;
 };
 
-export function PdpSpecTable({ groups, emptyLabel }: PdpSpecTableProps) {
+export function PdpSpecTable({ groups, emptyLabel, specLabels }: PdpSpecTableProps) {
   const visible = groups.filter((group) => group.rows.length > 0);
   if (visible.length === 0) {
     return <p className="text-sm text-text-3">{emptyLabel}</p>;
@@ -18,13 +20,19 @@ export function PdpSpecTable({ groups, emptyLabel }: PdpSpecTableProps) {
   return (
     <MotionSafeWrapper data-testid="pdp-spec-table" className="grid gap-4 md:grid-cols-2">
       {visible.map((group) => (
-        <SpecGroupCard key={group.id} group={group} />
+        <SpecGroupCard key={group.id} group={group} specLabels={specLabels} />
       ))}
     </MotionSafeWrapper>
   );
 }
 
-function SpecGroupCard({ group }: { group: SpecGroup }) {
+function SpecGroupCard({
+  group,
+  specLabels,
+}: {
+  group: SpecGroup;
+  specLabels?: SpecDisplayLabels;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <section className="overflow-hidden rounded border border-border bg-surface">
@@ -47,8 +55,12 @@ function SpecGroupCard({ group }: { group: SpecGroup }) {
                 index % 2 === 0 ? "bg-bg" : "bg-bg-2",
               ].join(" ")}
             >
-              <dt className="font-medium text-text-2">{formatSpecKey(row.key)}</dt>
-              <dd className="whitespace-pre-wrap break-words text-text">{row.value}</dd>
+              <dt className="font-medium text-text-2">
+                {specLabels ? resolveSpecRowLabel(row.key, specLabels) : formatSpecKey(row.key)}
+              </dt>
+              <dd className="whitespace-pre-wrap break-words text-text">
+                {specLabels ? formatSpecRowValue(row.key, row.value, specLabels) : row.value}
+              </dd>
             </div>
           ))}
         </dl>
