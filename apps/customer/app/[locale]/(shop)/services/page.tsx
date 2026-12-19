@@ -12,8 +12,8 @@ import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
-import { BackToTop } from "../_components/back-to-top";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
+import { LazyBackToTop } from "../_components/lazy-back-to-top";
 
 import { ServiceGrid, type ServiceBrowseItem } from "./_components/service-grid";
 import { SERVICE_VERTICALS } from "./_components/service-verticals";
@@ -245,7 +245,7 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
                 page: t("browse.pagination.page"),
               }}
             />
-            <BackToTop label={tCatalog("plp.backToTop")} />
+            <LazyBackToTop label={tCatalog("plp.backToTop")} />
           </>
         )}
       </section>

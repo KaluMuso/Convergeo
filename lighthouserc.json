@@ -127,6 +127,8 @@
         "/[locale]/(shop)/page",
         "/[locale]/(shop)/c/[...slug]/page",
         "/[locale]/(shop)/p/[slug]/page",
+        "/[locale]/(shop)/events/page",
+        "/[locale]/(shop)/services/page",
         "/[locale]/(shop)/search/page",
         "/[locale]/(shop)/cart/page",
         "/[locale]/(shop)/checkout/page"
