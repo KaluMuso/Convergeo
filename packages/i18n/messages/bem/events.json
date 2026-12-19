@@ -70,11 +70,11 @@
     "metaTitle": "{title} — Events",
     "metaDescription": "⚠ {title} ku {venue}. Lolesha amasuku, tickets, na venue details pa Convergeo.",
     "pilotGate": {
-      "metaTitle": "Events — coming soon",
-      "heading": "This event is not bookable yet",
-      "body": "Ticket sales open when our events programme goes live. You can still browse products from this shop.",
-      "home": "Go to homepage",
-      "shop": "Browse products"
+      "metaTitle": "⚠ Events — coming soon",
+      "heading": "⚠ This event is not bookable yet",
+      "body": "⚠ Ticket sales open when our events programme goes live. You can still browse products from this shop.",
+      "home": "⚠ Go to homepage",
+      "shop": "⚠ Browse products"
     },
     "about": "Pali iyi event",
     "dates": "Amasuku na amaola",
