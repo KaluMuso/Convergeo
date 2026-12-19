@@ -43,7 +43,7 @@
       },
       "tax": {
         "heading": "税务定位",
-        "body": "Convergeo 上线时适用营业税（Turnover Tax，5%，低于 K5M 门槛），并自第一天起采用符合 ZRA 要求的连续收据编号。上线时暂不征收增值税（VAT）；收据的架构已为未来在需要 VAT 注册时激活 Smart Invoice VSDC 做好准备。"
+        "body": "Convergeo 上线时适用营业税（Turnover Tax，4%，低于 K800,000 门槛），并自第一天起采用符合 ZRA 要求的连续收据编号。上线时暂不征收增值税（VAT）；收据的架构已为未来在需要 VAT 注册时激活 Smart Invoice VSDC 做好准备。"
       },
       "prohibited": {
         "heading": "禁止行为",

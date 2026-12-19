@@ -196,7 +196,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   // Started before any await so it overlaps with merch/feed; consumed (awaited)
   // only inside the streamed Suspense sections below.
   const streamPromise = loadHomeStreamFirstPage();
-  const [tRaw, merch, baseMessages, directoryMessages, feedPage, availability, pilotHide] =
+  const [tRaw, merch, baseMessages, directoryMessages, feedPage, availability] =
     await Promise.all([
     getCatalogTranslator(locale),
     loadHomeMerchData({ merchPreview }),
@@ -204,7 +204,6 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     loadNamespace(locale as Locale, "directory"),
     loadHomeFeedFirstPage(locale),
     getStorefrontAvailability(),
-    fetchPilotHideConfig(),
   ]);
   const t = tRaw as unknown as CatalogTranslator;
   // Card/rail labels cross into client components as serializable strings and are
@@ -326,9 +325,10 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   }
 
   async function HomeLowerSections() {
-    const [defaultData, streamLoad] = await Promise.all([
+    const [defaultData, streamLoad, pilotHide] = await Promise.all([
       eagerDefault ?? defaultPromise,
       streamPromise,
+      fetchPilotHideConfig(),
     ]);
     const fullPlan = planHomeLayout(merch.slots, merch.categories, defaultData);
     const homeIsEmpty =
@@ -365,17 +365,18 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
                 labels={railLabels}
               />
             ))}
-            {pilotHide.businessBuyers ? (
-              <WholesaleHomeRail
-                locale={locale}
-                title={t("wholesale.railTitle")}
-                gateTitle={t("wholesale.buyForBusinessHeading")}
-                gateBody={t("wholesale.buyForBusinessBody")}
-                applyLabel={t("wholesale.buyForBusinessCta")}
-                labels={railLabels}
-              />
-            ) : null}
           </>
+        ) : null}
+
+        {pilotHide.businessBuyers ? (
+          <WholesaleHomeRail
+            locale={locale}
+            title={t("home.rails.wholesale.title")}
+            gateTitle={t("home.rails.wholesale.title")}
+            gateBody={t("home.rails.wholesale.body")}
+            applyLabel={t("home.rails.wholesale.cta")}
+            labels={railLabels}
+          />
         ) : null}
 
         {showEventsRow
