@@ -72,7 +72,7 @@ export function OpenRequestsBoard({ locale }: { locale: string }) {
             {row.preferred_date ? <p className="text-xs text-muted">{row.preferred_date}</p> : null}
           </div>
           <div className="text-right text-xs text-muted">
-            <p>{formatLusakaDateTime(row.created_at, { locale })}</p>
+            <p>{formatLusakaDateTime(new Date(row.created_at), locale)}</p>
             <p className="font-mono text-sm text-text">{t("quotes", { count: row.quote_count })}</p>
           </div>
         </li>
