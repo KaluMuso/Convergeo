@@ -25,6 +25,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
+from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
 from app.services.branches.rules import EVIDENCE_BUCKET, raise_mapped
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends, Query
@@ -298,6 +299,26 @@ def _signed_download(client: Any, path: str) -> str | None:
     return None
 
 
+def _signed_branch_evidence_download(
+    client: Any,
+    *,
+    business_id: str,
+    branch_id: str,
+    kind: str,
+    path: str,
+) -> str | None:
+    try:
+        assert_branch_evidence_storage_path(
+            business_id=business_id,
+            branch_id=branch_id,
+            kind=kind,
+            storage_path=path,
+        )
+    except AppError:
+        return None
+    return _signed_download(client, path)
+
+
 @branches_router.get("/{branch_id}", response_model=BranchDetail)
 def get_branch_detail(
     branch_id: UUID,
@@ -406,7 +427,13 @@ def get_branch_detail(
             EvidenceView(
                 kind=str(e.get("kind")),
                 proof_type=e.get("proof_type"),
-                signed_url=_signed_download(client, str(e.get("storage_path"))),
+                signed_url=_signed_branch_evidence_download(
+                    client,
+                    business_id=business_id,
+                    branch_id=str(branch_id),
+                    kind=str(e.get("kind")),
+                    path=str(e.get("storage_path")),
+                ),
                 content_sha256=e.get("content_sha256"),
             )
             for e in evidence
