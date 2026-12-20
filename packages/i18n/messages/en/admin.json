@@ -186,9 +186,7 @@
         "destination": "To {masked}",
         "attempts": "{count, plural, one {# attempt} other {# attempts}}",
         "nextRetry": "Next retry {at}"
-      }
-    },
-    "views": {
+      },
       "eventTicketSales": {
         "title": "Event ticket sales",
         "subtitle": "Published events with tickets sold per tier. Read-only.",

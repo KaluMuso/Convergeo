@@ -197,9 +197,7 @@ def test_board_reports_sales_above_postgrest_cap(live: PgConn) -> None:
         "kind": "fixed",
         "events": {"id": EVENT_ID, "title": "Board Cap Event", "status": "published"},
     }
-    ticket_rows = [
-        {"ticket_type_id": TYPE_ID, "status": "issued"} for _ in range(OVER_CAP_TICKETS)
-    ]
+    ticket_rows = [{"ticket_type_id": TYPE_ID, "status": "issued"} for _ in range(OVER_CAP_TICKETS)]
     service = _ServiceWrapper(_BoardClient(type_rows=[type_row], ticket_rows=ticket_rows))
 
     board = event_ticket_sales_board(service)
