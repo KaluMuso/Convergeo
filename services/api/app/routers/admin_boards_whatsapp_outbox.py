@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 boards_router = APIRouter(prefix="/boards", tags=["admin-boards"])
 
-_PHONE_KEYS = ("to_e164", "phone", "msisdn", "recipient_phone", "whatsapp_e164")
+_PHONE_KEYS = ("to", "to_e164", "phone", "msisdn", "recipient_phone", "whatsapp_e164")
 
 
 class ServiceRoleClient(Protocol):
