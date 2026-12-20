@@ -65,6 +65,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "support.manage": frozenset(
         {
+            "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
