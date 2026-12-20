@@ -471,6 +471,29 @@ def _write_notif_prefs(
         client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
 
 
+def _write_start_prefs(
+    client: Any,
+    profile_id: str,
+    prefs: dict[str, bool],
+    *,
+    start_at_iso: str,
+) -> bool:
+    """Re-subscribe WhatsApp only if no STOP at or after ``start_at_iso`` is stored.
+
+    The check lives in the UPDATE itself (``marker is null or marker < start``), so a STOP that
+    lands between our earlier reads and this write makes the database refuse it. Returns False
+    when refused. If the marker column is missing the write errors and START fails closed.
+    """
+    response = (
+        client.table(PROFILES_TABLE)
+        .update({"notif_prefs": prefs, "whatsapp_opt_in_at": datetime.now(UTC).isoformat()})
+        .eq("id", profile_id)
+        .or_(consent.stop_marker_older_filter(start_at_iso))
+        .execute()
+    )
+    return bool(getattr(response, "data", None))
+
+
 #: A START older than this is a late redelivery, not the person typing it now.
 _START_MAX_AGE_SECONDS = 600
 
@@ -588,11 +611,13 @@ def _handle_opt_keyword(
         # Never switch SMS or email on: those are separate consents the person controls.
         prefs["whatsapp"] = True
         try:
-            _write_notif_prefs(client, profile_id, prefs, opted_in=True)
+            applied = _write_start_prefs(client, profile_id, prefs, start_at_iso=event_iso)
         except Exception:
             # Release the replay marker so the 5xx makes Meta redeliver and the retry can finish.
             consent.release_consent_event(client, wa_message_id=inbound_message_id)
             raise
+        if not applied:
+            return _ignore_start(profile_id, reason="stop_wins_at_write")
         # STOP and START are not serialized by a transaction, so verify after the write: a STOP
         # recorded meanwhile (its own write may have landed before ours) must still win.
         if consent.stop_at_or_after(

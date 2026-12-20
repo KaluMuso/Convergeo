@@ -833,6 +833,63 @@ def test_racing_stops_with_a_stale_marker_read_never_move_the_watermark_back(
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
+def test_start_write_is_refused_by_the_database_when_a_stop_marker_landed_first(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both pre-checks pass (stale reads); the conditional UPDATE still refuses the START."""
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    store.profiles[PROFILE_ID]["whatsapp_stop_at"] = datetime.fromtimestamp(
+        now + 5, tz=UTC
+    ).isoformat()
+    monkeypatch.setattr("app.services.whatsapp_consent.stop_at_or_after", lambda *_a, **_k: False)
+    monkeypatch.setattr(
+        "app.services.whatsapp_consent.profile_stop_at_or_after", lambda *_a, **_k: False
+    )
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.cond-1", timestamp=now) == 200
+
+    profile = store.profiles[PROFILE_ID]
+    assert profile["notif_prefs"]["whatsapp"] is False
+    assert profile.get("whatsapp_opt_in_at") is None
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+
+
+def test_crash_right_after_start_write_then_stop_still_wins(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+
+    def boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("process died right after the START write")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.routers.webhooks_whatsapp._enqueue_opt_confirmation", boom)
+        try:
+            _post_opt(webhook_client, body="START", message_id="wamid.crash-s", timestamp=now - 30)
+        except RuntimeError:
+            pass
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.crash-x", timestamp=now - 10)
+        == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    # Meta redelivers the older START: it must not switch WhatsApp back on.
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.crash-s2", timestamp=now - 30)
+        == 200
+    )
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+
+
 def test_stop_landing_between_start_check_and_write_still_wins(
     webhook_client: TestClient,
     store: InMemoryStore,
