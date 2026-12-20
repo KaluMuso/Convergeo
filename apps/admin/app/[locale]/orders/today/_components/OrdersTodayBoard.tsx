@@ -134,7 +134,7 @@ export function OrdersTodayBoard({ locale }: OrdersTodayBoardProps) {
                   </p>
                   <p className="truncate text-xs text-muted">{order.vendor_display_name}</p>
                   <p className="text-xs text-muted">
-                    {formatLusakaDateTime(order.created_at, { locale })}
+                    {formatLusakaDateTime(new Date(order.created_at), locale)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
