@@ -48,7 +48,7 @@ describe("shop error boundary", () => {
 });
 
 describe("shared shop skeleton", () => {
-  it.each([["browse"], ["categories"], ["ask"], ["calendar"]])(
+  it.each([["browse"], ["categories"], ["ask"], ["calendar"], ["(home)"], ["l/[id]"]])(
     "%s keeps the shop skeleton",
     (route) => {
       expect(existsSync(join(__dirname, route, "loading.tsx"))).toBe(true);
