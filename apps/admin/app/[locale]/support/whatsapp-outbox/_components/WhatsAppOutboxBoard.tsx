@@ -77,10 +77,12 @@ export function WhatsAppOutboxBoard({ locale }: { locale: string }) {
             ) : null}
           </div>
           <div className="text-right text-xs text-muted">
-            <p>{formatLusakaDateTime(row.created_at, { locale })}</p>
+            <p>{formatLusakaDateTime(new Date(row.created_at), locale)}</p>
             <p>{t("attempts", { count: row.attempts })}</p>
             {row.next_retry_at ? (
-              <p>{t("nextRetry", { at: formatLusakaDateTime(row.next_retry_at, { locale }) })}</p>
+              <p>
+                {t("nextRetry", { at: formatLusakaDateTime(new Date(row.next_retry_at), locale) })}
+              </p>
             ) : null}
           </div>
         </li>
