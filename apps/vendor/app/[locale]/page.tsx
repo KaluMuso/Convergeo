@@ -1,6 +1,8 @@
 import { LOCALES } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { resolveVendorBusinessType } from "../../lib/route-capabilities";
+
 import { RouteMessages } from "./_components/route-messages";
 import { VendorPage } from "./_components/vendor-page";
 import { VendorHomeView } from "./orders/_components/vendor-home-view";
@@ -16,11 +18,12 @@ export function generateStaticParams() {
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const businessType = await resolveVendorBusinessType();
 
   return (
     <RouteMessages locale={locale} route="home">
       <VendorPage width="full" className="min-w-0 overflow-x-clip">
-        <VendorHomeView locale={locale} />
+        <VendorHomeView locale={locale} businessType={businessType} />
       </VendorPage>
     </RouteMessages>
   );
