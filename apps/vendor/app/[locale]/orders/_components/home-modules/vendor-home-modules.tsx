@@ -9,10 +9,10 @@ import {
 } from "../../../../../lib/vendor-home-module-visibility";
 import { useVendorNavCapabilities } from "../../../_components/vendor-nav-capabilities-context";
 
-import { VendorHomeModuleProducts } from "./vendor-home-module-products";
 import { VendorHomeModuleEvents } from "./vendor-home-module-events";
-import { VendorHomeModuleWholesale } from "./vendor-home-module-wholesale";
+import { VendorHomeModuleProducts } from "./vendor-home-module-products";
 import { VendorHomeModuleServices } from "./vendor-home-module-services";
+import { VendorHomeModuleWholesale } from "./vendor-home-module-wholesale";
 
 export type VendorHomeModuleCounts = {
   products: number | null;
