@@ -207,6 +207,7 @@
         "promiseLater": "Livraison le {date}, {start}–{end}"
       },
       "notOffered": "Ce vendeur ne propose pas cette option de remise pour un article de votre panier.",
+      "pickupUnavailable": "Ce vendeur ne propose pas le retrait pour cet article. Choisissez la livraison, ou un vendeur qui propose le retrait.",
       "area": {
         "label": "Votre quartier",
         "help": "Choisissez votre quartier pour calculer le trajet de la boutique jusqu'à vous. Facultatif.",

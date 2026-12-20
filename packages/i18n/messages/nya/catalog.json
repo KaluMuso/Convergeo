@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Cash on delivery up to K500 · Lusaka delivery · Collect from participating sellers"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",

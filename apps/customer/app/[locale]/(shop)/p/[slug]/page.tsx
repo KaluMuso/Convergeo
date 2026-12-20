@@ -494,7 +494,7 @@ function toComparisonListings(
       landmark: listing.vendor.location?.landmark ?? null,
     },
     deliveryAvailable: listing.vendor.location !== null,
-    pickupAvailable: listing.vendor.location !== null,
+    pickupAvailable: false,
   }));
 }
 

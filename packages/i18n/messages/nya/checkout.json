@@ -231,6 +231,7 @@
         "promiseLater": "Delivery pa {date}, {start}–{end}"
       },
       "notOffered": "⚠ This seller does not offer that hand-over option for an item in your cart.",
+      "pickupUnavailable": "Kutenga sikuli pa chinthu ichi. Sankhani delivery, kapena wogulitsa wina amene amapereka pickup.",
       "area": {
         "label": "Dera lanu",
         "help": "Sankhani dera lanu kuti tiwerengere mtengo wochokera ku shop kufika kwa inu. Sikofunikira.",
