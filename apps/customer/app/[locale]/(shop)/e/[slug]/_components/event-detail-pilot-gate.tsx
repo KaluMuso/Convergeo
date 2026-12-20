@@ -17,7 +17,11 @@ type EventDetailPilotGateProps = {
  */
 export async function EventDetailPilotGate({ locale, slug, title }: EventDetailPilotGateProps) {
   const eventsMessages = await loadNamespace(locale as Locale, "events");
-  const tEvents = createTranslator({ locale, messages: eventsMessages, namespace: "events" });
+  const tEvents = createTranslator({
+    locale,
+    messages: { events: eventsMessages },
+    namespace: "events",
+  }) as unknown as (key: string) => string;
 
   return (
     <article

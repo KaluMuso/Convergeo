@@ -29,5 +29,9 @@ describe("EventDetailPilotGate", () => {
     expect(screen.getByTestId("event-pilot-gate")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pilot Expo");
     expect(screen.getByTestId("events-coming-soon")).toBeInTheDocument();
+    // Translated copy, not raw keys (Codex finding on #1726).
+    expect(screen.getByText(events.detail.pilotGate.body)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: events.detail.pilotGate.home })).toBeInTheDocument();
+    expect(screen.queryByText(/events\.detail\.pilotGate/)).not.toBeInTheDocument();
   });
 });

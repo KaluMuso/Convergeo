@@ -61,19 +61,30 @@ batched in `apps/vendor/lib/route-capabilities.ts`. Business types add `vendor_b
 (#1684, default off). **Proposal, not built:** when the refactor happens, a per-vendor
 `vendor_capabilities` set gates tabs, with these platform flags as the global kill switches.
 
-## 4. Focus for the next six months (King, 19 Dec 2026)
+## 4. Pilot scope (King, 19 Dec 2026, 22:47 Lusaka; replaces the earlier "next six months" list)
 
-Order is Grok's ranking, adopted by King. Scores and targets in the workbook are estimates.
+The pilot is these five, in one Lusaka area:
 
 1. **Stationery, books and school supplies.** Module 1 plus bundles (school lists) and reorder.
 2. **Electronics and solar.** Module 1 plus serial capture and warranty card; solar install
    later via module 4 or 5.
 3. **Wholesale.** Module 2: business-buyer verification, B2B invoice with buyer TPIN, reorder rail.
    The home "Wholesale & bulk" rail (#1692) is only the entry point.
-4. **Events.** Module 6: fix #1662 first, then a light gate scanner.
-5. **Beauty services.** Module 4, with retail add-on from module 1.
+4. **Events.** Module 6 (ticketing) must be **pilot-ready**: fix #1662 first, then a light gate scanner.
+5. **Beauty services.** Module 4 (booking) and RFQ (module 3) must be **pilot-ready**, with the
+   retail add-on from module 1.
 
-Deferred on purpose: hot food, pharmacy, real estate, whole cars, cross-border runners, BNPL
+**Services (RFQ and booking) and events (ticketing) must work end to end on staging with their
+flags on**, target Sunday 20 Dec 18:00, with a test report. The flags involved are
+`services_live`, `events_live`, the business-home flags (`business_home_events`,
+`business_home_services`) and `event_organiser_advance` as needed. King switches the prod flags
+himself after that.
+
+**Ordinary product categories, no special build:** household cleaning, phone accessories, light
+hardware, clothing and uniforms are welcome as normal catalog categories under module 1. They
+need no capability work.
+
+Deferred on purpose (unchanged): hot food, pharmacy, real estate, whole cars, cross-border runners, BNPL
 and gift cards. Revisit after the above, each needing its own decision.
 
 ## 5. Corrections to the workbook (decisions win)
