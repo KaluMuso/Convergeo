@@ -1,3 +1,5 @@
+import { BUSINESS_TYPE_NAV_PRIORITY, type BusinessType } from "../_lib/business-type";
+
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
 
 export type VendorNavItemKey =
@@ -97,6 +99,36 @@ export function filterVendorNavGroups(
       items: group.items.filter((item) => capabilities[item.key]),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Move the keys a business type cares about to the front of their group. Pure reorder:
+ * no item is added or removed, so capability filtering stays the only thing that hides
+ * a screen. A null type (flag off, or no archetype) returns the groups unchanged.
+ */
+export function applyBusinessTypeNavPriority(
+  groups: VendorNavGroup[],
+  businessType: BusinessType | null,
+): VendorNavGroup[] {
+  if (!businessType) {
+    return groups;
+  }
+  const priority = BUSINESS_TYPE_NAV_PRIORITY[businessType];
+  return groups.map((group) => {
+    const front = priority[group.key] ?? [];
+    if (front.length === 0) {
+      return group;
+    }
+    const rank = (key: string) => {
+      const index = front.indexOf(key);
+      return index === -1 ? front.length : index;
+    };
+    // Array.prototype.sort is stable, so items outside the list keep their order.
+    return {
+      ...group,
+      items: [...group.items].sort((a, b) => rank(a.key) - rank(b.key)),
+    };
+  });
 }
 
 export function flattenVendorNavItems(groups: VendorNavGroup[]): VendorNavItem[] {
