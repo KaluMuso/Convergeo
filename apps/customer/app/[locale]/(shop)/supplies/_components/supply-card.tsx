@@ -1,5 +1,5 @@
 import { formatK } from "@vergeo/i18n";
-import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
+import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import Link from "next/link";
 
 import type { SupplyItem } from "../_lib/supplies-api";
@@ -21,7 +21,6 @@ type SupplyCardProps = {
 
 export function SupplyCard({ locale, item, cloudName, labels }: SupplyCardProps) {
   const imageId = item.image_public_ids[0];
-  const src = imageId && cloudName ? cldUrl(imageId, { cloudName, width: 480 }) : null;
   return (
     <li className="min-w-0" data-testid="supply-card">
       <Link
@@ -29,15 +28,15 @@ export function SupplyCard({ locale, item, cloudName, labels }: SupplyCardProps)
         className="flex h-full flex-col overflow-hidden rounded border border-border bg-surface focus-visible:outline-none focus-visible:shadow-focusRing"
       >
         <div className="aspect-square w-full bg-bg-2">
-          {src ? (
-            <img
-              src={src}
+          {imageId ? (
+            <CloudinaryImageStatic
+              publicId={imageId}
               alt={item.title}
               width={480}
-              height={480}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover"
+              ratio={1}
+              cloudName={cloudName}
+              sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 25vw"
+              className="h-full w-full rounded-none object-cover"
             />
           ) : null}
         </div>

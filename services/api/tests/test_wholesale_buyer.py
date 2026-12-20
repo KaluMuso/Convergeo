@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from app.deps import get_supabase_client
@@ -216,7 +216,7 @@ def test_checkout_prices_tier_for_eligible_buyer() -> None:
         [_line(50, 40_000)],
         {WS: _listing_terms()},
         business_eligible=True,
-        service=service,
+        service=cast(Any, service),
         customer_id=USER,
     )
     assert items[0]["unit_price_ngwee"] == 40_000
@@ -228,7 +228,7 @@ def test_checkout_rejects_below_moq_for_eligible_buyer() -> None:
             [_line(3, 50_000)],
             {WS: _listing_terms()},
             business_eligible=True,
-            service=_Service(_store(True, buyer="verified")),
+            service=cast(Any, _Service(_store(True, buyer="verified"))),
             customer_id=USER,
         )
     assert exc.value.details["conflicts"][0]["code"] == "cart.moq_violation"
@@ -240,7 +240,7 @@ def test_checkout_blocks_wholesale_for_ineligible_buyer() -> None:
             [_line(50, 40_000)],
             {WS: _listing_terms()},
             business_eligible=False,
-            service=_Service(_store(True)),
+            service=cast(Any, _Service(_store(True))),
             customer_id=USER,
         )
     assert exc.value.details["conflicts"][0]["code"] == "cart.listing_unavailable"
