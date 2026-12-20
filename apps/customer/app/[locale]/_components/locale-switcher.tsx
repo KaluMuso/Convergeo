@@ -1,6 +1,6 @@
 "use client";
 
-import { PUBLIC_LOCALES } from "@vergeo/i18n";
+import { getPickerLocales } from "@vergeo/i18n";
 import { usePathname } from "next/navigation";
 
 import { swapLocaleInPath } from "../../../lib/locale-path";
@@ -55,7 +55,7 @@ export function LocaleSwitcher({ locale, labels, variant = "footer" }: LocaleSwi
             : "min-h-11 rounded border border-[color:var(--panel-border)] bg-[color:var(--panel)] px-2 text-micro text-[color:var(--panel-text)]"
         }
       >
-        {PUBLIC_LOCALES.map((code) => (
+        {getPickerLocales(undefined, locale).map((code) => (
           <option key={code} value={code}>
             {labels.names[code] ?? code}
           </option>

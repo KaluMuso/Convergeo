@@ -1,8 +1,8 @@
 {
   "meta": {
-    "description": "Buyer storefront copy (EN pending review)."
+    "description": "买家端店铺页面文案（简体中文）。"
   },
   "storefront": {
-    "directions": "Directions"
+    "directions": "路线导航"
   }
 }
