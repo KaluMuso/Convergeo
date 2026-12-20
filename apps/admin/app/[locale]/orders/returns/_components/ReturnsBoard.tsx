@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { classifyAdminRequestError } from "../../../_components/admin-request";
 import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
+import { useAdminPermissions } from "../../../../../lib/roles-api";
 import { ordersApi } from "../../_components/api";
 import { shortOrderRef } from "../../_components/OrderSearch";
 
@@ -23,6 +24,14 @@ type Row = {
 
 export function ReturnsBoard({ locale }: { locale: string }) {
   const t = useTranslations("admin.boards.views.returnsInProgress");
+  const grants = useAdminPermissions();
+  // Order details need finance or logistics; support-only operators see a plain reference.
+  const canOpenOrder =
+    grants !== null &&
+    (grants.unrestricted ||
+      ["finance.read", "finance.operate", "logistics.manage"].some((p) =>
+        grants.permissions.includes(p),
+      ));
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +84,10 @@ export function ReturnsBoard({ locale }: { locale: string }) {
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted">
             <span>{formatLusakaDateTime(new Date(row.created_at), locale)}</span>
-            {row.order_id ? (
+            {row.order_id && !canOpenOrder ? (
+              <span>{shortOrderRef(row.order_id)}</span>
+            ) : null}
+            {row.order_id && canOpenOrder ? (
               <Link
                 href={`/${locale}/orders/${row.order_id}`}
                 className="text-sm font-medium text-primary hover:underline"
