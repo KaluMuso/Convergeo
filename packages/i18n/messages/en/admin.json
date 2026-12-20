@@ -131,6 +131,17 @@
         "permissionDenied": "You do not have permission to view service requests.",
         "error": "Could not load service requests.",
         "quotes": "{count, plural, one {# quote} other {# quotes}}"
+      },
+      "returnsInProgress": {
+        "title": "Returns in progress",
+        "subtitle": "Return requests awaiting completion. Read-only.",
+        "empty": "No returns in progress.",
+        "loading": "Loading returns…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view returns.",
+        "error": "Could not load returns.",
+        "lane": "Lane {lane}",
+        "openOrder": "Open order"
       }
     }
   },
