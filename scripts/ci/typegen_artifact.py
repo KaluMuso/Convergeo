@@ -190,7 +190,7 @@ POST_REPAIR_ORDER = [
     # Vendor business archetypes: transporter, institution (additive, documented down).
     "20261219200000",
     # Private bucket for account-data exports.
-    "20261220130000",
+    "20261220140000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]
