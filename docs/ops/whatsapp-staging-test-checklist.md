@@ -182,7 +182,7 @@ Execute in order if anything fails or after the test window:
 3. **`STAGING_ALLOW_OUTBOUND`** — remove or set `false` in `~/vergeo5-api-staging.env`.
 4. **`STAGING_OUTBOUND_ALLOWLIST`** — clear or remove.
 5. **Meta webhook** — ensure §6 complete (`https://api.vergeo5.com/webhooks/whatsapp`).
-6. **API** — restart so the env change applies, then redeploy previous known-good SHA: `infra/staging/redeploy-api-staging.sh --rollback` (or redeploy last good SHA from `~/.vergeo5-staging/api-deploy-record`).
+6. **API** — recreate the container so the env change applies (a plain restart keeps the old environment), then redeploy previous known-good SHA: `infra/staging/redeploy-api-staging.sh --rollback` (or redeploy last good SHA from `~/.vergeo5-staging/api-deploy-record`).
 7. **Evidence** — attach masked outbox script output (no secrets) to the release thread; do not paste env values.
 
 | Rollback step | Done |
@@ -212,6 +212,6 @@ Production sending stays limited to King's two numbers (`WHATSAPP_PROD_ALLOWLIST
 | STOP/START ledger ordering (#1702 merged, its migration pushed, Codex-clean) | |
 | Atomic outbox claim and uncertain-send parking (#1731 merged, Codex-clean) | |
 | Staging sweep above passed (P0–P6) | |
-| Rollback rehearsed: unset `WHATSAPP_SEND_ENABLED`, restart, confirm no sends | |
+| Rollback rehearsed: unset `WHATSAPP_SEND_ENABLED`, **recreate** the container from the pinned deployed image (a plain restart keeps the old environment), confirm no sends | |
 
-**Production rollback (fastest first):** unset `WHATSAPP_SEND_ENABLED` in `~/vergeo5-api.env` and restart the API (every WhatsApp send stops; the fallback chain sends SMS/email instead). Then narrow `WHATSAPP_PROD_ALLOWLIST` back to King's numbers.
+**Production rollback (fastest first):** unset `WHATSAPP_SEND_ENABLED` in `~/vergeo5-api.env` and **recreate** the API container from the pinned deployed image via `infra/redeploy-api.sh` (a plain restart keeps the old environment, so sends would continue; every WhatsApp send stops; the fallback chain sends SMS/email instead). Then narrow `WHATSAPP_PROD_ALLOWLIST` back to King's numbers.
