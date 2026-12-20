@@ -1,7 +1,7 @@
-"""Wholesale and tier prices exist only in the vendor app (founder decision).
+"""Wholesale cart pricing when the business_buyers pilot flag is OFF.
 
-Money path: whatever a buyer's business status, customer carts and checkout are
-priced at retail; wholesale listings are rejected, never discounted.
+When the flag is ON, verified buyers may use tier pricing on wholesale lines;
+these tests pin the safe default: flag off ⇒ never eligible, never discounted.
 """
 
 from __future__ import annotations
@@ -15,10 +15,19 @@ from app.routers import cart as cart_router
 from app.routers.checkout import _rederive_line_prices
 from app.services.cart.merge import merge_cart_items
 from app.services.cart.totals import select_unit_price_ngwee
+from app.services.pilot_hide import BUSINESS_BUYERS_FLAG
 
 LISTING = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 VENDOR = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 CUSTOMER = "11111111-1111-1111-1111-111111111111"
+
+
+@pytest.fixture
+def business_buyers_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.services.business.access.pilot_hide_enabled",
+        lambda _service, flag: False if flag == BUSINESS_BUYERS_FLAG else True,
+    )
 
 
 def _wholesale_listing() -> dict[str, Any]:
@@ -33,18 +42,16 @@ def _wholesale_listing() -> dict[str, Any]:
     }
 
 
-def test_cart_never_treats_a_verified_business_as_eligible(
-    monkeypatch: pytest.MonkeyPatch,
+def test_cart_never_treats_a_verified_business_as_eligible_when_flag_off(
+    business_buyers_flag_off: None,
 ) -> None:
-    def _no_db() -> Any:
-        raise AssertionError("business status must not be consulted for customer pricing")
-
-    monkeypatch.setattr(cart_router, "service_db_client", _no_db)
     assert cart_router._business_eligible_for_user(CUSTOMER) is False
     assert cart_router._business_eligible_for_user(None) is False
 
 
-def test_checkout_blocks_wholesale_line_for_a_business_buyer_instead_of_discounting() -> None:
+def test_checkout_blocks_wholesale_line_when_flag_off(
+    business_buyers_flag_off: None,
+) -> None:
     service = MagicMock()
     stored = {
         "id": "item-1",
@@ -54,7 +61,6 @@ def test_checkout_blocks_wholesale_line_for_a_business_buyer_instead_of_discount
         "wholesale": True,
     }
     with pytest.raises(AppError) as excinfo:
-        # The checkout/orders entry points always pass business_eligible=False.
         _rederive_line_prices(
             [stored],
             {LISTING: _wholesale_listing()},
@@ -75,7 +81,9 @@ def test_tier_price_only_applies_to_wholesale_lines_never_retail() -> None:
     )
 
 
-def test_merge_never_prices_wholesale_listing_for_a_customer_cart() -> None:
+def test_merge_never_prices_wholesale_listing_when_flag_off(
+    business_buyers_flag_off: None,
+) -> None:
     _, conflicts = merge_cart_items(
         user_items=[],
         guest_items=[

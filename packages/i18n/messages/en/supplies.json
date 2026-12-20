@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "title": "Wholesale supplies",
+    "description": "Bulk and tier-priced listings for verified business buyers on Convergeo."
+  },
+  "title": "Wholesale supplies",
+  "subtitle": "Tier pricing and minimum order quantities for verified business accounts.",
+  "unavailable": "Wholesale supplies are not available right now. Try again shortly.",
+  "emptyTitle": "No wholesale listings yet",
+  "emptyBody": "Check back soon — vendors add bulk supplies over time.",
+  "card": {
+    "moq": "Minimum order: {count}",
+    "vendor": "Sold by {vendor}"
+  },
+  "apply": {
+    "title": "Business account required",
+    "body": "Verify your business account to browse wholesale supplies and tier prices.",
+    "cta": "Apply or check status"
+  }
+}

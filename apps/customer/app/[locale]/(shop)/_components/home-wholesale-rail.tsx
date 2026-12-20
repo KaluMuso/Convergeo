@@ -5,20 +5,30 @@ export type HomeWholesaleRailLabels = {
   title: string;
   body: string;
   cta: string;
+  accountLink?: string;
 };
 
 type HomeWholesaleRailProps = {
   locale: string;
   labels: HomeWholesaleRailLabels;
+  /** Primary destination — supplies browse for verified buyers, business apply otherwise. */
+  ctaHref: string;
+  /** Optional secondary link (e.g. business account when browsing supplies). */
+  accountHref?: string;
 };
 
 /**
  * "Wholesale & bulk" entry on the home page. Rendered only when the `business_buyers`
- * pilot-hide flag is ON (the caller decides). It is an entry point, not a price list:
- * wholesale prices stay vendor-only, so this links to the business-buyer account page
- * where a buyer applies and, once verified, sees bulk terms.
+ * pilot-hide flag is ON (the caller decides).
  */
-export function HomeWholesaleRail({ locale, labels }: HomeWholesaleRailProps) {
+export function HomeWholesaleRail({
+  locale,
+  labels,
+  ctaHref,
+  accountHref,
+}: HomeWholesaleRailProps) {
+  const businessHref = accountHref ?? `/${locale}/account/business`;
+
   return (
     <section
       id="home-rail-wholesale"
@@ -32,14 +42,24 @@ export function HomeWholesaleRail({ locale, labels }: HomeWholesaleRailProps) {
         </h2>
         <p className="text-body text-text-2">{labels.body}</p>
       </div>
-      <LinkButton
-        href={`/${locale}/account/business`}
-        variant="secondary"
-        className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
-        LinkComponent={Link}
-      >
-        {labels.cta}
-      </LinkButton>
+      <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+        <LinkButton
+          href={ctaHref}
+          variant="secondary"
+          className="self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
+          LinkComponent={Link}
+        >
+          {labels.cta}
+        </LinkButton>
+        {accountHref && labels.accountLink ? (
+          <Link
+            href={businessHref}
+            className="text-sm font-medium text-accent underline-offset-2 hover:underline"
+          >
+            {labels.accountLink}
+          </Link>
+        ) : null}
+      </div>
     </section>
   );
 }

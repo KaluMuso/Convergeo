@@ -329,7 +329,17 @@ def decode_plp_filters(params: dict[str, str | list[str] | None]) -> PlpFilterSt
     condition_raw = _one("condition")
     availability_raw = _one("availability")
     sort_raw = _one("sort") or "relevance"
-    if sort_raw not in ("relevance", "cheapest", "nearest", "newest"):
+    allowed_sorts: tuple[CatalogSort, ...] = (
+        "relevance",
+        "cheapest",
+        "nearest",
+        "newest",
+        "price_asc",
+        "verified",
+        "bundle",
+        "best",
+    )
+    if sort_raw not in allowed_sorts:
         raise AppError("invalid_sort", "Unsupported sort value", 400)
 
     condition: list[ConditionFilter] = []

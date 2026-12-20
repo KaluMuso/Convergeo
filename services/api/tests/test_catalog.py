@@ -992,6 +992,57 @@ def test_catalog_endpoint_guest_excludes_wholesale(catalog_client: TestClient) -
     assert WHOLESALE_LISTING_ID not in ids
 
 
+VERIFIED_BUSINESS_CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
+
+
+def test_catalog_supplies_forbidden_without_verified_buyer(catalog_client: TestClient) -> None:
+    response = catalog_client.get("/catalog/supplies")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "supplies.forbidden"
+
+
+def test_catalog_supplies_feature_disabled_when_flag_off(
+    catalog_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.pilot_hide import BUSINESS_BUYERS_FLAG, pilot_hide_enabled
+
+    monkeypatch.setattr(
+        "app.services.pilot_hide.pilot_hide_enabled",
+        lambda service, flag: False if flag == BUSINESS_BUYERS_FLAG else pilot_hide_enabled(service, flag),
+    )
+    response = catalog_client.get("/catalog/supplies")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "feature_disabled"
+
+
+def test_catalog_supplies_returns_wholesale_for_verified_buyer(catalog_client: TestClient) -> None:
+    from app.services.business.access import BusinessAccess, get_business_access
+
+    async def verified_access() -> BusinessAccess:
+        return BusinessAccess(
+            user_id=VERIFIED_BUSINESS_CUSTOMER_ID,
+            status="verified",
+            eligible=True,
+        )
+
+    catalog_client.app.dependency_overrides[get_business_access] = verified_access
+    try:
+        response = catalog_client.get(
+            "/catalog/supplies",
+            headers={"Authorization": "Bearer cust"},
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        ids = {item["id"] for item in body["items"]}
+        assert WHOLESALE_LISTING_ID in ids
+        assert PHONE_LISTING_ID not in ids
+        assert body["items"][0].get("wholesale") is True
+        assert response.headers.get("cache-control") == "private, no-store"
+    finally:
+        catalog_client.app.dependency_overrides.pop(get_business_access, None)
+
+
 def test_haversine_zero_distance() -> None:
     assert haversine_m(LUSAKA_CBD[0], LUSAKA_CBD[1], LUSAKA_CBD[0], LUSAKA_CBD[1]) == pytest.approx(
         0.0,

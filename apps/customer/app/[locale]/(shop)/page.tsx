@@ -50,6 +50,7 @@ import { HomeRailFallback } from "./_components/home-rail-fallback";
 import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
 import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
+import { resolveHomeWholesaleRail } from "./_components/home-wholesale-rail-props";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
@@ -327,6 +328,13 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       streamPromise,
       fetchPilotHideConfig(),
     ]);
+    const wholesaleRail = pilotHide.businessBuyers
+      ? await resolveHomeWholesaleRail(locale, {
+          ctaApply: t("home.rails.wholesale.cta"),
+          ctaBrowse: t("home.rails.wholesale.ctaBrowse"),
+          accountLink: t("home.rails.wholesale.accountLink"),
+        })
+      : null;
     const fullPlan = planHomeLayout(merch.slots, merch.categories, defaultData);
     const homeIsEmpty =
       !useAdminFeed &&
@@ -365,13 +373,16 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
           </>
         ) : null}
 
-        {pilotHide.businessBuyers ? (
+        {pilotHide.businessBuyers && wholesaleRail ? (
           <HomeWholesaleRail
             locale={locale}
+            ctaHref={wholesaleRail.ctaHref}
+            accountHref={wholesaleRail.accountHref}
             labels={{
               title: t("home.rails.wholesale.title"),
               body: t("home.rails.wholesale.body"),
-              cta: t("home.rails.wholesale.cta"),
+              cta: wholesaleRail.cta,
+              accountLink: wholesaleRail.accountLink,
             }}
           />
         ) : null}
