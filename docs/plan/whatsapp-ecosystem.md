@@ -59,8 +59,9 @@ The sender's phone (`messages[].from`, E.164) is matched in this order. First ma
 | ----- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | admin    | phone in `admin_whatsapp_allowlist` (admin-managed table, admin-app only) AND linked profile has admin role AND flag `wa_persona_admin` on                                                                                                                                             |
 | 2     | vendor   | active row in a **new dedicated `wa_vendor_bindings`** table (modelled on `intake_vendor_bindings`, migration 0073: unique active msisdn, explicit admin enrolment, revocation timestamp) for that sender, AND `vendors.status='active'`, `kyc_tier >= 1`, flag `wa_persona_vendor` on |
-| 3     | customer | `profiles.phone` = sender AND phone verified (phone OTP) AND flag `wa_persona_customer` on                                                                                                                                                                                             |
-| 4     | unknown  | anything else; also the fallback when a flag is off                                                                                                                                                                                                                                    |
+| 3     | courier  | active row in **`wa_courier_bindings`** (admin-enrolled, unique active phone, revocation; section 13) AND rider and company `active`, flag `wa_persona_courier` on                                                                                                                     |
+| 4     | customer | `profiles.phone` = sender AND phone verified (phone OTP) AND flag `wa_persona_customer` on                                                                                                                                                                                             |
+| 5     | unknown  | anything else (including an in-progress vendor applicant, who gets the onboarding menu, section 14); also the fallback when a flag is off                                                                                                                                              |
 
 - A phone that is both vendor and customer gets a one-time "Shopping or my shop?" choice, remembered in the session, switchable from the menu footer.
 - A phone number is a weak credential (SIM swap, recycled numbers). Mitigations: `vendors.whatsapp_msisdn` is an owner-editable storefront contact number (`patch_vendor_profile`) and is **never** used for identity; vendors are bound only by an admin-enrolled `wa_vendor_bindings` row (unique active phone, enrolled by admin after KYC with a one-time code proving the vendor controls the number, revoked on vendor suspension, number change or admin action, which also kills sessions); customers can re-link from the app ("Link WhatsApp", code sent from their phone) and links older than 90 days require re-confirmation before any state-changing action; any action beyond read-only gets a confirm step (section 4); a number change on a profile or vendor invalidates sessions immediately and emails the account.
@@ -93,7 +94,7 @@ Entry greeting: one interactive list, no account data.
 
 1. **Shop**: deep link to the customer app/category, or "Ask Vergeo" product Q&A (existing RAG, guest quota 3/day, no actions).
 2. **Track an order**: asks for order reference; answers only if the phone matches the order's phone, else sends a sign-in/track link.
-3. **Sell on Convergeo**: vendor interest Flow (business name, what you sell, town, visit slot) → creates a lead row and a visit request (lead portal). No KYC, prices or payout data in the Flow.
+3. **Sell on Convergeo**: starts the WhatsApp vendor onboarding in section 14 (Flow, location pin, photos, draft storefront, KYC by secure app link only). Hidden from recognised numbers (bound vendors, applicants, couriers, admins). Phase A links to the web sign-up; the Flow arrives in Phase B.
 4. **Talk to a person**: creates a support ticket and notifies support (email + admin board); reply in the 24h window by a human from the admin inbox. Out of hours: "We will reply on <next opening>" via the same window.
 
 ### 3.2 Customer (verified phone)
@@ -153,6 +154,8 @@ Rest of Africa USD planning rates (**not on Meta's page itself; from aggregator 
 
 Open item for King/Ops: download the current USD rate card from WhatsApp Manager (Billing → Rate card) and attach the CSV to the Phase A issue so the numbers are confirmed, not assumed.
 
+> **Update:** the per-order message map in section 11 and the per-order costs at 100 and 1,000 orders in section 16 refine this section; where they differ, section 16 wins.
+
 ### 5.2 Assumptions (monthly, 50 vendors, 500 active customers)
 
 - 1,000 orders/month (2 per active customer), 20 per vendor.
@@ -207,12 +210,12 @@ The Add product Flow (3.3) replaces WAHA vendor intake. Retire the lane only whe
 
 ## 8. Phases
 
-| Phase | Theme                                                                                                                                                                                    | Ships behind flags                 | Gate to next phase                                                                                                                             |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A** | Foundation: engine, identity, unknown menu, customer read paths + COD confirm, vendor order accept/decline/ready, human handoff, cost ledger                                             | `whatsapp_engine`, `wa_persona_*`  | Staging pass on King's numbers; 1 week of vendor order actions in pilot with zero identity/consent incidents; measured message count per order |
-| **B** | Flows + vendor tools: Flows endpoint, price/stock Flow, add product Flow, balance read-only, questions/RFQ reply, weekly summary, customer return and landmark Flows                     | `wa_flow_*`                        | Flow completion rate and cost per vendor per month measured; add-product parity achieved                                                       |
-| **C** | Customer extras and admin: tickets/bookings/preferences, alert subscriptions (back in stock, price drop, review request), admin digest/approvals/alerts with step-up, marketing cap live | `wa_marketing`, `wa_persona_admin` | Cost within the cap for a full month; quality rating green                                                                                     |
-| **D** | Scale and cleanup: retire WAHA intake, Bemba/Nyanja screens after native review, Click-to-WhatsApp vendor recruitment ads, analytics/funnels, cost optimisation pass                     | per feature                        | King sign-off                                                                                                                                  |
+| Phase | Theme                                                                                                                                                                                                                                                                              | Ships behind flags                 | Gate to next phase                                                                                                                             |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A** | Foundation: engine, identity (incl. courier binding), unknown menu, customer read paths, vendor order accept/decline/ready, **code verification by reply (pickup + delivery)**, **courier job offer to delivery, non-cash**, human handoff, cost ledger (needs #1829 merged first) | `whatsapp_engine`, `wa_persona_*`  | Staging pass on King's numbers; 1 week of vendor order actions in pilot with zero identity/consent incidents; measured message count per order |
+| **B** | Flows + vendor tools: **COD acknowledgment, courier cash Flow and remittance (money gate)**, **WhatsApp vendor onboarding**, Flows endpoint, price/stock Flow, add product Flow, balance read-only, questions/RFQ reply, weekly summary, customer return and landmark Flows        | `wa_flow_*`                        | Flow completion rate and cost per vendor per month measured; add-product parity achieved                                                       |
+| **C** | Customer extras and admin: tickets/bookings/preferences, alert subscriptions (back in stock, price drop, review request), admin digest/approvals/alerts with step-up, marketing cap live                                                                                           | `wa_marketing`, `wa_persona_admin` | Cost within the cap for a full month; quality rating green                                                                                     |
+| **D** | Scale and cleanup: retire WAHA intake, Bemba/Nyanja screens after native review, Click-to-WhatsApp vendor recruitment ads, analytics/funnels, cost optimisation pass                                                                                                               | per feature                        | King sign-off                                                                                                                                  |
 
 ### 8.1 Phase A issues (to be filed after the design review; each has its own PR, one agent per PR)
 
@@ -258,6 +261,18 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - AT: walk covers all three personas and the failure paths above; report states messages per order against the lean target (3 utility + 2 service); runbook reviewed by King before any production allowlist widening.
 
+**A11. Code verification by WhatsApp reply (pickup and delivery).** Prerequisite: PR #1829 (#1825) merged. Shared `verify_courier_pickup` and delivery handover verification called identically from web, app and WhatsApp (`PICKUP 4821`, `DELIVERED 482913`); 5-attempt lock recorded before compare; actor must be the assigned rider; audit rows with channel.
+
+- AT: web and WhatsApp call the same function (test asserts one code path); wrong rider phone refused with a neutral reply; 5 wrong attempts lock and alert admin, a 6th correct attempt still fails; concurrent attempts cannot exceed 5 (race test); expired or rotated code refused; guessed digits never logged; delivery code on a COD order does NOT book delivery without the cash step (Phase B) and says so; buyer sees the code (regression for #1825).
+
+**A12. Courier persona and job offers (non-cash).** `courier_riders`, `wa_courier_bindings`, persona resolution, `courier_job_offer` and `courier_job_assigned` templates, dispatcher vs direct-to-driver offers (max 3 sequential, 10 min expiry), accept/decline through the guarded dispatch transitions, problem-at-pickup and buyer-not-answering/refused buttons.
+
+- AT: first accept wins and a second accept is idempotent; offer to a suspended rider refused; offers respect the cash cap and zone; an expired offer cannot be accepted; customer address revealed only after accept and only to the accepted rider; courier cannot read other riders' or companies' jobs (RLS and handler tests); a failed or refused delivery moves the order through the existing failed/return lane via guarded transitions; admin alert after 3 missed offers.
+
+**A13. Order message map templates and copy.** Register the section 11 templates (names, variables, buttons) in the template registry, submit new ones to Meta in English, merge confirmed+paid, apply the COD wording fix; no handler hardcodes strings.
+
+- AT: every template in section 11 exists in the registry with matching variable and button counts (test); no template carries more than 3 quick-reply buttons; COD templates say cash, never Mobile Money; `pay_at_door` off means no COD template can be sent; messages per order for each type are measured in the staging walk (A10 report).
+
 ## 9. Open questions for King
 
 1. Total WhatsApp monthly cap for the first quarter (recommend $60 overall, marketing sub-cap $15) versus the $50 platform ceiling.
@@ -265,6 +280,10 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 3. Customers get COD confirm over WhatsApp (needs verified phone): confirm that is acceptable for Phase A.
 4. Is a "Link WhatsApp" step in the app (code sent from the user's phone) wanted for customers in Phase A, or only for vendors (admin-set number)?
 5. Template wording and the weekly summary default (email vs WhatsApp).
+6. Courier model for the pilot: dispatcher-per-company by default, or every rider direct? And who confirms cash remittance in the admin app?
+7. Should plain customers see "Sell on Convergeo" under More…, or only unknown numbers?
+8. Outreach to DropSync and Yango Zambia for API docs, sandbox and pricing (King action, section 13.5).
+9. Confirm code formats: vendor→rider pickup 4 digits + QR, buyer→rider delivery 6 digits.
 
 ## 10. Review and rollout
 
