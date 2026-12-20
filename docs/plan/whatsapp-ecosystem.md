@@ -259,7 +259,7 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 **A10. Staging soak + runbook.** Runbook `docs/ops/whatsapp-engine.md` (flags, kill switches, incident steps, allowlist widening order), staging walk on King's numbers, message-count-per-order measurement report.
 
-- AT: walk covers all three personas and the failure paths above; report states messages per order against the lean target (3 utility + 2 service); runbook reviewed by King before any production allowlist widening.
+- AT: walk covers all five personas and the failure paths above; report states messages per order against the section 16.1 targets per order type; runbook reviewed by King before any production allowlist widening.
 
 **A11. Code verification by WhatsApp reply (pickup and delivery).** Prerequisite: PR #1829 (#1825) merged. Shared `verify_courier_pickup` and delivery handover verification called identically from web, app and WhatsApp (`PICKUP 4821`, `DELIVERED 482913`); 5-attempt lock recorded before compare; actor must be the assigned rider; audit rows with channel.
 
