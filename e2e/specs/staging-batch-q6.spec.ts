@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/scanner-artifact-test";
-import { path, lenco, str } from "../fixtures/env";
+import { path, lenco, requireVendorBaseUrl, str, urlOn } from "../fixtures/env";
 import {
   loginStagingQaCustomer,
   loginStagingQaOrganiser,
@@ -84,7 +84,7 @@ test.describe("staging batch Q6 @staging", () => {
     });
 
     await test.step("organiser adds tier ticket type with 3 price tiers", async () => {
-      await page.goto(path(`/events/${eventId}/tickets`));
+      await page.goto(urlOn(requireVendorBaseUrl(), `/events/${eventId}/tickets`));
       await page.getByRole("button", { name: /add|new ticket|create/i }).first().click();
       await page.getByLabel(/kind|type/i).selectOption("tier").catch(async () => {
         await page.locator("select").first().selectOption("tier");
