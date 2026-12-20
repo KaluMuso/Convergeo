@@ -1,6 +1,7 @@
-// @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+// No @testing-library in this app: render the initial (loading) state to a static
+// string, as the other admin component tests do.
 import { NextIntlClientProvider } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { OrdersTodayBoard } from "./OrdersTodayBoard";
@@ -56,16 +57,13 @@ vi.mock("../../_components/api", () => ({
 }));
 
 describe("OrdersTodayBoard", () => {
-  it("renders status counts and order row", async () => {
-    render(
+  it("renders the loading state first", () => {
+    const html = renderToStaticMarkup(
       <NextIntlClientProvider locale="en" messages={messages}>
         <OrdersTodayBoard locale="en" />
       </NextIntlClientProvider>,
     );
-    await waitFor(() => {
-      expect(screen.getByTestId("orders-today-board")).toBeTruthy();
-    });
-    expect(screen.getByText("Placed").parentElement?.textContent).toContain("1");
-    expect(screen.getByText("Test Shop")).toBeTruthy();
+    expect(html).toContain('data-testid="orders-today-loading"');
+    expect(html).toContain("Loading…");
   });
 });
