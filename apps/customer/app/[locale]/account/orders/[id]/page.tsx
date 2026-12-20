@@ -265,10 +265,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                   failed: t("courier.statuses.failed"),
                   cancelled: t("courier.statuses.cancelled"),
                 },
-                codDue: (amount) =>
-                  doorPayment
-                    ? t("doorPay.amountDue", { amount })
-                    : t("courier.codDue", { amount }),
+                // Cash is always the stated way to pay; mobile money is an extra
+                // option offered by the door-payment block when the flag is on.
+                codDue: (amount) => t("courier.codDue", { amount }),
                 handoverTitle: t("courier.handoverTitle"),
                 handoverBody: t("courier.handoverBody"),
                 handoverAria: (code) => t("courier.handoverAria", { code }),

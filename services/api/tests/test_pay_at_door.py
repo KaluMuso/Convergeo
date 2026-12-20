@@ -483,8 +483,9 @@ class TestPayAtDoor:
         order_id, dispatch_id = _at_door(db)
         code = _code(db, dispatch_id)
 
+        # The buyer always sees their own code; ops still cannot verify it unpaid.
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == code
         for path in ("code", "pod"):
             with pytest.raises(AppError) as exc:
                 if path == "code":
