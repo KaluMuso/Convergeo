@@ -30,7 +30,7 @@ export function MarketingRouteError({ error, reset }: MarketingRouteErrorProps) 
 
   useReportClientError(
     error,
-    { boundary: "route", application: "customer", segment: "marketing" },
+    { boundary: "route", application: "customer" },
     { apiBaseUrl: getApiBaseUrl(), locale },
   );
 
