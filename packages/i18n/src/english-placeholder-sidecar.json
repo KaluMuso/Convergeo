@@ -1,5 +1,5 @@
 {
-  "issue": 1382,
+  "issue": 1384,
   "description": "bem/nya keys whose on-disk value carries the ⚠ prefix: unreviewed draft text (English or machine-drafted vernacular), awaiting native review. The prefix is stripped at runtime in loadNamespace; the text itself is NOT verified English.",
   "bem": [
     "account.hub.description",
@@ -1150,6 +1150,7 @@
     "vendor.shell.nav.offers",
     "vendor.shell.nav.questions",
     "vendor.shell.nav.settings",
+    "vendor.shell.skipToContent",
     "vendor.source.card.whatsappText",
     "vendor.source.errors.prohibited",
     "vendor.tickets.empty",
@@ -2329,6 +2330,7 @@
     "vendor.shell.nav.offers",
     "vendor.shell.nav.questions",
     "vendor.shell.nav.settings",
+    "vendor.shell.skipToContent",
     "vendor.source.card.whatsappText",
     "vendor.source.errors.prohibited",
     "vendor.tickets.empty",
