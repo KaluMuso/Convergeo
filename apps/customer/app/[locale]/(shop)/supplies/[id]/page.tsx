@@ -49,6 +49,7 @@ function toBuyBoxListing(s: SupplyDetail, lowStockThreshold: number | null): Buy
     id: s.id,
     title: s.title,
     priceNgwee: s.base_price_ngwee,
+    priceTiers: s.tiers.map((tier) => ({ minQty: tier.min_qty, priceNgwee: tier.price_ngwee })),
     condition: s.condition,
     productClass: s.product_class,
     stockMode: s.stock_mode,

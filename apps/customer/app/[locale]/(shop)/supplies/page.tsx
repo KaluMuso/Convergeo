@@ -22,7 +22,7 @@ type PageProps = {
 
 function parseCursor(raw: string | string[] | undefined): number {
   const value = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isInteger(value) && value >= 0 && value <= 10_000 ? value : 0;
+  return Number.isInteger(value) && value >= 0 && value <= 1_000_000 ? value : 0;
 }
 
 export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {
