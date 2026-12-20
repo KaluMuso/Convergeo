@@ -76,6 +76,7 @@ from app.services.stock.claim import (
     sql_uuid,
 )
 from app.services.stock.release import release_reservation
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -1294,12 +1295,12 @@ async def create_checkout_session(
 
     # B0-P02a: prices re-derived before any money number is computed. Raises
     # 409 checkout.cart_changed on divergence; see _rederive_line_prices.
-    # Wholesale/tier pricing is vendor-app only: checkout always re-derives at
-    # retail, so a verified business buyer is charged the same as anyone else.
+    # Wholesale/tier pricing only for a verified business buyer with the
+    # ``wholesale_buyer`` flag ON; everyone else re-derives at retail.
     items = _rederive_line_prices(
         items,
         listings,
-        business_eligible=False,
+        business_eligible=wholesale_pricing_eligible(service, current_user.id),
         service=service,
         customer_id=current_user.id,
     )
