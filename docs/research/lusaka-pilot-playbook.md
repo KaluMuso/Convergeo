@@ -438,16 +438,18 @@ Convergeo event update: Hi {{1}}, {{2}} scheduled for {{3}} has been {{4}}. New 
 
 ### 5.3 Wholesale — FMCG & B2B (Shop Visit Script)
 
+> **Contingent script. Do not use until the wholesale buyer page is live.** Today the public catalogue and product pages exclude wholesale listings for every caller, so buyers cannot yet browse or buy tier-priced supplies. The buyer page (browse supplies, tier price and minimum quantity, existing checkout, behind a flag) is being built under #1784. Until it ships and its flag is on, reps may only collect price lists and say wholesale listing is coming; they must not promise that buyers can already view or order.
+
 - **Line 1:** Good morning, sir/madam — I am [Rep Name] from Convergeo (`vergeo5.com`), a Zambian marketplace onboarding Lusaka wholesale distributors for our B2B pilot.
 - **Line 2:** Right now, kantemba owners, mini-marts, and caterers across Lusaka spend half their morning travelling into town with cash just to check case prices and restock.
-- **Line 3:** On Convergeo, your wholesale buyers can view your live carton and bale prices from their shop, order in bulk, and pay upfront via Mobile Money or bank/card through Lenco.
+- **Line 3:** **[Once the wholesale buyer page is live]** On Convergeo, your wholesale buyers will be able to view your carton and bale prices from their shop, order in bulk, and pay upfront via Mobile Money or card through Lenco.
 - **Line 4:** You set tier prices and a minimum quantity per product, so you can reward buyers who order 5, 10, or 50 cases without renegotiating every WhatsApp order. Our commission on Supplies is 3%, taken from you, not added to the buyer.
 - **Line 5:** Because Cash on Delivery is capped at K500, wholesale orders are prepaid into Convergeo escrow — the money is already secured before your team pulls a single carton from the warehouse.
 - **Line 6:** Delivery is charged separately and the customer covers the Lenco payment fee, while unpaid orders are cancelled automatically so your inventory stays accurate.
 - **Line 7:** Once the buyer receives and signs off the delivery, funds are released to your balance, and you withdraw from K300 upwards for a flat K8.50 transfer fee.
 - **Line 8:** For your registered corporate and mini-mart clients, we also show your verified business profile on your storefront.
 - **Line 9:** You do not need to touch a computer to start — just share your current wholesale price list and our pilot team will format and upload your top 15 SKUs with tier pricing.
-- **Line 10:** May I take a photo or copy of today's price sheet right now so we can build your draft Convergeo wholesale catalogue and show it to you by tomorrow?
+- **Line 10:** May I take a photo or copy of today's price sheet right now so we can prepare your draft wholesale catalogue and show it to you before the wholesale page goes live?
 
 ---
 
