@@ -170,5 +170,15 @@ class AdditiveCheckTests(unittest.TestCase):
             scan_sql(p.read_text(encoding="utf-8"), p.name)
 
 
+class TestRound9(unittest.TestCase):
+    def test_dollar_in_identifier_is_not_a_quote(self):
+        f = scan_sql("CREATE TABLE cost$tag$ (id int); DROP TABLE public.orders;", "x.sql")
+        self.assertTrue(any(x.rule == "drop-table" for x in f))
+
+    def test_keyword_named_quoted_identifier_in_do(self):
+        f = scan_sql('DO $$ BEGIN ALTER TABLE "end" DROP COLUMN a; END $$;', "x.sql")
+        self.assertTrue(any(x.rule == "drop-column" for x in f))
+
+
 if __name__ == "__main__":
     unittest.main()

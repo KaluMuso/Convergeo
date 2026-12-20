@@ -143,7 +143,10 @@ def _statements(clean: str) -> list[tuple[int, str]]:
         if tok.startswith('"') and len(tok) > 1:
             buf.append(tok)
             continue
-        if re.fullmatch(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$", tok):
+        prev = buf[-1][-1:] if buf else ""
+        if re.fullmatch(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$", tok) and (
+            in_dollar is not None or not (prev.isalnum() or prev == "_")
+        ):
             if in_dollar is None:
                 in_dollar = tok
             elif in_dollar == tok:
@@ -223,6 +226,11 @@ def _norm(name: str) -> str:
     return n[7:] if n.startswith("public.") else n
 
 
+_CONTROL = re.compile(
+    r'"(?:[^"]|"")*"|\b(?:BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b|\bEND(?:\s+(?:IF|LOOP))?\b', re.I
+)
+
+
 def _expand_do(stmts: list[tuple[int, str]]) -> list[tuple[int, str]]:
     """Replace each DO block with its inner statements, in order.
 
@@ -237,8 +245,7 @@ def _expand_do(stmts: list[tuple[int, str]]) -> list[tuple[int, str]]:
         if re.match(r"^DO\b", flat, re.I) and "$" in flat:
             dm = re.search(r"\$([A-Za-z_][A-Za-z_0-9]*|)\$(.*)\$\1\$", flat)
             body = dm.group(2) if dm else ""
-            body = re.sub(r"\b(BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b", ";", body, flags=re.I)
-            body = re.sub(r"\bEND(\s+(IF|LOOP))?\b", ";", body, flags=re.I)
+            body = _CONTROL.sub(lambda m: m.group(0) if m.group(0).startswith('"') else ";", body)
             for piece in body.split(";"):
                 if piece.strip():
                     out.append((line, piece))
