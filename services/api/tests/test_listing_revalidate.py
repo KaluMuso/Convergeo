@@ -65,7 +65,7 @@ def test_lookup_failure_never_raises_and_still_refreshes_listing_tags() -> None:
 def test_api_read_caches_are_invalidated_before_customer_refresh() -> None:
     order: list[str] = []
     with (
-        patch.object(mod, "clear_local", side_effect=lambda: order.append("local")),
+        patch("app.routers.products.clear_local", side_effect=lambda: order.append("local")),
         patch.object(mod, "bump_generation", side_effect=lambda: order.append("gen")),
         patch.object(
             mod,

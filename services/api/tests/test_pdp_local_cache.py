@@ -75,13 +75,7 @@ def test_comparison_memoised(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_money_paths_never_use_the_memo() -> None:
     app_dir = pathlib.Path(__file__).resolve().parents[1] / "app"
-    allowed = {
-        "routers/products.py",
-        "routers/comparison.py",
-        "core/local_ttl.py",
-        # Invalidation only: clears the memo after a vendor edit, never reads it.
-        "services/customer_cache/listing_revalidate.py",
-    }
+    allowed = {"routers/products.py", "routers/comparison.py", "core/local_ttl.py"}
     offenders = [
         str(p.relative_to(app_dir))
         for p in app_dir.rglob("*.py")

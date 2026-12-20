@@ -6,7 +6,6 @@ import logging
 from typing import Any
 
 from app.core.catalog_cache_gen import bump_generation
-from app.core.local_ttl import clear_local
 from app.services.customer_cache.revalidate import revalidate_customer_cache
 from app.services.customer_cache.review_tags import product_cache_tag
 from starlette.concurrency import run_in_threadpool
@@ -26,7 +25,9 @@ def _invalidate_api_caches_and_resolve_slug(
     service_client: Any, listing_id: str, product_id: str | None
 ) -> str | None:
     """Blocking work (cache writes, Supabase reads); run it in a worker thread."""
-    clear_local()
+    from app.routers.products import invalidate_pdp_memo
+
+    invalidate_pdp_memo()
     try:
         bump_generation()
     except Exception:
