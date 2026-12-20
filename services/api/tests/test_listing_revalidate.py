@@ -106,3 +106,25 @@ def test_build_lock_is_shared_across_generations() -> None:
     first = _candidate_build_lock("catalog:candidates:v1:111:abcd")
     second = _candidate_build_lock("catalog:candidates:v1:222:abcd")
     assert first is second
+
+
+def test_blocking_work_runs_off_the_event_loop() -> None:
+    import threading
+
+    seen: list[int] = []
+
+    def fake_invalidate(*_a: object) -> None:
+        seen.append(threading.get_ident())
+        return None
+
+    async def run() -> int:
+        loop_thread = threading.get_ident()
+        with (
+            patch.object(mod, "_invalidate_api_caches_and_resolve_slug", fake_invalidate),
+            patch.object(mod, "revalidate_customer_cache", new=AsyncMock()),
+        ):
+            await mod.revalidate_listing_change(_Client({}), listing_id="L1", product_id=None)
+        return loop_thread
+
+    loop_thread = asyncio.run(run())
+    assert seen and seen[0] != loop_thread
