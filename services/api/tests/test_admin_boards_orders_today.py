@@ -19,7 +19,16 @@ VENDOR_ID = "00000000-0000-0000-0000-0000000000v1"
 
 _TABLE_COLUMNS: dict[str, frozenset[str]] = {
     "orders": frozenset(
-        {"id", "status", "created_at", "vendor_id", "delivery_fee_ngwee", "customer_id"}
+        {
+            "id",
+            "status",
+            "created_at",
+            "vendor_id",
+            "delivery_fee_ngwee",
+            "customer_id",
+            "coupon_discount_ngwee",
+            "platform_fee_ngwee",
+        }
     ),
     "vendors": frozenset({"id", "display_name"}),
     "order_items": frozenset({"order_id", "qty", "unit_price_ngwee"}),
@@ -148,3 +157,21 @@ def test_orders_today_board_returns_shape(api_client: TestClient) -> None:
 def test_fake_rejects_unknown_order_columns() -> None:
     with pytest.raises(RuntimeError, match="column orders.total_ngwee does not exist"):
         FakeClient().table("orders").select("id, total_ngwee")
+
+
+def test_orders_today_total_is_amount_charged(api_client: TestClient) -> None:
+    """Coupon discount is subtracted and a buyer-paid ticket fee is added (as at checkout)."""
+    fake = api_client.app.dependency_overrides[get_supabase_client]()
+    fake._data["orders"][0]["coupon_discount_ngwee"] = 1_500
+    fake._data["orders"][0]["platform_fee_ngwee"] = 300
+    response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
+    assert response.status_code == 200, response.text
+    # items 8_000 + delivery 2_000 - coupon 1_500 + fee 300
+    assert response.json()["orders"][0]["total_ngwee"] == 8_800
+
+
+def test_orders_today_total_never_negative(api_client: TestClient) -> None:
+    fake = api_client.app.dependency_overrides[get_supabase_client]()
+    fake._data["orders"][0]["coupon_discount_ngwee"] = 50_000
+    response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
+    assert response.json()["orders"][0]["total_ngwee"] == 0

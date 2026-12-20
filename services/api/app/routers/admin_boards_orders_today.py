@@ -55,9 +55,7 @@ def _lusaka_day_bounds() -> tuple[str, datetime, datetime]:
     now_utc = datetime.now(UTC)
     lusaka_now = now_utc + timedelta(hours=2)
     day = lusaka_now.date().isoformat()
-    day_start = datetime(
-        lusaka_now.year, lusaka_now.month, lusaka_now.day, tzinfo=UTC
-    )
+    day_start = datetime(lusaka_now.year, lusaka_now.month, lusaka_now.day, tzinfo=UTC)
     start_lusaka = day_start - timedelta(hours=2)
     end_lusaka = start_lusaka + timedelta(days=1)
     return day, start_lusaka, end_lusaka
@@ -113,7 +111,10 @@ def orders_today_board(
     by_status = _orders_today_by_status()
     response = (
         service_client.client.table("orders")
-        .select("id, status, created_at, vendor_id, delivery_fee_ngwee")
+        .select(
+            "id, status, created_at, vendor_id, delivery_fee_ngwee, "
+            "coupon_discount_ngwee, platform_fee_ngwee"
+        )
         .gte("created_at", start_utc.isoformat())
         .lt("created_at", end_utc.isoformat())
         .order("created_at", desc=True)
@@ -144,7 +145,10 @@ def orders_today_board(
         vendor_key = str(row.get("vendor_id") or "")
         order_key = str(row["id"])
         delivery_fee = max(0, int(row.get("delivery_fee_ngwee") or 0))
-        total_ngwee = items_totals.get(order_key, 0) + delivery_fee
+        coupon_discount = max(0, int(row.get("coupon_discount_ngwee") or 0))
+        platform_fee = max(0, int(row.get("platform_fee_ngwee") or 0))
+        # Same as the amount charged at checkout: items + delivery - coupon + buyer-paid fee.
+        total_ngwee = items_totals.get(order_key, 0) + delivery_fee - coupon_discount + platform_fee
         orders.append(
             OrderTodayRow(
                 id=row["id"],
