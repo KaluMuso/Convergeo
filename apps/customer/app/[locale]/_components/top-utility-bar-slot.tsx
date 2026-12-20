@@ -30,6 +30,8 @@ export async function TopUtilityBarSlot({ locale }: TopUtilityBarSlotProps) {
           bem: tCommon("locale.names.bem"),
           nya: tCommon("locale.names.nya"),
           fr: tCommon("locale.names.fr"),
+          zh: tCommon("locale.names.zh"),
+          sw: tCommon("locale.names.sw"),
         },
         phone: contactPhone,
         email: contactEmail,

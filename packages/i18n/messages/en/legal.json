@@ -15,6 +15,7 @@
       "vendorAgreement": "Vendor agreement",
       "help": "Help centre",
       "contact": "Contact us",
+      "whatsapp": "WhatsApp",
       "sell": "Start selling",
       "bookAVisit": "Book a visit"
     }
@@ -45,7 +46,7 @@
       },
       "tax": {
         "heading": "Tax posture",
-        "body": "Convergeo launches under Turnover Tax (4%, below the K800,000 threshold) with ZRA-ready sequential receipt numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
+        "body": "Convergeo is registered for Turnover Tax with ZRA. Receipts use ZRA-ready sequential numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
       },
       "prohibited": {
         "heading": "Prohibited use",

@@ -2,6 +2,8 @@ import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
+
 import type { ReactNode } from "react";
 
 export type LegalTranslator = {
@@ -47,10 +49,7 @@ export function LegalShell({
   afterSections,
 }: LegalShellProps) {
   return (
-    <main
-      id="marketing-main"
-      className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
-    >
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <header className="mx-auto mb-6 max-w-3xl space-y-4 border-b border-border pb-6">
         <h1 className="font-display text-h1 font-bold text-display-ink">{title}</h1>
         <p className="text-sm text-text-2">{updatedLabel}</p>
@@ -72,7 +71,7 @@ export function LegalShell({
             {sections.map((section) => (
               <li key={section.id}>
                 <a
-                  className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 items-center rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
                   href={`#${section.id}`}
                 >
                   {section.heading}

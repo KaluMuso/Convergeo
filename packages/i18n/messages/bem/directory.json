@@ -90,6 +90,7 @@
     "statRating": "Rating",
     "statReviews": "Reviews",
     "statListings": "Ifintu",
+    "statListingsCount": "{count, plural, one {# icintu} other {# ifintu}}",
     "statOrders": "Orders",
     "offeringsAria": "Ifyo vendor ashitisha",
     "tabProducts": "Ifintu",
