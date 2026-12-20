@@ -280,9 +280,9 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 3. Customers get COD confirm over WhatsApp (needs verified phone): confirm that is acceptable for Phase A.
 4. Is a "Link WhatsApp" step in the app (code sent from the user's phone) wanted for customers in Phase A, or only for vendors (admin-set number)?
 5. Template wording and the weekly summary default (email vs WhatsApp).
-6. Courier model for the pilot: dispatcher-per-company by default, or every rider direct? And who confirms cash remittance in the admin app?
-7. Should plain customers see "Sell on Convergeo" under More…, or only unknown numbers?
-8. Outreach to DropSync and Yango Zambia for API docs, sandbox and pricing (King action, section 13.5).
+6. ~~Courier model~~ **Decided (King, 20 Dec):** companies via their dispatcher by default with a per-company option to go direct-to-rider; independent riders get jobs directly. Still open: who confirms cash remittance in the admin app.
+7. ~~Sell under More…~~ **Decided (King, 20 Dec):** yes, ordinary customers see it under More…
+8. ~~Courier API outreach~~ **Decided (King, 20 Dec):** King emails DropSync and Yango Zambia himself.
 9. Confirm code formats: vendor→rider pickup 4 digits + QR, buyer→rider delivery 6 digits.
 
 ## 10. Review and rollout
@@ -395,8 +395,8 @@ Rules (the WhatsApp reply is just another client of the same server check):
 
 ### 13.2 Job offer and acceptance
 
-- **Dispatcher model (default for companies):** the API sends **one** `courier_job_offer` template to the company's dispatcher number with [Accept job][Decline]; the dispatcher assigns a rider in the courier web portal (`courier.vergeo5.com`, spec exists) or replies `ASSIGN <rider>`; the rider then receives one `courier_job_assigned` template. This costs 2 templates per job, not one per rider.
-- **Direct-to-driver model (independents):** offers go sequentially to the best candidate (zone match, current cash exposure under cap, rating), 10-minute expiry, max 3 offers per job. Broadcasting to many riders at once is not used because each offer is a billed template.
+- **Dispatcher model (default for courier companies; King, 20 Dec):** each company has a per-company setting `dispatch_mode` = `dispatcher` (default) or `direct_to_rider`, switchable by admin. **Independent riders always receive jobs directly.** the API sends **one** `courier_job_offer` template to the company's dispatcher number with [Accept job][Decline]; the dispatcher assigns a rider in the courier web portal (`courier.vergeo5.com`, spec exists) or replies `ASSIGN <rider>`; the rider then receives one `courier_job_assigned` template. This costs 2 templates per job, not one per rider.
+- **Direct-to-driver model (independents, and companies set to `direct_to_rider`):** offers go sequentially to the best candidate (zone match, current cash exposure under cap, rating), 10-minute expiry, max 3 offers per job. Broadcasting to many riders at once is not used because each offer is a billed template.
 - **Job card** (`courier_job_offer`): order ref, pickup point (vendor trade name + landmark + area), drop-off area (not the full address until accepted), parcel size, delivery fee, COD amount if any, expected pickup time. Buttons [Accept job][Decline]. Accept calls the guarded `requested → accepted` dispatch transition; the first accept wins (idempotent).
 - Customer phone and full address are revealed only after acceptance and only to the accepted rider, as today.
 - Job states stay exactly the existing dispatch machine: requested → accepted → picked_up → delivered, with failed/cancelled.
@@ -417,11 +417,11 @@ Decision D16 says no courier API integrations in v1 and reserves `integration_ki
 
 - **Yango Delivery** lists Zambia as a market and offers an API (create delivery claim, check status, cancel) with a business-account token, but the public docs do not say how a Zambian business account is opened and Zambia's page only mentions "integrations" ([Ordering.co](https://www.ordering.co/integrations/yango-delivery/), [Afro.tools summary](https://afro.tools/providers/yango)). Local coverage describes Yango Delivery in Lusaka as express delivery using local partner couriers rather than its own vehicles ([ZambiaNews365](https://zambianews365.com/launch-of-the-new-yango-deli-service-in-lusaka/)); that article is old, so the current status needs confirming. Treat as "ask Yango's Zambia team".
 - **DropSync** (Lusaka on-demand delivery and merchant logistics) advertises a **dispatch API** and rider/merchant sign-up ([dropsyncz.com](https://www.dropsynczm.com/)). **Rushbox** lists "custom APIs" without detail ([rushboxcourier.com](https://www.rushboxcourier.com/)). No documented public API was found for other Lusaka couriers ([Brabys directory](https://www.brabys.com/zm/lusaka/courier-companies)).
-- **Conclusion:** WhatsApp-first (dispatcher and rider flows above) until a courier confirms API docs and terms in writing. The adapter seam (`integration_kind='api'`) stays reserved; when a provider is ready, the API adapter creates the claim and the same dispatch state machine and the same codes apply (provider-driven status updates map to guarded transitions). King action: ask DropSync and Yango Zambia for API docs, sandbox and per-delivery pricing.
+- **Conclusion:** WhatsApp-first (dispatcher and rider flows above) until a courier confirms API docs and terms in writing. The adapter seam (`integration_kind='api'`) stays reserved; when a provider is ready, the API adapter creates the claim and the same dispatch state machine and the same codes apply (provider-driven status updates map to guarded transitions). King action (he will email DropSync and Yango Zambia, 20 Dec): API docs, sandbox and per-delivery pricing.
 
 ## 14. Vendor onboarding via WhatsApp
 
-Recognised numbers never see "Sell on Convergeo": a number that is a bound vendor, an in-progress applicant, a courier or an admin gets its own menu only. (Plain customers see it only under More…, an open question in section 9.)
+Recognised numbers never see "Sell on Convergeo" on the main menu: a number that is a bound vendor, an in-progress applicant, a courier or an admin gets its own menu only. **Ordinary customers see "Sell on Convergeo" under More…** (King, 20 Dec), which starts the same onboarding.
 
 | #   | Step                                  | What the person sees                                                                                                                              | Server work                                                                                                                                                                                                                                                                                                                                       |
 | --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -443,13 +443,13 @@ Hard limits used as design constraints: reply buttons **≤3** (title ≤20 char
 
 Pattern: **≤9 rows + "More…"**. "More…" launches a **Flow** (Flows have no 10-row limit and screens are free), containing the remaining actions as a dropdown/radio list plus search. Frequent actions never live behind More.
 
-| Persona  | Main list (≤10 rows)                                                                                                 | "More…" Flow contains                                                |
-| -------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Unknown  | Shop · Track an order · Sell on Convergeo · Talk to a person                                                         | n/a                                                                  |
-| Customer | My orders · Track · Confirm cash order · Returns · Tickets · Bookings · Preferences · Shop · More…                   | Talk to a person, language, help topics, delete my data request link |
-| Vendor   | Orders · Price and stock · Add product · My balance · Questions and RFQs · Weekly summary · Talk to a person · More… | store hours, branches, bundles/offers status, help                   |
-| Courier  | Active job · Offers waiting · Report a problem · Cash I hold · Remit cash · Talk to dispatcher · More…               | earnings, history, availability on/off                               |
-| Admin    | Today's digest · Approvals · Alerts · Cash balances · Reconciliation · More…                                         | search order, vendor lookup links (open in admin)                    |
+| Persona  | Main list (≤10 rows)                                                                                                 | "More…" Flow contains                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Unknown  | Shop · Track an order · Sell on Convergeo · Talk to a person                                                         | n/a                                                                                         |
+| Customer | My orders · Track · Confirm cash order · Returns · Tickets · Bookings · Preferences · Shop · More…                   | **Sell on Convergeo**, Talk to a person, language, help topics, delete my data request link |
+| Vendor   | Orders · Price and stock · Add product · My balance · Questions and RFQs · Weekly summary · Talk to a person · More… | store hours, branches, bundles/offers status, help                                          |
+| Courier  | Active job · Offers waiting · Report a problem · Cash I hold · Remit cash · Talk to dispatcher · More…               | earnings, history, availability on/off                                                      |
+| Admin    | Today's digest · Approvals · Alerts · Cash balances · Reconciliation · More…                                         | search order, vendor lookup links (open in admin)                                           |
 
 Interaction rules: one question per message; a message with an action has ≤3 buttons; destructive actions use a confirm step; every screen ends with "0 Menu" (a button on the last message, not a separate message); typed keywords are accepted as shortcuts (`MENU`, `HELP`, `STOP`, `START`, `PICKUP <code>`, `DELIVERED <code>`, `ASSIGN <rider>`) so a rider on a 3G connection can reply without opening a Flow.
 
