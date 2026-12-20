@@ -8,6 +8,7 @@ import threading
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
+from app.core.catalog_cache_gen import current_generation
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -899,7 +900,7 @@ def _catalog_candidates_cache_key(client: Any, category_path: str | None) -> str
         return None
     normalized = (category_path or "__all__").strip().strip("/") or "__all__"
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
-    return f"{CATALOG_CANDIDATES_CACHE_PREFIX}{digest}"
+    return f"{CATALOG_CANDIDATES_CACHE_PREFIX}{current_generation()}:{digest}"
 
 
 _CANDIDATE_BUILD_LOCKS: dict[str, threading.Lock] = {}

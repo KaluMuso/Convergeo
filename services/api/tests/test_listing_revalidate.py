@@ -59,3 +59,28 @@ def test_lookup_failure_never_raises_and_still_refreshes_listing_tags() -> None:
     with patch.object(mod, "revalidate_customer_cache", new=AsyncMock()) as call:
         asyncio.run(mod.revalidate_listing_change(boom, listing_id="L1", product_id="P1"))
     assert call.call_args.kwargs["tags"] == ["listing:L1", "catalog-listings", "products"]
+
+
+def test_api_read_caches_are_invalidated_before_customer_refresh() -> None:
+    order: list[str] = []
+    with (
+        patch.object(mod, "clear_local", side_effect=lambda: order.append("local")),
+        patch.object(mod, "bump_generation", side_effect=lambda: order.append("gen")),
+        patch.object(
+            mod,
+            "revalidate_customer_cache",
+            new=AsyncMock(side_effect=lambda **_k: order.append("customer")),
+        ),
+    ):
+        asyncio.run(mod.revalidate_listing_change(_Client({}), listing_id="L1", product_id=None))
+    assert order == ["local", "gen", "customer"]
+
+
+def test_bumping_generation_changes_catalog_cache_key() -> None:
+    from app.core import catalog_cache_gen as gen
+    from app.core.ttl_cache import clear_ttl_cache_store
+
+    clear_ttl_cache_store()
+    before = gen.current_generation()
+    gen.bump_generation()
+    assert gen.current_generation() != before

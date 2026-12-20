@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.core.catalog_cache_gen import bump_generation
+from app.core.local_ttl import clear_local
 from app.services.customer_cache.revalidate import revalidate_customer_cache
 from app.services.customer_cache.review_tags import product_cache_tag
 
@@ -22,7 +24,16 @@ def listing_change_tags(*, listing_id: str, product_slug: str | None) -> list[st
 async def revalidate_listing_change(
     service_client: Any, *, listing_id: str, product_id: str | None
 ) -> None:
-    """Fire-and-forget. A failure here must never fail the vendor's save."""
+    """Fire-and-forget. A failure here must never fail the vendor's save.
+
+    API read caches go first: refreshing the customer pages while the API still serves a
+    30 s product memo or a 45 s catalog candidate list would just re-cache the old data.
+    """
+    clear_local()
+    try:
+        bump_generation()
+    except Exception:
+        logger.warning("listing_revalidate_generation_bump_failed", exc_info=True)
     slug: str | None = None
     try:
         if not product_id:
