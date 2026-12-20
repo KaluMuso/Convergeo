@@ -19,7 +19,7 @@ type Messages = { [key: string]: string | Messages };
 
 /** Chrome rendered on every authenticated page: header, nav, account menu, notification bell. */
 export const BASE_SPEC = {
-  admin: ["nav", "shell", "title", "listKit"],
+  admin: ["nav", "shell", "title"],
   notifications: ["center", "inApp"],
 } as const satisfies MessageSpec;
 
