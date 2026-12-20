@@ -784,6 +784,16 @@ class NotificationDispatcher:
             payload=send_payload,
         )
 
+        if is_marketing_template(template_name) and not self._marketing_consent_still_valid(
+            channel, template_name, recipient_id
+        ):
+            # A STOP (or a revoke) can land while we waited on pacing or resolved secrets.
+            # Re-read consent as the last step before the provider call: no send, no fallback.
+            self.mark_suppressed(
+                row_id, reason="consent_revoked_before_send", payload=original_payload
+            )
+            return "skipped"
+
         result = await adapter.send(message)
         if result.success:
             if self.mark_sent(
@@ -822,6 +832,27 @@ class NotificationDispatcher:
             next_retry_at=now + timedelta(seconds=delay_seconds),
         )
         return "retried"
+
+    def _marketing_consent_still_valid(
+        self, channel: str, template_name: str | None, recipient_id: Any
+    ) -> bool:
+        """Fresh read of the recipient's consent for the final channel; any doubt = False."""
+        if recipient_id is None:
+            return False
+        try:
+            fresh_recipient = self.fetch_recipient(str(recipient_id))
+        except Exception:
+            logger.warning("consent re-check failed; not sending", exc_info=True)
+            return False
+        if not fresh_recipient:
+            return False
+        raw = fresh_recipient.get("notif_prefs")
+        prefs = raw if isinstance(raw, dict) else {}
+        if not marketing_consent_ok(channel, fresh_recipient, prefs):
+            return False
+        if template_name in TOPIC_OPT_OUT_TEMPLATES and prefs.get(template_name) is not True:
+            return False
+        return True
 
     async def _apply_channel_pace(self, channel: str, *, now: datetime) -> None:
         pace = self._channel_pace_seconds.get(channel, 0.0)

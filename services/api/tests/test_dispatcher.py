@@ -1261,6 +1261,38 @@ async def test_review_request_without_an_active_subscription_is_never_sent(
 
 
 @pytest.mark.asyncio
+async def test_stop_during_the_pacing_wait_means_zero_provider_calls_and_no_fallback(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    row_id = _seed_marketing(
+        store,
+        {
+            "notif_prefs": {"whatsapp": True, "email": True},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+        },
+    )
+
+    async def stop_arrives_while_waiting(channel: str, *, now: Any) -> None:
+        # The person texts STOP while the dispatcher sleeps on the channel pace.
+        store.profiles["user-1"]["notif_prefs"] = {"whatsapp": False, "sms": False, "email": False}
+        store.profiles["user-1"]["whatsapp_opt_in_at"] = None
+
+    monkeypatch.setattr(dispatcher, "_apply_channel_pace", stop_arrives_while_waiting)
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "consent_revoked_before_send"
+    assert len(store.outbox) == 1  # no fallback channel either
+
+
+@pytest.mark.asyncio
 async def test_review_request_with_missing_subscription_key_is_never_sent(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
