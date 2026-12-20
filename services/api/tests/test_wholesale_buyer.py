@@ -378,3 +378,20 @@ def test_retail_line_commission_unchanged() -> None:
 def test_vendor_override_still_wins_on_wholesale_line() -> None:
     _, result = _commission(wholesale=True, override=(0, "ovr-1"))
     assert result.commission_ngwee == 0
+
+
+def test_supplies_hide_listing_of_unapproved_canonical_product(make_client: Any) -> None:
+    store = _store(True)
+    pending = _listing("99999999-9999-9999-9999-999999999999")
+    pending["products"] = {"name": "Pending item", "status": "pending"}
+    approved = _listing("88888888-8888-8888-8888-888888888888")
+    approved["products"] = {"name": "Approved item", "status": "active"}
+    store["vendor_listings"] += [pending, approved]
+    app = create_app()
+    app.dependency_overrides[get_supabase_client] = lambda: _Service(store)
+    app.dependency_overrides[get_business_access] = lambda: BusinessAccess(None, None, False)
+    client = TestClient(app)
+    ids = [i["id"] for i in client.get("/supplies").json()["items"]]
+    assert "99999999-9999-9999-9999-999999999999" not in ids
+    assert "88888888-8888-8888-8888-888888888888" in ids
+    assert client.get("/supplies/99999999-9999-9999-9999-999999999999").status_code == 404

@@ -64,9 +64,14 @@ def best_price_ngwee(base_price_ngwee: int, tiers: list[dict[str, int]]) -> int:
     return min([base_price_ngwee, *(t["price_ngwee"] for t in tiers)])
 
 
+def _product_visible(row: dict[str, Any]) -> bool:
+    """Canonical product moderation gate (same rule as cart ``apply_product_gate``)."""
+    return all(p.get("status") in (None, "active") for p in _nested(row.get("products")))
+
+
 def _eligible_row(row: dict[str, Any]) -> bool:
     vendor = _nested(row.get("vendors"))
-    return (
+    return _product_visible(row) and (
         row.get("status") == "active"
         and row.get("wholesale") is True
         and bool(vendor)
