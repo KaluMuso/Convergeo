@@ -7,7 +7,7 @@ Goal: next Sunday's release is done with only King's Approve clicks.
 
 **What you click**
 
-1. Actions → "Release" → Run workflow. Pick `mode`: `dry-run` (default) or `release`. Leave `sha` empty to use the newest green master commit, or paste a 40-character SHA. Leave `allow_destructive_migrations` off.
+1. Actions → "Release cut" → Run workflow (from `master`). Leave `sha` empty for the newest green master commit, or paste a 40-character SHA. It creates `release/pilot-N` and prints the link. Then Actions → "Release" → Run workflow, and in "Use workflow from" pick that `release/pilot-N` branch (the production environment only accepts `release/*`, and the run's ref decides that). Pick `mode`: `dry-run` (default) or `release`. Leave `allow_destructive_migrations` off.
 2. Wait for the **Plan** job. Open its summary. It shows: the SHA and the PRs in it, the pending prod migrations (file names, plus a red line for anything that drops, renames or rewrites data), the previous API image and Vercel deployment ids (the rollback targets), and the n8n workflows that changed.
 3. Click **Review deployments → production → Approve** (only you can). Nothing touches prod before this click.
 4. Watch the run. It goes: backup → migrations → API blue/green → health gate → Vercel promote → smoke → notify. You do nothing else.
@@ -28,7 +28,7 @@ New file `.github/workflows/release.yml`, `workflow_dispatch` only, GitHub-hoste
 
 | Job | Environment | Secrets | What it does |
 |---|---|---|---|
-| `plan` | none (read-only token) | none | Resolves the SHA, checks master CI is green for it (reuses `scripts/ci/require_green_master.py`), creates or confirms `release/pilot-N` (see 3), lists pending prod migrations by diffing `supabase/migrations` against the prod ledger (read-only DB URL, see 4), runs the additive check, writes the approval summary. In `dry-run` it stops here. |
+| `plan` | `production-readonly` | read-only DB URL, Vercel read token | Resolves the SHA, checks master CI is green for it (reuses `scripts/ci/require_green_master.py`), creates or confirms `release/pilot-N` (see 3), lists pending prod migrations by diffing `supabase/migrations` against the prod ledger (read-only DB URL, see 4), runs the additive check, writes the approval summary. In `dry-run` it stops here. |
 | `approve` | `production` (required reviewer: King) | none | Empty gate job. The Approve click happens here. |
 | `backup` | `production` | prod backup SSH forced command | Runs `/usr/local/bin/vergeo5-db-backup manual` through a forced-command key, confirms the file in R2. |
 | `migrate` | `production` | `SUPABASE_ACCESS_TOKEN`, `PROD_DB_PASSWORD` | `supabase db push` for the listed files only. |
@@ -43,7 +43,7 @@ The existing `deploy-production.yml` and `promote-production-frontends.yml` stay
 ## 3. Branch and environment rules
 
 - Environment `production`: required reviewer King, `prevent self-review` off (he is the only reviewer), deployment branches limited to `release/*`. All prod secrets live only in this environment. The `plan` job needs no prod secrets except a read-only DB URL, which is its own environment secret on a second environment `production-readonly` (no reviewer, branch rule `release/*` and `master`), so the summary can be built before the Approve.
-- `plan` creates `release/pilot-N` from the chosen SHA through the GitHub API (`git/refs`), where N = highest existing + 1. The existing deploy guard (`production_deploy_identity.py`, #1609) already accepts `release/pilot-*`. If branch creation by the workflow token is blocked by the ruleset, King adds a bypass for `github-actions` on `release/*` once (his setting, not ours).
+- A GitHub run's ref is fixed when it starts, so a run started from `master` can never satisfy a `release/*` environment rule. The branch is therefore cut by a separate small workflow, `release-cut.yml` (dispatch from `master`, `contents: write`, no prod secrets, no environment). It checks master CI is green for the SHA, creates `release/pilot-N` (N = highest existing + 1) through the GitHub API (`git/refs`) and prints the dispatch link. `release.yml` then refuses to start unless `github.ref` is `release/pilot-*` and `github.sha` equals the SHA it plans. The existing deploy guard (`production_deploy_identity.py`, #1609) already accepts `release/pilot-*`. If branch creation by the workflow token is blocked by the ruleset, King adds a bypass for `github-actions` on `release/*` once, or creates the branch himself as today; `release.yml` works the same either way.
 - Dry-run uses the same jobs with every write step replaced by an echo, and runs from `master` against `production-readonly`, so it can be tried any time with no Approve.
 
 ## 4. Migration step and the additive check
@@ -63,7 +63,7 @@ The existing `deploy-production.yml` and `promote-production-frontends.yml` stay
 
 ## 6. Vercel promote
 
-Reuse `scripts/ops/vercel_promote.sh` (REST, no CLI, has `--dry-run`). Needs: the READY production deployment of each project for the SHA (the build already exists because master builds Vercel production; promote does not rebuild). The job fails if a project has no READY deployment for the SHA. Order: customer, vendor, admin, one at a time, probe after each (`scripts/ops/probe-frontends.sh`). Previous deployment ids are recorded before promote and used for rollback.
+Reuse `scripts/ops/vercel_promote.sh` (REST, no CLI, has `--dry-run`). Needs: the READY production-target deployment of each project for the SHA. Master is the Vercel Production Branch, so those builds exist before the Approve, but they are only built, not live, because King's rule is that Vercel auto-assign of production domains is OFF (see the 17 Dec runbook: "built, NOT promoted"). That setting is load-bearing: `plan` reads each project's `autoAssignCustomDomains` setting through the Vercel API and fails with a clear message if it is on, so "nothing is live before Approve" is checked, not assumed. The remaining exposure is a frontend built for a new API running against the old API for the minutes between the API switch and the promote; promote runs only after the API health gate, and releases must keep API changes backward compatible with the previous web build (already the additive rule). The job fails if a project has no READY deployment for the SHA. Order: customer, vendor, admin, one at a time, probe after each (`scripts/ops/probe-frontends.sh`). Previous deployment ids are recorded before promote and used for rollback.
 
 ## 7. n8n as code
 
@@ -81,6 +81,7 @@ Finish #1307 (admin flag toggles with grouped flags and a confirm dialog on mone
 ## 9. Build plan (separate draft PRs, each reviewed by Codex)
 
 1. Docs: this file.
+1b. `release-cut.yml` (cut `release/pilot-N`, no secrets).
 2. `scripts/ci/check_additive_migrations.py` plus tests (fixtures: add column, drop column, rename, UPDATE without WHERE, comments).
 3. `release.yml` in dry-run-only form: plan job, summary, branch creation, no prod jobs. Tested with `act`-style lint and a real dry-run from a branch.
 4. Release write jobs (backup, migrate, deploy-api, promote-web, smoke, rollback, notify) behind `mode=release`, plus the SSH wrapper copy and install steps. Needs King's host work and secrets before it can run; a `gate-change-king` PR.
