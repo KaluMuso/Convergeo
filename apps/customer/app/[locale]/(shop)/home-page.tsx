@@ -40,6 +40,7 @@ import {
   HomeFeed,
   loadHomeFeedFirstPage,
 } from "./_components/home-feed/home-feed";
+import { HomeMobileFooter } from "./_components/home-feed/home-mobile-footer";
 import {
   HomeListingStream,
   listingIdsOf,
@@ -504,6 +505,16 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       <Suspense fallback={<HomeRailFallback testId="home-rails-fallback" rows={2} />}>
         <HomeLowerSections />
       </Suspense>
+      <HomeMobileFooter
+        locale={locale}
+        labels={{
+          navLabel: t("home.mobileFooter.navLabel"),
+          terms: t("home.mobileFooter.terms"),
+          returns: t("home.mobileFooter.returns"),
+          help: t("home.mobileFooter.help"),
+          contact: t("home.mobileFooter.contact"),
+        }}
+      />
       <BackToTop label={t("plp.backToTop")} />
     </div>
   );
