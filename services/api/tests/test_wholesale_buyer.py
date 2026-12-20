@@ -36,6 +36,7 @@ class _Q:
         self.store, self.table_name = store, table
         self.filters: list[tuple[str, str, Any]] = []
         self.single = False
+        self.window: tuple[int, int] | None = None
 
     def select(self, *_a: Any, **_k: Any) -> _Q:
         return self
@@ -54,6 +55,10 @@ class _Q:
     def limit(self, *_a: Any) -> _Q:
         return self
 
+    def range(self, start: int, end: int) -> _Q:
+        self.window = (start, end)
+        return self
+
     def maybe_single(self) -> _Q:
         self.single = True
         return self
@@ -68,6 +73,8 @@ class _Q:
                 rows = [r for r in rows if r.get(col) == val]
             else:
                 rows = [r for r in rows if r.get(col) in val]
+        if self.window is not None:
+            rows = rows[self.window[0] : self.window[1] + 1]
         if self.single:
             return SimpleNamespace(data=rows[0] if rows else None)
         return SimpleNamespace(data=rows)
@@ -395,3 +402,28 @@ def test_supplies_hide_listing_of_unapproved_canonical_product(make_client: Any)
     assert "99999999-9999-9999-9999-999999999999" not in ids
     assert "88888888-8888-8888-8888-888888888888" in ids
     assert client.get("/supplies/99999999-9999-9999-9999-999999999999").status_code == 404
+
+
+def test_list_supplies_pages_past_the_scan_batch_and_filtered_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.wholesale import catalog
+
+    monkeypatch.setattr(catalog, "SUPPLIES_MAX_ROWS", 2)
+    ids = [f"{n:08d}-0000-0000-0000-000000000000" for n in range(1, 8)]
+    hidden = {ids[1], ids[2], ids[3]}  # demo rows interleaved: whole batch hidden
+    store = _store(True)
+    store["vendor_listings"] = [_listing(i) for i in ids]
+    store["listing_images"] = [
+        {"listing_id": i, "cloudinary_public_id": "demo/seed" if i in hidden else "real/x"}
+        for i in ids
+    ]
+    client = _Client(store)
+    seen: list[str] = []
+    cursor: int | None = 0
+    for _ in range(10):
+        page, cursor = catalog.list_supplies(client, cursor=cursor or 0, limit=2)
+        seen.extend(i["id"] for i in page)
+        if cursor is None:
+            break
+    assert seen == [i for i in ids if i not in hidden]

@@ -74,18 +74,18 @@ def _guard(service: Any) -> None:
 async def supplies_list(
     response: Response,
     service: Annotated[Any, Depends(get_supabase_client)],
-    cursor: Annotated[int, Query(ge=0, le=10_000)] = 0,
+    cursor: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE_MAX)] = PAGE_SIZE_DEFAULT,
 ) -> SuppliesListResponse:
     _guard(service)
-    items = await run_in_threadpool(list_supplies, service.client)
-    page = items[cursor : cursor + limit]
-    end = cursor + limit
+    items, next_pos = await run_in_threadpool(
+        lambda: list_supplies(service.client, cursor=cursor, limit=limit)
+    )
     response.headers["Cache-Control"] = "public, max-age=30"
     return SuppliesListResponse(
-        items=[SupplyItem(**row) for row in page],
+        items=[SupplyItem(**row) for row in items],
         total=len(items),
-        next_cursor=str(end) if end < len(items) else None,
+        next_cursor=str(next_pos) if next_pos is not None else None,
     )
 
 

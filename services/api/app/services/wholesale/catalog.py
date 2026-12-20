@@ -141,18 +141,46 @@ def _public_rows(client: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]
     ]
 
 
-def list_supplies(client: Any) -> list[dict[str, Any]]:
-    response = (
-        client.table("vendor_listings")
-        .select(SELECT)
-        .eq("status", "active")
-        .eq("wholesale", True)
-        .eq("vendors.status", "active")
-        .order("created_at", desc=True)
-        .limit(SUPPLIES_MAX_ROWS)
-        .execute()
-    )
-    return [shape_item(r) for r in _public_rows(client, _rows(response))]
+def list_supplies(
+    client: Any, *, cursor: int = 0, limit: int = 24
+) -> tuple[list[dict[str, Any]], int | None]:
+    """One page of public supplies plus the next raw-scan cursor (None = end).
+
+    The cursor is a position in the newest-first scan of active wholesale rows,
+    not in the filtered list, so rows dropped by moderation/demo filters never
+    hide older eligible inventory. Scans in SUPPLIES_MAX_ROWS batches until the
+    page is full or the table is exhausted.
+    """
+    items: list[dict[str, Any]] = []
+    pos = max(0, cursor)
+    while len(items) < limit:
+        response = (
+            client.table("vendor_listings")
+            .select(SELECT)
+            .eq("status", "active")
+            .eq("wholesale", True)
+            .eq("vendors.status", "active")
+            .order("created_at", desc=True)
+            .order("id", desc=True)
+            .range(pos, pos + SUPPLIES_MAX_ROWS - 1)
+            .execute()
+        )
+        raw = _rows(response)
+        if not raw:
+            return items, None
+        visible = _public_rows(client, raw)
+        room = limit - len(items)
+        if len(visible) > room:
+            # Resume right after the last row we return, not after the batch.
+            last = visible[room - 1]
+            offset = next(i for i, r in enumerate(raw) if r["id"] == last["id"]) + 1
+            items.extend(shape_item(r) for r in visible[:room])
+            return items, pos + offset
+        items.extend(shape_item(r) for r in visible)
+        pos += len(raw)
+        if len(raw) < SUPPLIES_MAX_ROWS:
+            return items, None
+    return items, pos
 
 
 def get_supply(client: Any, listing_id: str) -> dict[str, Any] | None:
