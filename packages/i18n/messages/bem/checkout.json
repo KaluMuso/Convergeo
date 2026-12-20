@@ -391,7 +391,8 @@
       "platformFee": "⚠ Ticket service fee",
       "discount": "Kuponi {code}",
       "estimatedReady": "⚠ Estimated ready by {date}",
-      "estimatedDelivery": "⚠ Estimated delivery by {date}"
+      "estimatedDelivery": "⚠ Estimated delivery by {date}",
+      "whatsappUpdatesTo": "Ifyabipa pa WhatsApp fikaya ku {number}"
     },
     "stepAnnouncement": "Step {current} ya {total}",
     "steps": {
