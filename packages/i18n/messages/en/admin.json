@@ -142,6 +142,19 @@
         "error": "Could not load returns.",
         "lane": "Lane {lane}",
         "openOrder": "Open order"
+      },
+      "codHandover": {
+        "title": "COD awaiting handover",
+        "subtitle": "Cash-on-delivery dispatches still in flight — cash is collected at handover. Read-only.",
+        "empty": "No COD orders are waiting for handover.",
+        "loading": "Loading COD handover queue…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view this queue.",
+        "error": "Could not load the COD handover queue.",
+        "openOrder": "Open order",
+        "codAmount": "Collect {amount}",
+        "paidAtDoor": "Paid at door (mobile money)",
+        "dispatchStatus": "Dispatch"
       }
     }
   },
