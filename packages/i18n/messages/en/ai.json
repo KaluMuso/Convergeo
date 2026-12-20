@@ -77,7 +77,7 @@
   "ai.faq.pickup.q": "Can I pick up my order?",
   "ai.faq.pickup.a": "Yes. Choose pickup at checkout and collect from the vendor's branch. Show the pickup code from your order page when you collect.",
   "ai.faq.cod.q": "Can I pay cash on delivery?",
-  "ai.faq.cod.a": "Cash on delivery is available for orders up to K500 — you pay the rider when your order arrives. For larger totals, pay with MTN or Airtel Mobile Money or card at checkout.",
+  "ai.faq.cod.a": "Cash on delivery is available for orders up to K500, including delivery — you pay the rider when your order arrives. For larger totals, pay with MTN or Airtel Mobile Money or card at checkout.",
   "ai.faq.escrow.q": "Is my money safe?",
   "ai.faq.escrow.a": "When you pay with MTN or Airtel Mobile Money or card, Convergeo holds the money in escrow until you confirm delivery. The seller is paid only after that.",
   "ai.faq.payment.q": "How can I pay?",
