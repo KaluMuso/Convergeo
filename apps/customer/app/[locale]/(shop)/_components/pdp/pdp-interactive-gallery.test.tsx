@@ -292,6 +292,24 @@ describe("PdpInteractiveBody gallery (digest 1378788464 regression)", () => {
     );
   });
 
+  it("marks an illustration in the thumbnail strip and in the full-screen view", async () => {
+    renderBody({
+      listingImages: [
+        { publicId: "listings/v1/real-photo", alt: "Itel A70 front" },
+        { publicId: "listings/v1/illustration/ai_abc_1", alt: "Itel A70 drawing" },
+      ],
+    });
+
+    expect(await screen.findByTestId("gallery-thumb-illustration-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("gallery-thumb-illustration-0")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("gallery-thumb-1"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Open full-screen image viewer" })[0]!);
+    expect(await screen.findByTestId("pdp-lightbox-illustration-label")).toHaveTextContent(
+      "Illustration, not the actual product",
+    );
+  });
+
   it("shows a labelled empty-gallery state when no images exist", () => {
     renderBody({ listingImages: [], productImages: [] });
 
