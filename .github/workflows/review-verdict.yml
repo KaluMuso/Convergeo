@@ -49,4 +49,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_ACTION: ${{ github.event.action }}
           RUN_ID: ${{ github.run_id }}
+          # Read-only role on the STAGING database (never prod). Empty on fork PRs and when unset:
+          # the script then uses the `staging-pushed` label rule only.
+          STAGING_MIGRATIONS_RO_DB_URL: ${{ secrets.STAGING_MIGRATIONS_RO_DB_URL }}
         run: python3 scripts/ci/review_verdict.py

@@ -22,6 +22,12 @@ Rules (see docs/ops/review-verdict-check.md):
   * ``staging-pushed`` and ``gate-change-king`` only count when the latest ``labeled``
     event for them has actor id King's and no GitHub App (``performed_via_github_app``);
     otherwise they are ignored (fail closed).
+  * Alternative to the label: when the secret ``STAGING_MIGRATIONS_RO_DB_URL`` (a read-only
+    role on the STAGING database) is available, a migration PR also passes this rule if every
+    changed file is a newly ADDED ``supabase/migrations/<14-digit version>_*.sql`` whose version is
+    already recorded in staging's ``supabase_migrations.schema_migrations``. Anything else
+    (edited/renamed/removed migration, config.toml, seed.sql, DB unreachable, URL not staging)
+    falls back to the label. Prod is never contacted.
   * ``review-approved``, ``staging-pushed`` (migration PRs) and ``gate-change-king`` (gate
     PRs) are stale when applied before the moment the head first existed, on EVERY event (so
     a cancelled ``synchronize`` run cannot leave a stale label). That moment is
@@ -39,6 +45,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -56,6 +63,12 @@ MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
 # dedicated machine account for automation.
 KING_ID = "166307644"
 KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
+# Staging-recorded migrations (read-only DB check). The URL must name the staging project and
+# must never name prod: anything else is refused and the label rule applies.
+STAGING_DB_ENV = "STAGING_MIGRATIONS_RO_DB_URL"
+STAGING_REF = "iyasmrmbcrvlfxpzescb"
+PROD_REF = "dpadrlxukcjbewpqympu"
+MIGRATION_FILE_RE = re.compile(r"supabase/migrations/(\d{14})_[A-Za-z0-9_.-]+\.sql")
 GATE_PATHS = (".github/workflows/review-verdict.yml",)
 GATE_PREFIXES = ("scripts/ci/review_verdict",)
 
@@ -68,6 +81,39 @@ def touches_gate(files: list[str]) -> bool:
 def touches_migrations(files: list[str]) -> bool:
     """True when any changed file (incl. rename sources) changes the database schema/config."""
     return any(f.startswith(MIGRATION_PREFIX) or f in MIGRATION_PATHS for f in files)
+
+
+def migration_version(path: str) -> str | None:
+    """The 14-digit version of a well-formed migration path, else None."""
+    m = MIGRATION_FILE_RE.fullmatch(path)
+    return m.group(1) if m else None
+
+
+def migrations_recorded_on_staging(
+    changes: list[tuple[str, str, str]], recorded: set[str]
+) -> tuple[bool, str]:
+    """True when every database-touching change in the PR is an added migration file whose
+    version is already recorded on staging.
+
+    ``changes`` are (status, filename, previous_filename) from the PR files API. Edited, renamed,
+    removed or non-migration database files (config.toml, seed.sql) are never covered: fail closed.
+    """
+    relevant = [
+        c for c in changes
+        if c[1].startswith(MIGRATION_PREFIX) or c[1] in MIGRATION_PATHS
+        or c[2].startswith(MIGRATION_PREFIX) or c[2] in MIGRATION_PATHS
+    ]
+    if not relevant:
+        return False, "no database files in the PR"
+    for status, filename, previous in relevant:
+        if status != "added" or previous:
+            return False, f"'{filename}' is {status}, not a plain new migration file"
+        version = migration_version(filename)
+        if version is None:
+            return False, f"'{filename}' is not a <14-digit version>_name.sql migration"
+        if version not in recorded:
+            return False, f"version {version} is not recorded on staging yet"
+    return True, f"all {len(relevant)} migration file(s) are recorded on staging"
 
 
 def evaluate(
@@ -134,6 +180,54 @@ def _changed_files(repo: str, number: str) -> list[str]:
         files.append(GATE_PATHS[0])
         files.append(MIGRATION_PREFIX + "<truncated listing>")
     return files
+
+
+def _migration_changes(repo: str, number: str) -> list[tuple[str, str, str]]:
+    """(status, filename, previous_filename) for every changed file of the PR."""
+    out = _gh(
+        "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
+        "--jq", '.[]|[.status, .filename, (.previous_filename // "")]|@tsv',
+    )
+    rows = []
+    for line in out.splitlines():
+        if line:
+            parts = line.split("\t") + ["", ""]
+            rows.append((parts[0], parts[1], parts[2]))
+    return rows
+
+
+def _staging_versions(url: str) -> set[str] | None:
+    """Versions recorded in staging's schema_migrations via a read-only role, or None.
+
+    Refuses a URL that does not name the staging project or that names prod. The URL is passed to
+    psql as an argument only (GitHub masks the secret in logs); errors print no connection details.
+    """
+    if STAGING_REF not in url or PROD_REF in url:
+        print(f"::warning::{STAGING_DB_ENV} does not name the staging project only; ignored.")
+        return None
+    try:
+        out = subprocess.run(
+            ["psql", "-X", "-At", "-v", "ON_ERROR_STOP=1", url, "-c",
+             "select version from supabase_migrations.schema_migrations"],
+            check=True, capture_output=True, text=True, timeout=45,
+            env={**os.environ, "PGCONNECT_TIMEOUT": "15"},
+        ).stdout
+    except (subprocess.SubprocessError, OSError):
+        print("::warning::could not read staging's migration list; using the label rule.")
+        return None
+    return {line.strip() for line in out.splitlines() if line.strip()}
+
+
+def _staging_covers_migrations(repo: str, number: str) -> bool:
+    url = os.environ.get(STAGING_DB_ENV, "").strip()
+    if not url:
+        return False
+    versions = _staging_versions(url)
+    if versions is None:
+        return False
+    ok, why = migrations_recorded_on_staging(_migration_changes(repo, number), versions)
+    print(f"Staging migration check: {why}.")
+    return ok
 
 
 def _label_events(repo: str, number: str, label: str) -> list[tuple[str, str, str]]:
@@ -272,7 +366,10 @@ def main() -> int:
             ):
                 _drop_label(repo, number, label, labels, "New head")
 
-    ok, message = evaluate(labels, draft, touches_gate(files), migrations)
+    needs_label = migrations
+    if migrations and STAGING_PUSHED not in labels and _staging_covers_migrations(repo, number):
+        needs_label = False
+    ok, message = evaluate(labels, draft, touches_gate(files), needs_label)
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

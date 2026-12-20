@@ -15,6 +15,8 @@ from review_verdict import (
     evaluate,
     head_threshold,
     last_actor_is_king,
+    migration_version,
+    migrations_recorded_on_staging,
     touches_gate,
     touches_migrations,
 )
@@ -314,3 +316,109 @@ class MigrationGateTests(unittest.TestCase):
         self.assertIsNotNone(types)
         listed = {t.strip() for t in types.group(1).split(",")}
         self.assertTrue({"labeled", "unlabeled"} <= listed)
+
+
+class StagingRecordedTests(unittest.TestCase):
+    OK = "supabase/migrations/20261210120000_vendor_tpin.sql"
+
+    def test_version_parse(self) -> None:
+        self.assertEqual(migration_version(self.OK), "20261210120000")
+        self.assertIsNone(migration_version("supabase/migrations/notes.md"))
+        self.assertIsNone(migration_version("supabase/migrations/sub/20261210120000_x.sql"))
+
+    def test_added_and_recorded_passes(self) -> None:
+        ok, _ = migrations_recorded_on_staging([("added", self.OK, "")], {"20261210120000"})
+        self.assertTrue(ok)
+
+    def test_not_recorded_fails(self) -> None:
+        self.assertFalse(migrations_recorded_on_staging([("added", self.OK, "")], {"1"})[0])
+
+    def test_one_unrecorded_among_many_fails(self) -> None:
+        other = "supabase/migrations/20261211000000_b.sql"
+        changes = [("added", self.OK, ""), ("added", other, "")]
+        self.assertFalse(migrations_recorded_on_staging(changes, {"20261210120000"})[0])
+
+    def test_edit_rename_remove_never_covered(self) -> None:
+        rec = {"20261210120000"}
+        for status in ("modified", "removed", "renamed", "changed"):
+            self.assertFalse(migrations_recorded_on_staging([(status, self.OK, "")], rec)[0])
+        self.assertFalse(migrations_recorded_on_staging(
+            [("added", self.OK, "supabase/migrations/20250101000000_old.sql")], rec)[0])
+
+    def test_config_and_seed_need_the_label(self) -> None:
+        rec = {"20261210120000"}
+        self.assertFalse(migrations_recorded_on_staging(
+            [("added", self.OK, ""), ("modified", "supabase/config.toml", "")], rec)[0])
+
+    def test_pr_without_database_files_is_not_covered(self) -> None:
+        self.assertFalse(migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1"})[0])
+
+    def test_non_database_files_alongside_are_ignored(self) -> None:
+        ok, _ = migrations_recorded_on_staging(
+            [("added", self.OK, ""), ("modified", "apps/x.ts", "")], {"20261210120000"})
+        self.assertTrue(ok)
+
+
+class StagingRecordedFlowTests(unittest.TestCase):
+    """main() with the staging DB check mocked: label-free pass, and the fail-closed fallbacks."""
+
+    def _run(self, versions, env_url="postgresql://gate.iyasmrmbcrvlfxpzescb@h/postgres",
+             status="added", labels="review-approved"):
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        import review_verdict as rv
+
+        path = "supabase/migrations/20261210120000_x.sql"
+
+        def fake_gh(*args: str) -> str:
+            joined = " ".join(args)
+            if "/labels" in joined and "-X" not in args:
+                return labels
+            if "/events" in joined:
+                return "2026-12-10T10:00:03Z\t166307644\t"
+            if "/pulls/7/files" in joined:
+                return f"{status}\t{path}\t" if "status" in joined else path
+            if "/commits/" in joined:
+                return "2026-12-10T09:00:00Z"
+            if "head_sha=" in joined:
+                return "2026-12-10T09:00:01Z"
+            return ""
+
+        env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": "labeled", "PR_DRAFT": "false",
+               "RUN_ID": "99", "PR_HEAD_SHA": "abc"}
+        if env_url:
+            env[rv.STAGING_DB_ENV] = env_url
+        with mock.patch.object(rv, "_gh", fake_gh), \
+                mock.patch.object(rv, "_staging_versions", lambda url: versions), \
+                mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+            if not env_url:
+                os.environ.pop(rv.STAGING_DB_ENV, None)
+            return rv.main()
+
+    def test_recorded_migration_passes_without_label(self) -> None:
+        self.assertEqual(self._run({"20261210120000"}), 0)
+
+    def test_unrecorded_migration_fails(self) -> None:
+        self.assertEqual(self._run({"20261209000000"}), 1)
+
+    def test_db_unreachable_falls_back_to_label(self) -> None:
+        self.assertEqual(self._run(None), 1)
+
+    def test_no_secret_falls_back_to_label(self) -> None:
+        self.assertEqual(self._run({"20261210120000"}, env_url=""), 1)
+
+    def test_edited_migration_needs_label_even_if_recorded(self) -> None:
+        self.assertEqual(self._run({"20261210120000"}, status="modified"), 1)
+
+    def test_still_needs_review_approval(self) -> None:
+        self.assertEqual(self._run({"20261210120000"}, labels=""), 1)
+
+    def test_url_guard_refuses_prod_and_unknown(self) -> None:
+        import review_verdict as rv
+        self.assertIsNone(rv._staging_versions("postgresql://u.dpadrlxukcjbewpqympu@h/postgres"))
+        self.assertIsNone(rv._staging_versions("postgresql://u@h/postgres"))
+        self.assertIsNone(rv._staging_versions(
+            "postgresql://u.iyasmrmbcrvlfxpzescb@h/x?o=dpadrlxukcjbewpqympu"))

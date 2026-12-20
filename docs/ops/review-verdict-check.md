@@ -42,6 +42,41 @@ can be back-dated, so the run record and force-push event back it up. If the com
 run record is unknown (empty `PR_HEAD_SHA`, failed lookup, no run), labels are treated as
 stale. The workflow no longer cancels in-progress runs.
 
+## Staging push script and the staging-recorded rule
+
+**Script (King, Windows PowerShell 7):** `pwsh scripts/ops/push-staging.ps1 <PR#>` from inside your clone.
+It fetches the PR into a temp worktree, links it to STAGING only (`iyasmrmbcrvlfxpzescb`; the prod ref
+is hard-refused), copies in migrations staging has but the branch lacks (searched across all commits in
+the repo), shows `supabase migration list` and `db push --dry-run`, asks **Y/N**, pushes, runs
+`gh pr edit <PR#> --add-label staging-pushed`, re-runs the latest completed Review verdict run, and
+deletes the worktree (also on N or on failure). It uses your own `gh` login, which is what makes the
+label count as King's. Needs `supabase login` once; the staging DB password comes from
+`$env:SUPABASE_DB_PASSWORD` or a hidden prompt (never stored).
+
+**Gate rule:** when the repo secret `STAGING_MIGRATIONS_RO_DB_URL` exists, a migration PR passes the
+migration rule without the label if every changed database file is a newly *added*
+`supabase/migrations/<14 digits>_name.sql` whose version is already in staging's
+`supabase_migrations.schema_migrations`. Edited/renamed/removed migrations, `config.toml`, `seed.sql`,
+an unreachable DB, or a URL that does not name staging (or names prod) all fall back to the
+`staging-pushed` label. `review-approved` is still required. Prod is never contacted.
+
+**One-time setup (King):**
+1. Staging SQL editor (staging project only):
+   ```sql
+   create role gate_ro login password '<long random>' nosuperuser nocreatedb nocreaterole;
+   alter role gate_ro set default_transaction_read_only = on;
+   grant usage on schema supabase_migrations to gate_ro;
+   grant select on supabase_migrations.schema_migrations to gate_ro;
+   ```
+2. Dashboard (staging) > Connect > **Session pooler** URI (GitHub runners are IPv4-only; the direct host
+   is IPv6-only). Replace the user with `gate_ro.iyasmrmbcrvlfxpzescb` and the password with the new one.
+3. GitHub > Settings > Secrets and variables > Actions > New repository secret
+   `STAGING_MIGRATIONS_RO_DB_URL` = that URI.
+4. This PR edits the gate, so add the label `gate-change-king` (you, in the GitHub UI), after the last push.
+
+Residual risk: a same-repo PR could edit the workflow to print the secret. Gate edits need
+`gate-change-king`, the role is read-only on one table of staging, and rotating the password revokes it.
+
 ## How reviewer threads set the verdict
 
 Run these as the reviewer (a Claude GitHub App or King's token; labels added by the
