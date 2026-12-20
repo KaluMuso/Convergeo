@@ -63,7 +63,7 @@
     "updated": "Profile updated for {name}",
     "error": "Could not save your profile. Please try again.",
     "phoneFlow": {
-      "phoneAddHelp": "Add your mobile number to get order updates on WhatsApp. We will text you a code to confirm it.",
+      "phoneAddHelp": "Add your mobile number so we can reach you about your orders. We will text you a code to confirm it.",
       "phoneAdd": "Add phone number",
       "phoneChange": "Change phone number",
       "phoneCancel": "Cancel",

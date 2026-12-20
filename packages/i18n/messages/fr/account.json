@@ -61,7 +61,7 @@
     "updated": "Profil mis à jour pour {name}",
     "error": "Impossible d'enregistrer votre profil. Veuillez réessayer.",
     "phoneFlow": {
-      "phoneAddHelp": "Ajoutez votre numéro mobile pour recevoir les mises à jour de commande sur WhatsApp. Nous vous enverrons un code par SMS pour le confirmer.",
+      "phoneAddHelp": "Ajoutez votre numéro mobile pour que nous puissions vous joindre au sujet de vos commandes. Nous vous enverrons un code par SMS pour le confirmer.",
       "phoneAdd": "Ajouter un numéro",
       "phoneChange": "Changer de numéro",
       "phoneCancel": "Annuler",

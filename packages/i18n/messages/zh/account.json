@@ -61,7 +61,7 @@
     "updated": "已为 {name} 更新个人资料",
     "error": "无法保存您的个人资料。请重试。",
     "phoneFlow": {
-      "phoneAddHelp": "添加您的手机号码，即可通过 WhatsApp 接收订单更新。我们会发送短信验证码进行确认。",
+      "phoneAddHelp": "添加您的手机号码，以便我们就您的订单联系您。我们会发送短信验证码进行确认。",
       "phoneAdd": "添加手机号码",
       "phoneChange": "更换手机号码",
       "phoneCancel": "取消",
