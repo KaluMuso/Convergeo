@@ -12,6 +12,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
@@ -49,7 +50,10 @@ _PERMANENT_ERROR_CODES: frozenset[int] = frozenset(
     }
 )
 
-_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({408, 425, 429, 500, 502, 503, 504})
+_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({425, 429, 503})
+#: Gateway/server errors can arrive after Meta already accepted the message, so a resend could
+#: reach the customer twice: park for reconciliation instead of retrying.
+_UNCERTAIN_HTTP_STATUS: frozenset[int] = frozenset({408, 500, 502, 504})
 
 
 def _resolve_access_token(token_env: str) -> str:
@@ -97,7 +101,9 @@ def classify_whatsapp_error(
     error_subcode: int | None,
     error_message: str | None,
 ) -> FailureKind:
-    """Map Cloud API errors to retryable vs permanent failure taxonomy."""
+    """Map Cloud API errors to retryable vs permanent vs uncertain failure taxonomy."""
+    if http_status is not None and http_status in _UNCERTAIN_HTTP_STATUS:
+        return FailureKind.UNCERTAIN
     if http_status is not None and http_status in _RETRYABLE_HTTP_STATUS:
         return FailureKind.RETRYABLE
 
@@ -276,7 +282,7 @@ class WhatsAppAdapter:
             )
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

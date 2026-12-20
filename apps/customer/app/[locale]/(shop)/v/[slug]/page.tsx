@@ -652,9 +652,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
                 </span>
               ) : null}
               {show.products ? (
-                <span>
-                  {listings.length} {t("profile.statListings").toLowerCase()}
-                </span>
+                <span>{t("profile.statListingsCount", { count: listings.length })}</span>
               ) : null}
               {firstBranch ? <span>{firstBranch.landmark}</span> : null}
               {!hasAnyStat ? (
