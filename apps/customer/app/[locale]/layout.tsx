@@ -139,7 +139,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   }
 
   setRequestLocale(locale);
-  const pilotHide = await fetchPilotHideConfig();
+  const [pilotHide, storefront] = await Promise.all([
+    fetchPilotHideConfig(),
+    fetchStorefrontConfig(),
+  ]);
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
   const baseMessages = await getMessages();
   const legalMessages = await loadNamespace(locale as Locale, "legal");
   // `legal` is server-rendered only (footer links) — strip it from the client
@@ -301,7 +305,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
                       copyright={tLegal("footer.copyright", { year, appName })}
                       columns={footerColumns}
                       paymentNote={tCommon("paymentTrust.footerPaymentNote")}
-                      tagline={tCommon("meta.defaultDescription")}
+                      tagline={
+                        productsOnlyPilot
+                          ? tCommon("meta.defaultDescriptionProducts")
+                          : tCommon("meta.defaultDescription")
+                      }
                       // Pilot is cash on delivery only: no escrow claim site-wide.
                       sealLabel={tCommon("paymentTrust.footerSeal")}
                       LinkComponent={Link}
