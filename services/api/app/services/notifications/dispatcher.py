@@ -829,6 +829,17 @@ class NotificationDispatcher:
         if not self.mark_send_started(row_id, payload=original_payload, now=now):
             return "skipped"
         result = await adapter.send(message)
+        if not result.success and result.failure_kind is FailureKind.UNCERTAIN:
+            # Timeout or dropped connection after the request left: the provider may well have
+            # accepted it. Never retry and never fall back (either could double-notify): park
+            # the row for reconciliation like any other delivery-unknown send.
+            logger.error(
+                "Provider outcome unknown after transport error; parking without resend",
+                extra={"event": "outbox_delivery_unknown", "row_id": row_id, "channel": channel},
+            )
+            if self.mark_delivery_unknown(row_id, payload=original_payload):
+                return "failed"
+            return "skipped"
         if result.success:
             if self.mark_sent(
                 row_id,

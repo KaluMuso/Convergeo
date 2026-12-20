@@ -1106,6 +1106,38 @@ async def test_row_with_unrecorded_send_attempt_is_parked_not_resent(
 
 
 @pytest.mark.asyncio
+async def test_uncertain_transport_failure_parks_row_and_never_resends_or_falls_back(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Provider may have accepted before the response timed out: one send, ever."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-timeout")
+    attempts = {"n": 0}
+    original_send = noop.send
+
+    async def timing_out(message: Any) -> SendResult:
+        attempts["n"] += 1
+        return SendResult(success=False, failure_kind=FailureKind.UNCERTAIN, message="timeout")
+
+    noop.send = timing_out  # type: ignore[method-assign]
+    try:
+        stats = await dispatcher.run_batch(now=datetime.now(UTC))
+        later = datetime.now(UTC) + timedelta(hours=2)
+        await dispatcher.run_batch(now=later)
+    finally:
+        noop.send = original_send  # type: ignore[method-assign]
+
+    assert attempts["n"] == 1  # no second send, even long after any backoff would have elapsed
+    assert stats.failed == 1
+    row = store.outbox[seeded["id"]]
+    assert row["status"] == "failed"
+    assert row["payload"]["delivery_unknown"] is True
+    assert "_send_started_at" not in row["payload"]
+    assert len(store.outbox) == 1  # no fallback channel queued
+
+
+@pytest.mark.asyncio
 async def test_send_marker_is_cleared_after_a_normal_send(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
