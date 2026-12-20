@@ -19,7 +19,7 @@ type PendingImpression = {
  * byte-identical payloads). Values match `record_listing_view` (home|plp|storefront|pdp|unknown).
  */
 export function surfaceFromPath(pathname: string | null | undefined): string {
-  const segment = pathname?.replace(/^\/(en|bem|nya|fr|zh)(?=\/|$)/, "").split("/")[1];
+  const segment = pathname?.replace(/^\/(en|bem|nya|fr|zh|sw)(?=\/|$)/, "").split("/")[1];
   if (!segment) {
     return pathname ? "home" : "unknown";
   }
