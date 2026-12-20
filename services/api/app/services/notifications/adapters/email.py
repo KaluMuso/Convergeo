@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
@@ -779,16 +780,16 @@ class ResendEmailAdapter:
                 },
             )
             return SendResult(success=True)
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message="Resend timeout",
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:
