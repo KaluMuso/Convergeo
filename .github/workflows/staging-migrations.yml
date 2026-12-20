@@ -1,0 +1,49 @@
+name: Staging migrations
+
+# Required status check "Staging migrations" (job name = nothing; the script posts the check run).
+# Runs on `workflow_run`, so GitHub always uses THIS file from the default branch, never a PR's
+# copy. It checks out the default branch's scripts/ci only and never PR code; the staging
+# read-only secret exists only in this workflow. Docs: docs/ops/review-verdict-check.md
+on:
+  workflow_run:
+    workflows: ["Review verdict"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  actions: read
+  checks: write
+
+concurrency:
+  group: staging-migrations-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  staging-migrations:
+    name: Evaluate staging migrations
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout default branch (gate script only)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Unit-test the rules
+        working-directory: scripts/ci
+        run: python3 -m unittest test_staging_migrations -v
+
+      - name: Evaluate and post the check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          # Read-only role on STAGING that can select only supabase_migrations.schema_migrations.
+          STAGING_MIGRATIONS_RO_DB_URL: ${{ secrets.STAGING_MIGRATIONS_RO_DB_URL }}
+        run: python3 scripts/ci/staging_migrations.py

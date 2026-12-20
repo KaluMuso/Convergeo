@@ -13,12 +13,11 @@ Rules (see docs/ops/review-verdict-check.md):
     ``scripts/ci/review_verdict*``) FAILS unless it carries ``gate-change-king``
     (only King applies that label).
 
-  * A PR that touches ``supabase/migrations/`` (or ``supabase/config.toml`` /
-    ``supabase/seed.sql``) FAILS unless it carries ``staging-pushed`` (King adds it after
-    his staging ``supabase db push``). Adding or removing the label re-runs the check (the
-    workflow listens to ``labeled``/``unlabeled``). A push drops ``staging-pushed`` the same
-    way it drops ``review-approved`` (when the PR touches those files), so each new head
-    needs a fresh staging push.
+  * The migration rule (database files need staging first) moved to the separate required check
+    "Staging migrations" (``staging_migrations.py``, runs from master via ``workflow_run`` so it
+    can hold the read-only staging secret). This script still drops a stale ``staging-pushed``
+    label on a new head (a push drops it the same way it drops ``review-approved``), and
+    still only trusts it when King applied it, but no longer fails a PR for lacking it.
   * ``staging-pushed`` and ``gate-change-king`` only count when the latest ``labeled``
     event for them has actor id King's and no GitHub App (``performed_via_github_app``);
     otherwise they are ignored (fail closed).
@@ -56,8 +55,11 @@ MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
 # dedicated machine account for automation.
 KING_ID = "166307644"
 KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
-GATE_PATHS = (".github/workflows/review-verdict.yml",)
-GATE_PREFIXES = ("scripts/ci/review_verdict",)
+GATE_PATHS = (
+    ".github/workflows/review-verdict.yml",
+    ".github/workflows/staging-migrations.yml",
+)
+GATE_PREFIXES = ("scripts/ci/review_verdict", "scripts/ci/staging_migrations")
 
 
 def touches_gate(files: list[str]) -> bool:
@@ -272,7 +274,8 @@ def main() -> int:
             ):
                 _drop_label(repo, number, label, labels, "New head")
 
-    ok, message = evaluate(labels, draft, touches_gate(files), migrations)
+    # The migration rule lives in the "Staging migrations" check now (see module docstring).
+    ok, message = evaluate(labels, draft, touches_gate(files), False)
     print(message)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
