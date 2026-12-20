@@ -30,11 +30,11 @@ import {
   type VendorAnalyticsSummary,
 } from "../../analytics/_lib/analytics-client";
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
-import { createServicesClient } from "../../services/_lib/services-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
+import { createServicesClient } from "../../services/_lib/services-client";
 import { homeKycCapabilitiesFromApplication } from "../_lib/home-kyc-capabilities";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
