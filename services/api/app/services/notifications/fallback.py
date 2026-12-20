@@ -56,6 +56,16 @@ def channel_enabled(channel: str, notif_prefs: dict[str, Any]) -> bool:
     return bool(value)
 
 
+def channel_consented(channel: str, notif_prefs: dict[str, Any]) -> bool:
+    """Strict consent for marketing: only an explicit ``True`` counts.
+
+    ``channel_enabled`` treats a missing preference as "yes", which is right for
+    transactional messages. Marketing must fail closed: missing, null or malformed
+    preferences mean no consent.
+    """
+    return notif_prefs.get(channel) is True
+
+
 def whatsapp_attempt_allowed(
     notif_prefs: dict[str, Any],
     *,
