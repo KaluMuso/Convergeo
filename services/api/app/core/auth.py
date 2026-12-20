@@ -318,6 +318,10 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/admin/orders/{order_id}/escrow"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/intervene"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/cod/confirm-collection"): "finance.operate",
+    ("POST", "/admin/orders/{order_id}/cod/confirm-phone"): (
+        "logistics.manage",
+        "finance.operate",
+    ),
     ("POST", "/admin/orders/{order_id}/cod/refuse-collection"): "finance.operate",
     ("POST", "/admin/disputes/{dispute_id}/decide"): "finance.operate",
     ("GET", "/admin/disputes/{dispute_id}/notes"): (

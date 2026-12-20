@@ -284,6 +284,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/disputes/{dispute_id}/notes": ADMIN_WRITE,
     "POST /admin/accounts/{user_id}/deactivate": SENSITIVE_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-collection": PAYMENT_WRITE,
+    "POST /admin/orders/{order_id}/cod/confirm-phone": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,
     "POST /analytics/collect": PUBLIC_BEACON,
     "POST /analytics/identify": ANALYTICS_IDENTIFY,

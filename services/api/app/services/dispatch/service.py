@@ -124,6 +124,7 @@ SELECT json_build_object(
   'status', o.status,
   'fulfilment', o.fulfilment,
   'cod', o.cod,
+  'cod_phone_confirmed_at', o.cod_phone_confirmed_at,
   'customer_id', o.customer_id,
   'vendor_id', o.vendor_id,
   'delivery_zone', o.delivery_zone,
@@ -428,6 +429,10 @@ def create_dispatch(
             message="Prepaid order requires successful payment before dispatch",
             http_status=409,
         )
+
+    from app.services.orders.cod_phone_confirm import require_cod_phone_confirmed_for_dispatch
+
+    require_cod_phone_confirmed_for_dispatch(order)
 
     require_delivery_partner_consent(order)
 
@@ -1189,6 +1194,7 @@ SELECT json_build_object(
   'order_id', o.id,
   'status', o.status,
   'cod', o.cod,
+  'cod_phone_confirmed_at', o.cod_phone_confirmed_at,
   'delivery_zone', o.delivery_zone,
   'delivery_fee_ngwee', o.delivery_fee_ngwee,
   'subtotal_ngwee', coalesce((

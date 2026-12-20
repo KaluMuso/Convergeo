@@ -57,6 +57,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/disputes/{dispute_id}/decide",
             "POST /admin/disputes/{dispute_id}/notes",
             "POST /admin/orders/{order_id}/cod/confirm-collection",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/cod/refuse-collection",
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
@@ -87,6 +88,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/dispatch/requests/{dispatch_id}/handover",
             "POST /admin/dispatch/requests/{dispatch_id}/notify",
             "POST /admin/dispatch/requests/{dispatch_id}/transition",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/dispatch",
             # Logistics phase 1 + area-pair pricing (rain mode only; shadow/live stay admin).
             "GET /admin/logistics/cash/custody",

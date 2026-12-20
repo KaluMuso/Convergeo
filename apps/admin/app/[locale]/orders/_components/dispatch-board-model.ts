@@ -42,6 +42,7 @@ export type ReadyOrder = {
   vendor_name: string;
   delivery_zone: string | null;
   cod: boolean;
+  cod_phone_confirmed_at?: string | null;
   cod_amount_ngwee: number;
   subtotal_ngwee: number;
   delivery_fee_ngwee: number;
