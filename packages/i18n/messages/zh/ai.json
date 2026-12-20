@@ -1,5 +1,5 @@
 {
-  "ai.ask.title": "Ask Convergeo",
+  "ai.ask.title": "问问 Convergeo",
   "ai.ask.subtitle": "咨询 Convergeo 上的产品、服务和活动。",
   "ai.ask.inputLabel": "您的问题",
   "ai.ask.inputPlaceholder": "例如：在卢萨卡哪里可以买到太阳能冰箱？",
@@ -25,9 +25,92 @@
   "ai.answer.rate_limited": "提问过于频繁 — 请稍候片刻后重试。",
   "ai.answer.unavailable": "Ask Convergeo 暂时不可用。请稍后再试。",
   "ai.faq.cod.a": "试点期间所有订单均为货到付款：不会在线扣款，送达时付款。部分订单可能不符合条件，下单前结算页会告知。",
-  "ai.faq.escrow.a": "带托管买家保障的线上支付即将推出。在此之前，请在订单送达时以现金支付。",
+  "ai.faq.escrow.a": "当您使用 MTN 或 Airtel Mobile Money 移动支付或银行卡付款时，Convergeo 会将款项安全托管，直到您确认收货后才会放款给商家。",
   "ai.faq.returns.a": "在订单页面反馈问题，我们的团队会审核。获批的退款将与您直接安排。",
   "ai.ask.voiceDenied": "麦克风已被禁用。请在浏览器设置中允许，或直接输入问题。",
   "ai.ask.speak": "朗读回答",
-  "ai.ask.speakStop": "停止朗读"
+  "ai.ask.speakStop": "停止朗读",
+  "ai": {
+    "ask": {
+      "voiceStart": "说出您的问题",
+      "voiceStop": "停止语音输入",
+      "voiceListening": "正在聆听…",
+      "voiceError": "未能听清，请重试或直接输入您的问题。",
+      "useLocation": "使用我的位置",
+      "locationDenied": "位置权限已关闭。请开启定位以查看您附近的商品和商家。",
+      "signInCta": "登录",
+      "ordersTitle": "您的订单",
+      "orderRef": "订单 {ref}",
+      "viewOrder": "查看订单",
+      "viewVendor": "查看店铺",
+      "viewService": "查看服务",
+      "soldBy": "由 {vendor} 出售",
+      "faqTitle": "实用说明",
+      "inStock": "有货",
+      "outOfStock": "缺货",
+      "distance": "距离 {km} 公里"
+    },
+    "quota": {
+      "remainingToday": "{count, plural, =0 {今日 AI 提问次数已用完} one {今日剩余 # 次 AI 提问} other {今日剩余 # 次 AI 提问}}",
+      "premiumBadge": "高级会员",
+      "dailyExceeded": "您已用完今天的 AI 提问次数。以下为您展示搜索匹配结果 —— 明天可继续提问。",
+      "guestDailyExceeded": "您已用完今天的免费访客提问次数。以下为您展示搜索匹配结果。",
+      "signupPromptDaily": "注册账号即可每天免费使用 10 次 AI 提问。"
+    },
+    "fallback": {
+      "aiUnavailable": "我们的 AI 助手正在稍作休息，以下为您提供最匹配的搜索结果。",
+      "aiPaused": "AI 问答功能暂时暂停。以下为您提供最匹配的搜索结果 —— 其他所有功能均正常可用。",
+      "resultsTitle": "最佳匹配"
+    },
+    "intent": {
+      "faq": "以下是 Convergeo 上的相关说明。",
+      "price": "{title} 的价格为 {price}。",
+      "priceUnknown": "请查看 {title} 获取最新价格。",
+      "inStock": "{title} 目前有货。",
+      "inStockPrice": "{title} 目前有货，售价 {price}。",
+      "outOfStock": "{title} 目前缺货，以下为您推荐相似商品。",
+      "cheapest": "“{query}”的最低价：{title}，售价 {price}。",
+      "nearMe": "为您找到离您最近的“{query}”匹配结果。",
+      "nearbyVendors": "您附近的店铺。",
+      "nearMeNone": "暂未在您附近找到匹配结果，请尝试扩大搜索范围。",
+      "nearMeNeedsLocation": "共享您的位置即可查看您附近的内容。",
+      "orderSignIn": "登录后即可查询您的订单状态。",
+      "orderNone": "您目前还没有任何订单。",
+      "orderLatest": "{count, plural, one {这是您最近的一笔订单。} other {这是您最近的订单。}}"
+    },
+    "orderStatus": {
+      "placed": "已下单",
+      "confirmed": "商家已确认",
+      "processing": "正在备货",
+      "ready": "可前往自提",
+      "shipped": "配送途中",
+      "delivered": "已送达",
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "unknown": "状态更新中"
+    },
+    "faq": {
+      "delivery": {
+        "q": "你们提供配送服务吗？",
+        "a": "商家可在卢萨卡市内提供配送，结账付款前页面会显示您所在区域的运费。卢萨卡以外地区，请选择到商家门店自提。"
+      },
+      "pickup": {
+        "q": "我可以自提订单吗？",
+        "a": "可以。结账时选择自提，并前往商家门店取货。取货时请出示您订单页面上的取货码。"
+      },
+      "cod": {
+        "q": "可以货到付款吗？"
+      },
+      "escrow": {
+        "q": "我的资金安全吗？"
+      },
+      "payment": {
+        "q": "我可以通过哪些方式付款？",
+        "a": "支持使用 MTN 或 Airtel Mobile Money 移动支付付款。您的款项将由我们托管，直到您确认收货。"
+      },
+      "returns": {
+        "q": "如果我的订单出现问题怎么办？"
+      }
+    }
+  }
 }
