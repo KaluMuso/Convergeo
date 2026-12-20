@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -14,6 +15,8 @@ from app.services.refunds.execute import RefundExecutionResult, _coupon_share, e
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
+
+logger = logging.getLogger(__name__)
 
 # Pilot rule (King, 18 Dec 2026): a change-of-mind return refunds the full item price with
 # no deductions (no outbound delivery, no return transport, no restocking fee) and
@@ -205,6 +208,79 @@ def _load_order(
     if row is None:
         raise AppError("not_found", "Order not found", 404)
     return row
+
+
+#: A return in any of these states already owns the item's refund (a rejected one does not).
+LIVE_RETURN_STATUSES = frozenset({"requested", "approved", "awaiting_hand_refund", "completed"})
+
+
+def _assert_no_live_return_for_item(
+    service_client: ServiceRoleClient, *, order_item_id: str
+) -> None:
+    """One live return per order item: a second request (double tap, a second tab, lane 1
+    plus lane 2) must not be refunded again. The database unique index that closes the
+    simultaneous-request race ships with #1608; this is the application check.
+    """
+    response = (
+        service_client.client.table("returns")
+        .select("id, status")
+        .eq("order_item_id", order_item_id)
+        .execute()
+    )
+    if any(str(row.get("status")) in LIVE_RETURN_STATUSES for row in _rows(response)):
+        raise AppError(
+            "return_already_filed",
+            "A return for this item is already filed",
+            409,
+            {"order_item_id": order_item_id},
+        )
+
+
+def _release_return_without_refund(service_client: ServiceRoleClient, *, return_id: str) -> None:
+    """Free the item when the refund failed before any refund row existed.
+
+    The return row is inserted first. If ``execute_refund`` then fails before it writes a
+    refund (a refused payout destination, a lookup error), the return would stay
+    ``requested`` and the one-live-return check would refuse every retry. Only a return
+    with NO refund row is released; one whose refund exists (processing, failed, awaiting
+    the provider) keeps owning the item so it cannot be refunded twice.
+    """
+    from app.services.refunds.execute import _latest_refund_row
+
+    try:
+        if _latest_refund_row(service_client, source_key=f"return-{return_id}") is not None:
+            return
+        service_client.client.table("returns").update({"status": "rejected"}).eq(
+            "id", return_id
+        ).eq("status", "requested").execute()
+    except Exception:
+        logger.exception("could not release return %s after a failed refund", return_id)
+
+
+def _execute_refund_or_release(
+    service_client: ServiceRoleClient, *, return_id: str, **kwargs: Any
+) -> RefundExecutionResult:
+    """``execute_refund`` for this return; a failure that left no refund row frees the item."""
+    try:
+        return execute_refund(service_client=service_client, **kwargs)
+    except Exception:
+        _release_return_without_refund(service_client, return_id=return_id)
+        raise
+
+
+def _listing_id_for_order_item(
+    service_client: ServiceRoleClient, *, order_item_id: str
+) -> str | None:
+    response = (
+        service_client.client.table("order_item_products")
+        .select("listing_id")
+        .eq("order_item_id", order_item_id)
+        .maybe_single()
+        .execute()
+    )
+    link = _single_row(response)
+    listing_id = link.get("listing_id") if link else None
+    return str(listing_id) if listing_id else None
 
 
 def _load_listing_for_order_item(
@@ -402,6 +478,7 @@ def create_lane2_return(
     if str(order.get("customer_id")) != customer_id:
         raise AppError("not_found", "Order item not found", 404)
 
+    _assert_no_live_return_for_item(service_client, order_item_id=order_item_id)
     item_ngwee = _item_ngwee(order_item)
     outbound_delivery = _prorated_outbound_delivery(
         service_client,
@@ -445,6 +522,9 @@ def create_lane2_return(
         service_client, order_id=order_id, customer_id=customer_id
     )
 
+    # Read before the return row exists: a failed lookup then leaves nothing behind.
+    commission_listing_id = _listing_id_for_order_item(service_client, order_item_id=order_item_id)
+
     return_id = str(uuid.uuid4())
     fee_breakdown = breakdown.as_dict()
     insert_row = {
@@ -460,8 +540,9 @@ def create_lane2_return(
     if inserted is not None and inserted.get("id"):
         return_id = str(inserted["id"])
 
-    refund = execute_refund(
-        service_client=service_client,
+    refund = _execute_refund_or_release(
+        service_client,
+        return_id=return_id,
         order_id=order_id,
         lane=2,
         return_transport_ngwee=breakdown.return_transport,
@@ -473,6 +554,7 @@ def create_lane2_return(
         item_ngwee_override=item_ngwee,
         delivery_fee_ngwee_override=outbound_delivery,
         full_item_refund=full_item_refund,
+        commission_listing_id=commission_listing_id,
     )
 
     if refund.amount_ngwee != breakdown.refund_ngwee:

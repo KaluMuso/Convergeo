@@ -24,16 +24,20 @@ import {
   resolveVendorActiveItem,
   VENDOR_MORE_MENU_KEY,
   VENDOR_NAV_GROUPS,
+  applyBusinessTypeNavPriority,
   vendorItemHref,
 } from "./vendor-nav-config";
 import { VendorNavIcon } from "./vendor-nav-icons";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
+import type { BusinessType } from "../_lib/business-type";
 
 type VendorNavProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
   vendorTypeViews?: boolean;
+  /** Null (the default) keeps the standard order (`vendor_business_types` flag). */
+  businessType?: BusinessType | null;
 };
 
 function navLinkClass(active: boolean): string {
@@ -55,29 +59,34 @@ function vendorMobileBottomNavClassName(): string {
   ].join(" ");
 }
 
-export function VendorNav({ locale, capabilities, vendorTypeViews = false }: VendorNavProps) {
+export function VendorNav({
+  locale,
+  capabilities,
+  vendorTypeViews = false,
+  businessType: serverBusinessType = null,
+}: VendorNavProps) {
   const pathname = usePathname();
   const t = useTranslations("vendor");
-  const businessType = useVendorBusinessType(vendorTypeViews);
+  const typeViewsBusinessType = useVendorBusinessType(vendorTypeViews);
   const menuId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navGroups = useMemo(() => {
     const filtered = filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS);
-    if (vendorTypeViews && businessType) {
-      return applyVendorTypeNavOrdering(filtered, businessType);
+    if (vendorTypeViews && typeViewsBusinessType) {
+      return applyVendorTypeNavOrdering(filtered, typeViewsBusinessType);
     }
-    return filtered;
-  }, [businessType, capabilities, vendorTypeViews]);
+    return applyBusinessTypeNavPriority(filtered, serverBusinessType);
+  }, [capabilities, serverBusinessType, typeViewsBusinessType, vendorTypeViews]);
   const moreMenuGroups = useMemo(() => buildVendorMoreMenuGroups(navGroups), [navGroups]);
   const visibleItems = useMemo(() => flattenVendorNavItems(navGroups), [navGroups]);
   const mobilePrimary = useMemo(() => {
-    if (vendorTypeViews && businessType) {
-      return buildVendorMobilePrimaryForType(navGroups, businessType);
+    if (vendorTypeViews && typeViewsBusinessType) {
+      return buildVendorMobilePrimaryForType(navGroups, typeViewsBusinessType);
     }
     return buildVendorMobilePrimary(navGroups);
-  }, [businessType, navGroups, vendorTypeViews]);
+  }, [navGroups, typeViewsBusinessType, vendorTypeViews]);
 
   const rest = pathname.replace(/^\/[^/]+/, "") || "/";
   const activeKey = resolveVendorActiveItem(rest, visibleItems);

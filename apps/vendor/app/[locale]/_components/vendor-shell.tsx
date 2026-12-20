@@ -15,11 +15,13 @@ import { VendorNav } from "./vendor-nav";
 import { VendorNotificationBell } from "./vendor-notification-bell";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
+import type { BusinessType } from "../_lib/business-type";
 
 type VendorShellProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
   vendorTypeViews?: boolean;
+  businessType?: BusinessType | null;
   children: React.ReactNode;
 };
 
@@ -31,6 +33,7 @@ export function VendorShell({
   locale,
   capabilities,
   vendorTypeViews = false,
+  businessType = null,
   children,
 }: VendorShellProps) {
   const pathname = usePathname();
@@ -101,6 +104,7 @@ export function VendorShell({
             locale={locale}
             capabilities={capabilities}
             vendorTypeViews={vendorTypeViews}
+            businessType={businessType}
           />
           <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
             {children}
