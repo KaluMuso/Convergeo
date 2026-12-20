@@ -28,4 +28,20 @@ describe("marketing main shell (360px)", () => {
     expect(page).toContain("safe-area-inset-left");
     expect(page).toContain('aria-label={t("a11y.playerLabel")}');
   });
+
+  it("batch Q3-C marketing routes use MARKETING_MAIN_SHELL_CLASS", () => {
+    for (const path of [
+      "app/[locale]/(marketing)/contact/page.tsx",
+      "app/[locale]/(marketing)/beta/page.tsx",
+      "app/[locale]/(marketing)/sell/page.tsx",
+    ]) {
+      expect(read(path)).toContain("MARKETING_MAIN_SHELL_CLASS");
+    }
+  });
+
+  it("clips feed states use safe-area padding at 360px", () => {
+    expect(read("app/[locale]/clips/_components/feed-states.tsx")).toContain(
+      "safe-area-inset-left",
+    );
+  });
 });
