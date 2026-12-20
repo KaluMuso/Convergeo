@@ -138,6 +138,15 @@ class EvaluatePrTests(unittest.TestCase):
     def test_edited_migration_fails_even_if_recorded(self) -> None:
         self.assertFalse(self._eval(files="db", status="modified")[0])
 
+    def test_truncated_listing_never_uses_the_db_path(self) -> None:
+        many = "\n".join(f"apps/f{i}.ts" for i in range(3000)) + "\n" + OK
+        self.assertFalse(self._eval(files=many)[0])
+
+    def test_truncated_listing_passes_with_king_label(self) -> None:
+        many = "\n".join(f"apps/f{i}.ts" for i in range(3000)) + "\n" + OK
+        ev = "2026-12-10T10:00:03Z\t166307644\t"
+        self.assertTrue(self._eval(files=many, labels="staging-pushed", label_event=ev)[0])
+
     def test_king_label_passes_when_db_is_down(self) -> None:
         ev = "2026-12-10T10:00:03Z\t166307644\t"
         self.assertTrue(self._eval(files="db", labels="staging-pushed", label_event=ev,

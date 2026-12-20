@@ -173,6 +173,10 @@ def evaluate_pr(repo: str, number: str, head_sha: str) -> tuple[bool, str]:
     labels = rv._labels(repo, number)
     if king_label_is_fresh(repo, number, head_sha, labels):
         return True, f"#{number}: '{rv.STAGING_PUSHED}' label from King on this head."
+    if rv.MIGRATION_PREFIX + "<truncated listing>" in files:
+        # The files API capped the listing: a hidden database change cannot be inspected, so
+        # only King's fresh label can vouch for this head.
+        return False, f"#{number}: file listing truncated (3000+ files); needs the '{rv.STAGING_PUSHED}' label."
     url = os.environ.get(STAGING_DB_ENV, "").strip()
     if not url:
         return False, f"#{number}: database files changed, no King label, and no staging DB secret."
