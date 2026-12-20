@@ -185,6 +185,16 @@ class TestRound9(unittest.TestCase):
         f = scan_sql("UPDATE public.\"order\"\"s\" o SET a = 1 WHERE o.id = 1;", "x.sql")
         self.assertEqual(f, [])
 
+    def test_quoted_policy_case_is_significant(self):
+        f = scan_sql('DROP POLICY "P" ON t; CREATE POLICY p ON t USING (true);', "x.sql")
+        self.assertTrue(any(x.rule == "drop-policy" for x in f))
+        f = scan_sql('DROP POLICY "p" ON t; CREATE POLICY p ON t USING (true);', "x.sql")
+        self.assertEqual(f, [])
+
+    def test_update_inheritance_marker(self):
+        f = scan_sql("UPDATE public.orders * SET status = 'closed';", "x.sql")
+        self.assertTrue(any(x.rule == "update-without-where" for x in f))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,7 +49,7 @@ _DROP_COLUMN = re.compile(
 _ALTER_TYPE = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(?:\"[^\"]+\"|\w+)\s+(?:SET\s+DATA\s+)?TYPE\b", re.I)
 _ID = r'(?:"(?:[^"]|"")+"|\w+)'
 _MUTATION = re.compile(
-    r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?" + _ID + r"(?:\." + _ID + r")*(?:\s+(?:AS\s+)?" + _ID + r")?\s+SET\b",
+    r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?" + _ID + r"(?:\." + _ID + r")*(?:\s*\*)?(?:\s+(?:AS\s+)?" + _ID + r")?\s+SET\b",
     re.I,
 )
 _NOT_NULL_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+NOT\s+NULL\b", re.I)
@@ -226,8 +226,12 @@ _CREATE_FUNC = re.compile(r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE
 
 
 def _norm(name: str) -> str:
-    n = name.replace('"', "").lower()
-    return n[7:] if n.startswith("public.") else n
+    """Quoted identifiers keep their case; unquoted ones fold to lower case."""
+    parts = re.findall(r'"((?:[^"]|"")*)"|([^."]+)', name)
+    ids = [q.replace('""', '"') if q or not u else u.lower() for q, u in parts]
+    if len(ids) > 1 and ids[0] == "public":
+        ids = ids[1:]
+    return ".".join(ids)
 
 
 _CONTROL = re.compile(
