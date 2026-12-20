@@ -17,7 +17,11 @@ from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.services.escrow.event_release import evaluate_event_release, full_release_key
+from app.services.escrow.event_release import (
+    FULL_RELEASE_DELAY_HOURS,
+    evaluate_event_release,
+    full_release_key,
+)
 from app.services.events.timing import instance_settlement_end
 from app.services.orders.audit import sql_literal
 from app.services.payments.fulfillment import escrow_hold_idempotency_key
@@ -33,7 +37,6 @@ from tests.rls.conftest import (
     seed_matrix_fixtures,
 )
 from tests.test_event_release import (
-    FULL_RELEASE_DELAY_HOURS,
     _default_instance_end,
     _insert_event,
     _insert_instance,
