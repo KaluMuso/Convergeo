@@ -254,6 +254,11 @@
     "directory.profile.metaDescription",
     "directory.profile.shareTitle",
     "events.detail.metaDescription",
+    "events.detail.pilotGate.body",
+    "events.detail.pilotGate.heading",
+    "events.detail.pilotGate.home",
+    "events.detail.pilotGate.metaTitle",
+    "events.detail.pilotGate.shop",
     "events.ticketPurchase.addToCart",
     "events.ticketPurchase.addedToCart",
     "events.ticketPurchase.addingToCart",
@@ -1437,6 +1442,11 @@
     "directory.profile.metaDescription",
     "directory.profile.shareTitle",
     "events.detail.metaDescription",
+    "events.detail.pilotGate.body",
+    "events.detail.pilotGate.heading",
+    "events.detail.pilotGate.home",
+    "events.detail.pilotGate.metaTitle",
+    "events.detail.pilotGate.shop",
     "events.ticketPurchase.addToCart",
     "events.ticketPurchase.addedToCart",
     "events.ticketPurchase.addingToCart",
@@ -2365,5 +2375,5 @@
     "vendor.trial.detail",
     "vendor.vendor.payout.pending"
   ],
-  "issue": 2362
+  "issue": 2372
 }
