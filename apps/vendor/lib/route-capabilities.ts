@@ -1,6 +1,8 @@
 import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
+import { businessTypeFromArchetype, type BusinessType } from "../app/[locale]/_lib/business-type";
+
 import { parseStringAllowlist } from "./feature-flags";
 
 const INTAKE_FLAG = "waha_vendor_intake";
@@ -10,6 +12,7 @@ const BUNDLES_FLAG = "bundles";
 const COUPONS_FLAG = "coupons";
 const SHOP_STICKER_FLAG = "shop_sticker_qr";
 const VENDOR_TYPE_VIEWS_FLAG = "vendor_type_views";
+const BUSINESS_TYPES_FLAG_KEY = "vendor_business_types";
 
 const CAPABILITY_FLAGS = [
   CLIPS_FLAG,
@@ -18,6 +21,7 @@ const CAPABILITY_FLAGS = [
   INTAKE_FLAG,
   SHOP_STICKER_FLAG,
   VENDOR_TYPE_VIEWS_FLAG,
+  BUSINESS_TYPES_FLAG_KEY,
 ] as const;
 
 /**
@@ -168,4 +172,50 @@ export async function isCouponsRouteAccessible(): Promise<boolean> {
 /** Tailored vendor UX by business type (`vendor_type_views`, default off, fail closed). */
 export async function isVendorTypeViewsEnabled(): Promise<boolean> {
   return flagAccessible(VENDOR_TYPE_VIEWS_FLAG);
+}
+
+/** Personalisation is optional: past this budget the standard app renders (null). */
+export const BUSINESS_TYPE_BUDGET_MS = 2000;
+
+/**
+ * The signed-in vendor's business type, or null when the `vendor_business_types` flag is
+ * OFF (the default), nobody is signed in, the vendor has no archetype yet, or anything
+ * fails. Null means "show the standard app", so this can never take a screen away.
+ */
+export async function resolveVendorBusinessType(): Promise<BusinessType | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BUSINESS_TYPE_BUDGET_MS);
+  });
+  try {
+    return await Promise.race([lookupVendorBusinessType(), budget]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function lookupVendorBusinessType(): Promise<BusinessType | null> {
+  try {
+    const cookieStore = await cookies();
+    const supabase = createServerClient(cookieStore);
+    if (!(await readCapabilityFlag(supabase, BUSINESS_TYPES_FLAG_KEY))) {
+      return null;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return null;
+    }
+    const { data } = await supabase
+      .from("vendors")
+      .select("business_archetype")
+      .eq("owner_user_id", user.id)
+      .maybeSingle();
+    return businessTypeFromArchetype(
+      typeof data?.business_archetype === "string" ? data.business_archetype : null,
+    );
+  } catch {
+    return null;
+  }
 }

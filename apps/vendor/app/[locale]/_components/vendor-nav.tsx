@@ -18,15 +18,19 @@ import {
   resolveVendorActiveItem,
   VENDOR_MORE_MENU_KEY,
   VENDOR_NAV_GROUPS,
+  applyBusinessTypeNavPriority,
   vendorItemHref,
 } from "./vendor-nav-config";
 import { VendorNavIcon } from "./vendor-nav-icons";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
+import type { BusinessType } from "../_lib/business-type";
 
 type VendorNavProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
+  /** Null (the default) keeps the standard order. */
+  businessType?: BusinessType | null;
 };
 
 function navLinkClass(active: boolean): string {
@@ -48,7 +52,7 @@ function vendorMobileBottomNavClassName(): string {
   ].join(" ");
 }
 
-export function VendorNav({ locale, capabilities }: VendorNavProps) {
+export function VendorNav({ locale, capabilities, businessType = null }: VendorNavProps) {
   const pathname = usePathname();
   const t = useTranslations("vendor");
   const menuId = useId();
@@ -56,8 +60,12 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navGroups = useMemo(
-    () => filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
-    [capabilities],
+    () =>
+      applyBusinessTypeNavPriority(
+        filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
+        businessType,
+      ),
+    [capabilities, businessType],
   );
   const moreMenuGroups = useMemo(() => buildVendorMoreMenuGroups(navGroups), [navGroups]);
   const visibleItems = useMemo(() => flattenVendorNavItems(navGroups), [navGroups]);
