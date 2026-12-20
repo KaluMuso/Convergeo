@@ -192,7 +192,12 @@
       },
       "recentTitle": "Vu récemment",
       "recentView": "Voir",
-      "recentViewProduct": "Voir {name}"
+      "recentViewProduct": "Voir {name}",
+      "wholesale": {
+        "title": "Wholesale & bulk",
+        "body": "Buying for a shop, school or business? Open a business account to buy in bulk.",
+        "cta": "Open a business account"
+      }
     },
     "sellCta": {
       "title": "Vous voulez vendre sur Convergeo ?"
