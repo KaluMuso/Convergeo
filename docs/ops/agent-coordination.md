@@ -5,9 +5,10 @@ How King, Claude, Codex, Grok Build, Grok Bot and Duet share work on Convergeo. 
 ## Single source of truth
 
 - **GitHub Issues and PRs** hold the work. **One GitHub Project board** ("Convergeo agents") shows it.
-- Board columns, in order: **Backlog → Ready → In progress → Review → Codex → King → Done**.
-  - Backlog: triaged, not yet startable. Ready: has an owner label and a clear brief.
-  - In progress: an agent is working (one agent per issue/PR). Review: independent review (Claude/Sonnet reviewer).
+- Board: <https://github.com/users/KaluMuso/projects/1>. Status values, in order: **Todo (= Backlog) → In Progress → Ready → Review → Codex → King → Done**. Auto-add is on for open issues and PRs.
+- Meaning of each:
+  - Todo (Backlog): triaged, not yet startable. Ready: has an owner label and a clear brief.
+  - In Progress: an agent is working (one agent per issue/PR). Review: independent review (Claude/Sonnet reviewer).
   - Codex: waiting for Codex read-only review (money/auth/migrations/WhatsApp/n8n only). King: needs King's word. Done: merged or closed with proof.
 - Every agent reports **in the issue or PR**, not only in Slack. Slack carries pings and links.
 
