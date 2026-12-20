@@ -223,7 +223,14 @@ export function ProfilePhone({ accessToken, currentPhone, labels }: ProfilePhone
         </Button>
         <ResendCountdown
           cooldownSeconds={RESEND_COOLDOWN_SECONDS}
-          onResend={() => sendOtp(phone)}
+          onResend={async () => {
+            try {
+              setError(null);
+              await sendOtp(phone);
+            } catch (err: unknown) {
+              setError(sendErrorMessage(err));
+            }
+          }}
           resendLabel={labels.phoneResend}
           resendInLabel={labels.phoneResendIn}
           loadingLabel={labels.phoneLoading}

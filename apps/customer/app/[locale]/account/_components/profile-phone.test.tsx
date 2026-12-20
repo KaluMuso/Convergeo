@@ -153,4 +153,21 @@ describe("ProfilePhone", () => {
     });
     expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
+
+  it("shows an error when resending the code fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      request.mockResolvedValueOnce({});
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<ProfilePhone accessToken="t" currentPhone={null} labels={labels} />);
+      await startAdd(user);
+      await screen.findByTestId("profile-phone-otp");
+      await vi.advanceTimersByTimeAsync(120_000);
+      request.mockRejectedValueOnce(new FakeApiError("checkout.phone_otp_failed"));
+      await user.click(await screen.findByRole("button", { name: "Resend" }));
+      expect(await screen.findByText("SMS unavailable")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
