@@ -42,6 +42,8 @@ Also required for this sweep (not WhatsApp-specific):
 | `STAGING_ALLOW_OUTBOUND` | `true` for the duration of the test window only |
 | `STAGING_OUTBOUND_ALLOWLIST` | Comma-separated allowlist — see §2 |
 | `SUPABASE_URL` / keys | Staging project only |
+| `WHATSAPP_SEND_ENABLED` | Master kill switch. Must be exactly `true` for any WhatsApp send; unset or anything else = no sends (fail closed) |
+| `WHATSAPP_PROD_ALLOWLIST` | Comma-separated E.164 numbers that may receive WhatsApp. For this sweep: King's number only. Unset/empty = nobody. **Never `*`** during a test (`*` means everyone) |
 
 ---
 
@@ -58,6 +60,8 @@ Merged guard ([#1547](https://github.com/KaluMuso/Convergeo/pull/1547)): when `E
 | Allowlist check | Pass |
 | --------------- | ---- |
 | Exactly one recipient (King `+260761359005`) | |
+| `WHATSAPP_PROD_ALLOWLIST` lists only King's number, no `*` | |
+| `WHATSAPP_SEND_ENABLED=true` is intentional for this window and will be unset after | |
 | No stray commas / second numbers / test emails | |
 | `STAGING_ALLOW_OUTBOUND` will be turned off again after the sweep | |
 
@@ -173,14 +177,17 @@ Re-run the GET verify challenge if Meta prompts. Do **not** leave staging pointe
 
 Execute in order if anything fails or after the test window:
 
-1. **`STAGING_ALLOW_OUTBOUND`** — remove or set `false` in `~/vergeo5-api-staging.env`.
-2. **`STAGING_OUTBOUND_ALLOWLIST`** — clear or remove.
-3. **Meta webhook** — ensure §6 complete (`https://api.vergeo5.com/webhooks/whatsapp`).
-4. **API** — redeploy previous known-good SHA: `infra/staging/redeploy-api-staging.sh --rollback` (or redeploy last good SHA from `~/.vergeo5-staging/api-deploy-record`).
-5. **Evidence** — attach masked outbox script output (no secrets) to the release thread; do not paste env values.
+1. **`WHATSAPP_SEND_ENABLED`** — unset it (or set `false`) in `~/vergeo5-api-staging.env`: this is the master switch and stops every WhatsApp send at once.
+2. **`WHATSAPP_PROD_ALLOWLIST`** — clear it (never leave `*` set).
+3. **`STAGING_ALLOW_OUTBOUND`** — remove or set `false` in `~/vergeo5-api-staging.env`.
+4. **`STAGING_OUTBOUND_ALLOWLIST`** — clear or remove.
+5. **Meta webhook** — ensure §6 complete (`https://api.vergeo5.com/webhooks/whatsapp`).
+6. **API** — restart so the env change applies, then redeploy previous known-good SHA: `infra/staging/redeploy-api-staging.sh --rollback` (or redeploy last good SHA from `~/.vergeo5-staging/api-deploy-record`).
+7. **Evidence** — attach masked outbox script output (no secrets) to the release thread; do not paste env values.
 
 | Rollback step | Done |
 | ------------- | ---- |
+| `WHATSAPP_SEND_ENABLED` unset and `WHATSAPP_PROD_ALLOWLIST` cleared | |
 | Outbound disabled on staging | |
 | Production webhook confirmed | |
 | API healthy on rollback SHA | |
@@ -192,3 +199,19 @@ Execute in order if anything fails or after the test window:
 - `scripts/ops/staging_whatsapp_outbox.py` is **SELECT-only**; refuses production Supabase project ref.
 - Unit tests: `uv run python scripts/ops/test_staging_whatsapp_outbox.py` (from `services/api` cwd: `uv run python ../../scripts/ops/test_staging_whatsapp_outbox.py`).
 - Ruff (script path): `uv run ruff check ../../scripts/ops/staging_whatsapp_outbox.py` from `services/api`.
+
+---
+
+## 10. Production: before widening past King's own numbers
+
+Production sending stays limited to King's two numbers (`WHATSAPP_PROD_ALLOWLIST` lists only them) until King says otherwise. Do not set `WHATSAPP_PROD_ALLOWLIST=*` or add other recipients until all of these are true at the exact heads being deployed:
+
+| Gate | Pass |
+| ---- | ---- |
+| Marketing consent fails closed (#1732 merged and Codex-clean) | |
+| STOP/START ledger ordering (#1702 merged, its migration pushed, Codex-clean) | |
+| Atomic outbox claim and uncertain-send parking (#1731 merged, Codex-clean) | |
+| Staging sweep above passed (P0–P6) | |
+| Rollback rehearsed: unset `WHATSAPP_SEND_ENABLED`, restart, confirm no sends | |
+
+**Production rollback (fastest first):** unset `WHATSAPP_SEND_ENABLED` in `~/vergeo5-api.env` and restart the API (every WhatsApp send stops; the fallback chain sends SMS/email instead). Then narrow `WHATSAPP_PROD_ALLOWLIST` back to King's numbers.
