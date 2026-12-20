@@ -170,4 +170,22 @@ describe("ProfilePhone", () => {
       vi.useRealTimers();
     }
   });
+
+  it("retries only the profile sync when it failed after the code was accepted", async () => {
+    request.mockResolvedValueOnce({}); // send code
+    request.mockRejectedValueOnce(new Error("api down")); // first sync
+    request.mockResolvedValueOnce({}); // retry sync
+    verifyOtp.mockResolvedValue({ error: null });
+    const user = userEvent.setup();
+    render(<ProfilePhone accessToken="t" currentPhone={null} labels={labels} />);
+    await startAdd(user);
+    await screen.findByTestId("profile-phone-otp");
+    await user.click(screen.getAllByRole("textbox")[0]!);
+    await user.keyboard("123456");
+    expect(await screen.findByText("Generic")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check code and save" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(verifyOtp).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(3);
+  });
 });

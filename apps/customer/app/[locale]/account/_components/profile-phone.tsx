@@ -70,6 +70,8 @@ export function ProfilePhone({ accessToken, currentPhone, labels }: ProfilePhone
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const verifyingRef = useRef(false);
+  /** Auth accepted the code; only the profile sync may still need a retry. */
+  const codeAcceptedRef = useRef(false);
 
   const api = () => createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => accessToken });
 
@@ -96,6 +98,7 @@ export function ProfilePhone({ accessToken, currentPhone, labels }: ProfilePhone
   };
 
   const reset = () => {
+    codeAcceptedRef.current = false;
     setEditing(false);
     setPhase("phone");
     setNationalNumber("");
@@ -133,26 +136,31 @@ export function ProfilePhone({ accessToken, currentPhone, labels }: ProfilePhone
     setError(null);
     setLoading(true);
     try {
-      const supabase = await getBrowserClient();
-      const { error: authError } = await supabase.auth.verifyOtp({
-        phone,
-        token: otpCode,
-        type: "phone_change",
-      });
-      if (authError) {
-        const parsed = parseAuthError(authError);
-        if (parsed.code === "wrong_code") setError(labels.phoneWrongCode);
-        else if (parsed.code === "expired") setError(labels.phoneExpired);
-        else if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setError(labels.phoneThrottled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else setError(labels.phoneGeneric);
-        return;
+      if (!codeAcceptedRef.current) {
+        const supabase = await getBrowserClient();
+        const { error: authError } = await supabase.auth.verifyOtp({
+          phone,
+          token: otpCode,
+          type: "phone_change",
+        });
+        if (authError) {
+          const parsed = parseAuthError(authError);
+          if (parsed.code === "wrong_code") setError(labels.phoneWrongCode);
+          else if (parsed.code === "expired") setError(labels.phoneExpired);
+          else if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
+            setError(labels.phoneThrottled.replace("{seconds}", String(parsed.retryAfterSeconds)));
+          } else setError(labels.phoneGeneric);
+          return;
+        }
+        // The code is single-use: from here a failure retries only the profile sync.
+        codeAcceptedRef.current = true;
       }
       // The server reads the confirmed number from the account; we send none.
       await api().request("/checkout/steps/contact", {
         method: "POST",
         body: "{}",
       });
+      codeAcceptedRef.current = false;
       setSaved(true);
       reset();
       router.refresh();
