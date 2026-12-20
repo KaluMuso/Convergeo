@@ -14,10 +14,12 @@ import { VendorNav } from "./vendor-nav";
 import { VendorNotificationBell } from "./vendor-notification-bell";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
+import type { BusinessType } from "../_lib/business-type";
 
 type VendorShellProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
+  businessType?: BusinessType | null;
   children: React.ReactNode;
 };
 
@@ -25,7 +27,12 @@ type VendorShellProps = {
  * Authenticated vendor chrome. Login and Auth setup routes render bare children;
  * all other routes get a responsive shell (desktop sidebar + mobile bottom nav).
  */
-export function VendorShell({ locale, capabilities, children }: VendorShellProps) {
+export function VendorShell({
+  locale,
+  capabilities,
+  businessType = null,
+  children,
+}: VendorShellProps) {
   const pathname = usePathname();
   const tCommon = useTranslations("common");
 
@@ -86,7 +93,7 @@ export function VendorShell({ locale, capabilities, children }: VendorShellProps
       <TrialBanner />
 
       <div className="flex min-h-0 flex-1">
-        <VendorNav locale={locale} capabilities={capabilities} />
+        <VendorNav locale={locale} capabilities={capabilities} businessType={businessType} />
         <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
           {children}
         </div>
