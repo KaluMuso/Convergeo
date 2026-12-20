@@ -237,7 +237,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000",
     "20261214200000",
-    "20261220120000",
+    "20261220130000",
 ]
 
 
@@ -370,7 +370,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     lock_vendor_location_phone = ["20261212190000"]
     product_questions_pending = ["20261214180000"]
     pilot_hide = ["20261214200000"]
-    whatsapp_phone_fallback = ["20261220120000"]
+    whatsapp_phone_fallback = ["20261220130000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

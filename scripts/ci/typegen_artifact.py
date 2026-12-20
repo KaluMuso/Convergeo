@@ -188,7 +188,7 @@ POST_REPAIR_ORDER = [
     # Pilot-hide feature flags (seven rows, all enabled=true at seed).
     "20261214200000",
     # Checkout-phone WhatsApp fallback flag (default off).
-    "20261220120000",
+    "20261220130000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

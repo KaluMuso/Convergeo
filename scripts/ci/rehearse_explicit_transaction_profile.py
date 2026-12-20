@@ -208,7 +208,7 @@ REVIEWED_SUFFIX = (
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000_product_questions_pending_status.sql",
     "20261214200000_pilot_hide_feature_flags.sql",
-    "20261220120000_whatsapp_checkout_phone_fallback_flag.sql",
+    "20261220130000_whatsapp_checkout_phone_fallback_flag.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
