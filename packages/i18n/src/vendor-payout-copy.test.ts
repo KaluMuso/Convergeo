@@ -103,19 +103,14 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     },
   );
 
-  it.each(["zh"] as const)("%s marketing fair body falls back to English", (locale) => {
+  it("zh marketing fair body is translated but keeps the payout threshold", () => {
     const raw = JSON.parse(
-      readFileSync(join(messagesRoot, locale, "marketing.json"), "utf8"),
+      readFileSync(join(messagesRoot, "zh", "marketing.json"), "utf8"),
     ) as Record<string, unknown>;
     const fair = (raw.about as Record<string, unknown>).values as Record<string, unknown>;
-    const fairBody = (fair.fair as Record<string, unknown>).body;
-    expect(fairBody).toBeUndefined();
-
-    const merged = deepMergeMessages(
-      enMarketing as Parameters<typeof deepMergeMessages>[0],
-      raw as Parameters<typeof deepMergeMessages>[1],
-    ) as typeof enMarketing;
-    expect(merged.about.values.fair.body).toContain(VENDOR_PAYOUT_THRESHOLD);
+    const fairBody = (fair.fair as Record<string, unknown>).body as string;
+    expect(fairBody).toContain("K300");
+    expect(fairBody).toContain("24");
   });
 
   it("fr carries the K300 threshold and K8.50 fee on every payout surface", () => {

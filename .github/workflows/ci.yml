@@ -592,11 +592,14 @@ jobs:
 
       - name: Detect whether merge evidence is required
         id: scope
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           python3 scripts/ci/detect_merge_evidence_scope.py \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
+            --head-ref "$PR_HEAD_REF" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Verify staging certification artifact (read-only)

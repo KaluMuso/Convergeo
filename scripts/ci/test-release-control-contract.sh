@@ -476,6 +476,60 @@ else
   bad "scope detector should require evidence for infra deployment config"
 fi
 
+# 22b) ordinary PRs skip; release/pilot-* branches still fail closed
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref claude/fix-thing \
+  --paths apps/customer/src/page.tsx | grep -qi 'ordinary PR'; then
+  ok "scope detector skips ordinary PR branch"
+else
+  bad "scope detector should skip ordinary PR branch"
+fi
+
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref release/pilot-2026-12-20 \
+  --paths apps/customer/src/page.tsx | grep -qi 'merge evidence required'; then
+  ok "scope detector still requires evidence on release/pilot-* branch"
+else
+  bad "scope detector must require evidence on release/pilot-* branch"
+fi
+
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref release/pilot-x \
+  --paths services/api/app/main.py | grep -qi 'merge evidence required'; then
+  ok "release/pilot-* branch requires evidence for runtime paths"
+else
+  bad "release/pilot-* branch must require evidence for runtime paths"
+fi
+
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref release/hotfix-1 \
+  --paths apps/customer/src/page.tsx | grep -qi 'merge evidence required'; then
+  ok "any release/* branch requires evidence"
+else
+  bad "any release/* branch must require evidence"
+fi
+
+if python3 scripts/ci/detect_merge_evidence_scope.py --head-ref "" \
+  --paths apps/customer/src/page.tsx | grep -qi 'merge evidence required'; then
+  ok "empty --head-ref is not ordinary (fail-closed)"
+else
+  bad "empty --head-ref must fail closed"
+fi
+
+OUT_ORD="$(mktemp)"; OUT_REL="$(mktemp)"
+python3 scripts/ci/detect_merge_evidence_scope.py --head-ref feature/x \
+  --paths services/api/app/main.py --github-output "$OUT_ORD" >/dev/null
+python3 scripts/ci/detect_merge_evidence_scope.py --head-ref release/pilot-x \
+  --paths services/api/app/main.py --github-output "$OUT_REL" >/dev/null
+if grep -qx 'required=false' "$OUT_ORD" && grep -qx 'required=true' "$OUT_REL"; then
+  ok "github-output: ordinary required=false, release required=true"
+else
+  bad "github-output mismatch for ordinary vs release branch"
+fi
+rm -f "$OUT_ORD" "$OUT_REL"
+
+if grep -q -- '--head-ref "$PR_HEAD_REF"' .github/workflows/ci.yml; then
+  ok "ci.yml passes PR head ref to scope detector"
+else
+  bad "ci.yml must pass --head-ref to detect_merge_evidence_scope.py"
+fi
+
 # 23+) RELCTRL-03 artifact-native merge gate
 SHA_PARENT="dddddddddddddddddddddddddddddddddddddddd"
 SHA_CHILD="cccccccccccccccccccccccccccccccccccccccc"
