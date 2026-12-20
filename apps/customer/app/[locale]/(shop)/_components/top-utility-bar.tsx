@@ -1,6 +1,6 @@
 "use client";
 
-import { PUBLIC_LOCALES } from "@vergeo/i18n";
+import { getPickerLocales } from "@vergeo/i18n";
 import { usePathname } from "next/navigation";
 
 import { swapLocaleInPath } from "../../../../lib/locale-path";
@@ -114,7 +114,7 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               data-testid="top-utility-locale"
               className="min-h-6 min-w-6 max-w-[7.5rem] cursor-pointer truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
-              {PUBLIC_LOCALES.map((code) => (
+              {getPickerLocales(undefined, locale).map((code) => (
                 <option key={code} value={code} className="bg-panel text-panel-text">
                   {code} · {labels.localeNames[code] ?? code}
                 </option>
