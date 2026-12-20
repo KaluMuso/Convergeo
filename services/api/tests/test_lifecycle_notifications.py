@@ -34,13 +34,26 @@ def _client() -> _FakeClient:
             "owner_user_id": VENDOR_OWNER_ID,
             "payout_msisdn": "+260971231234",
             "payout_rail": "mtn",
+            "display_name": "Vergeo Gadgets",
         }
     )
     client.tables["checkout_groups"].rows.append(
         {"id": CHECKOUT_GROUP_ID, "customer_id": CUSTOMER_ID}
     )
     client.tables["orders"].rows.append(
-        {"id": ORDER_ID, "vendor_id": VENDOR_ID, "customer_id": CUSTOMER_ID}
+        {
+            "id": ORDER_ID,
+            "vendor_id": VENDOR_ID,
+            "customer_id": CUSTOMER_ID,
+            "delivery_fee_ngwee": 2000,
+        }
+    )
+    client.tables["order_items"] = _FakeTable()
+    client.tables["order_items"].rows.extend(
+        [
+            {"order_id": ORDER_ID, "qty": 2, "unit_price_ngwee": 5000},
+            {"order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 1500},
+        ]
     )
     client.tables["payments"].rows.append(
         {"id": PAYMENT_ID, "checkout_group_id": CHECKOUT_GROUP_ID, "amount_ngwee": 12345}
@@ -56,6 +69,12 @@ def _templates(client: _FakeClient) -> list[str]:
 
 
 CASES: list[tuple[str, Any, str, str]] = [
+    (
+        "order_confirmed",
+        lambda c: lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=c),
+        "order_confirmed",
+        CUSTOMER_ID,
+    ),
     (
         "order_cancelled",
         lambda c: lifecycle.notify_order_transition(ORDER_ID, "cancelled", client=c),
@@ -251,3 +270,83 @@ def test_order_row_selects_only_columns_that_exist_on_orders() -> None:
     selected = client.table.return_value.select.call_args.args[0]
     assert "total_ngwee" not in selected
     assert {"id", "vendor_id", "customer_id"} <= {part.strip() for part in selected.split(",")}
+
+
+def test_vendor_accept_tells_the_customer_with_total_and_shop_name() -> None:
+    """COD pilot blocker: accept used to queue only the unmapped order_status_changed row."""
+    client = _client()
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+
+    (row,) = _outbox(client)
+    assert row["template"] == "order_confirmed"
+    payload = row["payload"]
+    assert payload["total_ngwee"] == 2 * 5000 + 1500 + 2000
+    assert isinstance(payload["total_ngwee"], int)
+    assert payload["vendor_name"] == "Vergeo Gadgets"
+    assert payload["order_reference"] == ORDER_ID[:8].upper()
+    assert payload["recipient_id"] == CUSTOMER_ID
+    assert payload["track_url"].endswith(f"/account/orders/{ORDER_ID}")
+
+
+def test_accept_payload_renders_the_whatsapp_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.notifications.templates.whatsapp import render_whatsapp_template
+
+    client = _client()
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+    payload = {**_outbox(client)[0]["payload"], "to": "+260971000001", "locale": "en"}
+
+    monkeypatch.delenv("WHATSAPP_ORDER_TEMPLATES_V2", raising=False)
+    assert render_whatsapp_template("order_confirmed", payload).meta_template_name == (
+        "order_confirmed"
+    )
+    monkeypatch.setenv("WHATSAPP_ORDER_TEMPLATES_V2", "true")
+    v2 = render_whatsapp_template("order_confirmed", payload)
+    assert v2.meta_template_name == "order_accepted"
+    assert v2.body_parameters[1] == "Vergeo Gadgets"
+
+
+def test_accept_without_readable_lines_sends_nothing_and_never_raises() -> None:
+    client = _client()
+    client.tables["order_items"].rows.clear()
+
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+
+    assert _outbox(client) == []
+
+
+def test_accept_with_a_broken_order_lookup_sends_nothing_and_never_raises() -> None:
+    class _Boom:
+        def table(self, _name: str) -> Any:
+            raise RuntimeError("db down")
+
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=_Boom())
+
+
+def test_accept_without_a_shop_name_still_notifies_without_inventing_one() -> None:
+    client = _client()
+    client.tables["vendors"].rows[0].pop("display_name")
+
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+
+    (row,) = _outbox(client)
+    assert "vendor_name" not in row["payload"]
+
+
+def test_other_vendor_statuses_do_not_emit_order_confirmed() -> None:
+    client = _client()
+    for status in ("processing", "shipped", "ready", "delivered"):
+        lifecycle.notify_order_transition(ORDER_ID, status, client=client)
+    assert _outbox(client) == []
+
+
+def test_committed_confirm_transition_reaches_the_notifier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.orders import state
+
+    seen: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        lifecycle, "notify_order_transition", lambda oid, st, **_k: seen.append((oid, st))
+    )
+    state._notify_committed_transition(ORDER_ID, "confirmed")
+    assert seen == [(ORDER_ID, "confirmed")]

@@ -14,6 +14,7 @@ import os
 from typing import Any
 
 from app.services.notifications.events import emit_event
+from app.services.orders.email_context import order_links
 from app.services.orders.events import emit_order_lifecycle
 
 logger = logging.getLogger(__name__)
@@ -85,9 +86,73 @@ def _emit_order_event(
         logger.warning("notification %s failed for order %s", event, order_id, exc_info=True)
 
 
+def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -> dict[str, Any]:
+    """Facts the customer's "order accepted" message needs: total and shop name.
+
+    ``orders`` has no total column, so it is the order lines plus the delivery fee (the same
+    total the vendor queue and disputes show). Raises when the lines cannot be read, so a
+    wrong or missing total is never sent: the caller logs and the outbox row is not queued.
+    """
+    items = _rows_of(
+        client.table("order_items")
+        .select("qty, unit_price_ngwee")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    if not items:
+        raise ValueError(f"order {order_id} has no readable lines")
+    total = sum(int(row["qty"]) * int(row["unit_price_ngwee"]) for row in items)
+    order = _one(
+        client.table("orders")
+        .select("delivery_fee_ngwee")
+        .eq("id", order_id)
+        .maybe_single()
+        .execute()
+    )
+    total += int((order or {}).get("delivery_fee_ngwee") or 0)
+    # The links are set here too: the email-context lookup is best effort and can come back
+    # empty, and the WhatsApp message cannot render without its track link.
+    extras: dict[str, Any] = {"total_ngwee": total, **order_links(order_id)}
+    if vendor_id:
+        vendor = _one(
+            client.table("vendors")
+            .select("display_name")
+            .eq("id", vendor_id)
+            .maybe_single()
+            .execute()
+        )
+        name = (vendor or {}).get("display_name")
+        if isinstance(name, str) and name.strip():
+            extras["vendor_name"] = name.strip()
+    return extras
+
+
+def _rows_of(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return []
+
+
 def notify_order_transition(order_id: str, to_status: str, *, client: Any | None = None) -> None:
-    """order_cancelled / order_completed after the guarded transition committed."""
-    if to_status == "cancelled":
+    """Customer order_confirmed / cancelled / completed, after the guarded transition committed."""
+    if to_status == "confirmed":
+        # The vendor accepted: tell the customer on WhatsApp ("order_accepted" when the V2
+        # templates are on). Cash-on-delivery orders reach this too, so a COD customer hears
+        # back instead of getting only the unmapped order_status_changed row.
+        try:
+            service = _service_client(client)
+            order = _order_row(service, order_id)
+            extras = _confirmed_order_extras(
+                service,
+                order_id,
+                str(order["vendor_id"]) if order and order.get("vendor_id") else None,
+            )
+        except Exception:
+            logger.warning("order_confirmed context failed for order %s", order_id, exc_info=True)
+            return
+        _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
+    elif to_status == "cancelled":
         _emit_order_event("order_cancelled", order_id, client=client)
     elif to_status == "completed":
         _emit_order_event(
