@@ -70,23 +70,6 @@ describe.each(LOCALES)("plural labels — %s", (locale) => {
   });
 });
 
-describe.each([...LOCALES, "fr"] as const)("directory listing count — %s", (locale) => {
-  it("profile.statListingsCount renders for count=1 without raw ICU", () => {
-    const directory = loadNamespace(locale, "directory");
-    const messages = { directory } as AbstractIntlMessages;
-    const t = createTranslator({
-      locale,
-      messages,
-      namespace: "directory",
-    }) as unknown as LooseTranslator;
-
-    const output = t("profile.statListingsCount", { count: 1 });
-
-    expect(output).not.toMatch(RAW_ICU_SYNTAX);
-    expect(output).toContain("1");
-  });
-});
-
 describe("plural word actually changes between one and many", () => {
   it.each(LOCALES)("%s: itemCount singular and plural forms differ", (locale) => {
     const checkout = loadNamespace(locale, "checkout");
@@ -101,5 +84,37 @@ describe("plural word actually changes between one and many", () => {
     const many = t("cart.itemCount", { count: 5 }).replace("5", "#");
 
     expect(one).not.toBe(many);
+  });
+});
+
+describe("store page product count (/v/[slug])", () => {
+  it.each([...LOCALES, "fr"] as const)("%s: 1 and 5 render with no raw ICU", (locale) => {
+    const directory = loadNamespace(locale, "directory");
+    const messages = { directory } as AbstractIntlMessages;
+    const t = createTranslator({
+      locale,
+      messages,
+      namespace: "directory",
+    }) as unknown as LooseTranslator;
+
+    for (const count of [1, 5]) {
+      const output = t("profile.statListingsCount", { count });
+      expect(output).not.toBe("profile.statListingsCount");
+      expect(output).not.toMatch(RAW_ICU_SYNTAX);
+      expect(output).toContain(String(count));
+    }
+  });
+
+  it("en: says 1 product and 5 products", () => {
+    const directory = loadNamespace("en", "directory");
+    const messages = { directory } as AbstractIntlMessages;
+    const t = createTranslator({
+      locale: "en",
+      messages,
+      namespace: "directory",
+    }) as unknown as LooseTranslator;
+
+    expect(t("profile.statListingsCount", { count: 1 })).toBe("1 product");
+    expect(t("profile.statListingsCount", { count: 5 })).toBe("5 products");
   });
 });
