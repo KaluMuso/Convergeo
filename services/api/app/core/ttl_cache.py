@@ -40,9 +40,13 @@ class InMemoryTtlCacheStore:
             return value
 
     def set_json(self, key: str, value: Any, *, ttl_seconds: int) -> None:
-        expires_at = time.monotonic() + ttl_seconds
+        now = time.monotonic()
         with self._lock:
-            self._entries[key] = (expires_at, value)
+            # Keys that are never read again (e.g. superseded generations) would otherwise
+            # keep their payload after the TTL, so sweep expired entries on write.
+            for stale in [k for k, (exp, _) in self._entries.items() if exp <= now]:
+                del self._entries[stale]
+            self._entries[key] = (now + ttl_seconds, value)
 
 
 class UpstashTtlCacheStore:
