@@ -83,7 +83,7 @@
   "ai.faq.payment.q": "How can I pay?",
   "ai.faq.payment.a": "Pay with MTN or Airtel Mobile Money. We hold your money until you confirm delivery.",
   "ai.faq.returns.q": "What if something goes wrong with my order?",
-  "ai.faq.returns.a": "Report a problem from your order page and our team will review it. We will arrange any approved refund with you directly.",
+  "ai.faq.returns.a": "Report a problem from your order page and our team will review it. If it is approved, we refund you to your Mobile Money number within 24 hours. If the shop was at fault, you get the delivery fee back too, and Convergeo pays the return trip.",
   "ai.ask.voiceDenied": "Microphone is blocked. Allow it in your browser settings, or type your question.",
   "ai.ask.speak": "Read the answer aloud",
   "ai.ask.speakStop": "Stop reading"
