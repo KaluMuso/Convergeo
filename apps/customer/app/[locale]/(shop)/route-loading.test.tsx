@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,10 +11,8 @@ import marketing from "../../../../../packages/i18n/messages/en/marketing.json";
 
 import CheckoutLoading from "./checkout/loading";
 import DealsLoading from "./deals/loading";
-import EventDetailLoading from "./e/[slug]/loading";
 import ShopError from "./error";
 import EventsLoading from "./events/loading";
-import ServiceDetailLoading from "./s/[slug]/loading";
 import VendorDetailLoading from "./v/[slug]/loading";
 import WishlistLoading from "./wishlist/loading";
 
@@ -26,8 +27,6 @@ describe("shop route skeletons", () => {
     ["deals-loading", DealsLoading],
     ["wishlist-loading", WishlistLoading],
     ["checkout-loading", CheckoutLoading],
-    ["event-detail-loading", EventDetailLoading],
-    ["service-detail-loading", ServiceDetailLoading],
     ["vendor-detail-loading", VendorDetailLoading],
   ] as const)("%s renders an aria-hidden, string-free placeholder", (id, Component) => {
     const { container } = render(<Component />);
@@ -45,5 +44,17 @@ describe("shop error boundary", () => {
     fireEvent.click(screen.getByRole("button", { name: marketing.error.retry }));
     expect(reset).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: marketing.error.home })).toHaveAttribute("href", "/en");
+  });
+});
+
+describe("hard 404 status on slug detail routes", () => {
+  // A loading.tsx on the route or any ancestor wraps the page in Suspense, so the
+  // shell (HTTP 200) is flushed before notFound() runs and a bad slug becomes a
+  // soft 404. Keep these segments free of loading boundaries.
+  const shopDir = __dirname;
+  it.each([["e/[slug]"], ["s/[slug]"]])("%s has no loading.tsx on its path", (route) => {
+    for (const dir of [shopDir, join(shopDir, route), join(shopDir, route, "..")]) {
+      expect(existsSync(join(dir, "loading.tsx"))).toBe(false);
+    }
   });
 });
