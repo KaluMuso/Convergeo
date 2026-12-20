@@ -117,6 +117,10 @@ class AdditiveCheckTests(unittest.TestCase):
         self.assertEqual(rules("select E'can\\'t'; drop table public.orders;"), ["drop-table"])
         self.assertEqual(rules("select 'it''s'; drop table public.orders;"), ["drop-table"])
 
+    def test_apostrophe_in_dollar_quote_cannot_hide_a_drop(self) -> None:
+        self.assertEqual(rules("select $$can't$$; drop table public.orders;"), ["drop-table"])
+        self.assertEqual(rules("select $t$it's$t$; drop table public.orders;"), ["drop-table"])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])

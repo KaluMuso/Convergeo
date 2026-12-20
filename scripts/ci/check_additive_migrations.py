@@ -55,6 +55,9 @@ _DROP_TABLE_TARGETS = re.compile(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\
 # (policy name + table, function name): the idempotent-migration pattern.
 
 
+_DOLLAR_OPEN = re.compile(r"\$[A-Za-z_][A-Za-z_0-9]*\$|\$\$")
+
+
 def strip_comments(sql: str) -> str:
     """Remove -- and /* */ comments but keep newlines so line numbers hold.
 
@@ -74,6 +77,16 @@ def strip_comments(sql: str) -> str:
             end = n if end == -1 else end + 2
             out.append(" " + "\n" * sql.count("\n", i, end))
             i = end
+        elif sql[i] == "$" and (dm := _DOLLAR_OPEN.match(sql, i)) and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
+            tag = dm.group(0)
+            end = sql.find(tag, dm.end())
+            end = n if end == -1 else end
+            # Keep the delimiters; strip comments/strings inside the body so a
+            # lone apostrophe in a $$...$$ literal cannot blank what follows.
+            out.append(tag + strip_comments(sql[dm.end() : end]))
+            if end < n:
+                out.append(tag)
+            i = end + len(tag) if end < n else n
         elif sql[i] == "'":
             j = i + 1
             escaped = i > 0 and sql[i - 1] in "eE" and (i < 2 or not (sql[i - 2].isalnum() or sql[i - 2] == "_"))
