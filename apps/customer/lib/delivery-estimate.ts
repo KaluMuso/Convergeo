@@ -109,7 +109,7 @@ export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date())
 
 /** Intl has no bem/nya data; fall back to the Zambian English formats. */
 function intlLocale(locale: string): string {
-  return locale === "fr" || locale === "zh" ? locale : "en-ZM";
+  return locale === "fr" || locale === "zh" || locale === "sw" ? locale : "en-ZM";
 }
 
 /** "Fri 28 Nov" — day + month in the viewer's language, always on the Lusaka calendar. */
