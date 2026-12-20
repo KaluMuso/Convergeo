@@ -103,7 +103,17 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     },
   );
 
-  it.each(["fr", "zh"] as const)("%s marketing fair body falls back to English", (locale) => {
+  it("zh marketing fair body is translated but keeps the payout threshold", () => {
+    const raw = JSON.parse(
+      readFileSync(join(messagesRoot, "zh", "marketing.json"), "utf8"),
+    ) as Record<string, unknown>;
+    const fair = (raw.about as Record<string, unknown>).values as Record<string, unknown>;
+    const fairBody = (fair.fair as Record<string, unknown>).body as string;
+    expect(fairBody).toContain("K300");
+    expect(fairBody).toContain("24");
+  });
+
+  it.each(["fr"] as const)("%s marketing fair body falls back to English", (locale) => {
     const raw = JSON.parse(
       readFileSync(join(messagesRoot, locale, "marketing.json"), "utf8"),
     ) as Record<string, unknown>;
