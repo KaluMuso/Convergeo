@@ -10,16 +10,25 @@ Master expectations (see PR #):
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Generator
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from app.errors import AppError
-from app.routers.job_completion import auto_confirm_due_jobs, confirm_job_completion, mark_job_complete
+from app.routers.job_completion import (
+    auto_confirm_due_jobs,
+    confirm_job_completion,
+    mark_job_complete,
+)
 from app.services.escrow.release import evaluate_and_release
-from tests.rls.conftest import PgConn, apply_migrations, resolve_db_url, schema_ready, seed_matrix_fixtures
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    resolve_db_url,
+    schema_ready,
+    seed_matrix_fixtures,
+)
 from tests.test_job_completion import (
     CUSTOMER_A,
     _accept,
@@ -77,9 +86,7 @@ def _job_id_for_order(db: PgConn, order_id: str) -> str:
     return row.rows[0]
 
 
-def test_auto_confirm_after_window_releases_exactly_once(
-    db: PgConn, db_url_env: None
-) -> None:
+def test_auto_confirm_after_window_releases_exactly_once(db: PgConn, db_url_env: None) -> None:
     accepted = _accept(db, total=280_000)
     job_id = _job_id_for_order(db, accepted.order_id)
     provider = _vendor_owner(db, accepted.vendor_id)
@@ -98,9 +105,7 @@ def test_auto_confirm_after_window_releases_exactly_once(
     assert _release_count(db, accepted.order_id) == 1
 
 
-def test_confirm_before_provider_complete_never_releases(
-    db: PgConn, db_url_env: None
-) -> None:
+def test_confirm_before_provider_complete_never_releases(db: PgConn, db_url_env: None) -> None:
     accepted = _accept(db)
     job_id = _job_id_for_order(db, accepted.order_id)
 
@@ -110,15 +115,11 @@ def test_confirm_before_provider_complete_never_releases(
     assert _release_count(db, accepted.order_id) == 0
 
 
-def test_service_order_release_before_completion_blocked(
-    db: PgConn, db_url_env: None
-) -> None:
+def test_service_order_release_before_completion_blocked(db: PgConn, db_url_env: None) -> None:
     """Failure path: escrow engine must not release before job completion flow."""
     from datetime import UTC, datetime
 
     accepted = _accept(db, total=195_000)
-    result = evaluate_and_release(
-        _SERVICE, accepted.order_id, now=datetime.now(UTC)
-    )
+    result = evaluate_and_release(_SERVICE, accepted.order_id, now=datetime.now(UTC))
     assert result.outcome != "released"
     assert _release_count(db, accepted.order_id) == 0

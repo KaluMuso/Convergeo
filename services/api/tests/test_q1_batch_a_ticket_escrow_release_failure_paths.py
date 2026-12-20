@@ -15,10 +15,10 @@ import json
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import pytest
 from app.services.escrow.event_release import evaluate_event_release, full_release_key
+from app.services.events.timing import instance_settlement_end
 from app.services.orders.audit import sql_literal
 from app.services.payments.fulfillment import escrow_hold_idempotency_key
 from app.services.tickets.purchase import (
@@ -43,11 +43,10 @@ from tests.test_event_release import (
 )
 from tests.test_ticket_purchase import (
     CUSTOMER_A,
-    _ServiceWrapper,
     _insert_success_payment,
     _paid_checkout_fixture,
+    _ServiceWrapper,
 )
-from app.services.events.timing import instance_settlement_end
 
 
 def _full_release_due(starts_at: datetime) -> datetime:
@@ -154,12 +153,15 @@ def test_ticket_spine_escrow_hold_then_release_only_after_settlement_end(
         );
         """
     )
-    assert _db_apply_prepaid_success(
-        db,
-        payment_id=payment_id,
-        reference=reference,
-        amount_ngwee=checkout.subtotal_ngwee,
-    ) == "applied"
+    assert (
+        _db_apply_prepaid_success(
+            db,
+            payment_id=payment_id,
+            reference=reference,
+            amount_ngwee=checkout.subtotal_ngwee,
+        )
+        == "applied"
+    )
     assert _escrow_hold_count(db, checkout.order_id) == 1
 
     issued = issue_tickets_for_paid_order(service, checkout.order_id)
@@ -170,9 +172,7 @@ def test_ticket_spine_escrow_hold_then_release_only_after_settlement_end(
     assert during_event.reason == "timers_not_met"
     assert _txn_count(db, full_release_key(checkout.order_id)) == 0
 
-    released = evaluate_event_release(
-        service, checkout.order_id, now=_full_release_due(starts_at)
-    )
+    released = evaluate_event_release(service, checkout.order_id, now=_full_release_due(starts_at))
     assert released.outcome == "released"
     assert _txn_count(db, full_release_key(checkout.order_id)) == 1
 
@@ -201,12 +201,15 @@ def test_vendor_release_rejected_mid_event(
         );
         """
     )
-    assert _db_apply_prepaid_success(
-        db,
-        payment_id=payment_id,
-        reference=reference,
-        amount_ngwee=checkout.subtotal_ngwee,
-    ) == "applied"
+    assert (
+        _db_apply_prepaid_success(
+            db,
+            payment_id=payment_id,
+            reference=reference,
+            amount_ngwee=checkout.subtotal_ngwee,
+        )
+        == "applied"
+    )
     issue_tickets_for_paid_order(service, checkout.order_id)
 
     starts_row = db.run(
@@ -219,9 +222,7 @@ def test_vendor_release_rejected_mid_event(
         """
     )
     assert starts_row.ok and starts_row.rows
-    starts_at = datetime.fromisoformat(starts_row.rows[0].replace(" ", "T", 1)).replace(
-        tzinfo=UTC
-    )
+    starts_at = datetime.fromisoformat(starts_row.rows[0].replace(" ", "T", 1)).replace(tzinfo=UTC)
     too_early = evaluate_event_release(
         service, checkout.order_id, now=starts_at + timedelta(hours=1)
     )

@@ -17,7 +17,13 @@ from collections.abc import Generator
 import pytest
 from app.services.orders.audit import sql_literal
 from app.services.payments.fulfillment import escrow_hold_idempotency_key
-from tests.rls.conftest import PgConn, resolve_db_url, schema_ready, seed_matrix_fixtures, apply_migrations
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    resolve_db_url,
+    schema_ready,
+    seed_matrix_fixtures,
+)
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
 VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -38,9 +44,7 @@ def _observation(*, webhook_event_id: str, reference: str) -> str:
     )
 
 
-def _apply_success(
-    db: PgConn, *, payment_id: str, reference: str, observation_json: str
-) -> str:
+def _apply_success(db: PgConn, *, payment_id: str, reference: str, observation_json: str) -> str:
     result = db.run(
         "SELECT public.apply_prepaid_collection_success("
         f"'{payment_id}'::uuid, '00000000-0000-0000-0000-000000000001'::uuid, "
@@ -141,8 +145,14 @@ def test_duplicate_apply_prepaid_is_idempotent_on_escrow_hold(
 ) -> None:
     payment_id, reference = seeded_checkout.split("|", 1)
     obs = _observation(webhook_event_id="evt-dup-a", reference=reference)
-    assert _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs) == "applied"
-    assert _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs) == "duplicate"
+    assert (
+        _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs)
+        == "applied"
+    )
+    assert (
+        _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs)
+        == "duplicate"
+    )
     assert _escrow_hold_rows(db) == [escrow_hold_idempotency_key(ORDER_ID)]
 
 
@@ -152,8 +162,14 @@ def test_distinct_webhook_observation_ids_same_payment_single_hold(
     payment_id, reference = seeded_checkout.split("|", 1)
     first = _observation(webhook_event_id="evt-lenco-1", reference=reference)
     second = _observation(webhook_event_id="evt-lenco-retry-2", reference=reference)
-    assert _apply_success(db, payment_id=payment_id, reference=reference, observation_json=first) == "applied"
-    assert _apply_success(db, payment_id=payment_id, reference=reference, observation_json=second) == "duplicate"
+    assert (
+        _apply_success(db, payment_id=payment_id, reference=reference, observation_json=first)
+        == "applied"
+    )
+    assert (
+        _apply_success(db, payment_id=payment_id, reference=reference, observation_json=second)
+        == "duplicate"
+    )
     assert len(_escrow_hold_rows(db)) == 1
 
 

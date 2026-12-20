@@ -20,7 +20,13 @@ from app.services.escrow.event_release import evaluate_event_release, full_relea
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.tickets.purchase import add_ticket_to_checkout, issue_tickets_for_paid_order
-from tests.rls.conftest import PgConn, apply_migrations, resolve_db_url, schema_ready, seed_matrix_fixtures
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    resolve_db_url,
+    schema_ready,
+    seed_matrix_fixtures,
+)
 from tests.test_event_release import (
     UNIT_PRICE_NGWEE,
     VENDOR_A,
@@ -32,7 +38,11 @@ from tests.test_event_release import (
     _txn_count,
     seed_ledger_accounts,
 )
-from tests.test_ticket_purchase import CUSTOMER_A, _ServiceWrapper, _insert_success_payment, _paid_checkout_fixture
+from tests.test_ticket_purchase import (
+    CUSTOMER_A,
+    _insert_success_payment,
+    _paid_checkout_fixture,
+)
 
 
 class _ServiceWrapper:
@@ -107,9 +117,7 @@ def test_organiser_cancel_sweep_queues_refund_job_without_release(
     assert jobs.ok and jobs.rows == [f"queued|{UNIT_PRICE_NGWEE}"]
 
 
-def test_event_release_blocked_after_refund_ledger_posted(
-    db: PgConn, db_url_env: None
-) -> None:
+def test_event_release_blocked_after_refund_ledger_posted(db: PgConn, db_url_env: None) -> None:
     event_id = str(uuid.uuid4())
     instance_id = str(uuid.uuid4())
     type_id = str(uuid.uuid4())
@@ -168,8 +176,7 @@ def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_draine
         f"WHERE order_id = '{checkout.order_id}';"
     )
     status = db.run(
-        f"SELECT status::text FROM public.event_refund_jobs "
-        f"WHERE order_id = '{checkout.order_id}';"
+        f"SELECT status::text FROM public.event_refund_jobs WHERE order_id = '{checkout.order_id}';"
     )
     assert jobs.ok and jobs.rows and status.ok and status.rows
     held = db.run(

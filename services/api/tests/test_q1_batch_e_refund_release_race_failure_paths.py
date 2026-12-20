@@ -19,11 +19,17 @@ from typing import Any
 import pytest
 from app.services.escrow.release import evaluate_and_release
 from app.services.refunds.execute import execute_refund
-from tests.rls.conftest import PgConn, apply_migrations, resolve_db_url, schema_ready, seed_matrix_fixtures
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    resolve_db_url,
+    schema_ready,
+    seed_matrix_fixtures,
+)
 from tests.test_release_accounting import (
     GROSS_NGEWEE,
-    _ServiceWrapper,
     _seed_completed_prepaid,
+    _ServiceWrapper,
     seed_ledger_accounts,
 )
 
@@ -83,9 +89,7 @@ def _refund_txns(db: PgConn, order_id: str) -> int:
     return int(row.rows[0])
 
 
-def test_concurrent_release_workers_single_vendor_credit(
-    db: PgConn, db_url_env: None
-) -> None:
+def test_concurrent_release_workers_single_vendor_credit(db: PgConn, db_url_env: None) -> None:
     service = _ServiceWrapper()
     order_id = str(uuid.uuid4())
     group_id = str(uuid.uuid4())
@@ -140,7 +144,7 @@ def test_refund_while_release_in_flight_never_posts_both(
 
     release_count = _release_txns(db, order_id)
     refund_count = _refund_txns(db, order_id)
-    assert release_count + refund_count <= 1 or (
-        release_count <= 1 and refund_count <= 1
-    ), "race must not double-pay vendor and customer"
+    assert release_count + refund_count <= 1 or (release_count <= 1 and refund_count <= 1), (
+        "race must not double-pay vendor and customer"
+    )
     assert not (release_count >= 1 and refund_count >= 1 and GROSS_NGEWEE > 0)

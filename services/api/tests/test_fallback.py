@@ -792,7 +792,8 @@ async def test_dispatcher_whatsapp_sms_email_fallback_chain(
     stats = await failing_dispatcher.run_batch()
     assert stats.sent == 1
     assert any(msg.channel == CHANNEL_EMAIL for msg in noop.sent)
-    assert email_row["id"] in {row["id"] for row in store.outbox.values() if row["status"] == "sent"}
+    sent_ids = {row["id"] for row in store.outbox.values() if row["status"] == "sent"}
+    assert email_row["id"] in sent_ids
 
 
 def test_render_sms_body_covers_lifecycle_templates() -> None:
