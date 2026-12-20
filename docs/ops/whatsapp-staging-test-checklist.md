@@ -128,13 +128,13 @@ Confirm recent `notification_outbox` rows show `channel=whatsapp`, templates `ve
 3. From King's handset, send a normal text message **to the business number +260 951 537 030** (e.g. `staging inbound test <date>`).
 4. Confirm:
    - API logs show inbound handling (no 403 on signature — `WHATSAPP_APP_SECRET` must match Meta).
-   - `scripts/ops/staging_whatsapp_outbox.py '+260761359005'` lists a new row in **`whatsapp_inbound_messages`** with `signature_verified = true` (table populated by the inbound logging migration on staging).
+   - `scripts/ops/staging_whatsapp_outbox.py '+260761359005'` lists a new row in **`whatsapp_inbound_messages`** (table created by the inbound migration on staging; flag `whatsapp_inbound` must be ON on staging). The API rejects unsigned posts with 403 and only stores signed ones, so a stored row proves the signature check passed.
 
 | Inbound test | Pass |
 | ------------ | ---- |
 | Meta verify handshake succeeded against staging | |
 | Inbound message row present | |
-| `signature_verified` true | |
+| No 403 on the POST (signature accepted) | |
 
 ---
 

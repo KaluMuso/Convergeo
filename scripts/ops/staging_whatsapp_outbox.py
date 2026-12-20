@@ -41,6 +41,42 @@ WRITE_SQL_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Only these short codes are ever printed as an outbox error reason. Anything else (provider
+# error text, phone numbers, tokens) is replaced with "other" so the report cannot leak it.
+ALLOWED_ERROR_REASONS = frozenset(
+    {
+        "suppressed",
+        "marketing_opt_out",
+        "marketing_consent_unknown",
+        "topic_unsubscribed",
+        "whatsapp_no_opt_in_email_opt_out",
+        "whatsapp_unavailable_email_opt_out",
+        "sent",
+        "delivered",
+        "read",
+        "failed",
+        "accepted",
+        "rate_limited",
+        "template_not_approved",
+        "recipient_not_opted_in",
+        "no_adapter",
+    }
+)
+_NUMERIC_CODE_RE = re.compile(r"^\d{3,7}$")
+
+
+def safe_error_reason(value: object) -> str | None:
+    """Return an allowlisted code (or a bare numeric provider code), else ``"other"``."""
+    if value is None or value == "":
+        return None
+    text = str(value).strip().lower()
+    if text in ALLOWED_ERROR_REASONS:
+        return text
+    if _NUMERIC_CODE_RE.match(text):
+        return text
+    return "other"
+
+
 OUTBOX_SQL = """
 select
   id::text,
@@ -71,13 +107,15 @@ limit 50
 INBOUND_SQL = """
 select
   id::text,
-  provider_message_id,
-  signature_verified,
-  created_at
+  wa_message_id,
+  message_type,
+  intent,
+  status,
+  received_at,
+  auto_replied_at
 from public.whatsapp_inbound_messages
-where regexp_replace(coalesce(sender_msisdn, ''), '\\D', '', 'g') = %(digits)s
-   or regexp_replace(coalesce(from_e164, ''), '\\D', '', 'g') = %(digits)s
-order by created_at desc
+where from_phone = %(digits)s
+order by received_at desc
 limit 50
 """
 
@@ -87,7 +125,9 @@ class StagingWhatsAppOutboxError(RuntimeError):
 
 
 class ReadOnlyConnection(Protocol):
-    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]: ...
+    def execute(
+        self, sql: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]: ...
 
 
 def normalize_phone_digits(phone: str) -> str:
@@ -143,9 +183,13 @@ def resolve_project_ref() -> str:
 
 
 def guard_staging_target(*, env: str | None = None) -> str:
-    resolved_env = (env if env is not None else os.environ.get("ENV", "")).strip().lower()
+    resolved_env = (
+        (env if env is not None else os.environ.get("ENV", "")).strip().lower()
+    )
     if resolved_env and resolved_env != "staging":
-        raise StagingIsolationError(f"refusing to run when ENV={resolved_env!r} (expected staging)")
+        raise StagingIsolationError(
+            f"refusing to run when ENV={resolved_env!r} (expected staging)"
+        )
     project_ref = resolve_project_ref()
     assert_staging_project_target(project_ref, require_exact=True)
     if project_ref == PROD_SUPABASE_PROJECT_REF:
@@ -171,12 +215,16 @@ def guard_dsn_not_production(dsn: str) -> None:
 class PsycopgReadOnlyConnection:
     dsn: str
 
-    def execute(self, sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    def execute(
+        self, sql: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
         assert_select_only(sql)
         import psycopg
         from psycopg.rows import dict_row
 
-        with psycopg.connect(self.dsn, connect_timeout=10, row_factory=dict_row) as conn:
+        with psycopg.connect(
+            self.dsn, connect_timeout=10, row_factory=dict_row
+        ) as conn:
             conn.execute("set transaction read only")
             conn.execute("set statement_timeout = '15s'")
             cur = conn.execute(sql, params or {})
@@ -186,7 +234,12 @@ class PsycopgReadOnlyConnection:
 
 def fetch_outbox(conn: ReadOnlyConnection, *, digits: str) -> list[dict[str, Any]]:
     assert_select_only(OUTBOX_SQL)
-    return conn.execute(OUTBOX_SQL, {"digits": digits})
+    rows = conn.execute(OUTBOX_SQL, {"digits": digits})
+    # Sanitize here so every output path (text and --json) only sees allowlisted codes.
+    return [
+        {**row, "error_reason": safe_error_reason(row.get("error_reason"))}
+        for row in rows
+    ]
 
 
 def fetch_inbound(conn: ReadOnlyConnection, *, digits: str) -> list[dict[str, Any]]:
@@ -231,7 +284,7 @@ def render_report(
             "  - "
             f"template={row.get('template')!s} status={row.get('status')!s} "
             f"attempts={row.get('attempts')!s} "
-            f"error_reason={row.get('error_reason')!r} "
+            f"error_reason={safe_error_reason(row.get('error_reason'))!r} "
             f"dedupe_key={row.get('dedupe_key')!s} "
             f"created_at={_format_ts(row.get('created_at'))} "
             f"updated_at={_format_ts(row.get('updated_at'))}"
@@ -242,9 +295,10 @@ def render_report(
     for row in inbound_rows:
         lines.append(
             "  - "
-            f"id={row.get('id')!s} provider_message_id={row.get('provider_message_id')!s} "
-            f"signature_verified={row.get('signature_verified')!s} "
-            f"created_at={_format_ts(row.get('created_at'))}"
+            f"id={row.get('id')!s} wa_message_id={row.get('wa_message_id')!s} "
+            f"type={row.get('message_type')!s} intent={row.get('intent')!s} "
+            f"status={row.get('status')!s} "
+            f"received_at={_format_ts(row.get('received_at'))}"
         )
     return "\n".join(lines)
 
@@ -274,7 +328,9 @@ def inspect(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phone", help="E.164 or local ZM number to inspect (masked in output)")
+    parser.add_argument(
+        "phone", help="E.164 or local ZM number to inspect (masked in output)"
+    )
     parser.add_argument(
         "--json",
         action="store_true",
@@ -311,6 +367,13 @@ def main(argv: list[str] | None = None) -> int:
             )
     except (StagingWhatsAppOutboxError, StagingIsolationError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 — never echo driver text (can contain DSN/host/SQL)
+        print(
+            f"error: unexpected {type(exc).__name__}; check the DB connection settings "
+            "(details withheld on purpose)",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
