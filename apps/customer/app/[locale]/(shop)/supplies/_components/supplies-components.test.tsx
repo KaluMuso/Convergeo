@@ -1,10 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { SupplyCard } from "./supply-card";
 import { TierTable } from "./tier-table";
 
 import type { SupplyItem } from "../_lib/supplies-api";
+
+afterEach(() => {
+  cleanup();
+});
 
 const item: SupplyItem = {
   id: "11111111-1111-1111-1111-111111111111",
