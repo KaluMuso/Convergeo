@@ -280,6 +280,12 @@ export function VendorHomeView({
     case "event_organiser":
       businessType = t("home.businessArchetypes.event_organiser");
       break;
+    case "transporter":
+      businessType = t("home.businessArchetypes.transporter");
+      break;
+    case "institution":
+      businessType = t("home.businessArchetypes.institution");
+      break;
   }
   if (businessType === null) {
     switch (category) {

@@ -214,7 +214,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "继续",
       "saving": "保存中…"
@@ -1413,7 +1415,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "电子产品",

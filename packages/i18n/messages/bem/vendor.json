@@ -232,7 +232,9 @@
         "service_professional": "Uwapela imilimo ya bucindami",
         "manufacturer": "Uwapanga ifintu",
         "importer_wholesaler": "Uwingisha nangu uwashitisha ifintu ifingi",
-        "event_organiser": "Uwapanga imipikilo"
+        "event_organiser": "Uwapanga imipikilo",
+        "transporter": "⚠ I deliver goods",
+        "institution": "⚠ I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -1461,7 +1463,9 @@
       "service_professional": "ukupela imilimo ya bucindami",
       "manufacturer": "ukupanga ifintu",
       "importer_wholesaler": "ukwingisha nangu ukushitisha ifintu ifingi",
-      "event_organiser": "imipikilo"
+      "event_organiser": "imipikilo",
+      "transporter": "⚠ delivery and transport",
+      "institution": "⚠ school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",

@@ -232,7 +232,9 @@
         "service_professional": "Katswiri wopereka ntchito",
         "manufacturer": "Wopanga katundu",
         "importer_wholesaler": "Wolowetsa kapena wogulitsa katundu wambiri",
-        "event_organiser": "Wokonza zochitika"
+        "event_organiser": "Wokonza zochitika",
+        "transporter": "⚠ I deliver goods",
+        "institution": "⚠ I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -1461,7 +1463,9 @@
       "service_professional": "ntchito za akatswiri",
       "manufacturer": "kupanga katundu",
       "importer_wholesaler": "kulowetsa kapena kugulitsa katundu wambiri",
-      "event_organiser": "zochitika"
+      "event_organiser": "zochitika",
+      "transporter": "⚠ delivery and transport",
+      "institution": "⚠ school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
