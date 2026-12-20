@@ -121,6 +121,18 @@ class AdditiveCheckTests(unittest.TestCase):
         self.assertEqual(rules("select $$can't$$; drop table public.orders;"), ["drop-table"])
         self.assertEqual(rules("select $t$it's$t$; drop table public.orders;"), ["drop-table"])
 
+    def test_nested_block_comments(self) -> None:
+        sql = "/* outer /* nested */ don't remove history */ DROP TABLE public.orders;"
+        self.assertEqual(rules(sql), ["drop-table"])
+        self.assertEqual(rules("/* a /* drop table x; */ drop table y; */ select 1;"), [])
+
+    def test_recreate_inside_function_body_does_not_count(self) -> None:
+        sql = (
+            "drop policy p on t; create function install() returns void language plpgsql as "
+            "$$ begin create policy p on t using (true); end $$;"
+        )
+        self.assertEqual(rules(sql), ["drop-policy"])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])

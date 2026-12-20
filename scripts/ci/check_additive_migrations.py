@@ -73,10 +73,19 @@ def strip_comments(sql: str) -> str:
             while i < n and sql[i] != "\n":
                 i += 1
         elif two == "/*":
-            end = sql.find("*/", i + 2)
-            end = n if end == -1 else end + 2
-            out.append(" " + "\n" * sql.count("\n", i, end))
-            i = end
+            # PostgreSQL block comments nest.
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if sql.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif sql.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            out.append(" " + "\n" * sql.count("\n", i, j))
+            i = j
         elif sql[i] == "$" and (dm := _DOLLAR_OPEN.match(sql, i)) and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
             tag = dm.group(0)
             end = sql.find(tag, dm.end())
@@ -256,8 +265,15 @@ def _check_statement(
 
 def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
     clean = strip_comments(sql)
-    created_policies = {(_norm(a), _norm(b)) for a, b in _CREATE_POLICY.findall(clean)}
-    created_functions = {_norm(a) for a in _CREATE_FUNC.findall(clean)}
+    # Recreation counts only if it executes: skip CREATE FUNCTION bodies.
+    executable = " ; ".join(
+        " ".join(st.split()).split("$", 1)[0]
+        if re.match(r"^\s*CREATE\b", st, re.I) and "$" in st
+        else st
+        for _, st in _statements(clean)
+    )
+    created_policies = {(_norm(a), _norm(b)) for a, b in _CREATE_POLICY.findall(executable)}
+    created_functions = {_norm(a) for a in _CREATE_FUNC.findall(executable)}
     findings: list[Finding] = []
     for line, stmt in _statements(clean):
         _check_statement(" ".join(stmt.split()), line, name, created_policies, created_functions, findings)
