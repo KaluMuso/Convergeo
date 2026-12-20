@@ -10,7 +10,7 @@ Supersedes in phase2-design: the cost table (utility inside an open window is no
 
 Goals
 
-- One Convergeo WhatsApp number becomes a working front door for four personas: unknown, customer, verified vendor, admin.
+- One Convergeo WhatsApp number becomes a working front door for five personas: unknown, customer, verified vendor, courier (company dispatcher or rider), admin.
 - Every state change goes through the **same guarded functions and audit log** the web/vendor/admin apps use. WhatsApp is a new client, never a new write path.
 - Fewest messages possible per task (Flows and buttons over multi-step chat), because Meta now bills almost every message (section 5).
 - Fail closed and flag-gated at every layer, default OFF, King flips flags.
@@ -270,3 +270,211 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - This document is reviewed by Codex (PR comment `@codex review`) and by an independent reviewer before any issue is started. Findings are fixed in this document first.
 - No code, migration, flag change, Meta template submission or production env change ships with this design. Any migration this program adds goes on King's staging-then-prod push list; additive-only rule applies.
+
+## 11. End-to-end order message map
+
+Legend: **T** = utility template (out of window, billed), **W** = in-window session message (billed after the first 1,000/month), **B** = buttons on that message, **[code]** = a code is carried. "In-app/email" means no WhatsApp message is sent (cost lever). Customer, Vendor, Courier (rider or courier-company dispatcher), Admin. Message counts feed section 16.
+
+### 11.1 Delivery, Mobile Money (prepaid)
+
+| #   | Step                                    | Customer                                                                            | Vendor                                                                      | Courier                                                                                                                 | Admin |
+| --- | --------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1   | Order paid (escrow held)                | **T** `order_confirmed_paid` (merges order confirmed + payment received) B: [Track] | **T** `vendor_new_order` B: [Accept][Decline][Details]                      | -                                                                                                                       | -     |
+| 2   | Vendor accepts                          | in-app/email only                                                                   | **W** "Accepted. Tap Ready when packed" B: [Ready][Problem]                 | -                                                                                                                       | -     |
+| 3   | Vendor taps Ready                       | -                                                                                   | **W** pickup code **[4-digit + QR image]** "Give this to the rider"         | **T** `courier_job_offer` B: [Accept job][Decline] (to dispatcher or riders, section 13)                                | -     |
+| 4   | Courier accepts                         | -                                                                                   | **W** "Rider <first name>, <plate> is on the way"                           | **W** pickup point (name, landmark, GPS pin), "enter the vendor's pickup code" B: [Problem at pickup]                   | -     |
+| 5   | Rider enters pickup code (reply or app) | **T** `out_for_delivery` **[6-digit delivery code]** + rider first name B: [Track]  | in-app only                                                                 | **W** "Picked up. Deliver to <landmark>. Ask the buyer for their 6-digit code." B: [Buyer not answering][Buyer refused] | -     |
+| 6   | Rider enters buyer's code               | **T** `order_delivered` B: [All good][Report a problem]                             | in-app only                                                                 | **W** "Delivered. Thank you."                                                                                           | -     |
+| 7   | Escrow release / payout                 | in-app/email                                                                        | payout notice by existing rules (in-app + email; WhatsApp only if opted in) | -                                                                                                                       | -     |
+
+### 11.2 Pickup (collect from vendor), Mobile Money
+
+| #   | Step                                                                      | Customer                                                       | Vendor                                              | Admin |
+| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- | ----- |
+| 1   | Paid                                                                      | **T** `order_confirmed_paid`                                   | **T** `vendor_new_order` [Accept][Decline][Details] | -     |
+| 2   | Vendor taps Ready                                                         | **T** `order_ready_pickup` **[existing pickup PIN + QR link]** | **W** "Ready. Customer will show a PIN"             | -     |
+| 3   | Customer arrives; vendor enters PIN (app/scan, or replies `PICKUP <pin>`) | **W** (only if window open) else in-app "Collected"            | **W** "Collected ✓"                                 | -     |
+| 4   | Not collected after N days (config)                                       | **T** `pickup_reminder` once, then auto-cancel per policy      | **T** only if cancelled                             | -     |
+
+### 11.3 Cash on delivery (≤K500, verified phone, `pay_at_door`)
+
+Same as 11.1 plus:
+
+| #   | Step                                | Customer                                                                                                                                               | Vendor | Courier                                                                                                                                                | Admin                              |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| 0   | Order placed, before vendor is told | **T** `cod_confirm` B: [Confirm][Cancel]. No vendor notification until Confirm (new guarded customer acknowledgment, section 3.2, prerequisite for A6) | -      | -                                                                                                                                                      | -                                  |
+| 5b  | Pickup code entered                 | **T** `out_for_delivery` **[6-digit code]** "Pay K<amount> in **cash** to the rider" (fixes the Mobile Money wording bug in #1825)                     | -      | **W** "Collect K<amount> in cash, then enter the buyer's code"                                                                                         | -                                  |
+| 6b  | Rider completes delivery            | **T** `order_delivered`                                                                                                                                | -      | **Cash Flow**: buyer code + cash amount collected (numeric, ngwee-validated) in one submission. Code alone never books delivery on a COD order (#1623) | alert if amount ≠ order COD amount |
+| 8   | Remittance (section 13.4)           | -                                                                                                                                                      | -      | **T** `cash_remit_reminder` B: [I have remitted] opens Flow with Mobile Money reference                                                                | digest of open balances            |
+
+### 11.4 Events (tickets)
+
+| #   | Step                        | Customer                                                                                | Organiser (vendor)                                                     | Admin |
+| --- | --------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----- |
+| 1   | Ticket paid                 | **T** `ticket_issued` with ticket QR image + event details                              | none per sale                                                          | -     |
+| 2   | 24h before                  | **T** `event_reminder`                                                                  | **T** `event_sales_digest` once daily at 18:00 only on days with sales | -     |
+| 3   | Entry                       | scanned in the vendor app (dynamic QR); not WhatsApp                                    | -                                                                      | -     |
+| 4   | Event cancelled / postponed | **T** `event_changed_refund` B: [See options] (refund per `event-money-hold-policy.md`) | **T** confirmation                                                     | alert |
+| 5   | Ticket transfer             | link opens app; no ownership change in chat                                             | -                                                                      | -     |
+
+### 11.5 Services (RFQ and booking)
+
+| #   | Step                     | Customer                                                                          | Vendor                                                                                               | Admin       |
+| --- | ------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | RFQ posted (app or Flow) | W if via chat, else in-app                                                        | **T** `rfq_new` to matching vendors, capped at 5 vendors per RFQ, B: [Quote][Skip]. Quote opens Flow | -           |
+| 2   | Quote submitted          | **T** `quote_received` B: [View quotes] (batched: one message per 30 min per RFQ) | W "Quote sent"                                                                                       | -           |
+| 3   | Customer accepts         | **T** `booking_confirmed`                                                         | **T** `quote_accepted` (or W if window open)                                                         | -           |
+| 4   | 24h before               | **T** `booking_reminder`                                                          | **T** `booking_reminder`                                                                             | -           |
+| 5   | Completed                | review request (email default)                                                    | payout by existing rules                                                                             | -           |
+| 6   | No quotes in 24h         | in-app/email                                                                      | -                                                                                                    | digest line |
+
+### 11.6 Failure paths
+
+| Case                                                                | What happens                                                                                    | Customer                                                   | Vendor                                                                        | Courier                                                          | Admin                                                           |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| Vendor does not answer                                              | 12h reminder, 24h expiry (existing windows)                                                     | **T** `order_cancelled_refund` at expiry                   | **T** `vendor_order_reminder` [Accept][Decline] at 12h; **T** `order_expired` | -                                                                | repeat offenders in digest                                      |
+| Vendor declines                                                     | guarded decline, refund via existing path                                                       | **T** `order_declined_refund`                              | W confirm                                                                     | -                                                                | -                                                               |
+| Courier does not answer                                             | offer expires in 10 min, next candidate; max 3 offers                                           | **no message**                                             | **W** "Looking for a rider" only after the 2nd miss                           | offers expire silently                                           | **T** `ops_alert` [Open dispatch] after 3 misses; manual assign |
+| Courier declines                                                    | same as above                                                                                   | -                                                          | -                                                                             | -                                                                | -                                                               |
+| Problem at pickup (not ready, wrong or missing item, vendor closed) | rider picks a reason; job paused 15 min                                                         | -                                                          | **W/T** `pickup_problem` B: [Fix now][Cancel order]                           | **W** "Vendor notified"                                          | alert if unresolved                                             |
+| Pickup code wrong 5 times                                           | lock for the order; code rotated by vendor in app only                                          | -                                                          | **W** "Code locked. Generate a new one in the app"                            | **W** "Locked. Call dispatcher"                                  | alert                                                           |
+| Buyer not answering                                                 | rider taps [Buyer not answering]; 2 attempts / 30 min                                           | **T** `delivery_attempt_failed` B: [I'm ready][Reschedule] | in-app                                                                        | **W** attempt logged                                             | -                                                               |
+| Failed delivery, return to vendor                                   | rider taps [Return to vendor]; order moves to failed/return lane; delivery-fee rules per policy | **T** `delivery_failed_options`                            | **T** `return_to_vendor`                                                      | **W** "Return to <vendor>, vendor enters pickup code to receive" | alert; refund decision                                          |
+| Buyer refuses at the door / wrong item at delivery                  | rider taps [Buyer refused] + reason (wrong item, damaged, changed mind) + optional photo        | **W/T** "We have logged this" with link to Return Flow     | **T** `delivery_refused`                                                      | **W** "Return the parcel"                                        | alert if wrong item or damaged; opens dispute lane              |
+| Buyer code wrong 5 times                                            | lock; rider told to call dispatcher; ops can verify by photo proof as today                     | -                                                          | -                                                                             | **W** locked                                                     | alert                                                           |
+| Return after delivery (wrong item reported later)                   | Return Flow (existing lane functions)                                                           | W confirmation                                             | **T** `return_requested` B: [Accept][Dispute]                                 | -                                                                | disputes board                                                  |
+
+## 12. Codes (pickup and delivery)
+
+Prerequisite: **#1825** (buyer never sees the delivery code and cash orders say "pay by Mobile Money") is already fixed in **PR #1829**; it must merge before any code work here. Related: **#1623** (cash not booked when the handover code is used alone) and **#1811** (buyer delivery PIN and COD cap).
+
+| Code                              | From → to                                                     | Format                                        | Where entered                                                                                                         | Server function                                       |
+| --------------------------------- | ------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Pickup code** (vendor → rider)  | vendor's order page and the vendor's "Ready" WhatsApp message | 4 digits **plus QR**                          | rider enters it in the courier web/app, scans the QR in the courier web/app, **or replies `PICKUP 4821` in WhatsApp** | one `verify_courier_pickup(order_id, rider_id, code)` |
+| **Delivery code** (buyer → rider) | buyer's order page and the `out_for_delivery` message         | 6 digits (existing `dispatch_handover_codes`) | rider enters it in the courier web/app **or replies `DELIVERED 482913`**                                              | the existing handover verification, extended          |
+
+Rules (the WhatsApp reply is just another client of the same server check):
+
+1. **Same check, any channel.** The WhatsApp handler only parses the reply and calls the same function the web/app calls. No logic is duplicated, so behaviour cannot drift.
+2. **Bound to the right actor.** The sender must be the rider on the accepted dispatch (rider binding, section 13) and the order must be in the correct state; a code typed by anyone else is refused without revealing whether it was close.
+3. **Attempt limits.** At most 5 wrong attempts per order per code type (same shape as the existing pickup PIN lock, `PIN_LOCK_MAX_FAILURES = 5`, attempt recorded **before** comparing, advisory-locked per order). With 4 digits and 5 tries, a guess succeeds with probability 5 in 10,000, which is why the code is also bound to the assigned rider and expires. After the lock, only ops (admin app) or the code's owner (vendor re-issues in the app) can unlock; locks alert admin.
+4. **Expiry and rotation.** The pickup code lives until the dispatch is cancelled or picked up; re-issue rotates it and invalidates the old one. Delivery codes are never re-sent to the rider; only to the buyer.
+5. **Hashing.** Codes are stored hashed where feasible (as pickup PINs already are); the delivery code stays retrievable only to the buyer's authenticated view and the template send.
+6. **Audit.** Every attempt (masked phone, channel `whatsapp` or `web`, outcome class, never the guessed digits) and every success writes to `wa_events` and the existing dispatch/order audit log through the guarded transition. Delivery by code never skips escrow rules; COD still needs the cash step (11.3).
+7. **QR in WhatsApp.** A QR cannot be scanned from inside a chat, so WhatsApp riders use the 4 digits; the QR image is for the vendor-to-rider handover on the courier web/app and for printing.
+8. **Anti-phishing.** Messages say "Only enter this code when the parcel is in your hands"; the buyer template never asks the buyer to forward the code in WhatsApp.
+
+## 13. Courier role
+
+### 13.1 Accounts
+
+- **Courier companies** are the existing admin-managed `courier_partners` (+ zones). **Riders** are new `courier_riders` rows belonging to a company (or "independent"), each with a WhatsApp number.
+- Persona 5, **courier**, resolves from a dedicated **`wa_courier_bindings`** table (admin-enrolled, unique active phone, revocation, same rules as `wa_vendor_bindings`), AND rider `active`, company `active`, flag `wa_persona_courier`. Suspension kills sessions immediately.
+- Roles inside a company: `dispatcher` (sees all company jobs, assigns riders) and `rider`. A solo operator is both.
+
+### 13.2 Job offer and acceptance
+
+- **Dispatcher model (default for companies):** the API sends **one** `courier_job_offer` template to the company's dispatcher number with [Accept job][Decline]; the dispatcher assigns a rider in the courier web portal (`courier.vergeo5.com`, spec exists) or replies `ASSIGN <rider>`; the rider then receives one `courier_job_assigned` template. This costs 2 templates per job, not one per rider.
+- **Direct-to-driver model (independents):** offers go sequentially to the best candidate (zone match, current cash exposure under cap, rating), 10-minute expiry, max 3 offers per job. Broadcasting to many riders at once is not used because each offer is a billed template.
+- **Job card** (`courier_job_offer`): order ref, pickup point (vendor trade name + landmark + area), drop-off area (not the full address until accepted), parcel size, delivery fee, COD amount if any, expected pickup time. Buttons [Accept job][Decline]. Accept calls the guarded `requested → accepted` dispatch transition; the first accept wins (idempotent).
+- Customer phone and full address are revealed only after acceptance and only to the accepted rider, as today.
+- Job states stay exactly the existing dispatch machine: requested → accepted → picked_up → delivered, with failed/cancelled.
+
+### 13.3 Courier menu (list ≤10 rows)
+
+Active job · Offers waiting · Report a problem · Cash I hold · Remit cash · My earnings · Talk to dispatcher · More…
+
+### 13.4 Cash remittance tracking (COD)
+
+- Every COD delivery posts a **courier cash obligation** through a guarded courier-actor function (never `confirm_cod_collection` as admin; this is a new narrow actor path and is a **money review gate**: Sonnet reviewer plus Codex plus King's word).
+- Balance per rider and per company = cash collected − cash remitted. Existing `courier_cash_cap_ngwee` and `assert_within_cash_cap` already block new COD jobs over the cap; WhatsApp shows the balance and refuses COD offers over the cap.
+- Remittance: rider submits the Mobile Money reference and amount through the Remit Flow; the row is **pending** until an admin confirms receipt in the admin app (never auto-confirmed from chat). Reminder (`cash_remit_reminder`) if a balance is older than 24h; admin digest lists balances over the cap or older than 48h. The 09:30 n8n payout-prep report includes it.
+
+### 13.5 Delivery API research (Zambia)
+
+Decision D16 says no courier API integrations in v1 and reserves `integration_kind='api'` for later (TownStar / Yango / Platinum). Findings:
+
+- **Yango Delivery** lists Zambia as a market and offers an API (create delivery claim, check status, cancel) with a business-account token, but the public docs do not say how a Zambian business account is opened and Zambia's page only mentions "integrations" ([Ordering.co](https://www.ordering.co/integrations/yango-delivery/), [Afro.tools summary](https://afro.tools/providers/yango)). Local coverage describes Yango Delivery in Lusaka as express delivery using local partner couriers rather than its own vehicles ([ZambiaNews365](https://zambianews365.com/launch-of-the-new-yango-deli-service-in-lusaka/)); that article is old, so the current status needs confirming. Treat as "ask Yango's Zambia team".
+- **DropSync** (Lusaka on-demand delivery and merchant logistics) advertises a **dispatch API** and rider/merchant sign-up ([dropsyncz.com](https://www.dropsynczm.com/)). **Rushbox** lists "custom APIs" without detail ([rushboxcourier.com](https://www.rushboxcourier.com/)). No documented public API was found for other Lusaka couriers ([Brabys directory](https://www.brabys.com/zm/lusaka/courier-companies)).
+- **Conclusion:** WhatsApp-first (dispatcher and rider flows above) until a courier confirms API docs and terms in writing. The adapter seam (`integration_kind='api'`) stays reserved; when a provider is ready, the API adapter creates the claim and the same dispatch state machine and the same codes apply (provider-driven status updates map to guarded transitions). King action: ask DropSync and Yango Zambia for API docs, sandbox and per-delivery pricing.
+
+## 14. Vendor onboarding via WhatsApp
+
+Recognised numbers never see "Sell on Convergeo": a number that is a bound vendor, an in-progress applicant, a courier or an admin gets its own menu only. (Plain customers see it only under More…, an open question in section 9.)
+
+| #   | Step                                  | What the person sees                                                                                                                              | Server work                                                                                                                                                                                                                                                                                                                                       |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | They send "Hi" from an unknown number | **W** greeting list: Shop, Track, **Sell on Convergeo**, Talk to a person                                                                         | unknown persona; reply budget applies                                                                                                                                                                                                                                                                                                             |
+| 2   | Tap Sell                              | **W** Flow launch: "Tell us about your shop"                                                                                                      | creates `vendor_applications` row bound to the sender (inbound from Meta proves possession of the number)                                                                                                                                                                                                                                         |
+| 3   | Shop Flow                             | business name, **category dropdown** (from categories), what you sell (up to 10 product lines: name, price, stock, optional), opening hours, town | validation; products become **draft** proposed products / listings (pending catalog approval path), invisible and unbuyable                                                                                                                                                                                                                       |
+| 4   | Location                              | **W** `location_request_message` "Send your shop location" button; they send a WhatsApp location pin (or type a landmark)                         | stores GPS + landmark on the application                                                                                                                                                                                                                                                                                                          |
+| 5   | Branding                              | **W** "Send your logo and 3 photos of your shop or products" (image messages in the 24h window); one **W** acknowledgement after the 4th image    | server fetches media from Meta, scans (existing `imagecheck`), uploads to Cloudinary under the vendor folder; no AI photo edits                                                                                                                                                                                                                   |
+| 6   | Draft storefront                      | **W** link to a private preview page + buttons [Looks good][Change]                                                                               | preview built from drafts; [Change] reopens the Flow prefilled                                                                                                                                                                                                                                                                                    |
+| 7   | KYC                                   | **W** "Verify your business in the app" with a **one-time secure link** (short-lived, bound to the application and phone)                         | **KYC, ID and payout details are never collected in WhatsApp**; forms in the vendor app only                                                                                                                                                                                                                                                      |
+| 8   | Admin approval                        | -                                                                                                                                                 | admin gets an `ops_alert` with [Approve][Reject][Open in admin] in the admin WhatsApp menu or the admin app; approving needs the admin step-up code (section 3.4); approval creates the **`wa_vendor_bindings`** row for that number and activates the vendor per existing lifecycle (KYC tier gates apply: listings stay draft until KYC passes) |
+| 9   | Welcome                               | **T** `vendor_approved` [Open seller menu] (out of window)                                                                                        | persona flips to vendor; the seller menu (3.3) replaces the public menu                                                                                                                                                                                                                                                                           |
+
+Failure paths: applicant goes quiet 48h → one **T** nudge (utility, about their own application) then stop; rejected → **T** with reason category and app link; duplicate number or business → admin queue; abusive or repeated applications → rate limit and block list. Messages per applicant: about 7 W + 1 to 2 T.
+
+## 15. Menu design within WhatsApp limits
+
+Hard limits used as design constraints: reply buttons **≤3** (title ≤20 chars); list message **≤10 rows total** across sections (row title ≤24, description ≤72), list-open button label ≤20 chars; body ≤1,024 chars; template quick-reply buttons ≤3 used per template here. Menus are declarative in the registry and a unit test rejects any menu that breaks a limit.
+
+Pattern: **≤9 rows + "More…"**. "More…" launches a **Flow** (Flows have no 10-row limit and screens are free), containing the remaining actions as a dropdown/radio list plus search. Frequent actions never live behind More.
+
+| Persona  | Main list (≤10 rows)                                                                                                 | "More…" Flow contains                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Unknown  | Shop · Track an order · Sell on Convergeo · Talk to a person                                                         | n/a                                                                  |
+| Customer | My orders · Track · Confirm cash order · Returns · Tickets · Bookings · Preferences · Shop · More…                   | Talk to a person, language, help topics, delete my data request link |
+| Vendor   | Orders · Price and stock · Add product · My balance · Questions and RFQs · Weekly summary · Talk to a person · More… | store hours, branches, bundles/offers status, help                   |
+| Courier  | Active job · Offers waiting · Report a problem · Cash I hold · Remit cash · Talk to dispatcher · More…               | earnings, history, availability on/off                               |
+| Admin    | Today's digest · Approvals · Alerts · Cash balances · Reconciliation · More…                                         | search order, vendor lookup links (open in admin)                    |
+
+Interaction rules: one question per message; a message with an action has ≤3 buttons; destructive actions use a confirm step; every screen ends with "0 Menu" (a button on the last message, not a separate message); typed keywords are accepted as shortcuts (`MENU`, `HELP`, `STOP`, `START`, `PICKUP <code>`, `DELIVERED <code>`, `ASSIGN <rider>`) so a rider on a 3G connection can reply without opening a Flow.
+
+## 16. Cost model per order and at 100 / 1,000 orders
+
+Rates (planning, to be confirmed against the official USD rate card, see 5.1): utility/authentication/service **$0.0040**, marketing **$0.0225**; first **1,000 service messages per number per month are free**; utility in window is billed. Zambia is in the Rest of Africa band.
+
+### 16.1 Messages per order (lean design, from section 11)
+
+| Order type                               | Templates (T)                                                          | In-window (W)                                                                            | Cost before free tier      |
+| ---------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| Delivery, Mobile Money                   | 5 (paid, vendor new order, courier offer, out for delivery, delivered) | 5 (vendor accepted, vendor ready+code, rider accepted, rider picked up, rider delivered) | **$0.040**                 |
+| Delivery, cash on delivery               | 6.3 (adds COD confirm and 0.3 remittance reminders)                    | 6                                                                                        | **$0.049**                 |
+| Pickup, Mobile Money                     | 3                                                                      | 2                                                                                        | **$0.020**                 |
+| Event ticket                             | 2.1                                                                    | 0                                                                                        | **$0.008**                 |
+| Service booking (RFQ)                    | 6                                                                      | 2                                                                                        | **$0.032**                 |
+| Failure path add-on (about 8% of orders) | +3                                                                     | +1                                                                                       | +$0.016 per affected order |
+
+Assumed mix: 50% delivery Mobile Money, 15% COD delivery, 20% pickup, 10% events, 5% services; plus 1.5 W per order for customer and vendor questions and menu use. Blended: **about 4.8 T and 5.5 W per order, about $0.04 per order**.
+
+### 16.2 Monthly cost
+
+Fixed lines: vendor weekly summary (50 vendors × 4.3 = 215 T), admin digest and alerts (about 35 T): about $1.
+
+| Orders / month | Templates   | In-window   | Billable W (minus 1,000 free) | Cost (no marketing) | At the high rate pair (+15%) | With the $15 marketing cap |
+| -------------- | ----------- | ----------- | ----------------------------- | ------------------- | ---------------------------- | -------------------------- |
+| **100**        | about 730   | about 550   | 0                             | **about $3**        | about $3.5                   | about $18                  |
+| **1,000**      | about 5,070 | about 5,500 | about 4,500                   | **about $38**       | about $44                    | about $53                  |
+
+Reading: the free 1,000 service messages cover almost everything at 100 orders; at 1,000 orders the cost is roughly **$0.04 per order**, about 5% of a K150 order's commission-free value, so it needs to be priced into the commission or delivery fee. A naive multi-step chat design roughly doubles the in-window count.
+
+### 16.3 Ways to cut messages
+
+1. Merge confirmed + paid into one template; drop `order_accepted` and `order_shipped` for customers (in-app/email).
+2. **Dispatcher model** (1 offer per job) instead of broadcasting offers to every rider; sequential offers capped at 3 for independents.
+3. Rider and vendor replies use typed keywords (`PICKUP 4821`, `DELIVERED 482913`), so no Flow launch per job.
+4. Batch quote notifications (one per RFQ per 30 minutes) and one daily event digest per organiser.
+5. Reuse an open window: if a person messaged in the last 24h, the API sends the next update as one combined W instead of a new T (a combined message, not extra free messages).
+6. Weekly summaries and review requests default to email unless opted in to WhatsApp.
+7. Click-to-WhatsApp entry (free 7-day entry window) for vendor recruitment.
+8. Unknown senders get a daily bot-reply budget; per-phone rate limits.
+
+### 16.4 Budget cap and alert
+
+Three nested limits, all in `platform_config`, enforced by the atomic reservation described in 5.4:
+
+- **Marketing cap** $15/month (hard stop for marketing only).
+- **Total WhatsApp budget** (recommended starting value **$60/month**; King sets): alert at 70% and 90% to the admin WhatsApp alerts and email; at 100% marketing and non-urgent utility (reminders, digests, weekly summaries) stop and fall back to email, while order-critical templates (new order, courier offer, out for delivery with code, delivered, refund) keep sending until the **emergency cap** (125% of budget), which pages ops and falls back to SMS/email for everything.
+- **Daily burn alert**: more than 3× the trailing 7-day daily average triggers an ops alert (loop or abuse detection).
