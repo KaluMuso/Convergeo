@@ -227,6 +227,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261214200000",
     # Hand refund path for cash-order returns (additive, documented down).
     "20261216120000",
+    "20261219200000",
 }
 
 

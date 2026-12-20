@@ -230,7 +230,7 @@ export function FloatingActions({
           {home ? (
             <button
               type="button"
-              className="v-fab v-fab--small max-md:!hidden"
+              className="v-fab v-fab--small"
               aria-expanded={footerOpen}
               aria-controls={footerSheetId}
               aria-label={footerOpen ? labels.hideFooter : labels.showFooter}
