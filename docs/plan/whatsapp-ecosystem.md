@@ -55,15 +55,15 @@ Rules of the road
 
 The sender's phone (`messages[].from`, E.164) is matched in this order. First match wins, but a phone can hold several roles, so the session records the active persona and each privileged action re-checks its own role.
 
-| Order | Persona  | Rule (all must hold)                                                                                                                       |
-| ----- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | admin    | phone in `admin_whatsapp_allowlist` (admin-managed table, admin-app only) AND linked profile has admin role AND flag `wa_persona_admin` on |
-| 2     | vendor   | `vendors.whatsapp_msisdn` = sender, `vendors.status='active'`, `kyc_tier >= 1` (same test as D35 intake), flag `wa_persona_vendor` on      |
-| 3     | customer | `profiles.phone` = sender AND phone verified (phone OTP) AND flag `wa_persona_customer` on                                                 |
-| 4     | unknown  | anything else; also the fallback when a flag is off                                                                                        |
+| Order | Persona  | Rule (all must hold)                                                                                                                                                                                                                                                                   |
+| ----- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | admin    | phone in `admin_whatsapp_allowlist` (admin-managed table, admin-app only) AND linked profile has admin role AND flag `wa_persona_admin` on                                                                                                                                             |
+| 2     | vendor   | active row in a **new dedicated `wa_vendor_bindings`** table (modelled on `intake_vendor_bindings`, migration 0073: unique active msisdn, explicit admin enrolment, revocation timestamp) for that sender, AND `vendors.status='active'`, `kyc_tier >= 1`, flag `wa_persona_vendor` on |
+| 3     | customer | `profiles.phone` = sender AND phone verified (phone OTP) AND flag `wa_persona_customer` on                                                                                                                                                                                             |
+| 4     | unknown  | anything else; also the fallback when a flag is off                                                                                                                                                                                                                                    |
 
 - A phone that is both vendor and customer gets a one-time "Shopping or my shop?" choice, remembered in the session, switchable from the menu footer.
-- A phone number is a weak credential (SIM swap, recycled numbers). Mitigations: vendor numbers are set by admin at KYC, not by the vendor; customers can re-link from the app ("Link WhatsApp", code sent from their phone) and links older than 90 days require re-confirmation before any state-changing action; any action beyond read-only gets a confirm step (section 4); a number change on a profile or vendor invalidates sessions immediately and emails the account.
+- A phone number is a weak credential (SIM swap, recycled numbers). Mitigations: `vendors.whatsapp_msisdn` is an owner-editable storefront contact number (`patch_vendor_profile`) and is **never** used for identity; vendors are bound only by an admin-enrolled `wa_vendor_bindings` row (unique active phone, enrolled by admin after KYC with a one-time code proving the vendor controls the number, revoked on vendor suspension, number change or admin action, which also kills sessions); customers can re-link from the app ("Link WhatsApp", code sent from their phone) and links older than 90 days require re-confirmation before any state-changing action; any action beyond read-only gets a confirm step (section 4); a number change on a profile or vendor invalidates sessions immediately and emails the account.
 - Unknown senders can never read account data. Order tracking for unknown senders is by order reference **plus** the phone on the order, or a signed link, never by reference alone.
 
 ### 2.2 Sessions and state
@@ -101,7 +101,7 @@ Entry greeting: one interactive list, no account data.
 Main list: My orders · Confirm cash on delivery · Returns · Support tickets · Bookings (events/services) · My preferences · Shop · Talk to a person.
 
 - **My orders**: last 5 with status; tap one for status, ETA and the track link. Read only.
-- **COD confirm**: for COD orders awaiting confirmation (COD ≤ K500, verified phone required): buttons "Confirm" / "Cancel order". Confirm calls the existing COD confirmation function. Time-boxed to the order's confirmation window.
+- **COD confirm**: for COD orders awaiting customer acknowledgment (COD ≤ K500, verified phone required): buttons "Confirm" / "Cancel order". This is a **new guarded customer-acknowledgment operation** with its own persisted state and expiry. It is NOT `confirm_cod_collection` (which records cash collected, posts ledger entries, releases funds, and is vendor/admin only) and does not use the vendor/admin order CONFIRM transition. Prerequisite for A6; if King prefers, drop this item from Phase A.
 - **Returns**: Return Flow (pick delivered order within window → item → reason → optional photo → confirm). Creates a return through `services/returns`; money follows the existing refund path (refund only to the paying Mobile Money number; card refunds park).
 - **Tickets**: list open tickets, resend a ticket QR/link, start a ticket transfer link (existing ticket_transfer service, link opens the app; no ticket ownership change inside chat).
 - **Bookings**: list upcoming service/event bookings; reschedule/cancel opens the app link unless the vendor's policy allows a one-tap cancel (then confirm step).
@@ -131,7 +131,7 @@ Main list: Today's digest · Approvals · Alerts · Reconciliation status · Tal
 1. **Payout changes and KYC never via WhatsApp.** No handler may read or write payout method, MoMo/bank numbers, KYC documents or status transitions. A CI test greps the handler registry for forbidden service imports. Requests for these produce a short refusal plus a secure app link (authenticated, short-lived, one-time).
 2. **Confirm step for every state change.** The engine shows what will change (old → new, amount in K) with Confirm / Cancel buttons; the confirm token is single use, bound to phone and action hash, 10 min lifetime. Read-only paths need none.
 3. **Big price changes**: a change of more than 20% or more than K200 (both in `platform_config`) requires the confirm step **and** sends an email alert to the vendor's account email plus an ops board row; a change of more than 50%, or outside the catalog price band, is refused in chat with an app link. Price and stock updates are rate-limited per vendor (e.g. 30/hour).
-4. **Consent.** Utility messages about an order/booking the person created need the recorded WhatsApp opt-in (`whatsapp_opt_in_at`); marketing kinds need explicit per-kind opt-in with source and timestamp, never inferred from a purchase. STOP turns off all WhatsApp for the profile; START re-enables only what was opted in before. Marketing fails closed (missing/malformed preference or failed lookup = no send).
+4. **Consent.** Utility messages about an order/booking the person created need the recorded WhatsApp opt-in (`whatsapp_opt_in_at`); marketing kinds need explicit per-kind opt-in with source and timestamp, never inferred from a purchase. STOP turns off all WhatsApp for the profile; START restores only the snapshot of what was opted in before STOP (new work: today's handler sets every channel on, which this program must replace). Marketing fails closed (missing/malformed preference or failed lookup = no send).
 5. **Quiet hours** for marketing 20:00-07:00 Lusaka (queued, not dropped, per King 19 Dec). Transactional is never deferred. Admin and vendor operational alerts are transactional.
 6. **Marketing cap**: $15/month, kill switch in `platform_config`, enforced from a spend ledger (section 5.4). Marketing never falls back to SMS; to email only if the person opted into email. Frequency: max 1 per person per day, 3 per week. If Meta quality rating goes yellow or red, all marketing pauses automatically and ops is alerted.
 7. **Privacy.** No customer phone numbers shown to vendors and no vendor personal numbers to customers beyond what existing order flows already expose. Logs mask numbers. Message content retention short (default 30 days for `wa_events` payload, 1 year for action audit rows), included in data export and deletion (Zambia DPA).
@@ -185,7 +185,7 @@ Reading: the **lean design is roughly $0.04 per order without marketing**; the n
 5. **Bot replies are terse and batched**: lists instead of one message per row; no "typing" or acknowledgement-only messages; no echoing the menu after every action (a single "Done. Menu?" button).
 6. **Window reuse**: queue non-urgent notifications for a person while their window is open and merge into one message (digest) rather than separate templates; since utility in-window is now billed per message, merging is what saves money.
 7. **Click-to-WhatsApp ads** (Phase D) open a free 7-day entry window for lead capture and vendor recruitment.
-8. **Hard stops**: unknown-sender daily reply budget, per-phone daily cap, and an in-app **WhatsApp spend ledger** (`wa_spend_ledger`: category, count, estimated USD from rates in `platform_config`) with alerts at 70% and a hard stop at 100% of a monthly total cap (King sets it; marketing sub-cap $15). Utility/transactional are never blocked by the marketing cap; they are blocked only by a separate, higher emergency cap that falls back to SMS/email and pages ops.
+8. **Hard stops (atomic reservation)**: before any billable send the API atomically **reserves** the estimated cost against the cap (counting outstanding unsettled sends); the reservation is settled from delivery statuses or released on failure/expiry. Delivery-only accounting is used only for reconciliation, never for enforcement. A concurrent-batch test near the cap is mandatory. Further: unknown-sender daily reply budget, per-phone daily cap, and an in-app **WhatsApp spend ledger** (`wa_spend_ledger`: category, count, estimated USD from rates in `platform_config`) with alerts at 70% and a hard stop at 100% of a monthly total cap (King sets it; marketing sub-cap $15). Utility/transactional are never blocked by the marketing cap; they are blocked only by a separate, higher emergency cap that falls back to SMS/email and pages ops.
 9. **Weekly cost report** from `wa_spend_ledger` reconciled against Meta's billing export (mismatch over 10% = alert).
 
 ## 6. Compliance and Meta policy notes
@@ -224,7 +224,7 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 **A2. Engine skeleton + inbound routing.** `services/whatsapp/engine`, wamid dedupe table (`wa_events`), message-age guard, per-phone rate limit, `whatsapp_engine` flag, hook into `_process_messages` after the STOP/START handler.
 
-- AT: duplicate wamid is processed once; message older than 10 min triggers no action; flag off leaves current behaviour (STOP/START still work); 31st message/minute is dropped and logged masked; invalid signature still 401; phone never appears unmasked in logs.
+- AT: duplicate wamid is processed once; message older than 10 min triggers no action; flag off leaves current behaviour (STOP/START still work until A6 replaces them); 31st message/minute is dropped and logged masked; invalid signature still 401; phone never appears unmasked in logs.
 
 **A3. Identity resolver + sessions.** Persona resolution per 2.1, `admin_whatsapp_allowlist` table (admin-only RLS), `wa_sessions`, persona flags, dual-role choice.
 
@@ -238,9 +238,9 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - AT: tracking with wrong phone discloses nothing (same reply as not found); unknown daily reply budget enforced; handoff creates exactly one ticket per conversation per 24h and notifies support; no account data ever returned to unknown.
 
-**A6. Customer read paths + COD confirm + preferences.** My orders (last 5, status), COD confirm/cancel via the existing guarded function, STOP/START parity and per-kind toggles reading existing `notif_prefs`.
+**A6. Customer read paths + COD confirm + preferences.** My orders (last 5, status), COD acknowledgment via the **new** guarded customer-acknowledgment operation (prerequisite: its own migration, state and expiry, built and tested before A6), per-kind toggles, and **consent snapshot/restore**: the current STOP/START handler overwrites all channels off/on and keeps no prior state, so A6 persists the prior preference snapshot on STOP and restores exactly that snapshot (never enabling anything previously off) on START.
 
-- AT: customer sees only their own orders (cross-customer test); COD confirm succeeds once, second tap is idempotent, expired window is refused, order above K500 COD is not offered; unverified phone is refused with sign-in link; confirm step required; audit_log row written with actor channel `whatsapp`.
+- AT: customer sees only their own orders (cross-customer test); acknowledgment succeeds once, second tap is idempotent, expired window is refused, it never calls `confirm_cod_collection` or posts ledger entries and the customer actor role is never elevated, order above K500 COD is not offered; unverified phone is refused with sign-in link; confirm step required; audit_log row written with actor channel `whatsapp`; STOP then START restores exactly the prior per-channel and per-kind prefs, a person who had email off stays off, and a failed snapshot read means START enables nothing marketing-related.
 
 **A7. Vendor order actions.** New-order template with Accept/Decline/Details buttons, post-accept Ready/Dispatched button, decline reasons; list orders awaiting action.
 
@@ -252,7 +252,7 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 **A9. Spend ledger + caps.** `wa_spend_ledger`, estimation from rates (A1), 70%/100% alerts, marketing cap and emergency cap, admin tile.
 
-- AT: marketing at 100% of the cap is blocked and transactional still sends; ledger counts only delivered statuses (from status webhooks); month rollover resets; kill switch stops marketing instantly; reconciliation alert on a >10% mismatch against an uploaded billing export (manual import is enough in A).
+- AT: marketing at 100% of the cap is blocked and transactional still sends; a reservation is taken before send and settled or released from status webhooks; a concurrent batch of senders near the cap never overshoots it (race test); delayed callbacks do not allow overshoot; month rollover resets; kill switch stops marketing instantly; reconciliation alert on a >10% mismatch against an uploaded billing export (manual import is enough in A).
 
 **A10. Staging soak + runbook.** Runbook `docs/ops/whatsapp-engine.md` (flags, kill switches, incident steps, allowlist widening order), staging walk on King's numbers, message-count-per-order measurement report.
 
