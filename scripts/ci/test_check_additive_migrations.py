@@ -61,6 +61,22 @@ class AdditiveCheckTests(unittest.TestCase):
         self.assertEqual(rules(sql), [])
         self.assertEqual(rules("drop function f(int);"), ["drop-function"])
 
+    def test_block_comment_cannot_hide_a_drop(self) -> None:
+        self.assertEqual(rules("DROP/* why */TABLE public.t;"), ["drop-table"])
+        self.assertEqual(rules("DROP--x\nTABLE public.t;"), ["drop-table"])
+
+    def test_update_subquery_where_is_not_an_outer_predicate(self) -> None:
+        self.assertEqual(rules("update t set a = (select max(a) from s where s.active);"), ["update-without-where"])
+        self.assertEqual(rules("update t set a = (select 1) where id = 1;"), [])
+
+    def test_unrelated_create_does_not_excuse_a_drop(self) -> None:
+        sql = "drop policy old_policy on t; create policy other_policy on t using (true);"
+        self.assertEqual(rules(sql), ["drop-policy"])
+        sql = "drop function old_fn(int); create or replace function other_fn() returns int language sql as $$ select 1 $$;"
+        self.assertEqual(rules(sql), ["drop-function"])
+        sql = "drop policy p on public.t; create policy p on t using (true);"
+        self.assertEqual(rules(sql), [])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])

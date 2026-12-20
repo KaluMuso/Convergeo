@@ -44,13 +44,10 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("delete-from", re.compile(r"^\s*DELETE\s+FROM\b", re.I)),
 ]
 _UPDATE = re.compile(r"^\s*UPDATE\b", re.I)
-_WHERE = re.compile(r"\bWHERE\b", re.I)
 _SET_NOT_NULL = re.compile(r"\bALTER\s+COLUMN\s+\S+\s+SET\s+NOT\s+NULL\b", re.I)
 _HAS_DEFAULT = re.compile(r"\bSET\s+DEFAULT\b|\bDEFAULT\b", re.I)
-# DROP POLICY / DROP FUNCTION followed by a re-create in the same file is the
-# normal idempotent-migration pattern and is allowed.
-_RECREATE_POLICY = re.compile(r"\bCREATE\s+POLICY\b", re.I)
-_RECREATE_FUNCTION = re.compile(r"\bCREATE\s+(OR\s+REPLACE\s+)?(FUNCTION|PROCEDURE)\b", re.I)
+# A drop is allowed only when the same file re-creates the same object
+# (policy name + table, function name): the idempotent-migration pattern.
 _DROP_IF_EXISTS_TEMP = re.compile(r"\bDROP\s+TABLE\s+(IF\s+EXISTS\s+)?(pg_temp\.|tmp_|_tmp_)", re.I)
 
 
@@ -65,12 +62,13 @@ def strip_comments(sql: str) -> str:
     while i < n:
         two = sql[i : i + 2]
         if two == "--":
+            out.append(" ")
             while i < n and sql[i] != "\n":
                 i += 1
         elif two == "/*":
             end = sql.find("*/", i + 2)
             end = n if end == -1 else end + 2
-            out.append("\n" * sql.count("\n", i, end))
+            out.append(" " + "\n" * sql.count("\n", i, end))
             i = end
         elif sql[i] == "'":
             j = i + 1
@@ -123,10 +121,36 @@ def _statements(clean: str) -> list[tuple[int, str]]:
     return stmts
 
 
+def _outer_where(flat: str) -> bool:
+    """True if WHERE appears at parenthesis depth 0 (the UPDATE's own predicate)."""
+    depth = 0
+    for m in re.finditer(r"[()]|\bWHERE\b|\"[^\"]*\"", flat, re.I):
+        tok = m.group(0)
+        if tok == "(":
+            depth += 1
+        elif tok == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and tok.upper() == "WHERE":
+            return True
+    return False
+
+
+_NAME = r'((?:"[^"]+"|[\w$]+)(?:\.(?:"[^"]+"|[\w$]+))?)'
+_DROP_POLICY = re.compile(r"\bDROP\s+POLICY\s+(?:IF\s+EXISTS\s+)?" + _NAME + r"\s+ON\s+" + _NAME, re.I)
+_CREATE_POLICY = re.compile(r"\bCREATE\s+POLICY\s+" + _NAME + r"\s+ON\s+" + _NAME, re.I)
+_DROP_FUNC = re.compile(r"\bDROP\s+(?:FUNCTION|PROCEDURE)\s+(?:IF\s+EXISTS\s+)?" + _NAME, re.I)
+_CREATE_FUNC = re.compile(r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+" + _NAME, re.I)
+
+
+def _norm(name: str) -> str:
+    n = name.replace('"', "").lower()
+    return n[7:] if n.startswith("public.") else n
+
+
 def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
     clean = strip_comments(sql)
-    recreates_policy = bool(_RECREATE_POLICY.search(clean))
-    recreates_function = bool(_RECREATE_FUNCTION.search(clean))
+    created_policies = {(_norm(a), _norm(b)) for a, b in _CREATE_POLICY.findall(clean)}
+    created_functions = {_norm(a) for a in _CREATE_FUNC.findall(clean)}
     findings: list[Finding] = []
     for line, stmt in _statements(clean):
         flat = " ".join(stmt.split())
@@ -139,15 +163,19 @@ def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
         for rule, rx in _RULES:
             if not rx.search(flat):
                 continue
-            if rule == "drop-policy" and recreates_policy:
-                continue
-            if rule == "drop-function" and recreates_function:
-                continue
+            if rule == "drop-policy":
+                dm = _DROP_POLICY.search(flat)
+                if dm and (_norm(dm.group(1)), _norm(dm.group(2))) in created_policies:
+                    continue
+            if rule == "drop-function":
+                dm = _DROP_FUNC.search(flat)
+                if dm and _norm(dm.group(1)) in created_functions:
+                    continue
             if rule == "drop-table" and _DROP_IF_EXISTS_TEMP.search(flat):
                 continue
             findings.append(Finding(name, line, rule, flat[:160]))
             hit = True
-        if not hit and _UPDATE.match(flat) and not _WHERE.search(flat):
+        if not hit and _UPDATE.match(flat) and not _outer_where(flat):
             findings.append(Finding(name, line, "update-without-where", flat[:160]))
         if _SET_NOT_NULL.search(flat) and not _HAS_DEFAULT.search(flat):
             findings.append(Finding(name, line, "set-not-null-without-default", flat[:160]))
