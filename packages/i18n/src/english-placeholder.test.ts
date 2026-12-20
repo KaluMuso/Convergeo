@@ -49,11 +49,13 @@ describe("english placeholder prefix", () => {
   });
 
   it("sidecar lists every prefixed key on disk for bem and nya", () => {
+    const bemKeys = scanPlaceholderKeys("bem");
+    const nyaKeys = scanPlaceholderKeys("nya");
     expect(getEnglishPlaceholderSidecar().issue).toBe(1384);
-    expect(englishPlaceholderSidecar.bem).toEqual(scanPlaceholderKeys("bem"));
-    expect(englishPlaceholderSidecar.nya).toEqual(scanPlaceholderKeys("nya"));
-    expect(englishPlaceholderSidecar.bem.length).toBe(1178);
-    expect(englishPlaceholderSidecar.nya.length).toBe(1178);
+    expect(englishPlaceholderSidecar.bem).toEqual(bemKeys);
+    expect(englishPlaceholderSidecar.nya).toEqual(nyaKeys);
+    expect(englishPlaceholderSidecar.bem.length).toBe(1212);
+    expect(englishPlaceholderSidecar.nya.length).toBe(1212);
   });
 });
 
