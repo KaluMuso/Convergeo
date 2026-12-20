@@ -47,6 +47,15 @@ describe("shop error boundary", () => {
   });
 });
 
+describe("shared shop skeleton", () => {
+  it.each([["browse"], ["categories"], ["ask"], ["calendar"]])(
+    "%s keeps the shop skeleton",
+    (route) => {
+      expect(existsSync(join(__dirname, route, "loading.tsx"))).toBe(true);
+    },
+  );
+});
+
 describe("hard 404 status on slug detail routes", () => {
   // A loading.tsx on the route or any ancestor wraps the page in Suspense, so the
   // shell (HTTP 200) is flushed before notFound() runs and a bad slug becomes a
