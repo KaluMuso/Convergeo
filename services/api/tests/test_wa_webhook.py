@@ -123,6 +123,18 @@ class _FakeQuery:
         raise AssertionError(f"Unexpected table: {self._table}")
 
 
+def _eq_matches(stored: Any, wanted: Any) -> bool:
+    """Like PostgREST: a jsonb column is compared with a JSON literal, so it must parse."""
+    if isinstance(stored, dict):
+        if not isinstance(wanted, str):
+            return False  # a Python dict repr would be rejected by the real database
+        try:
+            return bool(json.loads(wanted) == stored)
+        except ValueError:
+            return False
+    return bool(stored == wanted)
+
+
 def _or_matches(row: dict[str, Any], expression: str) -> bool:
     """Evaluate the ``col.is.null,col.lt.<iso>`` filter the STOP watermark write uses."""
     for part in expression.split(","):
@@ -325,9 +337,9 @@ class InMemoryStore:
         self.profile_updates += 1
         updated: list[dict[str, Any]] = []
         for row in self.profiles.values():
-            if all(row.get(col) == val for op, col, val in filters if op == "eq") and all(
-                _or_matches(row, expr) for op, _col, expr in filters if op == "or"
-            ):
+            if all(
+                _eq_matches(row.get(col), val) for op, col, val in filters if op == "eq"
+            ) and all(_or_matches(row, expr) for op, _col, expr in filters if op == "or"):
                 row.update(copy.deepcopy(payload))
                 updated.append(copy.deepcopy(row))
         return updated

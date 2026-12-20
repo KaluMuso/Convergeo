@@ -531,14 +531,15 @@ def _write_start_prefs(
             else {}
         )
         merged = {**base, "whatsapp": True}
-        update = (
+        query = (
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": merged, "whatsapp_opt_in_at": datetime.now(UTC).isoformat()})
             .eq("id", profile_id)
-            .eq("notif_prefs", current if isinstance(current, dict) else {})
-            .or_(consent.stop_marker_older_filter(start_at_iso))
-            .execute()
         )
+        if isinstance(current, dict):
+            # PostgREST needs a JSON literal for a jsonb comparison, not a Python repr.
+            query = query.eq("notif_prefs", json.dumps(current, separators=(",", ":")))
+        update = query.or_(consent.stop_marker_older_filter(start_at_iso)).execute()
         if getattr(update, "data", None):
             return True
         # Refused: either a STOP at/after us holds the marker (we lose) or prefs changed (retry).
