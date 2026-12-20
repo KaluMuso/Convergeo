@@ -440,12 +440,24 @@ def _write_notif_prefs(
     prefs: dict[str, bool],
     *,
     opted_in: bool,
+    stop_at_iso: str | None = None,
 ) -> None:
     # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
     opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    client.table(PROFILES_TABLE).update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}).eq(
-        "id", profile_id
-    ).execute()
+    values: dict[str, Any] = {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
+    if stop_at_iso is not None:
+        # The STOP time goes in the same UPDATE as the opt-out so the decision and its
+        # ordering are one atomic write; START refuses anything not newer than this.
+        values[consent.STOP_MARKER_COLUMN] = stop_at_iso
+    try:
+        client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
+    except Exception:
+        if stop_at_iso is None:
+            raise
+        # Column not deployed yet: the opt-out itself must still apply (safe direction).
+        logger.warning("whatsapp stop marker write failed; applying opt-out alone", exc_info=True)
+        values.pop(consent.STOP_MARKER_COLUMN, None)
+        client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
 
 
 #: A START older than this is a late redelivery, not the person typing it now.
@@ -516,8 +528,15 @@ def _handle_opt_keyword(
                 occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
         prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
-        # Apply the opt-out immediately, whatever happened to the ledger write.
-        _write_notif_prefs(client, profile_id, prefs, opted_in=False)
+        # Apply the opt-out immediately, whatever happened to the ledger write. The STOP's
+        # time is stored on the profile in the same write, so an older START can never
+        # re-enable it even while the ledger row is still missing.
+        stop_iso = consent.later_stop_time(
+            client,
+            profile_id=profile_id,
+            occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
+        )
+        _write_notif_prefs(client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso)
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the
             # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
@@ -547,7 +566,11 @@ def _handle_opt_keyword(
         )
         if recorded != "recorded":
             return _ignore_start(profile_id, reason=f"event_{recorded}")
-        if consent.stop_at_or_after(client, profile_id=profile_id, occurred_at_iso=event_iso):
+        if consent.stop_at_or_after(
+            client, profile_id=profile_id, occurred_at_iso=event_iso
+        ) or consent.profile_stop_at_or_after(
+            client, profile_id=profile_id, occurred_at_iso=event_iso
+        ):
             return _ignore_start(profile_id, reason="stop_wins")
         existing = profile.get("notif_prefs")
         prefs = (
@@ -565,7 +588,11 @@ def _handle_opt_keyword(
             raise
         # STOP and START are not serialized by a transaction, so verify after the write: a STOP
         # recorded meanwhile (its own write may have landed before ours) must still win.
-        if consent.stop_at_or_after(client, profile_id=profile_id, occurred_at_iso=event_iso):
+        if consent.stop_at_or_after(
+            client, profile_id=profile_id, occurred_at_iso=event_iso
+        ) or consent.profile_stop_at_or_after(
+            client, profile_id=profile_id, occurred_at_iso=event_iso
+        ):
             _write_notif_prefs(client, profile_id, dict(_ALL_CHANNELS_OFF), opted_in=False)
             return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.

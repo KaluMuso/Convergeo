@@ -8,6 +8,12 @@ it (Meta's ``timestamp``), not the time we processed it. That gives three guaran
 * a START only applies when no STOP at the same time or later exists (STOP wins), so an old
   START replayed after a newer STOP cannot re-subscribe anyone;
 * any read or write error means "cannot prove it is safe", so START is ignored (fail closed).
+
+The ledger alone is not enough: if a STOP's ledger insert fails, the opt-out is already in
+force but an older START could still pass the ledger check before Meta redelivers the STOP.
+So the STOP decision and its ordering time are also written to the profile row
+(``profiles.whatsapp_stop_at``) in the SAME update that switches the preferences off. That
+single write is the atomic record; START checks it as well as the ledger.
 """
 
 from __future__ import annotations
@@ -26,6 +32,62 @@ TYPE_START = "consent_start"
 _UNIQUE_VIOLATION = "23505"
 
 RecordResult = Literal["recorded", "duplicate", "unavailable"]
+
+PROFILES_TABLE = "profiles"
+STOP_MARKER_COLUMN = "whatsapp_stop_at"
+
+
+def _parse_iso(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | None]:
+    """(readable, time of the latest STOP stored on the profile row)."""
+    try:
+        response = (
+            client.table(PROFILES_TABLE)
+            .select(STOP_MARKER_COLUMN)
+            .eq("id", profile_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.warning("whatsapp stop marker read failed", exc_info=True)
+        return False, None
+    row = getattr(response, "data", None)
+    if not isinstance(row, dict):
+        return False, None
+    raw = row.get(STOP_MARKER_COLUMN)
+    if raw is None:
+        return True, None
+    parsed = _parse_iso(raw)
+    return (parsed is not None), parsed
+
+
+def later_stop_time(client: Any, *, profile_id: str, occurred_at_iso: str) -> str:
+    """The STOP time to store: never earlier than one already stored on the profile."""
+    ours = _parse_iso(occurred_at_iso)
+    readable, stored = read_stop_marker(client, profile_id=profile_id)
+    if readable and stored is not None and (ours is None or stored > ours):
+        return stored.isoformat()
+    return occurred_at_iso
+
+
+def profile_stop_at_or_after(client: Any, *, profile_id: str, occurred_at_iso: str) -> bool:
+    """True if the profile row records a STOP at or after the time (or we cannot tell)."""
+    readable, stored = read_stop_marker(client, profile_id=profile_id)
+    if not readable:
+        return True
+    if stored is None:
+        return False
+    ours = _parse_iso(occurred_at_iso)
+    return ours is None or stored >= ours
 
 
 def meta_timestamp_iso(message_timestamp: str | None) -> str | None:

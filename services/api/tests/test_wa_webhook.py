@@ -733,6 +733,62 @@ def test_stop_ledger_failure_then_recovery_still_blocks_older_start(
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
 
 
+def test_failed_stop_ledger_insert_then_recovery_older_start_first_stays_off(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+    stop_time = datetime.fromtimestamp(now - 30, tz=UTC)
+
+    # The STOP's ledger insert fails: opt-out is applied, 5xx asks Meta to redeliver.
+    store.inbound_unavailable = True
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.s-m1", timestamp=now - 30) == 500
+    )
+    profile = store.profiles[PROFILE_ID]
+    assert profile["notif_prefs"]["whatsapp"] is False
+    # The STOP time was stored with the opt-out in the same profile write.
+    assert datetime.fromisoformat(profile["whatsapp_stop_at"]) == stop_time
+
+    # Ledger recovers, but an OLDER START arrives before the STOP is redelivered.
+    store.inbound_unavailable = False
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.a-m1", timestamp=now - 60) == 200
+    )
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+
+    # The STOP is redelivered and recorded; still off. A genuinely newer START then works.
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.s-m1", timestamp=now - 30) == 200
+    )
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.a-m2", timestamp=now - 5) == 200
+    )
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+
+
+def test_older_stop_never_moves_the_stored_stop_time_backwards(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.s-m2", timestamp=now - 10) == 200
+    )
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.s-m3", timestamp=now - 50) == 200
+    )
+
+    stored = datetime.fromisoformat(store.profiles[PROFILE_ID]["whatsapp_stop_at"])
+    assert stored == datetime.fromtimestamp(now - 10, tz=UTC)
+
+
 def test_stop_landing_between_start_check_and_write_still_wins(
     webhook_client: TestClient,
     store: InMemoryStore,
