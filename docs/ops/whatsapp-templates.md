@@ -264,25 +264,25 @@ Ready for founder action **F5** (Meta Business / WhatsApp Manager). Create each 
 
 The program's seven utility templates map onto the registry like this. Four are already in the registry and in this pack; **three are new and must be submitted to Meta** (category Utility, `en` first, then `bem_ZM` / `nya_ZM`). Customer-facing copy says **Convergeo**; the shop domain is vergeo5.com. Footer on all: `Reply STOP to opt out`.
 
-| Program name        | Registry / Meta name | Status                         |
-| ------------------- | -------------------- | ------------------------------ |
-| `order_placed`      | `order_confirmed` (#1) | Template exists, submit as is. **Event wiring is missing:** `events.py` maps `order_placed` only to the vendor (`vendor_new_order`); `order_confirmed` is the later vendor-accepts event. Code follow-up: add a customer notification at order placement, separate from `order_accepted` |
-| `order_accepted`    | `order_accepted`     | **NEW, below.** Replaces the wording of `order_confirmed` (same event: vendor confirms). Code follow-up |
-| `out_for_delivery`  | `out_for_delivery`   | **NEW, below.** Replaces the wording of `order_shipped` at courier pickup. Code follow-up |
-| `delivered`         | `order_delivered` (#5) | Exists                       |
-| `refund_sent`       | `refund_sent`        | **NEW, below.** Code in PR #1679 (flag `whatsapp_refund_sent`) |
-| `vendor_new_order`  | `vendor_new_order` (#6) | Exists                      |
-| `payout_sent`       | `payout_sent`        | Exists (4 variables)           |
+| Program name       | Registry / Meta name    | Status                                                                                                                                                                                                                                                                                   |
+| ------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order_placed`     | `order_confirmed` (#1)  | Template exists, submit as is. **Event wiring is missing:** `events.py` maps `order_placed` only to the vendor (`vendor_new_order`); `order_confirmed` is the later vendor-accepts event. Code follow-up: add a customer notification at order placement, separate from `order_accepted` |
+| `order_accepted`   | `order_accepted`        | **NEW, below.** Replaces the wording of `order_confirmed` (same event: vendor confirms). Code follow-up                                                                                                                                                                                  |
+| `out_for_delivery` | `out_for_delivery`      | **NEW, below.** Replaces the wording of `order_shipped` at courier pickup. Code follow-up                                                                                                                                                                                                |
+| `delivered`        | `order_delivered` (#5)  | Exists                                                                                                                                                                                                                                                                                   |
+| `refund_sent`      | `refund_sent`           | **NEW, below.** Code in PR #1679 (flag `whatsapp_refund_sent`)                                                                                                                                                                                                                           |
+| `vendor_new_order` | `vendor_new_order` (#6) | Exists                                                                                                                                                                                                                                                                                   |
+| `payout_sent`      | `payout_sent`           | Exists (4 variables)                                                                                                                                                                                                                                                                     |
 
 ### `order_accepted` (Utility, customer)
 
 **Variables:** `{{1}}` order reference · `{{2}}` shop name · `{{3}}` track URL
 
-| Locale     | Body                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| **en**     | Good news: {{2}} accepted your Convergeo order {{1}} and is preparing it. Track: {{3}}        |
-| **bem_ZM** | Mukwai: {{2}} yasuminisha order yenu {{1}} aya Convergeo. Tebula: {{3}}                       |
-| **nya_ZM** | Zabwino: {{2}} yavomereza order yanu {{1}} ya Convergeo. Onani: {{3}}                         |
+| Locale     | Body                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------- |
+| **en**     | Good news: {{2}} accepted your Convergeo order {{1}} and is preparing it. Track: {{3}} |
+| **bem_ZM** | Mukwai: {{2}} yasuminisha order yenu {{1}} aya Convergeo. Tebula: {{3}}                |
+| **nya_ZM** | Zabwino: {{2}} yavomereza order yanu {{1}} ya Convergeo. Onani: {{3}}                  |
 
 Samples: `ord-abc123` · `Vergeo Gadgets` · `https://vergeo5.com/en/orders/ord-abc123`
 
@@ -290,11 +290,11 @@ Samples: `ord-abc123` · `Vergeo Gadgets` · `https://vergeo5.com/en/orders/ord-
 
 **Variables:** `{{1}}` order reference · `{{2}}` delivery note (courier/rider name and phone, or pickup point) · `{{3}}` track URL
 
-| Locale     | Body                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| **en**     | Your Convergeo order {{1}} is on its way. {{2}} Track: {{3}}                               |
-| **bem_ZM** | Order yenu {{1}} ili mu nshila. {{2}} Tebula: {{3}}                                        |
-| **nya_ZM** | Order yanu {{1}} ili panjira. {{2}} Onani: {{3}}                                           |
+| Locale     | Body                                                         |
+| ---------- | ------------------------------------------------------------ |
+| **en**     | Your Convergeo order {{1}} is on its way. {{2}} Track: {{3}} |
+| **bem_ZM** | Order yenu {{1}} ili mu nshila. {{2}} Tebula: {{3}}          |
+| **nya_ZM** | Order yanu {{1}} ili panjira. {{2}} Onani: {{3}}             |
 
 Samples: `ord-abc123` · `Rider: Mwansa 0971 000 000.` · `https://vergeo5.com/en/orders/ord-abc123`
 
@@ -304,11 +304,11 @@ Samples: `ord-abc123` · `Rider: Mwansa 0971 000 000.` · `https://vergeo5.com/e
 
 Refunds go only to the Mobile Money number that paid (ledger-orchestrated payout, no refunds API).
 
-| Locale     | Body                                                                          |
-| ---------- | ----------------------------------------------------------------------------- |
-| **en**     | Your refund of {{1}} for order {{2}} has been sent to {{3}}.                  |
-| **bem_ZM** | Refund yenu ya {{1}} ya order {{2}} yatumwa kuli {{3}}.                       |
-| **nya_ZM** | Refund yanu ya {{1}} ya order {{2}} yatumizidwa ku {{3}}.                     |
+| Locale     | Body                                                         |
+| ---------- | ------------------------------------------------------------ |
+| **en**     | Your refund of {{1}} for order {{2}} has been sent to {{3}}. |
+| **bem_ZM** | Refund yenu ya {{1}} ya order {{2}} yatumwa kuli {{3}}.      |
+| **nya_ZM** | Refund yanu ya {{1}} ya order {{2}} yatumizidwa ku {{3}}.    |
 
 Samples: `K250.00` · `ord-abc123` · `MTN number ending 1234`
 
