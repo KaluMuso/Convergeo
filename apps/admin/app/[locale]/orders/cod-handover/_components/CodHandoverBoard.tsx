@@ -85,8 +85,10 @@ export function CodHandoverBoard({ locale }: CodHandoverBoardProps) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip label={row.dispatch_status} tone={orderStatusTone(row.dispatch_status)} />
-            <span className="font-mono text-sm">
-              {t("codAmount", { amount: formatK(row.cod_amount_ngwee, { locale }) })}
+            <span className="text-sm text-muted">
+              {row.cod_amount_ngwee > 0
+                ? t("codAmount", { amount: formatK(row.cod_amount_ngwee, { locale }) })
+                : t("paidAtDoor")}
             </span>
             <Link
               href={`/${locale}/orders/${row.order_id}`}

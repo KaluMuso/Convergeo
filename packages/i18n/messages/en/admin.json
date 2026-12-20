@@ -199,6 +199,7 @@
         "error": "Could not load the COD handover queue.",
         "openOrder": "Open order",
         "codAmount": "Collect {amount}",
+        "paidAtDoor": "Paid at door (mobile money)",
         "dispatchStatus": "Dispatch"
       }
     }

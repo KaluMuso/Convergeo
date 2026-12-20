@@ -8,6 +8,8 @@ from uuid import UUID
 
 from app.deps import get_supabase_client
 from app.routers.admin_base import router as admin_router
+from app.services.dispatch.state import fetch_dispatch
+from app.services.payments import door as door_payments
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -32,6 +34,11 @@ class CodHandoverRow(BaseModel):
 
 class CodHandoverBoardOut(BaseModel):
     items: list[CodHandoverRow]
+
+
+def _collect_ngwee(dispatch_id: str) -> int:
+    """Settlement-aware cash still to collect (0 when paid at door by mobile money)."""
+    return door_payments.rider_cash_due_ngwee(fetch_dispatch(dispatch_id))
 
 
 def _parse_timestamp(value: Any) -> datetime:
@@ -90,12 +97,13 @@ def cod_handover_board(
     for row in parsed:
         order = row["_order"]
         vendor_key = str(order.get("vendor_id") or "")
+        dispatch_id = str(row["id"])
         items.append(
             CodHandoverRow(
                 order_id=order["id"],
-                dispatch_id=row["id"],
+                dispatch_id=UUID(dispatch_id),
                 dispatch_status=str(row.get("status") or ""),
-                cod_amount_ngwee=int(row.get("cod_amount_ngwee") or 0),
+                cod_amount_ngwee=_collect_ngwee(dispatch_id),
                 order_status=str(order.get("status") or ""),
                 vendor_display_name=vendors.get(vendor_key, "—"),
                 requested_at=_parse_timestamp(row.get("requested_at")),
