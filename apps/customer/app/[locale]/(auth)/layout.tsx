@@ -61,6 +61,8 @@ export default async function AuthLayout({ children, params }: AuthLayoutProps) 
           bem: tCommon("locale.names.bem"),
           nya: tCommon("locale.names.nya"),
           fr: tCommon("locale.names.fr"),
+          zh: tCommon("locale.names.zh"),
+          sw: tCommon("locale.names.sw"),
         },
       }}
     />

@@ -2,7 +2,7 @@ const LUSAKA_TZ = "Africa/Lusaka";
 
 /** Intl has no bem/nya data; use Zambian English date/time formats. */
 function intlLocale(locale: string): string {
-  return locale === "fr" || locale === "zh" ? locale : "en-ZM";
+  return locale === "fr" || locale === "zh" || locale === "sw" ? locale : "en-ZM";
 }
 
 export function formatDate(date: Date, locale: string): string {

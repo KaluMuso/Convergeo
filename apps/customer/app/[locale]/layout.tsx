@@ -184,6 +184,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
       bem: tCommon("locale.names.bem"),
       nya: tCommon("locale.names.nya"),
       fr: tCommon("locale.names.fr"),
+      zh: tCommon("locale.names.zh"),
+      sw: tCommon("locale.names.sw"),
     },
   };
 
