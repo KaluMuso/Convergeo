@@ -2,6 +2,7 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { buildWhatsappLink } from "../(marketing)/contact/_components/config";
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
 import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LocaleSwitcher } from "../_components/locale-switcher";
@@ -95,7 +96,11 @@ export default async function AuthLayout({ children, params }: AuthLayoutProps) 
             help: tLegal("footer.links.help"),
             privacy: tLegal("footer.links.privacy"),
             terms: tLegal("footer.links.terms"),
+            returns: tLegal("footer.links.returns"),
+            contact: tLegal("footer.links.contact"),
+            whatsapp: tLegal("footer.links.whatsapp"),
           }}
+          whatsappHref={buildWhatsappLink()}
           localeSwitcher={localeSwitcher}
         />
       </div>
