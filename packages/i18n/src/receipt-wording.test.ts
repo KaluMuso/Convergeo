@@ -27,6 +27,7 @@ const ALLOWED: Record<string, RegExp[]> = {
   nya: [/not a tax invoice/gi, /Smart Invoice/g],
   fr: [/pas une facture fiscale/gi, /Smart Invoice/g],
   zh: [/非税务发票/g, /Smart Invoice/g],
+  sw: [/not a tax invoice/gi, /Smart Invoice/g],
 };
 
 const FORBIDDEN: Record<string, RegExp> = {
@@ -35,6 +36,7 @@ const FORBIDDEN: Record<string, RegExp> = {
   nya: /invoic/i,
   fr: /tax\s+invoice|facture\s+fiscale|facture\s+TVA|\binvoices?\b/i,
   zh: /tax\s+invoice|\binvoices?\b|发票|开票/i,
+  sw: /invoic|\bankara\b/i,
 };
 
 function namespacesOf(locale: string): string[] {

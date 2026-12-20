@@ -90,6 +90,7 @@
     "statRating": "Rating",
     "statReviews": "Reviews",
     "statListings": "Zinthu",
+    "statListingsCount": "{count, plural, one {# chinthu} other {# zinthu}}",
     "statOrders": "Orders",
     "offeringsAria": "Zomwe vendor amagulitsa",
     "tabProducts": "Zinthu",

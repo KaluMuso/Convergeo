@@ -48,6 +48,8 @@ VENDOR_BUSINESS_ARCHETYPES = frozenset(
         "manufacturer",
         "importer_wholesaler",
         "event_organiser",
+        "transporter",
+        "institution",
     }
 )
 
