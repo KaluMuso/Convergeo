@@ -335,3 +335,46 @@ def test_pickup_locations_resolves_wholesale_listing_only_for_eligible_buyer(
         res = TestClient(app).get(f"/products/listings/{WS}/pickup-locations")
         assert res.status_code == (200 if eligible else 404)
     assert seen == [True, False]
+
+
+# --- commission: wholesale lines pay the published supplies rate, never stacked --
+def _commission(*, wholesale: bool, override: tuple[int, str | None] | None = None) -> Any:
+    from app.services.commissions.engine import compute_order_commission
+    from app.services.orders.create import CartLineInput, _build_commission_snapshot
+
+    line = CartLineInput(
+        cart_item_id="ci1",
+        listing_id=WS,
+        vendor_id=VENDOR,
+        qty=50,
+        unit_price_ngwee=40_000,
+        title_snapshot="Carton",
+        wholesale=wholesale,
+    )
+    snap = _build_commission_snapshot(
+        lines=[line],
+        commission_keys={WS: "electronics"},
+        commission_rates={"electronics": 800, "supplies": 300, "default": 800},
+        vendor_override=override,
+    )
+    return snap, compute_order_commission(snap)
+
+
+def test_wholesale_line_commission_is_exactly_the_supplies_rate() -> None:
+    snap, result = _commission(wholesale=True)
+    assert snap["lines"][0]["category_key"] == "supplies"
+    assert snap["lines"][0]["rate_bps"] == 300
+    assert "wholesale" not in snap["lines"][0]  # engine +300 stack cannot apply
+    assert result.lines[0].effective_rate_bps == 300
+    assert result.commission_ngwee == 2_000_000 * 300 // 10_000  # 3% of K20,000
+
+
+def test_retail_line_commission_unchanged() -> None:
+    snap, result = _commission(wholesale=False)
+    assert snap["lines"][0]["category_key"] == "electronics"
+    assert result.lines[0].effective_rate_bps == 800
+
+
+def test_vendor_override_still_wins_on_wholesale_line() -> None:
+    _, result = _commission(wholesale=True, override=(0, "ovr-1"))
+    assert result.commission_ngwee == 0

@@ -559,6 +559,7 @@ async def create_orders(
                 title_snapshot=title,
                 listing_variant_id=variant_id,
                 variant_snapshot=variant_snapshot,
+                wholesale=item.get("wholesale") is True,
             )
         )
 
