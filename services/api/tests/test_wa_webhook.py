@@ -833,6 +833,28 @@ def test_racing_stops_with_a_stale_marker_read_never_move_the_watermark_back(
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
+def test_replayed_stop_superseded_by_a_newer_start_sends_no_unsubscribe_confirmation(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    # The STOP's profile write landed (marker = its time) but its ledger insert failed, so Meta
+    # redelivers it later; meanwhile a newer START legitimately re-subscribed the person.
+    stop_time = datetime.fromtimestamp(now - 60, tz=UTC)
+    store.profiles[PROFILE_ID]["whatsapp_stop_at"] = stop_time.isoformat()
+    assert _post_opt(webhook_client, body="START", message_id="wamid.sup-s", timestamp=now) == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+    store.outbox.clear()
+
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.sup-x", timestamp=now - 60) == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+
+
 def test_start_write_is_refused_by_the_database_when_a_stop_marker_landed_first(
     webhook_client: TestClient,
     store: InMemoryStore,

@@ -441,7 +441,8 @@ def _write_notif_prefs(
     *,
     opted_in: bool,
     stop_at_iso: str | None = None,
-) -> None:
+) -> bool:
+    """Write the prefs; True when a row was updated (False = a newer-or-equal STOP held it)."""
     # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
     opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
     values: dict[str, Any] = {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
@@ -451,24 +452,45 @@ def _write_notif_prefs(
         values[consent.STOP_MARKER_COLUMN] = stop_at_iso
     if stop_at_iso is None:
         client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
-        return
+        return True
     try:
         # One conditional UPDATE: the opt-out and the watermark advance together, and only when
         # no newer STOP is already stored. The database decides, so two STOPs racing each other
         # (or a stale read) can never move the watermark backwards. Zero rows updated means a
         # newer-or-equal STOP already holds the opt-out, which is the state we want.
-        (
+        response = (
             client.table(PROFILES_TABLE)
             .update(values)
             .eq("id", profile_id)
             .or_(consent.stop_marker_older_filter(stop_at_iso))
             .execute()
         )
+        return bool(getattr(response, "data", None))
     except Exception:
         # Column not deployed yet: the opt-out itself must still apply (safe direction).
         logger.warning("whatsapp stop marker write failed; applying opt-out alone", exc_info=True)
         values.pop(consent.STOP_MARKER_COLUMN, None)
         client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
+        return True
+
+
+def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
+    """True if WhatsApp is switched on for the profile, or we cannot tell (fail safe)."""
+    try:
+        response = (
+            client.table(PROFILES_TABLE)
+            .select("notif_prefs")
+            .eq("id", profile_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        return True
+    row = getattr(response, "data", None)
+    if not isinstance(row, dict):
+        return True
+    prefs = row.get("notif_prefs")
+    return not isinstance(prefs, dict) or prefs.get("whatsapp") is True
 
 
 def _write_start_prefs(
@@ -566,12 +588,16 @@ def _handle_opt_keyword(
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
         stop_iso = event_iso or datetime.now(UTC).isoformat()
-        _write_notif_prefs(client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso)
+        stop_applied = _write_notif_prefs(
+            client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso
+        )
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the
             # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
             raise RuntimeError("whatsapp STOP applied but consent ledger write failed")
-        if inbound_message_id:
+        # A replayed STOP can be superseded by a newer START (the conditional write then touches
+        # no row). Never promise "unsubscribed" while WhatsApp is actually on.
+        if inbound_message_id and (stop_applied or not _whatsapp_pref_is_on(client, profile_id)):
             _enqueue_opt_confirmation(
                 client, profile=profile, inbound_message_id=inbound_message_id, kind="stop"
             )
