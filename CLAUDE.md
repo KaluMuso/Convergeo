@@ -22,7 +22,7 @@ Claude = architect/planner/prompt-writer/reviewer. Cursor Composer agents = impl
 ## Non-negotiable conventions
 
 1. **Money:** integer **ngwee** internally everywhere (DB bigint, API ints). Lenco adapter converts to/from decimal-major-unit strings using `Decimal` only — float on money is a review-blocking bug. Display via shared `formatK()` (K1,234.56).
-2. **i18n:** zero hardcoded user-facing strings — next-intl keys only (lint-enforced). ICU messages; locale-aware ZMW/date/number. EN → Bemba/Nyanja → French.
+2. **i18n:** zero hardcoded user-facing strings — next-intl keys only (lint-enforced). ICU messages; locale-aware ZMW/date/number. EN → Bemba/Nyanja → French → Chinese (zh-Hans, route `zh`) → Swahili (`sw`); zh/sw are picker-gated by `NEXT_PUBLIC_EXTRA_LOCALES` (default off) and fall back to English per key; Arabic (RTL) is post-pilot.
 3. **Security:** RLS on every table (customer/vendor/admin isolation tested); service-role key server-side only; every mutating endpoint: authz check + Pydantic validation + rate limit; secrets only in env (never repo); admin app = separate origin + allowlist.
 4. **State machines:** orders/payments/KYC/disputes transition via guarded functions with audit log — never raw status UPDATEs.
 5. **Idempotency:** all payment webhooks/handlers idempotent (Lenco retries 30min×24h); Lenco `reference` = our encoded IDs (`ord-*`, `pay-*`, `rfd-*`), charset `[-._A-Za-z0-9]`.

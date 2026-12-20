@@ -27,4 +27,16 @@ describe("marketing main shell (360px)", () => {
       expect(read(file)).toContain("MARKETING_MAIN_SHELL_CLASS");
     }
   });
+
+  it("is used on the shared legal shell (batch Q3-B)", () => {
+    expect(read("app/[locale]/(marketing)/legal/_components/legal-shell.tsx")).toContain(
+      "MARKETING_MAIN_SHELL_CLASS",
+    );
+  });
+
+  it("clips share page uses safe-area shell and labelled video", () => {
+    const page = read("app/[locale]/clips/[id]/page.tsx");
+    expect(page).toContain("safe-area-inset-left");
+    expect(page).toContain('aria-label={t("a11y.playerLabel")}');
+  });
 });
