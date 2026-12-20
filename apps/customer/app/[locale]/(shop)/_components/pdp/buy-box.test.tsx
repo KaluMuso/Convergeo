@@ -209,6 +209,22 @@ describe("BuyBox — quantity tier price", () => {
   });
 });
 
+describe("BuyBox — wholesale quantities above the retail cap", () => {
+  it("starts at an MOQ above 99 and can reach higher tiers", () => {
+    const listing: BuyBoxListing = {
+      ...inStockListing,
+      stockMode: "always_available",
+      stockQty: null,
+      moq: 100,
+      priceTiers: [{ minQty: 250, priceNgwee: 400_000 }],
+    };
+    expect(clampQuantity(100, listing)).toBe(100);
+    expect(getMaxQuantity(listing)).toBe(250);
+    expect(getMaxQuantity({ ...listing, priceTiers: undefined })).toBe(100);
+    expect(getMaxQuantity({ ...inStockListing, stockMode: "always_available" })).toBe(99);
+  });
+});
+
 describe("BuyBox", () => {
   it("renders in-stock state with working stepper", async () => {
     const user = userEvent.setup();

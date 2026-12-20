@@ -133,6 +133,8 @@ export function getMinimumQuantity(listing: BuyBoxListing): number {
 
 export function getMaxQuantity(listing: BuyBoxListing): number | null {
   const minimum = getMinimumQuantity(listing);
+  // Retail soft cap, lifted so a wholesale minimum order and its tiers stay reachable.
+  const softCap = Math.max(99, minimum, ...(listing.priceTiers ?? []).map((tier) => tier.minQty));
   if (!listing.inStock) {
     return minimum;
   }
@@ -141,13 +143,13 @@ export function getMaxQuantity(listing: BuyBoxListing): number | null {
     if (typeof capacity === "number" && capacity > 0) {
       return Math.max(minimum, capacity);
     }
-    return 99;
+    return softCap;
   }
   if (listing.stockMode === "always_available") {
-    return 99;
+    return softCap;
   }
   if (listing.stockQty === null) {
-    return 99;
+    return softCap;
   }
   return Math.max(minimum, listing.stockQty);
 }
