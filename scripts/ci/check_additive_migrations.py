@@ -47,7 +47,7 @@ _DROP_COLUMN = re.compile(
     re.I,
 )
 _ALTER_TYPE = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(?:\"[^\"]+\"|\w+)\s+(?:SET\s+DATA\s+)?TYPE\b", re.I)
-_MUTATION = re.compile(r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?[\w\".]+\s+(?:AS\s+\w+\s+)?SET\b", re.I)
+_MUTATION = re.compile(r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?[\w\".]+(?:\s+(?:AS\s+)?\w+)?\s+SET\b", re.I)
 _NOT_NULL_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+NOT\s+NULL\b", re.I)
 _DEFAULT_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+DEFAULT\b", re.I)
 _DROP_TABLE_TARGETS = re.compile(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\s+(?:CASCADE|RESTRICT))?\s*$", re.I)
@@ -76,8 +76,11 @@ def strip_comments(sql: str) -> str:
             i = end
         elif sql[i] == "'":
             j = i + 1
+            escaped = i > 0 and sql[i - 1] in "eE" and (i < 2 or not (sql[i - 2].isalnum() or sql[i - 2] == "_"))
             while j < n:
-                if sql[j] == "'" and sql[j + 1 : j + 2] == "'":
+                if escaped and sql[j] == "\\":
+                    j += 2
+                elif sql[j] == "'" and sql[j + 1 : j + 2] == "'":
                     j += 2
                 elif sql[j] == "'":
                     break
@@ -183,45 +186,68 @@ def _norm(name: str) -> str:
     return n[7:] if n.startswith("public.") else n
 
 
+def _check_statement(
+    flat: str,
+    line: int,
+    name: str,
+    created_policies: set[tuple[str, str]],
+    created_functions: set[str],
+    findings: list[Finding],
+) -> None:
+    # A DO block executes during the migration: scan the statements inside it.
+    # (Dynamic SQL passed as a string to EXECUTE is blanked and not scanned;
+    # a human still reads the pending list.)
+    if re.match(r"^DO\b", flat, re.I) and "$" in flat:
+        dm = re.search(r"\$([A-Za-z_]*)\$(.*)\$\1\$", flat)
+        body = dm.group(2) if dm else ""
+        body = re.sub(r"\b(BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b", ";", body, flags=re.I)
+        body = re.sub(r"\bEND(\s+(IF|LOOP))?\b", ";", body, flags=re.I)
+        for piece in body.split(";"):
+            piece = " ".join(piece.split())
+            if piece:
+                _check_statement(piece, line, name, created_policies, created_functions, findings)
+        return
+    # Skip the body of CREATE FUNCTION ... $$ ... $$: code inside a
+    # function definition is not executed by the migration.
+    if re.match(r"^CREATE\b", flat, re.I) and "$" in flat:
+        head = flat.split("$", 1)[0]
+        flat = head
+    for rule, rx in _RULES:
+        if not rx.search(flat):
+            continue
+        if rule == "drop-policy":
+            dm = _DROP_POLICY.search(flat)
+            if dm and (_norm(dm.group(1)), _norm(dm.group(2))) in created_policies:
+                continue
+        if rule == "drop-function":
+            dm = _DROP_FUNC.search(flat)
+            if dm and _norm(dm.group(1)) in created_functions:
+                continue
+        if rule == "drop-table" and _only_temp_tables(flat):
+            continue
+        findings.append(Finding(name, line, rule, flat[:160]))
+    if _ALTER_TABLE.match(flat):
+        if _DROP_COLUMN.search(flat):
+            findings.append(Finding(name, line, "drop-column", flat[:160]))
+        if _ALTER_TYPE.search(flat):
+            findings.append(Finding(name, line, "alter-column-type", flat[:160]))
+        actions = _split_top_level(flat)
+        defaulted = {c.strip('"').lower() for a in actions for c in _DEFAULT_ACTION.findall(a)}
+        for a in actions:
+            for col in _NOT_NULL_ACTION.findall(a):
+                if col.strip('"').lower() not in defaulted:
+                    findings.append(Finding(name, line, "set-not-null-without-default", flat[:160]))
+    for kind, text in _unfiltered_mutations(flat):
+        findings.append(Finding(name, line, kind, text))
+
+
 def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
     clean = strip_comments(sql)
     created_policies = {(_norm(a), _norm(b)) for a, b in _CREATE_POLICY.findall(clean)}
     created_functions = {_norm(a) for a in _CREATE_FUNC.findall(clean)}
     findings: list[Finding] = []
     for line, stmt in _statements(clean):
-        flat = " ".join(stmt.split())
-        # Skip the body of CREATE FUNCTION ... $$ ... $$: code inside a
-        # function definition is not executed by the migration.
-        if re.match(r"^CREATE\b", flat, re.I) and "$" in flat:
-            head = flat.split("$", 1)[0]
-            flat = head
-        for rule, rx in _RULES:
-            if not rx.search(flat):
-                continue
-            if rule == "drop-policy":
-                dm = _DROP_POLICY.search(flat)
-                if dm and (_norm(dm.group(1)), _norm(dm.group(2))) in created_policies:
-                    continue
-            if rule == "drop-function":
-                dm = _DROP_FUNC.search(flat)
-                if dm and _norm(dm.group(1)) in created_functions:
-                    continue
-            if rule == "drop-table" and _only_temp_tables(flat):
-                continue
-            findings.append(Finding(name, line, rule, flat[:160]))
-        if _ALTER_TABLE.match(flat):
-            if _DROP_COLUMN.search(flat):
-                findings.append(Finding(name, line, "drop-column", flat[:160]))
-            if _ALTER_TYPE.search(flat):
-                findings.append(Finding(name, line, "alter-column-type", flat[:160]))
-            actions = _split_top_level(flat)
-            defaulted = {c.strip('"').lower() for a in actions for c in _DEFAULT_ACTION.findall(a)}
-            for a in actions:
-                for col in _NOT_NULL_ACTION.findall(a):
-                    if col.strip('"').lower() not in defaulted:
-                        findings.append(Finding(name, line, "set-not-null-without-default", flat[:160]))
-        for kind, text in _unfiltered_mutations(flat):
-            findings.append(Finding(name, line, kind, text))
+        _check_statement(" ".join(stmt.split()), line, name, created_policies, created_functions, findings)
     return findings
 
 

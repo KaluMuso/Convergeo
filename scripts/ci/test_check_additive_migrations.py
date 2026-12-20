@@ -102,6 +102,21 @@ class AdditiveCheckTests(unittest.TestCase):
         sql = "alter table t alter column a set not null, alter column a set default 0;"
         self.assertEqual(rules(sql), [])
 
+    def test_aliased_update_without_as(self) -> None:
+        self.assertEqual(rules("update public.orders o set status = 'x';"), ["update-without-where"])
+        self.assertEqual(rules("update public.orders as o set status = 'x';"), ["update-without-where"])
+        self.assertEqual(rules("update public.orders o set status = 'x' where o.id = 1;"), [])
+
+    def test_do_block_is_scanned_but_function_body_is_not(self) -> None:
+        self.assertEqual(rules("do $$ begin alter table public.orders drop column status; end $$;"), ["drop-column"])
+        self.assertEqual(rules("do $f$ begin delete from public.orders; end $f$;"), ["delete-from"])
+        self.assertEqual(rules("do $$ begin if true then drop table public.t; end if; end $$;"), ["drop-table"])
+        self.assertEqual(rules("do $$ begin perform 1; end $$;"), [])
+
+    def test_escape_string_cannot_hide_a_drop(self) -> None:
+        self.assertEqual(rules("select E'can\\'t'; drop table public.orders;"), ["drop-table"])
+        self.assertEqual(rules("select 'it''s'; drop table public.orders;"), ["drop-table"])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])
