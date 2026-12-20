@@ -11,13 +11,13 @@ Scope: one Convergeo number, Cloud API only (D35). WAHA stays limited to vendor 
 
 Phone number ID for the Convergeo number is 1431282673411399 (not a secret). Meta bills per delivered template message (since July 2025). Rates are the figures in `whatsapp-cloud-api-setup.md` for the "Rest of Africa" band. **Re-check the live rate card before launch; these are planning numbers.**
 
-| Type | Use here | Price | Notes |
-| --- | --- | --- | --- |
-| Service (user messaged first) | Inbound replies, order-status answers, Flow replies | Free inside the 24h window | Window reopens on every customer message |
-| Utility template | Order/refund/payout updates, return updates | about $0.006 | Free if sent inside an open 24h window |
-| Authentication | OTP | about $0.006 | Separate category, one-tap copy code |
-| Marketing template | Back-in-stock, price drop, review request promos | about $0.0225 | About 4x utility; needs explicit opt-in |
-| Flow messages | Flows launched from a template or an open window | Priced as the carrying message | No extra Flow fee |
+| Type                          | Use here                                            | Price                          | Notes                                    |
+| ----------------------------- | --------------------------------------------------- | ------------------------------ | ---------------------------------------- |
+| Service (user messaged first) | Inbound replies, order-status answers, Flow replies | Free inside the 24h window     | Window reopens on every customer message |
+| Utility template              | Order/refund/payout updates, return updates         | about $0.006                   | Free if sent inside an open 24h window   |
+| Authentication                | OTP                                                 | about $0.006                   | Separate category, one-tap copy code     |
+| Marketing template            | Back-in-stock, price drop, review request promos    | about $0.0225                  | About 4x utility; needs explicit opt-in  |
+| Flow messages                 | Flows launched from a template or an open window    | Priced as the carrying message | No extra Flow fee                        |
 
 Budget guide: 1,000 alerts/month costs about $22 as marketing or $6 as utility. A review request sent right after a delivery message can ride the open window for free only if the customer replied; otherwise it is marketing and needs explicit consent. Keep a monthly marketing cap in `platform_config` (suggest $15) with a kill switch, same pattern as the AI cap.
 
@@ -26,6 +26,7 @@ Budget guide: 1,000 alerts/month costs about $22 as marketing or $6 as utility. 
 Existing: `profiles.notif_prefs` (per channel booleans), `profiles.whatsapp_opt_in_at` (migration 20261212000000), STOP/START handled in `webhooks_whatsapp.py` with a confirmation outbox row.
 
 Phase 2 additions (additive migration, one table):
+
 - `whatsapp_alert_subscriptions(profile_id, kind, target_id, opted_in_at, opted_out_at, source)` with `kind` in `back_in_stock | price_drop | review_request`. RLS: owner read/write own rows, service role for sends.
 - Opt-in only by an explicit action: tick box on the product page ("Message me on WhatsApp when it is back"), checkout tick (already stored with timestamp), or a Flow button. Never infer opt-in from a purchase for marketing kinds.
 - Utility updates about an order the person placed need the existing WhatsApp opt-in, not a per-kind subscription.

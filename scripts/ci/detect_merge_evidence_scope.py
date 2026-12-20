@@ -28,6 +28,14 @@ GOVERNANCE_EXACT = frozenset(
 
 NON_RUNTIME_TEST_PREFIX = "services/api/tests/"
 
+# Branches that carry a release candidate. The merge gate always applies its
+# path-based rules to these; ordinary PR branches skip the gate (RELCTRL-01).
+RELEASE_BRANCH_PREFIX = "release/"
+
+
+def is_release_branch(head_ref: str) -> bool:
+    return head_ref.startswith(RELEASE_BRANCH_PREFIX)
+
 
 def changed_files(base: str, head: str) -> list[str]:
     proc = subprocess.run(
@@ -69,6 +77,15 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Append required=true|false to GitHub Actions output file",
     )
+    parser.add_argument(
+        "--head-ref",
+        default=None,
+        help=(
+            "PR head branch name. When given and it does not start with release/, the PR "
+            "is ordinary and merge evidence is not required. Empty or omitted = fail-closed "
+            "path rules only."
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.paths is not None:
@@ -77,14 +94,17 @@ def main(argv: list[str] | None = None) -> int:
         if not args.base or not args.head:
             parser.error("--base and --head are required unless --paths is provided")
         paths = changed_files(args.base, args.head)
-    required = requires_merge_evidence(paths)
+    ordinary = bool(args.head_ref) and not is_release_branch(args.head_ref)
+    required = False if ordinary else requires_merge_evidence(paths)
 
     if args.github_output is not None:
         args.github_output.parent.mkdir(parents=True, exist_ok=True)
         with args.github_output.open("a", encoding="utf-8") as fh:
             fh.write(f"required={'true' if required else 'false'}\n")
 
-    if required:
+    if ordinary:
+        print("ordinary PR (not release/*) — merge evidence not required")
+    elif required:
         print("merge evidence required")
     else:
         print("governance-only PR — merge evidence not required")
