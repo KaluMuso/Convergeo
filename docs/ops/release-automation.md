@@ -42,7 +42,7 @@ The existing `deploy-production.yml` and `promote-production-frontends.yml` stay
 
 ## 4. Migration step and the additive check
 
-- Pending list: `supabase migration list --db-url <readonly>` compared with files in `supabase/migrations`. Fails if prod has migrations the repo lacks.
+- Pending list: `supabase migration list --db-url <readonly>` compared with files in `supabase/migrations`. Fails if prod has migrations the repo lacks, **except in `mode=rollback`**: a rollback checks out an older SHA that lacks migrations a later release applied, so rollback planning skips the ledger check, the additive check and the migrate and backup steps entirely (migrations stay applied; old code runs on the newer additive schema). Rollback still needs the single Approve and still runs the health gate and smoke.
 - Additive check: new script `scripts/ci/check_additive_migrations.py` scans each pending file (comments stripped) for `DROP TABLE|COLUMN|SCHEMA|TYPE|FUNCTION|POLICY` (policy and function drops allowed only with `CREATE OR REPLACE`/re-create in the same file), `RENAME`, `ALTER COLUMN ... TYPE`, `TRUNCATE`, `DELETE FROM` and `UPDATE` without a `WHERE` on a non-seed table, `SET NOT NULL` without a default. A hit fails `plan` unless the run input `allow_destructive_migrations` is true, and the summary names the file and line. It is a tripwire, not a proof; King still reads the list.
 - `db push` runs from the `release/pilot-N` checkout, so the files pushed are exactly the files in the SHA. Staging must already carry them (the `staging-pushed` label stays as a fallback only once #1831/#1832 are merged and `push-staging.ps1` is the normal path).
 - Backup runs before migrate, in the same approval. If `migrate` fails, nothing else runs.
@@ -87,7 +87,11 @@ Each of 3 to 5 touches `.github/workflows/**` or deploy scripts, so each needs `
 
 ## 10. What King does once (not automatable)
 
-- Create the environments `production`, `production-readonly`, `production-notify`, `production-n8n` with the branch rule `release/*`; add himself as reviewer; add the secrets named above.
+- Create four environments with these separate policies:
+  - `production`: required reviewer King; deployment branches `release/*` only; all prod secrets.
+  - `production-n8n`: required reviewer King; deployment branches `release/*` and `master`; n8n API key only.
+  - `production-readonly`: no reviewer; deployment branches `release/*` and `master` (dry-runs start from master); read-only DB URL and Vercel read token only.
+  - `production-notify`: no reviewer; deployment branches `release/*` and `master`; Slack and Resend secrets only.
 - Install the forced-command key and wrapper on the prod host.
 - Allow `github-actions` to create `release/*` refs (ruleset bypass), or create `release/pilot-N` himself as today.
 - Add `gate-change-king` on the workflow PRs.
