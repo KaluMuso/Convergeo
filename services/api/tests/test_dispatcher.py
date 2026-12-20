@@ -1046,6 +1046,215 @@ async def test_fallback_row_keeps_only_original_payload_without_injected_contact
         assert "to" not in fallback["payload"]
 
 
+@pytest.mark.asyncio
+async def test_two_workers_reading_same_row_send_once(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Both workers read the row as pending; only the one that wins the claim sends."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-race")
+    stale = copy.deepcopy(seeded)
+    now = datetime.now(UTC)
+
+    first = await dispatcher._process_row(stale, now=now)
+    # The second worker read the row before the first claimed it: replay its stale read.
+    dispatcher.fetch_row = lambda _row_id: copy.deepcopy(stale)  # type: ignore[method-assign,assignment]
+    second = await dispatcher._process_row(stale, now=now)
+
+    assert first == "sent"
+    assert second == "skipped"
+    assert len(noop.sent) == 1
+
+
+def test_claim_row_fails_closed_on_error(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-err")
+
+    def boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("db down")
+
+    store.update_outbox = boom  # type: ignore[method-assign]
+    assert dispatcher.claim_row(seeded) is False
+
+
+@pytest.mark.asyncio
+async def test_claim_lease_starts_at_claim_time_not_batch_start(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """A batch older than the lease must not give later rows an already-expired lease."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-lease")
+    batch_started = datetime.now(UTC) - timedelta(hours=1)
+
+    assert dispatcher.claim_row(copy.deepcopy(seeded)) is True
+
+    lease = datetime.fromisoformat(store.outbox[seeded["id"]]["next_retry_at"])
+    assert lease > datetime.now(UTC)
+    assert lease > batch_started + timedelta(hours=1)
+
+
+@pytest.mark.asyncio
+async def test_row_with_unrecorded_send_attempt_is_parked_not_resent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Provider may have accepted before the worker crashed: never a blind resend or fallback."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-crash")
+    store.outbox[seeded["id"]]["payload"]["_send_started_at"] = "2026-12-19T10:00:00+00:00"
+
+    stats = await dispatcher.run_batch(now=datetime.now(UTC))
+
+    assert noop.sent == []
+    assert stats.failed == 1
+    row = store.outbox[seeded["id"]]
+    assert row["status"] == "failed"
+    assert row["payload"]["delivery_unknown"] is True
+    assert "_send_started_at" not in row["payload"]
+    assert len(store.outbox) == 1  # no fallback row queued
+
+
+@pytest.mark.asyncio
+async def test_uncertain_transport_failure_parks_row_and_never_resends_or_falls_back(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """Provider may have accepted before the response timed out: one send, ever."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-timeout")
+    attempts = {"n": 0}
+    original_send = noop.send
+
+    async def timing_out(message: Any) -> SendResult:
+        attempts["n"] += 1
+        return SendResult(success=False, failure_kind=FailureKind.UNCERTAIN, message="timeout")
+
+    noop.send = timing_out  # type: ignore[method-assign]
+    try:
+        stats = await dispatcher.run_batch(now=datetime.now(UTC))
+        later = datetime.now(UTC) + timedelta(hours=2)
+        await dispatcher.run_batch(now=later)
+    finally:
+        noop.send = original_send  # type: ignore[method-assign]
+
+    assert attempts["n"] == 1  # no second send, even long after any backoff would have elapsed
+    assert stats.failed == 1
+    row = store.outbox[seeded["id"]]
+    assert row["status"] == "failed"
+    assert row["payload"]["delivery_unknown"] is True
+    assert "_send_started_at" not in row["payload"]
+    assert len(store.outbox) == 1  # no fallback channel queued
+
+
+@pytest.mark.asyncio
+async def test_send_marker_is_cleared_after_a_normal_send(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-clean")
+
+    await dispatcher.run_batch(now=datetime.now(UTC))
+
+    assert len(noop.sent) == 1
+    assert "_send_started_at" not in store.outbox[seeded["id"]]["payload"]
+
+
+@pytest.mark.asyncio
+async def test_stale_worker_cannot_complete_a_reassigned_row(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    """After the lease expires another worker re-claims; the first worker's writes must miss."""
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-stale")
+    row_id = seeded["id"]
+    assert dispatcher.claim_row(copy.deepcopy(store.outbox[row_id])) is True
+
+    # Another worker re-claims the row (rotating updated_at) while we still hold the old token.
+    store.update_outbox(
+        [("eq", "id", row_id)],
+        {"next_retry_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()},
+    )
+
+    assert dispatcher.mark_sent(row_id, payload={}, provider_message_id="wamid.1") is False
+    assert dispatcher.mark_failed(row_id, attempts=1) is False
+    assert dispatcher.schedule_retry(row_id, attempts=1, next_retry_at=datetime.now(UTC)) is False
+    assert store.outbox[row_id]["status"] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_no_send_when_claim_ownership_is_lost_before_provider_call(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    seeded = _seed_row(store, event_type="order_confirmed", entity_id="ord-lost")
+    row_id = seeded["id"]
+    original = dispatcher.mark_send_started
+
+    def lose_ownership(rid: str, **kwargs: Any) -> bool:
+        # Someone else re-claimed between our claim and the pre-send marker.
+        store.update_outbox([("eq", "id", rid)], {"attempts": 0})
+        return original(rid, **kwargs)
+
+    dispatcher.mark_send_started = lose_ownership  # type: ignore[method-assign,assignment]
+
+    outcome = await dispatcher._process_row(copy.deepcopy(seeded), now=datetime.now(UTC))
+
+    assert outcome == "skipped"
+    assert noop.sent == []
+    assert store.outbox[row_id]["status"] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_fallback_is_enqueued_before_the_row_is_marked_failed(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash between the two steps must not lose the fallback."""
+    order: list[str] = []
+    orig_fallback = dispatcher._enqueue_channel_fallback
+    orig_failed = dispatcher.mark_failed
+
+    def fallback(**kwargs: Any) -> None:
+        order.append("fallback")
+        orig_fallback(**kwargs)
+
+    def failed(*args: Any, **kwargs: Any) -> bool:
+        order.append("failed")
+        return orig_failed(*args, **kwargs)
+
+    dispatcher._enqueue_channel_fallback = fallback  # type: ignore[method-assign]
+    dispatcher.mark_failed = failed  # type: ignore[method-assign]
+    seeded = _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-order",
+        payload={"recipient_id": "user-1"},
+    )
+
+    class _FailingWhatsApp:
+        async def send(self, message: Any) -> SendResult:
+            return SendResult(success=False, failure_kind=FailureKind.PERMANENT)
+
+    dispatcher._adapters["whatsapp"] = _FailingWhatsApp()
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+
+    await dispatcher._process_row(copy.deepcopy(seeded), now=datetime.now(UTC))
+
+    assert order == ["fallback", "failed"]
+
+
 # --- Marketing consent fails closed (Codex audit 2a) ---------------------------------------
 
 _OFF_QUIET_HOURS = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
