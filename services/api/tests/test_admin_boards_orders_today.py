@@ -14,42 +14,92 @@ from fastapi.testclient import TestClient
 
 USER = "00000000-0000-0000-0000-0000000000a1"
 TOKEN = {"Authorization": "Bearer valid.jwt.token"}
+ORDER_ID = "00000000-0000-0000-0000-000000000003"
+VENDOR_ID = "00000000-0000-0000-0000-0000000000v1"
+
+_TABLE_COLUMNS: dict[str, frozenset[str]] = {
+    "orders": frozenset(
+        {"id", "status", "created_at", "vendor_id", "delivery_fee_ngwee", "customer_id"}
+    ),
+    "vendors": frozenset({"id", "display_name"}),
+    "order_items": frozenset({"order_id", "qty", "unit_price_ngwee"}),
+}
+
+
+def _validate_select(table: str, columns: str) -> None:
+    if columns.strip() == "*":
+        return
+    allowed = _TABLE_COLUMNS.get(table)
+    if allowed is None:
+        return
+    for name in (part.strip() for part in columns.split(",")):
+        if name and name not in allowed:
+            raise RuntimeError(f"column {table}.{name} does not exist")
+
+
+class FakeQuery:
+    def __init__(self, table: str, store: dict[str, list[dict[str, Any]]]) -> None:
+        self._table = table
+        self._store = store
+        self._columns = "*"
+        self._in_filters: list[tuple[str, list[Any]]] = []
+
+    def select(self, columns: str, **_kwargs: Any) -> FakeQuery:
+        _validate_select(self._table, columns)
+        self._columns = columns
+        return self
+
+    def gte(self, _column: str, _value: Any) -> FakeQuery:
+        return self
+
+    def lt(self, _column: str, _value: Any) -> FakeQuery:
+        return self
+
+    def order(self, _column: str, **_kwargs: Any) -> FakeQuery:
+        return self
+
+    def limit(self, _count: int) -> FakeQuery:
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> FakeQuery:
+        self._in_filters.append((column, values))
+        return self
+
+    def eq(self, _column: str, _value: Any) -> FakeQuery:
+        return self
+
+    def execute(self) -> MagicMock:
+        rows = list(self._store.get(self._table, []))
+        for column, values in self._in_filters:
+            allowed = set(values)
+            rows = [row for row in rows if row.get(column) in allowed]
+        if self._columns.strip() != "*":
+            keys = [part.strip() for part in self._columns.split(",") if part.strip()]
+            rows = [{key: row[key] for key in keys if key in row} for row in rows]
+        return MagicMock(data=rows)
 
 
 class FakeClient:
     def __init__(self) -> None:
         self.client = self
-        self._orders = [
-            {
-                "id": "00000000-0000-0000-0000-000000000003",
-                "status": "placed",
-                "created_at": datetime.now(UTC).isoformat(),
-                "total_ngwee": 10_000,
-                "vendor_id": "00000000-0000-0000-0000-0000000000v1",
-            }
-        ]
-        self._vendors = [
-            {"id": "00000000-0000-0000-0000-0000000000v1", "display_name": "Shop A"}
-        ]
+        self._data: dict[str, list[dict[str, Any]]] = {
+            "orders": [
+                {
+                    "id": ORDER_ID,
+                    "status": "placed",
+                    "created_at": datetime.now(UTC).isoformat(),
+                    "delivery_fee_ngwee": 2_000,
+                    "vendor_id": VENDOR_ID,
+                }
+            ],
+            "vendors": [{"id": VENDOR_ID, "display_name": "Shop A"}],
+            "order_items": [
+                {"order_id": ORDER_ID, "qty": 4, "unit_price_ngwee": 2_000},
+            ],
+        }
 
-    def table(self, name: str) -> Any:
-        fake = self
-        query = MagicMock()
-        for method in ("select", "gte", "lt", "order", "limit", "in_", "eq"):
-            getattr(query, method).return_value = query
-
-        def execute() -> Any:
-            data: list[dict[str, Any]]
-            if name == "orders":
-                data = fake._orders
-            elif name == "vendors":
-                data = fake._vendors
-            else:
-                data = []
-            return MagicMock(data=data)
-
-        query.execute.side_effect = execute
-        return query
+    def table(self, name: str) -> FakeQuery:
+        return FakeQuery(name, self._data)
 
 
 @pytest.fixture
@@ -92,3 +142,9 @@ def test_orders_today_board_returns_shape(api_client: TestClient) -> None:
     assert body["by_status"]["placed"] == 1
     assert len(body["orders"]) == 1
     assert body["orders"][0]["vendor_display_name"] == "Shop A"
+    assert body["orders"][0]["total_ngwee"] == 10_000
+
+
+def test_fake_rejects_unknown_order_columns() -> None:
+    with pytest.raises(RuntimeError, match="column orders.total_ngwee does not exist"):
+        FakeClient().table("orders").select("id, total_ngwee")

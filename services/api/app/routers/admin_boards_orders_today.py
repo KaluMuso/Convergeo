@@ -10,6 +10,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.routers.admin_dashboards import OrdersByStatusOut
+from app.routers.admin_orders import _load_items_total_map
 from app.services.orders.audit import run_sql_script
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -54,9 +55,10 @@ def _lusaka_day_bounds() -> tuple[str, datetime, datetime]:
     now_utc = datetime.now(UTC)
     lusaka_now = now_utc + timedelta(hours=2)
     day = lusaka_now.date().isoformat()
-    start_lusaka = datetime(lusaka_now.year, lusaka_now.month, lusaka_now.day, tzinfo=UTC) - timedelta(
-        hours=2
+    day_start = datetime(
+        lusaka_now.year, lusaka_now.month, lusaka_now.day, tzinfo=UTC
     )
+    start_lusaka = day_start - timedelta(hours=2)
     end_lusaka = start_lusaka + timedelta(days=1)
     return day, start_lusaka, end_lusaka
 
@@ -68,7 +70,8 @@ def _orders_today_by_status() -> OrdersByStatusOut:
     script = f"""
 WITH bounds AS (
   SELECT
-    (date_trunc('day', now() AT TIME ZONE 'Africa/Lusaka') AT TIME ZONE 'Africa/Lusaka') AS start_utc,
+    (date_trunc('day', now() AT TIME ZONE 'Africa/Lusaka')
+      AT TIME ZONE 'Africa/Lusaka') AS start_utc,
     ((date_trunc('day', now() AT TIME ZONE 'Africa/Lusaka') + interval '1 day')
       AT TIME ZONE 'Africa/Lusaka') AS end_utc
 )
@@ -110,7 +113,7 @@ def orders_today_board(
     by_status = _orders_today_by_status()
     response = (
         service_client.client.table("orders")
-        .select("id, status, created_at, total_ngwee, vendor_id")
+        .select("id, status, created_at, vendor_id, delivery_fee_ngwee")
         .gte("created_at", start_utc.isoformat())
         .lt("created_at", end_utc.isoformat())
         .order("created_at", desc=True)
@@ -118,6 +121,8 @@ def orders_today_board(
         .execute()
     )
     rows = response.data if isinstance(response.data, list) else []
+    order_ids = {str(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
+    items_totals = _load_items_total_map(service_client, order_ids)
     vendor_ids = {
         str(row["vendor_id"]) for row in rows if isinstance(row, dict) and row.get("vendor_id")
     }
@@ -137,11 +142,14 @@ def orders_today_board(
         if not isinstance(row, dict):
             continue
         vendor_key = str(row.get("vendor_id") or "")
+        order_key = str(row["id"])
+        delivery_fee = max(0, int(row.get("delivery_fee_ngwee") or 0))
+        total_ngwee = items_totals.get(order_key, 0) + delivery_fee
         orders.append(
             OrderTodayRow(
                 id=row["id"],
                 status=str(row.get("status") or ""),
-                total_ngwee=max(0, int(row.get("total_ngwee") or 0)),
+                total_ngwee=max(0, total_ngwee),
                 vendor_display_name=vendors.get(vendor_key, "—"),
                 created_at=_parse_timestamp(row.get("created_at")),
             )
