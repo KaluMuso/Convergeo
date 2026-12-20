@@ -121,7 +121,7 @@ export default async function SharedClipPage({ params }: PageProps) {
   const rendition = clip.renditions["480p"] ?? Object.values(clip.renditions)[0] ?? null;
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-4 overflow-x-hidden p-4">
+    <main className="mx-auto flex w-full max-w-lg flex-col gap-4 overflow-x-hidden px-[max(1rem,env(safe-area-inset-left))] py-4 pr-[max(1rem,env(safe-area-inset-right))]">
       <h1 className="text-h2 font-semibold text-text">{t("feed.byVendor", { vendor })}</h1>
 
       {/* preload="none" and no autoplay: the poster is all that loads until a tap. */}
