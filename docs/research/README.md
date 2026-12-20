@@ -8,6 +8,7 @@ Locked decisions live in `docs/plan/00-decisions.md`; the pilot scope is in
 | -------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `business-types-65-chatgpt.xlsx` | ChatGPT's business-types workbook: 65 types, capabilities, pricing models, benchmarks, sources. |
 | `investment-review-chatgpt.pdf`  | ChatGPT's investor and competition review (12 pages).                                           |
+| `lusaka-pilot-playbook.md`       | Grok's Lusaka pilot playbook (5 categories, scripts, 6 template drafts), corrected 20 Dec.      |
 
 ## Caveats
 
