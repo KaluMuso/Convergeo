@@ -77,6 +77,31 @@ class AdditiveCheckTests(unittest.TestCase):
         sql = "drop policy p on public.t; create policy p on t using (true);"
         self.assertEqual(rules(sql), [])
 
+    def test_temp_exception_applies_to_every_target(self) -> None:
+        self.assertEqual(rules("drop table pg_temp.stage;"), [])
+        self.assertEqual(rules("drop table pg_temp.stage, public.orders;"), ["drop-table"])
+        self.assertEqual(rules("drop table public.tmp_orders;"), ["drop-table"])
+
+    def test_column_keyword_is_optional(self) -> None:
+        self.assertEqual(rules("alter table public.t drop a;"), ["drop-column"])
+        self.assertEqual(rules("alter table public.t alter a type bigint;"), ["alter-column-type"])
+        self.assertEqual(rules("alter table public.t alter a set not null;"), ["set-not-null-without-default"])
+        self.assertEqual(rules("alter table t drop constraint c;"), [])
+        self.assertEqual(rules("alter table t alter column a drop not null;"), [])
+
+    def test_with_clause_does_not_hide_mutation(self) -> None:
+        self.assertEqual(rules("with ids as (select 1) delete from public.orders;"), ["delete-from"])
+        self.assertEqual(rules("with ids as (select 1) update public.orders set status = 'x';"), ["update-without-where"])
+        self.assertEqual(rules("with d as (delete from t where a = 1 returning *) select * from d;"), [])
+        self.assertEqual(rules("with d as (delete from t returning *) select * from d;"), ["delete-from"])
+        self.assertEqual(rules("insert into t values (1) on conflict (id) do update set a = 2;"), [])
+
+    def test_default_must_belong_to_the_same_column(self) -> None:
+        sql = "alter table t alter column a set not null, alter column b set default 0;"
+        self.assertEqual(rules(sql), ["set-not-null-without-default"])
+        sql = "alter table t alter column a set not null, alter column a set default 0;"
+        self.assertEqual(rules(sql), [])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])

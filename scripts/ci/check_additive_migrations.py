@@ -33,22 +33,26 @@ class Finding:
 # (rule, regex) applied to one normalised statement (comments stripped).
 _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("drop-table", re.compile(r"\bDROP\s+TABLE\b", re.I)),
-    ("drop-column", re.compile(r"\bDROP\s+COLUMN\b", re.I)),
     ("drop-schema", re.compile(r"\bDROP\s+SCHEMA\b", re.I)),
     ("drop-type", re.compile(r"\bDROP\s+TYPE\b", re.I)),
     ("drop-function", re.compile(r"\bDROP\s+(FUNCTION|PROCEDURE)\b", re.I)),
     ("drop-policy", re.compile(r"\bDROP\s+POLICY\b", re.I)),
     ("rename", re.compile(r"\bRENAME\s+(TO|COLUMN|CONSTRAINT)\b|\bALTER\s+\w+\s+\S+\s+RENAME\b", re.I)),
-    ("alter-column-type", re.compile(r"\bALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b", re.I)),
     ("truncate", re.compile(r"^\s*TRUNCATE\b", re.I)),
-    ("delete-from", re.compile(r"^\s*DELETE\s+FROM\b", re.I)),
 ]
-_UPDATE = re.compile(r"^\s*UPDATE\b", re.I)
-_SET_NOT_NULL = re.compile(r"\bALTER\s+COLUMN\s+\S+\s+SET\s+NOT\s+NULL\b", re.I)
-_HAS_DEFAULT = re.compile(r"\bSET\s+DEFAULT\b|\bDEFAULT\b", re.I)
+_ALTER_TABLE = re.compile(r"^\s*ALTER\s+TABLE\b", re.I)
+# COLUMN is optional in PostgreSQL: ALTER TABLE t DROP a / ALTER a TYPE int.
+_DROP_COLUMN = re.compile(
+    r"(?:^|,|\s)DROP\s+(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?(?!CONSTRAINT\b|NOT\b|DEFAULT\b|IDENTITY\b|EXPRESSION\b)[\w\"]",
+    re.I,
+)
+_ALTER_TYPE = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(?:\"[^\"]+\"|\w+)\s+(?:SET\s+DATA\s+)?TYPE\b", re.I)
+_MUTATION = re.compile(r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?[\w\".]+\s+(?:AS\s+\w+\s+)?SET\b", re.I)
+_NOT_NULL_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+NOT\s+NULL\b", re.I)
+_DEFAULT_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+DEFAULT\b", re.I)
+_DROP_TABLE_TARGETS = re.compile(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\s+(?:CASCADE|RESTRICT))?\s*$", re.I)
 # A drop is allowed only when the same file re-creates the same object
 # (policy name + table, function name): the idempotent-migration pattern.
-_DROP_IF_EXISTS_TEMP = re.compile(r"\bDROP\s+TABLE\s+(IF\s+EXISTS\s+)?(pg_temp\.|tmp_|_tmp_)", re.I)
 
 
 def strip_comments(sql: str) -> str:
@@ -121,18 +125,50 @@ def _statements(clean: str) -> list[tuple[int, str]]:
     return stmts
 
 
-def _outer_where(flat: str) -> bool:
-    """True if WHERE appears at parenthesis depth 0 (the UPDATE's own predicate)."""
-    depth = 0
-    for m in re.finditer(r"[()]|\bWHERE\b|\"[^\"]*\"", flat, re.I):
-        tok = m.group(0)
-        if tok == "(":
-            depth += 1
-        elif tok == ")":
-            depth = max(0, depth - 1)
-        elif depth == 0 and tok.upper() == "WHERE":
-            return True
-    return False
+def _unfiltered_mutations(flat: str) -> list[tuple[str, str]]:
+    """Find DELETE FROM / UPDATE..SET at any depth (CTEs, subqueries) with no
+    WHERE at the same depth before the enclosing statement or paren ends."""
+    out: list[tuple[str, str]] = []
+    for m in _MUTATION.finditer(flat):
+        depth = flat.count("(", 0, m.start()) - flat.count(")", 0, m.start())
+        d, has_where = depth, False
+        for t in re.finditer(r"[()]|\bWHERE\b|\bRETURNING\b", flat[m.end():], re.I):
+            tok = t.group(0)
+            if tok == "(":
+                d += 1
+            elif tok == ")":
+                d -= 1
+                if d < depth:
+                    break
+            elif d == depth and tok.upper() == "WHERE":
+                has_where = True
+                break
+        if not has_where:
+            kind = "delete-from" if m.group(0).upper().startswith("DELETE") else "update-without-where"
+            out.append((kind, m.group(0)))
+    return out
+
+
+def _split_top_level(text: str) -> list[str]:
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def _only_temp_tables(flat: str) -> bool:
+    m = _DROP_TABLE_TARGETS.search(flat)
+    if not m:
+        return False
+    targets = [t.strip().strip('"').lower() for t in _split_top_level(m.group(1))]
+    return all(t.startswith("pg_temp.") for t in targets)
 
 
 _NAME = r'((?:"[^"]+"|[\w$]+)(?:\.(?:"[^"]+"|[\w$]+))?)'
@@ -159,7 +195,6 @@ def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
         if re.match(r"^CREATE\b", flat, re.I) and "$" in flat:
             head = flat.split("$", 1)[0]
             flat = head
-        hit = False
         for rule, rx in _RULES:
             if not rx.search(flat):
                 continue
@@ -171,14 +206,22 @@ def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
                 dm = _DROP_FUNC.search(flat)
                 if dm and _norm(dm.group(1)) in created_functions:
                     continue
-            if rule == "drop-table" and _DROP_IF_EXISTS_TEMP.search(flat):
+            if rule == "drop-table" and _only_temp_tables(flat):
                 continue
             findings.append(Finding(name, line, rule, flat[:160]))
-            hit = True
-        if not hit and _UPDATE.match(flat) and not _outer_where(flat):
-            findings.append(Finding(name, line, "update-without-where", flat[:160]))
-        if _SET_NOT_NULL.search(flat) and not _HAS_DEFAULT.search(flat):
-            findings.append(Finding(name, line, "set-not-null-without-default", flat[:160]))
+        if _ALTER_TABLE.match(flat):
+            if _DROP_COLUMN.search(flat):
+                findings.append(Finding(name, line, "drop-column", flat[:160]))
+            if _ALTER_TYPE.search(flat):
+                findings.append(Finding(name, line, "alter-column-type", flat[:160]))
+            actions = _split_top_level(flat)
+            defaulted = {c.strip('"').lower() for a in actions for c in _DEFAULT_ACTION.findall(a)}
+            for a in actions:
+                for col in _NOT_NULL_ACTION.findall(a):
+                    if col.strip('"').lower() not in defaulted:
+                        findings.append(Finding(name, line, "set-not-null-without-default", flat[:160]))
+        for kind, text in _unfiltered_mutations(flat):
+            findings.append(Finding(name, line, kind, text))
     return findings
 
 
