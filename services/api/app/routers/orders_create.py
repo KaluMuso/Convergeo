@@ -522,11 +522,13 @@ async def create_orders(
     listings_by_id = fetch_listings_for_items(
         [dict(item) for item in items if isinstance(item, dict)]
     )
-    # Wholesale/tier pricing is vendor-app only: always re-derive at retail.
+    from app.services.business.access import customer_wholesale_cart_eligible
+
+    business_eligible = customer_wholesale_cart_eligible(current_user.id, service)
     items = _rederive_line_prices(
         [dict(item) for item in items if isinstance(item, dict)],
         listings_by_id,
-        business_eligible=False,
+        business_eligible=business_eligible,
         service=service,
         customer_id=current_user.id,
     )

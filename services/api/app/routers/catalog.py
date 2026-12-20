@@ -14,6 +14,7 @@ from app.errors import AppError
 from app.routers.comparison import is_lusaka_delivery_available
 from app.schemas.offers import OfferBadgeOut
 from app.services.business.access import BusinessAccess, get_business_access
+from app.services.pilot_hide import BUSINESS_BUYERS_FLAG, require_pilot_hide
 from app.services.categories.public import list_public_categories
 from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
 from app.services.listings.availability import is_listing_available
@@ -87,6 +88,9 @@ class CatalogListingItem(BaseModel):
     below_median: bool = False
     delivery_available: bool = False
     pickup_available: bool = False
+    moq: int | None = None
+    wholesale: bool = False
+    price_tiers: list[dict[str, int]] | None = None
     #: W8 live offer this listing takes part in (flag `bundles`); attached
     #: server-side by surfaces that render cards (home feed, stream).
     offer_badge: OfferBadgeOut | None = None
@@ -249,6 +253,7 @@ class _ListingRow(BaseModel):
     moq: int = Field(default=1, ge=1)
     created_at: str | None = None
     wholesale: bool = False
+    price_tiers: list[dict[str, int]] | None = None
     compare_at_ngwee: int | None = None
 
 
@@ -1180,12 +1185,20 @@ def _listing_logistics_fields(
     }
 
 
-def catalog_item_from_candidate(row: _CatalogCandidate) -> CatalogListingItem:
+def catalog_item_from_candidate(
+    row: _CatalogCandidate, *, include_wholesale_fields: bool = False
+) -> CatalogListingItem:
     """Project an enriched catalogue candidate onto the public wire item."""
     logistics = _listing_logistics_fields(row)
     vendor = row.vendor if isinstance(row.vendor, dict) else {}
     display_name = vendor.get("display_name")
     vendor_slug_raw = vendor.get("slug")
+    tier_payload = None
+    if include_wholesale_fields:
+        tier_payload = price_tiers_for_response(
+            {"wholesale": row.listing.wholesale, "price_tiers": getattr(row.listing, "price_tiers", None)},
+            include_wholesale=True,
+        )
     return CatalogListingItem(
         id=row.listing.id,
         title=row.search_doc.title,
@@ -1212,6 +1225,9 @@ def catalog_item_from_candidate(row: _CatalogCandidate) -> CatalogListingItem:
         below_median=logistics["below_median"],
         delivery_available=logistics["delivery_available"],
         pickup_available=logistics["pickup_available"],
+        moq=row.listing.moq if include_wholesale_fields else None,
+        wholesale=row.listing.wholesale if include_wholesale_fields else False,
+        price_tiers=tier_payload if include_wholesale_fields else None,
     )
 
 
@@ -1224,13 +1240,41 @@ def build_catalog_candidates(
     return [row for row in candidates if not row.listing.wholesale]
 
 
+def list_supplies_catalog(client: Any, filters: PlpFilterState) -> CatalogListResponse:
+    """Wholesale-only PLP for verified business buyers (D28)."""
+    candidates = _build_candidates_cached(client, filters.category_path)
+    candidates = [row for row in candidates if row.listing.wholesale]
+    facets = compute_facet_counts(candidates, filters)
+
+    filtered = [row for row in candidates if _matches_filters(row, filters=filters)]
+    sorted_rows = _sort_candidates(
+        filtered,
+        sort=filters.sort,
+        lat=filters.lat,
+        lng=filters.lng,
+    )
+
+    total = len(sorted_rows)
+    start = filters.cursor
+    end = start + filters.limit
+    page_rows = sorted_rows[start:end]
+    if filters.lat is not None and filters.lng is not None:
+        page_rows = [_with_distance(row, lat=filters.lat, lng=filters.lng) for row in page_rows]
+
+    items = [
+        catalog_item_from_candidate(row, include_wholesale_fields=True) for row in page_rows
+    ]
+
+    next_cursor = encode_plp_cursor(end) if end < total else None
+    return CatalogListResponse(items=items, facets=facets, total=total, next_cursor=next_cursor)
+
+
 def list_catalog(
     client: Any,
     filters: PlpFilterState,
 ) -> CatalogListResponse:
     candidates = _build_candidates_cached(client, filters.category_path)
-    # Wholesale prices live only in the vendor app: wholesale listings never
-    # appear in the customer PLP or its facet counts, for any caller.
+    # Retail PLP omits wholesale listings for every caller (supplies has its own feed).
     candidates = [row for row in candidates if not row.listing.wholesale]
     facets = compute_facet_counts(candidates, filters)
 
@@ -1297,6 +1341,37 @@ async def catalog_listings(
         response.headers["Cache-Control"] = "private, no-store"
     else:
         response.headers["Cache-Control"] = PUBLIC_CATALOG_LISTINGS_CACHE_CONTROL
+    return payload
+
+
+@router.get("/supplies", response_model=CatalogListResponse)
+async def catalog_supplies(
+    request: Request,
+    response: Response,
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+    access: Annotated[BusinessAccess, Depends(get_business_access)],
+    category_path: Annotated[str | None, Query(max_length=200)] = None,
+    sort: Annotated[CatalogSort, Query()] = "bundle",
+    cursor: Annotated[str | None, Query(max_length=32)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> CatalogListResponse:
+    require_pilot_hide(supabase, BUSINESS_BUYERS_FLAG)
+    if not access.eligible:
+        raise AppError(
+            code="supplies.forbidden",
+            message="Verified business buyer required",
+            http_status=403,
+        )
+    raw_params: dict[str, str | list[str] | None] = {
+        "category_path": category_path,
+        "sort": sort,
+        "cursor": cursor,
+        "limit": str(limit),
+    }
+    filters = decode_plp_filters(raw_params)
+    payload = await run_in_threadpool(list_supplies_catalog, supabase.client, filters)
+    response.headers["Vary"] = "Authorization"
+    response.headers["Cache-Control"] = "private, no-store"
     return payload
 
 

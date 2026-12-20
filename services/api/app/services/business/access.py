@@ -1,9 +1,8 @@
 """Shared B2B business-buyer access resolver.
 
 Resolves a user's ``business_buyers`` status for the business-application flow
-(``/business/status``) and search personalisation. Wholesale and tier prices are
-vendor-app only (founder decision): this eligibility never unlocks wholesale
-listings or tier pricing on any customer path (catalog, PDP, cart, checkout).
+(``/business/status``), search personalisation, and (when ``business_buyers`` is
+enabled) verified-buyer wholesale on customer catalog, cart, and checkout paths.
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ from typing import Annotated, Any, Protocol
 from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.pilot_hide import BUSINESS_BUYERS_FLAG, pilot_hide_enabled
 from app.settings import get_settings
 from fastapi import Depends, Request
 
@@ -95,3 +95,14 @@ async def get_business_access(
     if user is None:
         return ANON_ACCESS
     return resolve_business_eligibility(user.id, service)
+
+
+def customer_wholesale_cart_eligible(
+    user_id: str | None, service: ServiceRoleClient
+) -> bool:
+    """True when the business_buyers pilot flag is on and the user is a verified buyer."""
+    if not user_id:
+        return False
+    if not pilot_hide_enabled(service, BUSINESS_BUYERS_FLAG):
+        return False
+    return resolve_business_eligibility(user_id, service).eligible

@@ -1296,10 +1296,13 @@ async def create_checkout_session(
     # 409 checkout.cart_changed on divergence; see _rederive_line_prices.
     # Wholesale/tier pricing is vendor-app only: checkout always re-derives at
     # retail, so a verified business buyer is charged the same as anyone else.
+    from app.services.business.access import customer_wholesale_cart_eligible
+
+    business_eligible = customer_wholesale_cart_eligible(current_user.id, service)
     items = _rederive_line_prices(
         items,
         listings,
-        business_eligible=False,
+        business_eligible=business_eligible,
         service=service,
         customer_id=current_user.id,
     )

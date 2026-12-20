@@ -320,11 +320,9 @@ async def _optional_current_user(request: Request) -> CurrentUser | None:
 
 
 def _business_eligible_for_user(user_id: str | None) -> bool:
-    """Wholesale/tier pricing is vendor-app only (founder decision): no customer
-    cart is ever priced as a business buyer, whatever the account's business
-    status. Wholesale listings are therefore rejected and every line stays at
-    retail. Kept as one seam so no cart path can drift back to a status lookup."""
-    return False
+    from app.services.business.access import customer_wholesale_cart_eligible
+
+    return customer_wholesale_cart_eligible(user_id, service_db_client())
 
 
 def _resolve_guest_token(request: Request, settings: Settings) -> str | None:
