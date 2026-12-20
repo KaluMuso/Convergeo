@@ -80,7 +80,7 @@ export function CodHandoverBoard({ locale }: CodHandoverBoardProps) {
             <p className="font-mono text-sm font-medium">{shortOrderRef(row.order_id)}</p>
             <p className="text-xs text-muted">{row.vendor_display_name}</p>
             <p className="text-xs text-muted">
-              {formatLusakaDateTime(row.requested_at, { locale })}
+              {formatLusakaDateTime(new Date(row.requested_at), locale)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
