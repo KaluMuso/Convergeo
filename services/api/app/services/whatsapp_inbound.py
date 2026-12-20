@@ -36,7 +36,13 @@ _FALLBACK_LOCALE = "en"
 
 _ORDER_STATUS_RE = re.compile(
     r"(where\s+is\s+my\s+order|where'?s\s+my\s+order|order\s+status|track(ing)?\s+(my\s+)?order"
-    r"|my\s+order|status\s+of\s+my\s+order|delivery\s+status|\bord-[a-z0-9]{4,})",
+    r"|status\s+of\s+my\s+order|delivery\s+status|\bord-[a-z0-9]{4,})",
+    re.IGNORECASE,
+)
+# A request that needs a person even when it mentions an order: never auto-answer it.
+_NEEDS_HUMAN_RE = re.compile(
+    r"\b(cancel\w*|refund\w*|return\w*|complain\w*|damag\w*|broken|wrong|missing|stolen|"
+    r"scam\w*|fraud\w*|dispute\w*|charge\w*|overcharg\w*|double\s+paid)\b",
     re.IGNORECASE,
 )
 
@@ -44,8 +50,11 @@ SendText = Callable[[str, str], bool]
 LoadMessages = Callable[[str], dict[str, Any]]
 
 
+_EXPLICIT_ORDER_REF_RE = re.compile(r"\bord-[a-z0-9]{4,}", re.IGNORECASE)
+
+
 def classify_intent(text: str | None) -> str:
-    if text and _ORDER_STATUS_RE.search(text):
+    if text and _ORDER_STATUS_RE.search(text) and not _NEEDS_HUMAN_RE.search(text):
         return "order_status"
     return "other"
 
@@ -198,6 +207,10 @@ def handle_inbound_message(
         return "stored"
     if not _sender_owns_confirmed_phone(client, profile_id, sender):
         return "stored"
+    if isinstance(body, str) and _EXPLICIT_ORDER_REF_RE.search(body):
+        # They named a specific order; we only know their newest one, so a canned status could
+        # describe the wrong order. Leave it open for a person.
+        return "stored"
 
     locale = str(profile.get("locale") or _FALLBACK_LOCALE) if profile else _FALLBACK_LOCALE
     order = _latest_order(client, profile_id)
@@ -208,6 +221,11 @@ def handle_inbound_message(
         status = str(order.get("status", ""))
         reply = _text(load_messages, locale, f"orderStatus.{status}", ref=ref)
     if not reply or not send(sender, reply):
+        return "stored"
+    if order is None:
+        # The "no order found" text promises a person will follow up, so the row must stay in the
+        # open human queue. Record that the acknowledgement went out, but do not close it.
+        _update(client, wa_id, {"auto_replied_at": datetime.now(UTC).isoformat()})
         return "stored"
     _update(
         client, wa_id, {"status": "auto_replied", "auto_replied_at": datetime.now(UTC).isoformat()}

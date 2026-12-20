@@ -120,6 +120,12 @@ def test_intent_classification() -> None:
     assert classify_intent("hi, order status please") == "order_status"
     assert classify_intent("ord-ab12cd34") == "order_status"
     assert classify_intent("I want a refund") == "other"
+    # Mentioning an order is not a status request: these must stay open for a person.
+    assert classify_intent("Please cancel my order") == "other"
+    assert classify_intent("I need a refund for my order") == "other"
+    assert classify_intent("My order arrived damaged") == "other"
+    assert classify_intent("where is my order, I want to cancel") == "other"
+    assert classify_intent("my order") == "other"
     assert classify_intent(None) == "other"
 
 
@@ -140,6 +146,14 @@ def test_verified_phone_gets_order_status_once() -> None:
     # Meta retry of the same message: stored once, no second reply.
     assert _run(db, "Where is my order?", sent) == "duplicate"
     assert len(sent) == 1
+
+
+def test_explicit_order_reference_is_left_for_a_person() -> None:
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "status of ord-12345678 please", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
 
 
 def test_unverified_phone_never_gets_order_status_and_goes_to_inbox() -> None:
@@ -196,8 +210,10 @@ def test_no_orders_reply_and_long_body_is_truncated() -> None:
     db = _FakeDb()
     sent: list[tuple[str, str]] = []
     db.orders = []
-    assert _run(db, "where is my order " + "x" * 5000, sent) == "auto_replied"
+    # The reply promises a person will follow up, so the row stays open for the human queue.
+    assert _run(db, "where is my order " + "x" * 5000, sent) == "stored"
     assert sent[0][1].startswith("We could not find")
+    assert db.rows["wamid.1"]["status"] == "open"
     assert len(db.rows["wamid.1"]["body"]) == 2000
 
 
