@@ -15,14 +15,14 @@
     "calendarLabel": "本月有活动的日期",
     "hostCta": "举办活动",
     "hostPitch": "通过动态二维码检票销售门票，并安全收款。",
-    "unavailableTitle": "We couldn't load events",
-    "unavailableBody": "Check your connection and try again.",
-    "unavailableRetry": "Try again",
-    "onlyFeatured": "More events coming soon.",
+    "unavailableTitle": "无法加载活动列表",
+    "unavailableBody": "请检查网络连接后重试。",
+    "unavailableRetry": "重试",
+    "onlyFeatured": "更多活动即将推出。",
     "pagination": {
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page {page} of {total}"
+      "previous": "上一页",
+      "next": "下一页",
+      "page": "第 {page} 页，共 {total} 页"
     }
   },
   "filters": {
@@ -33,9 +33,9 @@
     "allDates": "全部即将开始",
     "categoryLabel": "类别",
     "cityLabel": "城市",
-    "cityPlaceholder": "Lusaka, Ndola, Kitwe…",
+    "cityPlaceholder": "卢萨卡、恩多拉、基特韦…",
     "neighbourhoodLabel": "街区",
-    "neighbourhoodPlaceholder": "Kabulonga, Woodlands…",
+    "neighbourhoodPlaceholder": "例如：Kabulonga、Woodlands…",
     "nearMe": "附近",
     "nearMeDenied": "未开启定位 — 仍可用城市搜索。",
     "subcategoryLabel": "子类别"
@@ -75,25 +75,25 @@
     "venue": "场地",
     "landmark": "靠近{landmark}",
     "mapHint": "在地图中打开",
-    "directions": "Directions",
-    "ageLimit": "{age}+ only",
+    "directions": "路线导航",
+    "ageLimit": "仅限 {age} 岁及以上",
     "countdown": {
-      "ended": "Ended",
-      "today": "Today at {time}",
-      "tomorrow": "Starts tomorrow",
-      "days": "Starts in {count} days"
+      "ended": "已结束",
+      "today": "今日 {time}",
+      "tomorrow": "明日开始",
+      "days": "距开始还有 {count} 天"
     },
     "calendar": {
-      "heading": "Add to calendar",
-      "addSingle": "Add to calendar",
-      "addForDate": "Add {date} to calendar"
+      "heading": "添加到日历",
+      "addSingle": "添加到日历",
+      "addForDate": "将 {date} 添加到日历"
     },
     "refund": {
-      "heading": "Refund policy",
-      "platform_standard": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund (you can still transfer). Refunds are queued, not paid instantly.",
-      "no_refunds": "Tickets are non-refundable unless the organiser cancels the event.",
-      "flexible": "Refunds are handled case by case — contact the organiser before you buy if unsure.",
-      "unknown": "Ask the organiser about refunds before you buy."
+      "heading": "退票政策",
+      "platform_standard": "开场前超过 7 天：全额退款（扣除 5% 手续费）。开场前 1–7 天：退款 50%。开场前不足 24 小时：不予退款（仍可转赠）。退款将排队处理，非即时到账。",
+      "no_refunds": "除非主办方取消活动，否则门票一经售出概不退换。",
+      "flexible": "退款按个案处理 —— 如有疑问，请在购票前联系主办方。",
+      "unknown": "购票前请先向主办方确认退款政策。"
     },
     "organiser": "主办方",
     "organiserCta": "查看主办方",
@@ -106,7 +106,14 @@
     "pastInstance": "已结束",
     "spots": "{sold} / {total} 个名额",
     "stickyCta": {
-      "ariaLabel": "Quick ticket purchase"
+      "ariaLabel": "快速购票"
+    },
+    "pilotGate": {
+      "metaTitle": "活动 —— 即将上线",
+      "heading": "此活动暂未开放预订",
+      "body": "活动业务正式上线后将开放售票。您目前仍可浏览该店铺的商品。",
+      "home": "返回首页",
+      "shop": "浏览商品"
     }
   },
   "organiser": {
@@ -134,7 +141,7 @@
     "remaining": "{count, plural, one {剩余 #} other {剩余 #}}",
     "perCustomerCap": "每人最多 {count} 张",
     "earlyBird": "早鸟票：{price}，截止 {until}",
-    "earlyBirdEnds": "Early bird ends {until}",
+    "earlyBirdEnds": "早鸟票截止于 {until}",
     "groupTier": "购买 {minQty} 张及以上，每张 {price}",
     "groupUpsell": "再加 {count, plural, one {# 张} other {# 张}}，每张仅需 {price}",
     "discountApplied": "已应用折扣 — 每张 {price}",
@@ -153,7 +160,8 @@
       "oneEvent": "您的购物车中已有其他活动或其他场次的门票。请先结算或移除它们。",
       "rsvpCap": "每人最多可预约 4 个免费名额。",
       "rsvpInProgress": "你的预约正在处理中。",
-      "rateLimited": "请求过多，请稍候再试。"
+      "rateLimited": "请求过多，请稍候再试。",
+      "promoNotApplicable": "此优惠码不能将付费门票抵扣为免费。"
     },
     "addToCart": "加入购物车",
     "addingToCart": "正在加入…",

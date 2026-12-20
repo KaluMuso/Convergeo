@@ -259,10 +259,12 @@ class _Table:
                 err.code = "23505"  # type: ignore[attr-defined]
                 raise err
             self.rows.append(copy.deepcopy(self._payload))
+            self.rows[-1].setdefault("updated_at", "v0")  # mirrors the real column default
             return SimpleNamespace(data=[self._payload])
         if self._op == "update":
             for row in match:
                 row.update(copy.deepcopy(self._payload))
+                row["updated_at"] = f"v{int(str(row.get('updated_at', 'v0'))[1:]) + 1}"  # trigger
             return SimpleNamespace(data=[copy.deepcopy(r) for r in match])
         data = [copy.deepcopy(r) for r in match]
         return SimpleNamespace(data=(data[0] if data else None) if self._single else data)
@@ -313,6 +315,7 @@ def _enqueue(
             "status": "pending",
             "attempts": 0,
             "next_retry_at": None,
+            "updated_at": "v0",
         }
     )
 
