@@ -72,7 +72,7 @@ vi.mock("./_components/merch-preview-banner", () => ({
   MerchPreviewBanner: () => null,
 }));
 
-import ShopHomePage, { generateMetadata } from "./page";
+import ShopHomePage, { generateMetadata } from "./home-page";
 
 describe("ShopHomePage invalid locale guard", () => {
   it("calls notFound() and never loads merch data for a bogus locale segment", async () => {
