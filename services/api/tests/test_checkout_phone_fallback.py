@@ -8,13 +8,14 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.services.notifications import dispatcher as dispatcher_module
+from app.services.notifications.adapters.base import NoopAdapter
 from app.services.notifications.checkout_phone_fallback import (
     FALLBACK_TEMPLATES,
     lookup_checkout_contact_phone,
 )
 from app.services.notifications.dispatcher import NotificationDispatcher
 from app.supabase_client import SupabaseServiceClient
-from tests.test_dispatcher import InMemoryOutboxStore, NoopAdapter, _seed_row
+from tests.test_dispatcher import InMemoryOutboxStore, _seed_row
 
 
 @pytest.fixture
