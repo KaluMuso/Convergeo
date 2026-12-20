@@ -84,3 +84,24 @@ def test_bumping_generation_changes_catalog_cache_key() -> None:
     before = gen.current_generation()
     gen.bump_generation()
     assert gen.current_generation() != before
+
+
+def test_in_memory_store_drops_expired_entries_on_write() -> None:
+    from unittest.mock import patch as _patch
+
+    from app.core.ttl_cache import InMemoryTtlCacheStore
+
+    store = InMemoryTtlCacheStore()
+    with _patch("app.core.ttl_cache.time.monotonic", return_value=0.0):
+        store.set_json("old-generation", [1], ttl_seconds=45)
+    with _patch("app.core.ttl_cache.time.monotonic", return_value=100.0):
+        store.set_json("new-generation", [2], ttl_seconds=45)
+    assert "old-generation" not in store._entries
+
+
+def test_build_lock_is_shared_across_generations() -> None:
+    from app.routers.catalog import _candidate_build_lock
+
+    first = _candidate_build_lock("catalog:candidates:v1:111:abcd")
+    second = _candidate_build_lock("catalog:candidates:v1:222:abcd")
+    assert first is second

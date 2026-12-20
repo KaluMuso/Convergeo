@@ -908,8 +908,11 @@ _CANDIDATE_BUILD_LOCKS_GUARD = threading.Lock()
 
 
 def _candidate_build_lock(cache_key: str) -> threading.Lock:
+    # Lock per category digest (last key segment), not per generation, so the dict stays
+    # bounded by the number of categories however often listings change.
+    lock_key = cache_key.rsplit(":", 1)[-1]
     with _CANDIDATE_BUILD_LOCKS_GUARD:
-        return _CANDIDATE_BUILD_LOCKS.setdefault(cache_key, threading.Lock())
+        return _CANDIDATE_BUILD_LOCKS.setdefault(lock_key, threading.Lock())
 
 
 def _restore_cached_candidates(cache_key: str | None) -> list[_CatalogCandidate] | None:
