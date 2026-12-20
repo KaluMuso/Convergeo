@@ -14,8 +14,10 @@
       "vendorAgreement": "商家协议",
       "help": "帮助中心",
       "contact": "联系我们",
-      "sell": "开始销售"
-    }
+      "sell": "开始销售",
+      "bookAVisit": "预约上门拜访"
+    },
+    "paymentNote": "Mobile Money 移动支付（MTN 与 Airtel）"
   },
   "terms": {
     "title": "服务条款",
@@ -229,7 +231,7 @@
       "defaultRate": "8%",
       "freeEvents": "免费活动",
       "freeEventsRate": "0%",
-      "footnote": "费率对应平台配置（基点：500/800/1000/1200/500/300/500/800/0）。管理团队可进行调整——您的仪表板会在发布前显示适用费率。"
+      "footnote": "费率可能由 Convergeo 调整。您在发布商品前可在商家后台查看当前费率。"
     }
   }
 }

@@ -53,5 +53,29 @@ it("renders account, notifications, payout method and language sections", () => 
   expect(screen.getByTestId("settings-sign-out")).toBeTruthy();
   const select = screen.getByTestId("settings-locale") as HTMLSelectElement;
   expect(select.value).toBe("en");
-  expect(select.options.length).toBe(5);
+  expect(select.options.length).toBe(4);
+});
+
+it("offers zh and sw once NEXT_PUBLIC_EXTRA_LOCALES enables them", () => {
+  vi.stubEnv("NEXT_PUBLIC_EXTRA_LOCALES", "zh,sw");
+  try {
+    render(
+      <NextIntlClientProvider locale="en" messages={{ vendor, common }}>
+        <ThemeProvider>
+          <SettingsView locale="en" />
+        </ThemeProvider>
+      </NextIntlClientProvider>,
+    );
+    const select = screen.getByTestId("settings-locale") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      "en",
+      "bem",
+      "nya",
+      "fr",
+      "zh",
+      "sw",
+    ]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
