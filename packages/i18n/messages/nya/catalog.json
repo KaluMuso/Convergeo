@@ -23,7 +23,7 @@
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "Fananizani ogulitsa, konzeni delivery ya Lusaka kapena pickup nationwide, ndi pezani zomwe zili pafupi.",
+      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
       "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "Cash on delivery · Delivery ku Lusaka · Pickup nationwide"
+      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -90,7 +90,12 @@
       "viewAll": "Onani zonse",
       "recentTitle": "Zomwe mwaonapo",
       "recentView": "Onani",
-      "recentViewProduct": "Onani {name}"
+      "recentViewProduct": "Onani {name}",
+      "wholesale": {
+        "title": "⚠ Wholesale & bulk",
+        "body": "⚠ Buying for a shop, school or business? Open a business account to buy in bulk.",
+        "cta": "⚠ Open a business account"
+      }
     },
     "sellCta": {
       "body": "⚠ During the pilot, selling on Convergeo is by invitation. Book a visit and our team will come to your shop.",
@@ -100,7 +105,7 @@
     "trust": {
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "Delivery ya Lusaka kapena pickup nationwide pamene listing imalola",
+      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
       "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
     },
@@ -297,7 +302,8 @@
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",
-      "seller": "Agulitsa {name}"
+      "seller": "Agulitsa {name}",
+      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours for a full refund."
     },
     "vendor": {
       "heading": "Wogulitsa",
