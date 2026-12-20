@@ -45,7 +45,8 @@
       "apply": "应用筛选",
       "clear": "清除筛选",
       "openFilters": "筛选",
-      "filtersActive": "筛选（已启用）"
+      "filtersActive": "筛选（已启用）",
+      "priceRangeInvalid": "最低价必须小于或等于最高价。"
     },
     "filters": {
       "appliedAria": "已应用的筛选",
@@ -90,23 +91,23 @@
   "home": {
     "meta": {
       "title": "发现赞比亚",
-      "description": "在 Convergeo 比较卖家、预订服务、发现赞比亚各地的活动——货到付款、卢萨卡配送、全国自提。"
+      "description": "在 Convergeo 比较赞比亚各地的卖家与价格——货到付款、卢萨卡配送、参与卖家自提。"
     },
     "serviceBar": {
       "ariaLabel": "配送与自提说明",
-      "message": "货到付款 · 卢萨卡配送 · 全国自提"
+      "message": "货到付款 · 卢萨卡配送 · 参与卖家自提"
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
-      "fallbackTitle": "在赞比亚选购商品、服务与活动",
-      "fallbackSubtitle": "找到附近的卖家。卢萨卡可送货，全国可自取。",
+      "fallbackTitle": "在赞比亚选购各地卖家的商品",
+      "fallbackSubtitle": "找到附近的卖家。卢萨卡可送货；也可向参与的卖家自取。",
       "primaryCta": "开始浏览",
       "secondaryCta": "在 Convergeo 开店",
       "placeholder": {
         "title": "欢迎来到 Convergeo",
         "subtitle": "随着营销板块上线，您的可配置店面将显示在此处。"
       },
-      "escrowLine": "订单送达时现金支付。线上支付即将推出。",
+      "escrowLine": "使用 Mobile Money 移动支付或银行卡付款 —— 款项由 Convergeo 托管，直到您满意。",
       "escrowStep1": "您下单",
       "escrowStep2": "我们配送",
       "escrowStep3": "送达时付款",
@@ -140,9 +141,9 @@
     "trust": {
       "ariaLabel": "为何选择 Convergeo",
       "sellers": "每家店都有自己的页面，看清您向谁买。",
-      "fulfillment": "卢萨卡送货，全国自取。",
+      "fulfillment": "卢萨卡送货；可向参与的卖家自取。",
       "returns": "商品坏了或发错？48 小时内可退。",
-      "escrow": "送达时付款——试点期间货到付款"
+      "escrow": "您付款 → Convergeo 托管 → 放款给商家"
     },
     "demo": {
       "sampleListing": "示例商品"
@@ -192,10 +193,17 @@
       },
       "recentTitle": "最近浏览",
       "recentView": "查看",
-      "recentViewProduct": "查看 {name}"
+      "recentViewProduct": "查看 {name}",
+      "wholesale": {
+        "title": "批发与大宗采购",
+        "body": "为店铺、学校或企业采购？开通企业账户即可批量采购。",
+        "cta": "开通企业账户"
+      }
     },
     "sellCta": {
-      "title": "想在 Convergeo 开店？"
+      "title": "想在 Convergeo 开店？",
+      "body": "试点期间，在 Convergeo 开店采取邀请制。预约上门拜访，我们的团队会来到您的店铺。",
+      "cta": "预约上门拜访"
     },
     "flash": {
       "defaultTag": "⚡ 限时抢购",
@@ -254,6 +262,9 @@
     },
     "dealsRail": {
       "title": "今日特惠"
+    },
+    "merchPreview": {
+      "banner": "草稿预览 —— 商品编排更改需在管理后台发布后才会正式生效。"
     }
   },
   "pdp": {
@@ -314,31 +325,31 @@
       "heading": "最近浏览"
     },
     "gallery": {
-      "empty": "No images yet",
+      "empty": "暂无图片",
       "indicator": "第 {current}/{total} 张图片",
-      "previous": "Previous image",
-      "next": "Next image",
-      "zoomOpen": "Enlarge image",
-      "zoomClose": "Close image viewer",
-      "zoomTitle": "Product images",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Fit image",
-      "rolloverZoom": "Roll over image to zoom in",
-      "tapToExpand": "Tap to expand",
-      "openLightbox": "Open full-screen image viewer",
-      "thumbAria": "Image {current} of {total}",
-      "moreImages": "{count, plural, one {# more image} other {# more images}}"
+      "previous": "上一张图片",
+      "next": "下一张图片",
+      "zoomOpen": "放大图片",
+      "zoomClose": "关闭图片查看器",
+      "zoomTitle": "商品图片",
+      "zoomIn": "放大",
+      "zoomOut": "适应屏幕",
+      "rolloverZoom": "鼠标悬停图片即可放大",
+      "tapToExpand": "点击展开大图",
+      "openLightbox": "打开全屏图片查看器",
+      "thumbAria": "第 {current} 张图片，共 {total} 张",
+      "moreImages": "{count, plural, one {还有 # 张图片} other {还有 # 张图片}}"
     },
     "specs": {
-      "heading": "Specifications",
-      "empty": "No specifications listed",
-      "seeMore": "See more",
-      "seeLess": "See less",
+      "heading": "规格参数",
+      "empty": "暂无规格参数",
+      "seeMore": "展开更多",
+      "seeLess": "收起",
       "groups": {
-        "features": "Features & specs",
-        "details": "Item details",
-        "measurements": "Measurements",
-        "materials": "Materials & care"
+        "features": "特点与规格",
+        "details": "商品详情",
+        "measurements": "尺寸信息",
+        "materials": "材质与保养"
       }
     },
     "buyBox": {
@@ -381,10 +392,12 @@
         "loadError": "无法加载取货地点。请检查网络后重试。",
         "unavailable": "目前没有取货点有这件商品",
         "required": "请先选择取货地点"
-      }
+      },
+      "ariaLabel": "购买选项"
     },
     "stickyAtc": {
-      "ariaLabel": "快速加入购物车"
+      "ariaLabel": "快速加入购物车",
+      "stockMoqSeparator": "·"
     },
     "vendor": {
       "heading": "卖家",
@@ -399,7 +412,8 @@
       "delivery": "该卖家支持配送",
       "pickup": "该卖家支持自提",
       "returns": "退货与退款",
-      "escrow": "符合条件的订单可货到付款。线上支付即将推出。"
+      "escrow": "符合条件的订单可货到付款。线上支付即将推出。",
+      "returnEligibility": "商品有故障或发错？请在 48 小时内反馈，可获全额退款。"
     },
     "condition": {
       "new": "全新",
@@ -445,23 +459,106 @@
       }
     },
     "lightbox": {
-      "open": "View image full screen",
-      "dialog": "Image viewer",
-      "close": "Close image viewer",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "imagesTab": "Images"
+      "open": "全屏查看图片",
+      "dialog": "图片查看器",
+      "close": "关闭图片查看器",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "imagesTab": "图片"
     },
     "sectionNav": {
-      "top": "Top",
-      "about": "About this item",
-      "specs": "Specifications",
-      "reviews": "Reviews",
-      "similar": "Similar"
+      "top": "顶部",
+      "about": "商品介绍",
+      "specs": "规格参数",
+      "reviews": "商品评价",
+      "similar": "相似商品"
     },
     "about": {
-      "seeMore": "See more",
-      "seeLess": "See less"
+      "seeMore": "展开更多",
+      "seeLess": "收起"
+    },
+    "contactVendor": {
+      "cta": "联系商家",
+      "dialogTitle": "咨询此商品",
+      "dialogHint": "您的消息将发送给 {vendor}，回复也会显示在这里。我们绝不会泄露您的手机号码。",
+      "messageLabel": "您的问题",
+      "messagePlaceholder": "例如：这款还有货吗？能送到 Kabulonga 吗？",
+      "submit": "发送消息",
+      "submitting": "正在发送…",
+      "cancel": "取消",
+      "done": "完成",
+      "successTitle": "消息已发送",
+      "successBody": "商家会在这里回复您。收到回复后我们会通知您。",
+      "successContinued": "您的消息已添加到您与该商家的现有对话中。",
+      "signInPrompt": "登录后即可就该商品向商家发消息。",
+      "signInCta": "登录以继续",
+      "errors": {
+        "empty": "发送前请输入消息内容。",
+        "tooLong": "消息内容过长。",
+        "prohibited": "此消息无法发送，请移除受限内容后重试。",
+        "rateLimited": "发送消息过于频繁，请稍候再试。",
+        "ownListing": "您无法就自己的商品给自己发消息。",
+        "generic": "无法发送消息，请检查网络连接后重试。",
+        "signInRequired": "请先登录再联系商家。"
+      }
+    },
+    "requestQuote": {
+      "cta": "请求报价",
+      "dialogTitle": "请求定制报价",
+      "dialogHint": "告诉 {vendor} 您的需求，他们会给您发送可直接加入购物车的正式报价。",
+      "detailsLabel": "您需要什么？",
+      "detailsPlaceholder": "例如：定制尺寸、颜色、数量、收货区域、截止日期…",
+      "submit": "发送请求",
+      "submitting": "正在发送…",
+      "cancel": "取消",
+      "done": "完成",
+      "successTitle": "报价请求已发送",
+      "successBody": "商家会回复正式报价，报价就绪后我们会通知您。",
+      "successContinued": "您的补充信息已添加到该商品现有的报价请求中。",
+      "signInPrompt": "登录后即可向该商家请求报价。",
+      "signInCta": "登录以继续",
+      "errors": {
+        "empty": "发送前请先描述您的需求。",
+        "tooLong": "详情内容过长。",
+        "prohibited": "此请求无法发送，请移除受限内容后重试。",
+        "rateLimited": "请求过于频繁，请稍候再试。",
+        "ownListing": "您无法对自己的商品请求报价。",
+        "generic": "无法发送请求，请检查网络连接后重试。",
+        "signInRequired": "请先登录再请求报价。"
+      }
+    },
+    "value": {
+      "madeToOrderDays": "按单定制，约 {days} 天内备妥",
+      "vendor": {
+        "verified": "认证商家",
+        "memberSince": "自 {date} 起入驻"
+      },
+      "rating": {
+        "starsAria": "平均评分 {rating} 分（满分 5 分）",
+        "summary": "{rating} · {count, plural, one {# 条评价} other {# 条评价}}",
+        "photoReviews": "{count, plural, one {# 条带图评价} other {# 条带图评价}}"
+      },
+      "totalPay": {
+        "item": "商品 × {qty}",
+        "delivery": "卢萨卡配送费（预估）",
+        "deliveryUnknown": "结账时计算",
+        "deliveryFree": "免运费",
+        "total": "应付总额",
+        "totalUnknown": "—",
+        "momo": "使用 Mobile Money 移动支付（MTN 或 Airtel）",
+        "codSuffix": "或货到付款"
+      },
+      "priceDrop": {
+        "heading": "降价时通知我",
+        "presetLegend": "当价格降幅达到以下条件时提醒我",
+        "presets": {
+          "any": "任意降价",
+          "pct10": "降价 10%",
+          "pct20": "降价 20%"
+        },
+        "cta": "设置降价提醒",
+        "subscribed": "降价时我们会通知您"
+      }
     }
   },
   "returnableBadge": {
@@ -470,7 +567,7 @@
   "browseCategories": {
     "title": "浏览分类",
     "subtitle": "浏览第一阶段品类及其子分类。",
-    "metaDescription": "浏览 Convergeo 全部品类与子分类：电子产品、服饰、家居、食品等，价格以克瓦查计，支持赞比亚全国配送，欢迎按需比较。",
+    "metaDescription": "浏览 Convergeo 全部品类与子分类：电子产品、服饰、家居、食品等，价格以克瓦查计，卢萨卡可送货，欢迎按需比较。",
     "emptyTitle": "暂无分类",
     "emptyBody": "目录目前没有公开分类。请稍后再来，或使用搜索。",
     "unavailableTitle": "分类暂不可用",
@@ -512,7 +609,15 @@
     "conditionRefurbished": "翻新",
     "conditionUsed": "二手",
     "usingFallbackLocation": "在您共享位置之前，距离以卢萨卡市中心为基准显示。",
-    "lowestPriceBadge": "最低价"
+    "lowestPriceBadge": "最低价",
+    "distanceMeters": "{value} 米",
+    "distanceKilometers": "{value} 公里",
+    "sortTotal": "总价最低",
+    "deliveryFeeFree": "免运费",
+    "deliveryFeePlus": "+ {fee} 运费",
+    "chipCod": "货到付款",
+    "chipEscrow": "担保托管",
+    "readyIn": "备货时间"
   },
   "reviews": {
     "heading": "顾客评价",
@@ -595,7 +700,10 @@
   "delivery": {
     "pickupToday": "今日可自提",
     "pickupTomorrow": "明日可自提",
-    "pickupDays": "{min}–{max} 天后可自提"
+    "pickupDays": "{min}–{max} 天后可自提",
+    "deliveryToday": "今日从店铺发出，大多数订单次日送达",
+    "deliveryTomorrow": "明日从店铺发出",
+    "deliveryDays": "卢萨卡配送，约 {min}–{max} 天送达"
   },
   "offers": {
     "badge": {

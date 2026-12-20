@@ -176,6 +176,18 @@
         "codAmount": "Collect {amount}",
         "paidAtDoor": "Paid at door (mobile money)",
         "dispatchStatus": "Dispatch"
+      },
+      "whatsappOutbox": {
+        "title": "WhatsApp outbox",
+        "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
+        "empty": "No WhatsApp outbox rows.",
+        "loading": "Loading outbox…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view the outbox.",
+        "error": "Could not load the WhatsApp outbox.",
+        "destination": "To {masked}",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+        "nextRetry": "Next retry {at}"
       }
     }
   },
