@@ -1,0 +1,47 @@
+{
+  "phase": "before",
+  "profile": "Fast-3G/360×740 mobile",
+  "runs": 3,
+  "routes": [
+    {
+      "path": "/en/clips/0f6b0c32-9fc0-4375-8f38-8a5631f52d26",
+      "performance": 61,
+      "accessibility": 100,
+      "seo": 91,
+      "bestPractices": 96,
+      "lcpMs": 18617
+    },
+    {
+      "path": "/en/legal/privacy",
+      "performance": 99,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1062
+    },
+    {
+      "path": "/en/legal/returns",
+      "performance": 99,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1059
+    },
+    {
+      "path": "/en/legal/terms",
+      "performance": 99,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1058
+    },
+    {
+      "path": "/en/legal/vendor-agreement",
+      "performance": 98,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1058
+    }
+  ]
+}
