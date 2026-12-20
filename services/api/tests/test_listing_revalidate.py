@@ -8,29 +8,37 @@ from app.services.customer_cache import listing_revalidate as mod
 
 
 class _Table:
-    def __init__(self, data: dict | None):
+    def __init__(self, data: dict[str, object] | None) -> None:
         self._data = data
 
-    def select(self, *_a):
+    def select(self, *_a: object) -> _Table:
         return self
 
-    def eq(self, *_a):
+    def eq(self, *_a: object) -> _Table:
         return self
 
-    def maybe_single(self):
+    def maybe_single(self) -> _Table:
         return self
 
-    def execute(self):
+    def execute(self) -> SimpleNamespace:
         return SimpleNamespace(data=self._data)
 
 
 class _Client:
-    def __init__(self, tables: dict[str, dict | None]):
+    def __init__(self, tables: dict[str, dict[str, object] | None]) -> None:
         self.client = self
         self._tables = tables
 
-    def table(self, name: str):
+    def table(self, name: str) -> _Table:
         return _Table(self._tables.get(name))
+
+
+class _Boom:
+    def __init__(self) -> None:
+        self.client = self
+
+    def table(self, *_a: object) -> _Table:
+        raise RuntimeError("db down")
 
 
 def test_tags_include_product_slug_and_catalog() -> None:
@@ -48,14 +56,7 @@ def test_stock_change_resolves_slug_via_listing() -> None:
 
 
 def test_lookup_failure_never_raises_and_still_refreshes_listing_tags() -> None:
-    class Boom:
-        client = None
-
-        def table(self, *_a):
-            raise RuntimeError("db down")
-
-    boom = Boom()
-    boom.client = boom
+    boom = _Boom()
     with patch.object(mod, "revalidate_customer_cache", new=AsyncMock()) as call:
         asyncio.run(mod.revalidate_listing_change(boom, listing_id="L1", product_id="P1"))
     assert call.call_args.kwargs["tags"] == ["listing:L1", "catalog-listings", "products"]
