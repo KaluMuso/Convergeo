@@ -70,13 +70,9 @@ def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | 
     return (parsed is not None), parsed
 
 
-def later_stop_time(client: Any, *, profile_id: str, occurred_at_iso: str) -> str:
-    """The STOP time to store: never earlier than one already stored on the profile."""
-    ours = _parse_iso(occurred_at_iso)
-    readable, stored = read_stop_marker(client, profile_id=profile_id)
-    if readable and stored is not None and (ours is None or stored > ours):
-        return stored.isoformat()
-    return occurred_at_iso
+def stop_marker_older_filter(stop_at_iso: str) -> str:
+    """PostgREST ``or`` filter: the stored STOP time is missing or strictly older than ours."""
+    return f"{STOP_MARKER_COLUMN}.is.null,{STOP_MARKER_COLUMN}.lt.{stop_at_iso}"
 
 
 def profile_stop_at_or_after(client: Any, *, profile_id: str, occurred_at_iso: str) -> bool:

@@ -449,11 +449,22 @@ def _write_notif_prefs(
         # The STOP time goes in the same UPDATE as the opt-out so the decision and its
         # ordering are one atomic write; START refuses anything not newer than this.
         values[consent.STOP_MARKER_COLUMN] = stop_at_iso
-    try:
+    if stop_at_iso is None:
         client.table(PROFILES_TABLE).update(values).eq("id", profile_id).execute()
+        return
+    try:
+        # One conditional UPDATE: the opt-out and the watermark advance together, and only when
+        # no newer STOP is already stored. The database decides, so two STOPs racing each other
+        # (or a stale read) can never move the watermark backwards. Zero rows updated means a
+        # newer-or-equal STOP already holds the opt-out, which is the state we want.
+        (
+            client.table(PROFILES_TABLE)
+            .update(values)
+            .eq("id", profile_id)
+            .or_(consent.stop_marker_older_filter(stop_at_iso))
+            .execute()
+        )
     except Exception:
-        if stop_at_iso is None:
-            raise
         # Column not deployed yet: the opt-out itself must still apply (safe direction).
         logger.warning("whatsapp stop marker write failed; applying opt-out alone", exc_info=True)
         values.pop(consent.STOP_MARKER_COLUMN, None)
@@ -531,11 +542,7 @@ def _handle_opt_keyword(
         # Apply the opt-out immediately, whatever happened to the ledger write. The STOP's
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
-        stop_iso = consent.later_stop_time(
-            client,
-            profile_id=profile_id,
-            occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
-        )
+        stop_iso = event_iso or datetime.now(UTC).isoformat()
         _write_notif_prefs(client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso)
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the

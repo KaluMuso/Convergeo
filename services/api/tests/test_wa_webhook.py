@@ -68,6 +68,10 @@ class _FakeQuery:
         self._filters.append(("gte", column, value))
         return self
 
+    def or_(self, expression: str) -> _FakeQuery:
+        self._filters.append(("or", "", expression))
+        return self
+
     def contains(self, column: str, value: dict[str, Any]) -> _FakeQuery:
         self._contains = {column: value}
         return self
@@ -117,6 +121,19 @@ class _FakeQuery:
             return MagicMock(data=rows)
 
         raise AssertionError(f"Unexpected table: {self._table}")
+
+
+def _or_matches(row: dict[str, Any], expression: str) -> bool:
+    """Evaluate the ``col.is.null,col.lt.<iso>`` filter the STOP watermark write uses."""
+    for part in expression.split(","):
+        column, operator, value = part.split(".", 2)
+        stored = row.get(column)
+        if operator == "is" and value == "null" and stored is None:
+            return True
+        if operator == "lt" and stored is not None:
+            if datetime.fromisoformat(stored) < datetime.fromisoformat(value):
+                return True
+    return False
 
 
 class InMemoryStore:
@@ -308,7 +325,9 @@ class InMemoryStore:
         self.profile_updates += 1
         updated: list[dict[str, Any]] = []
         for row in self.profiles.values():
-            if all(row.get(col) == val for op, col, val in filters if op == "eq"):
+            if all(row.get(col) == val for op, col, val in filters if op == "eq") and all(
+                _or_matches(row, expr) for op, _col, expr in filters if op == "or"
+            ):
                 row.update(copy.deepcopy(payload))
                 updated.append(copy.deepcopy(row))
         return updated
@@ -787,6 +806,31 @@ def test_older_stop_never_moves_the_stored_stop_time_backwards(
 
     stored = datetime.fromisoformat(store.profiles[PROFILE_ID]["whatsapp_stop_at"])
     assert stored == datetime.fromtimestamp(now - 10, tz=UTC)
+
+
+def test_racing_stops_with_a_stale_marker_read_never_move_the_watermark_back(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The older STOP read the marker before the newer one wrote it: the DB still refuses."""
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+    now = int(time.time())
+    # Every marker read sees "no STOP yet", as the older handler did mid-race.
+    monkeypatch.setattr(
+        "app.services.whatsapp_consent.read_stop_marker", lambda *_a, **_k: (True, None)
+    )
+
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.r-new", timestamp=now - 10) == 200
+    )
+    assert (
+        _post_opt(webhook_client, body="STOP", message_id="wamid.r-old", timestamp=now - 50) == 200
+    )
+
+    stored = datetime.fromisoformat(store.profiles[PROFILE_ID]["whatsapp_stop_at"])
+    assert stored == datetime.fromtimestamp(now - 10, tz=UTC)
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
 def test_stop_landing_between_start_check_and_write_still_wins(
