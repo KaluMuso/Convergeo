@@ -96,6 +96,18 @@ def strip_comments(sql: str) -> str:
             if end < n:
                 out.append(tag)
             i = end + len(tag) if end < n else n
+        elif sql[i] == '"':
+            # Quoted identifier: keep verbatim ("" is an escaped quote).
+            j = i + 1
+            while j < n:
+                if sql[j] == '"' and sql[j + 1 : j + 2] == '"':
+                    j += 2
+                elif sql[j] == '"':
+                    break
+                else:
+                    j += 1
+            out.append(sql[i : j + 1])
+            i = j + 1
         elif sql[i] == "'":
             j = i + 1
             escaped = i > 0 and sql[i - 1] in "eE" and (i < 2 or not (sql[i - 2].isalnum() or sql[i - 2] == "_"))
@@ -122,13 +134,13 @@ def _statements(clean: str) -> list[tuple[int, str]]:
     buf: list[str] = []
     line, start = 1, 1
     in_dollar: str | None = None
-    for m in re.finditer(r"\$[A-Za-z_]*\$|;|\n|[^;$\n]+|\$", clean):
+    for m in re.finditer(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$|;|\n|[^;$\n]+|\$", clean):
         tok = m.group(0)
         if tok == "\n":
             line += 1
             buf.append(tok)
             continue
-        if re.fullmatch(r"\$[A-Za-z_]*\$", tok):
+        if re.fullmatch(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$", tok):
             if in_dollar is None:
                 in_dollar = tok
             elif in_dollar == tok:
@@ -220,7 +232,7 @@ def _check_statement(
     # (Dynamic SQL passed as a string to EXECUTE is blanked and not scanned;
     # a human still reads the pending list.)
     if re.match(r"^DO\b", flat, re.I) and "$" in flat:
-        dm = re.search(r"\$([A-Za-z_]*)\$(.*)\$\1\$", flat)
+        dm = re.search(r"\$([A-Za-z_][A-Za-z_0-9]*|)\$(.*)\$\1\$", flat)
         body = dm.group(2) if dm else ""
         body = re.sub(r"\b(BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b", ";", body, flags=re.I)
         body = re.sub(r"\bEND(\s+(IF|LOOP))?\b", ";", body, flags=re.I)
