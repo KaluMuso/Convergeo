@@ -879,6 +879,45 @@ def test_start_write_is_refused_by_the_database_when_a_stop_marker_landed_first(
     assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
+def test_start_never_writes_back_stale_sms_and_email_settings_from_an_earlier_read(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An earlier-timestamped STOP lands after START read the profile: SMS/email stay off."""
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+
+    fired: list[bool] = []
+
+    def stop_lands_meanwhile(*_a: Any, **_k: Any) -> bool:
+        if fired:
+            return False
+        fired.append(True)
+        store.profiles[PROFILE_ID]["notif_prefs"] = {
+            "whatsapp": False,
+            "sms": False,
+            "email": False,
+        }
+        store.profiles[PROFILE_ID]["whatsapp_stop_at"] = datetime.fromtimestamp(
+            now - 60, tz=UTC
+        ).isoformat()
+        return False
+
+    monkeypatch.setattr("app.services.whatsapp_consent.stop_at_or_after", lambda *_a, **_k: False)
+    monkeypatch.setattr(
+        "app.services.whatsapp_consent.profile_stop_at_or_after", stop_lands_meanwhile
+    )
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.cas-1", timestamp=now - 30) == 200
+    )
+
+    prefs = store.profiles[PROFILE_ID]["notif_prefs"]
+    assert prefs["whatsapp"] is True
+    assert prefs["sms"] is False
+    assert prefs["email"] is False
+
+
 def test_crash_right_after_start_write_then_stop_still_wins(
     webhook_client: TestClient,
     store: InMemoryStore,

@@ -493,27 +493,61 @@ def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
     return not isinstance(prefs, dict) or prefs.get("whatsapp") is True
 
 
+_START_WRITE_ATTEMPTS = 4
+
+
 def _write_start_prefs(
     client: Any,
     profile_id: str,
-    prefs: dict[str, bool],
+    prefs: dict[str, bool] | None = None,
     *,
     start_at_iso: str,
 ) -> bool:
-    """Re-subscribe WhatsApp only if no STOP at or after ``start_at_iso`` is stored.
+    """Re-subscribe WhatsApp only, on the CURRENT row, unless a STOP at/after ``start_at_iso``.
 
-    The check lives in the UPDATE itself (``marker is null or marker < start``), so a STOP that
-    lands between our earlier reads and this write makes the database refuse it. Returns False
-    when refused. If the marker column is missing the write errors and START fails closed.
+    The UPDATE is a compare-and-set: it matches only while the stored ``notif_prefs`` still
+    equal what we just read, and only while the STOP marker is missing or older than the START.
+    So a STOP (or a settings change) landing between our read and write makes the database
+    refuse the write; we then re-read and merge ONLY the WhatsApp flag into the fresh value,
+    never replacing the whole object with a stale copy. Returns False when a STOP won. If the
+    marker column is missing the write errors and START fails closed. ``prefs`` is unused and
+    kept for call compatibility. If the row keeps changing for every attempt, START is ignored.
     """
-    response = (
-        client.table(PROFILES_TABLE)
-        .update({"notif_prefs": prefs, "whatsapp_opt_in_at": datetime.now(UTC).isoformat()})
-        .eq("id", profile_id)
-        .or_(consent.stop_marker_older_filter(start_at_iso))
-        .execute()
-    )
-    return bool(getattr(response, "data", None))
+    for _ in range(_START_WRITE_ATTEMPTS):
+        response = (
+            client.table(PROFILES_TABLE)
+            .select("notif_prefs")
+            .eq("id", profile_id)
+            .maybe_single()
+            .execute()
+        )
+        row = getattr(response, "data", None)
+        if not isinstance(row, dict):
+            raise RuntimeError("profile unreadable while applying START")
+        current = row.get("notif_prefs")
+        base = (
+            {k: v for k, v in current.items() if isinstance(v, bool)}
+            if isinstance(current, dict)
+            else {}
+        )
+        merged = {**base, "whatsapp": True}
+        update = (
+            client.table(PROFILES_TABLE)
+            .update({"notif_prefs": merged, "whatsapp_opt_in_at": datetime.now(UTC).isoformat()})
+            .eq("id", profile_id)
+            .eq("notif_prefs", current if isinstance(current, dict) else {})
+            .or_(consent.stop_marker_older_filter(start_at_iso))
+            .execute()
+        )
+        if getattr(update, "data", None):
+            return True
+        # Refused: either a STOP at/after us holds the marker (we lose) or prefs changed (retry).
+        if consent.profile_stop_at_or_after(
+            client, profile_id=profile_id, occurred_at_iso=start_at_iso
+        ):
+            return False
+    # The profile kept changing under us: ignore this START (fail closed); the person can resend.
+    return False
 
 
 #: A START older than this is a late redelivery, not the person typing it now.
