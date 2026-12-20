@@ -89,11 +89,11 @@
       "addForDate": "Add {date} to calendar"
     },
     "refund": {
-      "heading": "Refund policy",
-      "platform_standard": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund (you can still transfer). Refunds are queued, not paid instantly.",
-      "no_refunds": "Tickets are non-refundable unless the organiser cancels the event.",
-      "flexible": "Refunds are handled case by case — contact the organiser before you buy if unsure.",
-      "unknown": "Ask the organiser about refunds before you buy."
+      "heading": "Politique de remboursement",
+      "platform_standard": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais de gestion. De 1 à 7 jours : remboursement à 50 %. Moins de 24 heures : aucun remboursement (transfert toujours possible). Les remboursements sont traités en file d'attente, et non instantanément.",
+      "no_refunds": "Les billets ne sont pas remboursables, sauf si l'organisateur annule l'événement.",
+      "flexible": "Les remboursements sont étudiés au cas par cas — contactez l'organisateur avant d'acheter en cas de doute.",
+      "unknown": "Renseignez-vous auprès de l'organisateur sur les remboursements avant d'acheter."
     },
     "organiser": "Organisé par",
     "organiserCta": "Voir l'organisateur",

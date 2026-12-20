@@ -29,5 +29,6 @@
   "ai.faq.returns.a": "Signalez un problème depuis la page de votre commande et notre équipe l'examinera. Nous organiserons directement avec vous tout remboursement approuvé.",
   "ai.ask.voiceDenied": "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur, ou tapez votre question.",
   "ai.ask.speak": "Lire la réponse à voix haute",
-  "ai.ask.speakStop": "Arrêter la lecture"
+  "ai.ask.speakStop": "Arrêter la lecture",
+  "ai.faq.cod.q": "Puis-je payer en espèces à la livraison ?"
 }
