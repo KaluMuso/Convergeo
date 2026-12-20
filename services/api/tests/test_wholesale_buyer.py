@@ -376,6 +376,72 @@ def test_wholesale_line_commission_is_exactly_the_supplies_rate() -> None:
     assert result.commission_ngwee == 2_000_000 * 300 // 10_000  # 3% of K20,000
 
 
+def test_k20000_wholesale_order_pays_k600_flat_three_percent() -> None:
+    # 50 cartons x K400 = K20,000 (2,000,000 ngwee). The category rate is 8%; a
+    # wholesale line must pay the published 3% supplies rate = K600 (60,000 ngwee),
+    # not 8% (K1,600) and not 3 points on top of the category rate (11% = K2,200).
+    snap, result = _commission(wholesale=True)
+    assert result.gross_ngwee == 2_000_000
+    assert result.commission_ngwee == 60_000
+    assert result.lines[0].commission_ngwee == 60_000
+    assert result.lines[0].effective_rate_bps == 300
+    assert result.lines[0].wholesale is False  # the engine +300 stack never ran
+    assert snap["rate_bps"] == 300
+
+
+def test_k20000_wholesale_checkout_to_release_pays_k600() -> None:
+    """Real checkout snapshot builder -> persisted JSON -> escrow-release maths.
+
+    Uses the production ``_load_commission_rates`` row shape (``commission_rates`` table
+    seeds ``supplies`` = 300 bps), ``_build_commission_snapshot`` (what
+    ``create_orders_atomic`` stores in ``orders.commission_snapshot``) and
+    ``compute_release_amounts`` (what escrow release reads). K20,000 must pay K600.
+    """
+    import json
+
+    from app.services.escrow.release_accounting import compute_release_amounts
+    from app.services.orders.create import (
+        CartLineInput,
+        _build_commission_snapshot,
+        _load_commission_rates,
+    )
+
+    class _Rates:
+        def table(self, _name: str) -> _Rates:
+            return self
+
+        def select(self, *_a: Any) -> _Rates:
+            return self
+
+        def execute(self) -> Any:
+            rows = [("electronics", 800), ("supplies", 300), ("default", 800)]
+            return type("R", (), {"data": [{"category_key": k, "rate_bps": v} for k, v in rows]})()
+
+    rates = _load_commission_rates(_Rates())
+    assert rates["supplies"] == 300
+    line = CartLineInput(
+        cart_item_id="ci1",
+        listing_id=WS,
+        vendor_id=VENDOR,
+        qty=50,
+        unit_price_ngwee=40_000,
+        title_snapshot="Carton",
+        wholesale=True,
+    )
+    stored = json.loads(
+        json.dumps(
+            _build_commission_snapshot(
+                lines=[line], commission_keys={WS: "electronics"}, commission_rates=rates
+            )
+        )
+    )
+    amounts = compute_release_amounts(
+        order_id="ord-1", gross_ngwee=2_000_000, commission_snapshot=stored
+    )
+    assert amounts.commission_ngwee == 60_000  # K600 = flat 3% of K20,000
+    assert amounts.net_ngwee == 1_940_000
+
+
 def test_retail_line_commission_unchanged() -> None:
     snap, result = _commission(wholesale=False)
     assert snap["lines"][0]["category_key"] == "electronics"
