@@ -208,7 +208,7 @@ export function localizeHref(href: string, locale: string): string {
   const localized =
     href === localePrefix || href.startsWith(`${localePrefix}/`)
       ? href
-      : /^\/(en|bem|nya|fr|zh)(\/|$)/.test(href)
+      : /^\/(en|bem|nya|fr|zh|sw)(\/|$)/.test(href)
         ? href
         : `${localePrefix}${href === "/" ? "" : href}`;
   return repairServiceVerticalHref(localized, locale);

@@ -23,6 +23,7 @@ from app.services.notifications.dedupe import (
 )
 from app.services.notifications.fallback import (
     DeliveryContext,
+    channel_consented,
     channel_enabled,
     enqueue_fallback_row,
     log_fallback_decision,
@@ -51,6 +52,19 @@ WHATSAPP_OPT_IN_EXEMPT_TEMPLATES = frozenset({"otp_login", "compliance_confirmat
 #: every existing profile (opt-in NULL) would silently drop to SMS.
 WHATSAPP_OPT_IN_FLAG = "whatsapp_opt_in_required"
 DEFAULT_MAX_ATTEMPTS = 5
+#: How long a claimed outbox row stays hidden from other workers (crash recovery).
+CLAIM_LEASE_SECONDS = 300
+#: Payload marker written (under the claim) just before the provider call. A row that is
+#: re-claimed with this marker still set may already have been accepted by the provider, so it
+#: is never sent again: it is parked as ``failed`` with ``delivery_unknown`` for human review.
+SEND_STARTED_KEY = "_send_started_at"
+DELIVERY_UNKNOWN_KEY = "delivery_unknown"
+
+
+def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in payload.items() if k != SEND_STARTED_KEY}
+
+
 DEFAULT_BACKOFF_BASE_SECONDS = 60
 DEFAULT_CHANNEL_PACE_SECONDS: dict[str, float] = {
     "whatsapp": 0.05,
@@ -142,7 +156,25 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
+#: Marketing topics that need an ACTIVE subscription: ``notif_prefs[<template>] is True``.
+#: Missing, null, false or any other value (e.g. a revoked subscription) means no send.
+TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
+
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+
+
+def marketing_consent_ok(
+    channel: str, recipient: dict[str, Any], notif_prefs: dict[str, Any]
+) -> bool:
+    """True only with an explicit channel preference (and, for WhatsApp, an opt-in timestamp)."""
+    if channel == "sms":
+        # Marketing is never sent by SMS, whatever the stored preference says.
+        return False
+    if not channel_consented(channel, notif_prefs):
+        return False
+    if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
+        return False
+    return True
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -312,6 +344,7 @@ class NotificationDispatcher:
         self._adapters = adapters
         self._batch_size = batch_size
         self._max_attempts = max_attempts
+        self._claim_tokens: dict[str, str] = {}
         self._backoff_base_seconds = backoff_base_seconds
         self._channel_pace_seconds = channel_pace_seconds or DEFAULT_CHANNEL_PACE_SECONDS
         self._last_send_at: dict[str, datetime] = {}
@@ -401,6 +434,30 @@ class NotificationDispatcher:
         row = response.data
         return row if isinstance(row, dict) else None
 
+    def _owned_update(self, row_id: str, body: dict[str, Any]) -> bool:
+        """Update a pending row only while this worker still owns the claim.
+
+        The claim's ``updated_at`` is the owner token: the ``set_updated_at`` trigger rotates it
+        on every write, so a worker whose lease expired and whose row was re-claimed by another
+        worker matches no row and cannot complete (or retry, or fail) it. Each successful write
+        hands back the next token. Without a held token (direct calls outside a claim) it falls
+        back to a plain pending-row update.
+        """
+        query = (
+            self.client.table(OUTBOX_TABLE).update(body).eq("id", row_id).eq("status", "pending")
+        )
+        token = self._claim_tokens.get(row_id)
+        if token is not None:
+            query = query.eq("updated_at", token)
+        data = query.execute().data
+        rows = data if isinstance(data, list) else ([data] if data else [])
+        if not rows:
+            return False
+        new_token = rows[0].get("updated_at") if isinstance(rows[0], dict) else None
+        if token is not None and isinstance(new_token, str) and new_token:
+            self._claim_tokens[row_id] = new_token
+        return True
+
     def mark_sent(
         self,
         row_id: str,
@@ -409,31 +466,80 @@ class NotificationDispatcher:
         provider_message_id: str | None = None,
     ) -> bool:
         update_body: dict[str, Any] = {"status": "sent"}
-        if provider_message_id and payload is not None:
-            # Stored so Meta delivery webhooks (failed/undelivered) can find this row
-            # and trigger the SMS fallback. Uses the enqueue-time payload, never the
-            # send payload (which can carry a derived pickup PIN).
-            update_body["payload"] = {**payload, "whatsapp_message_id": provider_message_id}
-        response = (
-            self.client.table(OUTBOX_TABLE)
-            .update(update_body)
-            .eq("id", row_id)
-            .eq("status", "pending")
-            .execute()
-        )
-        data = response.data
-        if isinstance(data, list):
-            return len(data) > 0
-        return bool(data)
+        if payload is not None:
+            # The enqueue-time payload (never the send payload, which can carry a derived
+            # pickup PIN), without the send-started marker. The provider id is stored so
+            # Meta delivery webhooks (failed/undelivered) can find this row and trigger the
+            # SMS fallback.
+            clean = _clean_payload(payload)
+            if provider_message_id:
+                clean = {**clean, "whatsapp_message_id": provider_message_id}
+            update_body["payload"] = clean
+        return self._owned_update(row_id, update_body)
 
-    def mark_failed(self, row_id: str, *, attempts: int) -> None:
-        self.client.table(OUTBOX_TABLE).update(
+    def claim_row(self, fresh: dict[str, Any]) -> bool:
+        """Atomically claim a pending row before sending (compare-and-swap on ``updated_at``).
+
+        ``UPDATE ... WHERE id = ? AND status = 'pending' AND updated_at = <value we read>``:
+        the ``set_updated_at`` trigger changes ``updated_at`` on every update, so when two
+        workers read the same row only one UPDATE matches and the other gets no row back and
+        must not send. The claim also pushes ``next_retry_at`` out by a lease, so a worker that
+        crashes after claiming leaves the row to be retried after the lease, not at once. The
+        new ``updated_at`` becomes this worker's owner token for every later write.
+        Fails closed: a claim error counts as not claimed.
+        """
+        row_id = str(fresh.get("id", ""))
+        version = fresh.get("updated_at")
+        if not row_id or not isinstance(version, str) or not version:
+            return False
+        # From the real claim time, not the batch start: a long batch must not hand later
+        # rows an already-expired lease.
+        lease_until = datetime.now(UTC) + timedelta(seconds=CLAIM_LEASE_SECONDS)
+        try:
+            response = (
+                self.client.table(OUTBOX_TABLE)
+                .update({"next_retry_at": lease_until.isoformat()})
+                .eq("id", row_id)
+                .eq("status", "pending")
+                .eq("updated_at", version)
+                .execute()
+            )
+        except Exception:
+            logger.warning("Outbox claim failed; skipping row", exc_info=True)
+            return False
+        data = response.data
+        if not (isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict)):
+            return False
+        token = data[0].get("updated_at")
+        if not isinstance(token, str) or not token:
+            return False
+        self._claim_tokens[row_id] = token
+        return True
+
+    def mark_send_started(self, row_id: str, *, payload: dict[str, Any], now: datetime) -> bool:
+        """Record, under the claim, that the provider call is about to happen."""
+        return self._owned_update(
+            row_id, {"payload": {**_clean_payload(payload), SEND_STARTED_KEY: now.isoformat()}}
+        )
+
+    def mark_delivery_unknown(self, row_id: str, *, payload: dict[str, Any]) -> bool:
+        """Park a row whose earlier send may have been accepted. Never resent, never falls back."""
+        return self._owned_update(
+            row_id,
             {
                 "status": "failed",
-                "attempts": attempts,
                 "next_retry_at": None,
-            }
-        ).eq("id", row_id).execute()
+                "payload": {**_clean_payload(payload), DELIVERY_UNKNOWN_KEY: True},
+            },
+        )
+
+    def mark_failed(
+        self, row_id: str, *, attempts: int, payload: dict[str, Any] | None = None
+    ) -> bool:
+        body: dict[str, Any] = {"status": "failed", "attempts": attempts, "next_retry_at": None}
+        if payload is not None:
+            body["payload"] = _clean_payload(payload)
+        return self._owned_update(row_id, body)
 
     def mark_suppressed(
         self,
@@ -441,25 +547,29 @@ class NotificationDispatcher:
         *,
         reason: str,
         payload: dict[str, Any],
-    ) -> None:
+    ) -> bool:
         """Terminal no-send for marketing rows blocked by recipient consent."""
-        merged = {**payload, "_suppressed": True, "suppression_reason": reason}
-        self.client.table(OUTBOX_TABLE).update(
-            {
-                "status": "sent",
-                "payload": merged,
-                "next_retry_at": None,
-            }
-        ).eq("id", row_id).execute()
+        merged = {**_clean_payload(payload), "_suppressed": True, "suppression_reason": reason}
+        return self._owned_update(
+            row_id, {"status": "sent", "payload": merged, "next_retry_at": None}
+        )
 
-    def schedule_retry(self, row_id: str, *, attempts: int, next_retry_at: datetime) -> None:
-        self.client.table(OUTBOX_TABLE).update(
-            {
-                "status": "pending",
-                "attempts": attempts,
-                "next_retry_at": next_retry_at.isoformat(),
-            }
-        ).eq("id", row_id).execute()
+    def schedule_retry(
+        self,
+        row_id: str,
+        *,
+        attempts: int,
+        next_retry_at: datetime,
+        payload: dict[str, Any] | None = None,
+    ) -> bool:
+        body: dict[str, Any] = {
+            "status": "pending",
+            "attempts": attempts,
+            "next_retry_at": next_retry_at.isoformat(),
+        }
+        if payload is not None:
+            body["payload"] = _clean_payload(payload)
+        return self._owned_update(row_id, body)
 
     def _enqueue_channel_fallback(
         self,
@@ -520,6 +630,13 @@ class NotificationDispatcher:
 
     async def _process_row(self, row: dict[str, Any], *, now: datetime) -> str:
         row_id = str(row.get("id", ""))
+        try:
+            return await self._process_claimed_row(row, now=now)
+        finally:
+            self._claim_tokens.pop(row_id, None)
+
+    async def _process_claimed_row(self, row: dict[str, Any], *, now: datetime) -> str:
+        row_id = str(row.get("id", ""))
         if not row_id:
             return "skipped"
 
@@ -531,8 +648,23 @@ class NotificationDispatcher:
         if next_retry_at is not None and next_retry_at > now:
             return "skipped"
 
+        # Claim before any side effect (in-app row, send): two workers must never both send.
+        if not self.claim_row(fresh):
+            return "skipped"
+
         payload = fresh.get("payload")
-        payload_dict = dict(payload) if isinstance(payload, dict) else {}
+        raw_payload = dict(payload) if isinstance(payload, dict) else {}
+        if raw_payload.get(SEND_STARTED_KEY):
+            # An earlier worker got as far as the provider call and never recorded the result.
+            # The provider may have accepted it, so do not send again and do not fall back to
+            # another channel (that could double-notify): park it for review.
+            logger.error(
+                "Outbox row has an unrecorded send attempt; parking without resend",
+                extra={"event": "outbox_delivery_unknown", "row_id": row_id},
+            )
+            self.mark_delivery_unknown(row_id, payload=raw_payload)
+            return "failed"
+        payload_dict = raw_payload
         # The enqueue-time payload, kept untouched: later code injects phone/email/locale
         # into `payload_dict`, and none of that may be written back on a successful send.
         original_payload = dict(payload_dict)
@@ -650,6 +782,60 @@ class NotificationDispatcher:
                 return "skipped"
             channel = "email"
 
+        if (
+            template_name in TOPIC_OPT_OUT_TEMPLATES
+            and recipient
+            and notif_prefs.get(template_name) is not True
+        ):
+            # Topic-level subscription (e.g. review requests) must be active, checked at
+            # dispatch time so a revoke after enqueue still wins. With no profile loaded the
+            # marketing block below retries and then suppresses.
+            self.mark_suppressed(row_id, reason="topic_not_subscribed", payload=original_payload)
+            return "skipped"
+
+        if is_marketing_template(template_name):
+            # Marketing fails closed on the FINAL channel: no profile (or a failed lookup),
+            # a missing/null preference, or (WhatsApp) no recorded opt-in timestamp = no send.
+            if not recipient:
+                attempts = int(fresh.get("attempts", 0)) + 1
+                if attempts >= self._max_attempts:
+                    self.mark_suppressed(
+                        row_id, reason="marketing_consent_unknown", payload=original_payload
+                    )
+                    return "skipped"
+                self.schedule_retry(
+                    row_id,
+                    attempts=attempts,
+                    next_retry_at=now
+                    + timedelta(
+                        seconds=compute_backoff_seconds(
+                            attempts, base_seconds=self._backoff_base_seconds
+                        )
+                    ),
+                )
+                return "retried"
+            if not marketing_consent_ok(channel, recipient, notif_prefs):
+                # Try a channel the person explicitly consented to before giving up (e.g.
+                # email yes, WhatsApp opt-in timestamp missing). Never a channel without consent.
+                # Marketing never falls back to SMS (paid, no per-message consent trail).
+                alternatives = ("email",)
+                consented = next(
+                    (
+                        alt
+                        for alt in alternatives
+                        if alt != channel and marketing_consent_ok(alt, recipient, notif_prefs)
+                    ),
+                    None,
+                )
+                if consented is None:
+                    self.mark_suppressed(
+                        row_id,
+                        reason="marketing_opt_out",
+                        payload=original_payload,
+                    )
+                    return "skipped"
+                channel = consented
+
         adapter = self._adapters.get(channel)
         if adapter is None:
             logger.error("No adapter registered for channel", extra={"channel": channel})
@@ -711,7 +897,32 @@ class NotificationDispatcher:
             payload=send_payload,
         )
 
+        if is_marketing_template(template_name) and not self._marketing_consent_still_valid(
+            channel, template_name, recipient_id
+        ):
+            # A STOP (or a revoke) can land while we waited on pacing or resolved secrets.
+            # Re-read consent as the last step before the provider call: no send, no fallback.
+            self.mark_suppressed(
+                row_id, reason="consent_revoked_before_send", payload=original_payload
+            )
+            return "skipped"
+
+        # Record the attempt under the claim before the provider call; if we no longer own the
+        # row, or the marker cannot be written, nothing is sent.
+        if not self.mark_send_started(row_id, payload=original_payload, now=now):
+            return "skipped"
         result = await adapter.send(message)
+        if not result.success and result.failure_kind is FailureKind.UNCERTAIN:
+            # Timeout or dropped connection after the request left: the provider may well have
+            # accepted it. Never retry and never fall back (either could double-notify): park
+            # the row for reconciliation like any other delivery-unknown send.
+            logger.error(
+                "Provider outcome unknown after transport error; parking without resend",
+                extra={"event": "outbox_delivery_unknown", "row_id": row_id, "channel": channel},
+            )
+            if self.mark_delivery_unknown(row_id, payload=original_payload):
+                return "failed"
+            return "skipped"
         if result.success:
             if self.mark_sent(
                 row_id,
@@ -725,8 +936,10 @@ class NotificationDispatcher:
         failure_kind = result.failure_kind or FailureKind.RETRYABLE
 
         if failure_kind is FailureKind.PERMANENT or attempts >= self._max_attempts:
-            # This channel is done; queue the next fallback channel before giving up
-            # so a WhatsApp outage doesn't silently drop the notification.
+            # This channel is done; queue the next fallback channel BEFORE marking the row
+            # failed so a crash between the two cannot drop the fallback (the fallback row has
+            # its own dedupe key, so a re-run never duplicates it). A worker that no longer
+            # owns the row must not report it failed.
             self._enqueue_channel_fallback(
                 dedupe_key=str(fresh.get("dedupe_key", "")),
                 channel=channel,
@@ -736,19 +949,43 @@ class NotificationDispatcher:
                 payload=original_payload,
                 attempts=attempts,
             )
-            self.mark_failed(row_id, attempts=attempts)
+            if not self.mark_failed(row_id, attempts=attempts, payload=original_payload):
+                return "skipped"
             return "failed"
 
         delay_seconds = compute_backoff_seconds(
             attempts,
             base_seconds=self._backoff_base_seconds,
         )
-        self.schedule_retry(
+        if not self.schedule_retry(
             row_id,
             attempts=attempts,
             next_retry_at=now + timedelta(seconds=delay_seconds),
-        )
+            payload=original_payload,
+        ):
+            return "skipped"
         return "retried"
+
+    def _marketing_consent_still_valid(
+        self, channel: str, template_name: str | None, recipient_id: Any
+    ) -> bool:
+        """Fresh read of the recipient's consent for the final channel; any doubt = False."""
+        if recipient_id is None:
+            return False
+        try:
+            fresh_recipient = self.fetch_recipient(str(recipient_id))
+        except Exception:
+            logger.warning("consent re-check failed; not sending", exc_info=True)
+            return False
+        if not fresh_recipient:
+            return False
+        raw = fresh_recipient.get("notif_prefs")
+        prefs = raw if isinstance(raw, dict) else {}
+        if not marketing_consent_ok(channel, fresh_recipient, prefs):
+            return False
+        if template_name in TOPIC_OPT_OUT_TEMPLATES and prefs.get(template_name) is not True:
+            return False
+        return True
 
     async def _apply_channel_pace(self, channel: str, *, now: datetime) -> None:
         pace = self._channel_pace_seconds.get(channel, 0.0)

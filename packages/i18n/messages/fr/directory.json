@@ -90,6 +90,7 @@
     "statRating": "Note",
     "statReviews": "Avis",
     "statListings": "Produits",
+    "statListingsCount": "{count, plural, one {# produit} other {# produits}}",
     "statOrders": "Commandes",
     "offeringsAria": "Ce que vend cette boutique",
     "tabProducts": "Produits",
