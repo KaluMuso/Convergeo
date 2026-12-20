@@ -40,8 +40,9 @@ async function loginViaPhoneOtp(
   const useVendorPortal = options.portal === "vendor" || persona !== "customer";
   const origin = useVendorPortal ? requireVendorBaseUrl() : BASE_URL;
   const destination = options.next ?? path(useVendorPortal ? "/services" : "/");
-  const loginPath = path(`/login?next=${encodeURIComponent(destination)}`);
-  const targetUrl = useVendorPortal ? urlOn(origin, loginPath) : loginPath;
+  const loginQuery = `/login?next=${encodeURIComponent(destination)}`;
+  // urlOn() adds the locale segment itself; path() already includes it.
+  const targetUrl = useVendorPortal ? urlOn(origin, loginQuery) : path(loginQuery);
 
   await guardApprovedOtpRequests(
     page,

@@ -95,14 +95,17 @@ test.describe("staging batch Q6 @staging", () => {
       const tierTypeRow = page.getByText("Tiered admission").first();
       await expect(tierTypeRow).toBeVisible({ timeout: 30_000 });
       await page.getByRole("button", { name: /pricing|tiers/i }).first().click();
-      const minQtyInputs = page.locator('input[inputmode="numeric"]');
+      const tierItems = page.locator("li").filter({
+        has: page.locator('input[inputmode="numeric"]'),
+      });
       const tierRows = 3;
       for (let i = 0; i < tierRows; i += 1) {
         if (i >= 1) {
           await page.getByRole("button", { name: /add tier/i }).click();
         }
-        await minQtyInputs.nth(i * 2).fill(String(i + 1));
-        await minQtyInputs.nth(i * 2 + 1).fill(String(80 - i * 5));
+        const row = tierItems.nth(i);
+        await row.locator('input[inputmode="numeric"]').fill(String(i + 1));
+        await row.locator('input[inputmode="decimal"]').fill(String(80 - i * 5));
       }
       await page.getByRole("button", { name: /save tiers/i }).click();
     });
