@@ -398,6 +398,7 @@ def _enqueue_status_notification(
     from_status: str,
     to_status: str,
     note: str,
+    fulfilment: str,
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -414,6 +415,7 @@ def _enqueue_status_notification(
             "customer_id": customer_id,
             "from_status": from_status,
             "to_status": to_status,
+            "fulfilment": fulfilment,
             "note": note,
         },
     )
@@ -596,6 +598,7 @@ def _execute_vendor_action(
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
+        fulfilment=fulfilment,
     )
     if refund_path:
         _enqueue_refund_notification(
