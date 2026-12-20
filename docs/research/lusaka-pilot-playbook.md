@@ -471,7 +471,7 @@ Convergeo event update: Hi {{1}}, {{2}} scheduled for {{3}} has been {{4}}. New 
 - **Line 1:** Hello, good morning — I am [Rep Name] from Convergeo (`vergeo5.com`), a Zambian platform launching our Lusaka pilot for salons, barbershops, spas, and makeup artists.
 - **Line 2:** Your work looks great — quick question: how many times a week does a client book a Saturday slot on WhatsApp and then simply not show up?
 - **Line 3:** Most salon owners in Lusaka tell us no-shows kill their best weekend hours, and chasing Mobile Money deposits on WhatsApp takes too much time and makes new clients nervous.
-- **Line 4:** With Convergeo, clients book your exact available time slot and pay 100% upfront via Mobile Money or card — Convergeo holds the money safely in escrow until you finish the service.
+- **Line 4:** With Convergeo, clients send a booking request for your service and pay 100% upfront via Mobile Money or card; you confirm the time with them, and Convergeo holds the money safely in escrow until you finish the service. (Do not promise automatic time slots or availability management; there is no slot calendar yet.)
 - **Line 5:** That means zero ghosting for your stylists, and new clients feel 100% safe booking you because Convergeo protects their payment until they are done in the chair.
 - **Line 6:** You can list your exact menu with durations and add-ons — like braiding hair included, wash and blow-dry, or home-visit transport fees — so there are no price arguments at the chair.
 - **Line 7:** The client gets a booking confirmation by email and in the app with your exact location, so they know where to go.
