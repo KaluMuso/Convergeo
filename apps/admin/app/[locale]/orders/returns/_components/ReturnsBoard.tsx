@@ -74,7 +74,7 @@ export function ReturnsBoard({ locale }: { locale: string }) {
             <p className="text-xs text-muted">{t("lane", { lane: row.lane })}</p>
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted">
-            <span>{formatLusakaDateTime(row.created_at, { locale })}</span>
+            <span>{formatLusakaDateTime(new Date(row.created_at), locale)}</span>
             {row.order_id ? (
               <Link
                 href={`/${locale}/orders/${row.order_id}`}
