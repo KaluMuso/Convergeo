@@ -150,9 +150,9 @@ Main list: Today's digest · Approvals · Alerts · Reconciliation status · Tal
 - Free entry point: a customer arriving via a Click-to-WhatsApp ad gets free replies and free utility for up to 7 days.
 - Meta updates the USD card quarterly (1 Jan, 1 Apr, 1 Jul, 1 Oct).
 
-Rest of Africa USD planning rates (**not on Meta's page itself; from aggregator sites that agree with each other, re-check Meta's official USD rate-card CSV before launch**): marketing **$0.0225**, utility / authentication / service **$0.0040** ([Calypso](https://www.calypso.so/whatsapp-api-pricing/rest-of-africa), [Nonito](https://www.nonito.io/whatsapp-business-api-pricing)). One aggregator ([Gallabox](https://docs.gallabox.com/pricing-and-billing/whatsapp-pricing/rate-card)) shows $0.0259 / $0.0046 (about 15% higher); sources also disagree on whether service is charged at the utility rate after the free tier. The model below uses the lower pair and shows the high case. This replaces the older "about $0.006" figures in phase2-design.
+Rest of Africa USD rates, **confirmed on 20 Dec 2026 against Meta's official USD list-rates file** ("Cost per message in USD ... effective October 1, 2026", linked from [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)): marketing **$0.0225**, utility **$0.0040**, authentication **$0.0040**, service **$0.0040** (authentication-international n/a). Meta's published "USD rates effective Jan. 1, 2027" file shows the same Rest of Africa row, so no change is scheduled for 1 January. Zambia (+260) is mapped to Rest of Africa. Utility volume tiers start at the list rate up to 100,000 messages a month, so no discount applies at our volumes. The aggregator figures that disagreed (Gallabox $0.0259 / $0.0046) are superseded; the high-rate case in section 16 is now only a safety margin. Per-message billing, the 1,000 free service messages per number per month, and service charging from 1 Oct 2026 are as Meta's page states.
 
-Open item for King/Ops: download the current USD rate card from WhatsApp Manager (Billing → Rate card) and attach the CSV to the Phase A issue so the numbers are confirmed, not assumed.
+Resolved (20 Dec): the official CSV was checked (WhatsApp Manager's Insights page shows usage only, so the rate card comes from Meta's public pricing page). A1 still attaches the file to the issue and seeds `platform_config` from it.
 
 > **Update:** the per-order message map in section 11 and the per-order costs at 100 and 1,000 orders in section 16 refine this section; where they differ, section 16 wins.
 
@@ -455,7 +455,7 @@ Interaction rules: one question per message; a message with an action has ≤3 b
 
 ## 16. Cost model per order and at 100 / 1,000 orders
 
-Rates (planning, to be confirmed against the official USD rate card, see 5.1): utility/authentication/service **$0.0040**, marketing **$0.0225**; first **1,000 service messages per number per month are free**; utility in window is billed. Zambia is in the Rest of Africa band.
+Rates (official Meta USD list rates, effective 1 Oct 2026, checked 20 Dec; see 5.1): utility/authentication/service **$0.0040**, marketing **$0.0225**; first **1,000 service messages per number per month are free**; utility in window is billed. Zambia is in the Rest of Africa band.
 
 ### 16.1 Messages per order (lean design, from section 11)
 
