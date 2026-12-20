@@ -95,7 +95,9 @@ test.describe("staging batch Q6 @staging", () => {
       const tierTypeRow = page.getByText("Tiered admission").first();
       await expect(tierTypeRow).toBeVisible({ timeout: 30_000 });
       await page.getByRole("button", { name: /pricing|tiers/i }).first().click();
-      const tierItems = page.locator("li").filter({
+      // Tier rows are the `li.items-end` rows; the enclosing ticket-type <li> also contains
+      // the early-bird price input, so match on the row's own class and require a quantity input.
+      const tierItems = page.locator("li.items-end").filter({
         has: page.locator('input[inputmode="numeric"]'),
       });
       const tierRows = 3;

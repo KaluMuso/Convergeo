@@ -156,8 +156,6 @@ def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_draine
     """After organiser cancel, refund job amount must not pay out while escrow unfunded."""
     service = _ServiceWrapper()
     fixture = _paid_checkout_fixture(db)
-    db.run(f"UPDATE public.events SET status = 'cancelled' WHERE id = '{fixture['event_id']}';")
-
     checkout = add_ticket_to_checkout(
         service,
         customer_id=CUSTOMER_A,
@@ -169,6 +167,8 @@ def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_draine
         db, checkout_group_id=checkout.checkout_group_id, amount_ngwee=checkout.subtotal_ngwee
     )
     issue_tickets_for_paid_order(service, checkout.order_id)
+    # Cancel only after purchase + issuance: add_ticket_to_checkout rejects unpublished events.
+    db.run(f"UPDATE public.events SET status = 'cancelled' WHERE id = '{fixture['event_id']}';")
 
     evaluate_event_release(_SERVICE, checkout.order_id, now=datetime.now(UTC))
     jobs = db.run(
