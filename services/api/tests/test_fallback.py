@@ -738,6 +738,63 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
     assert any(msg.channel == CHANNEL_SMS for msg in noop.sent)
 
 
+@pytest.mark.asyncio
+async def test_dispatcher_whatsapp_sms_email_fallback_chain(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+) -> None:
+    """Terminal failures walk whatsapp → sms → email using fake adapters."""
+    user_id = "user-chain"
+    entity_id = "ord-chain-1"
+    store.profiles[user_id] = {
+        "id": user_id,
+        "phone": "+260971111111",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "sms": True, "email": True},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+    }
+    whatsapp_row = enqueue_outbox_row(
+        store,
+        event_type="order_confirmed",
+        entity_id=entity_id,
+        channel=CHANNEL_WHATSAPP,
+        template="order_confirmed",
+        payload={
+            "recipient_id": user_id,
+            "order_id": entity_id,
+            "order_reference": entity_id,
+            "email": "chain-buyer@example.com",
+        },
+    )
+    assert whatsapp_row is not None
+
+    service = SupabaseServiceClient(MagicMock())
+    service._client = store  # type: ignore[assignment]
+    fail = _AlwaysFailAdapter(FailureKind.PERMANENT)
+    failing_dispatcher = NotificationDispatcher(
+        service,
+        {"whatsapp": fail, "sms": fail, "email": noop},
+        max_attempts=1,
+        channel_pace_seconds={"whatsapp": 0, "sms": 0, "email": 0},
+        live_channels=None,
+    )
+
+    await failing_dispatcher.run_batch()
+    await failing_dispatcher.run_batch()
+    channels = {row["channel"] for row in store.outbox.values()}
+    assert channels == {CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_EMAIL}
+    assert fail.calls == 2
+
+    email_row = next(row for row in store.outbox.values() if row["channel"] == CHANNEL_EMAIL)
+    assert email_row["status"] == "pending"
+    assert email_row["payload"]["fallback"]["to_channel"] == CHANNEL_EMAIL
+
+    stats = await failing_dispatcher.run_batch()
+    assert stats.sent == 1
+    assert any(msg.channel == CHANNEL_EMAIL for msg in noop.sent)
+    assert email_row["id"] in {row["id"] for row in store.outbox.values() if row["status"] == "sent"}
+
+
 def test_render_sms_body_covers_lifecycle_templates() -> None:
     from app.services.notifications.templates.sms import SMS_TEMPLATES, render_sms_body
 
