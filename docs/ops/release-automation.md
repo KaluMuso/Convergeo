@@ -9,7 +9,7 @@ Goal: next Sunday's release is done with only King's Approve clicks.
 
 1. Actions → "Release cut" → Run workflow (from `master`). Leave `sha` empty for the newest green master commit, or paste a 40-character SHA. It creates `release/pilot-N` and prints the link. Then Actions → "Release" → Run workflow, and in "Use workflow from" pick that `release/pilot-N` branch (the production environment only accepts `release/*`, and the run's ref decides that). Pick `mode`: `dry-run` (default) or `release`. Leave `allow_destructive_migrations` off.
 2. Wait for the **Plan** job. Open its summary. It shows: the SHA and the PRs in it, the pending prod migrations (file names, plus a red line for anything that drops, renames or rewrites data), the previous API image and Vercel deployment ids (the rollback targets), and the n8n workflows that changed.
-3. Click **Review deployments → production → Approve** (only you can). Nothing touches prod before this click.
+3. Click **Review deployments → production → Approve** (only you can), once. Nothing touches prod before this click, and this one click covers the whole run including an automatic rollback if something fails.
 4. Watch the run. It goes: backup → migrations → API blue/green → health gate → Vercel promote → smoke → notify. You do nothing else.
 5. n8n changes wait for a second, separate Approve ("n8n activate"), so you can approve code now and automations later.
 
@@ -18,7 +18,7 @@ Goal: next Sunday's release is done with only King's Approve clicks.
 **How to roll back**
 
 - Automatic: if the API health gate or smoke fails after the API switch, the run flips back to the previous container by itself and promotes nothing. You get "Rolled back" in the summary.
-- Manual API: Actions → "Release" → mode `rollback`, `sha` = the previous SHA shown in the last summary. Same Approve click.
+- Manual API: Actions → "Release" → mode `rollback`, `sha` = the previous SHA shown in the last summary, dispatched from that SHA's `release/pilot-*` branch. Same single Approve click.
 - Manual web: Actions → "Release" → `rollback` also re-promotes the recorded Vercel deployment ids (Vercel Instant Rollback stays available as a fallback).
 - Migrations are additive and are never rolled back (rule in `CLAUDE.md`).
 
@@ -29,14 +29,8 @@ New file `.github/workflows/release.yml`, `workflow_dispatch` only, GitHub-hoste
 | Job | Environment | Secrets | What it does |
 |---|---|---|---|
 | `plan` | `production-readonly` | read-only DB URL, Vercel read token | Resolves the SHA, checks master CI is green for it (reuses `scripts/ci/require_green_master.py`), creates or confirms `release/pilot-N` (see 3), lists pending prod migrations by diffing `supabase/migrations` against the prod ledger (read-only DB URL, see 4), runs the additive check, writes the approval summary. In `dry-run` it stops here. |
-| `approve` | `production` (required reviewer: King) | none | Empty gate job. The Approve click happens here. |
-| `backup` | `production` | prod backup SSH forced command | Runs `/usr/local/bin/vergeo5-db-backup manual` through a forced-command key, confirms the file in R2. |
-| `migrate` | `production` | `SUPABASE_ACCESS_TOKEN`, `PROD_DB_PASSWORD` | `supabase db push` for the listed files only. |
-| `deploy-api` | `production` | `PROD_DEPLOY_SSH_KEY` | SSH forced command, see 5. Health gate and auto-rollback. |
-| `promote-web` | `production` | `VERCEL_TOKEN`, `VERCEL_TEAM_ID` | `scripts/ops/vercel_promote.sh` for customer, vendor, admin, matching the SHA, in that order. Records ids first. On failure re-promotes the recorded ids. |
-| `smoke` | `production` | none | `scripts/ops/verify_live.sh` and `scripts/ops/prod_smoke_pilot.sh`, expected SHA = release SHA. Failure triggers the rollback job. |
-| `rollback` | `production` | as above | Runs only on failure of `deploy-api`, `promote-web` or `smoke`. Never runs migrations. |
-| `notify` | `production` | `SLACK_BOT_TOKEN`, Resend key for Duet | Posts the summary to #king-decisions and emails Duet. Always runs. |
+| `release` | `production` (the Approve click happens when this job starts) | all prod secrets | One job, so one approval covers everything and recovery needs no second click (GitHub asks for approval per job that references the environment). Ordered steps: **backup** (forced-command `backup`, confirm in R2) → **migrate** (`supabase db push` for the listed files only, using `SUPABASE_ACCESS_TOKEN`, `PROD_DB_PASSWORD`) → **deploy-api** (SSH forced command, see 5; health gate) → **promote-web** (`scripts/ops/vercel_promote.sh` customer, vendor, admin in that order, previous ids recorded first) → **smoke** (`verify_live.sh` and `prod_smoke_pilot.sh`, expected SHA = release SHA). Steps after `migrate` run with an `if: failure()` **rollback** step in the same job: API back to the recorded previous SHA, web back to the recorded previous ids. Rollback never runs migrations. If `migrate` itself fails nothing else runs. |
+| `notify` | `production-notify` (no reviewer; Slack and Resend secrets only) | `SLACK_BOT_TOKEN`, Resend key for Duet | `needs: [plan, release]`, `if: always()`. Posts the summary to #king-decisions and emails Duet. Always runs. |
 
 The existing `deploy-production.yml` and `promote-production-frontends.yml` stay as the manual fallback until one release has gone through `release.yml`, then they are retired in a follow-up PR.
 
@@ -93,7 +87,7 @@ Each of 3 to 5 touches `.github/workflows/**` or deploy scripts, so each needs `
 
 ## 10. What King does once (not automatable)
 
-- Create the environments `production`, `production-readonly`, `production-n8n` with the branch rule `release/*`; add himself as reviewer; add the secrets named above.
+- Create the environments `production`, `production-readonly`, `production-notify`, `production-n8n` with the branch rule `release/*`; add himself as reviewer; add the secrets named above.
 - Install the forced-command key and wrapper on the prod host.
 - Allow `github-actions` to create `release/*` refs (ruleset bypass), or create `release/pilot-N` himself as today.
 - Add `gate-change-king` on the workflow PRs.
