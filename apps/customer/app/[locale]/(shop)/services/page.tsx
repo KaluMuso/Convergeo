@@ -193,6 +193,12 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
       tailoring: t("categories.tailoring"),
       logistics: t("categories.logistics"),
       packaging: t("categories.packaging"),
+      lodging: t("categories.lodging"),
+      property: t("categories.property"),
+      fitness: t("categories.fitness"),
+      rentals: t("categories.rentals"),
+      "family-fun": t("categories.family-fun"),
+      staffing: t("categories.staffing"),
     },
   };
 
