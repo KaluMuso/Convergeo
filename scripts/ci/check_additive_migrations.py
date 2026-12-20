@@ -223,6 +223,30 @@ def _norm(name: str) -> str:
     return n[7:] if n.startswith("public.") else n
 
 
+def _expand_do(stmts: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Replace each DO block with its inner statements, in order.
+
+    A DO block executes during the migration, so its statements get their own
+    positions (drop-then-recreate inside one block is therefore ordered).
+    Dynamic SQL passed to EXECUTE is blanked and not scanned; a human still
+    reads the pending list.
+    """
+    out: list[tuple[int, str]] = []
+    for line, st in stmts:
+        flat = " ".join(st.split())
+        if re.match(r"^DO\b", flat, re.I) and "$" in flat:
+            dm = re.search(r"\$([A-Za-z_][A-Za-z_0-9]*|)\$(.*)\$\1\$", flat)
+            body = dm.group(2) if dm else ""
+            body = re.sub(r"\b(BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b", ";", body, flags=re.I)
+            body = re.sub(r"\bEND(\s+(IF|LOOP))?\b", ";", body, flags=re.I)
+            for piece in body.split(";"):
+                if piece.strip():
+                    out.append((line, piece))
+        else:
+            out.append((line, st))
+    return out
+
+
 def _check_statement(
     flat: str,
     line: int,
@@ -232,19 +256,6 @@ def _check_statement(
     findings: list[Finding],
     idx: int = 0,
 ) -> None:
-    # A DO block executes during the migration: scan the statements inside it.
-    # (Dynamic SQL passed as a string to EXECUTE is blanked and not scanned;
-    # a human still reads the pending list.)
-    if re.match(r"^DO\b", flat, re.I) and "$" in flat:
-        dm = re.search(r"\$([A-Za-z_][A-Za-z_0-9]*|)\$(.*)\$\1\$", flat)
-        body = dm.group(2) if dm else ""
-        body = re.sub(r"\b(BEGIN|THEN|ELSE|ELSIF|LOOP|EXCEPTION)\b", ";", body, flags=re.I)
-        body = re.sub(r"\bEND(\s+(IF|LOOP))?\b", ";", body, flags=re.I)
-        for piece in body.split(";"):
-            piece = " ".join(piece.split())
-            if piece:
-                _check_statement(piece, line, name, created_policies, created_functions, findings, idx)
-        return
     # Skip the body of CREATE FUNCTION ... $$ ... $$: code inside a
     # function definition is not executed by the migration.
     if re.match(r"^CREATE\b", flat, re.I) and "$" in flat:
@@ -283,7 +294,7 @@ def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
     clean = strip_comments(sql)
     # A drop is excused only by a re-create that executes AFTER it (so skip
     # CREATE FUNCTION bodies, and respect statement order).
-    stmts = _statements(clean)
+    stmts = _expand_do(_statements(clean))
     created_policies: dict[tuple[str, str], int] = {}
     created_functions: dict[str, int] = {}
     for i, (_, st) in enumerate(stmts):

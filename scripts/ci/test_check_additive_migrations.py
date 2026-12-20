@@ -148,6 +148,12 @@ class AdditiveCheckTests(unittest.TestCase):
         self.assertEqual(rules('alter table "semi;colon" drop column a;'), ["drop-column"])
         self.assertEqual(rules('create table "cost$tag$" (id int); drop table public.orders;'), ["drop-table"])
 
+    def test_drop_then_recreate_inside_do_block(self) -> None:
+        sql = "do $$ begin drop policy if exists p on t; create policy p on t using (true); end $$;"
+        self.assertEqual(rules(sql), [])
+        sql = "do $$ begin create policy p on t using (true); drop policy p on t; end $$;"
+        self.assertEqual(rules(sql), ["drop-policy"])
+
     def test_function_body_is_not_scanned(self) -> None:
         sql = "create or replace function f() returns void language plpgsql as $$ begin delete from tmp; end $$;"
         self.assertEqual(rules(sql), [])
