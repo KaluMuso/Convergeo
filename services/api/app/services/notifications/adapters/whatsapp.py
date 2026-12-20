@@ -23,6 +23,11 @@ from app.services.notifications.templates.whatsapp import (
     build_cloud_api_template,
     render_whatsapp_template,
 )
+from app.services.notifications.whatsapp_guard import (
+    mask_recipient,
+    whatsapp_recipient_allowed,
+    whatsapp_send_enabled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +86,8 @@ def whatsapp_configured() -> bool:
         or os.environ.get(WHATSAPP_ACCESS_TOKEN_ENV, "").strip()
     )
     phone_number_id = os.environ.get(WHATSAPP_PHONE_NUMBER_ID_ENV, "").strip()
-    return bool(token and phone_number_id)
+    # The master switch (default off) keeps credentials from putting real users on WhatsApp.
+    return bool(token and phone_number_id and whatsapp_send_enabled())
 
 
 def classify_whatsapp_error(
@@ -190,6 +196,23 @@ class WhatsAppAdapter:
 
         try:
             rendered = render_whatsapp_template(message.template, message.payload)
+            if not whatsapp_recipient_allowed(rendered.to_e164):
+                # Fail closed: master switch off or number not allowlisted. Permanent so
+                # the existing fallback delivers by SMS/email instead.
+                logger.info(
+                    "WhatsApp send blocked by production guard",
+                    extra={
+                        "template": message.template,
+                        "dedupe_key": message.dedupe_key,
+                        "to": mask_recipient(rendered.to_e164),
+                        "enabled": whatsapp_send_enabled(),
+                    },
+                )
+                return SendResult(
+                    success=False,
+                    failure_kind=FailureKind.PERMANENT,
+                    message="whatsapp_blocked_by_guard",
+                )
             api_body = build_cloud_api_template(rendered)
             phone_number_id = self.phone_number_id or _resolve_phone_number_id(
                 rendered.phone_number_id_env
