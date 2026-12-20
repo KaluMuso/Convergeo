@@ -39,6 +39,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
         }
@@ -52,6 +53,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
