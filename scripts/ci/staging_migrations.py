@@ -12,9 +12,9 @@ A PR passes when ANY of:
   * it changes no database files (``supabase/migrations/``, ``supabase/config.toml``,
     ``supabase/seed.sql``);
   * every changed database file is a newly ADDED ``supabase/migrations/<14 digits>_name.sql``
-    whose version AND applied statements (whitespace/``;``-insensitive fingerprint of
-    ``schema_migrations.statements`` vs the file at the PR head) are already recorded on staging,
-    so a migration edited after its staging push no longer passes;
+    whose version AND applied statements (exact text, only CRLF and outer whitespace ignored, vs
+    ``schema_migrations.statements``) are already recorded on staging, so a migration edited after
+    its staging push no longer passes;
   * it carries ``staging-pushed`` applied by King himself (same actor and freshness rules as the
     Review verdict gate: stale after a new head, ignored when applied by a GitHub App).
 Anything else (unrecorded or edited/renamed/removed migration, DB unreachable, secret missing, URL
@@ -52,26 +52,26 @@ def _is_db_path(path: str) -> bool:
 
 
 def content_fingerprint(text: str) -> str:
-    """md5 of the SQL with every whitespace run and ``;`` removed.
+    """md5 of the SQL text, exact except CRLF -> LF and leading/trailing whitespace trimmed.
 
-    Staging's ``schema_migrations.statements`` holds the statements the CLI applied; the same
-    normalisation is done in SQL (see ``staging_versions``). It proves the file at the PR head has
-    the same statements that were applied, so an edit after the staging push no longer matches.
-    Comments the CLI drops make a file look different: that fails closed to the King label.
+    Nothing inside the SQL is normalised: string literals, dollar-quoted bodies and comments all
+    count, so any real edit changes the fingerprint. Staging's ``schema_migrations.statements`` is
+    rebuilt two ways in SQL (joined by newline, or by nothing) and the file must equal one of them
+    exactly; otherwise this fails closed to King's fresh ``staging-pushed`` label.
     """
-    return hashlib.md5(re.sub(r"[\s;]+", "", text).encode("utf-8")).hexdigest()
+    return hashlib.md5(text.replace("\r\n", "\n").strip(" \t\r\n").encode("utf-8")).hexdigest()
 
 
 def migrations_recorded_on_staging(
     changes: list[tuple[str, str, str]],
-    recorded: dict[str, str],
+    recorded: dict[str, tuple[str, str]],
     content_of: Callable[[str], str | None],
 ) -> tuple[bool, str]:
     """True when every database change is an added migration file whose version AND statements
     are already recorded on staging.
 
-    ``changes`` are (status, filename, previous_filename); ``recorded`` maps version to the
-    fingerprint of the applied statements; ``content_of(path)`` returns the file at the PR head.
+    ``changes`` are (status, filename, previous_filename); ``recorded`` maps version to the two
+    fingerprints of the applied statements (joined by newline / joined by nothing); ``content_of(path)`` returns the file at the PR head.
     Edited, renamed, removed files, and config.toml / seed.sql are never covered: fail closed.
     """
     relevant = [c for c in changes if _is_db_path(c[1]) or _is_db_path(c[2])]
@@ -86,10 +86,10 @@ def migrations_recorded_on_staging(
         if version not in recorded:
             return False, f"version {version} is not recorded on staging yet"
         text = content_of(filename)
-        if text is None or content_fingerprint(text) != recorded[version]:
+        if text is None or content_fingerprint(text) not in recorded[version]:
             return False, (
                 f"version {version} is on staging but the file's statements differ from what was "
-                "applied (edited since the push, or comments the CLI drops)"
+                "applied (edited since the push, or the CLI stored it differently); use the label"
             )
     return True, f"all {len(relevant)} migration file(s) are recorded on staging"
 
@@ -107,8 +107,9 @@ def _migration_changes(repo: str, number: str) -> list[tuple[str, str, str]]:
     return rows
 
 
-def staging_versions(url: str) -> dict[str, str] | None:
-    """{version: fingerprint of applied statements} from staging via the read-only role, or None.
+def staging_versions(url: str) -> dict[str, tuple[str, str]] | None:
+    """{version: (fingerprint joined by newline, fingerprint joined by nothing)} from staging via the
+    read-only role, or None.
 
     The URL is passed to psql as an argument only (GitHub masks the secret in logs) and no
     connection detail is printed on errors.
@@ -119,8 +120,9 @@ def staging_versions(url: str) -> dict[str, str] | None:
     try:
         out = subprocess.run(
             ["psql", "-X", "-At", "-v", "ON_ERROR_STOP=1", url, "-c",
-             "select version || ' ' || md5(regexp_replace("
-             "coalesce(array_to_string(statements, ''), ''), '[\\s;]+', '', 'g')) "
+             "select version, "
+             "md5(btrim(coalesce(array_to_string(statements, E'\\n'), ''), E' \\t\\r\\n')), "
+             "md5(btrim(coalesce(array_to_string(statements, ''), ''), E' \\t\\r\\n')) "
              "from supabase_migrations.schema_migrations"],
             check=True, capture_output=True, text=True, timeout=45,
             env={**os.environ, "PGCONNECT_TIMEOUT": "15"},
@@ -128,11 +130,11 @@ def staging_versions(url: str) -> dict[str, str] | None:
     except (subprocess.SubprocessError, OSError):
         print("::warning::could not read staging's migration list.")
         return None
-    result: dict[str, str] = {}
+    result: dict[str, tuple[str, str]] = {}
     for line in out.splitlines():
-        parts = line.split()
-        if len(parts) == 2:
-            result[parts[0]] = parts[1]
+        parts = line.split("|")
+        if len(parts) == 3:
+            result[parts[0].strip()] = (parts[1].strip(), parts[2].strip())
     return result
 
 

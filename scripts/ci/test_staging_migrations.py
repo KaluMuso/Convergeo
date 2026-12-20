@@ -13,7 +13,7 @@ import staging_migrations as sm
 
 OK = "supabase/migrations/20261210120000_vendor_tpin.sql"
 SQL = "alter table t add column a int;\n\ncreate index i on t (a);\n"
-REC = {"20261210120000": sm.content_fingerprint(SQL)}
+REC = {"20261210120000": (sm.content_fingerprint(SQL), "x")}
 
 
 def same(_path: str) -> str:
@@ -30,7 +30,7 @@ class RecordedTests(unittest.TestCase):
         self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, same)[0])
 
     def test_not_recorded_fails(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1": "x"}, same)[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1": ("x", "y")}, same)[0])
 
     def test_one_unrecorded_among_many_fails(self) -> None:
         other = "supabase/migrations/20261211000000_b.sql"
@@ -49,7 +49,7 @@ class RecordedTests(unittest.TestCase):
                 [("added", OK, ""), ("modified", path, "")], REC, same)[0])
 
     def test_no_database_files_is_not_covered_here(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1": "x"}, same)[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1": ("x", "y")}, same)[0])
 
     def test_non_database_files_alongside_are_ignored(self) -> None:
         self.assertTrue(sm.migrations_recorded_on_staging(
@@ -61,9 +61,23 @@ class RecordedTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("differ", why)
 
-    def test_whitespace_and_semicolon_changes_still_match(self) -> None:
-        reflowed = lambda _p: "alter table t add column a int\ncreate index i on t (a);;"  # noqa: E731
-        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, reflowed)[0])
+    def test_crlf_and_outer_whitespace_still_match(self) -> None:
+        crlf = lambda _p: "\r\n" + SQL.replace("\n", "\r\n") + "  \r\n"  # noqa: E731
+        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, crlf)[0])
+
+    def test_second_join_form_also_matches(self) -> None:
+        rec = {"20261210120000": ("x", sm.content_fingerprint(SQL))}
+        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], rec, same)[0])
+
+    def test_string_literal_edit_is_detected(self) -> None:
+        a = "alter table t alter column s set default 'not shipped';"
+        rec = {"20261210120000": (sm.content_fingerprint(a), "x")}
+        b = a.replace("not shipped", "notshipped")
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], rec, lambda _p: b)[0])
+
+    def test_inner_whitespace_change_fails_closed(self) -> None:
+        reflowed = lambda _p: SQL.replace("\n\n", "\n")  # noqa: E731
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], REC, reflowed)[0])
 
     def test_unreadable_file_fails_closed(self) -> None:
         self.assertFalse(
@@ -113,7 +127,7 @@ class EvaluatePrTests(unittest.TestCase):
         self.assertTrue(self._eval(files="db")[0])
 
     def test_unrecorded_migration_fails(self) -> None:
-        self.assertFalse(self._eval(files="db", versions={"2026": "x"})[0])
+        self.assertFalse(self._eval(files="db", versions={"2026": ("x", "y")})[0])
 
     def test_db_unreachable_fails_closed(self) -> None:
         self.assertFalse(self._eval(files="db", versions=None)[0])
