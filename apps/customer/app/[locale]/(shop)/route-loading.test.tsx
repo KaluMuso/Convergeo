@@ -61,9 +61,12 @@ describe("hard 404 status on slug detail routes", () => {
   // shell (HTTP 200) is flushed before notFound() runs and a bad slug becomes a
   // soft 404. Keep these segments free of loading boundaries.
   const shopDir = __dirname;
-  it.each([["e/[slug]"], ["s/[slug]"]])("%s has no loading.tsx on its path", (route) => {
-    for (const dir of [shopDir, join(shopDir, route), join(shopDir, route, "..")]) {
-      expect(existsSync(join(dir, "loading.tsx"))).toBe(false);
-    }
-  });
+  it.each([["e/[slug]"], ["s/[slug]"], ["p/[slug]"]])(
+    "%s has no loading.tsx on its path",
+    (route) => {
+      for (const dir of [shopDir, join(shopDir, route), join(shopDir, route, "..")]) {
+        expect(existsSync(join(dir, "loading.tsx"))).toBe(false);
+      }
+    },
+  );
 });
