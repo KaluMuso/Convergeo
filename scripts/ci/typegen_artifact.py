@@ -188,7 +188,7 @@ POST_REPAIR_ORDER = [
     # Pilot-hide feature flags (seven rows, all enabled=true at seed).
     "20261214200000",
     # Private bucket for account-data exports.
-    "20261218080000",
+    "20261220130000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

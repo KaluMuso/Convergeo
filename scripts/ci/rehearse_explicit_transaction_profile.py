@@ -209,7 +209,7 @@ REVIEWED_SUFFIX = (
     "20261214180000_product_questions_pending_status.sql",
     "20261214200000_pilot_hide_feature_flags.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
-    "20261218080000_private_artifacts_bucket.sql",
+    "20261220130000_private_artifacts_bucket.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
