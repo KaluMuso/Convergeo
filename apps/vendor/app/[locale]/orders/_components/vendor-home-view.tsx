@@ -21,6 +21,7 @@ import { VendorQuickActionGrid } from "../../_components/vendor-quick-action-gri
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { VendorShopStatusCard } from "../../_components/vendor-shop-status";
 import { DashboardSkeleton } from "../../_components/vendor-skeletons";
+import { BUSINESS_TYPE_EMPTY_VARIANT, BUSINESS_TYPE_HOME_LINK } from "../../_lib/business-type";
 import { buildHomeTasks } from "../../_lib/home-tasks";
 import { isAuditableApproved } from "../../_lib/kyc-integrity";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
@@ -45,13 +46,19 @@ import {
   type VendorDashboard,
 } from "./orders-queue-client";
 
+import type { BusinessType } from "../../_lib/business-type";
 import type { KycApplication } from "../../onboarding/_lib/types";
 
 type VendorHomeViewProps = {
   locale: string;
+  /** Resolved on the server; null when the business-types flag is OFF (standard home). */
+  businessType?: BusinessType | null;
 };
 
-export function VendorHomeView({ locale }: VendorHomeViewProps) {
+export function VendorHomeView({
+  locale,
+  businessType: businessTypeVariant = null,
+}: VendorHomeViewProps) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
@@ -397,8 +404,20 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
 
           {!dashboard || dashboard.needs_action.length === 0 ? (
             <VendorEmptyState
-              title={t("home.needsAction.emptyTitle")}
-              body={t("home.needsAction.empty")}
+              title={
+                businessTypeVariant
+                  ? t(
+                      `home.needsAction.emptyByType.${BUSINESS_TYPE_EMPTY_VARIANT[businessTypeVariant]}.title`,
+                    )
+                  : t("home.needsAction.emptyTitle")
+              }
+              body={
+                businessTypeVariant
+                  ? t(
+                      `home.needsAction.emptyByType.${BUSINESS_TYPE_EMPTY_VARIANT[businessTypeVariant]}.body`,
+                    )
+                  : t("home.needsAction.empty")
+              }
             />
           ) : (
             <ul className="flex flex-col gap-3">
@@ -416,12 +435,31 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       </VendorGrid>
 
-      {businessType ? (
+      {businessType || businessTypeVariant ? (
         <section className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-            {t("home.quickStart.eyebrow", { businessType })}
+            {t("home.quickStart.eyebrow", {
+              businessType: businessTypeVariant
+                ? t(`home.quickStart.typeLabels.${businessTypeVariant}`)
+                : (businessType ?? ""),
+            })}
           </p>
-          {isServicesVendor ? (
+          {businessTypeVariant ? (
+            <>
+              <h2 className="mt-1 text-sm font-semibold text-text">
+                {t(`home.quickStart.byType.${businessTypeVariant}.heading`)}
+              </h2>
+              <p className="mt-1 text-sm text-text-2">
+                {t(`home.quickStart.byType.${businessTypeVariant}.body`)}
+              </p>
+              <Link
+                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+                href={`/${locale}${BUSINESS_TYPE_HOME_LINK[businessTypeVariant]}`}
+              >
+                {t(`home.quickStart.byType.${businessTypeVariant}.cta`)}
+              </Link>
+            </>
+          ) : isServicesVendor ? (
             <>
               <h2 className="mt-1 text-sm font-semibold text-text">
                 {t("home.quickStart.services.heading")}
