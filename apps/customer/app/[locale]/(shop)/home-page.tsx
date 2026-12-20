@@ -58,8 +58,6 @@ import { catalogDeliveryLabels, catalogMadeToOrderLabels } from "./_components/p
 
 import type { Metadata } from "next";
 
-export const revalidate = 60;
-
 const EMPTY_DEFAULT_DATA: HomeDefaultData = {
   deals: [],
   newest: [],
