@@ -37,7 +37,7 @@ export const ROUTE_SPEC = {
   config: { admin: ["config", "vendorPlans"] },
   coupons: { admin: ["coupons"] },
   disputes: { admin: ["common", "disputes"] },
-  events: { admin: ["common", "events"] },
+  events: { admin: ["boards", "common", "events"] },
   extras: { admin: ["extras"] },
   "home-feed": { admin: ["homeFeed"] },
   "import-requests": { admin: ["importRequests"] },
