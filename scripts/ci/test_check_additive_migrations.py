@@ -179,6 +179,12 @@ class TestRound9(unittest.TestCase):
         f = scan_sql('DO $$ BEGIN ALTER TABLE "end" DROP COLUMN a; END $$;', "x.sql")
         self.assertTrue(any(x.rule == "drop-column" for x in f))
 
+    def test_update_quoted_identifier_with_spaces(self):
+        f = scan_sql("UPDATE \"order items\" SET status = 'closed';", "x.sql")
+        self.assertTrue(any(x.rule == "update-without-where" for x in f))
+        f = scan_sql("UPDATE public.\"order\"\"s\" o SET a = 1 WHERE o.id = 1;", "x.sql")
+        self.assertEqual(f, [])
+
 
 if __name__ == "__main__":
     unittest.main()

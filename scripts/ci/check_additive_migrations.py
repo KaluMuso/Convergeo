@@ -47,7 +47,11 @@ _DROP_COLUMN = re.compile(
     re.I,
 )
 _ALTER_TYPE = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(?:\"[^\"]+\"|\w+)\s+(?:SET\s+DATA\s+)?TYPE\b", re.I)
-_MUTATION = re.compile(r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?[\w\".]+(?:\s+(?:AS\s+)?\w+)?\s+SET\b", re.I)
+_ID = r'(?:"(?:[^"]|"")+"|\w+)'
+_MUTATION = re.compile(
+    r"\bDELETE\s+FROM\b|\bUPDATE\s+(?:ONLY\s+)?" + _ID + r"(?:\." + _ID + r")*(?:\s+(?:AS\s+)?" + _ID + r")?\s+SET\b",
+    re.I,
+)
 _NOT_NULL_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+NOT\s+NULL\b", re.I)
 _DEFAULT_ACTION = re.compile(r"\bALTER\s+(?:COLUMN\s+)?(\"[^\"]+\"|\w+)\s+SET\s+DEFAULT\b", re.I)
 _DROP_TABLE_TARGETS = re.compile(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(.+?)(?:\s+(?:CASCADE|RESTRICT))?\s*$", re.I)
