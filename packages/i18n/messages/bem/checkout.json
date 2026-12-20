@@ -231,6 +231,7 @@
         "promiseLater": "Delivery pa {date}, {start}–{end}"
       },
       "notOffered": "⚠ This seller does not offer that hand-over option for an item in your cart.",
+      "pickupUnavailable": "Ukusenda takuli pa cintu ici. Saleni delivery, nangu umushitishi ulepeela pickup.",
       "area": {
         "label": "Incende yenu",
         "help": "Saleni incende yenu pa kuti tupende umutengo ukufuma ku shop ukufika kuli imwe. Te cakukakatila.",
