@@ -134,10 +134,13 @@ def _statements(clean: str) -> list[tuple[int, str]]:
     buf: list[str] = []
     line, start = 1, 1
     in_dollar: str | None = None
-    for m in re.finditer(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$|;|\n|[^;$\n]+|\$", clean):
+    for m in re.finditer(r'"(?:[^"]|"")*"|\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$|;|\n|[^;$"\n]+|[$"]', clean):
         tok = m.group(0)
         if tok == "\n":
             line += 1
+            buf.append(tok)
+            continue
+        if tok.startswith('"') and len(tok) > 1:
             buf.append(tok)
             continue
         if re.fullmatch(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$", tok):
@@ -224,9 +227,10 @@ def _check_statement(
     flat: str,
     line: int,
     name: str,
-    created_policies: set[tuple[str, str]],
-    created_functions: set[str],
+    created_policies: dict[tuple[str, str], int],
+    created_functions: dict[str, int],
     findings: list[Finding],
+    idx: int = 0,
 ) -> None:
     # A DO block executes during the migration: scan the statements inside it.
     # (Dynamic SQL passed as a string to EXECUTE is blanked and not scanned;
@@ -239,7 +243,7 @@ def _check_statement(
         for piece in body.split(";"):
             piece = " ".join(piece.split())
             if piece:
-                _check_statement(piece, line, name, created_policies, created_functions, findings)
+                _check_statement(piece, line, name, created_policies, created_functions, findings, idx)
         return
     # Skip the body of CREATE FUNCTION ... $$ ... $$: code inside a
     # function definition is not executed by the migration.
@@ -251,11 +255,11 @@ def _check_statement(
             continue
         if rule == "drop-policy":
             dm = _DROP_POLICY.search(flat)
-            if dm and (_norm(dm.group(1)), _norm(dm.group(2))) in created_policies:
+            if dm and created_policies.get((_norm(dm.group(1)), _norm(dm.group(2))), -1) > idx:
                 continue
         if rule == "drop-function":
             dm = _DROP_FUNC.search(flat)
-            if dm and _norm(dm.group(1)) in created_functions:
+            if dm and created_functions.get(_norm(dm.group(1)), -1) > idx:
                 continue
         if rule == "drop-table" and _only_temp_tables(flat):
             continue
@@ -277,18 +281,22 @@ def _check_statement(
 
 def scan_sql(sql: str, name: str = "<sql>") -> list[Finding]:
     clean = strip_comments(sql)
-    # Recreation counts only if it executes: skip CREATE FUNCTION bodies.
-    executable = " ; ".join(
-        " ".join(st.split()).split("$", 1)[0]
-        if re.match(r"^\s*CREATE\b", st, re.I) and "$" in st
-        else st
-        for _, st in _statements(clean)
-    )
-    created_policies = {(_norm(a), _norm(b)) for a, b in _CREATE_POLICY.findall(executable)}
-    created_functions = {_norm(a) for a in _CREATE_FUNC.findall(executable)}
+    # A drop is excused only by a re-create that executes AFTER it (so skip
+    # CREATE FUNCTION bodies, and respect statement order).
+    stmts = _statements(clean)
+    created_policies: dict[tuple[str, str], int] = {}
+    created_functions: dict[str, int] = {}
+    for i, (_, st) in enumerate(stmts):
+        text = " ".join(st.split())
+        if re.match(r"^CREATE\b", text, re.I) and "$" in text:
+            text = text.split("$", 1)[0]
+        for a_, b_ in _CREATE_POLICY.findall(text):
+            created_policies[(_norm(a_), _norm(b_))] = i
+        for a_ in _CREATE_FUNC.findall(text):
+            created_functions[_norm(a_)] = i
     findings: list[Finding] = []
-    for line, stmt in _statements(clean):
-        _check_statement(" ".join(stmt.split()), line, name, created_policies, created_functions, findings)
+    for i, (line, stmt) in enumerate(stmts):
+        _check_statement(" ".join(stmt.split()), line, name, created_policies, created_functions, findings, i)
     return findings
 
 
