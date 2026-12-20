@@ -40,7 +40,9 @@
       "en": "English",
       "bem": "Bemba",
       "nya": "Nyanja",
-      "fr": "French"
+      "fr": "French",
+      "zh": "Chinese",
+      "sw": "Swahili"
     }
   },
   "greeting": "Hello, {name}!",

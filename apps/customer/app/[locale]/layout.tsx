@@ -25,6 +25,7 @@ import { defaultSocialImages } from "../../lib/seo/social-image";
 import { fetchStorefrontConfig } from "../../lib/storefront-config";
 import { SentryInit } from "../sentry-init";
 
+import { buildWhatsappLink } from "./(marketing)/contact/_components/config";
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
@@ -99,10 +100,24 @@ export async function generateMetadata({
           type: "image/png",
           media: "(prefers-color-scheme: dark)",
         },
-        { url: "/brand/convergeo-icon-192.png", sizes: "192x192", type: "image/png" },
-        { url: "/brand/convergeo-icon-512.png", sizes: "512x512", type: "image/png" },
+        {
+          url: "/brand/convergeo-icon-192.png",
+          sizes: "192x192",
+          type: "image/png",
+        },
+        {
+          url: "/brand/convergeo-icon-512.png",
+          sizes: "512x512",
+          type: "image/png",
+        },
       ],
-      apple: [{ url: "/brand/convergeo-icon-180.png", sizes: "180x180", type: "image/png" }],
+      apple: [
+        {
+          url: "/brand/convergeo-icon-180.png",
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ],
       shortcut: "/favicon.ico",
     },
     openGraph: {
@@ -150,7 +165,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   // provider payload (~4 KB gz per page; docs/audit/nextjs-customer.md).
   const { legal: _legalOmit, ...clientNamespaces } = baseMessages as AbstractIntlMessages;
   const messages = clientNamespaces as AbstractIntlMessages;
-  const legalScoped = { ...baseMessages, legal: legalMessages } as AbstractIntlMessages;
+  const legalScoped = {
+    ...baseMessages,
+    legal: legalMessages,
+  } as AbstractIntlMessages;
 
   const tLegal = createTranslator({
     locale,
@@ -195,8 +213,12 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
       bem: tCommon("locale.names.bem"),
       nya: tCommon("locale.names.nya"),
       fr: tCommon("locale.names.fr"),
+      zh: tCommon("locale.names.zh"),
+      sw: tCommon("locale.names.sw"),
     },
   };
+
+  const whatsappHref = buildWhatsappLink();
 
   const footerColumns = [
     {
@@ -239,6 +261,16 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
           href: `/${locale}/contact`,
           label: tLegal("footer.links.contact"),
         },
+        // Config-driven: only present when NEXT_PUBLIC_SUPPORT_WHATSAPP is set.
+        ...(whatsappHref
+          ? [
+              {
+                key: "whatsapp",
+                href: whatsappHref,
+                label: tLegal("footer.links.whatsapp"),
+              },
+            ]
+          : []),
       ],
     },
     {
