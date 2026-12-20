@@ -1,0 +1,105 @@
+# Release automation: one Approve
+
+Status: DESIGN (20 Dec 2026). Nothing here is built yet. Build order is in section 8.
+Goal: next Sunday's release is done with only King's Approve clicks.
+
+## 1. King's one-page runbook
+
+**What you click**
+
+1. Actions → "Release" → Run workflow. Pick `mode`: `dry-run` (default) or `release`. Leave `sha` empty to use the newest green master commit, or paste a 40-character SHA. Leave `allow_destructive_migrations` off.
+2. Wait for the **Plan** job. Open its summary. It shows: the SHA and the PRs in it, the pending prod migrations (file names, plus a red line for anything that drops, renames or rewrites data), the previous API image and Vercel deployment ids (the rollback targets), and the n8n workflows that changed.
+3. Click **Review deployments → production → Approve** (only you can). Nothing touches prod before this click.
+4. Watch the run. It goes: backup → migrations → API blue/green → health gate → Vercel promote → smoke → notify. You do nothing else.
+5. n8n changes wait for a second, separate Approve ("n8n activate"), so you can approve code now and automations later.
+
+**What it shows when done:** a summary with the SHA, "Deployed" or "Rolled back", health and smoke results, links to the run, and the same text posted to #king-decisions and emailed to Duet.
+
+**How to roll back**
+
+- Automatic: if the API health gate or smoke fails after the API switch, the run flips back to the previous container by itself and promotes nothing. You get "Rolled back" in the summary.
+- Manual API: Actions → "Release" → mode `rollback`, `sha` = the previous SHA shown in the last summary. Same Approve click.
+- Manual web: Actions → "Release" → `rollback` also re-promotes the recorded Vercel deployment ids (Vercel Instant Rollback stays available as a fallback).
+- Migrations are additive and are never rolled back (rule in `CLAUDE.md`).
+
+## 2. Workflow shape
+
+New file `.github/workflows/release.yml`, `workflow_dispatch` only, GitHub-hosted runners, no self-hosted runner. One concurrency group `release`.
+
+| Job | Environment | Secrets | What it does |
+|---|---|---|---|
+| `plan` | none (read-only token) | none | Resolves the SHA, checks master CI is green for it (reuses `scripts/ci/require_green_master.py`), creates or confirms `release/pilot-N` (see 3), lists pending prod migrations by diffing `supabase/migrations` against the prod ledger (read-only DB URL, see 4), runs the additive check, writes the approval summary. In `dry-run` it stops here. |
+| `approve` | `production` (required reviewer: King) | none | Empty gate job. The Approve click happens here. |
+| `backup` | `production` | prod backup SSH forced command | Runs `/usr/local/bin/vergeo5-db-backup manual` through a forced-command key, confirms the file in R2. |
+| `migrate` | `production` | `SUPABASE_ACCESS_TOKEN`, `PROD_DB_PASSWORD` | `supabase db push` for the listed files only. |
+| `deploy-api` | `production` | `PROD_DEPLOY_SSH_KEY` | SSH forced command, see 5. Health gate and auto-rollback. |
+| `promote-web` | `production` | `VERCEL_TOKEN`, `VERCEL_TEAM_ID` | `scripts/ops/vercel_promote.sh` for customer, vendor, admin, matching the SHA, in that order. Records ids first. On failure re-promotes the recorded ids. |
+| `smoke` | `production` | none | `scripts/ops/verify_live.sh` and `scripts/ops/prod_smoke_pilot.sh`, expected SHA = release SHA. Failure triggers the rollback job. |
+| `rollback` | `production` | as above | Runs only on failure of `deploy-api`, `promote-web` or `smoke`. Never runs migrations. |
+| `notify` | `production` | `SLACK_BOT_TOKEN`, Resend key for Duet | Posts the summary to #king-decisions and emails Duet. Always runs. |
+
+The existing `deploy-production.yml` and `promote-production-frontends.yml` stay as the manual fallback until one release has gone through `release.yml`, then they are retired in a follow-up PR.
+
+## 3. Branch and environment rules
+
+- Environment `production`: required reviewer King, `prevent self-review` off (he is the only reviewer), deployment branches limited to `release/*`. All prod secrets live only in this environment. The `plan` job needs no prod secrets except a read-only DB URL, which is its own environment secret on a second environment `production-readonly` (no reviewer, branch rule `release/*` and `master`), so the summary can be built before the Approve.
+- `plan` creates `release/pilot-N` from the chosen SHA through the GitHub API (`git/refs`), where N = highest existing + 1. The existing deploy guard (`production_deploy_identity.py`, #1609) already accepts `release/pilot-*`. If branch creation by the workflow token is blocked by the ruleset, King adds a bypass for `github-actions` on `release/*` once (his setting, not ours).
+- Dry-run uses the same jobs with every write step replaced by an echo, and runs from `master` against `production-readonly`, so it can be tried any time with no Approve.
+
+## 4. Migration step and the additive check
+
+- Pending list: `supabase migration list --db-url <readonly>` compared with files in `supabase/migrations`. Fails if prod has migrations the repo lacks.
+- Additive check: new script `scripts/ci/check_additive_migrations.py` scans each pending file (comments stripped) for `DROP TABLE|COLUMN|SCHEMA|TYPE|FUNCTION|POLICY` (policy and function drops allowed only with `CREATE OR REPLACE`/re-create in the same file), `RENAME`, `ALTER COLUMN ... TYPE`, `TRUNCATE`, `DELETE FROM` and `UPDATE` without a `WHERE` on a non-seed table, `SET NOT NULL` without a default. A hit fails `plan` unless the run input `allow_destructive_migrations` is true, and the summary names the file and line. It is a tripwire, not a proof; King still reads the list.
+- `db push` runs from the `release/pilot-N` checkout, so the files pushed are exactly the files in the SHA. Staging must already carry them (the `staging-pushed` label stays as a fallback only once #1831/#1832 are merged and `push-staging.ps1` is the normal path).
+- Backup runs before migrate, in the same approval. If `migrate` fails, nothing else runs.
+
+## 5. API blue/green over SSH
+
+- On the prod host, a dedicated key in `authorized_keys` with `command="/root/redeploy-api-bluegreen.sh-wrapper",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,from="<GitHub Actions ranges not possible>"`. GitHub-hosted IPs are not fixed, so source restriction is not used; the forced command is the control. The wrapper reads `$SSH_ORIGINAL_COMMAND`, accepts only `deploy <40-hex-sha>`, `rollback <40-hex-sha>`, `backup`, `status`, and calls `/root/redeploy-api-bluegreen.sh <SHA>`. Anything else exits 2.
+- The wrapper script and its `authorized_keys` line are written by King or the merge thread on the host; this repo only holds a copy for review at `infra/scripts/release-ssh-wrapper.sh` plus the installation steps in this doc's appendix. The workflow cannot edit the host.
+- Health gate (in the workflow, from the runner): `https://api.vergeo5.com/fingerprint` reports the SHA and the prod project ref (`production_deploy_identity.py fingerprint`), `/readyz` 200, anonymous call to a protected route returns 401, `PAYOUTS_ENABLED=false` reported by the fingerprint or a read-only status call, five consecutive passes over 60 seconds.
+- Auto-rollback: the blue/green script keeps the previous container. `rollback <prev-sha>` flips Caddy back. The workflow records the previous SHA from `/fingerprint` before the deploy.
+- Env changes (new keys in `/root/vergeo5-api.env`) are never made by the workflow. If a release needs one, the `plan` summary lists it from a `release-notes` file in the PR set and King does it before Approve.
+
+## 6. Vercel promote
+
+Reuse `scripts/ops/vercel_promote.sh` (REST, no CLI, has `--dry-run`). Needs: the READY production deployment of each project for the SHA (the build already exists because master builds Vercel production; promote does not rebuild). The job fails if a project has no READY deployment for the SHA. Order: customer, vendor, admin, one at a time, probe after each (`scripts/ops/probe-frontends.sh`). Previous deployment ids are recorded before promote and used for rollback.
+
+## 7. n8n as code
+
+- Source of truth: `infra/n8n/*.json` in the repo. One workflow per file, `active: false` in the file. A new file `infra/n8n/activation.json` lists, per workflow, `desired_active: true|false` and the file hash. That list is what King approves.
+- Separate workflow `.github/workflows/n8n-activate.yml`, `workflow_dispatch`, environment `production-n8n` (King required reviewer). Input: SHA (default the last released SHA). It calls the n8n REST API with an API key stored in that environment: for each changed workflow, import or update by name, then set active as `activation.json` says. A dry-run prints the diff (added, changed, activated, deactivated) in the approval summary.
+- It never reads, writes or lists credential values. Workflow JSON references credentials by name only; a check fails the run if a file contains a literal token, key or `credentials` block with an id not on an allow-list of names. Credential creation stays a manual step in the n8n UI by King.
+- Backup first: it exports the current prod workflows to an artifact (and the existing n8n backup script is run by SSH forced command `n8n-backup`) before changing anything. Rollback = re-import the exported file (mode `rollback`).
+- Money-moving workflows (payouts, refunds, reconciliation writers) cannot be flipped to active by this job unless the `activation.json` entry carries `money_ack: "<King initials + date>"`; the job refuses otherwise. This preserves the existing rule that King flips those himself.
+- Open question for King: the n8n API key and whether the n8n API is reachable from GitHub runners (it sits behind Caddy at n8n.vergeo5.com). If it is Access-protected, add a service token to the environment.
+
+## 8. Feature flags (item 4)
+
+Finish #1307 (admin flag toggles with grouped flags and a confirm dialog on money flags, plus the existing audit log). Add to it, if not already there: a required typed reason, the audit row showing who, old value, new value, timestamp. Env stays for kill switches: `WHATSAPP_SEND_ENABLED`, `WHATSAPP_PROD_ALLOWLIST`, `PAYOUTS_ENABLED`, `PROD_OUTBOUND_*`. These stay out of the admin console on purpose and are changed by King on the host. #1307 is a separate PR (UI, Cursor/Codex), not part of the release workflow.
+
+## 9. Build plan (separate draft PRs, each reviewed by Codex)
+
+1. Docs: this file.
+2. `scripts/ci/check_additive_migrations.py` plus tests (fixtures: add column, drop column, rename, UPDATE without WHERE, comments).
+3. `release.yml` in dry-run-only form: plan job, summary, branch creation, no prod jobs. Tested with `act`-style lint and a real dry-run from a branch.
+4. Release write jobs (backup, migrate, deploy-api, promote-web, smoke, rollback, notify) behind `mode=release`, plus the SSH wrapper copy and install steps. Needs King's host work and secrets before it can run; a `gate-change-king` PR.
+5. `n8n-activate.yml` plus `activation.json` and the credential-leak check.
+6. #1307 flag console finish.
+7. Retire the old two deploy workflows after one successful release.
+
+Each of 3 to 5 touches `.github/workflows/**` or deploy scripts, so each needs `gate-change-king` and Codex.
+
+## 10. What King does once (not automatable)
+
+- Create the environments `production`, `production-readonly`, `production-n8n` with the branch rule `release/*`; add himself as reviewer; add the secrets named above.
+- Install the forced-command key and wrapper on the prod host.
+- Allow `github-actions` to create `release/*` refs (ruleset bypass), or create `release/pilot-N` himself as today.
+- Add `gate-change-king` on the workflow PRs.
+
+## 11. Risks and limits
+
+- A workflow can only be trusted as much as its repo: anyone who can merge to `release/*` can change what an Approve runs. Mitigate with `release/*` protected, `.github/**` under CODEOWNERS for King, and the existing rule that `.github/**` PRs need `gate-change-king`.
+- The Approve covers the whole run at one SHA; nothing in the run reads a different SHA than the one shown in the summary (the SHA is a job output, never re-resolved).
+- Auto-rollback covers the API and web. It does not undo migrations or n8n changes; both are additive and the n8n job has its own rollback.
+- First runs should be `dry-run`, then a real run on a no-op SHA (docs only), before relying on it for a real release.
