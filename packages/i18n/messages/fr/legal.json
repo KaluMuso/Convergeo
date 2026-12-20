@@ -43,7 +43,7 @@
       },
       "tax": {
         "heading": "Régime fiscal",
-        "body": "Convergeo démarre sous le régime de la Turnover Tax (4 %, en dessous du seuil de K800 000) avec une numérotation séquentielle des reçus conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; les reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
+        "body": "Convergeo est enregistré auprès de la ZRA pour la Turnover Tax. Les reçus utilisent une numérotation séquentielle conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; les reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
       },
       "prohibited": {
         "heading": "Usage interdit",
