@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
@@ -139,6 +140,45 @@ def _map_order_confirmed(payload: Mapping[str, Any]) -> tuple[str, ...]:
         format_k(_require_int(payload, "total_ngwee")),
         _require_str(payload, "track_url"),
     )
+
+
+ORDER_TEMPLATES_V2_ENV = "WHATSAPP_ORDER_TEMPLATES_V2"
+_ORDERS_URL_FALLBACK = "https://vergeo5.com/en/account/orders"
+
+
+def order_templates_v2_enabled() -> bool:
+    """Meta must approve ``order_accepted`` / ``out_for_delivery`` first; default OFF."""
+    return os.environ.get(ORDER_TEMPLATES_V2_ENV, "").strip().lower() == "true"
+
+
+def _str_or(payload: Mapping[str, Any], key: str, fallback: str) -> str:
+    value = payload.get(key)
+    return value.strip() if isinstance(value, str) and value.strip() else fallback
+
+
+def _map_order_accepted(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    # {{1}} order ref, {{2}} shop name, {{3}} track URL (docs/ops/whatsapp-templates.md).
+    return (
+        _require_str(payload, "order_reference"),
+        _str_or(payload, "vendor_name", "the shop"),
+        _require_str(payload, "track_url"),
+    )
+
+
+def _map_out_for_delivery(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    # {{1}} order ref, {{2}} delivery note, {{3}} track URL.
+    return (
+        _require_str(payload, "order_reference"),
+        _require_str(payload, "tracking_info"),
+        _str_or(payload, "track_url", _ORDERS_URL_FALLBACK),
+    )
+
+
+# Same events, new wording (King 19 Dec, option B): used only when the V2 switch is on.
+_V2_TEMPLATES: dict[str, tuple[str, Callable[[Mapping[str, Any]], tuple[str, ...]]]] = {
+    "order_confirmed": ("order_accepted", _map_order_accepted),
+    "order_shipped": ("out_for_delivery", _map_out_for_delivery),
+}
 
 
 def _map_payment_received(payload: Mapping[str, Any]) -> tuple[str, ...]:
@@ -616,7 +656,11 @@ def render_whatsapp_template(
     definition = WHATSAPP_TEMPLATES[template_id]
     locale = _locale(payload)
     to_e164 = _require_str(payload, "to")
-    body_parameters = definition.map_variables(payload)
+    meta_template_name = definition.meta_template_name
+    map_variables = definition.map_variables
+    if template_id in _V2_TEMPLATES and order_templates_v2_enabled():
+        meta_template_name, map_variables = _V2_TEMPLATES[template_id]
+    body_parameters = map_variables(payload)
     button_parameters: tuple[str, ...] = ()
     if definition.has_copy_code_button and body_parameters:
         button_parameters = (body_parameters[0],)
@@ -632,7 +676,7 @@ def render_whatsapp_template(
 
     return RenderedWhatsAppTemplate(
         template_id=definition.template_id,
-        meta_template_name=definition.meta_template_name,
+        meta_template_name=meta_template_name,
         language_code=META_LANGUAGE_CODES[locale],
         to_e164=to_e164,
         body_parameters=body_parameters,
