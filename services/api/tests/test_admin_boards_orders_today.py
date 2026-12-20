@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -161,7 +161,7 @@ def test_fake_rejects_unknown_order_columns() -> None:
 
 def test_orders_today_total_is_amount_charged(api_client: TestClient) -> None:
     """Coupon discount is subtracted and a buyer-paid ticket fee is added (as at checkout)."""
-    fake = api_client.app.dependency_overrides[get_supabase_client]()
+    fake = cast(Any, api_client.app).dependency_overrides[get_supabase_client]()
     fake._data["orders"][0]["coupon_discount_ngwee"] = 1_500
     fake._data["orders"][0]["platform_fee_ngwee"] = 300
     response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
@@ -171,7 +171,7 @@ def test_orders_today_total_is_amount_charged(api_client: TestClient) -> None:
 
 
 def test_orders_today_total_never_negative(api_client: TestClient) -> None:
-    fake = api_client.app.dependency_overrides[get_supabase_client]()
+    fake = cast(Any, api_client.app).dependency_overrides[get_supabase_client]()
     fake._data["orders"][0]["coupon_discount_ngwee"] = 50_000
     response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
     assert response.json()["orders"][0]["total_ngwee"] == 0
