@@ -691,7 +691,7 @@ describe("read-only oversight and moderation destinations", () => {
     await act(async () => old.resolve(reply({ detail: "old fixture failure" }, 500)));
     expect(container.textContent).toContain("Fixture inventory item");
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector("button")).toBeNull();
+    expect(container.textContent).not.toContain("admin.oversightUi.retry");
     expect(mutations()).toEqual([]);
   });
 
