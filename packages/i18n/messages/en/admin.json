@@ -79,6 +79,7 @@
     "disputes": "Disputes",
     "orders": "Orders",
     "dispatch": "Dispatch",
+    "codHandover": "COD handover",
     "config": "Configuration",
     "merch": "Merchandising",
     "theme": "Theme presets",
@@ -186,9 +187,7 @@
         "destination": "To {masked}",
         "attempts": "{count, plural, one {# attempt} other {# attempts}}",
         "nextRetry": "Next retry {at}"
-      }
-    },
-    "views": {
+      },
       "codHandover": {
         "title": "COD awaiting handover",
         "subtitle": "Cash-on-delivery dispatches still in flight — cash is collected at handover. Read-only.",
@@ -199,8 +198,14 @@
         "error": "Could not load the COD handover queue.",
         "openOrder": "Open order",
         "codAmount": "Collect {amount}",
-        "paidAtDoor": "Paid at door (mobile money)",
-        "dispatchStatus": "Dispatch"
+        "paidAtDoor": "Paid at door (Mobile Money)",
+        "dispatchStatus": "Dispatch",
+        "hasMore": "Showing the oldest {count} deliveries. More are waiting, so check each order before treating this list as complete.",
+        "statuses": {
+          "requested": "Requested",
+          "accepted": "Accepted",
+          "picked_up": "Picked up"
+        }
       }
     }
   },

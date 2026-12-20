@@ -16,6 +16,9 @@ from pydantic import BaseModel
 boards_router = APIRouter(prefix="/boards", tags=["admin-boards"])
 
 _ACTIVE_DISPATCH = ("requested", "accepted", "picked_up")
+# One page. Fetch one extra row so the board can say plainly when more are waiting
+# (a silent cut-off could hide a rider who still owes cash).
+_PAGE_SIZE = 25
 
 
 class ServiceRoleClient(Protocol):
@@ -34,6 +37,7 @@ class CodHandoverRow(BaseModel):
 
 class CodHandoverBoardOut(BaseModel):
     items: list[CodHandoverRow]
+    has_more: bool = False
 
 
 def _collect_ngwee(dispatch_id: str) -> int:
@@ -66,10 +70,12 @@ def cod_handover_board(
         .gt("cod_amount_ngwee", 0)
         .in_("status", list(_ACTIVE_DISPATCH))
         .order("requested_at", desc=False)
-        .limit(100)
+        .limit(_PAGE_SIZE + 1)
         .execute()
     )
-    rows = response.data if isinstance(response.data, list) else []
+    all_rows = response.data if isinstance(response.data, list) else []
+    has_more = len(all_rows) > _PAGE_SIZE
+    rows = all_rows[:_PAGE_SIZE]
     vendor_ids: set[str] = set()
     parsed: list[dict[str, Any]] = []
     for row in rows:
@@ -109,7 +115,7 @@ def cod_handover_board(
                 requested_at=_parse_timestamp(row.get("requested_at")),
             )
         )
-    return CodHandoverBoardOut(items=items)
+    return CodHandoverBoardOut(items=items, has_more=has_more)
 
 
 admin_router.include_router(boards_router)

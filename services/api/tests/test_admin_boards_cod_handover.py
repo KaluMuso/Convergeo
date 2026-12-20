@@ -95,9 +95,7 @@ def test_board_shows_settlement_aware_collect_not_raw_snapshot(
         "app.routers.admin_boards_cod_handover._collect_ngwee",
         fake_collect,
     )
-    service = _service(
-        dispatch_id=dispatch_id, order_id=order_id, cod_snapshot_ngwee=COD_SNAPSHOT
-    )
+    service = _service(dispatch_id=dispatch_id, order_id=order_id, cod_snapshot_ngwee=COD_SNAPSHOT)
     out = cod_handover_board(service)
     assert len(out.items) == 1
     assert out.items[0].cod_amount_ngwee == 0
@@ -110,8 +108,55 @@ def test_board_shows_snapshot_when_cash_still_due(monkeypatch: pytest.MonkeyPatc
         "app.routers.admin_boards_cod_handover._collect_ngwee",
         lambda d_id: COD_SNAPSHOT if d_id == dispatch_id else 0,
     )
-    service = _service(
-        dispatch_id=dispatch_id, order_id=order_id, cod_snapshot_ngwee=COD_SNAPSHOT
-    )
+    service = _service(dispatch_id=dispatch_id, order_id=order_id, cod_snapshot_ngwee=COD_SNAPSHOT)
     out = cod_handover_board(service)
     assert out.items[0].cod_amount_ngwee == COD_SNAPSHOT
+
+
+def test_board_says_so_when_more_than_one_page_is_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A silent cut-off could hide a rider who owes cash: has_more must be true."""
+    monkeypatch.setattr(
+        "app.routers.admin_boards_cod_handover._collect_ngwee", lambda _d: COD_SNAPSHOT
+    )
+    vendor_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    rows = []
+    for _ in range(26):
+        order_id = str(uuid.uuid4())
+        rows.append(
+            {
+                "id": str(uuid.uuid4()),
+                "order_id": order_id,
+                "status": "accepted",
+                "cod_amount_ngwee": COD_SNAPSHOT,
+                "requested_at": "2026-12-20T10:00:00+00:00",
+                "orders": {
+                    "id": order_id,
+                    "status": "shipped",
+                    "vendor_id": vendor_id,
+                    "cod": True,
+                },
+            }
+        )
+    service = MagicMock()
+    service.client = _FakeClient(
+        dispatches=rows, vendors=[{"id": vendor_id, "display_name": "Pilot Shop"}]
+    )
+    out = cod_handover_board(service)
+    assert len(out.items) == 25
+    assert out.has_more is True
+
+
+def test_board_has_more_false_for_a_single_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.routers.admin_boards_cod_handover._collect_ngwee", lambda _d: COD_SNAPSHOT
+    )
+    out = cod_handover_board(
+        _service(
+            dispatch_id=str(uuid.uuid4()),
+            order_id=str(uuid.uuid4()),
+            cod_snapshot_ngwee=COD_SNAPSHOT,
+        )
+    )
+    assert out.has_more is False
