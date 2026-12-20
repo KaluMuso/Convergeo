@@ -90,6 +90,7 @@
     "statRating": "评分",
     "statReviews": "评价",
     "statListings": "商品",
+    "statListingsCount": "{count, plural, other {# 件商品}}",
     "statOrders": "订单",
     "offeringsAria": "此店出售的商品",
     "tabProducts": "商品",
