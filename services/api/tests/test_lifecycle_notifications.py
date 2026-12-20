@@ -350,3 +350,57 @@ def test_committed_confirm_transition_reaches_the_notifier(
     )
     state._notify_committed_transition(ORDER_ID, "confirmed")
     assert seen == [(ORDER_ID, "confirmed")]
+
+
+def test_accept_total_is_net_of_the_coupon_like_the_order_page() -> None:
+    client = _client()
+    client.tables["orders"].rows[0]["coupon_discount_ngwee"] = 1500
+
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+
+    (row,) = _outbox(client)
+    assert row["payload"]["total_ngwee"] == 2 * 5000 + 1500 + 2000 - 1500
+
+
+def test_accept_total_never_goes_negative_on_an_oversized_coupon() -> None:
+    client = _client()
+    client.tables["orders"].rows[0]["coupon_discount_ngwee"] = 999_999
+
+    lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+
+    (row,) = _outbox(client)
+    assert row["payload"]["total_ngwee"] == 0
+
+
+def test_accept_total_matches_the_customer_order_summary() -> None:
+    """One formula for the message and the order page, with and without a coupon."""
+    from app.routers.customer_orders import (
+        OrderItemSummary,
+        _build_order_summary,
+        _order_discount_ngwee,
+    )
+
+    for discount in (0, 1500):
+        client = _client()
+        order_row = client.tables["orders"].rows[0]
+        order_row["coupon_discount_ngwee"] = discount
+        lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
+        (row,) = _outbox(client)
+        items = [
+            OrderItemSummary(id="a", title="A", qty=2, unit_price_ngwee=5000),
+            OrderItemSummary(id="b", title="B", qty=1, unit_price_ngwee=1500),
+        ]
+        summary = _build_order_summary(
+            order_row={
+                **order_row,
+                "status": "confirmed",
+                "fulfilment": "delivery",
+                "cod": True,
+                "created_at": "2026-12-20T00:00:00Z",
+            },
+            vendor_name="Vergeo Gadgets",
+            items=items,
+            paid=False,
+        )
+        assert _order_discount_ngwee(order_row) == discount
+        assert row["payload"]["total_ngwee"] == summary.total_ngwee

@@ -89,9 +89,9 @@ def _emit_order_event(
 def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -> dict[str, Any]:
     """Facts the customer's "order accepted" message needs: total and shop name.
 
-    ``orders`` has no total column, so it is the order lines plus the delivery fee (the same
-    total the vendor queue and disputes show). Raises when the lines cannot be read, so a
-    wrong or missing total is never sent: the caller logs and the outbox row is not queued.
+    ``orders`` has no total column, so it is the order lines plus the delivery fee minus the coupon
+    discount: the same total the customer's order page shows. Raises when the lines cannot be
+    read, so a wrong or missing total is never sent: the caller logs and no outbox row is queued.
     """
     items = _rows_of(
         client.table("order_items")
@@ -104,12 +104,17 @@ def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -
     total = sum(int(row["qty"]) * int(row["unit_price_ngwee"]) for row in items)
     order = _one(
         client.table("orders")
-        .select("delivery_fee_ngwee")
+        .select("delivery_fee_ngwee, coupon_discount_ngwee")
         .eq("id", order_id)
         .maybe_single()
         .execute()
     )
     total += int((order or {}).get("delivery_fee_ngwee") or 0)
+    # Net of the coupon, exactly what the customer's order page shows as the total.
+    discount = (order or {}).get("coupon_discount_ngwee")
+    if isinstance(discount, int) and not isinstance(discount, bool) and discount > 0:
+        total -= discount
+    total = max(total, 0)
     # The links are set here too: the email-context lookup is best effort and can come back
     # empty, and the WhatsApp message cannot render without its track link.
     extras: dict[str, Any] = {"total_ngwee": total, **order_links(order_id)}
