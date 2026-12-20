@@ -12,7 +12,9 @@ A PR passes when ANY of:
   * it changes no database files (``supabase/migrations/``, ``supabase/config.toml``,
     ``supabase/seed.sql``);
   * every changed database file is a newly ADDED ``supabase/migrations/<14 digits>_name.sql``
-    whose version is already recorded in staging's ``supabase_migrations.schema_migrations``;
+    whose version AND applied statements (whitespace/``;``-insensitive fingerprint of
+    ``schema_migrations.statements`` vs the file at the PR head) are already recorded on staging,
+    so a migration edited after its staging push no longer passes;
   * it carries ``staging-pushed`` applied by King himself (same actor and freshness rules as the
     Review verdict gate: stale after a new head, ignored when applied by a GitHub App).
 Anything else (unrecorded or edited/renamed/removed migration, DB unreachable, secret missing, URL
@@ -24,10 +26,12 @@ Result: a check run named "Staging migrations" on the head SHA of the Review ver
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 
 import review_verdict as rv
 
@@ -47,13 +51,28 @@ def _is_db_path(path: str) -> bool:
     return bool(path) and (path.startswith(rv.MIGRATION_PREFIX) or path in rv.MIGRATION_PATHS)
 
 
-def migrations_recorded_on_staging(
-    changes: list[tuple[str, str, str]], recorded: set[str]
-) -> tuple[bool, str]:
-    """True when every database change is an added migration file already recorded on staging.
+def content_fingerprint(text: str) -> str:
+    """md5 of the SQL with every whitespace run and ``;`` removed.
 
-    ``changes`` are (status, filename, previous_filename). Edited, renamed, removed files, and
-    config.toml / seed.sql are never covered: fail closed.
+    Staging's ``schema_migrations.statements`` holds the statements the CLI applied; the same
+    normalisation is done in SQL (see ``staging_versions``). It proves the file at the PR head has
+    the same statements that were applied, so an edit after the staging push no longer matches.
+    Comments the CLI drops make a file look different: that fails closed to the King label.
+    """
+    return hashlib.md5(re.sub(r"[\s;]+", "", text).encode("utf-8")).hexdigest()
+
+
+def migrations_recorded_on_staging(
+    changes: list[tuple[str, str, str]],
+    recorded: dict[str, str],
+    content_of: Callable[[str], str | None],
+) -> tuple[bool, str]:
+    """True when every database change is an added migration file whose version AND statements
+    are already recorded on staging.
+
+    ``changes`` are (status, filename, previous_filename); ``recorded`` maps version to the
+    fingerprint of the applied statements; ``content_of(path)`` returns the file at the PR head.
+    Edited, renamed, removed files, and config.toml / seed.sql are never covered: fail closed.
     """
     relevant = [c for c in changes if _is_db_path(c[1]) or _is_db_path(c[2])]
     if not relevant:
@@ -66,6 +85,12 @@ def migrations_recorded_on_staging(
             return False, f"'{filename}' is not a <14-digit version>_name.sql migration"
         if version not in recorded:
             return False, f"version {version} is not recorded on staging yet"
+        text = content_of(filename)
+        if text is None or content_fingerprint(text) != recorded[version]:
+            return False, (
+                f"version {version} is on staging but the file's statements differ from what was "
+                "applied (edited since the push, or comments the CLI drops)"
+            )
     return True, f"all {len(relevant)} migration file(s) are recorded on staging"
 
 
@@ -82,8 +107,8 @@ def _migration_changes(repo: str, number: str) -> list[tuple[str, str, str]]:
     return rows
 
 
-def staging_versions(url: str) -> set[str] | None:
-    """Versions recorded on staging via the read-only role, or None (unreachable/refused URL).
+def staging_versions(url: str) -> dict[str, str] | None:
+    """{version: fingerprint of applied statements} from staging via the read-only role, or None.
 
     The URL is passed to psql as an argument only (GitHub masks the secret in logs) and no
     connection detail is printed on errors.
@@ -94,14 +119,31 @@ def staging_versions(url: str) -> set[str] | None:
     try:
         out = subprocess.run(
             ["psql", "-X", "-At", "-v", "ON_ERROR_STOP=1", url, "-c",
-             "select version from supabase_migrations.schema_migrations"],
+             "select version || ' ' || md5(regexp_replace("
+             "coalesce(array_to_string(statements, ''), ''), '[\\s;]+', '', 'g')) "
+             "from supabase_migrations.schema_migrations"],
             check=True, capture_output=True, text=True, timeout=45,
             env={**os.environ, "PGCONNECT_TIMEOUT": "15"},
         ).stdout
     except (subprocess.SubprocessError, OSError):
         print("::warning::could not read staging's migration list.")
         return None
-    return {line.strip() for line in out.splitlines() if line.strip()}
+    result: dict[str, str] = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            result[parts[0]] = parts[1]
+    return result
+
+
+def _file_at_head(repo: str, path: str, head_sha: str) -> str | None:
+    try:
+        return rv._gh(
+            "api", "-H", "Accept: application/vnd.github.raw",
+            f"repos/{repo}/contents/{path}?ref={head_sha}",
+        )
+    except subprocess.CalledProcessError:
+        return None
 
 
 def king_label_is_fresh(repo: str, number: str, head_sha: str, labels: set[str]) -> bool:
@@ -135,7 +177,9 @@ def evaluate_pr(repo: str, number: str, head_sha: str) -> tuple[bool, str]:
     versions = staging_versions(url)
     if versions is None:
         return False, f"#{number}: could not read staging; use the '{rv.STAGING_PUSHED}' label."
-    ok, why = migrations_recorded_on_staging(_migration_changes(repo, number), versions)
+    ok, why = migrations_recorded_on_staging(
+        _migration_changes(repo, number), versions, lambda path: _file_at_head(repo, path, head_sha)
+    )
     if ok:
         return True, f"#{number}: {why}."
     return False, f"#{number}: {why}. Run scripts/ops/push-staging.ps1 {number}."
@@ -155,6 +199,11 @@ def main() -> int:
     repo = os.environ["REPO"]
     head_sha = os.environ["HEAD_SHA"]
     numbers = os.environ.get("PR_NUMBERS", "").split()
+    if not numbers:
+        # `workflow_run.pull_requests` is empty for fork PRs: look the PR up by head SHA.
+        found = rv._gh("api", f"repos/{repo}/commits/{head_sha}/pulls", "--jq",
+                       '.[]|select(.state=="open")|.number')
+        numbers = found.split()
     if not numbers:
         print("No same-repo PR on this run (fork or push); nothing to check.")
         return 0

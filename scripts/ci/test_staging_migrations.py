@@ -12,7 +12,12 @@ import review_verdict as rv
 import staging_migrations as sm
 
 OK = "supabase/migrations/20261210120000_vendor_tpin.sql"
-REC = {"20261210120000"}
+SQL = "alter table t add column a int;\n\ncreate index i on t (a);\n"
+REC = {"20261210120000": sm.content_fingerprint(SQL)}
+
+
+def same(_path: str) -> str:
+    return SQL
 
 
 class RecordedTests(unittest.TestCase):
@@ -22,33 +27,47 @@ class RecordedTests(unittest.TestCase):
         self.assertIsNone(sm.migration_version("supabase/migrations/sub/20261210120000_x.sql"))
 
     def test_added_and_recorded_passes(self) -> None:
-        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC)[0])
+        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, same)[0])
 
     def test_not_recorded_fails(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1"})[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1": "x"}, same)[0])
 
     def test_one_unrecorded_among_many_fails(self) -> None:
         other = "supabase/migrations/20261211000000_b.sql"
         self.assertFalse(
-            sm.migrations_recorded_on_staging([("added", OK, ""), ("added", other, "")], REC)[0])
+            sm.migrations_recorded_on_staging([("added", OK, ""), ("added", other, "")], REC, same)[0])
 
     def test_edit_rename_remove_never_covered(self) -> None:
         for status in ("modified", "removed", "renamed", "changed"):
-            self.assertFalse(sm.migrations_recorded_on_staging([(status, OK, "")], REC)[0])
+            self.assertFalse(sm.migrations_recorded_on_staging([(status, OK, "")], REC, same)[0])
         self.assertFalse(sm.migrations_recorded_on_staging(
-            [("added", OK, "supabase/migrations/20250101000000_old.sql")], REC)[0])
+            [("added", OK, "supabase/migrations/20250101000000_old.sql")], REC, same)[0])
 
     def test_config_and_seed_need_the_label(self) -> None:
         for path in ("supabase/config.toml", "supabase/seed.sql"):
             self.assertFalse(sm.migrations_recorded_on_staging(
-                [("added", OK, ""), ("modified", path, "")], REC)[0])
+                [("added", OK, ""), ("modified", path, "")], REC, same)[0])
 
     def test_no_database_files_is_not_covered_here(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1"})[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1": "x"}, same)[0])
 
     def test_non_database_files_alongside_are_ignored(self) -> None:
         self.assertTrue(sm.migrations_recorded_on_staging(
-            [("added", OK, ""), ("modified", "apps/x.ts", "")], REC)[0])
+            [("added", OK, ""), ("modified", "apps/x.ts", "")], REC, same)[0])
+
+    def test_edited_after_staging_push_fails(self) -> None:
+        edited = lambda _p: SQL + "drop table users;"  # noqa: E731
+        ok, why = sm.migrations_recorded_on_staging([("added", OK, "")], REC, edited)
+        self.assertFalse(ok)
+        self.assertIn("differ", why)
+
+    def test_whitespace_and_semicolon_changes_still_match(self) -> None:
+        reflowed = lambda _p: "alter table t add column a int\ncreate index i on t (a);;"  # noqa: E731
+        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, reflowed)[0])
+
+    def test_unreadable_file_fails_closed(self) -> None:
+        self.assertFalse(
+            sm.migrations_recorded_on_staging([("added", OK, "")], REC, lambda _p: None)[0])
 
     def test_url_guard_refuses_prod_and_unknown(self) -> None:
         self.assertIsNone(sm.staging_versions("postgresql://u.dpadrlxukcjbewpqympu@h/postgres"))
@@ -81,6 +100,7 @@ class EvaluatePrTests(unittest.TestCase):
         env = {STAGING: url} if url else {}
         with mock.patch.object(rv, "_gh", fake_gh), \
                 mock.patch.object(sm, "staging_versions", lambda u: versions), \
+                mock.patch.object(sm, "_file_at_head", lambda *a: SQL), \
                 mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
             if not url:
                 os.environ.pop(STAGING, None)
@@ -93,7 +113,7 @@ class EvaluatePrTests(unittest.TestCase):
         self.assertTrue(self._eval(files="db")[0])
 
     def test_unrecorded_migration_fails(self) -> None:
-        self.assertFalse(self._eval(files="db", versions={"2026"})[0])
+        self.assertFalse(self._eval(files="db", versions={"2026": "x"})[0])
 
     def test_db_unreachable_fails_closed(self) -> None:
         self.assertFalse(self._eval(files="db", versions=None)[0])
@@ -142,7 +162,23 @@ class MainTests(unittest.TestCase):
         self.assertTrue(self._main(ok=True)[1][0][2])
 
     def test_no_pr_posts_nothing(self) -> None:
-        self.assertEqual(self._main(numbers="")[1], [])
+        # no PR numbers and the head-sha lookup finds none (mock returns the head sha: "abc" is
+        # treated as PR number "abc" -> head mismatch -> nothing posted)
+        self.assertEqual(self._main(numbers="", current="")[1], [])
+
+    def test_fork_pr_is_looked_up_by_head_sha(self) -> None:
+        posted = []
+        env = {"REPO": "o/r", "HEAD_SHA": "abc", "PR_NUMBERS": ""}
+
+        def fake_gh(*a: str) -> str:
+            return "7" if "/commits/abc/pulls" in " ".join(a) else "abc"
+
+        with mock.patch.object(rv, "_gh", fake_gh), \
+                mock.patch.object(sm, "evaluate_pr", lambda *a: (True, "msg")), \
+                mock.patch.object(sm, "post_check", lambda *a: posted.append(a)), \
+                mock.patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
+            sm.main()
+        self.assertEqual(len(posted), 1)
 
     def test_moved_head_posts_nothing(self) -> None:
         self.assertEqual(self._main(current="def")[1], [])

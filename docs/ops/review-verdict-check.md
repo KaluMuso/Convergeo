@@ -55,7 +55,9 @@ uses the **default branch's** copy of the workflow, never the PR's. It checks ou
 
 Passes when: the PR has no database files; or every database file is a newly *added*
 `supabase/migrations/<14 digits>_name.sql` whose version is already in staging's
-`supabase_migrations.schema_migrations`; or the PR has `staging-pushed` applied by King himself (no App,
+`supabase_migrations.schema_migrations` **and** whose statements match what staging applied (md5 of the
+SQL with whitespace and `;` removed, compared with the `statements` column), so a migration edited after
+its staging push fails; or the PR has `staging-pushed` applied by King himself (no App,
 not stale). Edited/renamed/removed migrations, `config.toml`, `seed.sql`, an unreachable DB, a missing secret
 or a URL that is not staging-only fail closed. Prod is never contacted. Workflow and script edits need
 `gate-change-king` (they are in the gate paths).
