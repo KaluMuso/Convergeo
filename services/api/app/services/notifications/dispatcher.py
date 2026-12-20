@@ -23,6 +23,7 @@ from app.services.notifications.dedupe import (
 )
 from app.services.notifications.fallback import (
     DeliveryContext,
+    channel_consented,
     channel_enabled,
     enqueue_fallback_row,
     log_fallback_decision,
@@ -155,7 +156,25 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
+#: Marketing topics that need an ACTIVE subscription: ``notif_prefs[<template>] is True``.
+#: Missing, null, false or any other value (e.g. a revoked subscription) means no send.
+TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
+
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+
+
+def marketing_consent_ok(
+    channel: str, recipient: dict[str, Any], notif_prefs: dict[str, Any]
+) -> bool:
+    """True only with an explicit channel preference (and, for WhatsApp, an opt-in timestamp)."""
+    if channel == "sms":
+        # Marketing is never sent by SMS, whatever the stored preference says.
+        return False
+    if not channel_consented(channel, notif_prefs):
+        return False
+    if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
+        return False
+    return True
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -763,6 +782,60 @@ class NotificationDispatcher:
                 return "skipped"
             channel = "email"
 
+        if (
+            template_name in TOPIC_OPT_OUT_TEMPLATES
+            and recipient
+            and notif_prefs.get(template_name) is not True
+        ):
+            # Topic-level subscription (e.g. review requests) must be active, checked at
+            # dispatch time so a revoke after enqueue still wins. With no profile loaded the
+            # marketing block below retries and then suppresses.
+            self.mark_suppressed(row_id, reason="topic_not_subscribed", payload=original_payload)
+            return "skipped"
+
+        if is_marketing_template(template_name):
+            # Marketing fails closed on the FINAL channel: no profile (or a failed lookup),
+            # a missing/null preference, or (WhatsApp) no recorded opt-in timestamp = no send.
+            if not recipient:
+                attempts = int(fresh.get("attempts", 0)) + 1
+                if attempts >= self._max_attempts:
+                    self.mark_suppressed(
+                        row_id, reason="marketing_consent_unknown", payload=original_payload
+                    )
+                    return "skipped"
+                self.schedule_retry(
+                    row_id,
+                    attempts=attempts,
+                    next_retry_at=now
+                    + timedelta(
+                        seconds=compute_backoff_seconds(
+                            attempts, base_seconds=self._backoff_base_seconds
+                        )
+                    ),
+                )
+                return "retried"
+            if not marketing_consent_ok(channel, recipient, notif_prefs):
+                # Try a channel the person explicitly consented to before giving up (e.g.
+                # email yes, WhatsApp opt-in timestamp missing). Never a channel without consent.
+                # Marketing never falls back to SMS (paid, no per-message consent trail).
+                alternatives = ("email",)
+                consented = next(
+                    (
+                        alt
+                        for alt in alternatives
+                        if alt != channel and marketing_consent_ok(alt, recipient, notif_prefs)
+                    ),
+                    None,
+                )
+                if consented is None:
+                    self.mark_suppressed(
+                        row_id,
+                        reason="marketing_opt_out",
+                        payload=original_payload,
+                    )
+                    return "skipped"
+                channel = consented
+
         adapter = self._adapters.get(channel)
         if adapter is None:
             logger.error("No adapter registered for channel", extra={"channel": channel})
@@ -824,6 +897,16 @@ class NotificationDispatcher:
             payload=send_payload,
         )
 
+        if is_marketing_template(template_name) and not self._marketing_consent_still_valid(
+            channel, template_name, recipient_id
+        ):
+            # A STOP (or a revoke) can land while we waited on pacing or resolved secrets.
+            # Re-read consent as the last step before the provider call: no send, no fallback.
+            self.mark_suppressed(
+                row_id, reason="consent_revoked_before_send", payload=original_payload
+            )
+            return "skipped"
+
         # Record the attempt under the claim before the provider call; if we no longer own the
         # row, or the marker cannot be written, nothing is sent.
         if not self.mark_send_started(row_id, payload=original_payload, now=now):
@@ -882,6 +965,27 @@ class NotificationDispatcher:
         ):
             return "skipped"
         return "retried"
+
+    def _marketing_consent_still_valid(
+        self, channel: str, template_name: str | None, recipient_id: Any
+    ) -> bool:
+        """Fresh read of the recipient's consent for the final channel; any doubt = False."""
+        if recipient_id is None:
+            return False
+        try:
+            fresh_recipient = self.fetch_recipient(str(recipient_id))
+        except Exception:
+            logger.warning("consent re-check failed; not sending", exc_info=True)
+            return False
+        if not fresh_recipient:
+            return False
+        raw = fresh_recipient.get("notif_prefs")
+        prefs = raw if isinstance(raw, dict) else {}
+        if not marketing_consent_ok(channel, fresh_recipient, prefs):
+            return False
+        if template_name in TOPIC_OPT_OUT_TEMPLATES and prefs.get(template_name) is not True:
+            return False
+        return True
 
     async def _apply_channel_pace(self, channel: str, *, now: datetime) -> None:
         pace = self._channel_pace_seconds.get(channel, 0.0)
