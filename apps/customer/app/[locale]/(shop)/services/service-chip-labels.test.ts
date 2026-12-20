@@ -32,6 +32,9 @@ describe("service category chips", () => {
       for (const slug of ARCHETYPE_CHIPS) {
         const label = labels[slug];
         expect(label, `${locale} ${slug}`).toEqual(expect.any(String));
+        if (typeof label !== "string") {
+          return;
+        }
         expect(label, `${locale} ${slug}`).not.toBe(slug);
         expect(label.length, `${locale} ${slug}`).toBeGreaterThan(0);
       }
