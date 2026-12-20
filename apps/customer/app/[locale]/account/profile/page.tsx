@@ -76,6 +76,8 @@ export default async function AccountProfilePage({ params }: PageProps) {
               bem: t("locales.bem"),
               nya: t("locales.nya"),
               fr: t("locales.fr"),
+              zh: t("locales.zh"),
+              sw: t("locales.sw"),
             },
           }}
         />
