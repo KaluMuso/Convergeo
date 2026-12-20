@@ -60,6 +60,7 @@ from app.services.logistics.delivery_pricing import (
     base_group_fee,
     price_checkout_delivery,
 )
+from app.services.notifications.checkout_phone_fallback import fallback_flag_enabled
 from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
 from app.services.payments.state import expire_checkout_group_if_unpaid
@@ -256,6 +257,9 @@ class ContactStepResponse(BaseModel):
     verified: bool
     phone: str | None = None
     skipped: bool = False
+    #: Set only when ``whatsapp_checkout_phone_fallback`` is ON and the typed (unverified)
+    #: number would receive order WhatsApp updates; the review step shows it.
+    whatsapp_updates_phone: str | None = None
 
 
 class GroupFulfilmentChoice(BaseModel):
@@ -1615,6 +1619,11 @@ async def send_contact_phone_otp(
     )
 
 
+def _whatsapp_updates_phone(service: ServiceRoleClient, normalized: str) -> str | None:
+    """The typed number, when the WhatsApp checkout-phone fallback is ON (else None)."""
+    return normalized if fallback_flag_enabled(service.client) else None
+
+
 def _save_unverified_contact_phone(
     service: ServiceRoleClient, user_id: str, body: ContactStepRequest
 ) -> ContactStepResponse:
@@ -1639,7 +1648,12 @@ def _save_unverified_contact_phone(
         )
     if not body.session_id:
         # Checked only; the client saves it once the checkout session exists.
-        return ContactStepResponse(verified=False, phone=normalized, skipped=False)
+        return ContactStepResponse(
+            verified=False,
+            phone=normalized,
+            skipped=False,
+            whatsapp_updates_phone=_whatsapp_updates_phone(service, normalized),
+        )
     _fetch_checkout_group(service, body.session_id, user_id)
     service.client.table("checkout_groups").update({"contact_phone": normalized}).eq(
         "id", body.session_id
@@ -1647,7 +1661,12 @@ def _save_unverified_contact_phone(
     # Also reached when Supabase Auth was unreachable (a verified buyer then looks
     # unverified); harmless, since COD is refused too, but leave a trace.
     logger.info("checkout.unverified_contact_phone_saved", extra={"user_id": user_id})
-    return ContactStepResponse(verified=False, phone=normalized, skipped=False)
+    return ContactStepResponse(
+        verified=False,
+        phone=normalized,
+        skipped=False,
+        whatsapp_updates_phone=_whatsapp_updates_phone(service, normalized),
+    )
 
 
 @router.post("/steps/contact", response_model=ContactStepResponse)

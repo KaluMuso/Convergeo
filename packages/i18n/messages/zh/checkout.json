@@ -335,7 +335,8 @@
       "platformFee": "票务服务费",
       "discount": "优惠券 {code}",
       "estimatedReady": "预计 {date} 备妥",
-      "estimatedDelivery": "预计 {date} 送达"
+      "estimatedDelivery": "预计 {date} 送达",
+      "whatsappUpdatesTo": "WhatsApp 更新将发送至 {number}"
     },
     "pending": {
       "pageTitle": "在手机上付款",

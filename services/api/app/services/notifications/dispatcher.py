@@ -16,6 +16,7 @@ from app.services.notifications.adapters.base import (
 )
 from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
+from app.services.notifications.checkout_phone_fallback import lookup_checkout_contact_phone
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
     is_pending_dispatch,
@@ -762,6 +763,18 @@ class NotificationDispatcher:
                 )
                 return "skipped"
             channel = "email"
+
+        if channel == "whatsapp" and not payload_dict.get("to") and recipient_id is not None:
+            # No confirmed profile phone (email sign-up): pilot fallback to the checkout contact
+            # phone for order-status templates only. WhatsApp only, never SMS; flag default OFF.
+            fallback_phone = lookup_checkout_contact_phone(
+                self.client,
+                template=template_name,
+                payload=payload_dict,
+                user_id=str(recipient_id),
+            )
+            if fallback_phone:
+                payload_dict["to"] = fallback_phone
 
         adapter = self._adapters.get(channel)
         if adapter is None:
