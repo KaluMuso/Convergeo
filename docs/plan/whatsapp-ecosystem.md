@@ -269,9 +269,9 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - AT: first accept wins and a second accept is idempotent; offer to a suspended rider refused; offers respect the cash cap and zone; an expired offer cannot be accepted; customer address revealed only after accept and only to the accepted rider; courier cannot read other riders' or companies' jobs (RLS and handler tests); a failed or refused delivery moves the order through the existing failed/return lane via guarded transitions; admin alert after 3 missed offers.
 
-**A13. Order message map templates and copy.** Register the section 11 templates (names, variables, buttons) in the template registry, submit new ones to Meta in English, merge confirmed+paid, apply the COD wording fix; no handler hardcodes strings.
+**A13. Order message map templates and copy.** Register the section 11 templates **and every W step's fallback template** (window rule above: `courier_picked_up`, `courier_job_assigned`, vendor-ready and assigned-rider notices) (names, variables, buttons) in the template registry, submit new ones to Meta in English, merge confirmed+paid, apply the COD wording fix; no handler hardcodes strings.
 
-- AT: every template in section 11 exists in the registry with matching variable and button counts (test); no template carries more than 3 quick-reply buttons; COD templates say cash, never Mobile Money; `pay_at_door` off means no COD template can be sent; messages per order for each type are measured in the staging walk (A10 report).
+- AT: a W step triggered from the app with a closed window sends its fallback template (or nothing in WhatsApp) and never a session message; an expired W is never queued; every template in section 11 exists in the registry with matching variable and button counts (test); no template carries more than 3 quick-reply buttons; COD templates say cash, never Mobile Money; `pay_at_door` off means no COD template can be sent; messages per order for each type are measured in the staging walk (A10 report).
 
 ## 9. Open questions for King
 
@@ -293,6 +293,8 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 ## 11. End-to-end order message map
 
 Legend: **T** = utility template (out of window, billed), **W** = in-window session message (billed after the first 1,000/month), **B** = buttons on that message, **[code]** = a code is carried. "In-app/email" means no WhatsApp message is sent (cost lever). Customer, Vendor, Courier (rider or courier-company dispatcher), Admin. Message counts feed section 16.
+
+**Window rule (applies to every **W** in this section).** A W message may only be sent if the recipient messaged the number in the last 24 hours (`wa_sessions.last_inbound_at`). Many steps are triggered from the app or web (a rider entering a code in the courier app, a vendor tapping Ready in the vendor app) by people who may not have an open window. Every W therefore has a **declared fallback**, chosen at send time by the window check: (1) if the window is open, send the W; (2) otherwise send the step's approved **utility template** where one exists (for rider instructions: `courier_job_assigned` already carries pickup point and the "ask for the code" instruction, and `courier_picked_up` carries drop-off landmark and the delivery-code reminder); (3) otherwise show it **in the app** (the person triggered it there, so the result is already on screen) and write nothing to WhatsApp. An expired session reply is never queued for later. The fallback templates are part of the A13 inventory, and section 16 costs each W at the template rate when the window is likely closed (the 16.1 counts are the in-window case; the closed-window case adds about +1 T per app-triggered step, bounded by the cap in 16.4).
 
 ### 11.1 Delivery, Mobile Money (prepaid)
 
