@@ -117,7 +117,7 @@ Main list: Orders · Price and stock · Add product · My balance · Questions a
 - **Add product Flow**: name, category, unit/specs, price, stock, up to 3 photos (≤ 8 later in the app) → creates a **draft** listing / proposed catalog product (same pending-approval path as the web proposer; invisible and unbuyable until approved). This replaces the WAHA intake lane (section 7).
 - **My balance**: read only: released balance, held in escrow, last payout date and status. Shows the payout-method _status_ ("MTN ending 9005") but never changes it; a "Change payout number" row sends a secure app link (authenticated session in the vendor app), nothing more.
 - **Questions and RFQs**: list open customer questions (listing-anchored enquiries) and RFQs with a "Reply" Flow (short text or quote amount in ngwee-validated numeric field). Replies are vendor-authored; AI may suggest in-app but never auto-sends.
-- **Weekly summary**: utility template pushed by schedule (orders, earnings released, low stock). Opt-out per vendor; falls back to email.
+- **Weekly summary**: **email by default**; WhatsApp utility template only if the vendor opts in (orders, earnings released, low stock). Opt-out per vendor.
 
 ### 3.4 Admin (allowlisted, step-up)
 
@@ -188,7 +188,7 @@ Reading: the **lean design is roughly $0.04 per order without marketing**; the n
 5. **Bot replies are terse and batched**: lists instead of one message per row; no "typing" or acknowledgement-only messages; no echoing the menu after every action (a single "Done. Menu?" button).
 6. **Window reuse**: queue non-urgent notifications for a person while their window is open and merge into one message (digest) rather than separate templates; since utility in-window is now billed per message, merging is what saves money.
 7. **Click-to-WhatsApp ads** (Phase D) open a free 7-day entry window for lead capture and vendor recruitment.
-8. **Hard stops (atomic reservation)**: before any billable send the API atomically **reserves** the estimated cost against the cap (counting outstanding unsettled sends); the reservation is settled from delivery statuses or released on failure/expiry. Delivery-only accounting is used only for reconciliation, never for enforcement. A concurrent-batch test near the cap is mandatory. Further: unknown-sender daily reply budget, per-phone daily cap, and an in-app **WhatsApp spend ledger** (`wa_spend_ledger`: category, count, estimated USD from rates in `platform_config`) with alerts at 70% and a hard stop at 100% of a monthly total cap (King sets it; marketing sub-cap $15). Utility/transactional are never blocked by the marketing cap; they are blocked only by a separate, higher emergency cap that falls back to SMS/email and pages ops.
+8. **Hard stops (atomic reservation)**: before any billable send the API atomically **reserves** the estimated cost against the cap (counting outstanding unsettled sends); the reservation is settled from delivery statuses or released on failure/expiry. Delivery-only accounting is used only for reconciliation, never for enforcement. A concurrent-batch test near the cap is mandatory. Further: unknown-sender daily reply budget, per-phone daily cap, and an in-app **WhatsApp spend ledger** (`wa_spend_ledger`: category, count, estimated USD from rates in `platform_config`) with an alert to King at 80% and a hard stop at 100% of the $60 monthly total cap (King, 20 Dec; marketing sub-cap $15). Utility/transactional are never blocked by the marketing cap; they are blocked only by a separate, higher emergency cap that falls back to SMS/email and pages ops.
 9. **Weekly cost report** from `wa_spend_ledger` reconciled against Meta's billing export (mismatch over 10% = alert).
 
 ## 6. Compliance and Meta policy notes
@@ -241,7 +241,7 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - AT: tracking with wrong phone discloses nothing (same reply as not found); unknown daily reply budget enforced; handoff creates exactly one ticket per conversation per 24h and notifies support; no account data ever returned to unknown.
 
-**A6. Customer read paths + COD confirm + preferences.** My orders (last 5, status), COD acknowledgment via the **new** guarded customer-acknowledgment operation (prerequisite: its own migration, state and expiry, built and tested before A6), per-kind toggles, and **consent snapshot/restore**: the current STOP/START handler overwrites all channels off/on and keeps no prior state, so A6 persists the prior preference snapshot on STOP and restores exactly that snapshot (never enabling anything previously off) on START.
+**A6. Customer read paths + COD confirm + preferences.** My orders (last 5, status), COD acknowledgment (decided in Phase A, King 20 Dec) plus a customer "Link WhatsApp" step in the app, via the **new** guarded customer-acknowledgment operation (prerequisite: its own migration, state and expiry, built and tested before A6), per-kind toggles, and **consent snapshot/restore**: the current STOP/START handler overwrites all channels off/on and keeps no prior state, so A6 persists the prior preference snapshot on STOP and restores exactly that snapshot (never enabling anything previously off) on START.
 
 - AT: customer sees only their own orders (cross-customer test); acknowledgment succeeds once, second tap is idempotent, expired window is refused, it never calls `confirm_cod_collection` or posts ledger entries and the customer actor role is never elevated, order above K500 COD is not offered; unverified phone is refused with sign-in link; confirm step required; audit_log row written with actor channel `whatsapp`; STOP then START restores exactly the prior per-channel and per-kind prefs, a person who had email off stays off, and a failed snapshot read means START enables nothing marketing-related.
 
@@ -253,7 +253,7 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 - AT: a human reply outside the 24h window is blocked with a template-only option; handoff messages never include other users' data; admin board shows masked numbers.
 
-**A9. Spend ledger + caps.** `wa_spend_ledger`, estimation from rates (A1), 70%/100% alerts, marketing cap and emergency cap, admin tile.
+**A9. Spend ledger + caps.** `wa_spend_ledger`, estimation from rates (A1), 80% alert to King and 100% stop ($60 total, $15 marketing), marketing cap and emergency cap, admin tile.
 
 - AT: marketing at 100% of the cap is blocked and transactional still sends; a reservation is taken before send and settled or released from status webhooks; a concurrent batch of senders near the cap never overshoots it (race test); delayed callbacks do not allow overshoot; month rollover resets; kill switch stops marketing instantly; reconciliation alert on a >10% mismatch against an uploaded billing export (manual import is enough in A).
 
@@ -275,15 +275,15 @@ Common acceptance for all A issues: flag off = no behaviour change and no outbou
 
 ## 9. Open questions for King
 
-1. Total WhatsApp monthly cap for the first quarter (recommend $60 overall, marketing sub-cap $15) versus the $50 platform ceiling.
+1. ~~Monthly cap~~ **Decided (King, 20 Dec):** $60/month total, of which $15 marketing; alert King at 80%.
 2. Admin approvals over WhatsApp: confirm the scope (catalog product and vendor-proposed listing approvals only) and the email step-up code.
-3. Customers get COD confirm over WhatsApp (needs verified phone): confirm that is acceptable for Phase A.
-4. Is a "Link WhatsApp" step in the app (code sent from the user's phone) wanted for customers in Phase A, or only for vendors (admin-set number)?
-5. Template wording and the weekly summary default (email vs WhatsApp).
-6. ~~Courier model~~ **Decided (King, 20 Dec):** companies via their dispatcher by default with a per-company option to go direct-to-rider; independent riders get jobs directly. Still open: who confirms cash remittance in the admin app.
+3. ~~COD confirm~~ **Decided (King, 20 Dec):** yes, customers confirm cash orders on WhatsApp in Phase A.
+4. ~~Link WhatsApp~~ **Decided (King, 20 Dec):** yes, customers get a "Link WhatsApp" step in the app in Phase A.
+5. ~~Weekly summary default~~ **Decided (King, 20 Dec):** email by default; WhatsApp only if the vendor opts in. Template wording is reviewed with the templates in A13.
+6. ~~Courier model~~ **Decided (King, 20 Dec):** companies via their dispatcher by default with a per-company option to go direct-to-rider; independent riders get jobs directly. King confirms cash remittance in the admin app during the pilot; a finance-admin role comes later.
 7. ~~Sell under More…~~ **Decided (King, 20 Dec):** yes, ordinary customers see it under More…
 8. ~~Courier API outreach~~ **Decided (King, 20 Dec):** King emails DropSync and Yango Zambia himself.
-9. Confirm code formats: vendor→rider pickup 4 digits + QR, buyer→rider delivery 6 digits.
+9. ~~Code formats~~ **Decided (King, 20 Dec):** vendor→rider pickup 4 digits + QR, buyer→rider delivery 6 digits.
 
 ## 10. Review and rollout
 
@@ -499,5 +499,5 @@ Reading: the free 1,000 service messages cover almost everything at 100 orders; 
 Three nested limits, all in `platform_config`, enforced by the atomic reservation described in 5.4:
 
 - **Marketing cap** $15/month (hard stop for marketing only).
-- **Total WhatsApp budget** (recommended starting value **$60/month**; King sets): alert at 70% and 90% to the admin WhatsApp alerts and email; at 100% marketing and non-urgent utility (reminders, digests, weekly summaries) stop and fall back to email, while order-critical templates (new order, courier offer, out for delivery with code, delivered, refund) keep sending until the **emergency cap** (125% of budget), which pages ops and falls back to SMS/email for everything.
+- **Total WhatsApp budget** (**$60/month**, set by King on 20 Dec): alert King at **80%** (admin WhatsApp alerts and email); at 100% marketing and non-urgent utility (reminders, digests, weekly summaries) stop and fall back to email, while order-critical templates (new order, courier offer, out for delivery with code, delivered, refund) keep sending until the **emergency cap** (125% of budget), which pages ops and falls back to SMS/email for everything.
 - **Daily burn alert**: more than 3× the trailing 7-day daily average triggers an ops alert (loop or abuse detection).
