@@ -143,7 +143,8 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Templates that only exist as email (no WhatsApp provider template registered). They go to
 #: email even when WhatsApp is configured, so a WhatsApp-only recipient is not dropped by a
 #: render failure.
-#: Marketing topics a person can switch off individually via ``notif_prefs[<template>] = False``.
+#: Marketing topics that need an ACTIVE subscription: ``notif_prefs[<template>] is True``.
+#: Missing, null, false or any other value (e.g. a revoked subscription) means no send.
 TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
 
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
@@ -668,10 +669,15 @@ class NotificationDispatcher:
                 return "skipped"
             channel = "email"
 
-        if template_name in TOPIC_OPT_OUT_TEMPLATES and notif_prefs.get(template_name) is False:
-            # Topic-level unsubscribe (e.g. review requests), checked at dispatch time so a
-            # change after enqueue still wins.
-            self.mark_suppressed(row_id, reason="topic_unsubscribed", payload=original_payload)
+        if (
+            template_name in TOPIC_OPT_OUT_TEMPLATES
+            and recipient
+            and notif_prefs.get(template_name) is not True
+        ):
+            # Topic-level subscription (e.g. review requests) must be active, checked at
+            # dispatch time so a revoke after enqueue still wins. With no profile loaded the
+            # marketing block below retries and then suppresses.
+            self.mark_suppressed(row_id, reason="topic_not_subscribed", payload=original_payload)
             return "skipped"
 
         if is_marketing_template(template_name):

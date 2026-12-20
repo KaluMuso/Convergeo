@@ -529,7 +529,12 @@ async def test_marketing_row_suppressed_when_all_channels_disabled(
         "id": "user-1",
         "phone": "+260970000000",
         "locale": "en",
-        "notif_prefs": {"whatsapp": False, "sms": False, "email": False},
+        "notif_prefs": {
+            "whatsapp": False,
+            "sms": False,
+            "email": False,
+            "review_request": True,
+        },
     }
     row = enqueue_outbox_row(
         store,
@@ -590,7 +595,12 @@ async def test_marketing_falls_back_to_enabled_channel(
         "id": "user-1",
         "phone": "+260970000000",
         "locale": "en",
-        "notif_prefs": {"whatsapp": False, "sms": True, "email": False},
+        "notif_prefs": {
+            "whatsapp": False,
+            "sms": True,
+            "email": False,
+            "review_request": True,
+        },
     }
     row = enqueue_outbox_row(
         store,
@@ -1043,11 +1053,15 @@ _OFF_QUIET_HOURS = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
 
 def _seed_marketing(store: InMemoryOutboxStore, profile: dict[str, Any] | None) -> str:
     if profile is not None:
+        prefs = dict(profile.get("notif_prefs") or {})
+        # Review requests also need an active topic subscription; these tests are about the
+        # channel consent, so subscribe by default (topic tests override the key explicitly).
+        prefs.setdefault("review_request", True)
         store.profiles["user-1"] = {
             "id": "user-1",
             "phone": "+260970000000",
             "locale": "en",
-            **profile,
+            **{**profile, "notif_prefs": prefs},
         }
     row = _seed_row(
         store,
@@ -1216,18 +1230,24 @@ async def test_marketing_never_falls_back_to_sms(
 
 
 @pytest.mark.asyncio
-async def test_review_request_respects_topic_unsubscribe_at_dispatch(
+@pytest.mark.parametrize(
+    "topic_value",
+    [None, False, "revoked", 0, "true"],
+    ids=["null", "false", "revoked-string", "zero", "truthy-string"],
+)
+async def test_review_request_without_an_active_subscription_is_never_sent(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
     monkeypatch: pytest.MonkeyPatch,
+    topic_value: Any,
 ) -> None:
     monkeypatch.setenv("WHATSAPP_TOKEN", "t")
     monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
     row_id = _seed_marketing(
         store,
         {
-            "notif_prefs": {"whatsapp": True, "review_request": False},
+            "notif_prefs": {"whatsapp": True, "email": True, "review_request": topic_value},
             "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
         },
     )
@@ -1236,4 +1256,53 @@ async def test_review_request_respects_topic_unsubscribe_at_dispatch(
 
     assert stats.skipped == 1
     assert noop.sent == []
-    assert store.outbox[row_id]["payload"]["suppression_reason"] == "topic_unsubscribed"
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "topic_not_subscribed"
+    assert len(store.outbox) == 1  # no fallback channel either
+
+
+@pytest.mark.asyncio
+async def test_review_request_with_missing_subscription_key_is_never_sent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "email": True},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+    }
+    row_id = _seed_marketing(store, None)
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[row_id]["payload"]["suppression_reason"] == "topic_not_subscribed"
+
+
+@pytest.mark.asyncio
+async def test_review_request_with_active_subscription_and_channel_consent_is_sent(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    _seed_marketing(
+        store,
+        {
+            "notif_prefs": {"whatsapp": True, "review_request": True},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+        },
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.sent == 1
+    assert len(noop.sent) == 1
