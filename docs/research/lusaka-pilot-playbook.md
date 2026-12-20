@@ -10,8 +10,8 @@
 > - **3% is the Supplies (wholesale) commission paid by the vendor**, not a buyer discount or built-in tier pricing.
 > - Removed claims about features that are **not switched on**: WhatsApp auto-messages and WhatsApp tickets/reminders, the offline gate scanner, the per-staff slot calendar, a sponsor sales dashboard, and ZRA Smart Invoice.
 > - Removed Zamtel as a payment method (not offered).
-> - Removed unverified timings (COD 48-hour auto-complete, 12-hour unpaid-order cancel). Confirm with King before quoting hours.
-> - Section 4 (WhatsApp templates) is **draft wording only**, not submitted to Meta. See the comparison with the 14 approved templates in the PR description.
+> - Timings now come from code and `platform_config` (unpaid prepaid cancel 12h; delivered auto-confirm 48h; COD completes only after cash is booked), not from the original.
+> - Section 4 (WhatsApp templates) is **draft wording only** and uses plain template names with no `convergeo_` prefix, to match the approved templates, not submitted to Meta. See the comparison with the 14 approved templates in the PR description.
 
 ---
 
@@ -21,7 +21,7 @@ Every sales conversation, onboarding step, product page, and customer notificati
 
 - **Escrow Flow:** `You paid → Held by Convergeo → Released`
 - **Vendor Payouts:** Minimum **K300** payout threshold; flat **K8.50** transfer fee per payout (shown to the vendor and deducted from the payout).
-- **Cash on Delivery (COD) & Prepaid Expiry:** COD is capped at **K500 including delivery** and needs a signed-in buyer with a phone number. Timings for COD auto-completion and unpaid-order cancellation are not stated here: confirm with King before quoting any hours to a vendor.
+- **Cash on Delivery (COD) & Prepaid Expiry:** COD is capped at **K500 including delivery** and needs a signed-in buyer with a phone number. Timings are read from code and `platform_config` (checked 20 Dec 2026, seed values; prod may override): **unpaid prepaid orders auto-cancel after 12 hours** (`unpaid_order_cancel_hours`; COD orders are never auto-cancelled); **delivered orders auto-confirm 48 hours after delivery** (`release_after_delivered_hours`) unless a dispute is open, and a **delivered COD order does not auto-complete at 48 hours: it stays `delivered` until the cash is booked**, then completes. Vendor accept window is 24 hours (`vendor_accept_hours`).
 - **Services Escrow:** **100% upfront** paid by the customer and held in escrow by Convergeo until service completion.
 - **Events Escrow:** Ticket funds are held in escrow by Convergeo until **after the event**.
 - **Fee Structure:** The customer pays the Lenco payment fee; Convergeo earns its commission from the vendor (**3% on Supplies / wholesale**, 5% electronics, 8% home, 10% fashion & beauty, 12% services, 5% event tickets, 0% free RSVP). **3% is the Supplies commission, not a discount to the buyer.** Wholesale tier prices are set by the vendor. Delivery is charged separately.
@@ -262,7 +262,7 @@ To win Lusaka organisers away from manual WhatsApp lists and legacy ticketing, C
 #### No-Shows, Late Arrivals & "Chair Waiting Time"
 - **Client side:** Lusaka traffic (Great East Road, Kafue Road, Kabulonga/Ibex peak hours) makes 15–30 minute delays common. Established studios already publish explicit late/cancellation fees—for example, Transformation Beauty Studio at Libala Mall lists a **K50 late & cancellation fee** (verified via [Fresha Lusaka](https://www.fresha.com/lp/en/tt/hair-braiding/in/zm-lusaka)).
 - **Salon side:** A major Lusaka pain point is *double-booking*—a client books 11:00, arrives on time, and sits until 13:30 because the stylist squeezed in a walk-in or underestimated a 5-hour braiding job.
-- **Pilot policy standard:** Set a clear grace period (e.g., 15–20 minutes), a transparent free-reschedule window (e.g., ≥12–24 hours before appointment), and, later, 24-hour reminders (`convergeo_booking_reminder_24h`, once WhatsApp is switched on) to cut accidental no-shows.
+- **Pilot policy standard:** Set a clear grace period (e.g., 15–20 minutes), a transparent free-reschedule window (e.g., ≥12–24 hours before appointment), and, later, 24-hour reminders (`booking_reminder_24h`, once WhatsApp is switched on) to cut accidental no-shows.
 
 #### Home Visits / Mobile Stylists
 - **Strong demand:** Busy professionals, brides, new mothers, and clients in Woodlands, Kabulonga, Ibex Hill, Roma, and Chalala frequently book mobile braiders, barbers, nail techs, and MUAs.
@@ -285,7 +285,7 @@ To win Lusaka organisers away from manual WhatsApp lists and legacy ticketing, C
 
 ---
 
-### Template 1: `convergeo_booking_request_received`
+### Template 1: `booking_request_received`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
@@ -304,7 +304,7 @@ Hi {{1}}, Convergeo received your booking request for {{2}} with {{3}} on {{4}} 
 
 ---
 
-### Template 2: `convergeo_booking_confirmed`
+### Template 2: `booking_confirmed`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
@@ -324,7 +324,7 @@ Hi {{1}}, your Convergeo booking for {{2}} with {{3}} is confirmed for {{4}} at 
 
 ---
 
-### Template 3: `convergeo_booking_reminder_24h`
+### Template 3: `booking_reminder_24h`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
@@ -343,7 +343,7 @@ Reminder from Convergeo: Hi {{1}}, your {{2}} appointment with {{3}} is tomorrow
 
 ---
 
-### Template 4: `convergeo_ticket_issued`
+### Template 4: `ticket_issued`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
@@ -362,7 +362,7 @@ Hi {{1}}, your Convergeo ticket for {{2}} on {{3}} at {{4}} is ready. Ticket ID:
 
 ---
 
-### Template 5: `convergeo_event_reminder`
+### Template 5: `event_reminder`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
@@ -381,7 +381,7 @@ Reminder from Convergeo: Hi {{1}}, {{2}} starts on {{3}} at {{4}} at {{5}}. Gate
 
 ---
 
-### Template 6: `convergeo_event_changed_cancelled`
+### Template 6: `event_changed_cancelled`
 - **Category:** `UTILITY` | **Language:** `en`
 
 ```text
