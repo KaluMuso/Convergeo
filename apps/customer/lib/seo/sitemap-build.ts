@@ -214,6 +214,10 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
   }
 
   if (kind.type === "events") {
+    // Flags can flip after the manifest is cached: re-check current availability.
+    if (!availability.events) {
+      return [];
+    }
     const eventSlugs = await fetchEventSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -246,6 +250,10 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
   }
 
   if (kind.type === "services") {
+    // Flags can flip after the manifest is cached: re-check current availability.
+    if (!availability.services) {
+      return [];
+    }
     const serviceSlugs = await fetchServiceSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {

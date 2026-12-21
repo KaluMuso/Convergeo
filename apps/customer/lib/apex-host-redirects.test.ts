@@ -9,8 +9,8 @@ import {
 describe("apexHostRedirects", () => {
   const rules = apexHostRedirects();
 
-  it("declares four ordered rules scoped to the apex host only", () => {
-    expect(rules).toHaveLength(4);
+  it("declares five ordered rules scoped to the apex host only", () => {
+    expect(rules).toHaveLength(5);
     for (const rule of rules) {
       expect(rule.has).toEqual([{ type: "host", value: CUSTOMER_APEX_HOST }]);
       expect(rule.permanent).toBe(true);
@@ -27,6 +27,13 @@ describe("apexHostRedirects", () => {
   it("preserves locale-prefixed paths on the canonical host", () => {
     const localePath = rules.find((r) => r.source.includes(":path*"));
     expect(localePath?.destination).toBe(`https://${CUSTOMER_CANONICAL_HOST}/:locale/:path*`);
+  });
+
+  it("keeps non-localized resources (sitemap, robots, api) path-for-path", () => {
+    const resource = rules.find((r) => r.source.includes("sitemap"));
+    expect(resource).toBeDefined();
+    expect(resource!.destination).toBe(`https://${CUSTOMER_CANONICAL_HOST}/:path/:rest*`);
+    expect(rules.indexOf(resource!)).toBeLessThan(rules.length - 1);
   });
 
   it("prefixes locale-less apex paths with /en on the canonical host", () => {

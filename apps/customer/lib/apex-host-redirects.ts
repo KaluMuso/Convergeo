@@ -37,6 +37,13 @@ export function apexHostRedirects(): Redirect[] {
       permanent: true,
     },
     {
+      // Non-localized resources live outside `[locale]`: keep their path as-is.
+      source: `/:path(sitemap\\.xml|robots\\.txt|manifest\\.webmanifest|favicon\\.ico|sitemap|api|_next)/:rest*`,
+      has: apexOnly,
+      destination: `https://${CUSTOMER_CANONICAL_HOST}/:path/:rest*`,
+      permanent: true,
+    },
+    {
       source: "/:path+",
       has: apexOnly,
       destination: `https://${CUSTOMER_CANONICAL_HOST}/en/:path*`,
