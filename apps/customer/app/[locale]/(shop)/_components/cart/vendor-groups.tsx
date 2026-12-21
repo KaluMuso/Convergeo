@@ -9,7 +9,7 @@ import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
@@ -489,6 +489,26 @@ function CartPageBody({
   wishlistEnabled = true,
 }: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
+
+  // Publish the sticky order-summary height so the floating Ask button can sit
+  // above the Checkout card instead of on top of it (phones, see globals.css).
+  const summaryRef = useRef<HTMLElement | null>(null);
+  const hasSummary = Boolean(cart);
+  useEffect(() => {
+    const el = summaryRef.current;
+    if (!hasSummary || !el) {
+      return;
+    }
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--cart-summary-h", `${el.offsetHeight}px`);
+    publish();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--cart-summary-h");
+    };
+  }, [hasSummary]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);
@@ -792,6 +812,7 @@ function CartPageBody({
 
       {cart ? (
         <aside
+          ref={summaryRef}
           className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-2 lg:bottom-auto lg:top-20 lg:z-0 lg:shadow-1"
           data-testid="cart-order-summary"
           style={{ borderRadius: "var(--r)" }}
