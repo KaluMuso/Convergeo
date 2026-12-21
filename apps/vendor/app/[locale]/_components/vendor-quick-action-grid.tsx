@@ -49,7 +49,7 @@ export function VendorQuickActionGrid({ locale, kycCapabilities }: VendorQuickAc
       key: "scan",
       href: `/${locale}/scan`,
       label: t("home.quickActions.scan"),
-      show: isVendorHomeModuleVisible("events", visibility) && nav.scan,
+      show: nav.scan,
       ...VendorQuickActionIcons.scan,
     },
     {
