@@ -78,6 +78,10 @@
     },
     "service_quote_accepted": {
       "body": "Bonne nouvelle ! Votre devis a été accepté. Un acompte de {deposit} (total du travail {total}) est sécurisé dans le séquestre Convergeo. Ouvrez l'application pour démarrer."
+    },
+    "event_cancelled": {
+      "body": "L'événement Convergeo « {event_title} » du {event_date} a été annulé. {refund_detail} Répondez STOP pour vous désabonner.",
+      "refund_pending": "Le remboursement de votre paiement est en cours de traitement par Convergeo."
     }
   },
   "sms": {
@@ -140,6 +144,9 @@
     },
     "payout_failed": {
       "body": "Convergeo : votre versement de K{amount} n'a pas pu être envoyé. Vérifiez votre numéro de versement dans l'application vendeur."
+    },
+    "event_cancelled": {
+      "body": "Convergeo : « {event_title} » le {event_date} annulé. {refund_detail}"
     }
   },
   "email": {

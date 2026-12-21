@@ -477,6 +477,11 @@
     "about": {
       "seeMore": "See more",
       "seeLess": "See less"
+    },
+    "value": {
+      "totalPay": {
+        "codSuffix": "ou en espèces à la livraison"
+      }
     }
   },
   "returnableBadge": {
