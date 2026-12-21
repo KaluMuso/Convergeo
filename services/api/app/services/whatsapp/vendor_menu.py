@@ -1,0 +1,154 @@
+"""Vendor hi-menu: list orders, accept, and mark ready.
+
+Flag ``wa_vendor_menu`` (default off). Decline is not offered here: rejecting
+an order can start a refund, and this lane does not touch money.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from app.errors import AppError
+from app.services.notifications.templates.whatsapp import format_k
+from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
+from app.services.orders.state import ActorRole, OrderEvent, transition_order
+from app.services.whatsapp.flags import WA_VENDOR_MENU, flag_enabled
+from app.services.whatsapp.identity import resolve_vendor_owner
+from app.services.whatsapp.reply import queue_session_reply
+
+logger = logging.getLogger(__name__)
+
+_MENU = (
+    "Convergeo shop menu.\n"
+    "ORDERS — your latest orders\n"
+    "ACCEPT <code> — accept an order\n"
+    "READY <code> — mark it ready\n"
+    "Reply with one of those. Photos, hours and stock stay in the app until "
+    "those switches are on."
+)
+_OPEN_STATUSES = ("placed", "confirmed", "processing")
+
+
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return []
+
+
+def _orders(client: Any, vendor_id: str) -> list[dict[str, Any]]:
+    response = (
+        client.table("orders")
+        .select("id, status, fulfilment, total_ngwee")
+        .eq("vendor_id", vendor_id)
+        .in_("status", list(_OPEN_STATUSES))
+        .limit(5)
+        .execute()
+    )
+    return _rows(response)
+
+
+def _format_orders(orders: list[dict[str, Any]]) -> str:
+    if not orders:
+        return "No orders waiting. Reply ORDERS any time."
+    lines = ["Your orders:"]
+    for order in orders:
+        code = str(order.get("id") or "")[:8]
+        status = str(order.get("status") or "")
+        total = order.get("total_ngwee")
+        amount = format_k(int(total)) if isinstance(total, int) else ""
+        lines.append(f"{code} {status} {amount}".strip())
+    lines.append("Reply ACCEPT <code> or READY <code>.")
+    return "\n".join(lines)
+
+
+def _match_order(orders: list[dict[str, Any]], token: str) -> dict[str, Any] | None:
+    needle = token.strip().lower()
+    if len(needle) < 4:
+        return None
+    matches = [order for order in orders if str(order.get("id") or "").lower().startswith(needle)]
+    if len(matches) != 1:
+        return None
+    return matches[0]
+
+
+def _ready_event(order: dict[str, Any]) -> OrderEvent:
+    if str(order.get("fulfilment") or "") == "pickup":
+        return OrderEvent.READY_FOR_PICKUP
+    return OrderEvent.READY_FOR_COLLECTION
+
+
+def handle_vendor_menu(
+    client: Any,
+    *,
+    phone: str,
+    text: str,
+    inbound_message_id: str | None,
+) -> bool:
+    """Handle a vendor menu command. False means this message is not ours."""
+    if not flag_enabled(client, WA_VENDOR_MENU):
+        return False
+    if not whatsapp_recipient_allowed(phone):
+        return False
+    vendor = resolve_vendor_owner(client, phone)
+    if vendor is None:
+        return False
+
+    raw = text.strip()
+    command = raw.lower()
+    if command in {"hi", "hello", "menu", "orders"}:
+        if command == "orders":
+            body = _format_orders(_orders(client, vendor["vendor_id"]))
+        else:
+            body = _MENU
+        queue_session_reply(
+            client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
+        )
+        return True
+
+    parts = command.split(maxsplit=1)
+    verb = parts[0] if parts else ""
+    if verb not in {"accept", "ready"} or len(parts) != 2:
+        return False
+
+    order = _match_order(_orders(client, vendor["vendor_id"]), parts[1])
+    if order is None or not order.get("id"):
+        queue_session_reply(
+            client,
+            to_phone=phone,
+            body="That code does not match one of your open orders. Reply ORDERS.",
+            inbound_message_id=inbound_message_id,
+        )
+        return True
+
+    event = OrderEvent.CONFIRM if verb == "accept" else _ready_event(order)
+    note = "Accepted on WhatsApp" if verb == "accept" else "Marked ready on WhatsApp"
+    try:
+        outcome = transition_order(
+            order_id=str(order["id"]),
+            event=event,
+            actor_role=ActorRole.VENDOR,
+            actor_id=vendor["owner_user_id"],
+            note=note,
+        )
+    except AppError as exc:
+        logger.info(
+            "whatsapp.vendor_order_refused",
+            extra={"code": exc.code, "vendor_id": vendor["vendor_id"]},
+        )
+        queue_session_reply(
+            client,
+            to_phone=phone,
+            body="That order cannot take that step right now. Reply ORDERS.",
+            inbound_message_id=inbound_message_id,
+        )
+        return True
+
+    queue_session_reply(
+        client,
+        to_phone=phone,
+        body=f"Done. The order is now {outcome.to_status.value}.",
+        inbound_message_id=inbound_message_id,
+    )
+    return True
