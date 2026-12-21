@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleWhatsAppOtp } from "./whatsapp_handler.ts";
-import { resetWhatsAppOtpLimiter } from "./whatsapp_otp.ts";
+import { resetWhatsAppOtpLimiter, whatsappOtpAllowed } from "./whatsapp_otp.ts";
 import { selectOtpTransport } from "./transport.ts";
 
 const env = {
@@ -72,6 +72,26 @@ test("switched off or not on the allowlist: clear 503, nothing is sent", async (
     assert.match((await r.json()).error.message, /email or Google/);
   }
   assert.equal(n, 0);
+});
+
+test("non-Zambian or non-mobile numbers are refused before anything is sent", async () => {
+  resetWhatsAppOtpLimiter();
+  let n = 0;
+  const f = async () => { n += 1; return ok(); };
+  for (const p of ["+14155550123", "+27821234567", "+260211123456", "+26097100009", "+2609710000999"]) {
+    const r = await handleWhatsAppOtp(p, "12345678", env, f);
+    assert.equal(r.status, 400, p);
+    assert.match((await r.json()).error.message, /Zambian mobile.*email or Google/);
+  }
+  assert.equal(n, 0);
+});
+
+test("a flood of new numbers cannot reset a live counter", () => {
+  resetWhatsAppOtpLimiter();
+  const t = 1_800_000_000_000;
+  for (let i = 0; i < 3; i++) whatsappOtpAllowed("+260971000001", t + i);
+  for (let i = 0; i < 5_100; i++) whatsappOtpAllowed(`+2609${String(i).padStart(8, "0")}`, t + 10);
+  assert.equal(whatsappOtpAllowed("+260971000001", t + 20), false);
 });
 
 test("missing or malformed phone is a 400", async () => {

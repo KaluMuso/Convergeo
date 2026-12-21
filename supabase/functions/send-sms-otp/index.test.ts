@@ -785,3 +785,31 @@ Deno.test("provider failure never falls back to WAHA or any second provider", as
     }
   }
 });
+
+Deno.test("whatsapp transport sends the code to new_phone, not the old phone, through the signed hook", async () => {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    return new Response("{}", { status: 200 });
+  };
+  const response = await makeHookRequest(
+    {
+      user: { phone: "260971000001", new_phone: "260971000002" },
+      sms: { otp: "87654321" },
+    },
+    {},
+    fetchImpl,
+    {
+      SEND_SMS_HOOK_SECRET: HOOK_SECRET,
+      SMS_OTP_TRANSPORT: "whatsapp",
+      SMS_OTP_WHATSAPP_ENABLED: "true",
+      WHATSAPP_SEND_ENABLED: "true",
+      WHATSAPP_PROD_ALLOWLIST: "*",
+      WHATSAPP_TOKEN: "t".repeat(20),
+      WHATSAPP_PHONE_NUMBER_ID: "1431282673411399",
+    },
+  );
+  assertEquals(response.status, 200);
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0]?.body.to, "260971000002");
+});

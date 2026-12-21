@@ -1,5 +1,5 @@
 // OTP over the official WhatsApp Cloud API (authentication template).
-// Never WAHA (D35). Default OFF; SMS (Africa's Talking) remains the fallback.
+// Never WAHA (D35). Default OFF; email and Google sign-in are the fallback (SMS is parked).
 import { maskPhoneTail } from "./logging.ts";
 
 type Env = Record<string, string | undefined>;
@@ -30,7 +30,12 @@ export function whatsappOtpAllowed(phone: string, now = Date.now()): boolean {
   }
   hits.push(now);
   recent.set(phone, hits);
-  if (recent.size > 5_000) recent.clear();
+  if (recent.size > 5_000) {
+    // Drop only expired entries, so flooding with new numbers cannot reset live counters.
+    for (const [key, times] of recent) {
+      if (times.every((t) => now - t >= WINDOW_MS)) recent.delete(key);
+    }
+  }
   return true;
 }
 

@@ -276,6 +276,7 @@ methods in the app. WAHA is never used for codes (D35).
   message telling the person to use email or Google; never retried, so a timeout cannot send two
   codes. Best-effort limit of 3 codes per number per 10 minutes per function instance; Supabase
   Auth's own SMS limits stay authoritative.
+- Before the allowlist goes to `*` (and before prod): a DB-backed per-number and per-IP limit (the in-memory one is per function instance), and the sign-in phone form must show this hook's "use email or Google" message instead of its generic error. Only +260 mobile numbers (`+260[79]xxxxxxxx`) are accepted.
 - A Cloud API 200 means accepted, not delivered. A number that is not on WhatsApp fails later
   (error 131026) on the status webhook; the person then uses email or Google.
 - Codes and tokens are never logged; only the last four digits of the number.
@@ -292,6 +293,8 @@ itself; you only choose options:
 | Add expiry time | **On, 10 minutes** (footer "This code expires in 10 minutes.") |
 | Button | **Copy code**, label `Copy code` |
 | Validity period | 10 minutes (so a late delivery is dropped, not shown) |
+
+**Before the staging test:** set Supabase Auth, Phone provider, *SMS OTP expiry* to **600 seconds** on staging and prod. The template says the code expires in 10 minutes, so Auth must agree or the code dies earlier than the message says.
 
 The API call sends the code as the body parameter and again as the button parameter, which is what
 the copy-code button needs. Create `bem_ZM` and `nya_ZM` versions after native review of the

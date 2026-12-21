@@ -38,6 +38,12 @@ export async function handleWhatsAppOtp(
     logSmsOtpEvent("phone_format_rejected", { provider_outcome: "invalid_phone" });
     return jsonError(400, "That phone number does not look right. Check it and try again.");
   }
+  // Zambian mobile numbers only: stops a WhatsApp version of SMS pumping (international auth rates)
+  // once the allowlist opens up, including direct signInWithOtp calls that skip the API checks.
+  if (!/^\+260[79]\d{8}$/.test(to)) {
+    logSmsOtpEvent("whatsapp_otp_non_zm_number", { to_tail: maskedRecipient(to) });
+    return jsonError(400, `WhatsApp codes only work for Zambian mobile numbers. ${USE_OTHER_METHOD}`);
+  }
   if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
     logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
     return jsonError(503, `WhatsApp codes are not available for this number yet. ${USE_OTHER_METHOD}`);
