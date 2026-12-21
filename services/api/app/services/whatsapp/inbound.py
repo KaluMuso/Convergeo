@@ -8,6 +8,7 @@ from typing import Any
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
 from app.services.whatsapp.vendor_product import handle_add_product
 from app.services.whatsapp.vendor_shop import handle_vendor_shop
+from app.services.whatsapp.vendor_stock import handle_vendor_stock
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,14 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             photo_id=photo_id,
         ):
             return True
-        return handle_vendor_shop(
+        if handle_vendor_shop(
+            client,
+            phone=phone,
+            text=text,
+            inbound_message_id=inbound_id,
+        ):
+            return True
+        return handle_vendor_stock(
             client,
             phone=phone,
             text=text,
