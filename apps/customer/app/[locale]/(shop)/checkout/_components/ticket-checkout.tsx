@@ -4,6 +4,8 @@ import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { ApiError, createApiClient } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
+import { Input } from "@vergeo/ui/src/input";
+import { Radio } from "@vergeo/ui/src/radio";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +19,31 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { useSession } from "../../../../../lib/customer-session";
 import { loadTicketOrder, type TicketOrder } from "../_lib/ticket-checkout";
 
+import { PaymentRailChoice } from "./payment-rail-choice";
+
 import type { CheckoutShellLabels } from "./step-fulfilment";
+
+function formatTicketWhen(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Africa/Lusaka",
+  }).format(date);
+}
+
+const choiceClass = (selected: boolean) =>
+  [
+    "rounded-card border p-4",
+    selected ? "border-primary bg-primary/5" : "border-border bg-surface",
+  ].join(" ");
 
 type PaymentOption = "momo" | "card";
 type PaymentOptions = {
@@ -35,8 +61,7 @@ type PaymentStatus = {
   cod: boolean;
 };
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function TicketCheckout({
   locale,
@@ -124,10 +149,7 @@ export function TicketCheckout({
             `/payments/status?group=${encodeURIComponent(groupId)}`,
           );
         } catch (cause) {
-          if (!(
-            cause instanceof ApiError && cause.code === "payment.not_found"
-          ))
-            throw cause;
+          if (!(cause instanceof ApiError && cause.code === "payment.not_found")) throw cause;
         }
         if (status) {
           if (
@@ -144,10 +166,7 @@ export function TicketCheckout({
           if (retry && ["cancelled", "expired"].includes(status.status)) {
             // The current claim contract does not permit a new attempt after
             // cancellation/expiry. Keep the buyer on this ticket group without a CTA.
-            if (!cancelled)
-              setError(
-                status.status === "cancelled" ? cancelledLabel : expiredLabel,
-              );
+            if (!cancelled) setError(status.status === "cancelled" ? cancelledLabel : expiredLabel);
             return;
           }
           if (
@@ -160,9 +179,7 @@ export function TicketCheckout({
           } else {
             if (!cancelled) {
               router.replace(
-                status.rail === "card" &&
-                  status.payment_id &&
-                  status.status !== "success"
+                status.rail === "card" && status.payment_id && status.status !== "success"
                   ? `/${locale}/checkout/card/${status.payment_id}?group=${groupId}`
                   : pendingHref,
               );
@@ -170,8 +187,7 @@ export function TicketCheckout({
             return;
           }
         }
-        if (ticket.status !== "pending")
-          throw new Error("Ticket checkout is no longer active");
+        if (ticket.status !== "pending") throw new Error("Ticket checkout is no longer active");
         const options = await api.request<PaymentOptions>(
           `/checkout/steps/payment-options?session_id=${encodeURIComponent(groupId)}`,
         );
@@ -185,14 +201,9 @@ export function TicketCheckout({
         const allowed = (["momo", "card"] as const)
           .filter((m) => options.available_methods.includes(m))
           .filter((m) =>
-            !retry || !status
-              ? true
-              : status.rail === "card"
-                ? m === "card"
-                : m === "momo",
+            !retry || !status ? true : status.rail === "card" ? m === "card" : m === "momo",
           );
-        if (!allowed.length)
-          throw new Error("No online payment method is available");
+        if (!allowed.length) throw new Error("No online payment method is available");
         if (!cancelled) {
           if (retry && (status?.rail === "mtn" || status?.rail === "airtel")) {
             setRail(status.rail);
@@ -241,9 +252,7 @@ export function TicketCheckout({
       sessionRef.current.session?.access_token === token &&
       sessionRef.current.session?.user?.id === buyerId;
     if (method === "momo" && !isValidZambianMobile(number)) {
-      setError(
-        number.trim() ? labels.payment.invalidPayer : labels.payment.required,
-      );
+      setError(number.trim() ? labels.payment.invalidPayer : labels.payment.required);
       return;
     }
     submitting.current = true;
@@ -254,10 +263,7 @@ export function TicketCheckout({
         baseUrl: getApiBaseUrl(),
         getToken: () => token,
       });
-      const payer =
-        method === "momo"
-          ? formatE164(DEFAULT_COUNTRY_CODE, number)
-          : undefined;
+      const payer = method === "momo" ? formatE164(DEFAULT_COUNTRY_CODE, number) : undefined;
       const validated = await api.request<{
         session_id: string;
         method: string;
@@ -295,9 +301,7 @@ export function TicketCheckout({
           throw new Error("Card session did not match ticket order");
         }
         if (!stillCurrent()) return;
-        router.replace(
-          `/${locale}/checkout/card/${card.payment_id}?group=${order.groupId}`,
-        );
+        router.replace(`/${locale}/checkout/card/${card.payment_id}?group=${order.groupId}`);
       } else {
         const started = await api.request<{
           checkout_group_id: string;
@@ -328,103 +332,138 @@ export function TicketCheckout({
     }
   };
 
+  const when = order?.startsAt ? formatTicketWhen(order.startsAt, locale) : "";
+  const eventName = order?.eventTitle || order?.title;
+
   return (
-    <section className="space-y-6 p-4" data-testid="ticket-checkout">
-      <h1 className="text-2xl font-semibold">{labels.pageTitle}</h1>
-      {loading || session.loading ? <p>{labels.loading}</p> : null}
+    <section className="mx-auto flex w-full max-w-lg flex-col gap-4" data-testid="ticket-checkout">
+      <h1 className="font-display text-h2 text-display-ink">{labels.pageTitle}</h1>
+      {loading || session.loading ? <p className="text-sm text-text-2">{labels.loading}</p> : null}
       {!loading && !session.loading && !session.session ? (
         <Link
           href={`/${locale}/login?next=${encodeURIComponent(`/${locale}/checkout?group=${groupId ?? ""}`)}`}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
         >
           {loginLabel}
         </Link>
       ) : null}
-      {ready && !loading ? (
+      {ready && order && !loading ? (
         <>
-          <div className="rounded-card border border-border p-4">
-            <p>
-              {order.title} × {order.qty}
+          <article className="rounded-card border border-border bg-surface p-4 shadow-1">
+            <h2 className="font-display text-h3 text-display-ink">{eventName}</h2>
+            {when ? <p className="mt-1 text-sm text-text-2">{when}</p> : null}
+            <p className="mt-2 text-sm text-text">
+              {order.eventTitle && order.eventTitle !== order.title
+                ? `${order.title} × ${order.qty}`
+                : `× ${order.qty}`}
             </p>
-            <p className="font-semibold">
+            <p className="mt-2 text-base font-semibold text-text">
               {labels.review.total}: {formatK(order.totalNgwee)}
             </p>
-          </div>
-          <fieldset className="space-y-3" disabled={busy}>
-            <legend className="font-semibold">{labels.payment.title}</legend>
-            {methods.includes("momo") ? (
-              <label className="block">
-                <input
-                  type="radio"
-                  name="ticket-payment"
-                  checked={method === "momo"}
-                  onChange={() => setMethod("momo")}
-                />{" "}
-                {labels.payment.momo}
-              </label>
-            ) : null}
-            {methods.includes("card") ? (
-              <label className="block">
-                <input
-                  type="radio"
-                  name="ticket-payment"
-                  checked={method === "card"}
-                  onChange={() => setMethod("card")}
-                />{" "}
-                {labels.payment.card}
-              </label>
-            ) : null}
+          </article>
+          <fieldset className="m-0 flex flex-col gap-3 border-0 p-0" disabled={busy}>
+            <legend className="font-body text-base font-semibold text-text">
+              {labels.payment.title}
+            </legend>
+            <div
+              className="flex flex-col gap-3"
+              role="radiogroup"
+              aria-label={labels.payment.title}
+            >
+              {methods.includes("momo") ? (
+                <div className={choiceClass(method === "momo")}>
+                  <Radio
+                    name="ticket-payment"
+                    label={labels.payment.momo}
+                    checked={method === "momo"}
+                    onChange={() => setMethod("momo")}
+                  />
+                </div>
+              ) : null}
+              {methods.includes("card") ? (
+                <div className={choiceClass(method === "card")}>
+                  <Radio
+                    name="ticket-payment"
+                    label={labels.payment.card}
+                    checked={method === "card"}
+                    onChange={() => setMethod("card")}
+                  />
+                </div>
+              ) : null}
+            </div>
             {method === "momo" ? (
-              <>
-                <label className="block">
-                  {labels.payment.railMtn}
-                  <input
-                    type="radio"
+              <div className="space-y-3 rounded-card border border-border bg-surface p-4">
+                <div
+                  className="flex flex-col gap-2"
+                  role="radiogroup"
+                  aria-label={labels.payment.momo}
+                >
+                  <PaymentRailChoice
                     name="ticket-rail"
+                    rail="mtn"
+                    label={labels.payment.railMtn}
                     checked={rail === "mtn"}
                     disabled={lockedRail === "airtel"}
                     onChange={() => setRail("mtn")}
                   />
-                </label>
-                <label className="block">
-                  {labels.payment.railAirtel}
-                  <input
-                    type="radio"
+                  <PaymentRailChoice
                     name="ticket-rail"
+                    rail="airtel"
+                    label={labels.payment.railAirtel}
                     checked={rail === "airtel"}
                     disabled={lockedRail === "mtn"}
                     onChange={() => setRail("airtel")}
                   />
-                </label>
-                <label className="block" htmlFor="ticket-payer">
-                  {labels.payment.payerLabel}
-                </label>
-                <input
-                  id="ticket-payer"
-                  type="tel"
-                  autoComplete="tel-national"
-                  className="w-full rounded-card border border-border p-3"
-                  placeholder={labels.payment.payerPlaceholder}
-                  value={number}
-                  onChange={(event) => setNumber(event.target.value)}
-                />
-              </>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor="ticket-payer" className="text-sm font-medium text-text">
+                    {labels.payment.payerLabel}
+                  </label>
+                  <div className="flex min-w-0 gap-2">
+                    <div className="w-24 shrink-0">
+                      <Input
+                        size="lg"
+                        className="text-center font-mono"
+                        value={DEFAULT_COUNTRY_CODE}
+                        readOnly
+                        aria-label={labels.payment.countryCode || "Country code"}
+                      />
+                    </div>
+                    <Input
+                      id="ticket-payer"
+                      size="lg"
+                      type="tel"
+                      autoComplete="tel-national"
+                      className="min-w-0 flex-1"
+                      placeholder={labels.payment.payerPlaceholder}
+                      value={number}
+                      onChange={(event) => setNumber(event.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
             ) : (
-              <p>{labels.payment.cardExplainer}</p>
+              <p className="text-sm text-text-2">{labels.payment.cardExplainer}</p>
             )}
             {labels.payment.providerFeeNote ? (
-              <p className="text-xs text-text-2">
-                {labels.payment.providerFeeNote}
-              </p>
+              <p className="text-xs text-text-2">{labels.payment.providerFeeNote}</p>
             ) : null}
           </fieldset>
           <Button
             type="button"
+            className="w-full"
             onClick={() => void pay()}
             loading={busy}
             loadingLabel={labels.payment.loading}
           >
             {busy ? labels.payment.loading : retry ? retryLabel : payLabel}
           </Button>
+          <Link
+            href={`/${locale}/account/orders/${order.orderId}`}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-text"
+          >
+            {ordersLabel}
+          </Link>
         </>
       ) : null}
       {error ? (
@@ -432,15 +471,14 @@ export function TicketCheckout({
           {error}
         </p>
       ) : null}
-      <Link
-        href={
-          ready
-            ? `/${locale}/account/orders/${order.orderId}`
-            : `/${locale}/account/orders`
-        }
-      >
-        {ordersLabel}
-      </Link>
+      {!ready ? (
+        <Link
+          href={`/${locale}/account/orders`}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+        >
+          {ordersLabel}
+        </Link>
+      ) : null}
     </section>
   );
 }

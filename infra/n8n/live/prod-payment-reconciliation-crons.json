@@ -16,10 +16,7 @@
       "name": "Every 1 min",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [
-        240,
-        80
-      ]
+      "position": [240, 80]
     },
     {
       "parameters": {
@@ -35,10 +32,7 @@
       "name": "Webhook drain tick",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        464,
-        80
-      ],
+      "position": [464, 80],
       "retryOnFail": false,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -64,10 +58,7 @@
       "name": "Every 30 min",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [
-        240,
-        304
-      ]
+      "position": [240, 304]
     },
     {
       "parameters": {
@@ -83,10 +74,7 @@
       "name": "Reconciliation poll tick",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        464,
-        304
-      ],
+      "position": [464, 304],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -112,10 +100,7 @@
       "name": "Every 10 min",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [
-        240,
-        528
-      ]
+      "position": [240, 528]
     },
     {
       "parameters": {
@@ -131,10 +116,7 @@
       "name": "Payment sweeper tick",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        464,
-        528
-      ],
+      "position": [464, 528],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -159,10 +141,7 @@
       "name": "Daily 02:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [
-        240,
-        752
-      ]
+      "position": [240, 752]
     },
     {
       "parameters": {
@@ -178,10 +157,7 @@
       "name": "Daily reconciliation report",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        464,
-        752
-      ],
+      "position": [464, 752],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -197,10 +173,7 @@
       "name": "Fail If Needs Attention",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        688,
-        752
-      ],
+      "position": [688, 752],
       "parameters": {
         "jsCode": "const src = (items[0] && items[0].json) || {};\nif (src.needs_attention === true) {\n  const reasons = Array.isArray(src.attention_reasons) ? src.attention_reasons : [];\n  const keys = reasons.map((r) => String(r).replace(/[^a-z0-9_]/gi, '').slice(0, 60)).slice(0, 10).join(', ') || 'unspecified';\n  throw new Error('Reconciliation needs attention: ' + keys);\n}\nreturn items;"
       }

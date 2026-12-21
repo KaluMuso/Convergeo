@@ -27,6 +27,7 @@ import {
   PRODUCT_REVIEWS_REVALIDATE_SECONDS,
   productReviewsCacheTag,
 } from "../../../../../lib/product-reviews-cache";
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { buildCategoryBreadcrumbCrumbs } from "../../_components/category-tree";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
@@ -592,12 +593,14 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
-  const [result, contactVendorEnabled, storefrontConfig, categoriesResult] = await Promise.all([
-    fetchProduct(slug),
-    contactVendorCapabilityAvailable(),
-    fetchStorefrontConfig(),
-    fetchCategoriesResult(),
-  ]);
+  const [result, contactVendorEnabled, storefrontConfig, categoriesResult, payAtDoor] =
+    await Promise.all([
+      fetchProduct(slug),
+      contactVendorCapabilityAvailable(),
+      fetchStorefrontConfig(),
+      fetchCategoriesResult(),
+      readPublicFeatureFlag("pay_at_door"),
+    ]);
 
   if (result.kind === "redirect") {
     redirect(`/${locale}/p/${result.slug}`);
@@ -662,7 +665,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   );
   const comparisonListings = toComparisonListings(comparison, product);
   const comparisonCodCapNgwee = comparison?.cod_cap_ngwee ?? 50_000;
-  const comparisonCodChipsEnabled = comparison?.cod_chips_enabled !== false;
+  const comparisonCodChipsEnabled = payAtDoor && comparison?.cod_chips_enabled !== false;
   const overviewParagraphs = descriptionParagraphs(product.description);
 
   const reviewsPanel = (
@@ -893,6 +896,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           }}
           comparisonCodCapNgwee={comparisonCodCapNgwee}
           comparisonCodChipsEnabled={comparisonCodChipsEnabled}
+          showCashOnDelivery={payAtDoor}
           vendorLabels={{
             heading: t("pdp.vendor.heading"),
             preferredBadge: t("pdp.vendor.preferredBadge"),
