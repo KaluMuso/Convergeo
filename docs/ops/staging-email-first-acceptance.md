@@ -8,7 +8,7 @@ The isolated email diagnostic uses the existing password-login UI for the fixed 
 
 The ordinary protected staging graph retains its deployment, canonical setup, selected E2E and full release controls. Before deployment it requires two declarations: `STAGING_SMS_SANDBOX_ATTESTED=true` and `STAGING_TEST_OTP_MAP_ATTESTED=true`. The WAHA OTP variables are no longer required (D35: OTP never goes through WAHA). These checks set nothing and inspect no hosted configuration. Defaults remain disabled/unverified. The existing sandbox and test-map declarations cannot be set merely to unblock email or compensate for a missing provider. A provider-neutral WhatsApp release certification still needs its own authorized qualification; this diagnostic supplies no waiver.
 
-The Edge handler defaults to `SMS_OTP_TRANSPORT=disabled` on every project. Africa's Talking remains dormant unless explicitly selected as `at`; staging `at` additionally requires sandbox. WAHA requires the exact staging project, explicit `waha` selection and `WAHA_OTP_ENABLED=true`; it never falls back to SMS. Local `supabase/config.toml` hook syntax is not evidence of actual hosted switches. No flag, Auth setting, provider key or hosted workflow was changed here.
+The Edge handler defaults to `SMS_OTP_TRANSPORT=disabled` on every project. Africa's Talking remains dormant unless explicitly selected as `at`; staging `at` additionally requires sandbox. WAHA OTP no longer exists (removed, D35); `waha` is now an invalid selection. Local `supabase/config.toml` hook syntax is not evidence of actual hosted switches. No flag, Auth setting, provider key or hosted workflow was changed here.
 
 ## Required owner handoff for a future diagnostic
 
@@ -36,7 +36,7 @@ Capture suppression, silent child output, no inherited debug hooks, no screensho
 
 ## Independent WhatsApp decision
 
-The inbound-only vendor-intake lane and its credentials are separate. The inactive signed OTP template and restricted replay schema are documented in [the WAHA handoff guide](../../infra/n8n/waha-otp-handoff.README.md). Auth remains the code generator/verifier/expiry authority. An ordinary WhatsApp connectivity message or corrected local receipt parser does not prove hosted OTP delivery or sign-in. Keep the workflow inactive, send disabled and credentials unbound until a separately approved privacy/runtime/recipient/replay/provider qualification.
+The inbound-only vendor-intake lane and its credentials are separate. The WAHA OTP handoff was removed (D35); codes never go through WAHA. Auth remains the code generator/verifier/expiry authority.
 
 ## Qualification boundaries
 
