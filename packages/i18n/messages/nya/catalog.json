@@ -60,7 +60,8 @@
     },
     "meta": {
       "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
-      "title": "Pezani Zambia"
+      "title": "Pezani Zambia",
+      "titleProducts": "Gulani zinthu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",

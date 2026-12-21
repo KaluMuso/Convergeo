@@ -60,7 +60,8 @@
     },
     "meta": {
       "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
-      "title": "Sanga Zambia"
+      "title": "Sanga Zambia",
+      "titleProducts": "Shiteni ifintu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
