@@ -581,6 +581,40 @@ def _start_is_fresh(message_timestamp: str | None, *, now: datetime) -> bool:
     return -60 <= age <= _START_MAX_AGE_SECONDS
 
 
+def _revert_start(client: Any, profile_id: str) -> None:
+    """Undo an unverified START: switch WhatsApp off and leave SMS and email as they were.
+
+    The post-write check fails closed, so it also fires when a consent lookup merely failed;
+    wiping the other channels then would silently drop unrelated consents. Same compare-and-set
+    shape as the START write. If the row keeps changing, fall back to switching everything off
+    (the safe direction) rather than leave an unverified subscription in place.
+    """
+    for _ in range(_START_WRITE_ATTEMPTS):
+        response = (
+            client.table(PROFILES_TABLE)
+            .select("notif_prefs")
+            .eq("id", profile_id)
+            .maybe_single()
+            .execute()
+        )
+        row = getattr(response, "data", None)
+        current = row.get("notif_prefs") if isinstance(row, dict) else None
+        if not isinstance(current, dict):
+            break
+        reverted = {k: v for k, v in current.items() if isinstance(v, bool)}
+        reverted["whatsapp"] = False
+        update = (
+            client.table(PROFILES_TABLE)
+            .update({"notif_prefs": reverted, "whatsapp_opt_in_at": None})
+            .eq("id", profile_id)
+            .eq("notif_prefs", json.dumps(current, separators=(",", ":")))
+            .execute()
+        )
+        if getattr(update, "data", None):
+            return
+    _write_notif_prefs(client, profile_id, dict(_ALL_CHANNELS_OFF), opted_in=False)
+
+
 def _ignore_start(profile_id: str, *, reason: str) -> bool:
     logger.info(
         "whatsapp START ignored",
@@ -705,7 +739,7 @@ def _handle_opt_keyword(
         ) or consent.profile_stop_at_or_after(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
-            _write_notif_prefs(client, profile_id, dict(_ALL_CHANNELS_OFF), opted_in=False)
+            _revert_start(client, profile_id)
             return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.
         _enqueue_opt_confirmation(

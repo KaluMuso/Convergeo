@@ -957,6 +957,32 @@ def test_start_from_a_replaced_number_cannot_consent_the_new_number(
     assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
+def test_unverified_start_rollback_keeps_sms_and_email_settings(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed ledger read after the START write reverts WhatsApp only, not SMS or email."""
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": True, "email": True})
+    calls = {"n": 0}
+
+    def lookup(*_a: Any, **_k: Any) -> bool:
+        calls["n"] += 1
+        return calls["n"] > 1  # fine before the write, "cannot tell" (fail closed) after it
+
+    monkeypatch.setattr("app.services.whatsapp_consent.stop_at_or_after", lookup)
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.roll-1", timestamp=now - 30)
+        == 200
+    )
+
+    prefs = store.profiles[PROFILE_ID]["notif_prefs"]
+    assert prefs == {"whatsapp": False, "sms": True, "email": True}
+    assert store.profiles[PROFILE_ID].get("whatsapp_opt_in_at") is None
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+
+
 def test_crash_right_after_start_write_then_stop_still_wins(
     webhook_client: TestClient,
     store: InMemoryStore,
