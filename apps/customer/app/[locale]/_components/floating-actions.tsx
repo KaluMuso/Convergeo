@@ -86,6 +86,12 @@ export function isFabLiftedPath(pathname: string, locale: string): boolean {
   return false;
 }
 
+/** Cart: the sticky order-summary card (with its Checkout button) spans the phone width. */
+export function isCartPath(pathname: string, locale: string): boolean {
+  const root = `/${locale}/cart`;
+  return pathname === root || pathname.startsWith(`${root}/`);
+}
+
 /** Checkout keeps payment CTAs clear; cart still shows Ask Vergeo (King 2026-12-10). */
 export function isCheckoutPath(pathname: string, locale: string): boolean {
   const localeRoot = `/${locale}`;
@@ -210,6 +216,9 @@ export function FloatingActions({
 
   const onAskPage = pathname.startsWith(`/${locale}/ask`);
   const showFabStack = !isCheckoutPath(pathname, locale);
+  // On phones the cart's sticky summary + Checkout button spans the width, so
+  // the round buttons ride above it (see .v-fab-stack--cart in globals.css).
+  const cart = isCartPath(pathname, locale);
 
   return (
     <>
@@ -222,6 +231,7 @@ export function FloatingActions({
             raised ? "v-fab-stack--raised" : "",
             account ? "v-fab-stack--account" : "",
             lifted ? "v-fab-stack--lifted" : "",
+            cart ? "v-fab-stack--cart" : "",
           ]
             .filter(Boolean)
             .join(" ")}

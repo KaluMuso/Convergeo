@@ -129,7 +129,7 @@
       "compareFrom": "dès {price}",
       "compareAria": "Comparer {title} dans d'autres boutiques",
       "verifiedOnly": "Seuls les clients ayant acheté ici via Convergeo peuvent laisser un avis.",
-      "clipsHeading": "Clips",
+      "clipsHeading": "Vidéos courtes",
       "clipWatch": "Voir le clip",
       "offersHeading": "Offres",
       "offersEnds": "Jusqu'au {date}",
@@ -150,7 +150,8 @@
     "branchMap": "Carte",
     "branchVisit": "Visiter {name}",
     "branchKmAway": "à {km} km",
-    "branchMetresAway": "à {m} m"
+    "branchMetresAway": "à {m} m",
+    "whatsappPrefill": "Bonjour, je vous ai trouvé sur Convergeo"
   },
   "listings": {
     "vendor": "Vendu par {vendor}",
@@ -171,5 +172,15 @@
     "kindProduct": "Produit",
     "kindService": "Service",
     "kindEvent": "Événement"
+  },
+  "indexUnavailable": {
+    "title": "Impossible de charger les commerces",
+    "body": "Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "pagination": {
+    "previous": "Précédent",
+    "next": "Suivant",
+    "page": "Page {page} sur {total}"
   }
 }
