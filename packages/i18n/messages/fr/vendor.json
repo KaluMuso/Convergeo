@@ -216,7 +216,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "Continuer",
       "saving": "Enregistrement…"
@@ -1351,6 +1353,45 @@
       "openQueue": "Voir les commandes",
       "confirmOrders": "Accepter les nouvelles commandes"
     },
+    "modules": {
+      "ariaLabel": "Vos modules de vente",
+      "products": {
+        "title": "Produits",
+        "body": "Gardez prix et stock à jour pour les acheteurs qui comparent.",
+        "cta": "Voir mes produits",
+        "emptyTitle": "Votre premier produit",
+        "emptyBody": "Ajoutez un produit pour que les acheteurs puissent commander.",
+        "emptyCta": "Ajouter votre premier produit",
+        "count": "{count, plural, one {# produit actif} other {# produits actifs}}"
+      },
+      "services": {
+        "title": "Services",
+        "body": "Mettez à jour votre grille tarifaire et répondez aux demandes.",
+        "cta": "Voir mes services",
+        "emptyTitle": "Votre premier service",
+        "emptyBody": "Listez ce que vous proposez pour recevoir des demandes ou réservations.",
+        "emptyCta": "Ajouter votre premier service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "Événements",
+        "body": "Suivez les ventes de billets et préparez le contrôle à l'entrée.",
+        "cta": "Voir mes événements",
+        "emptyTitle": "Votre premier événement",
+        "emptyBody": "Créez un événement et définissez les types de billets.",
+        "emptyCta": "Créer votre premier événement",
+        "count": "{count, plural, one {# événement} other {# événements}}"
+      },
+      "wholesale": {
+        "title": "Vente en gros",
+        "body": "Tarifs par palier et quantités minimales pour acheteurs professionnels vérifiés.",
+        "cta": "Voir les annonces en gros",
+        "emptyTitle": "Tarifs en gros",
+        "emptyBody": "Activez le gros sur une annonce pour vendre aux entreprises vérifiées.",
+        "emptyCta": "Ajouter une annonce en gros",
+        "count": "{count, plural, one {# annonce en gros} other {# annonces en gros}}"
+      }
+    },
     "quickStart": {
       "eyebrow": "Pour votre entreprise {businessType}",
       "products": {
@@ -1415,7 +1456,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "électronique",

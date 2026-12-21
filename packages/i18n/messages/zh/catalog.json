@@ -91,11 +91,11 @@
   "home": {
     "meta": {
       "title": "发现赞比亚",
-      "description": "在 Convergeo 比较赞比亚各地的卖家与价格——货到付款、卢萨卡配送、参与卖家自提。"
+      "description": "在 Convergeo 比较赞比亚各地的卖家与价格——Mobile Money、银行卡与托管支付、卢萨卡配送。"
     },
     "serviceBar": {
       "ariaLabel": "配送与自提说明",
-      "message": "货到付款 · 卢萨卡配送 · 参与卖家自提"
+      "message": "Mobile Money 和银行卡付款均由平台托管 · 卢萨卡配送"
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
@@ -142,7 +142,7 @@
       "ariaLabel": "为何选择 Convergeo",
       "sellers": "每家店都有自己的页面，看清您向谁买。",
       "fulfillment": "卢萨卡送货；可向参与的卖家自取。",
-      "returns": "商品坏了或发错？48 小时内可退。",
+      "returns": "商品有故障或发错？商品与运费全额退款。改变主意？退还商品款，退货运费由我们承担。",
       "escrow": "您付款 → Convergeo 托管 → 放款给商家"
     },
     "demo": {
@@ -255,10 +255,10 @@
     },
     "trustStrip": {
       "ariaLabel": "为何选择 Convergeo",
-      "cod": "货到付款",
+      "cod": "Mobile Money 托管 · 在线安全支付",
       "verified": "认证卖家",
       "lusaka": "卢萨卡配送",
-      "returns": "轻松退货"
+      "returns": "退货政策"
     },
     "dealsRail": {
       "title": "今日特惠"
@@ -412,8 +412,8 @@
       "delivery": "该卖家支持配送",
       "pickup": "该卖家支持自提",
       "returns": "退货与退款",
-      "escrow": "符合条件的订单可货到付款。线上支付即将推出。",
-      "returnEligibility": "商品有故障或发错？请在 48 小时内反馈，可获全额退款。"
+      "escrow": "Mobile Money 和银行卡付款由平台托管，直到您确认收货。",
+      "returnEligibility": "商品有故障或发错？请在 48 小时内反馈，商品与运费全额退款。改变主意（卖家允许时）？退还商品款，原配送费不退，退货运费由我们承担，且不收取任何手续费。"
     },
     "condition": {
       "new": "全新",
@@ -667,7 +667,7 @@
   "deals": {
     "metaTitle": "今日特惠",
     "title": "今日特惠",
-    "subtitle": "来自认证卖家的限时价格。货到付款。",
+    "subtitle": "来自认证卖家的限时价格。",
     "endsIn": "{time} 后结束",
     "ended": "已结束",
     "off": "-{percent}%",

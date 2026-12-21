@@ -4,11 +4,11 @@
     "subtitle": "发现赞比亚各地的卖家与商家",
     "results": "{count, plural, one {# 家店铺} other {# 家店铺}}",
     "viewShop": "查看店铺",
-    "pilotBanner": "Mobile Money · 货到付款最高 {codCap} · 卢萨卡配送",
-    "pilotBannerNoCap": "Mobile Money · 货到付款 · 卢萨卡配送",
+    "pilotBanner": "Mobile Money · 卢萨卡配送",
+    "pilotBannerNoCap": "Mobile Money · 卢萨卡配送",
     "recruit": {
       "title": "在 Convergeo 上销售",
-      "body": "无月费。通过 Mobile Money 结账及符合条件的货到付款，触达赞比亚各地的买家。",
+      "body": "无月费。通过 Mobile Money 结账，触达赞比亚各地的买家。",
       "payout": "余额达到 {threshold} 后，24 小时内付款。",
       "payoutNoThreshold": "符合打款条件后，24 小时内付款。"
     },
@@ -90,6 +90,7 @@
     "statRating": "评分",
     "statReviews": "评价",
     "statListings": "商品",
+    "statListingsCount": "{count, plural, other {# 件商品}}",
     "statOrders": "订单",
     "offeringsAria": "此店出售的商品",
     "tabProducts": "商品",

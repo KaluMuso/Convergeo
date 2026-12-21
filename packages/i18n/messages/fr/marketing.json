@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "À propos de Convergeo",
-      "description": "Convergeo est la place de marché mobile de la Zambie pour les produits, services et événements — payez à la livraison pendant notre pilote."
+      "description": "Convergeo est la place de marché mobile de la Zambie pour produits, services et événements — payez avec Mobile Money ou par carte."
     },
     "hero": {
       "eyebrow": "À propos",
       "headline": "La place de marché de la Zambie, conçue pour la confiance",
-      "subhead": "Convergeo réunit produits, services et événements au même endroit — et pendant notre pilote, vous payez à la livraison."
+      "subhead": "Convergeo réunit produits, services et événements au même endroit — avec séquestre sur les paiements en ligne."
     },
     "mission": {
       "heading": "Notre mission",
@@ -17,11 +17,11 @@
       "heading": "Nos engagements",
       "trust": {
         "title": "La confiance avant tout",
-        "body": "Vous commandez, nous livrons, vous payez à l'arrivée. Pas de paiement d'avance en espérant qu'un inconnu livre."
+        "body": "Les paiements en ligne sont conservés par Convergeo jusqu'à votre confirmation de livraison."
       },
       "local": {
         "title": "Conçu pour la Zambie",
-        "body": "Paiement à la livraison, adresses par points de repère, livraison à Lusaka et retrait auprès des vendeurs participants, prix en Kwacha."
+        "body": "Adresses par repères et livraison à Lusaka, prix en Kwacha."
       },
       "fast": {
         "title": "Rapide sur tous les réseaux",
@@ -35,7 +35,7 @@
     "howItWorks": {
       "heading": "Comment fonctionne Convergeo",
       "step1": "Découvrez des produits proposés par des vendeurs partout en Zambie.",
-      "step2": "Passez votre commande et payez en espèces à la livraison. Le paiement en ligne arrive bientôt.",
+      "step2": "Payez avec MTN ou Airtel Mobile Money ou par carte.",
       "step3": "Votre commande est livrée ou prête à être retirée.",
       "step4": "Nous intervenons en cas de problème."
     },
@@ -124,7 +124,7 @@
       "relatedHeading": "Articles connexes",
       "notHelpful": "Besoin d'aide supplémentaire ?",
       "contactCta": "Contacter l'assistance",
-      "comingSoon": "Bientôt disponible : le paiement en ligne n'est pas proposé pendant le pilote. Pour l'instant, vous payez en espèces à la livraison."
+      "comingSoon": "Payez avec MTN ou Airtel Mobile Money ou par carte — nous gardons l'argent jusqu'à votre confirmation de livraison."
     },
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
