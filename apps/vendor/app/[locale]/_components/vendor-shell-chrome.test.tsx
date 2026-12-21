@@ -10,7 +10,10 @@ import type { Root } from "react-dom/client";
 let pathname = "/en";
 
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("next-intl", () => ({
+  useTranslations: (namespace?: string) => (key: string) =>
+    namespace === "vendor.shell" ? `shell.${key}` : key,
+}));
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("@vergeo/ui/src/theme-toggle", () => ({
   ThemeToggle: () => <button type="button">theme</button>,
@@ -63,6 +66,19 @@ afterEach(async () => {
 });
 
 describe("VendorShell chrome", () => {
+  it("renders the skip link into the main landmark", async () => {
+    await act(async () => {
+      root!.render(
+        <VendorShell locale="en" capabilities={capabilities}>
+          <p>content</p>
+        </VendorShell>,
+      );
+    });
+    const skip = container!.querySelector('a[href="#vendor-main-content"]');
+    expect(skip?.textContent).toBe("shell.skipToContent");
+    expect(container!.querySelector("#vendor-main-content")).not.toBeNull();
+  });
+
   it("hides the theme toggle below lg via responsive utility", async () => {
     await act(async () => {
       root!.render(
