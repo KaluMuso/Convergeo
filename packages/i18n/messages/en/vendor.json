@@ -1339,8 +1339,8 @@
           "body": "Refresh to see the latest status."
         },
         "waitingForRider": {
-          "title": "Waiting for a rider",
-          "body": "The parcel is packed. No rider has accepted it yet, so it is not on the way."
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
         },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
@@ -1677,7 +1677,7 @@
       "awaitConfirmation": "Delivered — waiting for the customer",
       "done": "Completed",
       "cancelled": "Cancelled",
-      "waitingForRider": "Waiting for a rider",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {

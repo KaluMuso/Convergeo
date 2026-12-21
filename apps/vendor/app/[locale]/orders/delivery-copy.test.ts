@@ -67,6 +67,9 @@ describe("shop 'on the way with the rider' guidance", () => {
     };
     expect(copy.title).not.toBe(root.orders.guide.steps.awaitDelivery.title);
     expect(copy.hint).not.toBe(root.queue.nextStep.awaitDelivery);
+    expect(`${copy.title} ${copy.body} ${copy.hint}`.toLowerCase()).not.toMatch(
+      /no rider has accepted|aucun livreur ne l'a encore accepté|还没有骑手接单/,
+    );
     expect(copy.body.length).toBeGreaterThan(0);
   });
 });
