@@ -268,7 +268,6 @@ export type CheckoutShellLabels = {
     railMtn: string;
     railAirtel: string;
     payerNumberTemplate: string;
-    whatsappUpdatesToTemplate?: string;
     escrowTitle: string;
     escrowStep1: string;
     escrowStep2: string;
@@ -467,7 +466,6 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       railMtn: messages.review.railMtn,
       railAirtel: messages.review.railAirtel,
       payerNumber: messages.review.payerNumberTemplate,
-      whatsappUpdatesTo: messages.review.whatsappUpdatesToTemplate,
       escrowTitle: messages.review.escrowTitle,
       escrowStep1: messages.review.escrowStep1,
       escrowStep2: messages.review.escrowStep2,
@@ -544,8 +542,6 @@ function IdentityCheckoutShell({
   // The contact number typed for calls (pilot, unverified), kept so a recovered
   // checkout does not ask for it again.
   const typedContactPhone = useRef<string | undefined>(undefined);
-  // Typed number that will receive order WhatsApp updates (server fallback flag ON).
-  const [whatsappUpdatesPhone, setWhatsappUpdatesPhone] = useState<string | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -659,9 +655,7 @@ function IdentityCheckoutShell({
         if (!isCurrent()) return;
         if (contact.verified !== true && unverifiedPhone) {
           // Keep the contact number on the new checkout session (calls only).
-          const saved = await client.request<{
-            whatsapp_updates_phone?: string | null;
-          }>("/checkout/steps/contact", {
+          await client.request("/checkout/steps/contact", {
             method: "POST",
             body: JSON.stringify({
               phone: unverifiedPhone,
@@ -669,7 +663,6 @@ function IdentityCheckoutShell({
             }),
           });
           if (!isCurrent()) return;
-          setWhatsappUpdatesPhone(saved.whatsapp_updates_phone ?? null);
         }
         if (!response.vendor_groups.length && !(response.ticket_lines ?? []).length) {
           // An empty cart is not an error: send the shopper to the cart, which
@@ -1006,7 +999,6 @@ function IdentityCheckoutShell({
             landmark: fulfilmentTotals.landmark ?? null,
           }}
           labels={labels.review}
-          whatsappUpdatesPhone={whatsappUpdatesPhone}
           pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           extras={
             labels.extras ? (

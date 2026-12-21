@@ -391,8 +391,7 @@
       "platformFee": "⚠ Ticket service fee",
       "discount": "Kuponi {code}",
       "estimatedReady": "⚠ Estimated ready by {date}",
-      "estimatedDelivery": "⚠ Estimated delivery by {date}",
-      "whatsappUpdatesTo": "Zosintha pa WhatsApp zidzatumizidwa ku {number}"
+      "estimatedDelivery": "⚠ Estimated delivery by {date}"
     },
     "stepAnnouncement": "Step {current} ya {total}",
     "steps": {

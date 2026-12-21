@@ -630,7 +630,12 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         response = self._post(service, {})
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000001"
-        profile_table.update.assert_called_once_with({"phone": "+260971000001"})
+        # The stored number was not the confirmed one, so any WhatsApp consent recorded
+        # against it is cleared too (see test_checkout_phone_consent_reset.py).
+        assert profile_table.update.call_args_list[0].args == ({"phone": "+260971000001"},)
+        assert profile_table.update.call_args_list[1].args == (
+            {"notif_prefs": {"whatsapp": False}, "whatsapp_opt_in_at": None},
+        )
 
 
 class TestUnverifiedContactPhone(_ContactFlowHelpers):
@@ -679,16 +684,6 @@ class TestUnverifiedContactPhone(_ContactFlowHelpers):
         groups.update.assert_called_once_with({"contact_phone": "+260971000099"})
         profile_table.update.assert_not_called()
 
-    def test_whatsapp_updates_phone_is_reported_only_when_the_fallback_flag_is_on(self) -> None:
-        service, _profile, _groups = self._flagged(self._auth_user(None, False), flag_on=True)
-        body = {"phone": "0971000099", "session_id": self.SESSION_ID}
-        assert self._post(service, body).json()["whatsapp_updates_phone"] is None
-        flags = service.client.table("feature_flags")
-        flags.select.return_value.eq.return_value.limit.return_value.execute.return_value = (
-            MagicMock(data=[{"enabled": True}])
-        )
-        assert self._post(service, body).json()["whatsapp_updates_phone"] == "+260971000099"
-
     def test_flag_on_rejects_a_number_that_is_not_a_zambian_mobile(self) -> None:
         service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
         response = self._post(service, {"phone": "12345", "session_id": self.SESSION_ID})
@@ -717,12 +712,7 @@ class TestUnverifiedContactPhone(_ContactFlowHelpers):
         service, profile_table, groups = self._flagged(self._auth_user(None, False), flag_on=True)
         response = self._post(service, {"phone": "971000099"})
         assert response.status_code == 200
-        assert response.json() == {
-            "verified": False,
-            "phone": "+260971000099",
-            "skipped": False,
-            "whatsapp_updates_phone": None,
-        }
+        assert response.json() == {"verified": False, "phone": "+260971000099", "skipped": False}
         groups.update.assert_not_called()
         profile_table.update.assert_not_called()
 

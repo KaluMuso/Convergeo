@@ -341,8 +341,7 @@
       "platformFee": "Ticket service fee",
       "discount": "Coupon {code}",
       "estimatedReady": "Estimated ready by {date}",
-      "estimatedDelivery": "Estimated delivery by {date}",
-      "whatsappUpdatesTo": "WhatsApp updates go to {number}"
+      "estimatedDelivery": "Estimated delivery by {date}"
     },
     "pending": {
       "pageTitle": "Pay on your phone",

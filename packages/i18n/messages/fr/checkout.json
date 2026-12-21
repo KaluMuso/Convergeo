@@ -335,8 +335,7 @@
       "platformFee": "Frais de service billetterie",
       "discount": "Coupon {code}",
       "estimatedReady": "Prêt vers le {date}",
-      "estimatedDelivery": "Livraison estimée vers le {date}",
-      "whatsappUpdatesTo": "Les mises à jour WhatsApp sont envoyées au {number}"
+      "estimatedDelivery": "Livraison estimée vers le {date}"
     },
     "pending": {
       "pageTitle": "Payez sur votre téléphone",

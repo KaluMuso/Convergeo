@@ -60,7 +60,6 @@ from app.services.logistics.delivery_pricing import (
     base_group_fee,
     price_checkout_delivery,
 )
-from app.services.notifications.checkout_phone_fallback import fallback_flag_enabled
 from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
 from app.services.payments.state import expire_checkout_group_if_unpaid
@@ -257,9 +256,6 @@ class ContactStepResponse(BaseModel):
     verified: bool
     phone: str | None = None
     skipped: bool = False
-    #: Set only when ``whatsapp_checkout_phone_fallback`` is ON and the typed (unverified)
-    #: number would receive order WhatsApp updates; the review step shows it.
-    whatsapp_updates_phone: str | None = None
 
 
 class GroupFulfilmentChoice(BaseModel):
@@ -1619,11 +1615,6 @@ async def send_contact_phone_otp(
     )
 
 
-def _whatsapp_updates_phone(service: ServiceRoleClient, normalized: str) -> str | None:
-    """The typed number, when the WhatsApp checkout-phone fallback is ON (else None)."""
-    return normalized if fallback_flag_enabled(service.client) else None
-
-
 def _save_unverified_contact_phone(
     service: ServiceRoleClient, user_id: str, body: ContactStepRequest
 ) -> ContactStepResponse:
@@ -1648,12 +1639,7 @@ def _save_unverified_contact_phone(
         )
     if not body.session_id:
         # Checked only; the client saves it once the checkout session exists.
-        return ContactStepResponse(
-            verified=False,
-            phone=normalized,
-            skipped=False,
-            whatsapp_updates_phone=_whatsapp_updates_phone(service, normalized),
-        )
+        return ContactStepResponse(verified=False, phone=normalized, skipped=False)
     _fetch_checkout_group(service, body.session_id, user_id)
     service.client.table("checkout_groups").update({"contact_phone": normalized}).eq(
         "id", body.session_id
@@ -1661,12 +1647,15 @@ def _save_unverified_contact_phone(
     # Also reached when Supabase Auth was unreachable (a verified buyer then looks
     # unverified); harmless, since COD is refused too, but leave a trace.
     logger.info("checkout.unverified_contact_phone_saved", extra={"user_id": user_id})
-    return ContactStepResponse(
-        verified=False,
-        phone=normalized,
-        skipped=False,
-        whatsapp_updates_phone=_whatsapp_updates_phone(service, normalized),
-    )
+    return ContactStepResponse(verified=False, phone=normalized, skipped=False)
+
+
+def _reset_whatsapp_consent(service: ServiceRoleClient, user_id: str, raw_prefs: object) -> None:
+    prefs = dict(raw_prefs) if isinstance(raw_prefs, dict) else {}
+    prefs["whatsapp"] = False
+    service.client.table("profiles").update({"notif_prefs": prefs, "whatsapp_opt_in_at": None}).eq(
+        "id", user_id
+    ).execute()
 
 
 @router.post("/steps/contact", response_model=ContactStepResponse)
@@ -1677,7 +1666,7 @@ async def validate_contact_step(
 ) -> ContactStepResponse:
     profile_response = (
         service.client.table("profiles")
-        .select("phone")
+        .select("phone, notif_prefs")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -1716,6 +1705,12 @@ async def validate_contact_step(
     service.client.table("profiles").update({"phone": normalized}).eq(
         "id", current_user.id
     ).execute()
+    if existing_phone and existing_phone.strip():
+        # A different number is a different WhatsApp recipient: the earlier opt-in does not
+        # carry over. Clear the consent evidence and the preference; the buyer opts in again
+        # for the new number in notification preferences. The opt-in timestamp is writable
+        # only by the service role (profiles trigger), which is what this client is.
+        _reset_whatsapp_consent(service, current_user.id, profile_dict.get("notif_prefs"))
 
     return ContactStepResponse(verified=True, phone=normalized, skipped=False)
 

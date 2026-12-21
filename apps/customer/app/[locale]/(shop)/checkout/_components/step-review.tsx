@@ -54,8 +54,6 @@ export type ReviewStepLabels = {
   railMtn: string;
   railAirtel: string;
   payerNumber: string;
-  /** `{number}` template; shown only when the typed number will get WhatsApp updates. */
-  whatsappUpdatesTo?: string;
   escrowTitle: string;
   escrowStep1: string;
   escrowStep2: string;
@@ -125,8 +123,6 @@ type StepReviewProps = {
   /** Coupon / gift disclosures, rendered just above the totals. */
   extras?: ReactNode;
   pilotMaxOrderNgwee?: number | null;
-  /** Typed contact number that receives order WhatsApp updates (pilot fallback), if any. */
-  whatsappUpdatesPhone?: string | null;
 };
 
 function lineTitle(
@@ -137,7 +133,6 @@ function lineTitle(
 }
 
 export function StepReview({
-  whatsappUpdatesPhone = null,
   locale,
   session,
   totals,
@@ -445,11 +440,6 @@ export function StepReview({
         {payment.method === "momo" && payment.payer_number ? (
           <p className="font-mono text-xs text-text-3">
             {labels.payerNumber.replace("{number}", payment.payer_number)}
-          </p>
-        ) : null}
-        {whatsappUpdatesPhone && labels.whatsappUpdatesTo ? (
-          <p className="font-mono text-xs text-text-3" data-testid="review-whatsapp-updates">
-            {labels.whatsappUpdatesTo.replace("{number}", whatsappUpdatesPhone)}
           </p>
         ) : null}
       </div>

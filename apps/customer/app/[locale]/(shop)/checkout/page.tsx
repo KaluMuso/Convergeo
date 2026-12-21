@@ -265,7 +265,6 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       railMtn: t("checkout.review.railMtn"),
       railAirtel: t("checkout.review.railAirtel"),
       payerNumberTemplate: String(t.raw("checkout.review.payerNumber")),
-      whatsappUpdatesToTemplate: String(t.raw("checkout.review.whatsappUpdatesTo")),
       escrowTitle: t("checkout.review.escrowTitle"),
       escrowStep1: t("checkout.review.escrowStep1"),
       escrowStep2: t("checkout.review.escrowStep2"),
