@@ -58,6 +58,8 @@
     "localeLabel": "语言",
     "phoneLabel": "手机号码",
     "phoneHelp": "您登录时验证的手机号码。",
+    "phoneComingSoon": "手机号码更新功能即将推出",
+    "phoneNone": "尚未添加手机号码。",
     "save": "保存更改",
     "saving": "保存中…",
     "updated": "已为 {name} 更新个人资料",

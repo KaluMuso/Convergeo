@@ -58,6 +58,8 @@
     "localeLabel": "Langue",
     "phoneLabel": "Numéro de mobile",
     "phoneHelp": "Votre numéro de mobile vérifié lors de la connexion.",
+    "phoneComingSoon": "La mise à jour du téléphone arrive bientôt",
+    "phoneNone": "Aucun numéro de téléphone ajouté pour le moment.",
     "save": "Enregistrer les modifications",
     "saving": "Enregistrement…",
     "updated": "Profil mis à jour pour {name}",
