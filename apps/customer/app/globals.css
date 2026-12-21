@@ -138,6 +138,46 @@ body {
   transition: border-color var(--dur) var(--ease-std);
 }
 
+/* ── On-screen keyboard (phones) ─────────────────────────────────────────────
+   While a text field has focus the keyboard already fills the lower half of the
+   screen: park the fixed bottom bar, round buttons and install prompt so they
+   never sit on top of the field or its submit button. Pure CSS, no JS. Fields
+   also keep clear of the bottom edge when the browser scrolls them into view. */
+@media (max-width: 63.99rem) {
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="button"],
+      [type="submit"],
+      [type="range"],
+      [type="file"]
+    ),
+    textarea,
+    select
+  ) {
+    scroll-margin-block: 6rem;
+  }
+
+  body:has(
+      :is(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="button"],
+          [type="submit"],
+          [type="range"],
+          [type="file"]
+        ),
+        textarea,
+        select
+      ):focus
+    )
+    :is(.v-bottom-nav, .v-fab-stack, .v-pwa-install-prompt) {
+    display: none;
+  }
+}
+
 /* ── Floating actions (floating-actions.tsx) ─────────────────────────────────
    Bottom-right stack. On phones it clears the bottom tab bar (4rem) and the
    safe area; on product pages it also clears the sticky add-to-cart bar. */
