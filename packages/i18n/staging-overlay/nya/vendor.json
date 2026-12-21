@@ -1,0 +1,22 @@
+{
+  "disputes.detail.status.resolved_partial": "⚠ Zatheka — kubwezera gawo la ndalama",
+  "disputes.detail.status.resolved_refund": "⚠ Zatheka — kubwezera kasitomala ndalama",
+  "eventDashboard.massRefundFlagged": "⚠ Chochitika chino chathetsedwa. Eni matikiti aikidwa pamndandanda wobwezeredwa ndalama; gulu lathu likonza posachedwa.",
+  "listings.import.template.stockNote": "⚠ Kulowetsa zinthu zambiri kumayika katundu woyambira pa ma-SKU atsopano. Kulowetsanso SKU yomwe ilipo kale kumasunga katundu wake, njira yake ndi miyeso; sikubwezeretsa zogulitsidwa.",
+  "orders.actions.after.reject": "⚠ Oda yathetsedwa ndipo kasitomala wauzidwa chifukwa. Convergeo imakonza zobwezera ndalama.",
+  "orders.guide.cod.callFirst": "⚠ Musanatumize oda ino, shopu kapena wobweretsa ayenera kuyimba foni kwa kasitomala kuti atsimikize kuti wakonzeka kulipira kashi pakulandira.",
+  "orders.payment.cod": "⚠ Ndalama pakulandira — wogula amalipira zikafika",
+  "payouts.balances.ledgerNote": "⚠ Ndalama za oda zimawonjezedwa pano wogula akalandira. Ndalama zanu zikafika K300, timazitumiza ku Mobile Money yanu m'maola 24.",
+  "payouts.feeNote": "⚠ Ndalama zanu zikafika K300, timazitumiza ku Mobile Money yanu m'maola 24. Ndalama zotumizira (K8.50) zimachotsedwa pakutumiza kulikonse.",
+  "payouts.pilot.meanwhile.cod": "⚠ Ndalama pakulandira: kasitomala amalipira wobweretsa kashi, kenako Convergeo imakulipirani.",
+  "pitch.faq.items.payout.answer": "⚠ Ndalama zolipidwa pa intaneti zimawerengedwa ku ndalama zanu wogula akatsimikiza kufika kapena nthawi yotulutsa ikatha. Munthawi yoyesa, gulu lathu limatumiza ndalama pamanja. Ndalama zanu zikafika K300, timazitumiza ku Mobile Money yanu m'maola 24. Ndalama zotumizira (K8.50) zimachotsedwa pakutumiza kulikonse.",
+  "pitch.kyc.tiers.t1.description": "⚠ Chithunzi cha NRC + chithunzi cha nkhope. Zinthu 30 m'mwezi woyamba, kenako 20; maoda 5 oyamba ali ndi malire a K500 iliyonse.",
+  "pitch.payout.body": "⚠ Timatulutsa ndalama zolipidwa pa intaneti ku ndalama zanu wogula akatsimikiza kufika kapena pambuyo pa maola 48 kuchokera pomwe oda inalembedwa kuti yafika. Ngati kufika sikunalembedwe, timatulutsa ndalama pambuyo pa masiku 7 kuchokera potumiza. Munthawi yoyesa, gulu lathu limatumiza ndalama pamanja. Ndalama zanu zikafika K300, timazitumiza ku Mobile Money yanu m'maola 24. Ndalama zotumizira (K8.50) zimachotsedwa pakutumiza kulikonse.",
+  "pitch.payout.promise": "⚠ Makasitomala atha kulipira ndi Mobile Money kapena khadi. Ndalama pakulandira zilipo pa maoda ololedwa kufika K500.",
+  "requests.home.payoutsPilot.body": "⚠ Ndalama zanu zikafika K300, timazitumiza ku Mobile Money yanu m'maola 24. Ndalama zotumizira (K8.50) zimachotsedwa pakutumiza kulikonse. Tsegulani Kulandira kuti muonjeze nambala yanu.",
+  "returns.card.refund": "⚠ Kubweza ndalama mukavomera: {amount}",
+  "returns.card.returnTripPilot": "⚠ Convergeo imalipira ulendo wobwezera munthawi yoyesa. Inu mumalipira K0.",
+  "returns.confirm.acceptCta": "⚠ Inde, bwezerani wogula ndalama",
+  "returns.intro": "⚠ Makasitomala anena za zinthu zowonongeka kapena zolakwika. Vomerani kuti mubweze ndalama zonse, kapena kanani kuti oyang'anira awunike.",
+  "returns.toast.accepted": "⚠ Kubweza kwa {amount} kuli panjira kwa wogula."
+}
