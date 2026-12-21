@@ -474,6 +474,24 @@ def _apply_slug_change(
     return updated
 
 
+def _refresh_search_projection(
+    service_client: _ServiceRoleClient,
+    vendor_id: str,
+) -> None:
+    """Rewrite search documents that copy this shop's name and location.
+
+    Listing, service, and event documents store the shop name in ``body`` and
+    the first location's coordinates. The vendors trigger rebuilds only the
+    vendor document, and it cascades to those children only when ``status``
+    changes. Saving a location does not update the vendor row, so that trigger
+    never runs. These existing projection functions re-read the current name
+    and coordinates.
+    """
+    client = service_client.client
+    client.rpc("search_upsert_vendor", {"p_vendor_id": vendor_id}).execute()
+    client.rpc("search_cascade_vendor_children", {"p_vendor_id": vendor_id}).execute()
+
+
 def _upsert_location(
     service_client: _ServiceRoleClient,
     *,
@@ -530,15 +548,19 @@ def patch_vendor_profile(
 ) -> VendorProfileResponse:
     vendor_row = dict(vendor)
     vendor_id = str(vendor_row["id"])
+    refresh_search = False
 
-    if body.slug is not None:
+    if body.slug is not None and body.slug != str(vendor_row["slug"]):
+        refresh_search = True
         vendor_row = _apply_slug_change(service_client, vendor_row, body.slug)
 
     vendor_updates: dict[str, Any] = {}
     if body.display_name is not None:
         vendor_updates["display_name"] = body.display_name.strip()
+        refresh_search = True
     if body.description is not None:
         vendor_updates["description"] = body.description.strip() or None
+        refresh_search = True
     if body.logo_url is not None:
         vendor_updates["logo_url"] = body.logo_url.strip() or None
     if body.cover_url is not None:
@@ -579,6 +601,7 @@ def patch_vendor_profile(
     location = _load_primary_location(service_client, vendor_id)
 
     if body.location is not None:
+        refresh_search = True
         hours_payload = cleaned_hours
         if hours_payload is None:
             if location is not None and isinstance(location.get("hours"), dict):
@@ -602,6 +625,9 @@ def patch_vendor_profile(
         service_client.client.table("vendor_locations").update({"hours": cleaned_hours}).eq(
             "id", location["id"]
         ).execute()
+
+    if refresh_search:
+        _refresh_search_projection(service_client, vendor_id)
 
     refreshed_vendor = _load_vendor_for_owner(service_client, str(vendor_row["owner_user_id"]))
     refreshed_location = _load_primary_location(service_client, vendor_id)

@@ -128,8 +128,20 @@ class FakeTable:
         return FakeQuery(self, []).update(payload)
 
 
+class FakeRpc:
+    def __init__(self, parent: FakeSupabaseClient, name: str, params: dict[str, Any]) -> None:
+        self._parent = parent
+        self._name = name
+        self._params = params
+
+    def execute(self) -> MagicMock:
+        self._parent.rpc_calls.append((self._name, dict(self._params)))
+        return MagicMock(data=None)
+
+
 class FakeSupabaseClient:
     def __init__(self) -> None:
+        self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
         self.tables: dict[str, FakeTable] = {
             "vendors": FakeTable(),
             "vendor_locations": FakeTable(),
@@ -138,6 +150,9 @@ class FakeSupabaseClient:
 
     def table(self, name: str) -> FakeTable:
         return self.tables[name]
+
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> FakeRpc:
+        return FakeRpc(self, name, params or {})
 
 
 def _seed_vendors(fake: FakeSupabaseClient) -> None:
@@ -510,6 +525,46 @@ def test_patch_sets_and_clears_cover(
     assert cleared.status_code == 200
     assert cleared.json()["cover_url"] is None
     assert fake_client.tables["vendors"].rows[0]["cover_url"] is None
+
+
+def test_name_and_address_save_refreshes_search_documents(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A renamed shop and a moved landmark must be copied back into search documents."""
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={
+            "display_name": "Vergeo Ltd",
+            "location": {
+                "lat": -15.39,
+                "lng": 28.35,
+                "landmark": "Ibex Hill, Kabulonga Road",
+            },
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Vergeo Ltd"
+    assert response.json()["landmark"] == "Ibex Hill, Kabulonga Road"
+    assert [name for name, _params in fake_client.rpc_calls] == [
+        "search_upsert_vendor",
+        "search_cascade_vendor_children",
+    ]
+    assert all(params["p_vendor_id"] == VENDOR_A_ID for _name, params in fake_client.rpc_calls)
+
+
+def test_hours_only_save_does_not_refresh_search_documents(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={"hours": {"mon": {"open": "09:00", "close": "17:00", "closed": False}}},
+    )
+    assert response.status_code == 200
+    assert fake_client.rpc_calls == []
 
 
 def test_patch_updates_display_and_location(profile_client: TestClient) -> None:
