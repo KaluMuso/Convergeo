@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 
 from tests.test_checkout import _ContactFlowHelpers
 
@@ -28,15 +28,14 @@ class TestPhoneChangeResetsWhatsappConsent(_ContactFlowHelpers):
         response = self._post(service, {})
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000002"
-        assert profile_table.update.call_args_list == [
-            call({"phone": "+260971000002"}),
-            call(
-                {
-                    "notif_prefs": {"whatsapp": False, "email": True},
-                    "whatsapp_opt_in_at": None,
-                }
-            ),
-        ]
+        # One write: the phone and the consent reset change together or not at all.
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000002",
+                "notif_prefs": {"whatsapp": False, "email": True},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_first_phone_does_not_touch_notification_preferences(self) -> None:
         service, profile_table = self._service_with_prefs("260971000099", None, {"email": True})
@@ -57,8 +56,12 @@ class TestPhoneChangeResetsWhatsappConsent(_ContactFlowHelpers):
         service, profile_table = self._service_with_prefs("260971000002", "+260971000001", None)
         response = self._post(service, {})
         assert response.status_code == 200
-        assert profile_table.update.call_args_list[-1] == call(
-            {"notif_prefs": {"whatsapp": False}, "whatsapp_opt_in_at": None}
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000002",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
         )
 
     def test_rejected_phone_never_resets_consent(self) -> None:

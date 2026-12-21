@@ -1650,12 +1650,10 @@ def _save_unverified_contact_phone(
     return ContactStepResponse(verified=False, phone=normalized, skipped=False)
 
 
-def _reset_whatsapp_consent(service: ServiceRoleClient, user_id: str, raw_prefs: object) -> None:
+def _whatsapp_consent_reset(raw_prefs: object) -> dict[str, Any]:
     prefs = dict(raw_prefs) if isinstance(raw_prefs, dict) else {}
     prefs["whatsapp"] = False
-    service.client.table("profiles").update({"notif_prefs": prefs, "whatsapp_opt_in_at": None}).eq(
-        "id", user_id
-    ).execute()
+    return {"notif_prefs": prefs, "whatsapp_opt_in_at": None}
 
 
 @router.post("/steps/contact", response_model=ContactStepResponse)
@@ -1702,15 +1700,14 @@ async def validate_contact_step(
         )
     if existing_phone and _normalize_phone(existing_phone) == normalized:
         return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
-    service.client.table("profiles").update({"phone": normalized}).eq(
-        "id", current_user.id
-    ).execute()
+    update: dict[str, Any] = {"phone": normalized}
     if existing_phone and existing_phone.strip():
         # A different number is a different WhatsApp recipient: the earlier opt-in does not
-        # carry over. Clear the consent evidence and the preference; the buyer opts in again
-        # for the new number in notification preferences. The opt-in timestamp is writable
-        # only by the service role (profiles trigger), which is what this client is.
-        _reset_whatsapp_consent(service, current_user.id, profile_dict.get("notif_prefs"))
+        # carry over. Clear the preference and the consent timestamp in the SAME write as the
+        # phone so they change together or not at all (the opt-in timestamp is writable only
+        # by the service role, which is what this client is).
+        update.update(_whatsapp_consent_reset(profile_dict.get("notif_prefs")))
+    service.client.table("profiles").update(update).eq("id", current_user.id).execute()
 
     return ContactStepResponse(verified=True, phone=normalized, skipped=False)
 

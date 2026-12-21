@@ -632,9 +632,12 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         assert response.json()["phone"] == "+260971000001"
         # The stored number was not the confirmed one, so any WhatsApp consent recorded
         # against it is cleared too (see test_checkout_phone_consent_reset.py).
-        assert profile_table.update.call_args_list[0].args == ({"phone": "+260971000001"},)
-        assert profile_table.update.call_args_list[1].args == (
-            {"notif_prefs": {"whatsapp": False}, "whatsapp_opt_in_at": None},
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000001",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
         )
 
 
