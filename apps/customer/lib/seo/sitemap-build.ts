@@ -26,9 +26,17 @@ export const SITEMAP_CHUNK_SIZE = 5000;
 
 export type SitemapUrlEntry = MetadataRoute.Sitemap[number];
 
+type ChunkKind =
+  | { type: "static" }
+  | { type: "products"; index: number }
+  | { type: "vendors" }
+  | { type: "events" }
+  | { type: "categories" }
+  | { type: "services" };
+
 type SitemapManifest = {
-  productChunks: number;
   chunkIds: number[];
+  chunkKinds: Map<number, ChunkKind>;
 };
 
 let manifestPromise: Promise<SitemapManifest> | null = null;
@@ -81,18 +89,50 @@ async function getProductSlugs(): Promise<string[]> {
 async function getSitemapManifest(): Promise<SitemapManifest> {
   if (!manifestPromise) {
     manifestPromise = (async () => {
-      const productSlugs = await getProductSlugs();
-      const productChunks = Math.max(1, Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE));
+      const availability = await getStorefrontAvailability();
+      const [productSlugs, vendorSlugs, categoryEntries, eventSlugs, serviceSlugs] =
+        await Promise.all([
+          getProductSlugs(),
+          fetchVendorSitemapSlugs(),
+          fetchCategorySitemapEntries(),
+          availability.events ? fetchEventSitemapSlugs() : Promise.resolve([]),
+          availability.services ? fetchServiceSitemapSlugs() : Promise.resolve([]),
+        ]);
+
+      const productChunkCount =
+        productSlugs.length === 0 ? 0 : Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE);
+      const indexableCategories = categoryEntries.filter((row) => row.path !== "all");
+
       const chunkIds: number[] = [0];
-      for (let chunk = 0; chunk < productChunks; chunk += 1) {
-        chunkIds.push(chunk + 1);
+      const chunkKinds = new Map<number, ChunkKind>([[0, { type: "static" }]]);
+      let nextId = 1;
+
+      for (let index = 0; index < productChunkCount; index += 1) {
+        chunkIds.push(nextId);
+        chunkKinds.set(nextId, { type: "products", index });
+        nextId += 1;
       }
-      // After products: vendors, events, categories, services
-      chunkIds.push(productChunks + 1);
-      chunkIds.push(productChunks + 2);
-      chunkIds.push(productChunks + 3);
-      chunkIds.push(productChunks + 4);
-      return { productChunks, chunkIds };
+      if (vendorSlugs.length > 0) {
+        chunkIds.push(nextId);
+        chunkKinds.set(nextId, { type: "vendors" });
+        nextId += 1;
+      }
+      if (availability.events && eventSlugs.length > 0) {
+        chunkIds.push(nextId);
+        chunkKinds.set(nextId, { type: "events" });
+        nextId += 1;
+      }
+      if (indexableCategories.length > 0) {
+        chunkIds.push(nextId);
+        chunkKinds.set(nextId, { type: "categories" });
+        nextId += 1;
+      }
+      if (availability.services && serviceSlugs.length > 0) {
+        chunkIds.push(nextId);
+        chunkKinds.set(nextId, { type: "services" });
+      }
+
+      return { chunkIds, chunkKinds };
     })();
   }
   return manifestPromise;
@@ -116,28 +156,24 @@ export async function listSitemapChunkUrls(siteUrl: string = getSiteUrl()): Prom
  * current manifest (caller should 404).
  */
 export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] | null> {
-  const { productChunks, chunkIds } = await getSitemapManifest();
+  const { chunkIds, chunkKinds } = await getSitemapManifest();
   if (!chunkIds.includes(id)) {
     return null;
   }
 
-  const vendorChunkId = productChunks + 1;
-  const eventChunkId = productChunks + 2;
-  const categoryChunkId = productChunks + 3;
-  const serviceChunkId = productChunks + 4;
+  const kind = chunkKinds.get(id);
+  if (!kind) {
+    return null;
+  }
 
-  // Services and events stay out of the sitemap while their pilot flags are off
-  // (chunk ids stay stable; their chunks are simply empty).
   const availability = await getStorefrontAvailability();
 
-  if (id === 0) {
+  if (kind.type === "static") {
     const categoryEntries = await fetchCategorySitemapEntries();
     const hasPublicCategories = categoryEntries.some((row) => row.path !== "all");
     const entries: SitemapUrlEntry[] = [];
-    // Only SEO-published locales (not routable-but-unreviewed bem/nya).
     for (const locale of sitemapLocales()) {
       for (const segment of SITEMAP_STATIC_SEGMENTS) {
-        // Omit the empty categories hub from the sitemap (page is also noindex).
         if (segment === "categories" && !hasPublicCategories) {
           continue;
         }
@@ -153,10 +189,9 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id >= 1 && id <= productChunks) {
+  if (kind.type === "products") {
     const productSlugs = await getProductSlugs();
-    const chunkIndex = id - 1;
-    const start = chunkIndex * SITEMAP_CHUNK_SIZE;
+    const start = kind.index * SITEMAP_CHUNK_SIZE;
     const chunk = productSlugs.slice(start, start + SITEMAP_CHUNK_SIZE);
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -167,7 +202,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === vendorChunkId) {
+  if (kind.type === "vendors") {
     const vendorSlugs = await fetchVendorSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -178,10 +213,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === eventChunkId) {
-    if (!availability.events) {
-      return [];
-    }
+  if (kind.type === "events") {
     const eventSlugs = await fetchEventSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -192,11 +224,14 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === categoryChunkId) {
+  if (kind.type === "categories") {
     const categoryEntries = await fetchCategorySitemapEntries();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
       for (const category of categoryEntries) {
+        if (category.path === "all") {
+          continue;
+        }
         entries.push(
           sitemapEntry(
             locale,
@@ -210,10 +245,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === serviceChunkId) {
-    if (!availability.services) {
-      return [];
-    }
+  if (kind.type === "services") {
     const serviceSlugs = await fetchServiceSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -288,7 +320,6 @@ export function isCanonicalPublicSitemapUrl(url: string, siteUrl: string = getSi
     return false;
   }
   const parts = path.split("/").filter(Boolean);
-  // /{locale} or /{locale}/{segment...}
   const locale = parts[0];
   if (!locale || !sitemapLocales().includes(locale)) {
     return false;

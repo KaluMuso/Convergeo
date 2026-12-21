@@ -19,7 +19,12 @@ import { LOCALES, type Locale } from "./locales";
  *
  * Related process note: `messages/PHASE1_NATIVE_REVIEW.md`.
  */
-export const SEO_INDEXABLE_LOCALES = ["en", "fr"] as const satisfies readonly Locale[];
+export const SEO_INDEXABLE_LOCALES = [
+  "en",
+  "fr",
+  "bem",
+  "nya",
+] as const satisfies readonly Locale[];
 
 export type SeoIndexableLocale = (typeof SEO_INDEXABLE_LOCALES)[number];
 
