@@ -65,13 +65,21 @@ export const BUSINESS_CATEGORIES = [
 
 export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
 
-export const BUSINESS_ARCHETYPES = [
+export const BASE_BUSINESS_ARCHETYPES = [
   "market_trader",
   "registered_retailer",
   "service_professional",
   "manufacturer",
   "importer_wholesaler",
   "event_organiser",
+] as const;
+
+/** Offered at onboarding only while the `vendor_business_types` flag is ON. */
+export const EXTENDED_BUSINESS_ARCHETYPES = ["transporter", "institution"] as const;
+
+export const BUSINESS_ARCHETYPES = [
+  ...BASE_BUSINESS_ARCHETYPES,
+  ...EXTENDED_BUSINESS_ARCHETYPES,
 ] as const;
 
 export type BusinessArchetype = (typeof BUSINESS_ARCHETYPES)[number];

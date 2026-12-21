@@ -349,6 +349,57 @@ export function VendorHomeView({
   const isEventOrganiser = businessArchetype === "event_organiser";
 
   const homeKycCapabilities = homeKycCapabilitiesFromApplication(kycApp);
+  let businessType: string | null = null;
+  switch (businessArchetype) {
+    case "market_trader":
+      businessType = t("home.businessArchetypes.market_trader");
+      break;
+    case "registered_retailer":
+      businessType = t("home.businessArchetypes.registered_retailer");
+      break;
+    case "service_professional":
+      businessType = t("home.businessArchetypes.service_professional");
+      break;
+    case "manufacturer":
+      businessType = t("home.businessArchetypes.manufacturer");
+      break;
+    case "importer_wholesaler":
+      businessType = t("home.businessArchetypes.importer_wholesaler");
+      break;
+    case "event_organiser":
+      businessType = t("home.businessArchetypes.event_organiser");
+      break;
+    case "transporter":
+      businessType = t("home.businessArchetypes.transporter");
+      break;
+    case "institution":
+      businessType = t("home.businessArchetypes.institution");
+      break;
+  }
+  if (businessType === null) {
+    switch (category) {
+      case "electronics":
+        businessType = t("home.businessTypes.electronics");
+        break;
+      case "home":
+        businessType = t("home.businessTypes.home");
+        break;
+      case "fashion_beauty":
+        businessType = t("home.businessTypes.fashion_beauty");
+        break;
+      case "services":
+        businessType = t("home.businessTypes.services");
+        break;
+      case "groceries":
+        businessType = t("home.businessTypes.groceries");
+        break;
+      case "other":
+        businessType = t("home.businessTypes.other");
+        break;
+      default:
+        businessType = null;
+    }
+  }
 
   const tasks = buildHomeTasks({
     kycOverall,
