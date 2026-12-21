@@ -14,8 +14,10 @@
       "vendorAgreement": "Contrat vendeur",
       "help": "Centre d'aide",
       "contact": "Nous contacter",
-      "sell": "Commencer à vendre"
-    }
+      "sell": "Commencer à vendre",
+      "bookAVisit": "Planifier une visite"
+    },
+    "paymentNote": "Mobile Money (MTN et Airtel)"
   },
   "terms": {
     "title": "Conditions d'utilisation",

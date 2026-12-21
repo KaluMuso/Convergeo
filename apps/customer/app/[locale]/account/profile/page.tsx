@@ -2,6 +2,7 @@ import { LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
+import { profilePhoneEditEnabled } from "../../../../lib/profile-phone-gate";
 import { fetchStorefrontConfig } from "../../../../lib/storefront-config";
 import { createAccountApiClient, type Birthday } from "../_components/account-api";
 import { getAccountAccessToken, getAccountTranslator } from "../_components/account-server";
@@ -78,15 +79,26 @@ export default async function AccountProfilePage({ params }: PageProps) {
             },
           }}
         />
-        <ProfilePhone
-          accessToken={accessToken}
-          currentPhone={profile.phone}
-          labels={{
-            ...(t.raw("profile.phoneFlow") as Omit<ProfilePhoneLabels, "phoneLabel" | "phoneHelp">),
-            phoneLabel: t("profile.phoneLabel"),
-            phoneHelp: t("profile.phoneHelp"),
-          }}
-        />
+        {profilePhoneEditEnabled() ? (
+          <ProfilePhone
+            accessToken={accessToken}
+            currentPhone={profile.phone}
+            labels={{
+              ...(t.raw("profile.phoneFlow") as Omit<
+                ProfilePhoneLabels,
+                "phoneLabel" | "phoneHelp"
+              >),
+              phoneLabel: t("profile.phoneLabel"),
+              phoneHelp: t("profile.phoneHelp"),
+            }}
+          />
+        ) : (
+          <div className="space-y-1" data-testid="profile-phone-coming-soon">
+            <p className="text-sm font-medium text-display-ink">{t("profile.phoneLabel")}</p>
+            <p className="text-sm text-text-2">{profile.phone ?? t("profile.phoneNone")}</p>
+            <p className="text-xs text-text-2">{t("profile.phoneComingSoon")}</p>
+          </div>
+        )}
         {showBirthday ? (
           <BirthdayForm
             accessToken={accessToken}

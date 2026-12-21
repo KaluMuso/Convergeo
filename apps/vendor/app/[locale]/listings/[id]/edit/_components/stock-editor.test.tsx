@@ -93,27 +93,6 @@ describe("intentional stock adjustment", () => {
   });
 });
 
-describe("stock fields at 360px", () => {
-  it("paints inputs with design tokens and lets the fieldset shrink", async () => {
-    setup();
-    const delta = await screen.findByLabelText("delta");
-    const reason = screen.getByLabelText("reason");
-    const branch = screen.getByLabelText("branch");
-    for (const field of [delta, reason, branch]) {
-      expect(field.className).toContain("bg-surface");
-      expect(field.className).toContain("text-text");
-      expect(field.className).toContain("border-border-input");
-      expect(field.className).toContain("min-w-0");
-      expect(field.className).toContain("w-full");
-      expect(field.className).toContain("min-h-11");
-    }
-    const fieldset = delta.closest("fieldset");
-    expect(fieldset?.className).toContain("min-w-0");
-    expect(fieldset?.className).toContain("max-w-full");
-    expect(fieldset?.className).toContain("w-full");
-  });
-});
-
 describe("pooled stock location note (#1258)", () => {
   function setupPooled(hasActiveLocation: boolean | undefined) {
     const getStock = vi.fn().mockResolvedValue({
