@@ -13,6 +13,8 @@
     "resultsUnknown": "Listing count unavailable",
     "childCategories": "Shop by subcategory",
     "emptyTitle": "Nothing here yet",
+    "emptyBodyNoFilters": "Sellers are joining every week. Browse categories or check back soon.",
+    "emptyBodyFiltered": "Clear your filters, or look in another category.",
     "emptyBody": "Clear your filters, or look in another category.",
     "unavailableTitle": "We couldn't load this page",
     "unavailableBody": "Check your internet and try again, or use search.",
@@ -466,6 +468,13 @@
         "generic": "Could not send your request. Check your connection and try again.",
         "signInRequired": "Sign in to request a quote."
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     },
     "reportListing": {
       "cta": "Report listing",

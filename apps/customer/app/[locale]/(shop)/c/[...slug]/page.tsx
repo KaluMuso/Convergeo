@@ -35,7 +35,7 @@ import { type FacetCounts } from "../../_components/plp/facet-panel";
 import { LazyFacetPanel, LazyMobileFilterDrawer } from "../../_components/plp/lazy-plp-facets";
 import { type CatalogListing } from "../../_components/plp/listing-grid";
 import { PlpBrowseClient } from "../../_components/plp/load-more";
-import { decodePlpFilters } from "../../_components/plp/plp-filters";
+import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
 import type { Metadata } from "next";
@@ -230,6 +230,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const filterState = decodePlpFilters(displaySearchParams);
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
+  const plpEmptyBodyKey = plpEmptyBodyMessageKey(filterState);
 
   // W8: offer pills ("Buy 2 get 1 free") — one cached read; no-op when `bundles` is off.
   const listings = await attachOfferBadges((catalog?.items ?? []).map(mapListing));
@@ -429,7 +430,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           ) : listings.length === 0 ? (
             <EmptyState
               title={t("plp.emptyTitle")}
-              body={t("plp.emptyBody")}
+              body={t(plpEmptyBodyKey)}
               data-testid="plp-empty"
             />
           ) : (
