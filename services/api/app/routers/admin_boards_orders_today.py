@@ -10,7 +10,6 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.routers.admin_dashboards import OrdersByStatusOut
-from app.routers.admin_orders import _load_items_total_map
 from app.services.orders.audit import run_sql_script
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -103,6 +102,37 @@ def _parse_timestamp(value: Any) -> datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+# PostgREST caps a response at max_rows (1000 in supabase/config.toml), so page the items.
+_ITEMS_PAGE_SIZE = 1000
+
+
+def _load_items_totals(service_client: ServiceRoleClient, order_ids: set[str]) -> dict[str, int]:
+    """Sum qty * unit price per order, paging past the PostgREST row cap."""
+    totals: dict[str, int] = {}
+    if not order_ids:
+        return totals
+    ids = sorted(order_ids)
+    start = 0
+    while True:
+        response = (
+            service_client.client.table("order_items")
+            .select("order_id, qty, unit_price_ngwee")
+            .in_("order_id", ids)
+            .order("id")
+            .range(start, start + _ITEMS_PAGE_SIZE - 1)
+            .execute()
+        )
+        page = response.data if isinstance(response.data, list) else []
+        for item in page:
+            qty, unit = item.get("qty"), item.get("unit_price_ngwee")
+            if isinstance(qty, int) and isinstance(unit, int):
+                key = str(item.get("order_id"))
+                totals[key] = totals.get(key, 0) + qty * unit
+        if len(page) < _ITEMS_PAGE_SIZE:
+            return totals
+        start += _ITEMS_PAGE_SIZE
+
+
 @boards_router.get("/orders-today", response_model=OrdersTodayBoardOut)
 def orders_today_board(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -123,7 +153,7 @@ def orders_today_board(
     )
     rows = response.data if isinstance(response.data, list) else []
     order_ids = {str(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")}
-    items_totals = _load_items_total_map(service_client, order_ids)
+    items_totals = _load_items_totals(service_client, order_ids)
     vendor_ids = {
         str(row["vendor_id"]) for row in rows if isinstance(row, dict) and row.get("vendor_id")
     }

@@ -31,7 +31,7 @@ _TABLE_COLUMNS: dict[str, frozenset[str]] = {
         }
     ),
     "vendors": frozenset({"id", "display_name"}),
-    "order_items": frozenset({"order_id", "qty", "unit_price_ngwee"}),
+    "order_items": frozenset({"id", "order_id", "qty", "unit_price_ngwee"}),
 }
 
 
@@ -52,6 +52,11 @@ class FakeQuery:
         self._store = store
         self._columns = "*"
         self._in_filters: list[tuple[str, list[Any]]] = []
+        self._range: tuple[int, int] | None = None
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
+        return self
 
     def select(self, columns: str, **_kwargs: Any) -> FakeQuery:
         _validate_select(self._table, columns)
@@ -82,6 +87,8 @@ class FakeQuery:
         for column, values in self._in_filters:
             allowed = set(values)
             rows = [row for row in rows if row.get(column) in allowed]
+        if self._range is not None:
+            rows = rows[self._range[0] : self._range[1] + 1]
         if self._columns.strip() != "*":
             keys = [part.strip() for part in self._columns.split(",") if part.strip()]
             rows = [{key: row[key] for key in keys if key in row} for row in rows]
@@ -175,3 +182,20 @@ def test_orders_today_total_never_negative(api_client: TestClient) -> None:
     fake._data["orders"][0]["coupon_discount_ngwee"] = 50_000
     response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
     assert response.json()["orders"][0]["total_ngwee"] == 0
+
+
+def test_orders_today_items_are_paged_past_the_row_cap(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More than one page of item rows must all be counted (PostgREST max_rows)."""
+    from app.routers import admin_boards_orders_today as mod
+
+    monkeypatch.setattr(mod, "_ITEMS_PAGE_SIZE", 2)
+    fake = cast(Any, api_client.app).dependency_overrides[get_supabase_client]()
+    fake._data["order_items"] = [
+        {"id": str(i), "order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 1_000} for i in range(5)
+    ]
+    response = api_client.get("/admin/boards/orders-today", headers=TOKEN)
+    assert response.status_code == 200, response.text
+    # 5 x 1_000 items + 2_000 delivery
+    assert response.json()["orders"][0]["total_ngwee"] == 7_000
