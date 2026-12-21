@@ -23,7 +23,7 @@ describe("BuyerTrustPanel", () => {
         logisticsPillLabels={pillLabels}
         returnsLabel="Returns & refunds"
         returnsHref="/en/legal/returns"
-        escrowLabel="When online payment is available, Vergeo5 holds your money until delivery."
+        escrowLabel="When online payment is available, Convergeo holds your money until delivery."
       />,
     );
 
@@ -51,5 +51,18 @@ describe("BuyerTrustPanel", () => {
     expect(screen.getByTestId("pdp-trust-logistics")).toBeInTheDocument();
     expect(screen.getByText("Lusaka delivery")).toBeInTheDocument();
     expect(screen.getByText("Pickup available")).toBeInTheDocument();
+  });
+
+  it("shows the pilot return promise next to delivery when provided", () => {
+    render(
+      <BuyerTrustPanel
+        sellerStatusLabel="Sold by Test"
+        returnsLabel="Returns & refunds"
+        returnsHref="/en/legal/returns"
+        returnEligibilityLabel="Faulty or wrong item? Report it within 48 hours for a full refund."
+        escrowLabel="Escrow"
+      />,
+    );
+    expect(screen.getByTestId("pdp-trust-return-eligibility")).toHaveTextContent("48 hours");
   });
 });

@@ -32,7 +32,7 @@ def test_nudge_has_email_copy_stream_and_is_marketing(template: str) -> None:
         "stale_titles": "A, B",
     }
     subject, body, _, _ = render_email_html(template, payload=payload)
-    assert subject.startswith("[Vergeo5")
+    assert subject.startswith("[Convergeo")
     assert "{" not in subject and "{" not in body
     assert "WhatsApp" not in body and "MoMo" not in body
     assert template in TEMPLATE_STREAMS
@@ -135,7 +135,12 @@ def test_ops_digest_has_counts_only(monkeypatch: pytest.MonkeyPatch) -> None:
     out = reports.build_ops_digest(_Client({"orders": [{"id": "1"}]}))
     assert out["gmv_ngwee"] == 100
     assert out["last_24h"]["orders_created"] == 1
-    assert set(out["totals"]) == {"active_vendors", "active_listings", "pending_notifications"}
+    assert set(out["totals"]) == {
+        "active_vendors",
+        "active_listings",
+        "pending_notifications",
+        "delivery_unknown_notifications",
+    }
 
 
 def test_funnel_abandon_sweep_only_looks_back_48_hours(monkeypatch: pytest.MonkeyPatch) -> None:

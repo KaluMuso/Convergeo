@@ -352,7 +352,7 @@ def test_ineligible_outcomes_are_indistinguishable(
     """Unknown vs suspended vs under-tier must produce the same value AND log.
 
     If these differed, the intake number would become an oracle for "is this
-    business on Vergeo5, and what is its status" — answerable by anyone who can
+    business on Convergeo, and what is its status" — answerable by anyone who can
     send a WhatsApp message.
     """
     # Each entry is the vendor-row state that makes the KNOWN number ineligible

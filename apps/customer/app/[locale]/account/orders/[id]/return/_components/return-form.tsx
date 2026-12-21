@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiBaseUrl } from "../../../../../../../lib/api-base-url";
 
 export type ReturnFormLabels = {
+  /** Shared plain-language API error sentences (common.apiErrors). */
+  apiErrors?: ApiErrorMessages;
   title: string;
   body: string;
   lane1Title: string;
@@ -29,6 +31,8 @@ export type ReturnFormLabels = {
   success: string;
   error: string;
   evidenceRequired: string;
+  /** Shown instead of the form while a return on this item is already open (#1602). */
+  openReturn: string;
 };
 
 type ReturnPreview = {
@@ -43,6 +47,7 @@ type ReturnPreview = {
   };
   lane2_eligible?: boolean;
   lane2_reason?: string | null;
+  open_return_status?: string | null;
 };
 
 type SubmitReturnResponse = {
@@ -204,11 +209,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
       setSubmitted(true);
       router.refresh();
     } catch (caught) {
-      if (caught instanceof ApiError) {
-        setFormError(labels.error);
-      } else {
-        setFormError(labels.error);
-      }
+      setFormError(apiErrorSentence(caught, labels.apiErrors ?? {}) ?? labels.error);
     } finally {
       setSubmitting(false);
     }
@@ -276,7 +277,11 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         <p className="text-xs text-text-2">{labels.lane2Unavailable}</p>
       )}
 
-      {submitted ? (
+      {preview?.open_return_status ? (
+        <p className="text-sm font-medium text-display-ink" role="status">
+          {labels.openReturn}
+        </p>
+      ) : submitted ? (
         <p className="text-sm font-medium text-display-ink" role="status">
           {labels.success}
         </p>

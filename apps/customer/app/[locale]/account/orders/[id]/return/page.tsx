@@ -1,4 +1,4 @@
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -54,6 +54,8 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
     values?: Record<string, string | number>,
   ) => string;
 
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
+
   const api = createOrdersApiClient(() => accessToken);
 
   let order: OrderDetail;
@@ -86,6 +88,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
         orderItemId={orderItem.id}
         accessToken={accessToken}
         labels={{
+          apiErrors: apiErrorMessages((key) => commonT(key as never)),
           title: t("return.title"),
           body: t("return.body"),
           lane1Title: t("return.lane1.title"),
@@ -106,6 +109,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
           success: t("return.success"),
           error: t("return.error"),
           evidenceRequired: t("return.evidence.required"),
+          openReturn: t("return.openReturn"),
         }}
       />
     </section>

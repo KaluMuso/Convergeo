@@ -17,7 +17,9 @@ export type ContactErrorKey =
   | "messageRequired"
   | "messageTooShort"
   | "messageTooLong"
-  | "contactTooLong";
+  | "contactTooLong"
+  | "contactRequired"
+  | "contactInvalid";
 
 export type ContactErrors = Partial<Record<"name" | "contact" | "message", ContactErrorKey>>;
 
@@ -62,6 +64,17 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isEmail(value: string): boolean {
+  return EMAIL_RE.test(value);
+}
+
+/** A phone number: optional +, then 9 to 15 digits once spaces, dashes and brackets are removed. */
+function isPhone(value: string): boolean {
+  return /^\+?\d{9,15}$/.test(value.replace(/[\s\-()]/g, ""));
+}
+
 export function validateContact(input: ContactInput): ContactValidation {
   const name = stripControlChars(asString(input.name));
   const contact = stripControlChars(asString(input.contact));
@@ -75,8 +88,13 @@ export function validateContact(input: ContactInput): ContactValidation {
     errors.name = "nameTooLong";
   }
 
-  if (contact.length > CONTACT_MAX) {
+  // The page promises a reply, so a way to reach the sender is required.
+  if (contact.length === 0) {
+    errors.contact = "contactRequired";
+  } else if (contact.length > CONTACT_MAX) {
     errors.contact = "contactTooLong";
+  } else if (!isEmail(contact) && !isPhone(contact)) {
+    errors.contact = "contactInvalid";
   }
 
   if (message.length === 0) {

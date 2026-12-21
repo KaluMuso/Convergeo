@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useLocalWishlistSlugs } from "../../(shop)/_components/plp/use-local-wishlist";
 import { useRecentlyViewed } from "../../(shop)/_components/recently-viewed/use-recently-viewed";
+import { usePilotHideConfig } from "../../../../lib/pilot-hide-context";
 
 import { VendorPortalHubCard } from "./vendor-portal-hub-card";
 
@@ -13,6 +14,9 @@ export type AccountOverviewLabels = {
   ordersTitle: string;
   ordersBody: string;
   ordersCta: string;
+  returnsTitle: string;
+  returnsBody: string;
+  returnsCta: string;
   savedTitle: string;
   savedEmpty: string;
   savedCount: string;
@@ -73,6 +77,7 @@ function HubCard({
 }
 
 export function AccountOverview({ locale, labels }: Props) {
+  const { wishlist: showSaved } = usePilotHideConfig();
   const wishlist = useLocalWishlistSlugs();
   const recent = useRecentlyViewed();
 
@@ -114,12 +119,21 @@ export function AccountOverview({ locale, labels }: Props) {
           cta={labels.ordersCta}
         />
         <HubCard
-          testId="account-hub-saved"
-          title={labels.savedTitle}
-          body={savedBody}
-          href={`/${locale}/wishlist`}
-          cta={labels.savedCta}
+          testId="account-hub-returns"
+          title={labels.returnsTitle}
+          body={labels.returnsBody}
+          href={`/${locale}/account/orders?from=returns`}
+          cta={labels.returnsCta}
         />
+        {showSaved ? (
+          <HubCard
+            testId="account-hub-saved"
+            title={labels.savedTitle}
+            body={savedBody}
+            href={`/${locale}/wishlist`}
+            cta={labels.savedCta}
+          />
+        ) : null}
         <HubCard
           testId="account-hub-recent"
           title={labels.recentTitle}

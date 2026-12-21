@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { LOCALES } from "@vergeo/i18n";
+import { getPickerLocales } from "@vergeo/i18n";
 import { ThemePreference } from "@vergeo/ui/src/theme-preference";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -18,6 +18,7 @@ import { Button, FormField, Select, Switch } from "../../listings/new/_lib/ui";
 import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 
 import { DeliveryTermsCard } from "./delivery-terms-card";
+import { VendorWhatsappOptIn } from "./vendor-whatsapp-opt-in";
 
 import type { PayoutBalances } from "../../payouts/_lib/payouts-client";
 
@@ -195,6 +196,7 @@ export function SettingsView({ locale }: Props) {
 
       <Section id="notifications" title={t("settings.notifications.heading")}>
         <p className="text-sm text-text-2">{t("settings.notifications.body")}</p>
+        <VendorWhatsappOptIn accessToken={session?.access_token ?? null} />
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/${locale}/notifications`}
@@ -294,7 +296,7 @@ export function SettingsView({ locale }: Props) {
             data-testid="settings-locale"
             aria-label={t("settings.language.label")}
           >
-            {LOCALES.map((code) => (
+            {getPickerLocales(undefined, locale).map((code) => (
               <option key={code} value={code}>
                 {t(`settings.language.names.${code}`)}
               </option>

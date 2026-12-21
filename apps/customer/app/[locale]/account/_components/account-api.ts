@@ -31,8 +31,34 @@ export type OnboardingState = {
 
 export type PreferencesResponse = {
   notif_prefs: NotificationPrefs;
+  /** Present after WhatsApp opt-in timestamp ships (#1315); omitted on older API. */
+  whatsapp_opt_in_at?: string | null;
   onboarding: OnboardingState;
 };
+
+/** Mirrors GET /account/preferences once `whatsapp_opt_in_at` gates WhatsApp. */
+export function resolveWhatsappPreference(response: PreferencesResponse): boolean {
+  if (response.whatsapp_opt_in_at === undefined) {
+    return response.notif_prefs.whatsapp;
+  }
+  return Boolean(response.whatsapp_opt_in_at) && response.notif_prefs.whatsapp;
+}
+
+export function withResolvedWhatsappPrefs(response: PreferencesResponse): NotificationPrefs {
+  return {
+    ...response.notif_prefs,
+    whatsapp: resolveWhatsappPreference(response),
+  };
+}
+
+export async function patchWhatsappOptInIfTicked(
+  patch: (body: Pick<NotificationPrefs, "whatsapp">) => Promise<unknown>,
+  ticked: boolean,
+): Promise<void> {
+  if (ticked) {
+    await patch({ whatsapp: true });
+  }
+}
 
 export type AddressInput = {
   label?: string | null;

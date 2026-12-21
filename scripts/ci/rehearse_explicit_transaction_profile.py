@@ -189,6 +189,28 @@ REVIEWED_SUFFIX = (
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000_vendor_commission_overrides.sql",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000_whatsapp_opt_in_timestamp.sql",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000_shop_sticker_flag.sql",
+    # Drop leftover A4-merge rollback snapshot table (not reversible, documented).
+    "20261212020000_drop_rb_a4_merge_snapshot.sql",
+    # P0 revoke browser-role access to vendor private columns (reversal documented).
+    "20261212030000_lock_vendor_private_columns_from_browser_roles.sql",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000_cod_unverified_contact_phone_flag.sql",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000_trial_starts_at_shop_approval.sql",
+    # Revoke browser-role access to vendor_locations.phone_e164 (reversal documented).
+    "20261212190000_lock_vendor_location_phone_from_browser_roles.sql",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000_product_questions_pending_status.sql",
+    "20261214200000_pilot_hide_feature_flags.sql",
+    "20261219200000_vendor_business_archetypes_transporter_institution.sql",
+    # Wholesale buyer flag (seeded OFF; documented down).
+    "20261220120000_wholesale_buyer_flag.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -783,9 +805,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 225 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 237 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 225 source migrations",
+            "disposable copy does not match 237 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -871,7 +893,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 225 migrations",
+                        "error: disposable failure cleanup could not restore 237 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1241,7 +1263,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 225 migrations"
+                    "normal full replay did not restore 237 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

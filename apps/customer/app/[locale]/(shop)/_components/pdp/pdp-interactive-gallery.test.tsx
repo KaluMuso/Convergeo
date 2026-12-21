@@ -180,7 +180,7 @@ function renderBody(
           deliveryFeeFree: "Free delivery",
           deliveryFeePlus: "+{fee} delivery",
           chipCod: "Pay on delivery",
-          chipEscrow: "Held by Vergeo5",
+          chipEscrow: "Held by Convergeo",
           readyIn: "Ready in {days} days",
         }}
         vendorLabels={{
@@ -258,6 +258,9 @@ describe("PdpInteractiveBody gallery (digest 1378788464 regression)", () => {
 
     expect(screen.getByTestId("gallery-indicator")).toHaveTextContent("Image 1 of 1");
     expect(screen.getByRole("img", { name: "Tecno Spark 20" })).toBeInTheDocument();
+    // One image: no previous/next arrows to press.
+    expect(screen.queryByRole("button", { name: /previous image/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /next image/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId("pdp-gallery-empty")).not.toBeInTheDocument();
   });
 

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
+from app.core.site_url import public_site_url
 from app.schemas.base import parse_ngwee
 
 WhatsAppTemplateId = Literal[
@@ -44,7 +46,7 @@ WhatsAppTemplateId = Literal[
 
 SUPPORTED_LOCALES = frozenset({"en", "bem", "nya"})
 
-# Meta Graph API language codes per Vergeo5 locale slot.
+# Meta Graph API language codes per Convergeo locale slot.
 META_LANGUAGE_CODES: dict[str, str] = {
     "en": "en",
     "bem": "bem_ZM",
@@ -141,6 +143,44 @@ def _map_order_confirmed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     )
 
 
+ORDER_TEMPLATES_V2_ENV = "WHATSAPP_ORDER_TEMPLATES_V2"
+
+
+def order_templates_v2_enabled() -> bool:
+    """Meta must approve ``order_accepted`` / ``out_for_delivery`` first; default OFF."""
+    return os.environ.get(ORDER_TEMPLATES_V2_ENV, "").strip().lower() == "true"
+
+
+def _str_or(payload: Mapping[str, Any], key: str, fallback: str) -> str:
+    value = payload.get(key)
+    return value.strip() if isinstance(value, str) and value.strip() else fallback
+
+
+def _map_order_accepted(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    # {{1}} order ref, {{2}} shop name, {{3}} track URL (docs/ops/whatsapp-templates.md).
+    return (
+        _require_str(payload, "order_reference"),
+        _str_or(payload, "vendor_name", "the shop"),
+        _require_str(payload, "track_url"),
+    )
+
+
+def _map_out_for_delivery(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    # {{1}} order ref, {{2}} delivery note, {{3}} track URL.
+    return (
+        _require_str(payload, "order_reference"),
+        _require_str(payload, "tracking_info"),
+        _str_or(payload, "track_url", f"{public_site_url()}/en/account/orders"),
+    )
+
+
+# Same events, new wording (King 19 Dec, option B): used only when the V2 switch is on.
+_V2_TEMPLATES: dict[str, tuple[str, Callable[[Mapping[str, Any]], tuple[str, ...]]]] = {
+    "order_confirmed": ("order_accepted", _map_order_accepted),
+    "order_shipped": ("out_for_delivery", _map_out_for_delivery),
+}
+
+
 def _map_payment_received(payload: Mapping[str, Any]) -> tuple[str, ...]:
     amount = format_k(_require_int(payload, "amount_ngwee"))
     order_ref = _require_str(payload, "order_reference")
@@ -149,9 +189,9 @@ def _map_payment_received(payload: Mapping[str, Any]) -> tuple[str, ...]:
         payload,
         "trust_narrative",
         fallback=(
-            f"Your {amount} is held safely by Vergeo5 until delivery."
+            f"Your {amount} is held safely by Convergeo until delivery."
             if locale == "en"
-            else f"Your {amount} is held safely by Vergeo5 until delivery."
+            else f"Your {amount} is held safely by Convergeo until delivery."
         ),
     )
     return (trust_line, order_ref)
@@ -225,7 +265,7 @@ def _map_rfq_quoted(payload: Mapping[str, Any]) -> tuple[str, ...]:
 
 def _map_service_quote_accepted(payload: Mapping[str, Any]) -> tuple[str, ...]:
     # Provider-facing: their quote was accepted. Body params are the deposit secured
-    # in Vergeo5 escrow and the total job value — both integer ngwee (no float), so a
+    # in Convergeo escrow and the total job value — both integer ngwee (no float), so a
     # malformed/absent amount raises TemplateRenderError and the send fails
     # deterministically rather than sending a wrong figure.
     deposit = format_k(_require_int(payload, "deposit_ngwee"))
@@ -296,7 +336,7 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
         _optional_str(
             payload,
             "refund_detail",
-            fallback="If you already paid, Vergeo5 will handle your refund and keep you updated.",
+            fallback="If you already paid, Convergeo will handle your refund and keep you updated.",
         ),
     )
 
@@ -304,21 +344,21 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
 def _map_payment_failed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         format_k(_require_int(payload, "amount_ngwee")),
-        _optional_str(payload, "retry_url", fallback="your orders in the Vergeo5 app"),
+        _optional_str(payload, "retry_url", fallback="your orders in the Convergeo app"),
     )
 
 
 def _map_order_completed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         _require_str(payload, "order_reference"),
-        _optional_str(payload, "order_url", fallback="the Vergeo5 app"),
+        _optional_str(payload, "order_url", fallback="the Convergeo app"),
     )
 
 
 def _map_ticket_issued(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         _require_str(payload, "event_title"),
-        _optional_str(payload, "ticket_url", fallback="My tickets in the Vergeo5 app"),
+        _optional_str(payload, "ticket_url", fallback="My tickets in the Convergeo app"),
     )
 
 
@@ -616,7 +656,11 @@ def render_whatsapp_template(
     definition = WHATSAPP_TEMPLATES[template_id]
     locale = _locale(payload)
     to_e164 = _require_str(payload, "to")
-    body_parameters = definition.map_variables(payload)
+    meta_template_name = definition.meta_template_name
+    map_variables = definition.map_variables
+    if template_id in _V2_TEMPLATES and order_templates_v2_enabled():
+        meta_template_name, map_variables = _V2_TEMPLATES[template_id]
+    body_parameters = map_variables(payload)
     button_parameters: tuple[str, ...] = ()
     if definition.has_copy_code_button and body_parameters:
         button_parameters = (body_parameters[0],)
@@ -632,7 +676,7 @@ def render_whatsapp_template(
 
     return RenderedWhatsAppTemplate(
         template_id=definition.template_id,
-        meta_template_name=definition.meta_template_name,
+        meta_template_name=meta_template_name,
         language_code=META_LANGUAGE_CODES[locale],
         to_e164=to_e164,
         body_parameters=body_parameters,

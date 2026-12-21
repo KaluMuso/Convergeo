@@ -2,6 +2,7 @@
 
 import { Input } from "@vergeo/ui/src/input";
 
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 import { DEFAULT_COUNTRY_CODE } from "../../../(auth)/_components/auth-utils";
 
 export type ContactStepLabels = {
@@ -32,9 +33,12 @@ export type ContactStepLabels = {
   savePhone: string;
   saveFailed: string;
   phoneTaken: string;
+  phoneMismatch?: string;
   needContactPhone?: string;
   contactOnlyNote?: string;
   saveContactPhone?: string;
+  whatsappOptIn: string;
+  whatsappStopHint: string;
 };
 
 export function ContactStepIntro({
@@ -44,7 +48,7 @@ export function ContactStepIntro({
 }) {
   return (
     <div className="space-y-1">
-      <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+      <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
       <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
     </div>
   );

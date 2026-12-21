@@ -94,6 +94,8 @@ export default async function WelcomePage({ params, searchParams }: PageProps) {
     continuing: t("welcome.continuing"),
     skip: t("welcome.skip"),
     error: t("welcome.error"),
+    whatsappOptIn: t("welcome.whatsappOptIn"),
+    whatsappStopHint: t("welcome.whatsappStopHint"),
   };
 
   return (

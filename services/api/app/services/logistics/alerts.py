@@ -19,6 +19,7 @@ import logging
 import os
 from typing import Any
 
+from app.core.site_url import public_site_url
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.message import order_reference
 from app.services.dispatch.state import json_rows
@@ -101,7 +102,7 @@ LIMIT 200;
 
 
 def _site_url() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
+    return public_site_url()
 
 
 def run_sla_watch(client: Any) -> dict[str, int]:

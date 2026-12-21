@@ -9,6 +9,7 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   title: string;
   loading: string;
   trust: string;
+  emptyTrust: { escrow: string; delivery: string; pickup: string };
 }> {
   const checkoutMessages = await loadNamespace(locale as Locale, "checkout");
   const t = createTranslator({
@@ -19,7 +20,12 @@ export async function resolveCartShellCopy(locale: string): Promise<{
   return {
     title: t("cart.title"),
     loading: t("cart.loading"),
-    trust: t("payment.escrowExplainer"),
+    trust: t("checkout.payment.escrowExplainer"),
+    emptyTrust: {
+      escrow: t("cart.emptyTrustEscrow"),
+      delivery: t("cart.emptyTrustDelivery"),
+      pickup: t("cart.emptyTrustPickup"),
+    },
   };
 }
 
@@ -42,6 +48,7 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       pickup: t("cart.emptyTrustPickup"),
     },
     browseCta: t("cart.browseCta"),
+    emptyReturnsCta: t("cart.emptyReturnsCta"),
     subtotal: t("cart.subtotal"),
     total: t("cart.total"),
     checkoutCta: t("cart.checkoutCta"),
@@ -53,6 +60,15 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
     escrowTeaser: t("cart.escrowTeaser"),
     escrowSteps: [t("cart.escrowStep1"), t("cart.escrowStep2"), t("cart.escrowStep3")],
     stockUnavailableNotice: t("cart.stockUnavailableNotice"),
+    unavailableRecovery: {
+      title: t("cart.unavailableRecoveryTitle"),
+      body: t("cart.unavailableRecoveryBody"),
+      removeCta: t("cart.removeUnavailableCta"),
+      removingCta: t("cart.removingUnavailableCta"),
+      conflictLine: raw("cart.unavailableConflictLine"),
+      conflictLineLabel: t("cart.unavailableInactiveLine"),
+    },
+    checkoutEmptyNotice: t("checkout.emptyCart"),
     reservationExpiredNotice: t("checkout.reservationExpired"),
     summaryHeading: t("cart.summaryHeading"),
     offerSavings: t("cart.offerSavings"),
@@ -116,5 +132,6 @@ export async function buildCartPageLabels(locale: string): Promise<CartPageLabel
       outOfStock: t("cart.noticeOutOfStock"),
       qtyReduced: raw("cart.noticeQtyReduced"),
     },
+    pilotOrderLimitTemplate: raw("cart.pilotOrderLimit"),
   };
 }

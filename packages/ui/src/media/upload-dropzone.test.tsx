@@ -78,6 +78,21 @@ describe("UploadDropzone", () => {
     expect(browse.closest("label")).toBeNull();
   });
 
+  it("shows the file name and upload percent when progressPercentLabel is set", () => {
+    const files = [makeFile("product-shot.jpg")];
+    render(
+      <UploadDropzone
+        files={files}
+        onFilesChange={vi.fn()}
+        fileProgress={[65]}
+        progressPercentLabel={(percent) => `${percent}%`}
+        {...labels}
+      />,
+    );
+    expect(screen.getByTestId("upload-file-name-0")).toHaveTextContent("product-shot.jpg");
+    expect(screen.getByTestId("upload-progress-percent-0")).toHaveTextContent("65%");
+  });
+
   it("revokes object URLs on unmount", () => {
     const files = [makeFile("preview.jpg")];
 

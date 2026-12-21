@@ -4,7 +4,7 @@ import logging
 import re
 from typing import Annotated, Any, Literal, Protocol
 
-from app.core.local_ttl import get_local, set_local
+from app.core.local_ttl import clear_local, get_local, set_local
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.cart.store import fetch_listing
@@ -26,11 +26,13 @@ from app.services.listings.variants import (
     variant_available_qty,
     variant_in_stock,
 )
+from app.services.reviews.public_ratings import load_public_ratings
 from app.services.vendor_plans.canonical_photos import (
     load_canonical_images,
     merge_listing_gallery,
 )
 from app.services.vendor_plans.resolver import shared_photos_enabled
+from app.services.wholesale.access import get_wholesale_buyer
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -77,6 +79,11 @@ class VendorLocationResponse(BaseModel):
     landmark: str
     lat: float
     lng: float
+
+
+class ReviewsSummaryResponse(BaseModel):
+    rating_avg: float | None = None
+    rating_count: int = 0
 
 
 class VendorSummaryResponse(BaseModel):
@@ -154,6 +161,7 @@ class ProductDetailResponse(BaseModel):
     images: list[ProductImageResponse] = Field(default_factory=list)
     listings: list[ListingResponse] = Field(default_factory=list)
     listing_count: int = 0
+    reviews_summary: ReviewsSummaryResponse = Field(default_factory=ReviewsSummaryResponse)
 
 
 class RelatedProductItem(BaseModel):
@@ -247,74 +255,15 @@ def _aggregate_vendor_ratings(
     client: Any,
     vendor_ids: list[str],
 ) -> dict[str, tuple[float | None, int]]:
+    """Vendor stars on PDP come from ``review_aggregates`` only — no live reviews join fallback."""
     if not vendor_ids:
         return {}
 
-    listings_response = (
-        client.table("vendor_listings")
-        .select("id, vendor_id")
-        .in_("vendor_id", vendor_ids)
-        .eq("status", "active")
-        .execute()
-    )
-    listing_rows = listings_response.data or []
-    listing_ids = [str(row["id"]) for row in listing_rows if row.get("id")]
-    listing_vendor = {
-        str(row["id"]): str(row["vendor_id"]) for row in listing_rows if row.get("id")
+    ratings = load_public_ratings(client, "vendor", vendor_ids)
+    return {
+        vendor_id: (rating.rating_avg, rating.rating_count)
+        for vendor_id, rating in ratings.items()
     }
-
-    if not listing_ids:
-        return {vendor_id: (None, 0) for vendor_id in vendor_ids}
-
-    order_items_response = (
-        client.table("order_item_products")
-        .select("order_item_id, listing_id")
-        .in_("listing_id", listing_ids)
-        .execute()
-    )
-    order_item_rows = order_items_response.data or []
-    order_item_ids = [
-        str(row["order_item_id"]) for row in order_item_rows if row.get("order_item_id")
-    ]
-    order_item_vendor: dict[str, str] = {}
-    for row in order_item_rows:
-        listing_id = row.get("listing_id")
-        order_item_id = row.get("order_item_id")
-        if listing_id and order_item_id:
-            vendor_id = listing_vendor.get(str(listing_id))
-            if vendor_id:
-                order_item_vendor[str(order_item_id)] = vendor_id
-
-    if not order_item_ids:
-        return {vendor_id: (None, 0) for vendor_id in vendor_ids}
-
-    reviews_response = (
-        client.table("reviews")
-        .select("order_item_id, rating")
-        .in_("order_item_id", order_item_ids)
-        .eq("status", "published")
-        .execute()
-    )
-    review_rows = reviews_response.data or []
-
-    totals: dict[str, list[int]] = {vendor_id: [] for vendor_id in vendor_ids}
-    for review in review_rows:
-        order_item_id = review.get("order_item_id")
-        rating = review.get("rating")
-        if order_item_id is None or rating is None:
-            continue
-        vendor_id = order_item_vendor.get(str(order_item_id))
-        if vendor_id and vendor_id in totals:
-            totals[vendor_id].append(int(rating))
-
-    result: dict[str, tuple[float | None, int]] = {}
-    for vendor_id in vendor_ids:
-        ratings = totals.get(vendor_id, [])
-        if not ratings:
-            result[vendor_id] = (None, 0)
-        else:
-            result[vendor_id] = (round(sum(ratings) / len(ratings), 1), len(ratings))
-    return result
 
 
 def _collect_images(
@@ -725,6 +674,8 @@ def build_product_detail(
             )
         )
 
+    product_rating = load_public_ratings(client, "product", [product_id]).get(product_id)
+
     return ProductDetailResponse(
         id=product_id,
         name=product_name,
@@ -740,6 +691,10 @@ def build_product_detail(
         images=gallery_images,
         listings=listings,
         listing_count=len(listings),
+        reviews_summary=ReviewsSummaryResponse(
+            rating_avg=product_rating.rating_avg if product_rating else None,
+            rating_count=product_rating.rating_count if product_rating else 0,
+        ),
     )
 
 
@@ -966,6 +921,7 @@ class PickupLocationsResponse(BaseModel):
 def get_pickup_locations(
     listing_id: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
+    wholesale_buyer: Annotated[bool, Depends(get_wholesale_buyer)],
 ) -> PickupLocationsResponse:
     """Active branches carrying a branch-tracked listing — the Customer PDP's
     required-pickup-branch selector reads this before Add to Cart.
@@ -980,7 +936,7 @@ def get_pickup_locations(
     an empty list with `branch_tracked=true`, so the caller can render an
     honest "no pickup branch available" state instead of a fabricated one.
     """
-    fetch_listing(listing_id)
+    fetch_listing(listing_id, business_eligible=wholesale_buyer)
 
     if not is_branch_tracked(listing_id):
         return PickupLocationsResponse(listing_id=listing_id, branch_tracked=False, locations=[])
@@ -1012,6 +968,11 @@ def get_pickup_locations(
             for row in rows
         ],
     )
+
+
+def invalidate_pdp_memo() -> None:
+    """Drop the product-page memo after a vendor edit (invalidation only, never reads it)."""
+    clear_local()
 
 
 @router.get("/{slug}", response_model=ProductDetailResponse)

@@ -55,14 +55,16 @@ const labels = {
   empty: {
     title: "New products are on the way",
     body: "Sellers are listing more every week.",
-    cta: "Sell on Vergeo5",
+    cta: "Sell on Convergeo",
   },
 };
 
 describe("loadHomeStreamFirstPage", () => {
   it("returns error when the API fetch fails", async () => {
     fetchJson.mockRejectedValue(new Error("down"));
-    await expect(loadHomeStreamFirstPage()).resolves.toEqual({ status: "error" });
+    await expect(loadHomeStreamFirstPage()).resolves.toEqual({
+      status: "error",
+    });
   });
 
   it("returns ok with a normalised page on success", async () => {
@@ -88,8 +90,8 @@ describe("HomeListingStream", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows a friendly empty state when the catalogue is truly empty", () => {
-    render(
+  it("hides the whole section when the catalogue is truly empty", () => {
+    const { container } = render(
       <HomeListingStream
         stream={{ status: "ok", page: { items: [], next_cursor: null } }}
         sectionListingIds={[]}
@@ -99,12 +101,8 @@ describe("HomeListingStream", () => {
       />,
     );
 
-    expect(screen.getByTestId("home-stream-empty")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sell on Vergeo5" })).toHaveAttribute(
-      "href",
-      "/en/sell",
-    );
-    expect(screen.queryByTestId("home-stream-client")).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText("Popular now")).not.toBeInTheDocument();
   });
 
   it("renders nothing when every item was already shown above", () => {

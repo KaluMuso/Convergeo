@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -86,6 +86,7 @@ function renderHomeHeroBand(props: {
   locale: string;
   t: (key: string, values?: Record<string, string | number>) => string;
   brandName: string;
+  heroCategorySignals?: Array<{ slug: string; has_listings?: boolean | null }>;
 }) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ catalog: catalogMessages }} onError={() => {}}>
@@ -202,7 +203,7 @@ describe("HomeProductRail", () => {
     const { container } = render(
       <HomeProductRail
         id="home-rail-new"
-        title="New on Vergeo5"
+        title="New on Convergeo"
         viewAllHref="/en/c/all"
         viewAllLabel="View all"
         listings={[]}
@@ -217,7 +218,7 @@ describe("HomeProductRail", () => {
     render(
       <HomeProductRail
         id="home-rail-new"
-        title="New on Vergeo5"
+        title="New on Convergeo"
         viewAllHref="/en/c/all"
         viewAllLabel="View all"
         listings={[makeListing()]}
@@ -225,30 +226,39 @@ describe("HomeProductRail", () => {
         labels={railLabels}
       />,
     );
-    expect(screen.getByRole("heading", { name: "New on Vergeo5" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "New on Convergeo" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/en/c/all");
     expect(screen.getByTestId("product-card")).toBeInTheDocument();
   });
 });
 
+/** Clicks the carousel's Next control so lazily mounted slide media renders. */
+function advanceHero(times: number) {
+  for (let i = 0; i < times; i += 1) {
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    });
+  }
+}
+
 describe("HomeHeroBand", () => {
   it("renders brand-first carousel hero with CTAs and no escrow pill row", () => {
-    renderHomeHeroBand({ locale: "en", t, brandName: "Vergeo5" });
+    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
     expect(screen.getByTestId("home-hero-band")).toBeInTheDocument();
     expect(screen.getByTestId("hero-carousel")).toHaveAttribute("role", "region");
     expect(screen.getByTestId("hero-carousel")).toHaveAttribute("aria-roledescription", "carousel");
-    expect(screen.getByTestId("home-hero-brand")).toHaveTextContent("Vergeo5");
+    expect(screen.getByTestId("home-hero-brand")).toHaveTextContent("Convergeo");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Shop products, services, and events/i,
+      /Shop products from sellers across Zambia/i,
     );
     expect(screen.getByTestId("hero-carousel-slide-0").querySelector("img")).not.toBeNull();
     expect(screen.queryByText("You pay")).not.toBeInTheDocument();
-    expect(screen.queryByText("Held by Vergeo5")).not.toBeInTheDocument();
+    expect(screen.queryByText("Held by Convergeo")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start browsing" })).toHaveAttribute(
       "href",
       "/en/search",
     );
-    expect(screen.getByRole("link", { name: "Sell on Vergeo5" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sell on Convergeo" })).toHaveAttribute(
       "href",
       "/en/sell",
     );
@@ -256,10 +266,24 @@ describe("HomeHeroBand", () => {
 
   it("leads with the brand illustration and curated Cloudinary slides after it", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "convergeo");
-    renderHomeHeroBand({ locale: "en", t, brandName: "Vergeo5" });
+    const heroCategorySignals = [
+      { slug: "chitenge-fabric", has_listings: true },
+      { slug: "laptops-computers", has_listings: true },
+      { slug: "solar-power", has_listings: true },
+      { slug: "kitchenware", has_listings: true },
+    ];
+    renderHomeHeroBand({
+      locale: "en",
+      t,
+      brandName: "Convergeo",
+      heroCategorySignals,
+    });
     const slide1 = screen.getByTestId("hero-carousel-slide-0");
     const illustration = slide1.querySelector("img");
     expect(illustration?.getAttribute("src")).toContain("marketplace-1280.webp");
+    // Slide media is lazy: only the active slide mounts its media until the carousel advances.
+    expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
+    advanceHero(3);
     const images = screen.getAllByTestId("cloudinary-image");
     expect(images[0]).toHaveAttribute("data-public-id", "demo/categories/chitenge-fabric");
     expect(images.every((image) => image.getAttribute("data-priority") === "false")).toBe(true);
@@ -272,7 +296,7 @@ describe("HomeHeroBand", () => {
     vi.stubEnv("NEXT_PUBLIC_DEPLOYMENT_PLANE", "preview");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://10.0.0.1:8000");
-    renderHomeHeroBand({ locale: "en", t, brandName: "Vergeo5" });
+    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
     expect(
       screen.getByTestId("hero-carousel-slide-0").querySelector('[data-testid="cloudinary-image"]'),
     ).toHaveAttribute("data-public-id", "ci-perf/smartphone-x1");
@@ -281,8 +305,9 @@ describe("HomeHeroBand", () => {
 
   it("falls back to the illustration on every slide when Cloudinary is not configured", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "");
-    renderHomeHeroBand({ locale: "en", t, brandName: "Vergeo5" });
+    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
     expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
+    advanceHero(1);
     expect(
       screen.getByTestId("hero-carousel-slide-1").querySelector("img")?.getAttribute("src"),
     ).toContain("marketplace-1280.webp");
@@ -290,8 +315,8 @@ describe("HomeHeroBand", () => {
   });
 
   it("styles both CTAs with panel tokens so they stay legible on the dark scrim", () => {
-    renderHomeHeroBand({ locale: "en", t, brandName: "Vergeo5" });
-    const sell = screen.getByRole("link", { name: "Sell on Vergeo5" });
+    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
+    const sell = screen.getByRole("link", { name: "Sell on Convergeo" });
     expect(sell.className).toContain("text-panel-text");
     expect(sell.className).not.toMatch(/(^|\s)text-text(\s|$)/);
     expect(screen.getByRole("link", { name: "Start browsing" }).className).toContain(
@@ -301,13 +326,13 @@ describe("HomeHeroBand", () => {
 });
 
 describe("HomeSellCta", () => {
-  it("links to the sell page", () => {
+  it("links to Book a visit", () => {
     render(<HomeSellCta locale="en" t={t} />);
-    expect(screen.getByRole("heading", { name: "Want to sell on Vergeo5?" })).toBeInTheDocument();
-    expect(screen.getByText(/Create a seller account/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See how selling works" })).toHaveAttribute(
+    expect(screen.getByRole("heading", { name: "Want to sell on Convergeo?" })).toBeInTheDocument();
+    expect(screen.getByText(/selling on Convergeo is by invitation/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book a visit" })).toHaveAttribute(
       "href",
-      "/en/sell",
+      "/en/book-a-visit",
     );
   });
 });

@@ -22,7 +22,7 @@ export function Pill({ label, color, className }: PillProps) {
         fontWeight: 500,
         backgroundColor: tint.bg,
         border: `1px solid ${tint.border}`,
-        color: tint.text,
+        color: "var(--text)",
         lineHeight: 1.3,
         maxWidth: "100%",
         overflow: "hidden",

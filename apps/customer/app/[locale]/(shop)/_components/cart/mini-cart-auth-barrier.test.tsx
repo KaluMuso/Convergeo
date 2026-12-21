@@ -55,6 +55,7 @@ const labels = {
   emptyBody: "No items",
   emptyTrust: { escrow: "Escrow", delivery: "Delivery", pickup: "Pickup" },
   browseCta: "Browse",
+  emptyReturnsCta: "Returns or report a problem",
   openCart: "Open cart",
   loadErrorTitle: "Unavailable",
   loadErrorBody: "Retry",

@@ -3,7 +3,7 @@ import { buildPermanentHookFailure, buildRetryableHookFailure } from "./hook_res
 import { buildOtpMessage, otpRecipient, verifySendSmsHook } from "./hook.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
-import { selectOtpTransport, sendWahaOtp } from "./waha_transport.ts";
+import { selectOtpTransport } from "./transport.ts";
 
 type HandlerDeps = {
   fetchImpl?: typeof fetch;
@@ -46,27 +46,6 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
   }
 
   const transport = selectOtpTransport(env);
-  if (transport === "waha") {
-    const result = await sendWahaOtp(hookPayload, req.headers, env, deps.fetchImpl ?? fetch);
-    if (result.ok) {
-      return new Response(JSON.stringify({}), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    return new Response(
-      JSON.stringify({
-        error: {
-          http_code: result.status,
-          message: "OTP delivery unavailable",
-        },
-      }),
-      {
-        status: result.status,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  }
   if (transport === "disabled") {
     return new Response(
       JSON.stringify({

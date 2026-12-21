@@ -16,7 +16,10 @@ type GroupCheckoutProps = {
 // CLAUDE.md #7).
 const GroupCheckoutChunk = dynamic(
   () => import("./group-checkout").then((mod) => mod.GroupCheckout),
-  { ssr: false },
+  {
+    ssr: false,
+    loading: () => <div aria-hidden="true" className="min-h-48" />,
+  },
 );
 
 /**
@@ -28,14 +31,8 @@ export function GroupCheckoutLazy(props: GroupCheckoutProps) {
   return (
     <Suspense
       fallback={
-        <section
-          className="space-y-4 px-4 py-6"
-          data-testid="group-checkout"
-          aria-busy="true"
-        >
-          <h1 className="font-display text-h1 text-display-ink">
-            {props.labels.pageTitle}
-          </h1>
+        <section className="space-y-4 px-4 py-6" data-testid="group-checkout" aria-busy="true">
+          <h1 className="font-display text-h1 text-display-ink">{props.labels.pageTitle}</h1>
           <p className="font-body text-sm text-text-3" aria-live="polite">
             {props.labels.loading}
           </p>

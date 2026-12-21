@@ -60,7 +60,7 @@ export function Stepper({
   return (
     <div className={mergeClasses("w-full", className)} role="group">
       <p className="sr-only">{stepAnnouncement(currentStep + 1, total)}</p>
-      <ol className="m-0 flex list-none items-start justify-between gap-2 p-0">
+      <ol className="m-0 flex list-none items-start justify-between gap-1 p-0 sm:gap-2">
         {steps.map((step, index) => {
           const state = getStepState(index, currentStep);
           const stepNumber = index + 1;
@@ -74,7 +74,7 @@ export function Stepper({
           );
 
           const labelClasses = mergeClasses(
-            "mt-1 text-center text-micro font-medium",
+            "mt-1 line-clamp-2 w-full max-w-[4.5rem] text-center text-micro font-medium leading-tight sm:max-w-none",
             state === "current" && "text-primary",
             state === "done" && "text-text",
             state === "upcoming" && "text-text-3",

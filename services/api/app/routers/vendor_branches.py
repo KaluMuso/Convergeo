@@ -27,6 +27,7 @@ from app.core.ratelimit_policies import SENSITIVE_WRITE, STANDARD_WRITE, RateLim
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
 from app.services.branches.rules import (
     EVIDENCE_BUCKET,
     REGISTERED_TYPES,
@@ -41,7 +42,16 @@ from app.services.branches.rules import (
     slugify_branch,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
-from app.services.vendor_plans.resolver import PLAN_COLUMNS, TRIAL_PLAN_KEY, vendor_in_trial
+from app.services.payments.network import (
+    is_zamtel_number,
+    rail_matches_number,
+)
+from app.services.vendor_plans.resolver import (
+    PLAN_COLUMNS,
+    TRIAL_PLAN_KEY,
+    flag_enabled,
+    vendor_in_trial,
+)
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -552,6 +562,24 @@ def create_branch(
     client: Any = service_client.client
     _limit(client, current_user.id, SENSITIVE_WRITE)
     _require_flag(client)
+    if not rail_matches_number(body.payout_msisdn, body.payout_rail) or (
+        is_zamtel_number(body.payout_msisdn) and body.payout_rail != "zamtel"
+    ):
+        raise AppError(
+            code="payout.rail_number_mismatch",
+            message="This number belongs to a different mobile money network",
+            http_status=422,
+            details={"field": "payout_rail", "rail": body.payout_rail},
+        )
+    if (body.payout_rail == "zamtel" or is_zamtel_number(body.payout_msisdn)) and not flag_enabled(
+        client, "payout_zamtel_enabled"
+    ):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={"message_key": "vendor.payouts.errors.zamtelUnavailable"},
+        )
     business = _owned_business(client, business_id, current_user.id)
     if body.location is not None:
         _check_sibling_distance(client, str(business["id"]), body.location)
@@ -708,16 +736,12 @@ def record_branch_evidence(
             http_status=409,
             details={"message_key": "vendor.branches.errors.evidenceLocked"},
         )
-    prefix = f"branches/{business_id}/{branch_id}/{body.kind}-"
-    if not body.storage_path.startswith(prefix) or not re.fullmatch(
-        r"[A-Za-z0-9._/-]+", body.storage_path
-    ):
-        raise AppError(
-            code="validation_error",
-            message="evidence path is not in this branch folder",
-            http_status=422,
-            details={"message_key": "vendor.branches.errors.evidencePath"},
-        )
+    assert_branch_evidence_storage_path(
+        business_id=str(business_id),
+        branch_id=str(branch_id),
+        kind=str(body.kind),
+        storage_path=body.storage_path,
+    )
     try:
         client.table("vendor_branch_evidence").upsert(
             {

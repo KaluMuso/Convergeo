@@ -16,7 +16,15 @@
     "preferredBadge": "优选",
     "verticalLabel": "类别",
     "providerCta": "发布您的服务",
-    "providerPitch": "触达正在寻找您所提供服务的客户。"
+    "providerPitch": "触达正在寻找您所提供服务的客户。",
+    "unavailableTitle": "无法加载服务列表",
+    "unavailableBody": "请检查网络连接后重试。",
+    "unavailableRetry": "重试",
+    "pagination": {
+      "previous": "上一页",
+      "next": "下一页",
+      "page": "第 {page} 页，共 {total} 页"
+    }
   },
   "categories": {
     "all": "全部",
@@ -29,7 +37,13 @@
     "cleaning": "清洁",
     "tailoring": "裁缝",
     "logistics": "物流",
-    "packaging": "包装"
+    "packaging": "包装",
+    "lodging": "住宿",
+    "property": "房产",
+    "fitness": "健身",
+    "rentals": "租赁",
+    "family-fun": "家庭娱乐",
+    "staffing": "招聘"
   },
   "badges": {
     "fast": "快速响应",
@@ -38,7 +52,7 @@
   },
   "detail": {
     "metaTitle": "{title} — 服务",
-    "metaDescription": "{area} 的 {title}。在 Vergeo5 上查看作品集并请求报价。",
+    "metaDescription": "{area} 的 {title}。在 Convergeo 上查看作品集并请求报价。",
     "about": "关于此服务",
     "whatsIncluded": "包含内容",
     "includeMarker": "✓",
@@ -53,41 +67,64 @@
     "imageAlt": "作品集照片 {position}",
     "free": "免费",
     "responseTime": {
-      "fast": "Usually replies within an hour",
-      "same_day": "Usually replies the same day",
-      "slow": "Usually replies within a few days"
+      "fast": "通常 1 小时内回复",
+      "same_day": "通常当天回复",
+      "slow": "通常数天内回复"
     },
     "howItWorks": {
-      "heading": "How it works",
-      "step1": "Request a quote and describe what you need",
-      "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Vergeo5",
-      "escrow": "Your payment is held until the job is done."
+      "heading": "服务流程",
+      "step1": "发起询价并描述您的需求",
+      "step2": "对比回复并选择合适的服务商",
+      "step3": "通过 Convergeo 安全付款",
+      "escrow": "您的款项将由平台托管，直到服务完成。"
     },
     "providerCard": {
-      "heading": "Provider",
-      "preferredBadge": "Preferred",
-      "reviewCount": "{count, plural, one {# review} other {# reviews}}",
-      "starsAria": "{rating} out of 5 stars",
-      "viewProfile": "View provider profile"
+      "heading": "服务商",
+      "preferredBadge": "优选",
+      "reviewCount": "{count, plural, one {# 条评价} other {# 条评价}}",
+      "starsAria": "评分 {rating} 星（满分 5 星）",
+      "viewProfile": "查看服务商资料"
     },
     "portfolioLightbox": {
-      "open": "View image full screen",
-      "dialog": "Image viewer",
-      "close": "Close image viewer",
-      "previous": "Previous image",
-      "next": "Next image",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "indicator": "Image {current} of {total}"
+      "open": "全屏查看图片",
+      "dialog": "图片查看器",
+      "close": "关闭图片查看器",
+      "previous": "上一张图片",
+      "next": "下一张图片",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "indicator": "第 {current} 张图片，共 {total} 张"
     },
     "stickyCta": {
-      "ariaLabel": "Quick quote and booking",
-      "freeCta": "Request free",
-      "bookCta": "Book now",
-      "quoteCta": "Request a quote",
-      "freeSubmitting": "Sending…",
-      "bookSubmitting": "Booking…"
+      "ariaLabel": "快速询价与预订",
+      "freeCta": "免费申请",
+      "bookCta": "立即预订",
+      "quoteCta": "请求报价",
+      "freeSubmitting": "正在发送…",
+      "bookSubmitting": "正在预订…"
+    },
+    "requestQuoteHintDirect": "将您的需求直接发送给该服务商以获取正式报价。",
+    "requestQuoteDialogTitle": "请求报价",
+    "requestQuoteDialogHint": "告诉 {vendor} 您的需求，他们会回复报价。",
+    "requestQuoteDetailsLabel": "您需要什么服务？",
+    "requestQuoteDetailsPlaceholder": "例如：服务范围、地点、时间安排、预算范围…",
+    "requestQuoteSubmit": "发送请求",
+    "requestQuoteSubmitting": "正在发送…",
+    "requestQuoteCancel": "取消",
+    "requestQuoteDone": "完成",
+    "requestQuoteSuccessTitle": "报价请求已发送",
+    "requestQuoteSuccessBody": "服务商将发送正式报价，报价就绪后我们会通知您。",
+    "requestQuoteSuccessContinued": "您的详情已添加到现有的报价请求中。",
+    "requestQuoteSignInPrompt": "登录后即可向该服务商请求报价。",
+    "requestQuoteSignInCta": "登录以继续",
+    "requestQuoteErrors": {
+      "empty": "发送前请先描述您的需求。",
+      "tooLong": "详情内容过长。",
+      "prohibited": "此请求无法发送，请移除受限内容后重试。",
+      "rateLimited": "请求过于频繁，请稍候再试。",
+      "ownListing": "您无法对自己的服务请求报价。",
+      "generic": "无法发送请求，请检查网络连接后重试。",
+      "signInRequired": "请先登录再请求报价。"
     }
   },
   "vendor": {
@@ -124,14 +161,20 @@
       "pause": "暂停",
       "saving": "保存中…",
       "isFreeLabel": "这是免费的",
-      "isFreeHint": "无价格、无佣金、无需付款。客户发送预约请求，由你接受。"
+      "isFreeHint": "无价格、无佣金、无需付款。客户发送预约请求，由你接受。",
+      "bookableLabel": "允许直接预订",
+      "bookableHint": "客户无需先询价，可直接按一口价预订并支付定金。",
+      "bookingPriceLabel": "直接预订一口价",
+      "bookingPriceHint": "直接预订的总价。客户现在支付定金，服务完成后支付尾款。"
     },
     "errors": {
       "loadFailed": "无法加载服务。",
       "saveFailed": "无法保存服务。",
       "titleInvalid": "请输入至少两个字符的标题。",
       "authRequired": "登录以管理您的服务。",
-      "freeHasPrice": "免费服务不能设置价格。"
+      "freeHasPrice": "免费服务不能设置价格。",
+      "bookablePrice": "请设置大于零的直接预订一口价，以开启直接预订功能。",
+      "invalidCategory": "该类目不可用，请选择其他类目。"
     },
     "packages": {
       "title": "套餐",
@@ -167,7 +210,7 @@
         "delivery": "交付时间必须是 1 到 90 之间的整数天。",
         "revisions": "修改次数必须是 0 到 10 之间的整数。",
         "includes": "最多 8 项，每项不超过 120 个字符。",
-        "prohibited": "该套餐包含 Vergeo5 不允许的内容。",
+        "prohibited": "该套餐包含 Convergeo 不允许的内容。",
         "rateLimited": "修改过于频繁。请稍等一分钟后再试。",
         "saveFailed": "无法保存套餐。",
         "archiveFailed": "无法移除套餐。",
@@ -184,6 +227,17 @@
       "newPackage": "新套餐",
       "moveUp": "上移 {name}",
       "moveDown": "下移 {name}"
+    },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": "暂无服务",
+          "emptyBody": "添加服务项目，方便客户浏览并请求报价。",
+          "emptyCta": "添加服务",
+          "errorTitle": "无法加载您的服务",
+          "errorBody": "请检查网络连接后重试。"
+        }
+      }
     }
   },
   "postJob": {
@@ -261,7 +315,7 @@
     "back": "← 返回需求",
     "empty": "暂无有效报价——服务商通常在一天内响应。",
     "unknownProvider": "服务商",
-    "preferredBadge": "Vergeo5 优选",
+    "preferredBadge": "Convergeo 优选",
     "rating": "{rating}★ ({count, plural, one {# 条评价} other {# 条评价}})",
     "validUntil": "有效期至 {date}",
     "status": {
@@ -294,7 +348,7 @@
     "totalLabel": "需求总价值",
     "depositLabel": "现在应付定金",
     "balanceLabel": "完成后余款",
-    "escrowNote": "您的定金由 Vergeo5 安全保管，只有在工作确认后才会放款给服务商。",
+    "escrowNote": "您的定金由 Convergeo 安全保管，只有在工作确认后才会放款给服务商。",
     "confirmCta": "支付 {amount} 定金",
     "submitting": "正在设置您的定金…",
     "cancel": "暂不",
@@ -304,12 +358,14 @@
       "invalidStatus": "此需求或报价已无法接受。",
       "generic": "无法启动定金支付。请重试。",
       "rateLimited": "请求过于频繁。请稍候。"
-    }
+    },
+    "payIntro": "同意 {vendor} 的报价并安全付款。下一页将显示您现在需支付的金额。",
+    "payCta": "接受并付款"
   },
   "completion": {
     "provider": {
       "title": "标记此需求为已完成",
-      "intro": "Marking work complete does not collect an outstanding balance. Release requires verified funding and cleared holds.",
+      "intro": "标记工作已完成并不会自动收取未付尾款。款项释放需要完成资金核验并解除冻结。",
       "markCta": "标记需求为已完成",
       "marking": "标记中…",
       "marked": "已标记为完成。等待客户确认。",
@@ -324,13 +380,13 @@
     },
     "customer": {
       "title": "确认工作已完成",
-      "intro": "Acknowledge the completed work, then pay any outstanding amount. Financial completion requires verified payment and cleared holds.",
+      "intro": "请先确认服务已完成，然后支付剩余尾款。财务结算需要付款核验通过且无资金冻结。",
       "balanceLabel": "完成后应付余款",
-      "confirmCta": "Confirm work / check completion",
+      "confirmCta": "确认完工 / 检查完成状态",
       "confirming": "确认中…",
-      "confirmed": "Work and funding confirmed.",
+      "confirmed": "已确认完工及付款。",
       "awaitingProvider": "等待您的服务商标记需求为已完成。",
-      "escrowNote": "Collected funds remain held until the completion and release checks pass.",
+      "escrowNote": "已收取的款项将保持托管状态，直至通过完工与放款核验。",
       "reviewUnlocked": "谢谢！您现在可以为此服务商留下评价。",
       "errors": {
         "notOwner": "您只能确认自己的需求。",
@@ -340,7 +396,7 @@
         "generic": "无法确认需求。请重试。",
         "rateLimited": "请求过于频繁。请稍候。"
       },
-      "awaitingPayment": "Work acknowledged. Pay the outstanding amount below, then check completion."
+      "awaitingPayment": "已确认完工。请在下方支付剩余款项，然后检查完成状态。"
     }
   },
   "reviews": {
@@ -371,30 +427,30 @@
     }
   },
   "funding": {
-    "title": "Service payments",
-    "deposit": "Deposit",
-    "balance": "Remaining balance",
-    "pay": "Pay outstanding amount",
-    "retry": "Retry payment",
-    "refresh": "Refresh payment status",
-    "rail": "Payment method",
-    "phone": "Mobile money number",
+    "title": "服务付款",
+    "deposit": "定金",
+    "balance": "剩余尾款",
+    "pay": "支付未付款项",
+    "retry": "重试付款",
+    "refresh": "刷新付款状态",
+    "rail": "付款方式",
+    "phone": "Mobile Money 移动支付号码",
     "mtn": "MTN",
     "airtel": "Airtel",
-    "card": "Card",
-    "error": "Unable to update payment. Refresh before trying again.",
+    "card": "银行卡",
+    "error": "无法更新付款状态，请先刷新再重试。",
     "status": {
-      "paid": "Paid and verified",
-      "unpaid": "Unpaid",
+      "paid": "已付款并核验",
+      "unpaid": "未付款",
       "initiated": "尚未付款",
       "ussd_pushed": "请在手机上付款",
-      "pay_offline": "Awaiting mobile approval",
-      "failed": "Payment failed",
-      "expired": "Payment unresolved — awaiting reconciliation",
-      "cancelled": "Cancelled",
-      "success": "Receipt under review"
+      "pay_offline": "等待手机端确认付款",
+      "failed": "付款失败",
+      "expired": "付款未完成 —— 等待对账",
+      "cancelled": "已取消",
+      "success": "收款凭证审核中"
     },
-    "backToJob": "Return to job and check completion"
+    "backToJob": "返回任务并检查完成状态"
   },
   "freeBooking": {
     "title": "预约此免费服务",
@@ -427,6 +483,23 @@
     "noPaymentNote": "选择套餐不会向您收费。最终价格由您与服务商在报价对话中商定。",
     "errors": {
       "unavailable": "该套餐已不可用。请刷新页面查看当前套餐。"
+    }
+  },
+  "booking": {
+    "title": "预订此服务",
+    "intro": "现在支付 {pct}% 定金，服务完成后支付尾款。",
+    "priceLabel": "一口价",
+    "depositLabel": "当前应付定金",
+    "balanceLabel": "完工后应付尾款",
+    "escrowNote": "我们保障您的资金安全。只有在您确认服务完成后，款项才会发放给服务商。",
+    "bookCta": "预订并支付 {amount} 定金",
+    "submitting": "正在预订…",
+    "errors": {
+      "authRequired": "请先登录再预订此服务。",
+      "notBookable": "此服务当前暂不支持直接预订。",
+      "ownService": "您无法预订自己发布的服务。",
+      "rateLimited": "请求过于频繁，请稍候再试。",
+      "generic": "无法发起预订，请重试。"
     }
   }
 }

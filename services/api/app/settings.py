@@ -4,12 +4,13 @@ from functools import cached_property, lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.env_guards import (
     StagingIsolationError,
     assert_staging_api_host_isolated,
+    assert_staging_n8n_isolated,
     assert_staging_supabase_isolated,
     require_sandbox_payments,
 )
@@ -23,6 +24,7 @@ SECRET_FIELDS = frozenset(
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_ANON_KEY",
         "CLOUDINARY_URL",
+        "CUSTOMER_REVALIDATE_SECRET",
     }
 )
 
@@ -72,6 +74,9 @@ class Settings(BaseSettings):
     sentry_environment: str = Field(alias="SENTRY_ENVIRONMENT", default="")
     sentry_release: str = Field(alias="SENTRY_RELEASE", default="")
     sentry_traces_sample_rate: float = Field(alias="SENTRY_TRACES_SAMPLE_RATE", default=0.0)
+    # Fraction of ERROR events sent (0-1). Default 1.0 = all (prod). Staging sets 0.05
+    # so it cannot burn the shared Sentry quota.
+    sentry_sample_rate: float = Field(alias="SENTRY_SAMPLE_RATE", default=1.0)
     # Non-secret build fingerprint (git SHA / image tag). Exposed on /fingerprint.
     git_sha: str = Field(alias="GIT_SHA", default="")
     api_image_tag: str = Field(alias="API_IMAGE_TAG", default="")
@@ -80,11 +85,21 @@ class Settings(BaseSettings):
     # Outbound n8n webhook for domain events (order.created, vendor.kyc_updated, …).
     # Empty = no-op (dev/CI safe).
     n8n_webhook_url: str = Field(alias="N8N_WEBHOOK_URL", default="")
+    # On-demand ISR for apps/customer (POST /api/revalidate). Empty = skip (dev/CI safe).
+    customer_revalidate_url: str = Field(alias="CUSTOMER_REVALIDATE_URL", default="")
+    customer_revalidate_secret: str = Field(alias="CUSTOMER_REVALIDATE_SECRET", default="")
     # Upstash Redis REST — OTP per-number rate limiting (3 requests / 15 min).
     upstash_redis_rest_url: str = Field(alias="UPSTASH_REDIS_REST_URL", default="")
     upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="")
     # T8 — pepper for phone discovery hashes (HMAC of client SHA-256). No default in prod.
     social_phone_pepper: str = Field(alias="SOCIAL_PHONE_PEPPER", default="")
+
+    @field_validator("sentry_sample_rate", mode="after")
+    @classmethod
+    def _clamp_sentry_sample_rate(cls, value: float) -> float:
+        if value != value:  # NaN -> keep the safe default (send everything)
+            return 1.0
+        return min(1.0, max(0.0, value))
 
     @model_validator(mode="after")
     def validate_cors_origins(self) -> Self:
@@ -130,6 +145,7 @@ class Settings(BaseSettings):
             assert_staging_supabase_isolated(self.supabase_url, env=self.env)
             if self.public_api_host:
                 assert_staging_api_host_isolated(self.public_api_host, env=self.env)
+            assert_staging_n8n_isolated(self.n8n_webhook_url, env=self.env)
             require_sandbox_payments(env=self.env)
         except StagingIsolationError as exc:
             raise ValueError(str(exc)) from exc

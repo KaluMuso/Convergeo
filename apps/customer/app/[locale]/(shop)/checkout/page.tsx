@@ -1,12 +1,12 @@
 import { apiErrorMessages } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
-import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
+import { CheckoutEmptyCart } from "./_components/checkout-empty-cart";
 import { CheckoutShellLazy } from "./_components/checkout-shell-lazy";
 import { ExistingCheckoutStatus } from "./_components/existing-checkout-status-lazy";
 import { GroupCheckoutLazy } from "./_components/group-checkout-lazy";
@@ -120,9 +120,12 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       savePhone: t("checkout.contact.savePhone"),
       saveFailed: t("checkout.contact.saveFailed"),
       phoneTaken: t("checkout.contact.phoneTaken"),
+      phoneMismatch: t("checkout.contact.phoneMismatch"),
       needContactPhone: t("checkout.contact.needContactPhone"),
       contactOnlyNote: t("checkout.contact.contactOnlyNote"),
       saveContactPhone: t("checkout.contact.saveContactPhone"),
+      whatsappOptIn: t("checkout.contact.whatsappOptIn"),
+      whatsappStopHint: t("checkout.contact.whatsappStopHint"),
     },
     fulfilment: {
       title: t("checkout.fulfilment.title"),
@@ -141,6 +144,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       pickupClosed: t("checkout.fulfilment.pickupClosed"),
       outsideZone: t("checkout.fulfilment.outsideZone"),
       notOffered: t("checkout.fulfilment.notOffered"),
+      pickupUnavailable: t("checkout.fulfilment.pickupUnavailable"),
       mixedHint: t("checkout.fulfilment.mixedHint"),
       continue: t("checkout.fulfilment.continue"),
       subtotal: t("checkout.fulfilment.subtotal"),
@@ -210,6 +214,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       invalidPayer: t("checkout.payment.invalidPayer"),
       railRequired: t("checkout.payment.railRequired"),
       codRejected: t("checkout.payment.codRejected"),
+      codOpenOrderLimit: t("checkout.payment.codOpenOrderLimit"),
       railRejected: t("checkout.payment.railRejected"),
       railMismatch: t("checkout.payment.railMismatch"),
       railZamtel: t("checkout.payment.railZamtel"),
@@ -225,6 +230,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         overCap: t.raw("checkout.payment.codGuide.overCap") as string,
         editCart: t("checkout.payment.codGuide.editCart"),
       },
+      pilotOrderLimit: String(t.raw("checkout.payment.pilotOrderLimit")),
     },
     review: {
       title: t("checkout.review.title"),
@@ -305,6 +311,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
     loading: t("checkout.loading"),
     error: t("checkout.error"),
     emptyCart: t("checkout.emptyCart"),
+    continueShopping: t("cart.browseCta"),
+    returnsCta: t("cart.emptyReturnsCta"),
     retry: t("checkout.retry"),
     backToCart: t("checkout.backToCart"),
     overCodCapTemplate: t.raw("checkout.overCodCap") as string,
@@ -437,13 +445,23 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   }
   const snapshot = await readProductCartSnapshot();
   if (snapshot && isProductCartEmpty(snapshot)) {
-    redirect(`/${locale}/cart`);
+    const t = createTranslator({ locale, messages, namespace: "checkout" });
+    return (
+      <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+        <CheckoutEmptyCart
+          locale={locale}
+          emptyCart={t("checkout.emptyCart")}
+          continueShopping={t("cart.browseCta")}
+          returnsCta={t("cart.emptyReturnsCta")}
+        />
+      </div>
+    );
   }
 
   const labels = buildCheckoutLabels(locale, messages);
 
   return (
-    <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
+    <div className="max-w-full overflow-x-clip lg:mx-auto lg:w-full lg:max-w-2xl">
       <CheckoutShellLazy locale={locale} labels={labels} />
     </div>
   );

@@ -61,6 +61,7 @@ const labels = {
     pickup: checkoutMessages.cart.emptyTrustPickup,
   },
   browseCta: checkoutMessages.cart.browseCta,
+  emptyReturnsCta: checkoutMessages.cart.emptyReturnsCta as string,
   openCart: checkoutMessages.cart.openCart,
   loadErrorTitle: checkoutMessages.cart.loadErrorTitle,
   loadErrorBody: checkoutMessages.cart.loadErrorBody,

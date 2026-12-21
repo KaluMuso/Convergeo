@@ -199,7 +199,7 @@ def _load_customer_profile(
 
 def _split_name(display_name: str | None) -> tuple[str, str]:
     if not display_name or not display_name.strip():
-        return "Customer", "Vergeo5"
+        return "Customer", "Convergeo"
     parts = display_name.strip().split()
     if len(parts) == 1:
         return parts[0], "Customer"

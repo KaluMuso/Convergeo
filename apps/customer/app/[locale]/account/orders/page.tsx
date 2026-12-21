@@ -1,5 +1,5 @@
 import { ApiError } from "@vergeo/config";
-import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { formatK, formatLusakaDate, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
@@ -17,12 +17,13 @@ import { getAccountListSession } from "../_components/account-list-server";
 import { BuyAgain } from "./_components/buy-again";
 import { buildBuyAgainLabels } from "./_components/buy-again-labels";
 import { createOrdersApiClient } from "./_components/orders-api";
+import { buyerStatusKey } from "./_components/ready-stage";
 
 import type { Metadata } from "next";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams?: Promise<{ page?: string }>;
+  searchParams?: Promise<{ page?: string; from?: string }>;
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -43,6 +44,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
   const { locale } = await params;
   const query = (await searchParams) ?? {};
   const page = parseBrowsePage(query.page);
+  const returnsEntry = query.from === "returns";
 
   if (!LOCALES.includes(locale as Locale)) {
     return null;
@@ -97,6 +99,15 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
   if (totalGroups === 0) {
     const content = (
       <section className="space-y-4 rounded border border-border bg-surface p-4 py-8 text-center lg:p-5">
+        {returnsEntry ? (
+          <p
+            className="rounded border border-border bg-bg-2 p-3 text-left text-sm text-text-2"
+            role="status"
+            data-testid="orders-returns-entry-hint"
+          >
+            {t("list.returnsGuide")}
+          </p>
+        ) : null}
         <h2 className="font-display text-h2 text-display-ink">{t("empty.title")}</h2>
         <p className="text-sm text-text-2">{t("empty.body")}</p>
         <LinkButton
@@ -118,6 +129,16 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
         <h2 className="font-display text-h2 text-display-ink">{t("title")}</h2>
       </header>
 
+      {returnsEntry ? (
+        <p
+          className="rounded border border-border bg-bg-2 p-3 text-sm text-text-2"
+          role="status"
+          data-testid="orders-returns-entry-hint"
+        >
+          {t("list.returnsGuide")}
+        </p>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {visibleGroups.map((group) => (
           <article
@@ -127,11 +148,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <p className="text-sm font-medium text-display-ink">
                 {t("list.checkoutGroup", {
-                  date: new Date(group.created_at).toLocaleDateString(locale, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  }),
+                  date: formatLusakaDate(new Date(group.created_at), locale),
                 })}
               </p>
               <p className="font-mono text-sm text-display-ink">
@@ -153,7 +170,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
                       {t("list.itemCount", { count: order.item_count })}
                       {" · "}
                       {t("list.status", {
-                        status: t(`status.${order.status}`),
+                        status: t(`status.${buyerStatusKey(order.fulfilment, order.status)}`),
                       })}
                     </p>
                     <p className="text-xs text-text-2">

@@ -15,7 +15,8 @@
     "paymentCod": "Pay when it arrives",
     "paymentPrepaid": "Paid",
     "paymentPending": "Not paid yet",
-    "paymentPendingHint": "We have not got your payment yet, so this order is not paid."
+    "paymentPendingHint": "We have not got your payment yet, so this order is not paid.",
+    "returnsGuide": "Open an order, then tap Request a return or Report a problem for that purchase. Your escrow payment stays protected while we help."
   },
   "detail": {
     "title": "Order details",
@@ -43,6 +44,7 @@
     "confirmed": "Confirmed",
     "processing": "Being packed",
     "ready": "Ready for pickup",
+    "readyForRider": "Waiting for the rider",
     "shipped": "On the way",
     "delivered": "Delivered",
     "completed": "Completed",
@@ -57,11 +59,12 @@
     "confirmed": "Seller said yes",
     "processing": "Seller is packing it",
     "ready": "Ready for pickup",
+    "readyForRider": "Ready — waiting for the rider to collect it",
     "shipped": "On the way to you",
     "delivered": "Delivered",
     "completed": "Seller has been paid",
     "cancelled": "Order cancelled",
-    "refunded": "Refund to your mobile money",
+    "refunded": "Refund to your Mobile Money",
     "explain": {
       "placed": "We've received your order and sent it to the seller.",
       "paymentHeld": "We keep your money safe. The seller gets it only after you get your order.",
@@ -69,11 +72,12 @@
       "confirmed": "The seller said yes and is getting it ready.",
       "processing": "The seller is packing your items.",
       "ready": "Your order is ready. Show your pickup code to the seller when you collect.",
+      "readyForRider": "Your order is packed and waiting at the shop. A rider has not collected it yet.",
       "shipped": "Your order is with the rider. Keep your phone on in case they call.",
       "delivered": "Your order has been delivered. Check your items, then confirm below.",
       "completed": "This order is complete.",
       "cancelled": "This order was stopped. Contact us if you didn't expect this.",
-      "refunded": "Your refund is on its way to your mobile money wallet."
+      "refunded": "Your refund is on its way to your Mobile Money wallet."
     },
     "now": "Now",
     "completedCod": "Order complete"
@@ -81,11 +85,11 @@
   "escrow": {
     "held": "We keep your money safe until you get your order.",
     "released": "The seller has been paid.",
-    "refunded": "Your money is going back to your mobile money.",
+    "refunded": "Your money is going back to your Mobile Money.",
     "cod": "Pay in cash when you receive your order.",
     "strip": {
       "paid": "You paid",
-      "held": "Held by Vergeo5",
+      "held": "Held by Convergeo",
       "released": "Released"
     }
   },
@@ -98,7 +102,7 @@
     "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
   },
   "invoice": {
-    "title": "Receipt",
+    "title": "Payment receipt (not a tax invoice)",
     "download": "Download receipt",
     "stubHelp": "You can download it soon.",
     "unavailable": "Receipt not available yet",
@@ -192,7 +196,7 @@
     "back": "Back to order",
     "lane1": {
       "title": "Broken or wrong item",
-      "body": "You get all your money back, with delivery. The seller pays to send it back."
+      "body": "You get all your money back, with delivery. Convergeo pays to send it back."
     },
     "lane2": {
       "title": "I changed my mind",
@@ -212,6 +216,7 @@
       "total": "Total refund"
     },
     "windowExpired": "More than 48 hours have passed, so returns are closed. Contact us for help.",
+    "openReturn": "A return for this item is already open. We will update you on this page when the shop responds.",
     "loading": "Loading return form…",
     "submit": "Send return request",
     "submitting": "Submitting…",
@@ -264,8 +269,8 @@
   },
   "doorPay": {
     "title": "Pay at the door",
-    "intro": "Pay {amount} by mobile money when the rider is at your door, after you check your items.",
-    "amountDue": "Pay {amount} by mobile money at the door, after you check your items.",
+    "intro": "Pay {amount} by Mobile Money when the rider is at your door, after you check your items.",
+    "amountDue": "Pay {amount} by Mobile Money at the door, after you check your items.",
     "waitingRider": "The payment button appears here when the rider says they have arrived.",
     "payNow": "Pay now on your phone",
     "sending": "Sending the payment prompt…",
@@ -277,6 +282,8 @@
     "checking": "Checking…",
     "failed": "The payment did not go through. You can try again or use another number.",
     "attemptsLeft": "{count, plural, one {# try left} other {# tries left}}",
+    "attemptsLeftOne": "{count} try left",
+    "attemptsLeftOther": "{count} tries left",
     "noAttemptsLeft": "No more tries. The rider can take cash, up to the cash limit.",
     "paid": "Paid. Your handover code is now shown above. Give it to the rider.",
     "cash": "Pay the rider {amount} in cash, then give them your handover code.",

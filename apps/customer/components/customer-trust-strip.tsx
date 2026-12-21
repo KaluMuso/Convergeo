@@ -32,7 +32,7 @@ export function CustomerTrustStrip({
     <section
       data-testid={dataTestId}
       aria-label={ariaLabel}
-      className={[`rounded-xl px-2 py-2 sm:px-3 ${glassClass("card")}`, className]
+      className={["rounded-xl px-2 py-2 sm:px-3", glassClass("strip"), className]
         .filter(Boolean)
         .join(" ")}
     >

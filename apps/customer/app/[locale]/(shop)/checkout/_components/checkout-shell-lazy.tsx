@@ -9,7 +9,10 @@ import type { CheckoutShellLabels } from "./step-fulfilment";
 
 const CheckoutShellChunk = dynamic(
   () => import("./step-fulfilment").then((mod) => mod.CheckoutShell),
-  { ssr: false },
+  {
+    ssr: false,
+    loading: () => <div aria-hidden="true" className="min-h-48" />,
+  },
 );
 
 type Props = {

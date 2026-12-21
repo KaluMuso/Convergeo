@@ -1,6 +1,6 @@
 """Prohibited-category + keyword screen (M15-P08).
 
-Zambia geo-fence (D8): certain categories/goods may not be listed on Vergeo5 —
+Zambia geo-fence (D8): certain categories/goods may not be listed on Convergeo —
 salaula (used clothing), used phones, alcohol, pharma/prescription drugs, live
 animals, and cement / heavy aggregates. This module is the single, reusable,
 I/O-free screen enforced at every listing create/edit and CSV/JSON import entry

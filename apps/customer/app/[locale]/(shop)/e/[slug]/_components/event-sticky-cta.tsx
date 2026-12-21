@@ -1,5 +1,6 @@
 "use client";
 
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
 import { useEffect, useState, type RefObject } from "react";
@@ -44,7 +45,7 @@ export function EventStickyCta({
     <aside
       data-testid="event-sticky-cta"
       aria-label={labels.ariaLabel}
-      className="fixed inset-x-0 z-40 border-t border-border bg-surface/95 p-3 lg:hidden"
+      className={`fixed inset-x-0 z-40 p-3 lg:hidden ${chromeClass("bottom")}`}
       style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px))" }}
     >
       <div className="mx-auto flex max-w-[1400px] items-center gap-3">

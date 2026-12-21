@@ -15,7 +15,8 @@
     "paymentCod": "Payer à l'arrivée",
     "paymentPrepaid": "Payé",
     "paymentPending": "Pas encore payé",
-    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée."
+    "paymentPendingHint": "Nous n'avons pas encore reçu votre paiement : cette commande n'est pas payée.",
+    "returnsGuide": "Ouvrez une commande, puis appuyez sur Demander un retour ou Signaler un problème. Votre paiement en séquestre reste protégé pendant que nous vous aidons."
   },
   "detail": {
     "title": "Détails de la commande",
@@ -43,6 +44,7 @@
     "confirmed": "Confirmée",
     "processing": "En préparation",
     "ready": "Prête pour le retrait",
+    "readyForRider": "En attente du livreur",
     "shipped": "En route",
     "delivered": "Livrée",
     "completed": "Terminée",
@@ -57,11 +59,12 @@
     "confirmed": "Le vendeur a accepté",
     "processing": "Le vendeur la prépare",
     "ready": "Prête pour le retrait",
+    "readyForRider": "Prête — en attente du livreur pour le retrait",
     "shipped": "En route vers vous",
     "delivered": "Livrée",
     "completed": "Le vendeur a été payé",
     "cancelled": "Commande annulée",
-    "refunded": "Remboursement sur votre mobile money",
+    "refunded": "Remboursement sur votre Mobile Money",
     "explain": {
       "placed": "Nous avons reçu votre commande et l'avons transmise au vendeur.",
       "paymentHeld": "Nous gardons votre argent. Le vendeur le reçoit seulement après votre réception.",
@@ -69,24 +72,25 @@
       "confirmed": "Le vendeur a accepté et la prépare.",
       "processing": "Le vendeur emballe vos articles.",
       "ready": "Votre commande est prête. Montrez votre code de retrait au vendeur.",
+      "readyForRider": "Votre commande est emballée et attend au magasin. Un livreur ne l'a pas encore récupérée.",
       "shipped": "Votre commande est avec le livreur. Gardez votre téléphone allumé au cas où il appelle.",
       "delivered": "Votre commande a été livrée. Vérifiez vos articles, puis confirmez ci-dessous.",
       "completed": "Cette commande est terminée.",
       "cancelled": "Cette commande a été annulée. Contactez-nous si c'est inattendu.",
-      "refunded": "Votre remboursement est en route vers votre portefeuille mobile money."
+      "refunded": "Votre remboursement est en route vers votre portefeuille Mobile Money."
     },
     "now": "En cours",
     "completedCod": "Commande terminée"
   },
   "escrow": {
-    "held": "Votre paiement est conservé par Vergeo5 par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
+    "held": "Votre paiement est conservé par Convergeo par l'intermédiaire de notre prestataire de paiement agréé, Lenco, et n'est pas versé au vendeur tant que votre commande n'est pas livrée et que vous ne l'avez pas confirmée, ou que la fenêtre de litige ne s'est pas clôturée.",
     "released": "Le vendeur a été payé.",
-    "refunded": "Votre argent retourne sur votre mobile money.",
+    "refunded": "Votre argent retourne sur votre Mobile Money.",
     "cod": "Payez en espèces à la réception de votre commande.",
     "strip": {
-      "paid": "You paid",
-      "held": "Held by Vergeo5",
-      "released": "Released"
+      "paid": "Vous avez payé",
+      "held": "Conservé par Convergeo",
+      "released": "Versé"
     }
   },
   "pickup": {
@@ -95,10 +99,10 @@
     "pinLabel": "Ou donnez ce numéro",
     "stubBody": "Votre code de retrait s'affiche ici quand le vendeur a préparé la commande.",
     "pinAria": "PIN de retrait : {pin}",
-    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
+    "qrRefreshing": "Actualisation de votre code. S'il n'apparaît pas, communiquez plutôt votre code PIN au vendeur."
   },
   "invoice": {
-    "title": "Reçu",
+    "title": "Reçu de paiement (pas une facture fiscale)",
     "download": "Télécharger le reçu",
     "stubHelp": "Bientôt téléchargeable.",
     "unavailable": "Reçu pas encore disponible",
@@ -212,6 +216,7 @@
       "total": "Remboursement total"
     },
     "windowExpired": "Plus de 48 heures sont passées : les retours sont fermés. Contactez-nous pour de l'aide.",
+    "openReturn": "Un retour pour cet article est déjà ouvert. Nous vous informerons sur cette page dès que la boutique répondra.",
     "loading": "Chargement du formulaire de retour…",
     "submit": "Envoyer la demande de retour",
     "submitting": "Envoi…",
@@ -246,8 +251,8 @@
   },
   "doorPay": {
     "title": "Payer à la porte",
-    "intro": "Payez {amount} par mobile money quand le livreur est à votre porte, après avoir vérifié vos articles.",
-    "amountDue": "Payez {amount} par mobile money à la porte, après avoir vérifié vos articles.",
+    "intro": "Payez {amount} par Mobile Money quand le livreur est à votre porte, après avoir vérifié vos articles.",
+    "amountDue": "Payez {amount} par Mobile Money à la porte, après avoir vérifié vos articles.",
     "waitingRider": "Le bouton de paiement apparaît ici quand le livreur signale son arrivée.",
     "payNow": "Payer maintenant sur mon téléphone",
     "sending": "Envoi de la demande de paiement…",
@@ -267,7 +272,9 @@
       "operatorUnsupported": "Ce numéro ne peut pas recevoir la demande. Utilisez un numéro MTN ou Airtel.",
       "inFlight": "Une demande est déjà sur votre téléphone. Approuvez-la ou patientez un instant.",
       "generic": "Une erreur s'est produite. Vérifiez votre connexion et réessayez."
-    }
+    },
+    "attemptsLeftOne": "{count} essai restant",
+    "attemptsLeftOther": "{count} essais restants"
   },
   "gift": {
     "title": "C'est un cadeau",
@@ -296,5 +303,33 @@
     "priceChangeTitle": "Les prix ont changé depuis votre dernière commande",
     "priceChangeLine": "{title} : avant {previous}, maintenant {current}",
     "goToCart": "Vérifier le panier et commander"
+  },
+  "courier": {
+    "title": "Livraison par coursier",
+    "courier": "Coursier",
+    "reference": "Numéro de livraison",
+    "statuses": {
+      "requested": "Recherche d'un coursier",
+      "accepted": "Coursier trouvé",
+      "picked_up": "En route vers vous",
+      "delivered": "Livrée",
+      "failed": "Le coursier n'a pas pu livrer",
+      "cancelled": "Livraison annulée"
+    },
+    "codDue": "Payez {amount} en espèces au coursier à la réception de vos articles.",
+    "handoverTitle": "Votre code de remise",
+    "handoverBody": "Vérifiez d'abord vos articles, puis donnez ce code au coursier. Cela nous confirme la réception et nous payons le vendeur.",
+    "handoverAria": "Code de remise {code}",
+    "failedBody": "Nous tenterons une nouvelle livraison et vous tiendrons informé ici."
+  },
+  "error": {
+    "title": "Impossible de charger les commandes",
+    "body": "Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "pagination": {
+    "previous": "Précédent",
+    "next": "Suivant",
+    "page": "Page {page} sur {total}"
   }
 }

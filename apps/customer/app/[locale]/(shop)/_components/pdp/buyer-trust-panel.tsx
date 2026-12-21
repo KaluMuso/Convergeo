@@ -9,6 +9,8 @@ export type BuyerTrustPanelProps = {
   logisticsPillLabels?: Pick<LogisticsPillLabels, "delivery" | "pickup">;
   returnsLabel: string;
   returnsHref: string;
+  /** Pilot return promise shown next to delivery (e.g. "Report faulty items within 48 hours"). */
+  returnEligibilityLabel?: string;
   escrowLabel: string;
   /** "Delivery in Lusaka tomorrow" (Lusaka-clock estimate); omitted when unknown. */
   deliveryEstimate?: string | null;
@@ -26,6 +28,7 @@ export function BuyerTrustPanel({
   logisticsPillLabels,
   returnsLabel,
   returnsHref,
+  returnEligibilityLabel,
   escrowLabel,
   deliveryEstimate,
 }: BuyerTrustPanelProps) {
@@ -63,12 +66,17 @@ export function BuyerTrustPanel({
       </div>
       {deliveryEstimate ? (
         <p
-          className="m-0 flex items-center gap-2 font-semibold text-success"
+          className="m-0 flex items-center gap-2 font-semibold text-text"
           data-testid="pdp-delivery-estimate"
           suppressHydrationWarning
         >
           <TrustGlyph path="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm10 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
           {deliveryEstimate}
+        </p>
+      ) : null}
+      {returnEligibilityLabel ? (
+        <p className="m-0 text-text-2" data-testid="pdp-trust-return-eligibility">
+          {returnEligibilityLabel}
         </p>
       ) : null}
       {logisticsPillLabels ? (

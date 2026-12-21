@@ -7,7 +7,7 @@ import { Stepper } from "@vergeo/ui/src/stepper";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -15,8 +15,16 @@ import {
   getReadyCustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
+import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
+import {
+  buildCartUnavailableHighlightParam,
+  isUnavailableCartConflict,
+} from "../../_components/cart/cart-unavailable";
+import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
 
+import { CheckoutEmptyCart } from "./checkout-empty-cart";
 import {
   ContactStepIntro,
   ContactStepSkeleton,
@@ -29,6 +37,9 @@ import type { CheckoutExtrasLabels } from "./checkout-extras";
 import type { PaymentOptions, PaymentStepLabels, ValidatedPayment } from "./step-payment";
 import type { ReviewPayment, ReviewStepLabels } from "./step-review";
 import type { FulfilmentMode, LeadTimePhrases, SaleUnit } from "../../_components/sale-quantity";
+
+/** A reservation error with more than this left on the timer is a replaced session, not a timeout. */
+const REPLACED_SESSION_MIN_REMAINING_MS = 30_000;
 
 /** Lazy — step 3 is only reached after contact + fulfilment; keeps /checkout first-load JS in budget. */
 const StepPayment = dynamic(() => import("./step-payment").then((mod) => mod.StepPayment), {
@@ -135,6 +146,8 @@ export type FulfilmentStepLabels = {
   outsideZone: string;
   /** Shown when the seller does not offer a hand-over route for an item. */
   notOffered?: string;
+  /** Shown beside a disabled “I will collect it” choice. */
+  pickupUnavailable?: string;
   mixedHint: string;
   continue: string;
   subtotal: string;
@@ -146,6 +159,8 @@ export type FulfilmentStepLabels = {
   guide?: FulfilmentGuideLabels;
   /** Area picker + Home/Work (area-pair pricing) — optional for older fixtures. */
   area?: AreaPickerLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type FulfilmentGuideLabels = {
@@ -229,6 +244,7 @@ export type CheckoutShellLabels = {
   };
   payment: Omit<PaymentStepLabels, "codIneligible"> & {
     codIneligibleTemplate: string;
+    pilotOrderLimit: string;
   };
   review: {
     title: string;
@@ -280,6 +296,8 @@ export type CheckoutShellLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   /** `{cap}` — shown at checkout start when no payment method can take this total. */
@@ -309,6 +327,8 @@ type ResolvedCheckoutLabels = {
   loading: string;
   error: string;
   emptyCart: string;
+  continueShopping: string;
+  returnsCta: string;
   retry: string;
   backToCart: string;
   overCodCap: ((cap: string) => string) | null;
@@ -350,9 +370,12 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       savePhone: messages.contact.savePhone,
       saveFailed: messages.contact.saveFailed,
       phoneTaken: messages.contact.phoneTaken,
+      phoneMismatch: messages.contact.phoneMismatch,
       needContactPhone: messages.contact.needContactPhone,
       contactOnlyNote: messages.contact.contactOnlyNote,
       saveContactPhone: messages.contact.saveContactPhone,
+      whatsappOptIn: messages.contact.whatsappOptIn,
+      whatsappStopHint: messages.contact.whatsappStopHint,
     },
     fulfilment: {
       title: messages.fulfilment.title,
@@ -371,6 +394,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       pickupClosed: messages.fulfilment.pickupClosed,
       outsideZone: messages.fulfilment.outsideZone,
       notOffered: messages.fulfilment.notOffered,
+      pickupUnavailable: messages.fulfilment.pickupUnavailable,
       mixedHint: messages.fulfilment.mixedHint,
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,
@@ -380,6 +404,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       error: messages.fulfilment.error,
       guide: messages.fulfilment.guide,
       area: messages.fulfilment.area,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     payment: {
       title: messages.payment.title,
@@ -411,12 +436,14 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       invalidPayer: messages.payment.invalidPayer,
       railRequired: messages.payment.railRequired,
       codRejected: messages.payment.codRejected,
+      codOpenOrderLimit: messages.payment.codOpenOrderLimit,
       railRejected: messages.payment.railRejected,
       railMismatch: messages.payment.railMismatch,
       railZamtel: messages.payment.railZamtel,
       error: messages.payment.error,
       paymentsDisabled: messages.payment.paymentsDisabled,
       codGuide: messages.payment.codGuide,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     review: {
       title: messages.review.title,
@@ -462,6 +489,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       ticketLine: messages.review.ticketLine,
       platformFee: messages.review.platformFee,
       discount: messages.review.discount,
+      pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
     },
     extras: messages.extras,
     countdown: {
@@ -473,6 +501,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
     loading: messages.loading,
     error: messages.error,
     emptyCart: messages.emptyCart,
+    continueShopping: messages.continueShopping,
+    returnsCta: messages.returnsCta,
     retry: messages.retry,
     backToCart: messages.backToCart,
     overCodCap: messages.overCodCapTemplate
@@ -511,6 +541,9 @@ function IdentityCheckoutShell({
   const retrying = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
+  // The contact number typed for calls (pilot, unverified), kept so a recovered
+  // checkout does not ask for it again.
+  const typedContactPhone = useRef<string | undefined>(undefined);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -528,12 +561,18 @@ function IdentityCheckoutShell({
     );
   }, [generation, session?.user.id]);
   const [step, setStep] = useState(0);
+  const stepSurfaceRef = useRef<HTMLDivElement>(null);
   const [checkoutSession, setCheckoutSession] = useState<CheckoutSession | null>(null);
   const [fulfilmentTotals, setFulfilmentTotals] = useState<FulfilmentTotals | null>(null);
   const [paymentSelection, setPaymentSelection] = useState<ValidatedPayment | null>(null);
   const [paymentOptions, setPaymentOptions] = useState<PaymentOptions | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [contactCapture, setContactCapture] = useState<{
+    fieldError: string;
+    unverifiedAllowed: boolean;
+  } | null>(null);
   const [initializing, setInitializing] = useState(false);
+  const [pilotMaxOrderNgwee, setPilotMaxOrderNgwee] = useState<number | null>(null);
   // Formatted COD cap when this total can be paid no way at all (over the COD
   // cap while online payments are off) — said up front, not at the payment step.
   const [overCodCap, setOverCodCap] = useState<string | null>(null);
@@ -545,12 +584,51 @@ function IdentityCheckoutShell({
 
   const cartPath = `/${locale}/cart`;
 
+  useEffect(() => {
+    let active = true;
+    void fetchStorefrontConfigClient()
+      .then((config) => {
+        if (active) setPilotMaxOrderNgwee(config.pilotMaxOrderNgwee);
+      })
+      .catch(() => {
+        // Fail open — the API still enforces at place-order.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /**
+   * Starting a checkout abandons the buyer's other pending checkouts (second tab,
+   * second device, a remounted page). The abandoned one still counts down, then
+   * fails with "reservation expired" while its timer shows time left. When that
+   * happens with time remaining, start a fresh checkout here instead of telling
+   * the buyer their time ran out. Once per mount, so it cannot loop.
+   */
+  const recoveredOnce = useRef(false);
+  const recoverReplacedSession = useCallback((): boolean => {
+    if (recoveredOnce.current || !checkoutSession || !isCurrent()) return false;
+    const remainingMs = new Date(checkoutSession.expires_at).getTime() - Date.now();
+    if (!(remainingMs > REPLACED_SESSION_MIN_REMAINING_MS)) return false;
+    recoveredOnce.current = true;
+    started.current = false;
+    setCheckoutSession(null);
+    setFulfilmentTotals(null);
+    setPaymentSelection(null);
+    setPaymentOptions(null);
+    setStep(0);
+    return true;
+  }, [checkoutSession, isCurrent]);
+
   const initSession = useCallback(
-    async (accessToken: string, unverifiedPhone?: string) => {
+    async (accessToken: string, typedPhone?: string) => {
       if (!isCurrent() || started.current) return;
+      if (typedPhone) typedContactPhone.current = typedPhone;
+      const unverifiedPhone = typedPhone ?? typedContactPhone.current;
       started.current = true;
       setInitializing(true);
       setErrorMessage(null);
+      setContactCapture(null);
       try {
         const client = createApiClient({
           baseUrl: getApiBaseUrl(),
@@ -567,7 +645,11 @@ function IdentityCheckoutShell({
         // Pilot: a contact number for calls comes back verified:false and is only
         // accepted when the buyer just gave one (the server gates it behind a flag).
         if (contact.verified !== true && !(unverifiedPhone && !session?.user.phone)) {
-          throw new Error("checkout.contact_unverified");
+          setContactCapture({
+            fieldError: labels.contact.needContactPhone ?? labels.contact.needPhone,
+            unverifiedAllowed: true,
+          });
+          return;
         }
         const response = await client.request<CheckoutSession>("/checkout/session", {
           method: "POST",
@@ -588,7 +670,7 @@ function IdentityCheckoutShell({
           // An empty cart is not an error: send the shopper to the cart, which
           // owns the empty state and the way back into the catalogue.
           started.current = false;
-          router.replace(cartPath);
+          router.replace(`${cartPath}?notice=checkout_empty`);
           return;
         }
         setCheckoutSession(response);
@@ -600,7 +682,7 @@ function IdentityCheckoutShell({
         started.current = false;
         if (error instanceof ApiError) {
           if (error.code === "checkout.cart_empty") {
-            router.replace(cartPath);
+            router.replace(`${cartPath}?notice=checkout_empty`);
             return;
           }
           if (
@@ -609,7 +691,30 @@ function IdentityCheckoutShell({
           ) {
             // Stock ran out or the cart needs review (price, minimum quantity,
             // withdrawn listing): retrying here can never succeed.
-            router.push(`${cartPath}?notice=stock_unavailable`);
+            const conflicts = error.details.conflicts;
+            const highlightIds = Array.isArray(conflicts)
+              ? conflicts
+                  .filter(
+                    (row): row is { listing_id: string; code: string } =>
+                      Boolean(row) &&
+                      typeof row === "object" &&
+                      typeof (row as { listing_id?: unknown }).listing_id === "string" &&
+                      typeof (row as { code?: unknown }).code === "string" &&
+                      isUnavailableCartConflict((row as { code: string }).code),
+                  )
+                  .map((row) => row.listing_id)
+              : [];
+            const highlight = buildCartUnavailableHighlightParam(highlightIds);
+            const suffix = highlight ? `&${highlight}` : "";
+            router.push(`${cartPath}?notice=stock_unavailable${suffix}`);
+            return;
+          }
+          const fieldError = contactFieldMessageFromApiError(error, labels.contact);
+          if (fieldError) {
+            setContactCapture({
+              fieldError,
+              unverifiedAllowed: error.details.unverified_allowed === true,
+            });
             return;
           }
         }
@@ -618,7 +723,7 @@ function IdentityCheckoutShell({
         if (isCurrent()) setInitializing(false);
       }
     },
-    [cartPath, labels.error, router, isCurrent, session?.user.phone],
+    [cartPath, labels.contact, labels.error, router, isCurrent, session?.user.phone],
   );
 
   // Empty cart before a checkout session exists: never show the contact form for
@@ -649,6 +754,9 @@ function IdentityCheckoutShell({
     if (step === 0 && !session.user?.phone) {
       return;
     }
+    if (contactCapture) {
+      return;
+    }
     void initSession(session.access_token);
   }, [
     session,
@@ -660,6 +768,7 @@ function IdentityCheckoutShell({
     initSession,
     step,
     cartIsEmpty,
+    contactCapture,
   ]);
 
   const checkoutSessionId = checkoutSession?.session_id ?? null;
@@ -691,6 +800,7 @@ function IdentityCheckoutShell({
   }, [accessToken, checkoutSessionId, isCurrent, locale]);
 
   const handleContactComplete = async (unverifiedPhone?: string) => {
+    setContactCapture(null);
     let nextToken: string | undefined;
     try {
       nextToken = (await getReadyCustomerSession())?.access_token;
@@ -716,11 +826,24 @@ function IdentityCheckoutShell({
   const busy = sessionLoading || initializing || cartLoading;
   const showContact = step === 0 && !checkoutSession;
 
+  const focusReadyRef = useRef(false);
+  useLayoutEffect(() => {
+    if (busy) {
+      return;
+    }
+    // Do not pull focus to the heading on first load: only when the step changes after that.
+    if (!focusReadyRef.current) {
+      focusReadyRef.current = true;
+      return;
+    }
+    focusCheckoutStep(stepSurfaceRef.current);
+  }, [step, checkoutSession?.session_id, busy]);
+
   // Keep public contact copy in the same DOM slot across both session-loading
   // boundaries. Only the controls wait for auth; mounting StepContact earlier
   // would also run its authenticated completion effect earlier.
   const renderShell = (content: ReactNode) => (
-    <div className="space-y-6" aria-busy={busy || undefined}>
+    <div className="max-w-full space-y-6 overflow-x-clip" aria-busy={busy || undefined}>
       <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
 
       <Stepper
@@ -731,14 +854,16 @@ function IdentityCheckoutShell({
         LinkComponent={Link}
       />
 
-      {showContact ? (
-        <div className="space-y-4">
-          <ContactStepIntro labels={labels.contact} />
-          {content}
-        </div>
-      ) : (
-        content
-      )}
+      <div ref={stepSurfaceRef} className="space-y-6">
+        {showContact ? (
+          <div className="space-y-4">
+            <ContactStepIntro labels={labels.contact} />
+            {content}
+          </div>
+        ) : (
+          content
+        )}
+      </div>
     </div>
   );
 
@@ -746,12 +871,12 @@ function IdentityCheckoutShell({
     // Render the empty state in place (no client redirect): navigating away mid-load
     // broke Lighthouse and axe on /checkout, and a stable page is clearer for shoppers.
     return (
-      <div role="status" className="space-y-3" data-testid="checkout-empty-cart">
-        <p className="font-body text-sm text-text">{labels.emptyCart}</p>
-        <Link href={cartPath} className="font-body text-sm underline">
-          {labels.backToCart}
-        </Link>
-      </div>
+      <CheckoutEmptyCart
+        locale={locale}
+        emptyCart={labels.emptyCart}
+        continueShopping={labels.continueShopping}
+        returnsCta={labels.returnsCta}
+      />
     );
   }
 
@@ -801,11 +926,18 @@ function IdentityCheckoutShell({
         </div>
       ) : null}
 
-      {step === 0 && !checkoutSession && !authError && !errorMessage && !session?.user.phone ? (
+      {step === 0 &&
+      !checkoutSession &&
+      !authError &&
+      !errorMessage &&
+      (!session?.user.phone || contactCapture) ? (
         <StepContactLazy
           labels={labels.contact}
           onComplete={(unverifiedPhone) => void handleContactComplete(unverifiedPhone)}
           showIntro={false}
+          forcePhoneEntry={Boolean(contactCapture)}
+          initialFieldError={contactCapture?.fieldError ?? null}
+          initialUnverifiedAllowed={contactCapture?.unverifiedAllowed ?? false}
         />
       ) : null}
 
@@ -827,6 +959,8 @@ function IdentityCheckoutShell({
           countdownLabels={labels.countdown}
           reservationExpiredMessage={labels.reservationExpired}
           cartPath={cartPath}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
+          onSessionLost={recoverReplacedSession}
           onComplete={(totals) => {
             if (!isCurrent()) return;
             setFulfilmentTotals(totals);
@@ -841,6 +975,7 @@ function IdentityCheckoutShell({
           sessionId={checkoutSession.session_id}
           accessToken={session.access_token}
           labels={labels.payment}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           onComplete={(payment, options) => {
             if (!isCurrent()) return;
             setPaymentSelection(payment);
@@ -866,6 +1001,7 @@ function IdentityCheckoutShell({
             landmark: fulfilmentTotals.landmark ?? null,
           }}
           labels={labels.review}
+          pilotMaxOrderNgwee={pilotMaxOrderNgwee}
           extras={
             labels.extras ? (
               <CheckoutExtras
@@ -914,6 +1050,7 @@ function IdentityCheckoutShell({
               const { classifyPlaceOrderError } = await import("../_lib/place-order");
               const failure = classifyPlaceOrderError(error);
               if (failure.kind === "return_to_cart") {
+                if (failure.notice === "reservation_expired" && recoverReplacedSession()) return;
                 // The hold lapsed or the cart moved on: only a fresh checkout can
                 // succeed, so explain it on the cart instead of looping here.
                 if (isCurrent()) router.push(`${cartPath}?notice=${failure.notice}`);
@@ -933,7 +1070,9 @@ function IdentityCheckoutShell({
               throw new Error(
                 failure.kind === "cod_ineligible"
                   ? labels.payment.codRejected
-                  : labels.review.placeOrderUnavailable,
+                  : failure.kind === "cod_open_order"
+                    ? (labels.payment.codOpenOrderLimit ?? labels.payment.codRejected)
+                    : labels.review.placeOrderUnavailable,
               );
             }
             if (paymentSelection.method === "cod") {

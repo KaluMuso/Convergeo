@@ -7,10 +7,11 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { buildWhatsappLink } from "../contact/_components/config";
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 
 import { HelpSearch } from "./_components/help-search";
-import { buildSearchIndex } from "./_lib/content";
+import { buildSearchIndex, getAllArticles, isHelpArticleVisible } from "./_lib/content";
 
 import type { Metadata } from "next";
 
@@ -64,16 +65,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+// King, 11 Dec 2026: pilot support number is +260761359005 (call-only), hours Mon–Sat 08:00–18:00.
+const SUPPORT_PHONE = "+260761359005";
+
 export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const whatsappHref = buildWhatsappLink();
-  const index = buildSearchIndex();
+  const availability = await getStorefrontAvailability();
+  // Pilot gate: hide event ticket articles while events_live is off.
+  const index = buildSearchIndex(
+    getAllArticles().filter((article) => isHelpArticleVisible(article, availability)),
+  );
   const clientMessages = await loadMarketing(locale);
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <CustomerRouteShell width="content" className="mb-6 max-w-3xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
@@ -89,19 +96,15 @@ export default async function HelpPage({ params }: PageProps) {
         <h2 className="font-display text-h2 text-display-ink">{t("cta.heading")}</h2>
         <p className="text-body text-text-2">{t("cta.body")}</p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          {whatsappHref ? (
-            <a
-              className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface"
-              href={whatsappHref}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {t("cta.whatsapp")}
-            </a>
-          ) : null}
           <LinkButton href={`/${locale}/contact`} variant="secondary" LinkComponent={Link}>
             {t("cta.contact")}
           </LinkButton>
+          <a
+            className="inline-flex min-h-11 w-full items-center justify-center rounded border border-border px-4 text-body font-medium text-text focus-visible:shadow-focusRing focus-visible:outline-none sm:w-auto"
+            href={`tel:${SUPPORT_PHONE}`}
+          >
+            {t("cta.phone")}
+          </a>
         </div>
       </section>
     </main>
