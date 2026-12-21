@@ -696,7 +696,8 @@ def test_unmatched_status_logs_meta_error_code_without_phone(
 ) -> None:
     # No outbox row for this wamid (e.g. an OTP sent by the auth hook). The log must say why
     # Meta failed it, but never carry the recipient number or the free-text error body.
-    payload = _status_payload(message_id="wamid.OTP-NOT-IN-OUTBOX", status="failed")
+    # WAMID base64-decodes to the recipient number, so the full id must not be logged either.
+    payload = _status_payload(message_id=WAMID, status="failed")
     status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
     status["errors"] = [
         {
@@ -725,8 +726,12 @@ def test_unmatched_status_logs_meta_error_code_without_phone(
     extra = records[0].__dict__
     assert extra["status"] == "failed"
     assert extra["meta_errors"] == [{"code": 131026, "title": "Message undeliverable"}]
-    assert PHONE_WA not in str(extra)
-    assert PHONE_WA not in records[0].getMessage()
+    assert extra["whatsapp_message_id_tail"] == WAMID[-6:]
+    rendered = f"{extra} {records[0].getMessage()}"
+    assert PHONE_WA not in rendered
+    assert WAMID not in rendered
+    assert WAMID[:-6] not in rendered
+    assert "whatsapp_message_id" not in extra
 
 
 def test_unmatched_status_without_errors_logs_empty_list(

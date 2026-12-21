@@ -528,7 +528,8 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
             logger.warning(
                 "whatsapp status for unknown outbox message",
                 extra={
-                    "whatsapp_message_id": message_id,
+                    # A wamid base64-encodes the recipient number: keep only a short tail.
+                    "whatsapp_message_id_tail": message_id[-6:],
                     "status": status,
                     "meta_errors": _status_error_summary(item),
                 },
