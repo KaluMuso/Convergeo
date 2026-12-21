@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 const PdpDetailsTabs = dynamic(
   () => import("./pdp-details-tabs").then((mod) => mod.PdpDetailsTabs),
   {
-    ssr: false,
     loading: () => <div aria-hidden className="min-h-24" />,
   },
 );
