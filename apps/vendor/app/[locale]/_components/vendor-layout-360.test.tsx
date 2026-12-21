@@ -25,6 +25,8 @@ describe("vendor layout 360px shell contracts", () => {
     expect(nav).toContain("min-h-11");
     expect(nav).toContain("focus-visible:shadow-focusRing");
     expect(read("business-switcher.tsx")).toContain("max-w-[6.75rem]");
+    // Manage link must stay reachable on mobile (no sm-only visibility).
+    expect(read("business-switcher.tsx")).not.toMatch(/className="hidden[^"]*sm:inline-flex"/);
   });
 
   it("ships sticky form actions above the bottom nav", () => {

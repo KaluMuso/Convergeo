@@ -90,7 +90,7 @@ export function BusinessSwitcher({ locale }: BusinessSwitcherProps) {
       ) : null}
       <Link
         href={`/${locale}/businesses`}
-        className="hidden min-h-11 items-center rounded px-2 text-sm font-medium text-primary no-underline hover:bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing sm:inline-flex"
+        className="inline-flex min-h-11 shrink-0 items-center rounded px-2 text-sm font-medium text-primary no-underline hover:bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing"
       >
         {t("switcher.manage")}
       </Link>
