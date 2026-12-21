@@ -1293,6 +1293,10 @@
           "title": "Vérifiez cette commande",
           "body": "Actualisez pour voir le dernier statut."
         },
+        "waitingForRider": {
+          "title": "En attente d'un livreur",
+          "body": "Le colis est emballé. Aucun livreur ne l'a encore accepté, il n'est donc pas en route."
+        },
         "awaitRider": {
           "title": "Remettez le colis au livreur",
           "body": "Il est emballé et attend. Quand le livreur le récupère, touchez Marquer comme envoyé et ajoutez le nom ou le téléphone du livreur."
@@ -1625,6 +1629,7 @@
       "awaitConfirmation": "Livrée — en attente du client",
       "done": "Terminée",
       "cancelled": "Annulée",
+      "waitingForRider": "En attente d'un livreur",
       "awaitRider": "Ensuite : remettre au livreur"
     },
     "cutoff": {

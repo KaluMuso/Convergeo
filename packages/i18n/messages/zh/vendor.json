@@ -1291,6 +1291,10 @@
           "title": "请查看此订单",
           "body": "刷新以查看最新状态。"
         },
+        "waitingForRider": {
+          "title": "等待骑手接单",
+          "body": "包裹已打包。还没有骑手接单，所以还没在路上。"
+        },
         "awaitRider": {
           "title": "把包裹交给骑手",
           "body": "包裹已备好等待取货。骑手取走后,点击“标记为已发出”,并填写骑手姓名或电话。"
@@ -1623,6 +1627,7 @@
       "awaitConfirmation": "已送达——等待顾客确认",
       "done": "已完成",
       "cancelled": "已取消",
+      "waitingForRider": "等待骑手接单",
       "awaitRider": "下一步:交给骑手"
     },
     "cutoff": {

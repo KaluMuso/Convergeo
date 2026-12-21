@@ -1338,6 +1338,10 @@
           "title": "Check this order",
           "body": "Refresh to see the latest status."
         },
+        "waitingForRider": {
+          "title": "Waiting for a rider",
+          "body": "The parcel is packed. No rider has accepted it yet, so it is not on the way."
+        },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
@@ -1673,6 +1677,7 @@
       "awaitConfirmation": "Yafika — kudikira kasitomala",
       "done": "Yatha",
       "cancelled": "Yathetsedwa",
+      "waitingForRider": "Waiting for a rider",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
