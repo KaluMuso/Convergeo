@@ -58,6 +58,8 @@
     "localeLabel": "Language",
     "phoneLabel": "Phone number",
     "phoneHelp": "Your verified mobile number from sign-in.",
+    "phoneComingSoon": "Phone updates coming soon",
+    "phoneNone": "No phone number added yet.",
     "save": "Save changes",
     "saving": "Saving…",
     "updated": "Profile updated for {name}",
