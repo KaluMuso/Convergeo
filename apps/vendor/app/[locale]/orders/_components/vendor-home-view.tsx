@@ -328,7 +328,10 @@ export function VendorHomeView({
 
   const actionsReady = actionsLive || offline;
   const actionOrders = ordersForDoThisNow(actionsReady ? (dashboard?.needs_action ?? []) : []);
-  const needsCount = actionsReady ? actionOrders.length : null;
+  // The card list is a preview (the API sends at most 10). The count is the whole queue.
+  const needsCount = actionsReady
+    ? (dashboard?.queue_counts.needs_action ?? actionOrders.length)
+    : null;
   const customersPaidTodayNgwee = dashboard?.takings_ngwee ?? 0;
   const itemValueNgwee = analyticsSummary?.gmv_ngwee;
   const earnedNgwee = payoutBalances !== null ? vendorTotalEarnedNgwee(payoutBalances) : null;

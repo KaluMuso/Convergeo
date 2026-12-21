@@ -59,6 +59,7 @@ vi.mock("./orders-queue-client", () => ({
 }));
 vi.mock("./order-guidance", () => ({
   useDispatchCutoff: () => null,
+  OrderNextStepHint: () => null,
 }));
 vi.mock("../_lib/use-dashboard-refresh", () => ({
   useDashboardRefresh: vi.fn(),
@@ -161,7 +162,7 @@ describe("VendorHomeView (P7 / V119)", () => {
           urgency: 1,
         },
       ],
-      queue_counts: { needs_action: 1 },
+      queue_counts: { needs_action: 0 },
       takings_ngwee: 0,
       business_archetype: null,
       archetype: null,
@@ -169,5 +170,30 @@ describe("VendorHomeView (P7 / V119)", () => {
     render(<VendorHomeView locale="en" />);
     await screen.findByTestId("vendor-home-stat-customers-paid");
     expect(screen.queryByText("Finished lamp")).toBeNull();
+  });
+
+  it("shows the full waiting count when the preview is capped at 10", async () => {
+    getDashboard.mockResolvedValue({
+      needs_action: Array.from({ length: 10 }, (_, index) => ({
+        id: `ord-${index}`,
+        status: "confirmed",
+        fulfilment: "pickup",
+        total_ngwee: 1_000,
+        item_count: 1,
+        preview_title: `Waiting ${index}`,
+        created_at: "2026-12-20T08:00:00Z",
+        available_actions: ["pack"],
+        urgency: index,
+      })),
+      queue_counts: { needs_action: 11 },
+      takings_ngwee: 0,
+      business_archetype: null,
+      archetype: null,
+    });
+    render(<VendorHomeView locale="en" />);
+    await screen.findByTestId("vendor-home-stat-customers-paid");
+    expect(screen.getAllByText("11").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Waiting /)).toHaveLength(10);
+    expect(screen.queryByText("10")).toBeNull();
   });
 });
