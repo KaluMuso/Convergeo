@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 
@@ -67,7 +67,7 @@ describe("event ticket box copy (#1824)", () => {
     }
   });
 
-  it("renders translated ticket box copy instead of raw keys", () => {
+  it("renders translated ticket box copy instead of raw keys", async () => {
     render(
       <NextIntlClientProvider locale="en" messages={{ events: enEvents }}>
         <TicketPicker
@@ -103,6 +103,9 @@ describe("event ticket box copy (#1824)", () => {
         />
       </NextIntlClientProvider>,
     );
+    // The picker checks the session on mount; let that promise settle inside the test so it
+    // cannot update state after the jsdom window is torn down.
+    await act(async () => {});
 
     expect(screen.getByRole("heading", { name: enEvents.detail.tickets })).toBeInTheDocument();
     expect(screen.getByText(enEvents.ticketPurchase.quantity)).toBeInTheDocument();
