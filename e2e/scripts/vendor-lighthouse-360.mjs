@@ -1,6 +1,6 @@
 // Lighthouse 360×740 sample for vendor shell routes (local dev + harness mock).
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,7 +13,7 @@ const OUT = process.env.LHCI_OUT_DIR ?? join(HERE, "../../docs/ops/lighthouse-ve
 
 const ROUTES = ["/en", "/en/orders", "/en/listings", "/en/events/new", "/en/jobs"];
 
-async function runLhci(urls, label) {
+async function runLhci(urls, label, cookie) {
   const config = {
     ci: {
       collect: {
@@ -34,6 +34,8 @@ async function runLhci(urls, label) {
             cpuSlowdownMultiplier: 4,
           },
           onlyCategories: ["performance", "accessibility", "best-practices"],
+          // Signed-in fixture session: without it the vendor middleware redirects every route to /login.
+          extraHeaders: { Cookie: `${cookie.name}=${cookie.value}` },
         },
       },
       upload: { target: "filesystem", outputDir: join(OUT, label) },
@@ -50,6 +52,23 @@ async function runLhci(urls, label) {
   });
 }
 
+/** Fail loudly if any audited page landed somewhere other than the requested route (e.g. /login). */
+async function assertStayedOnRoutes(urls, label) {
+  const dir = join(OUT, label);
+  const files = (await readdir(dir)).filter((f) => /^lhr-.*\.json$/.test(f));
+  if (files.length === 0) {
+    throw new Error(`no Lighthouse reports found in ${dir}`);
+  }
+  for (const file of files) {
+    const lhr = JSON.parse(await readFile(join(dir, file), "utf8"));
+    const requested = new URL(lhr.requestedUrl ?? lhr.finalUrl).pathname;
+    const final = new URL(lhr.finalUrl).pathname;
+    if (!urls.some((u) => new URL(u).pathname === requested) || final !== requested) {
+      throw new Error(`audit of ${requested} ended on ${final}; the fixture session was not accepted`);
+    }
+  }
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true });
   const mock = await startMockBackend({ port: MOCK_PORT });
@@ -59,8 +78,12 @@ async function main() {
   console.log("Run vendor dev on :3001 with harness env (mock port %s). Cookie: %s", MOCK_PORT, cookie.name);
   console.log("Auditing:", urls.join(", "));
   const phase = process.argv[2] === "after" ? "after" : "before";
-  await runLhci(urls, phase);
-  await mock.close();
+  try {
+    await runLhci(urls, phase, cookie);
+    await assertStayedOnRoutes(urls, phase);
+  } finally {
+    await mock.close();
+  }
 }
 
 main().catch((err) => {
