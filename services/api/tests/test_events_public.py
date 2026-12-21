@@ -335,6 +335,34 @@ def test_browse_excludes_past_events(store: FakeSupabaseStore) -> None:
     assert "past-show" not in slugs
 
 
+def test_browse_hides_a_june_date_even_when_it_has_not_ended(store: FakeSupabaseStore) -> None:
+    """19 Jun has passed by 21 Dec, even if ends_at is still in the future."""
+    ref = datetime(2026, 12, 21, 16, 0, tzinfo=LUSAKA_TZ)
+    event_id = "0e000000-0000-0000-0000-0000000000e1"
+    store.events.append(_event_row(event_id=event_id, slug="june-show", title="June Show"))
+    store.event_instances.append(
+        {
+            "id": "0e000000-0000-0000-0000-0000000000e2",
+            "event_id": event_id,
+            "starts_at": "2026-06-19T18:00:00+02:00",
+            "ends_at": "2027-01-01T18:00:00+02:00",
+            "capacity": 40,
+        }
+    )
+    store.ticket_types.append(
+        {
+            "id": "0e000000-0000-0000-0000-0000000000e3",
+            "event_id": event_id,
+            "kind": "fixed",
+            "name": "GA",
+            "price_ngwee": 20000,
+            "qty_cap": 40,
+        }
+    )
+    response = build_browse_response(store, ref=ref)
+    assert "june-show" not in {item.slug for item in response.items}
+
+
 def test_browse_includes_in_progress_event(store: FakeSupabaseStore) -> None:
     # ends_at (0035) regression: an event that has STARTED but not yet ENDED must
     # stay discoverable. Before the fix the starts_at >= now filter dropped it.

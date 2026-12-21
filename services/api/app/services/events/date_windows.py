@@ -80,6 +80,17 @@ def window_bounds(
     return next_month_window(ref)
 
 
+def started_before_lusaka_today(starts_at: datetime, now: datetime) -> bool:
+    """True when the instance's Lusaka calendar day is already over.
+
+    A long ``ends_at`` must not keep a June date on the December "upcoming" list.
+    An event that started earlier today is still today, so it stays.
+    """
+    start = starts_at if starts_at.tzinfo is not None else starts_at.replace(tzinfo=ZoneInfo("UTC"))
+    current = now if now.tzinfo is not None else now.replace(tzinfo=ZoneInfo("UTC"))
+    return start.astimezone(LUSAKA_TZ).date() < current.astimezone(LUSAKA_TZ).date()
+
+
 def instance_in_bounds(starts_at: datetime, bounds: tuple[datetime, datetime]) -> bool:
     local_start = starts_at.astimezone(LUSAKA_TZ)
     win_start, win_end = bounds

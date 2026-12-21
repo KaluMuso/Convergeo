@@ -16,6 +16,7 @@ import { getStorefrontAvailability } from "../../../../lib/storefront-availabili
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
 import { DateFilterChips } from "../_components/events/date-filter-chips";
+import { eventStartsBeforeToday } from "../_components/events/event-start";
 import { EventGrid, type EventBrowseItem } from "../_components/events/event-grid";
 import {
   EVENT_CATEGORIES,
@@ -99,6 +100,7 @@ function formatFeaturedEventDate(iso: string | null, locale: string): string | n
     weekday: "long",
     day: "numeric",
     month: "long",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     timeZone: "Africa/Lusaka",
@@ -251,8 +253,8 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   }
 
   const data = eventsResult.data;
-  const allItems = data.items;
-  const total = data.total ?? allItems.length;
+  const allItems = data.items.filter((item) => !eventStartsBeforeToday(item.next_starts_at));
+  const total = allItems.length;
   const calendarDates = data.calendar_dates ?? [];
   const apiCategories = data.categories?.length ? data.categories : [...EVENT_CATEGORIES];
   let categoryTaxonomy: {
@@ -288,6 +290,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   const featuredEvent = page === 1 ? pagedItems[0] : null;
   const remainingEvents = page === 1 ? pagedItems.slice(1) : pagedItems;
   const isCatalogEmpty = allItems.length === 0;
+  const nothingPublished = isCatalogEmpty && dateWindow === "all" && !onDate;
 
   const pagerParams = {
     date_window: dateWindow !== "tonight" ? dateWindow : undefined,
@@ -441,7 +444,20 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
         </div>
 
         {isCatalogEmpty ? (
-          <EmptyState title={t("browse.emptyStateTitle")} body={t("browse.emptyStateBody")} />
+          <EmptyState
+            title={nothingPublished ? t("browse.emptyStateTitle") : t("browse.emptyTitle")}
+            body={nothingPublished ? t("browse.emptyStateBody") : t("browse.emptyBody")}
+            action={
+              nothingPublished ? undefined : (
+                <Link
+                  href={`/${locale}/events?date_window=all`}
+                  className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] focus-visible:outline-none focus-visible:shadow-focusRing"
+                >
+                  {t("filters.allDates")}
+                </Link>
+              )
+            }
+          />
         ) : remainingEvents.length > 0 ? (
           <>
             <EventGrid

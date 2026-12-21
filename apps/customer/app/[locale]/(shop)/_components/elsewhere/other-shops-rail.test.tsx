@@ -87,6 +87,25 @@ describe("buildElsewhereCards", () => {
       labels,
     });
     expect(cards.map((c) => c.key)).toEqual(["e-e1", "p-l1"]);
+    const withJune = buildElsewhereCards({
+      locale: "en",
+      data: {
+        ...DATA,
+        events: [
+          ...DATA.events,
+          {
+            ...DATA.events[0]!,
+            id: "e-june",
+            slug: "june-show",
+            title: "June Show",
+            next_starts_at: "2026-06-19T18:00:00+02:00",
+          },
+        ],
+      },
+      lead: "event",
+      labels,
+    });
+    expect(withJune.map((card) => card.key)).not.toContain("e-e-june");
     expect(cards[1]).toMatchObject({
       href: "/en/p/tecno-spark?listing=l1",
       detail: "K3,000.00",

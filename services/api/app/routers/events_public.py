@@ -21,6 +21,7 @@ from app.services.events.archetypes import (
 from app.services.events.date_windows import (
     DateWindow,
     instance_in_bounds,
+    started_before_lusaka_today,
     window_bounds,
 )
 from app.services.events.fees import EVENT_TICKETS_RATE_BPS
@@ -445,10 +446,10 @@ def _upcoming_instances(
     upcoming: list[dict[str, Any]] = []
     for row in instance_rows:
         starts_at = parse_starts_at(row["starts_at"])
-        # Keep an instance until it ENDS, not when it starts — an in-progress
-        # event should stay discoverable. ends_at falls back to starts_at + 2h.
+        # Same-day events stay until they end (ends_at, or start + 2h). A start on
+        # an earlier Lusaka day has already passed, even if ends_at is still ahead.
         end = instance_display_end(starts_at, _parse_ends_at(row))
-        if end >= now:
+        if end >= now and not started_before_lusaka_today(starts_at, now):
             upcoming.append(row)
     return order_instances(upcoming)
 
