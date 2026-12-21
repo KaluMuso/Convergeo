@@ -11,14 +11,16 @@ from app.settings import Settings
 _DSN = "https://public@o0.ingest.invalid/0"
 
 
-def _init(monkeypatch: pytest.MonkeyPatch, **env: str) -> dict[str, Any]:
+def _init(monkeypatch: pytest.MonkeyPatch, rate: str | None = None) -> dict[str, Any]:
     import sentry_sdk
 
     captured: dict[str, Any] = {}
     monkeypatch.setattr(sentry_sdk, "init", lambda **kw: captured.update(kw))
     monkeypatch.setattr(sentry_sdk, "set_tag", lambda *a, **k: None)
     monkeypatch.delenv("SENTRY_SAMPLE_RATE", raising=False)
-    settings = Settings(SENTRY_DSN=_DSN, **env)  # type: ignore[call-arg]
+    if rate is not None:
+        monkeypatch.setenv("SENTRY_SAMPLE_RATE", rate)
+    settings = Settings(SENTRY_DSN=_DSN)  # type: ignore[call-arg]
     assert init_sentry(settings) is True
     return captured
 
@@ -30,7 +32,7 @@ def test_default_sample_rate_sends_everything(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_five_percent_reaches_sdk_init(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured = _init(monkeypatch, SENTRY_SAMPLE_RATE="0.05")
+    captured = _init(monkeypatch, "0.05")
     assert captured["sample_rate"] == 0.05
 
 
@@ -41,5 +43,5 @@ def test_five_percent_reaches_sdk_init(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_out_of_range_values_are_clamped(
     monkeypatch: pytest.MonkeyPatch, raw: str, expected: float
 ) -> None:
-    captured = _init(monkeypatch, SENTRY_SAMPLE_RATE=raw)
+    captured = _init(monkeypatch, raw)
     assert captured["sample_rate"] == expected
