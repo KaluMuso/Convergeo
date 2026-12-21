@@ -94,8 +94,11 @@ def _make_client(service_override: object | None = None) -> TestClient:
 
 def _mock_profile_execute(phone: str | None) -> MagicMock:
     profile_table = MagicMock()
-    chain = profile_table.select.return_value.eq.return_value.maybe_single.return_value
-    chain.execute.return_value = MagicMock(data={"phone": phone})
+    row = MagicMock(data={"phone": phone})
+    select_eq = profile_table.select.return_value.eq.return_value
+    select_eq.maybe_single.return_value.execute.return_value = row
+    # Guarded consent writes re-read the live (not soft-deleted) profile row.
+    select_eq.is_.return_value.maybe_single.return_value.execute.return_value = row
     return profile_table
 
 
@@ -560,7 +563,13 @@ class TestGuestOtpContactFlow(_ContactFlowHelpers):
         assert payload["verified"] is True
         assert payload["phone"] == "+260971000099"
         assert payload["skipped"] is False
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
         service, profile_table = self._service(
@@ -611,7 +620,13 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         response = self._post(service, {})
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000099"
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_contact_step_ignores_self_written_profile_phone(self) -> None:
         # profiles.phone is owner-writable; an unconfirmed account must not pass on it.
@@ -630,7 +645,15 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         response = self._post(service, {})
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000001"
-        profile_table.update.assert_called_once_with({"phone": "+260971000001"})
+        # The stored number was not the confirmed one, so any WhatsApp consent recorded
+        # against it is cleared too (see test_checkout_phone_consent_reset.py).
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000001",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
 
 class TestUnverifiedContactPhone(_ContactFlowHelpers):
@@ -726,7 +749,13 @@ class TestUnverifiedContactPhone(_ContactFlowHelpers):
         response = self._post(service, {"session_id": self.SESSION_ID})
         assert response.status_code == 200
         assert response.json()["verified"] is True
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
         groups.update.assert_not_called()
 
 

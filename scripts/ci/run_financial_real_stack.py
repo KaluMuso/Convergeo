@@ -213,6 +213,7 @@ FORWARD = [
     "20261214180000_product_questions_pending_status.sql",
     "20261214200000_pilot_hide_feature_flags.sql",
     "20261219200000_vendor_business_archetypes_transporter_institution.sql",
+    "20261220120000_wholesale_buyer_flag.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
     "20261220140000_private_artifacts_bucket.sql",
 ]
@@ -596,7 +597,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 237 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 238 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

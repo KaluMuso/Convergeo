@@ -9,7 +9,9 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
+import { VendorErrorState } from "../../_components/async-state";
 import { LocationPicker } from "../../_components/location-picker/location-picker";
+import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { branchErrorKey, tooCloseValues } from "../_lib/branch-errors";
 import {
   createBusinessesClient,
@@ -75,6 +77,8 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
   const token = session?.access_token ?? null;
   const client = useMemo(() => createBusinessesClient(() => token), [token]);
   const [business, setBusiness] = useState<Business | null>(null);
+  const [businessLoading, setBusinessLoading] = useState(true);
+  const [businessLoadFailed, setBusinessLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorValues, setErrorValues] = useState<Record<string, number>>({});
@@ -97,11 +101,31 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
   });
 
   useEffect(() => {
-    if (!token) return;
-    client
+    if (!token) {
+      setBusinessLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setBusinessLoading(true);
+    setBusinessLoadFailed(false);
+    void client
       .list()
-      .then((data) => setBusiness(data.businesses.find((b) => b.id === businessId) ?? null))
-      .catch(() => setBusiness(null));
+      .then((data) => {
+        if (cancelled) return;
+        setBusiness(data.businesses.find((b) => b.id === businessId) ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBusiness(null);
+          setBusinessLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBusinessLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [businessId, client, token]);
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -137,8 +161,37 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
     </label>
   );
 
+  const tCommon = useTranslations("common");
+
+  if (businessLoading) {
+    return <ListSkeleton label={t("form.loading")} rows={4} />;
+  }
+
+  if (businessLoadFailed) {
+    return (
+      <VendorErrorState
+        title={t("form.loadFailed")}
+        retryLabel={tCommon("common.retry")}
+        data-testid="branch-form-error-state"
+        onRetry={() => {
+          setBusinessLoadFailed(false);
+          setBusinessLoading(true);
+          void client
+            .list()
+            .then((data) => setBusiness(data.businesses.find((b) => b.id === businessId) ?? null))
+            .catch(() => setBusinessLoadFailed(true))
+            .finally(() => setBusinessLoading(false));
+        }}
+      />
+    );
+  }
+
   return (
-    <form className="space-y-4" onSubmit={(event) => void submit(event)} noValidate>
+    <form
+      className="min-w-0 max-w-full space-y-4 overflow-x-clip"
+      onSubmit={(event) => void submit(event)}
+      noValidate
+    >
       {allowance && !allowance.can_add ? (
         <p role="alert" className="m-0 text-sm text-danger">
           {t(
@@ -210,7 +263,7 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
               onChange={(e) => set("mapUrl", e.target.value)}
             />,
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {field(
               t("form.opens"),
               <Input type="time" value={form.open} onChange={(e) => set("open", e.target.value)} />,
@@ -294,6 +347,7 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
       ) : null}
       <Button
         type="submit"
+        className="min-h-11 w-full sm:w-auto"
         loading={busy}
         loadingLabel={t("actions.saving")}
         disabled={busy || (allowance ? !allowance.can_add : false)}

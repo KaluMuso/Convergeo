@@ -50,6 +50,11 @@ type KycStatusResponse = {
   archetype: string | null;
   business_archetype: string | null;
   business_name: string | null;
+  capabilities?: {
+    wholesale?: boolean;
+    organise_events?: boolean;
+    directory_verified?: boolean;
+  };
   created?: boolean;
   vendor_id?: string;
 };
@@ -79,6 +84,11 @@ function mapStatusToApplication(status: KycStatusResponse): KycApplication {
     // Backend does not track per-doc rejection — resubmit re-collects both.
     rejected_docs: null,
     updated_at: "",
+    capabilities: {
+      wholesale: status.capabilities?.wholesale === true,
+      organise_events: status.capabilities?.organise_events === true,
+      directory_verified: status.capabilities?.directory_verified === true,
+    },
   };
 }
 
