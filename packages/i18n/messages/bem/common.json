@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "⚠ Convergeo",
-    "tagline": "⚠ Zambia's marketplace — pay when it arrives"
+    "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
     "defaultDescription": "⚠ Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "⚠ Convergeo — Zambia marketplace"
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
+    "defaultDescriptionProducts": "⚠ Shop products from verified vendors across Zambia on Convergeo.",
+    "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Ilekete…",

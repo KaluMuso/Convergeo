@@ -59,6 +59,7 @@
     "placed": "Yaiyikidwa",
     "processing": "Ikukonzedwa",
     "ready": "Yakonzeka ku pickup",
+    "readyForRider": "Ikudikira rider",
     "refunded": "Refund ikuyenda",
     "shipped": "Yatumizidwa"
   },
@@ -72,6 +73,7 @@
     "placed": "Order yaiyikidwa",
     "processing": "Vendor ikukonza order yanu",
     "ready": "Yakonzeka ku pickup",
+    "readyForRider": "Yakonzeka — ikudikira rider kutenga",
     "refunded": "Refund ku mobile money yanu",
     "shipped": "Ikubwera kwa inu",
     "title": "Progress ya order",
@@ -82,6 +84,7 @@
       "confirmed": "Seller wavomereza order yanu ndipo akuikonza.",
       "processing": "Seller akunyamula zinthu zanu.",
       "ready": "Order yanu yakonzeka. Onetsani code ya pickup kwa seller mukamatenga.",
+      "readyForRider": "Order yanu yapakidwa ku shop. Rider sanatenge.",
       "shipped": "Order yanu ili ndi rider. Siyani foni ili on ngati angakuyimbireni.",
       "delivered": "Order yanu yafika. Onani zinthu zanu, kenako tsimikizani pansipa.",
       "completed": "Order iyi yatha.",

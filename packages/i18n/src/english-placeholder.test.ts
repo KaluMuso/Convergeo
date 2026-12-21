@@ -52,8 +52,8 @@ describe("english placeholder prefix", () => {
     expect(getEnglishPlaceholderSidecar().issue).toBe(1382);
     expect(englishPlaceholderSidecar.bem).toEqual(scanPlaceholderKeys("bem"));
     expect(englishPlaceholderSidecar.nya).toEqual(scanPlaceholderKeys("nya"));
-    expect(englishPlaceholderSidecar.bem.length).toBe(1238);
-    expect(englishPlaceholderSidecar.nya.length).toBe(1238);
+    expect(englishPlaceholderSidecar.bem.length).toBe(1296);
+    expect(englishPlaceholderSidecar.nya.length).toBe(1296);
   });
 });
 
@@ -68,6 +68,15 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     expect(invoiceTitle).toBe("Payment receipt (not a tax invoice)");
     expect(invoiceTitle).not.toContain("⚠");
     expect(await resolveMessage("bem", "app.name")).toBe("Convergeo");
+  });
+
+  it("keeps the K500 cap on the bem and nya delivery strip", async () => {
+    for (const locale of ["bem", "nya"] as const) {
+      const catalog = await loadNamespace(locale, "catalog");
+      const message = (catalog.home as { serviceBar: { message: string } }).serviceBar.message;
+      expect(message).toContain("K500");
+      expect(message).not.toContain("⚠");
+    }
   });
 
   it("leaves en and fr untouched", async () => {
