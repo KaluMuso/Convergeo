@@ -184,7 +184,7 @@ export function ShopHeader({
   const accountHref = withMerchPreviewParam(`/${locale}/account`, previewToken);
 
   const logoLinkClassName =
-    "inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
+    "inline-flex min-h-11 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
 
   const mobileLogo = (
     <MerchPreviewLink
