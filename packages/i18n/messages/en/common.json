@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "Zambia's marketplace — pay when it arrives"
+    "tagline": "Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
-    "defaultDescription": "Shop products from sellers across Zambia on Convergeo — Zambia's multivendor marketplace.",
-    "defaultTitle": "Convergeo — Shop products in Zambia"
+    "defaultDescription": "Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitle": "Convergeo — Shop, services & events in Zambia",
+    "defaultDescriptionProducts": "Shop products from sellers across Zambia on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitleProducts": "Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Loading…",

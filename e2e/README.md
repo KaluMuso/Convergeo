@@ -21,6 +21,14 @@ so it never perturbs app builds.
 | `pilot-vendor-admin`     | vendor orders inbox + payouts; admin order search + KYC queue; `test.fixme` for the missing pilot payouts-disabled message      | vendor OTP gate; admin needs `E2E_ADMIN_BASE_URL` + `E2E_ADMIN_TEST_EMAIL` + `E2E_ADMIN_TEST_PASSWORD` (not in hosted workflow) |
 | `locale-smoke`           | en/bem/nya/fr/zh: home + seeded PDP render with no raw ICU placeholder, no printed message id, no next-intl console error       | seeded PDP (strict mode fails if missing)                                                                                       |
 | `auth-otp`               | phone → request OTP → **verify → signed in**                                                                                    | verify leg (`E2E_TEST_PHONE`/`E2E_TEST_OTP`)                                                                                    |
+| `staging-batch-q6`       | **@staging only** — organiser event + 3 tiers → buy → wallet QR → scan; beauty service book → release                           | `STAGING_QA_*` phones/OTPs; Lenco sandbox; same outbound approvals as MoMo legs (`playwright.staging.config.ts`)                |
+
+`staging-batch-q6.spec.ts` is **not** in `fixtures/spec-classification.ts` and is filtered out of the default config via `grepInvert: /@staging/`. Run on staging only:
+
+```bash
+cd e2e
+E2E_PRIVATE_CREDENTIAL_RUN=1 npx playwright test --config=playwright.staging.config.ts
+```
 
 A missing paid-ticket prerequisite **fails** integrated-staging and production-readiness certification. Local runs skip with an annotation. MoMo checkout is gated before checkout navigation, order placement, and `/payments/retry`; COD checkout gates its customer OTP and blocks an unexpected payment request. The browse-safe mock branch blocks checkout writes when an existing session mounts. OTP is gated before `/auth/v1/otp`. Approved sensitive POSTs reject HTTP redirects before the browser can follow them. Approval must bind the current GitHub run/attempt, exact SHA-verified staging handoff, canonical sandbox Supabase project, approved synthetic recipients or payer, and staging customer/API origins. Sandbox keys and test OTP codes never imply approval. The hosted workflow maps none of the approval variables, so its routine runs cannot initiate these outbound legs. No credentials are committed.
 
@@ -44,6 +52,7 @@ MoMo checkout also requires an explicit `LENCO_ENV=sandbox`, the sandbox flag an
 | `LENCO_ENV`                                                                                                        | Must be explicitly `sandbox` for MoMo E2E checkout, including strict hosted certification.                                                                             |
 | `WHATSAPP_MOCK` + `WHATSAPP_MOCK_OUTBOX_URL`                                                                       | Enables WhatsApp receipt assertions via the mock outbox.                                                                                                               |
 | `E2E_TEST_PHONE` + `E2E_TEST_OTP`                                                                                  | Deterministic OTP for the verify + vendor/organiser legs.                                                                                                              |
+| `STAGING_QA_CUSTOMER_PHONE` / `_OTP` (+ organiser + vendor)                                                          | Dedicated staging QA personas for `staging-batch-q6` only (never commit; use with `playwright.staging.config.ts`).                                                     |
 | `E2E_TICKET_PIN`                                                                                                   | Private run-issued free RSVP scanner PIN. The paid test reads its own purchased ticket PIN from the buyer wallet.                                                      |
 | `STAGING_SUPABASE_URL` + `STAGING_SUPABASE_ANON_KEY`                                                               | Authenticated, buyer-scoped, read-only RLS proof of paid order item → ticket linkage.                                                                                  |
 | `E2E_PAID_TICKET_PROVIDER_APPROVED`                                                                                | Explicit, ticket-specific provider approval for a separately authorized run; absent from hosted workflow by default.                                                   |

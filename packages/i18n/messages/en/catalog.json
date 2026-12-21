@@ -13,6 +13,8 @@
     "resultsUnknown": "Listing count unavailable",
     "childCategories": "Shop by subcategory",
     "emptyTitle": "Nothing here yet",
+    "emptyBodyNoFilters": "Sellers are joining every week. Browse categories or check back soon.",
+    "emptyBodyFiltered": "Clear your filters, or look in another category.",
     "emptyBody": "Clear your filters, or look in another category.",
     "unavailableTitle": "We couldn't load this page",
     "unavailableBody": "Check your internet and try again, or use search.",
@@ -95,7 +97,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money & card escrow · Cash on delivery up to K500 · Lusaka delivery"
+      "message": "Cash on delivery up to K500 (including delivery) · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -103,14 +105,14 @@
     "hero": {
       "eyebrow": "Zambia's marketplace",
       "fallbackTitle": "Shop products from sellers across Zambia",
-      "fallbackSubtitle": "Find sellers near you. Lusaka delivery; collect from participating sellers.",
+      "fallbackSubtitle": "Find sellers near you. Lusaka delivery; pickup where the shop offers it.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
       "placeholder": {
         "title": "Welcome to Convergeo",
         "subtitle": "Your config-driven storefront will appear here as merchandising slots go live."
       },
-      "escrowLine": "Pay with mobile money or card — held by Convergeo until you are happy.",
+      "escrowLine": "Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "You order",
       "escrowStep2": "We deliver",
       "escrowStep3": "You pay on arrival",
@@ -129,7 +131,7 @@
         },
         "tech": {
           "title": "Phones, laptops, and everyday tech",
-          "subtitle": "Compare prices and sellers before you checkout."
+          "subtitle": "Compare prices and sellers before you check out."
         },
         "power": {
           "title": "Solar and power for home and business",
@@ -144,7 +146,7 @@
     "trust": {
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
-      "fulfillment": "Delivery in Lusaka. Collect from participating sellers.",
+      "fulfillment": "Lusaka delivery. Pickup where the shop offers it.",
       "returns": "Broken or wrong item? Return it within 48 hours.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
@@ -466,6 +468,13 @@
         "generic": "Could not send your request. Check your connection and try again.",
         "signInRequired": "Sign in to request a quote."
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     },
     "reportListing": {
       "cta": "Report listing",

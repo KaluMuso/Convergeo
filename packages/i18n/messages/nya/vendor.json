@@ -232,7 +232,9 @@
         "service_professional": "Katswiri wopereka ntchito",
         "manufacturer": "Wopanga katundu",
         "importer_wholesaler": "Wolowetsa kapena wogulitsa katundu wambiri",
-        "event_organiser": "Wokonza zochitika"
+        "event_organiser": "Wokonza zochitika",
+        "transporter": "⚠ I deliver goods",
+        "institution": "⚠ I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -1397,6 +1399,45 @@
       "openQueue": "Tsegulani order queue",
       "confirmOrders": "Tsimikizani new orders"
     },
+    "modules": {
+      "ariaLabel": "⚠ Your selling modules",
+      "products": {
+        "title": "⚠ Products",
+        "body": "⚠ Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "⚠ Your first product",
+        "emptyBody": "⚠ Add a product so buyers can find and order from your shop.",
+        "emptyCta": "⚠ Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "⚠ Services",
+        "body": "⚠ Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "⚠ Your first service",
+        "emptyBody": "⚠ List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "⚠ Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "⚠ Events",
+        "body": "⚠ Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "⚠ Your first event",
+        "emptyBody": "⚠ Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "⚠ Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "⚠ Wholesale and bulk",
+        "body": "⚠ Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "⚠ Wholesale pricing",
+        "emptyBody": "⚠ Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "⚠ Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
+    },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
       "products": {
@@ -1461,7 +1502,9 @@
       "service_professional": "ntchito za akatswiri",
       "manufacturer": "kupanga katundu",
       "importer_wholesaler": "kulowetsa kapena kugulitsa katundu wambiri",
-      "event_organiser": "zochitika"
+      "event_organiser": "zochitika",
+      "transporter": "⚠ delivery and transport",
+      "institution": "⚠ school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -2445,6 +2488,8 @@
       "submitting": "Tumizaniting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Yesaninso.",
+      "loadFailed": "⚠ Could not load this dispute. Try again.",
+      "authRequired": "⚠ Sign in to view this dispute.",
       "back": "Bwererani to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2737,6 +2782,7 @@
     }
   },
   "shell": {
+    "skipToContent": "⚠ Skip to content",
     "groups": {
       "operate": "Ntchito",
       "sell": "Kugulitsa ndi kukula",
@@ -3057,6 +3103,35 @@
       }
     }
   },
+  "collections": {
+    "loading": "⚠ Loading school bundles…",
+    "title": "⚠ School-list bundles",
+    "intro": "⚠ Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "⚠ Create a bundle",
+    "nameLabel": "⚠ Bundle name",
+    "slugLabel": "⚠ Store link slug",
+    "slugHint": "⚠ Lowercase letters, numbers and hyphens only.",
+    "create": "⚠ Save bundle",
+    "creating": "⚠ Saving…",
+    "listHeading": "⚠ Your bundles",
+    "empty": "⚠ No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "⚠ {count, plural, one {# listing} other {# listings}}",
+    "addListings": "⚠ Add listings",
+    "addListingsHeading": "⚠ Add listings to {title}",
+    "listingPickerLabel": "⚠ Choose listings",
+    "saveItems": "⚠ Update bundle listings",
+    "savingItems": "⚠ Saving…",
+    "cancel": "⚠ Cancel",
+    "errors": {
+      "loadFailed": "⚠ We could not load your bundles. Please try again.",
+      "saveFailed": "⚠ Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "⚠ Sign in to manage bundles.",
+      "nameRequired": "⚠ Enter a bundle name.",
+      "slugRequired": "⚠ Enter a link slug.",
+      "slugInvalid": "⚠ Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "⚠ Choose at least one listing."
+    }
+  },
   "offers": {
     "loading": "⚠ Loading offers…",
     "backToList": "⚠ ← Offers",
@@ -3368,6 +3443,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "⚠ Loading shop details…",
+      "loadFailed": "⚠ Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",
