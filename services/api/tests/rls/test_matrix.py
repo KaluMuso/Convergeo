@@ -3293,7 +3293,7 @@ EXPECTATIONS: TableExpectations = {
     # Quarantine visibility and replay go through the protected API.
     "webhook_events": client_invisible(),
     # WhatsApp sign-in code send limit: hashed numbers, service_role only via whatsapp_otp_try_acquire.
-    "whatsapp_otp_attempts": client_invisible(),
+    "whatsapp_otp_attempts": client_invisible_noop_update(),
     "payment_collection_receipts": client_invisible(),
     "payment_collection_exceptions": client_invisible(),
     # Organiser advance undertakings and debts: service_role only (no client grant).
