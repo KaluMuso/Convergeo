@@ -97,38 +97,36 @@ async function getSitemapManifest(): Promise<SitemapManifest> {
       availability.services ? fetchServiceSitemapSlugs() : Promise.resolve([]),
     ]);
 
-  const productChunkCount =
-    productSlugs.length === 0 ? 0 : Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE);
+  // Ids are positional and stable: products take 1..productChunks (at least one slot), then
+  // vendors, events, categories, services each keep a fixed id. Empty kinds are only left out
+  // of `chunkIds` (the index and 404 check), never renumbered, so cached chunk URLs keep
+  // meaning the same thing when a collection becomes empty or populated.
+  const productChunks = Math.max(1, Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE));
   const indexableCategories = categoryEntries.filter((row) => row.path !== "all");
 
   const chunkIds: number[] = [0];
   const chunkKinds = new Map<number, ChunkKind>([[0, { type: "static" }]]);
-  let nextId = 1;
 
-  for (let index = 0; index < productChunkCount; index += 1) {
-    chunkIds.push(nextId);
-    chunkKinds.set(nextId, { type: "products", index });
-    nextId += 1;
+  for (let index = 0; index < productChunks; index += 1) {
+    chunkKinds.set(index + 1, { type: "products", index });
+    if (productSlugs.length > 0) {
+      chunkIds.push(index + 1);
+    }
   }
-  if (vendorSlugs.length > 0) {
-    chunkIds.push(nextId);
-    chunkKinds.set(nextId, { type: "vendors" });
-    nextId += 1;
-  }
-  if (availability.events && eventSlugs.length > 0) {
-    chunkIds.push(nextId);
-    chunkKinds.set(nextId, { type: "events" });
-    nextId += 1;
-  }
-  if (indexableCategories.length > 0) {
-    chunkIds.push(nextId);
-    chunkKinds.set(nextId, { type: "categories" });
-    nextId += 1;
-  }
-  if (availability.services && serviceSlugs.length > 0) {
-    chunkIds.push(nextId);
-    chunkKinds.set(nextId, { type: "services" });
-  }
+
+  const fixed: Array<[ChunkKind, boolean]> = [
+    [{ type: "vendors" }, vendorSlugs.length > 0],
+    [{ type: "events" }, availability.events && eventSlugs.length > 0],
+    [{ type: "categories" }, indexableCategories.length > 0],
+    [{ type: "services" }, availability.services && serviceSlugs.length > 0],
+  ];
+  fixed.forEach(([kind, hasEntries], offset) => {
+    const id = productChunks + 1 + offset;
+    chunkKinds.set(id, kind);
+    if (hasEntries) {
+      chunkIds.push(id);
+    }
+  });
 
   return { chunkIds, chunkKinds };
 }

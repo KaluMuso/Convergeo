@@ -161,6 +161,12 @@ describe("chunked sitemap manifest", () => {
       );
       expect(allLocs.some((url) => url.includes("/e/"))).toBe(false);
       expect(allLocs.some((url) => url.includes("/s/"))).toBe(false);
+
+      // Ids stay put when events/services drop out: vendors=2 and categories=4 keep their
+      // URLs, the empty events (3) and services (5) ids are simply not served.
+      expect(ids).toEqual([0, 1, 2, 4]);
+      expect(await mod.buildSitemapChunk(3)).toBeNull();
+      expect(await mod.buildSitemapChunk(5)).toBeNull();
     } finally {
       availabilityMock.value = { services: true, events: true };
     }
