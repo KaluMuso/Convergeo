@@ -22,6 +22,7 @@ import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
 import { PilotHideProvider } from "../../lib/pilot-hide-context";
 import { SecondaryLink } from "../../lib/secondary-link";
 import { defaultSocialImages } from "../../lib/seo/social-image";
+import { fetchStorefrontConfig } from "../../lib/storefront-config";
 import { SentryInit } from "../sentry-init";
 
 import { buildWhatsappLink } from "./(marketing)/contact/_components/config";
@@ -63,11 +64,17 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "common" });
+  const [t, storefront] = await Promise.all([
+    getTranslations({ locale, namespace: "common" }),
+    fetchStorefrontConfig(),
+  ]);
   const appName = t("app.name");
-  const description = t("meta.defaultDescription");
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
+  const description = productsOnlyPilot
+    ? t("meta.defaultDescriptionProducts")
+    : t("meta.defaultDescription");
 
-  const defaultTitle = t("meta.defaultTitle");
+  const defaultTitle = productsOnlyPilot ? t("meta.defaultTitleProducts") : t("meta.defaultTitle");
 
   const base: Metadata = {
     metadataBase: getMetadataBase(),
@@ -147,7 +154,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   }
 
   setRequestLocale(locale);
-  const pilotHide = await fetchPilotHideConfig();
+  const [pilotHide, storefront] = await Promise.all([
+    fetchPilotHideConfig(),
+    fetchStorefrontConfig(),
+  ]);
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
   const baseMessages = await getMessages();
   const legalMessages = await loadNamespace(locale as Locale, "legal");
   // `legal` is server-rendered only (footer links) — strip it from the client
@@ -326,7 +337,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
                       copyright={tLegal("footer.copyright", { year, appName })}
                       columns={footerColumns}
                       paymentNote={tCommon("paymentTrust.footerPaymentNote")}
-                      tagline={tCommon("meta.defaultDescription")}
+                      tagline={
+                        productsOnlyPilot
+                          ? tCommon("meta.defaultDescriptionProducts")
+                          : tCommon("meta.defaultDescription")
+                      }
                       // Pilot is cash on delivery only: no escrow claim site-wide.
                       sealLabel={tCommon("paymentTrust.footerSeal")}
                       LinkComponent={SecondaryLink}

@@ -37,6 +37,7 @@ import {
   type Listing,
   type ProductDetail,
 } from "../../_components/pdp/fetch-product";
+import { LazyPdpDetailsTabs } from "../../_components/pdp/lazy-pdp-details-tabs";
 import {
   LazyAboutThisItem,
   LazyPdpSectionNav,
@@ -45,7 +46,6 @@ import {
 import { LazyProductQuestions } from "../../_components/pdp/lazy-product-questions";
 import { LazyProductViewTracker } from "../../_components/pdp/lazy-product-view-tracker";
 import { NoSellersPanel } from "../../_components/pdp/no-sellers-panel";
-import { PdpDetailsTabs } from "../../_components/pdp/pdp-details-tabs";
 import {
   PdpInteractiveBody,
   type ProductListing,
@@ -1041,7 +1041,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
         cloudName={cloudName}
       />
 
-      <PdpDetailsTabs
+      <LazyPdpDetailsTabs
         labels={{
           ariaLabel: t("pdp.tabs.ariaLabel"),
           overview: t("pdp.tabs.overview"),
