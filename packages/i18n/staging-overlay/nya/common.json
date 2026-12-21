@@ -1,0 +1,4 @@
+{
+  "apiErrors.refundDestinationMismatch": "⚠ Ndalama zimabwerera ku nambala ya Mobile Money yomwe inalipira yokha. Nambala iyo siikufanana.",
+  "apiErrors.refundDestinationUnverified": "⚠ Sitinathe kutsimikizira nambala ya Mobile Money yobwezeramo ndalama pano. Othandizira adzakutsatirani."
+}

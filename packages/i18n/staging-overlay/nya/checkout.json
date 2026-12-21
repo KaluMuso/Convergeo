@@ -1,0 +1,6 @@
+{
+  "checkout.contact.contactOnlyNote": "⚠ Timagwiritsa ntchito nambala iyi kukuyimbirani za order iyi yokha. Ndalama zobweza zimabwerera ku nambala ya Mobile Money yomwe mwalipirira.",
+  "checkout.gift.intro": "⚠ Tidzatumiza kwa munthu yemwe mukumupatsa mphatso. Mumakhalabe ogula: ndalama zobweza zimabwerera kwa inu.",
+  "checkout.payment.codNotForTickets": "⚠ Kulipira ndalama zikafika kulibe pamene order yanu ili ndi matikiti a zochitika.",
+  "checkout.payment.codOpenOrderLimit": "⚠ Mutha kukhala ndi order imodzi yokha yolipira zikafika panthawi imodzi mu pilot yathu. Dikirani mpaka itafika, kapena lipirani ndi Mobile Money kapena khadi."
+}

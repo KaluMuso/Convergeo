@@ -1,0 +1,11 @@
+{
+  "inApp.customer.event_cancelled": "⚠ Icitambo ico mwalembelepo cafumishiwapo. Loleni ifishinka fya kubwesha indalama.",
+  "inApp.customer.order_cancelled": "⚠ Order {ref} yafumishiwapo. Indalama shonse isho mwalipile shikabweshiwa.",
+  "inApp.customer.order_refund_required": "⚠ Umushitisha takwanishe ukupwisha order yenu, e ico tulepekanya ukubwesha indalama shenu.",
+  "sms.event_cancelled.body": "⚠ Convergeo: \"{event_title}\" pa {event_date} cafumishiwapo. {refund_detail}",
+  "sms.low_stock_alert.body": "⚠ Convergeo: {title} yacepa (kwashele {stock_qty}). Lundeni fimbi mu app ya mushitisha.",
+  "sms.order_cancelled.body": "⚠ Convergeo: order {order_reference} yafumishiwapo. Nga mwalilipile, tukamubwesesha indalama.",
+  "whatsapp.event_cancelled.body": "⚠ Icitambo ca Convergeo \"{event_title}\" pa {event_date} cafumishiwapo. {refund_detail} Asukeni STOP pa kuleka.",
+  "whatsapp.event_cancelled.refund_pending": "⚠ Ukubwesha indalama shenu kulebombelwa na Convergeo.",
+  "whatsapp.order_cancelled.body": "⚠ Order yenu ya Convergeo {order_reference} yafumishiwapo. {refund_detail} Asukeni STOP pa kuleka."
+}
