@@ -16,8 +16,8 @@ import { getStorefrontAvailability } from "../../../../lib/storefront-availabili
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
 import { DateFilterChips } from "../_components/events/date-filter-chips";
-import { eventStartsBeforeToday } from "../_components/events/event-start";
 import { EventGrid, type EventBrowseItem } from "../_components/events/event-grid";
+import { eventStartsBeforeToday } from "../_components/events/event-start";
 import {
   EVENT_CATEGORIES,
   type EventCategory,
