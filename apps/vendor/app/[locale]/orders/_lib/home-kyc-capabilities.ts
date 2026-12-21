@@ -1,5 +1,3 @@
-import { canUseWholesaleCapabilities, isAuditableApproved } from "../../_lib/kyc-integrity";
-
 import type { KycApplication } from "../../onboarding/_lib/types";
 import type { VendorHomeKycCapabilities } from "../_components/home-modules/vendor-home-modules";
 
@@ -10,17 +8,9 @@ export function homeKycCapabilitiesFromApplication(
   if (!kyc) {
     return { wholesale: false, organiseEvents: false };
   }
-  const integrity = {
-    kyc_tier: kyc.kyc_tier,
-    kyc_status: kyc.kyc_status,
-    kyc_record_id: kyc.kyc_record_id,
-    kyc_record_status: kyc.kyc_record_status,
-  };
-  const wholesale =
-    kyc.capabilities.wholesale ||
-    (isAuditableApproved(integrity) && canUseWholesaleCapabilities(integrity));
   return {
-    wholesale,
+    // Trust the API: an explicit false (e.g. compliance-suspended vendor) must stay false.
+    wholesale: kyc.capabilities.wholesale,
     organiseEvents: kyc.capabilities.organise_events,
   };
 }

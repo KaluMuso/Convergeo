@@ -36,12 +36,12 @@ describe("homeKycCapabilitiesFromApplication", () => {
     });
   });
 
-  it("falls back wholesale from tier when API capability is false", () => {
+  it("keeps an explicit API wholesale denial even with an approved tier-2 record", () => {
     expect(
       homeKycCapabilitiesFromApplication({
         ...base,
         capabilities: { wholesale: false, organise_events: false, directory_verified: false },
       }),
-    ).toEqual({ wholesale: true, organiseEvents: false });
+    ).toEqual({ wholesale: false, organiseEvents: false });
   });
 });
