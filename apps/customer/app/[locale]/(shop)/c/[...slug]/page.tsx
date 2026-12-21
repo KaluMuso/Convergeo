@@ -20,7 +20,11 @@ import {
   fetchCategoryPresentations,
   resolveCategoryBanner,
 } from "../../_components/category-presentation";
-import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
+import {
+  buildCategoryBreadcrumbCrumbs,
+  buildCategoryTree,
+  categoryDisplayName,
+} from "../../_components/category-tree";
 import { LazyBackToTop } from "../../_components/lazy-back-to-top";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
@@ -320,9 +324,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     },
   };
 
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const breadcrumbCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, slug);
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, [
     { name: tNav("shop.home"), path: "" },
-    { name: categoryName, path: `c/${slug.join("/")}` },
+    ...breadcrumbCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
   ]);
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
@@ -338,7 +347,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
         LinkComponent={Link}
         items={[
           { key: "home", label: tNav("shop.home"), href: `/${locale}` },
-          { key: "category", label: categoryName },
+          ...breadcrumbCrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbCrumbs.length - 1;
+            return {
+              key: `category-${crumb.slug}`,
+              label: crumb.name,
+              ...(isLast ? {} : { href: `/${locale}/c/${crumb.slugParts.join("/")}` }),
+            };
+          }),
         ]}
       />
       {categoryBanner ? <CategoryBanner banner={categoryBanner} /> : null}
