@@ -14,22 +14,9 @@ Five signed-in vendor routes at **360×740**, Fast-3G throttle profile (same emu
 
 The scripted Lighthouse runner was dropped from the T2 train (Codex kept finding gaps in an untested local-only tool). Run Lighthouse by hand against the signed-in vendor routes above, using the harness session from `docs/ops/screenshots/harness/README.md`, and store reports under `docs/ops/lighthouse-vendor-layout-360/{before|after}/`.
 
-## Playwright overflow check
+## Overflow check
 
-The spec starts its own mock backend (default port `54339`, override with `VENDOR_LAYOUT_MOCK_PORT`) and signs the session cookie with that mock's key, so do **not** start a second mock: a session minted by another process will not verify.
-
-```bash
-P=54339
-# terminal A: vendor dev pointed at the port the spec will bind (the spec starts the mock itself)
-P=$P NEXT_PUBLIC_DEPLOYMENT_PLANE=development \
-  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$P NEXT_PUBLIC_SUPABASE_ANON_KEY=local-screenshot-fixture \
-  NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:$P NEXT_PUBLIC_VERGEO_API_URL=http://127.0.0.1:$P \
-  NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=convergeo pnpm --filter vendor dev
-# terminal B: run the spec (it binds the mock on $P)
-cd e2e && E2E_VENDOR_BASE_URL=http://127.0.0.1:3001 npx playwright test specs/vendor-mobile-layout.spec.ts --project=mobile-390
-```
-
-Skips cleanly when the vendor dev server is not running.
+The Playwright overflow spec was dropped from the T2 train (Codex kept finding gaps in an untested local-only harness). Layout classes are pinned by `apps/vendor/app/[locale]/_components/vendor-layout-360.test.tsx`; check overflow by hand at 360px.
 
 ## Lighthouse scores (local)
 

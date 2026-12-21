@@ -104,7 +104,11 @@ export function SchoolBundlesManager({ locale }: { locale: string }) {
 
   const openItemsEditor = (collection: StorefrontCollection) => {
     setActiveCollectionId(collection.id);
-    setSelectedListingIds(collection.items.map((item) => item.listing_id));
+    // Drop items whose listing no longer appears in the vendor list (removed listings),
+    // so a save cannot silently keep an entry the picker cannot show or deselect.
+    const ids = collection.items.map((item) => item.listing_id);
+    const known = listings ? new Set(listings.map((listing) => listing.id)) : null;
+    setSelectedListingIds(known ? ids.filter((id) => known.has(id)) : ids);
     setActionError(null);
   };
 
