@@ -4,11 +4,11 @@
     "subtitle": "Découvrez des vendeurs et commerces dans toute la Zambie",
     "results": "{count, plural, one {# boutique} other {# boutiques}}",
     "viewShop": "Voir la boutique",
-    "pilotBanner": "Mobile Money · Paiement à la livraison jusqu'à {codCap} · Livraison à Lusaka",
-    "pilotBannerNoCap": "Mobile Money · Paiement à la livraison · Livraison à Lusaka",
+    "pilotBanner": "Mobile Money · Livraison à Lusaka",
+    "pilotBannerNoCap": "Mobile Money · Livraison à Lusaka",
     "recruit": {
       "title": "Vendre sur Convergeo",
-      "body": "Pas de frais mensuels. Touchez des acheteurs dans toute la Zambie avec Mobile Money et le paiement à la livraison lorsqu'il est proposé.",
+      "body": "Pas d'abonnement mensuel. Touchez des acheteurs dans toute la Zambie avec le paiement Mobile Money.",
       "payout": "Payé sous 24 h lorsque votre solde atteint {threshold}.",
       "payoutNoThreshold": "Payé sous 24 h lorsque vous êtes éligible au versement."
     },

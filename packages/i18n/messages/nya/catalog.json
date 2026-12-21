@@ -59,12 +59,12 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — cash on delivery up to K500, Lusaka delivery.",
+      "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
       "title": "Pezani Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Cash on delivery mpaka K500 (kuphatikiza delivery) · Delivery ku Lusaka"
+      "message": "⚠ Mobile Money and card payments held in escrow · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -106,7 +106,7 @@
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
       "fulfillment": "⚠ Delivery ku Lusaka. Pickup pomwe shop imapereka.",
-      "returns": "Malangizo a returns ndi refunds pa ma-order oyenera",
+      "returns": "⚠ Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
     },
     "feed": {
@@ -148,10 +148,10 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · Cash on delivery up to K500",
+      "cod": "⚠ Mobile Money escrow · Pay safely online",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
-      "returns": "⚠ Easy returns"
+      "returns": "⚠ Returns policy"
     },
     "dealsRail": {
       "title": "⚠ Today's deals"
@@ -298,12 +298,12 @@
     },
     "trust": {
       "delivery": "Delivery ilipo kwa wogulitsa uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and card payments are held in escrow until you confirm delivery.",
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",
       "seller": "Agulitsa {name}",
-      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours for a full refund."
+      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours and get the item and delivery refunded. Changed your mind (where the seller allows it)? The item price is refunded, the original delivery is not, we pay the return trip and there is no restocking fee."
     },
     "vendor": {
       "heading": "Wogulitsa",
@@ -553,7 +553,7 @@
   "deals": {
     "metaTitle": "Today's deals",
     "title": "Today's deals",
-    "subtitle": "⚠ Limited-time prices from verified sellers. Pay when it arrives.",
+    "subtitle": "⚠ Limited-time prices from verified sellers.",
     "endsIn": "Ends in {time}",
     "ended": "Ended",
     "off": "-{percent}%",
