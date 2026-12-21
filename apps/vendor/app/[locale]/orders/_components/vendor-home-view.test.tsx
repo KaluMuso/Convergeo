@@ -25,7 +25,13 @@ vi.mock("../../payouts/_lib/payouts-client", () => ({
   }),
 }));
 vi.mock("../../listings/[id]/edit/_lib/manage-client", () => ({
-  createManageClient: () => ({ countInReview: vi.fn(async () => 0) }),
+  createManageClient: () => ({
+    countInReview: vi.fn(async () => 0),
+    listListings: vi.fn(async () => []),
+  }),
+}));
+vi.mock("../../_components/vendor-nav-capabilities-context", () => ({
+  useVendorNavCapabilities: () => ({}),
 }));
 vi.mock("./orders-queue-client", () => ({
   createOrdersQueueClient: () => ({ getDashboard }),
