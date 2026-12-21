@@ -45,8 +45,8 @@ describe("sitemap root + chunk route handlers", () => {
     for (const locale of SEO_INDEXABLE_LOCALES) {
       expect(body).toContain(`https://vergeo5.com/${locale}</loc>`);
     }
-    expect(body).toContain("https://vergeo5.com/bem</loc>");
-    expect(body).toContain("https://vergeo5.com/nya</loc>");
+    expect(body).not.toContain("/bem");
+    expect(body).not.toContain("/nya");
     expect(body).not.toContain("/cart");
     expect(body).not.toContain("/checkout");
     expect(body).not.toContain("/search");

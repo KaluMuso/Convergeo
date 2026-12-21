@@ -10,9 +10,9 @@ import {
 } from "./seo-publication";
 
 describe("SEO_INDEXABLE_LOCALES publication policy", () => {
-  it("keeps en/fr/bem/nya published and leaves zh routable but unpublished", () => {
-    expect([...SEO_INDEXABLE_LOCALES]).toEqual(["en", "fr", "bem", "nya"]);
-    expect(listSeoIndexableLocales()).toEqual(["en", "fr", "bem", "nya"]);
+  it("keeps en/fr published and leaves bem/nya/zh routable but unpublished", () => {
+    expect([...SEO_INDEXABLE_LOCALES]).toEqual(["en", "fr"]);
+    expect(listSeoIndexableLocales()).toEqual(["en", "fr"]);
 
     for (const locale of LOCALES) {
       expect(typeof locale).toBe("string");
@@ -22,28 +22,23 @@ describe("SEO_INDEXABLE_LOCALES publication policy", () => {
 
     expect(isSeoIndexableLocale("en")).toBe(true);
     expect(isSeoIndexableLocale("fr")).toBe(true);
-    expect(isSeoIndexableLocale("bem")).toBe(true);
-    expect(isSeoIndexableLocale("nya")).toBe(true);
     expect(isSeoIndexableLocale("zh")).toBe(false);
+    expect(isSeoIndexableLocale("bem")).toBe(false);
+    expect(isSeoIndexableLocale("nya")).toBe(false);
   });
 
   it("omits unapproved locales from alternate resolution even if requested", () => {
-    expect(resolveSeoAlternateLocales()).toEqual(["en", "fr", "bem", "nya"]);
-    expect(resolveSeoAlternateLocales([...LOCALES])).toEqual(["en", "bem", "nya", "fr"]);
-    expect(resolveSeoAlternateLocales(["en", "bem", "fr", "nya", "zh"])).toEqual([
-      "en",
-      "bem",
-      "fr",
-      "nya",
-    ]);
-    expect(resolveSeoAlternateLocales(["zh"])).toEqual([]);
+    expect(resolveSeoAlternateLocales()).toEqual(["en", "fr"]);
+    expect(resolveSeoAlternateLocales([...LOCALES])).toEqual(["en", "fr"]);
+    expect(resolveSeoAlternateLocales(["en", "bem", "fr", "nya", "zh"])).toEqual(["en", "fr"]);
+    expect(resolveSeoAlternateLocales(["bem", "nya"])).toEqual([]);
   });
 
-  it("applies noindex,follow for zh and allows index for approved locales", () => {
+  it("applies noindex,follow for unapproved locales and allows index for approved", () => {
     expect(robotsForLocalePublication("en")).toEqual({ index: true, follow: true });
-    expect(robotsForLocalePublication("bem")).toEqual({ index: true, follow: true });
-    expect(robotsForLocalePublication("nya")).toEqual({ index: true, follow: true });
     expect(robotsForLocalePublication("zh")).toEqual({ index: false, follow: true });
+    expect(robotsForLocalePublication("bem")).toEqual({ index: false, follow: true });
+    expect(robotsForLocalePublication("nya")).toEqual({ index: false, follow: true });
   });
 });
 
@@ -53,8 +48,14 @@ describe("approved locale transition", () => {
   });
 
   it("documents that extending SEO_INDEXABLE_LOCALES is the flip switch", async () => {
-    expect(resolveSeoAlternateLocales(["en", "fr", "zh", "bem"])).toContain("bem");
-    expect(SEO_INDEXABLE_LOCALES).toContain("bem");
-    expect(SEO_INDEXABLE_LOCALES).toContain("nya");
+    // Simulate post-review approval by resolving alternates as if bem were published.
+    const withBem = resolveSeoAlternateLocales(["en", "fr", "zh", "bem"]);
+    // Until the constant includes bem, policy still strips it — proving the gate.
+    expect(withBem).toEqual(["en", "fr"]);
+    expect(withBem).not.toContain("bem");
+
+    // The constant itself is the single update surface after native sign-off.
+    expect(SEO_INDEXABLE_LOCALES).not.toContain("bem");
+    expect(SEO_INDEXABLE_LOCALES).not.toContain("nya");
   });
 });

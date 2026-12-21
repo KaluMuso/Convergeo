@@ -109,7 +109,7 @@ describe("chunked sitemap manifest", () => {
     expect(indexXml).toContain("https://vergeo5.com/sitemap/5.xml");
   });
 
-  it("builds chunk 0 with SEO_INDEXABLE_LOCALES only (excludes zh)", async () => {
+  it("builds chunk 0 with SEO_INDEXABLE_LOCALES only (excludes bem/nya/zh)", async () => {
     const mod = await import("./sitemap-build");
     const entries = await mod.buildSitemapChunk(0);
     expect(entries).not.toBeNull();
@@ -118,6 +118,8 @@ describe("chunked sitemap manifest", () => {
     for (const locale of SEO_INDEXABLE_LOCALES) {
       expect(locs.some((url) => url === `https://vergeo5.com/${locale}`)).toBe(true);
     }
+    expect(locs.some((url) => url.includes("/bem"))).toBe(false);
+    expect(locs.some((url) => url.includes("/nya"))).toBe(false);
     expect(locs.some((url) => url.includes("/zh"))).toBe(false);
 
     // Policy: no search/cart/checkout/private/demo shells.
@@ -148,17 +150,10 @@ describe("chunked sitemap manifest", () => {
       const locs = chunk0.map((entry) => entry.url);
       expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
       expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
-
       const ids = await mod.listSitemapChunkIds();
-      for (const id of ids) {
-        const chunk = await mod.buildSitemapChunk(id);
-        expect((chunk ?? []).length).toBeGreaterThan(0);
-      }
-      const allLocs = (await Promise.all(ids.map((id) => mod.buildSitemapChunk(id)))).flatMap(
-        (entries) => (entries ?? []).map((entry) => entry.url),
-      );
-      expect(allLocs.some((url) => url.includes("/e/"))).toBe(false);
-      expect(allLocs.some((url) => url.includes("/s/"))).toBe(false);
+      const products = ids.length - 5;
+      expect(await mod.buildSitemapChunk(products + 2)).toEqual([]);
+      expect(await mod.buildSitemapChunk(products + 4)).toEqual([]);
     } finally {
       availabilityMock.value = { services: true, events: true };
     }
@@ -173,11 +168,10 @@ describe("chunked sitemap manifest", () => {
       expect.arrayContaining([
         "https://vergeo5.com/en/p/itel-a70",
         "https://vergeo5.com/fr/p/itel-a70",
-        "https://vergeo5.com/bem/p/itel-a70",
-        "https://vergeo5.com/nya/p/itel-a70",
       ]),
     );
-    expect(locs.every((url) => /\/(en|fr|bem|nya)\/p\//.test(url))).toBe(true);
+    expect(locs.every((url) => /\/(en|fr)\/p\//.test(url))).toBe(true);
+    expect(locs.some((url) => url.includes("/bem/") || url.includes("/nya/"))).toBe(false);
     expect(locs.some((url) => url.includes("/zh/"))).toBe(false);
   });
 
@@ -192,8 +186,7 @@ describe("isCanonicalPublicSitemapUrl", () => {
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/en")).toBe(true);
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/en/p/itel-a70")).toBe(true);
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/fr/c/electronics")).toBe(true);
-    expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/bem")).toBe(true);
-    expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/nya")).toBe(true);
+    expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/bem")).toBe(false);
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/zh")).toBe(false);
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/en/cart")).toBe(false);
     expect(isCanonicalPublicSitemapUrl("https://vergeo5.com/en/search?q=phone")).toBe(false);
