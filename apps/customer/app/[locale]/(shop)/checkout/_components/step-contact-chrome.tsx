@@ -2,8 +2,8 @@
 
 import { Input } from "@vergeo/ui/src/input";
 
-import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 import { DEFAULT_COUNTRY_CODE } from "../../../(auth)/_components/auth-utils";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 
 export type ContactStepLabels = {
   title: string;
