@@ -80,6 +80,32 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     }
   });
 
+  it("hides the cash-on-delivery line on the bem and nya home banner", async () => {
+    for (const locale of ["bem", "nya"] as const) {
+      const catalog = await loadNamespace(locale, "catalog");
+      const home = catalog.home as {
+        hero: { escrowLine: string };
+        trust: { escrow: string };
+      };
+      const banner = `${home.hero.escrowLine} ${home.trust.escrow}`;
+      expect(banner).not.toMatch(/cash on delivery|pay cash when|pay when it arrives/i);
+      expect(banner).not.toContain("⚠");
+      expect(home.hero.escrowLine).toMatch(/Mobile Money/i);
+      expect(home.trust.escrow).toMatch(/Held by Convergeo/);
+    }
+  });
+
+  it("keeps services, events, and supplies off the pilot terms page", async () => {
+    const banned = /services|events|supplies|événements|fournitures|服务|活动|供应/i;
+    for (const locale of ["en", "fr", "zh"] as const) {
+      const legal = await loadNamespace(locale, "legal");
+      const body = (legal.terms as { sections: { marketplace: { body: string } } }).sections
+        .marketplace.body;
+      expect(body).not.toMatch(banned);
+      expect(body.length).toBeGreaterThan(40);
+    }
+  });
+
   it("leaves en and fr untouched", async () => {
     const enCommon = await loadNamespace("en", "common");
     expect((enCommon.app as { name?: string }).name).toBe("Convergeo");

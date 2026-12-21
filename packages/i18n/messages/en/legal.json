@@ -30,7 +30,7 @@
       },
       "marketplace": {
         "heading": "Marketplace role",
-        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. Services, events, and supplies are not part of the live shop yet. We facilitate payments and escrow but are not the seller unless explicitly stated."
+        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. We facilitate payments and escrow but are not the seller unless explicitly stated."
       },
       "escrow": {
         "heading": "Escrow & payments",
