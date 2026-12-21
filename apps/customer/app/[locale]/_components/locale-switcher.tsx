@@ -51,8 +51,8 @@ export function LocaleSwitcher({ locale, labels, variant = "footer" }: LocaleSwi
         data-testid="locale-switcher"
         className={
           variant === "shop"
-            ? "min-h-11 max-w-[6.5rem] truncate rounded border border-border bg-surface px-2 text-sm text-text"
-            : "min-h-11 rounded border border-[color:var(--panel-border)] bg-[color:var(--panel)] px-2 text-micro text-[color:var(--panel-text)]"
+            ? "min-h-11 max-w-[6.5rem] truncate rounded border border-border bg-surface px-2 text-sm text-text max-lg:text-base"
+            : "min-h-11 rounded border border-[color:var(--panel-border)] bg-[color:var(--panel)] px-2 text-micro text-[color:var(--panel-text)] max-lg:text-base"
         }
       >
         {getPickerLocales(undefined, locale).map((code) => (
