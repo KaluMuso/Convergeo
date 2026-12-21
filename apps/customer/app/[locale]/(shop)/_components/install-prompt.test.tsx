@@ -73,9 +73,9 @@ describe("install prompt clearance", () => {
   it("lifts above the sticky buy box on product routes", () => {
     renderPrompt();
     fireBeforeInstall();
-    expect(document.querySelector(".v-pwa-install-prompt")).toHaveClass(
-      "v-pwa-install-prompt--raised",
-    );
+    const shell = document.querySelector(".v-pwa-install-prompt");
+    expect(shell).toHaveClass("v-pwa-install-prompt--raised");
+    expect(shell?.className).not.toContain("inset-x-0");
   });
 });
 

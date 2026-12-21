@@ -185,9 +185,13 @@ body {
   }
 }
 
-/* PWA install / update toast — clear the shop tab bar, and the buy bar where one sits above it. */
+/* PWA install / update toast. Clears the tab bar, the buy bar, and the Ask button. */
 .v-pwa-install-prompt {
   z-index: 45;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  /* 3.25rem Ask button + its right inset + a small gap, so the card never runs under it. */
+  right: calc(3.25rem + var(--sp-4) + var(--sp-2) + env(safe-area-inset-right, 0px));
+  width: auto;
 }
 
 @media (max-width: 47.99rem) {
@@ -203,6 +207,9 @@ body {
 @media (min-width: 48rem) {
   .v-pwa-install-prompt,
   .v-pwa-install-prompt--raised {
+    left: auto;
+    right: calc(3.25rem + var(--sp-6) + var(--sp-3) + env(safe-area-inset-right, 0px));
+    width: min(22rem, calc(100vw - 8rem));
     bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
   }
 }

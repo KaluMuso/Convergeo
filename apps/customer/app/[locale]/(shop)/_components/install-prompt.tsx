@@ -143,7 +143,7 @@ export default function InstallPrompt() {
   return (
     <div
       className={[
-        "v-pwa-install-prompt fixed inset-x-0 mx-auto w-full max-w-[360px] p-3",
+        "v-pwa-install-prompt fixed mx-auto w-full max-w-[360px] p-3",
         raised ? "v-pwa-install-prompt--raised" : "",
       ]
         .filter(Boolean)
