@@ -136,48 +136,19 @@ class FakeTable:
         return FakeQuery(self, []).update(payload)
 
 
-def _strip_rating_boosts(fake: FakeSupabaseClient) -> None:
-    """Model the projection upsert, which replaces boost_signals outright."""
+def _replace_projection_boosts(fake: FakeSupabaseClient) -> None:
+    """Model search_upsert_*, which writes a fresh boost object and drops ratings."""
     docs = fake.tables.get("search_documents")
     if docs is None:
         return
     for row in docs.rows:
         signals = row.get("boost_signals")
-        if not isinstance(signals, dict):
-            continue
+        current = signals if isinstance(signals, dict) else {}
         row["boost_signals"] = {
-            key: value
-            for key, value in signals.items()
-            if key not in {"rating_bayes", "rating_count"}
+            "in_stock": current.get("in_stock", True),
+            "verified": current.get("verified", False),
+            "below_median": current.get("below_median", False),
         }
-
-
-def _merge_rating_boost(fake: FakeSupabaseClient, params: dict[str, Any]) -> None:
-    """Model recompute_review_aggregate merging rating keys back in."""
-    kind = params.get("p_entity_kind")
-    entity_id = params.get("p_entity_id")
-    aggregates = fake.tables.get("review_aggregates")
-    docs = fake.tables.get("search_documents")
-    if aggregates is None or docs is None:
-        return
-    stored = next(
-        (
-            row
-            for row in aggregates.rows
-            if row.get("entity_kind") == kind and row.get("entity_id") == entity_id
-        ),
-        None,
-    )
-    rating_bayes = stored.get("rating_bayes") if stored else 4.0
-    rating_count = stored.get("rating_count") if stored else 0
-    for row in docs.rows:
-        if row.get("entity_kind") != kind or row.get("entity_id") != entity_id:
-            continue
-        signals = row.get("boost_signals")
-        merged = dict(signals) if isinstance(signals, dict) else {}
-        merged["rating_bayes"] = rating_bayes
-        merged["rating_count"] = rating_count
-        row["boost_signals"] = merged
 
 
 class FakeRpc:
@@ -188,10 +159,8 @@ class FakeRpc:
 
     def execute(self) -> MagicMock:
         self._parent.rpc_calls.append((self._name, dict(self._params)))
-        if self._name == "search_cascade_vendor_children":
-            _strip_rating_boosts(self._parent)
-        elif self._name == "recompute_review_aggregate":
-            _merge_rating_boost(self._parent, self._params)
+        if self._name in {"search_upsert_vendor", "search_cascade_vendor_children"}:
+            _replace_projection_boosts(self._parent)
         return MagicMock(data=None)
 
 
@@ -203,7 +172,6 @@ class FakeSupabaseClient:
             "vendor_locations": FakeTable(),
             "vendor_listings": FakeTable(),
             "search_documents": FakeTable(),
-            "review_aggregates": FakeTable(),
             "user_roles": FakeTable(),
         }
 
@@ -609,12 +577,9 @@ def test_name_and_address_save_refreshes_search_documents(
     assert [name for name, _params in fake_client.rpc_calls] == [
         "search_upsert_vendor",
         "search_cascade_vendor_children",
-        "recompute_review_aggregate",
     ]
-    assert fake_client.rpc_calls[-1][1] == {
-        "p_entity_kind": "vendor",
-        "p_entity_id": VENDOR_A_ID,
-    }
+    assert fake_client.rpc_calls[0][1] == {"p_vendor_id": VENDOR_A_ID}
+    assert fake_client.rpc_calls[1][1] == {"p_vendor_id": VENDOR_A_ID}
 
 
 LISTING_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
@@ -625,7 +590,11 @@ def test_profile_refresh_keeps_rating_bayes(
     profile_client: TestClient,
     fake_client: FakeSupabaseClient,
 ) -> None:
-    """A rename must not drop the review boost the projection upsert overwrites."""
+    """A shop rename keeps the rating boost already stored on each search card.
+
+    The projection upsert replaces boost_signals. Nothing here recomputes
+    reviews, so a 4.8 boost survives only when the save copies it back.
+    """
     fake_client.tables["vendor_listings"].rows.append(
         {"id": LISTING_ID, "vendor_id": VENDOR_A_ID, "product_id": PRODUCT_ID}
     )
@@ -647,14 +616,6 @@ def test_profile_refresh_keeps_rating_bayes(
                 },
             }
         )
-        fake_client.tables["review_aggregates"].rows.append(
-            {
-                "entity_kind": kind,
-                "entity_id": entity_id,
-                "rating_bayes": 4.8,
-                "rating_count": 12,
-            }
-        )
 
     response = profile_client.patch(
         "/vendor/profile",
@@ -662,19 +623,20 @@ def test_profile_refresh_keeps_rating_bayes(
         json={"display_name": "Vergeo Ltd"},
     )
     assert response.status_code == 200
-    kinds = [name for name, _params in fake_client.rpc_calls]
-    assert kinds == [
+    assert response.json()["display_name"] == "Vergeo Ltd"
+    assert [name for name, _params in fake_client.rpc_calls] == [
         "search_upsert_vendor",
         "search_cascade_vendor_children",
-        "recompute_review_aggregate",
-        "recompute_review_aggregate",
-        "recompute_review_aggregate",
     ]
-    for row in fake_client.tables["search_documents"].rows:
+    assert "recompute_review_aggregate" not in {name for name, _params in fake_client.rpc_calls}
+    by_kind = {row["entity_kind"]: row for row in fake_client.tables["search_documents"].rows}
+    assert set(by_kind) == {"listing", "product", "vendor"}
+    for row in by_kind.values():
         signals = row["boost_signals"]
         assert signals["rating_bayes"] == 4.8
         assert signals["rating_count"] == 12
         assert signals["in_stock"] is True
+        assert signals["verified"] is True
 
 
 def test_hours_only_save_does_not_refresh_search_documents(
