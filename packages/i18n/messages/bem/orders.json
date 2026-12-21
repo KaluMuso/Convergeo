@@ -59,6 +59,7 @@
     "placed": "Yaiswa",
     "processing": "Ilepangwa",
     "ready": "Yikwete kale ku pickup",
+    "readyForRider": "Ikelolela rider",
     "refunded": "Refund ilekonka",
     "shipped": "Yatumizwa"
   },
@@ -72,6 +73,7 @@
     "placed": "Order yaiswa",
     "processing": "Vendor ilepanga order yenu",
     "ready": "Yikwete kale ku pickup",
+    "readyForRider": "Yaipekanishiwa — ikelolela rider ukusenda",
     "refunded": "Refund ku mobile money yenu",
     "shipped": "Ileisa kuli imwe",
     "title": "Progress ya order",
@@ -82,6 +84,7 @@
       "confirmed": "Seller asuminisha order yenu kabili alepekanya.",
       "processing": "Seller alepakila ifintu fyenu.",
       "ready": "Order yenu yaipekanishiwa. Langeni code ya pickup kuli seller ilyo mwaya mukusenda.",
+      "readyForRider": "Order yenu yaipakwa ku shop. Rider tailasenda.",
       "shipped": "Order yenu ili na rider. Shalikeni foni ili on nga kuti amutumina.",
       "delivered": "Order yenu yafika. Lolesheni ifintu fyenu, lyena suminisheni panshi.",
       "completed": "Iyi order yapwa.",
