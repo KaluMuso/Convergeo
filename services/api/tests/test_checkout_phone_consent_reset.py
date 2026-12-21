@@ -37,11 +37,23 @@ class TestPhoneChangeResetsWhatsappConsent(_ContactFlowHelpers):
             }
         )
 
-    def test_first_phone_does_not_touch_notification_preferences(self) -> None:
-        service, profile_table = self._service_with_prefs("260971000099", None, {"email": True})
+    def test_first_phone_on_a_phoneless_account_with_a_yes_preference_needs_fresh_consent(
+        self,
+    ) -> None:
+        # The account ticked WhatsApp before it had any number: that "yes" is not consent for
+        # the number being bound now.
+        service, profile_table = self._service_with_prefs(
+            "260971000099", None, {"whatsapp": True, "email": True}
+        )
         response = self._post(service, {"phone": "971000099"})
         assert response.status_code == 200
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False, "email": True},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_same_number_keeps_consent(self) -> None:
         service, profile_table = self._service_with_prefs(

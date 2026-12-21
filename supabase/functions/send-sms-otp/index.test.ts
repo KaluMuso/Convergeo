@@ -684,3 +684,104 @@ Deno.test("otpRecipient uses phone for a normal phone sign-in", () => {
 Deno.test("otpRecipient rejects a payload with no phone", () => {
   assertThrows(() => otpRecipient({ phone: "", new_phone: null }), Error);
 });
+
+// WAHA is never an OTP path (D35). Every phone-change shape must reach at most Africa's Talking,
+// and a provider failure must never fall back to anything else.
+const wahaPresentEnv = {
+  ...testEnv,
+  WAHA_OTP_ENABLED: "true",
+  WAHA_OTP_N8N_WEBHOOK_URL: "https://n8n.vergeo5.com/webhook/convergeo-auth-otp-draft",
+  WAHA_OTP_N8N_AUTH_TOKEN: "a".repeat(32),
+  WAHA_OTP_N8N_HMAC_SECRET: "b".repeat(32),
+};
+
+const phoneChangeShapes: Array<[string, Record<string, unknown>]> = [
+  [
+    "first phone",
+    {
+      user: { phone: "", new_phone: "260971000099" },
+      sms: { otp: "111111" },
+    },
+  ],
+  [
+    "replacement",
+    {
+      user: { phone: "260971000001", new_phone: "260971000099" },
+      sms: { otp: "222222" },
+    },
+  ],
+  [
+    "resend of a pending change",
+    {
+      user: { phone: "260971000001", new_phone: "260971000099" },
+      sms: { otp: "333333" },
+    },
+  ],
+  [
+    "plain sign-in",
+    {
+      user: { phone: "260971000099" },
+      sms: { otp: "444444" },
+    },
+  ],
+];
+
+Deno.test("waha selection makes zero provider calls for every phone-change shape", async () => {
+  let calls = 0;
+  const noFetch: typeof fetch = async () => {
+    calls++;
+    throw new Error("unexpected provider I/O");
+  };
+  for (const [, body] of phoneChangeShapes) {
+    const response = await makeHookRequest(body, {}, noFetch, {
+      ...wahaPresentEnv,
+      SMS_OTP_TRANSPORT: "waha",
+    });
+    assertEquals(response.status, 500);
+  }
+  assertEquals(calls, 0);
+});
+
+Deno.test(
+  "phone-change codes only ever reach Africa's Talking, even with WAHA configured",
+  async () => {
+    for (const [, body] of phoneChangeShapes) {
+      const urls: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        urls.push(String(input));
+        return new Response(atSuccessBody(101), { status: 201 });
+      };
+      const response = await makeHookRequest(body, {}, fetchImpl, wahaPresentEnv);
+      assertEquals(response.status, 200);
+      assertEquals(urls, ["https://api.sandbox.africastalking.com/version1/messaging"]);
+    }
+  },
+);
+
+Deno.test("provider failure never falls back to WAHA or any second provider", async () => {
+  const failures: Array<[string, () => Response | Promise<Response>]> = [
+    ["http 5xx", () => new Response("down", { status: 503 })],
+    ["http 4xx", () => new Response("bad", { status: 400 })],
+    [
+      "transport error",
+      () => {
+        throw new TypeError("network down");
+      },
+    ],
+  ];
+  for (const [, body] of phoneChangeShapes) {
+    for (const [, failure] of failures) {
+      const urls: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        urls.push(String(input));
+        return await failure();
+      };
+      const response = await makeHookRequest(body, {}, fetchImpl, wahaPresentEnv);
+      assertEquals(response.status >= 400, true);
+      assertEquals(
+        urls.every((url) => url.startsWith("https://api.sandbox.africastalking.com/")),
+        true,
+      );
+    }
+  }
+});

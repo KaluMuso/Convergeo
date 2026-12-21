@@ -560,7 +560,13 @@ class TestGuestOtpContactFlow(_ContactFlowHelpers):
         assert payload["verified"] is True
         assert payload["phone"] == "+260971000099"
         assert payload["skipped"] is False
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_contact_step_skips_for_logged_in_with_phone(self) -> None:
         service, profile_table = self._service(
@@ -611,7 +617,13 @@ class TestContactPhoneVerification(_ContactFlowHelpers):
         response = self._post(service, {})
         assert response.status_code == 200
         assert response.json()["phone"] == "+260971000099"
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
 
     def test_contact_step_ignores_self_written_profile_phone(self) -> None:
         # profiles.phone is owner-writable; an unconfirmed account must not pass on it.
@@ -734,7 +746,13 @@ class TestUnverifiedContactPhone(_ContactFlowHelpers):
         response = self._post(service, {"session_id": self.SESSION_ID})
         assert response.status_code == 200
         assert response.json()["verified"] is True
-        profile_table.update.assert_called_once_with({"phone": "+260971000099"})
+        profile_table.update.assert_called_once_with(
+            {
+                "phone": "+260971000099",
+                "notif_prefs": {"whatsapp": False},
+                "whatsapp_opt_in_at": None,
+            }
+        )
         groups.update.assert_not_called()
 
 

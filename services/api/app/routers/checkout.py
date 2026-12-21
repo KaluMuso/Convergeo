@@ -64,6 +64,7 @@ from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
 from app.services.payments.state import expire_checkout_group_if_unpaid
 from app.services.pilot_gate import require_events_live
+from app.services.profile_consent import update_profile_if_unchanged, whatsapp_consent_reset
 from app.services.rfq.listing_cart_authority import (
     fetch_rfq_threads_for_items,
     is_rfq_pinned_line,
@@ -1650,12 +1651,6 @@ def _save_unverified_contact_phone(
     return ContactStepResponse(verified=False, phone=normalized, skipped=False)
 
 
-def _whatsapp_consent_reset(raw_prefs: object) -> dict[str, Any]:
-    prefs = dict(raw_prefs) if isinstance(raw_prefs, dict) else {}
-    prefs["whatsapp"] = False
-    return {"notif_prefs": prefs, "whatsapp_opt_in_at": None}
-
-
 @router.post("/steps/contact", response_model=ContactStepResponse)
 async def validate_contact_step(
     body: ContactStepRequest,
@@ -1664,7 +1659,7 @@ async def validate_contact_step(
 ) -> ContactStepResponse:
     profile_response = (
         service.client.table("profiles")
-        .select("phone, notif_prefs")
+        .select("phone")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -1700,15 +1695,18 @@ async def validate_contact_step(
         )
     if existing_phone and _normalize_phone(existing_phone) == normalized:
         return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
-    update: dict[str, Any] = {"phone": normalized}
-    if existing_phone and existing_phone.strip():
-        # A different number is a different WhatsApp recipient: the earlier opt-in does not
-        # carry over. Clear the preference and the consent timestamp in the SAME write as the
-        # phone so they change together or not at all (the opt-in timestamp is writable only
-        # by the service role, which is what this client is).
-        update.update(_whatsapp_consent_reset(profile_dict.get("notif_prefs")))
-    service.client.table("profiles").update(update).eq("id", current_user.id).execute()
 
+    def bind_phone(row: dict[str, Any]) -> dict[str, Any] | None:
+        stored = row.get("phone")
+        if isinstance(stored, str) and _normalize_phone(stored) == normalized:
+            return None  # already bound by a concurrent request: keep its consent
+        # Any newly bound number (first phone or a replacement) is a new WhatsApp recipient:
+        # no earlier opt-in carries over, even from an account that had no phone. The phone,
+        # the preference and the consent timestamp change in ONE write, and only if the row
+        # is unchanged since it was read (see services/profile_consent.py).
+        return {"phone": normalized, **whatsapp_consent_reset(row.get("notif_prefs"))}
+
+    update_profile_if_unchanged(service.client, current_user.id, bind_phone)
     return ContactStepResponse(verified=True, phone=normalized, skipped=False)
 
 
