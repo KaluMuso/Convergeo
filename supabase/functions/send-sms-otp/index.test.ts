@@ -593,10 +593,10 @@ Deno.test(
   },
 );
 
-Deno.test("validly signed but expired handoff cannot reach a provider", async () => {
+Deno.test("validly signed but expired hook cannot reach a provider", async () => {
   const payload = JSON.stringify({ user: { phone: "+260971000099" }, sms: { otp: "654321" } });
   const id = crypto.randomUUID();
-  const timestamp = new Date(Date.now() - 10_000);
+  const timestamp = new Date(Date.now() - 10 * 60_000);
   const signature = new Webhook(BASE64_SECRET).sign(id, timestamp, payload);
   let calls = 0;
   const response = await handleSendSmsOtp(
@@ -617,7 +617,7 @@ Deno.test("validly signed but expired handoff cannot reach a provider", async ()
       },
     },
   );
-  assertEquals(response.status, 400);
+  assertEquals(response.status, 401);
   assertEquals(calls, 0);
 });
 
