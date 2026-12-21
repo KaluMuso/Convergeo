@@ -9,7 +9,7 @@
     "emptyBody": "Find something you like and add it here.",
     "emptyTrustEscrow": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery. Cash on delivery for orders under K500.",
     "emptyTrustDelivery": "You see the Lusaka delivery fee before you order.",
-    "emptyTrustPickup": "Outside Lusaka? Pick up from the seller where they offer it.",
+    "emptyTrustPickup": "Outside Lusaka? Use pickup from the seller.",
     "browseCta": "Continue shopping",
     "emptyReturnsCta": "Returns or report a problem",
     "itemCount": "{count, plural, one {# item} other {# items}}",
