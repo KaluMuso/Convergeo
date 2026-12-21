@@ -68,9 +68,15 @@ body {
   }
 }
 
-/* Shop main: gentle enter + section rhythm */
+/* Shop main: gentle enter after hydration (skipped on SSR first paint) */
 .shop-main {
-  animation: page-in var(--dur-slow) var(--ease-out) both;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.motion-ready .shop-main {
+    animation: page-in var(--dur) var(--ease-out) both;
+  }
 }
 
 /* Block-flow stacks only; flex/grid parents space sections with their own gap. */
@@ -117,12 +123,6 @@ body {
   transition: transform var(--dur-fast) var(--ease-std);
 }
 
-/* Sticky header polish while scrolling */
-[data-testid="app-header"][data-compact="true"] {
-  backdrop-filter: blur(10px);
-  background-color: color-mix(in srgb, var(--surface) 92%, transparent);
-}
-
 /* Utility bar social icons: slightly larger hit area on touch */
 @media (max-width: 640px) {
   [data-testid="top-utility-bar"] a[aria-label] {
@@ -131,46 +131,51 @@ body {
   }
 }
 
-/* ── Storefront header: full-bleed glass bar that blends into the page ───── */
+/* ── Storefront header: solid black chrome from packages/ui (.v-chrome) ─────
+   No blur, no scroll-dependent transparency. */
 .v-shop-header {
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-  border-bottom: 1px solid transparent;
-  transition:
-    background-color var(--dur) var(--ease-std),
-    border-color var(--dur) var(--ease-std);
+  /* No `position` here: the element is `sticky` (layered utility). */
+  transition: border-color var(--dur) var(--ease-std);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .v-shop-header {
-    background: color-mix(in srgb, var(--surface) 78%, transparent);
-    -webkit-backdrop-filter: saturate(1.5) blur(14px);
-    backdrop-filter: saturate(1.5) blur(14px);
+/* ── On-screen keyboard (phones) ─────────────────────────────────────────────
+   While a text field has focus the keyboard already fills the lower half of the
+   screen: park the fixed bottom bar, round buttons and install prompt so they
+   never sit on top of the field or its submit button. Pure CSS, no JS. Fields
+   also keep clear of the bottom edge when the browser scrolls them into view. */
+@media (max-width: 63.99rem) {
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="button"],
+      [type="submit"],
+      [type="range"],
+      [type="file"]
+    ),
+    textarea,
+    select
+  ) {
+    scroll-margin-block: 6rem;
   }
-}
 
-/* Soft fade under the bar instead of a hard rule. */
-.v-shop-header::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  height: 14px;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--text) 6%, transparent),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity var(--dur) var(--ease-std);
-}
-
-.v-shop-header[data-scrolled="true"] {
-  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
-}
-
-.v-shop-header[data-scrolled="true"]::after {
-  opacity: 1;
+  body:has(
+      :is(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="button"],
+          [type="submit"],
+          [type="range"],
+          [type="file"]
+        ),
+        textarea,
+        select
+      ):focus
+    )
+    :is(.v-bottom-nav, .v-fab-stack, .v-pwa-install-prompt) {
+    display: none;
+  }
 }
 
 /* ── Floating actions (floating-actions.tsx) ─────────────────────────────────
@@ -200,6 +205,14 @@ body {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Cart (phones): the sticky order summary + Checkout card is published as
+   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+@media (max-width: 63.99rem) {
+  :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
+    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 47.99rem) {
   .v-home-fab-pad {
     padding-bottom: var(--sp-6);
@@ -216,6 +229,35 @@ body {
   .v-fab-stack--account,
   .v-fab-stack--lifted {
     right: var(--sp-6);
+    bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* PWA install / update toast. Clears the tab bar, the buy bar, and the Ask button. */
+.v-pwa-install-prompt {
+  z-index: 45;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  /* 3.25rem Ask button + its right inset + a small gap, so the card never runs under it. */
+  right: calc(3.25rem + var(--sp-4) + var(--sp-2) + env(safe-area-inset-right, 0px));
+  width: auto;
+}
+
+@media (max-width: 63.99rem) {
+  .v-pwa-install-prompt {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .v-pwa-install-prompt--raised {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  .v-pwa-install-prompt,
+  .v-pwa-install-prompt--raised {
+    left: auto;
+    right: calc(3.25rem + var(--sp-6) + var(--sp-3) + env(safe-area-inset-right, 0px));
+    width: min(22rem, calc(100vw - 8rem));
     bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -339,4 +381,73 @@ body {
 
 :root:not([data-theme="dark"]) .v-brand-accent {
   --accent: var(--brand-accent);
+}
+
+/* ── Customer motion layer (C-U11) ──────────────────────────────────────────
+   Entrance utilities stay static on the server HTML; `motion-ready` on <html>
+   (set post-paint in locale layout) enables them on the client. Durations cap
+   at --dur (200ms). Skeleton shimmer uses transform (not background-position). */
+
+@media (prefers-reduced-motion: no-preference) {
+  html.motion-ready .motion-rise,
+  html.motion-ready .motion-rise-slow,
+  html.motion-ready .motion-fade,
+  html.motion-ready .motion-stagger > *,
+  html.motion-ready .animate-page-in {
+    animation-duration: var(--dur);
+    animation-timing-function: var(--ease-out);
+  }
+
+  html.motion-ready .motion-rise,
+  html.motion-ready .motion-rise-slow,
+  html.motion-ready .motion-stagger > *,
+  html.motion-ready .animate-page-in {
+    animation-name: page-in;
+    animation-fill-mode: both;
+  }
+
+  html.motion-ready .motion-fade {
+    animation-name: v-fade-in;
+    animation-timing-function: var(--ease-std);
+    animation-fill-mode: both;
+  }
+}
+
+@keyframes v-shimmer-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+[data-testid="skeleton"] {
+  animation: none !important;
+  background: var(--bg-2) !important;
+  overflow: hidden;
+  position: relative;
+}
+
+[data-testid="skeleton"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--surface) 88%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: v-shimmer-slide 1.4s var(--ease-std) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="skeleton"]::after {
+    animation: none;
+    opacity: 0;
+  }
 }

@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe("listing client catalog search", () => {
-  it("asks the API for kind=products, the only value the suggest endpoint accepts", async () => {
+  it("uses the vendor catalogue lookup, which also finds products with no live offer", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -25,8 +25,7 @@ describe("listing client catalog search", () => {
     const result = await createListingClient(() => "token").suggestProducts("chair");
 
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]), "http://localhost");
-    expect(url.pathname).toBe("/search/suggest");
-    expect(url.searchParams.get("kind")).toBe("products");
+    expect(url.pathname).toBe("/vendor/listings/canonical-search");
     expect(url.searchParams.get("q")).toBe("chair");
     expect(result.map((item) => item.entity_id)).toEqual(["p1"]);
   });

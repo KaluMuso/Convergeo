@@ -73,6 +73,12 @@ export default async function ConfigHubPage({ params }: PageProps) {
       title: t("busyModeTitle"),
       body: t("busyModeBody"),
     },
+    {
+      key: "platformTpin",
+      href: `/${locale}/config/platform-tpin`,
+      title: t("platformTpinTitle"),
+      body: t("platformTpinBody"),
+    },
   ] as const;
 
   return (

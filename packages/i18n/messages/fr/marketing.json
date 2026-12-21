@@ -1,13 +1,13 @@
 {
   "about": {
     "meta": {
-      "title": "À propos de Vergeo5",
-      "description": "Vergeo5 est la place de marché mobile de la Zambie pour les produits, services et événements — payez à la livraison pendant notre pilote."
+      "title": "À propos de Convergeo",
+      "description": "Convergeo est la place de marché mobile de la Zambie pour produits, services et événements — payez avec Mobile Money ou par carte."
     },
     "hero": {
       "eyebrow": "À propos",
       "headline": "La place de marché de la Zambie, conçue pour la confiance",
-      "subhead": "Vergeo5 réunit produits, services et événements au même endroit — et pendant notre pilote, vous payez à la livraison."
+      "subhead": "Convergeo réunit produits, services et événements au même endroit — avec séquestre sur les paiements en ligne."
     },
     "mission": {
       "heading": "Notre mission",
@@ -17,11 +17,11 @@
       "heading": "Nos engagements",
       "trust": {
         "title": "La confiance avant tout",
-        "body": "Vous commandez, nous livrons, vous payez à l'arrivée. Pas de paiement d'avance en espérant qu'un inconnu livre."
+        "body": "Les paiements en ligne sont conservés par Convergeo jusqu'à votre confirmation de livraison."
       },
       "local": {
         "title": "Conçu pour la Zambie",
-        "body": "Paiement à la livraison, adresses par points de repère, livraison à Lusaka et retrait dans tout le pays, prix en Kwacha."
+        "body": "Adresses par repères et livraison à Lusaka, prix en Kwacha."
       },
       "fast": {
         "title": "Rapide sur tous les réseaux",
@@ -29,13 +29,13 @@
       },
       "fair": {
         "title": "Équitable pour les vendeurs",
-        "body": "Commissions transparentes affichées avant publication. Les versements en ligne arrivent bientôt."
+        "body": "Vous voyez nos frais avant de vendre. Dès que votre solde atteint K300, nous vous le versons sur votre Mobile Money sous 24 heures."
       }
     },
     "howItWorks": {
-      "heading": "Comment fonctionne Vergeo5",
-      "step1": "Découvrez des produits, services et événements proposés par des vendeurs partout en Zambie.",
-      "step2": "Passez votre commande et payez en espèces à la livraison. Le paiement en ligne arrive bientôt.",
+      "heading": "Comment fonctionne Convergeo",
+      "step1": "Découvrez des produits proposés par des vendeurs partout en Zambie.",
+      "step2": "Payez avec MTN ou Airtel Mobile Money ou par carte.",
       "step3": "Votre commande est livrée ou prête à être retirée.",
       "step4": "Nous intervenons en cas de problème."
     },
@@ -48,29 +48,29 @@
   },
   "contact": {
     "meta": {
-      "title": "Contacter Vergeo5",
-      "description": "Contactez l'équipe Vergeo5 sur WhatsApp pour une réponse rapide, ou envoyez-nous un message et nous vous répondrons par e-mail."
+      "title": "Contacter Convergeo",
+      "description": "Contactez l'équipe Convergeo par téléphone ou par e-mail, ou envoyez-nous un message et nous vous répondrons par e-mail."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "WhatsApp est le moyen le plus rapide de nous joindre. Vous préférez écrire ? Envoyez un message ci-dessous et nous répondrons par e-mail."
+      "subhead": "Appelez-nous ou écrivez-nous, ou envoyez un message ci-dessous et nous répondrons par e-mail."
     },
-    "whatsapp": {
-      "heading": "Discuter sur WhatsApp",
-      "body": "Écrivez directement à notre équipe d'assistance — nous répondons généralement en quelques heures les jours ouvrés.",
-      "cta": "Ouvrir la discussion WhatsApp",
-      "hint": "Ouvre WhatsApp avec un message prêt à envoyer."
+    "call": {
+      "heading": "Appelez-nous ou écrivez-nous",
+      "body": "Appelez notre équipe d'assistance au +260761359005 ou écrivez à support@vergeo5.com — du lundi au samedi, de 08h00 à 18h00.",
+      "cta": "Appeler le +260761359005",
+      "hint": "Vous préférez l'e-mail ? Écrivez à support@vergeo5.com."
     },
     "hours": {
       "heading": "Nos horaires",
-      "body": "Du lundi au samedi, de 08h00 à 18h00 (CAT). Les messages envoyés en dehors de ces horaires reçoivent une réponse le jour ouvré suivant."
+      "body": "Du lundi au samedi, de 08h00 à 18h00 (CAT). Fermé les dimanches et jours fériés. Les messages envoyés en dehors de ces horaires reçoivent une réponse le jour ouvré suivant."
     },
     "form": {
       "heading": "Envoyer un message",
       "nameLabel": "Votre nom",
       "namePlaceholder": "ex. Chanda Mwansa",
-      "phoneLabel": "Téléphone ou e-mail (facultatif)",
+      "phoneLabel": "Téléphone ou e-mail",
       "phonePlaceholder": "Pour que nous puissions vous répondre",
       "messageLabel": "Message",
       "messagePlaceholder": "Comment pouvons-nous vous aider ?",
@@ -78,28 +78,30 @@
       "submit": "Envoyer le message",
       "submitting": "Envoi en cours…",
       "success": "Merci — votre message est en route. Nous vous recontacterons bientôt.",
-      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou contactez-nous sur WhatsApp.",
+      "errorGeneric": "Une erreur s'est produite. Veuillez réessayer, ou appelez-nous ou écrivez-nous.",
       "errorRateLimited": "Vous avez déjà envoyé plusieurs messages. Veuillez patienter un instant avant d'en envoyer un autre.",
-      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Écrivez-nous sur WhatsApp ou réessayez plus tard.",
+      "errorUnavailable": "Nous ne pouvons pas recevoir de messages pour le moment. Appelez-nous ou écrivez-nous, ou réessayez plus tard.",
       "validation": {
         "nameRequired": "Veuillez indiquer votre nom.",
         "nameTooLong": "Ce nom est trop long.",
         "messageRequired": "Veuillez écrire un message.",
         "messageTooShort": "Veuillez ajouter un peu plus de détails.",
         "messageTooLong": "Ce message est trop long — veuillez le raccourcir.",
-        "contactTooLong": "Cette coordonnée est trop longue."
+        "contactTooLong": "Cette coordonnée est trop longue.",
+        "contactRequired": "Indiquez un numéro de téléphone ou un e-mail pour que nous puissions vous répondre.",
+        "contactInvalid": "Saisissez un numéro de téléphone ou une adresse e-mail valide."
       }
     }
   },
   "help": {
     "meta": {
       "title": "Centre d'aide",
-      "description": "Réponses sur les paiements, la livraison, les retours, les billets et la vente sur Vergeo5."
+      "description": "Réponses sur les paiements, la livraison, les retours, les billets et la vente sur Convergeo."
     },
     "hero": {
       "eyebrow": "Centre d'aide",
       "headline": "Comment pouvons-nous vous aider ?",
-      "subhead": "Recherchez dans nos guides ou parcourez par thème. Toujours bloqué ? Écrivez-nous sur WhatsApp."
+      "subhead": "Recherchez une réponse ou parcourez par thème. Toujours bloqué ? Écrivez à support@vergeo5.com ou appelez le +260 761 359 005."
     },
     "search": {
       "label": "Rechercher des articles d'aide",
@@ -107,7 +109,7 @@
       "clear": "Effacer la recherche",
       "resultsCount": "{count, plural, =0 {Aucun article trouvé} one {# article} other {# articles}}",
       "noResults": "Aucun article ne correspond à votre recherche.",
-      "noResultsHint": "Essayez un autre mot, ou écrivez-nous sur WhatsApp."
+      "noResultsHint": "Essayez un autre mot ou écrivez à support@vergeo5.com."
     },
     "categories": {
       "buying": "Achats et paiements",
@@ -115,7 +117,7 @@
       "delivery": "Livraison et retrait",
       "returns": "Retours et remboursements",
       "events": "Événements et billets",
-      "selling": "Vendre sur Vergeo5",
+      "selling": "Vendre sur Convergeo",
       "account": "Compte et confidentialité"
     },
     "article": {
@@ -124,13 +126,13 @@
       "relatedHeading": "Articles connexes",
       "notHelpful": "Besoin d'aide supplémentaire ?",
       "contactCta": "Contacter l'assistance",
-      "comingSoon": "Bientôt disponible : le paiement en ligne n'est pas proposé pendant le pilote. Pour l'instant, vous payez en espèces à la livraison."
+      "comingSoon": "Payez avec MTN ou Airtel Mobile Money ou par carte — nous gardons l'argent jusqu'à votre confirmation de livraison."
     },
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
-      "body": "Notre équipe est à un message de vous.",
-      "whatsapp": "Discuter sur WhatsApp",
-      "contact": "Envoyez-nous un message"
+      "contact": "Envoyez-nous un message",
+      "phone": "Appeler le +260761359005",
+      "body": "Écrivez à support@vergeo5.com ou appelez le +260 761 359 005. Nous répondons du lundi au samedi, de 08h00 à 18h00."
     }
   },
   "notFound": {
@@ -157,13 +159,13 @@
   },
   "beta": {
     "meta": {
-      "title": "Accès à la bêta de Vergeo5",
-      "description": "Vergeo5 est en bêta sur invitation uniquement. Saisissez votre code d'invitation pour accéder en avant-première à la place de marché de la Zambie."
+      "title": "Accès à la bêta de Convergeo",
+      "description": "Convergeo est en bêta sur invitation uniquement. Saisissez votre code d'invitation pour accéder en avant-première à la place de marché de la Zambie."
     },
     "hero": {
       "eyebrow": "Bêta privée",
       "headline": "Vous êtes parmi les premiers",
-      "subhead": "Vergeo5 est en bêta sur invitation uniquement. Saisissez votre code d'invitation ci-dessous pour entrer."
+      "subhead": "Convergeo est en bêta sur invitation uniquement. Saisissez votre code d'invitation ci-dessous pour entrer."
     },
     "form": {
       "codeLabel": "Code d'invitation",
@@ -174,7 +176,7 @@
     },
     "success": {
       "heading": "Vous êtes entré !",
-      "body": "Votre invitation a fonctionné. Bienvenue dans la bêta de Vergeo5.",
+      "body": "Votre invitation a fonctionné. Bienvenue dans la bêta de Convergeo.",
       "cta": "Commencer à explorer"
     },
     "errors": {
@@ -209,5 +211,24 @@
         "messageRequired": "Veuillez ajouter un peu de détail avant d'envoyer."
       }
     }
+  },
+  "bookAVisit": {
+    "meta": {
+      "title": "Planifier une visite — Convergeo",
+      "description": "Organisez la visite de l'équipe Convergeo dans votre boutique à Lusaka — appelez-nous ou envoyez-nous un e-mail."
+    },
+    "hero": {
+      "eyebrow": "Commerçants à Lusaka",
+      "headline": "Planifier une visite",
+      "subhead": "Nous vous aidons à commencer à vendre sur Convergeo. Appelez-nous ou envoyez-nous un e-mail — aucun formulaire à remplir ici."
+    },
+    "cta": "Planifier une visite",
+    "methods": {
+      "email": {
+        "label": "Nous écrire par e-mail",
+        "hint": "support@vergeo5.com"
+      }
+    },
+    "scheduleLine": "Nous visitons les boutiques à Lusaka du lundi au samedi. Appelez-nous ou écrivez-nous du lundi au samedi, de 08h00 à 18h00."
   }
 }

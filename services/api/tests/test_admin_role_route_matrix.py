@@ -36,9 +36,11 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
+            "GET /admin/boards/returns",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
         }
@@ -52,6 +54,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
+            "GET /admin/boards/returns",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
@@ -65,6 +69,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "support.manage": frozenset(
         {
+            "GET /admin/boards/returns",
+            "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
@@ -135,8 +141,10 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/products/duplicates",
             "GET /admin/products/search",
             "GET /admin/products/{product_id}/relations",
+            "PATCH /admin/products/canonical/{product_id}",
             "PATCH /admin/products/canonical/{product_id}/status",
             "POST /admin/products/merge",
+            "GET /admin/qa/questions",
             "POST /admin/qa/{kind}/{item_id}/moderate",
             "PUT /admin/products/{product_id}/relations",
         }
@@ -171,6 +179,10 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             # Made in Zambia claim review: mapped to vendors.manage in auth.py.
             "GET /admin/made-in-zambia-claims",
             "POST /admin/made-in-zambia-claims/{listing_id}/decision",
+            # Concierge vendor listing pack (admin/superadmin + rbac vendors.manage;
+            # moderators are deliberately NOT allowed to write listings for a vendor).
+            "POST /admin/vendors/{vendor_id}/listing-pack",
+            "POST /admin/vendors/{vendor_id}/listing-pack/preview",
             "GET /admin/intake",
             "GET /admin/intake/{session_id}",
             "GET /admin/kyc",
@@ -222,12 +234,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "services.read": frozenset(
         {
             # Admin catalog control (T4): services are read-only here.
+            "GET /admin/boards/service-requests",
             "GET /admin/catalog/services",
             "GET /admin/services",
         }
     ),
     "services.manage": frozenset(
         {
+            "GET /admin/boards/service-requests",
             "GET /admin/rfq/jobs",
             "GET /admin/service-providers",
             "GET /admin/services",
@@ -332,12 +346,14 @@ MODERATOR_ROUTES: frozenset[str] = frozenset(
         "GET /admin/products/duplicates",
         "GET /admin/vendors",
         "GET /admin/vendors/{vendor_id}/kyc",
+        "PATCH /admin/products/canonical/{product_id}",
         "PATCH /admin/products/canonical/{product_id}/status",
         "PATCH /admin/vendors/{vendor_id}/status",
         "POST /admin/intake/{session_id}/approve",
         "POST /admin/intake/{session_id}/attach-canonical",
         "POST /admin/intake/{session_id}/reject",
         "POST /admin/intake/{session_id}/request-changes",
+        "GET /admin/qa/questions",
         "POST /admin/qa/{kind}/{item_id}/moderate",
         "PUT /admin/products/{product_id}/relations",
     }
@@ -375,6 +391,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/clips/reports",
         "GET /admin/clips/{clip_id}",
         "GET /admin/config/busy-mode",
+        "GET /admin/config/platform-tpin",
         "GET /admin/config/categories",
         # Category icon / banner / banner copy (20261128190000): same as the tree.
         "GET /admin/config/categories/presentations",
@@ -385,13 +402,19 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "DELETE /admin/config/taxonomy/{umbrella}/{category_slug}/presentation",
         "POST /admin/config/category-media/sign",
         # Category AI assist (20261205110000): same admin-config tier as the tree.
+        "POST /admin/ai-assist/suggest",
+        "POST /admin/ai-assist/reset-text-kill",
+        "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
+        # AI listing media: read-only cost table and flag state (same tier as AI status).
+        "GET /admin/ai-media/costs",
         "GET /admin/config/categories/ai/status",
         "POST /admin/config/categories/ai/{category_id}/adopt-image",
         "POST /admin/config/categories/ai/{category_id}/generate-images",
         "POST /admin/config/categories/ai/{category_id}/suggest-copy",
         "POST /admin/config/categories/ai/{category_id}/translate-copy",
         "GET /admin/config/commissions",
+        "GET /admin/config/vendor-commission-overrides",
         "GET /admin/config/delivery-zones",
         "GET /admin/config/flags",
         "GET /admin/config/platform",
@@ -434,10 +457,13 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/translations/overrides",
         "PATCH /admin/config/categories/{category_id}",
         "PATCH /admin/config/commissions/{category_key}",
+        "POST /admin/config/vendor-commission-overrides",
+        "POST /admin/config/vendor-commission-overrides/{override_id}/revoke",
         "PATCH /admin/config/delivery-zones/{zone_key}",
         "PATCH /admin/config/flags/{flag}",
         "PATCH /admin/config/platform/{key}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
         "POST /admin/ai-spend/reset-kill-switch",
         "POST /admin/clip-analytics/reset-kill-switch",
         "POST /admin/clip-pilot/vendors",
@@ -480,9 +506,12 @@ MONEY_MUTATIONS: frozenset[str] = frozenset(
 CONTROL_MUTATIONS: frozenset[str] = frozenset(
     {
         "PATCH /admin/config/commissions/{category_key}",
+        "POST /admin/config/vendor-commission-overrides",
+        "POST /admin/config/vendor-commission-overrides/{override_id}/revoke",
         "PATCH /admin/config/platform/{key}",
         "PATCH /admin/config/flags/{flag}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
     }
 )
 

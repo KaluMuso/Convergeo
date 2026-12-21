@@ -7,97 +7,62 @@ import { FlagEditor } from "./FlagEditor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const requestMock = vi.hoisted(() => vi.fn());
-const stableT = vi.hoisted(() => Object.assign((key: string) => key, { has: () => true }));
+const request = vi.fn();
 
-vi.mock("./api", () => ({
-  configApi: {
-    request: (...args: unknown[]) => requestMock(...args),
-  },
-}));
-
+vi.mock("next-intl", () => {
+  const t = (key: string) => key;
+  return { useTranslations: () => t };
+});
 vi.mock("@vergeo/ui/src/toast", () => ({
   emitToastKey: vi.fn(),
 }));
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => stableT,
+vi.mock("@vergeo/ui/src/modal", () => ({
+  Modal: ({ children, open }: { children: React.ReactNode; open?: boolean }) =>
+    open ? <div data-testid="modal">{children}</div> : null,
+}));
+vi.mock("./api", () => ({
+  configApi: { request: (...args: unknown[]) => request(...args) },
 }));
 
-const SAMPLE_FLAGS = [
-  {
-    flag: "abandoned_cart",
-    enabled: false,
-    description: "Abandoned-cart nudges",
-  },
-  {
-    flag: "coupons",
-    enabled: false,
-    description: "Coupon codes at checkout",
-  },
+const FLAGS = [
+  { flag: "clips", enabled: false, description: "Clips feed" },
+  { flag: "pay_at_door", enabled: false, description: "Pay at door" },
+  { flag: "event_organiser_advance", enabled: false, description: "Organiser advance" },
   {
     flag: "checkout_unverified_contact_phone",
     enabled: true,
-    description: "Unverified contact phone pilot",
+    description: "Checkout phone",
   },
 ];
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 
-async function renderEditor() {
+async function mount() {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
-    root?.render(<FlagEditor />);
+    root!.render(<FlagEditor />);
     await Promise.resolve();
   });
 }
 
-async function waitForSwitch(flag: string) {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    const input = document.body.querySelector<HTMLInputElement>(
-      `[data-testid="flag-switch-${flag}"]`,
-    );
-    if (input) {
-      return input;
-    }
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  }
-  throw new Error(`timed out waiting for flag switch ${flag}`);
-}
+const toggle = (flag: string) =>
+  document.body.querySelector(`[data-testid="flag-switch-${flag}"]`) as HTMLInputElement;
 
-async function toggleSwitch(flag: string, enabled: boolean) {
-  const input = await waitForSwitch(flag);
-  await act(async () => {
-    if (input.checked !== enabled) {
-      input.click();
-    }
-  });
-}
+const confirmButton = () =>
+  document.body.querySelector('[data-testid="confirm-diff-submit"]') as HTMLButtonElement;
 
-async function clickConfirm() {
-  const dialog = document.body.querySelector('[data-testid="confirm-diff-dialog"]');
-  if (!dialog) {
-    throw new Error("missing confirm dialog");
-  }
-  const buttons = dialog.querySelectorAll("button");
-  const button = buttons.item(buttons.length - 1) as HTMLButtonElement;
-  await act(async () => {
-    button.click();
-    await Promise.resolve();
-  });
-}
+const cancelButton = () =>
+  Array.from(document.body.querySelectorAll("button")).find(
+    (b) => b.textContent === "common.cancel",
+  );
 
 beforeEach(() => {
-  requestMock.mockReset();
-  requestMock.mockImplementation(async (path: string, init?: RequestInit) => {
-    if (path === "/admin/config/flags" && init === undefined) {
-      return SAMPLE_FLAGS;
-    }
+  request.mockReset();
+  request.mockImplementation(async (path: string) => {
+    if (path === "/admin/config/flags") return FLAGS;
     return {};
   });
 });
@@ -105,59 +70,69 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   container?.remove();
+  document.body.innerHTML = "";
 });
 
-describe("FlagEditor", () => {
-  it("does not PATCH a money flag until the confirm dialog is accepted", async () => {
-    await renderEditor();
-
-    await toggleSwitch("coupons", true);
-
-    const patchesAfterClick = requestMock.mock.calls.filter(
-      ([path, init]) =>
-        typeof path === "string" &&
-        path.startsWith("/admin/config/flags/") &&
-        init?.method === "PATCH",
-    );
-    expect(patchesAfterClick).toHaveLength(0);
-    expect(document.body.querySelector('[data-testid="confirm-diff-dialog"]')).toBeTruthy();
-
-    await clickConfirm();
-
-    const patchesAfterConfirm = requestMock.mock.calls.filter(
-      ([path, init]) =>
-        typeof path === "string" &&
-        path === "/admin/config/flags/coupons" &&
-        init?.method === "PATCH",
-    );
-    expect(patchesAfterConfirm).toHaveLength(1);
-    expect(JSON.parse(String(patchesAfterConfirm[0]?.[1]?.body))).toEqual({ enabled: true });
+describe("FlagEditor confirm toggles", () => {
+  it("requires confirm for a dangerous flag and applies only after submit", async () => {
+    await mount();
+    expect(toggle("checkout_unverified_contact_phone").checked).toBe(true);
+    await act(async () => toggle("checkout_unverified_contact_phone").click());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(document.body.querySelector('[data-testid="confirm-dangerous-hint"]')).not.toBeNull();
+    expect(toggle("checkout_unverified_contact_phone").checked).toBe(false);
+    await act(async () => confirmButton().click());
+    expect(request).toHaveBeenCalledWith("/admin/config/flags/checkout_unverified_contact_phone", {
+      method: "PATCH",
+      body: JSON.stringify({ enabled: false }),
+    });
   });
 
-  it("renders the money hint on a glass status strip and solid flag rows", async () => {
-    await renderEditor();
+  it("cancel leaves the flag unchanged and sends no patch", async () => {
+    await mount();
+    await act(async () => toggle("checkout_unverified_contact_phone").click());
+    expect(toggle("checkout_unverified_contact_phone").checked).toBe(false);
+    await act(async () => cancelButton()!.click());
+    expect(request.mock.calls.some((c) => String(c[0]).includes("/flags/"))).toBe(false);
+    expect(toggle("checkout_unverified_contact_phone").checked).toBe(true);
+  });
 
+  it("shows an inline error when the patch fails", async () => {
+    request.mockImplementation(async (path: string) => {
+      if (path === "/admin/config/flags") return FLAGS;
+      throw new Error("network");
+    });
+    await mount();
+    await act(async () => toggle("clips").click());
+    await act(async () => confirmButton().click());
+    expect(document.body.querySelector('[data-testid="confirm-diff-error"]')?.textContent).toBe(
+      "flags.saveError",
+    );
+    expect(toggle("clips").checked).toBe(true);
+  });
+
+  it.each(["pay_at_door", "event_organiser_advance"])(
+    "requires confirm before PATCHing money flag %s",
+    async (flag) => {
+      await mount();
+      await act(async () => toggle(flag).click());
+      expect(request.mock.calls.some((c) => String(c[0]).includes("/flags/"))).toBe(false);
+      expect(document.body.querySelector('[data-testid="confirm-dangerous-hint"]')).not.toBeNull();
+      await act(async () => confirmButton().click());
+      expect(request).toHaveBeenCalledWith(`/admin/config/flags/${flag}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: true }),
+      });
+    },
+  );
+
+  it("renders the money hint on a glass status strip and solid flag rows", async () => {
+    await mount();
     const strip = document.body.querySelector('[data-testid="flags-money-status-strip"]');
     expect(strip?.className).toContain("v-glass");
     expect(strip?.className).toContain("v-glass--bar");
-    expect(strip?.className).toContain("text-text");
-
-    const row = document.body.querySelector('[data-testid="flag-switch-coupons"]')?.closest("div");
+    const row = toggle("clips").closest("div");
     expect(row?.className).toContain("bg-surface");
     expect(row?.className).not.toContain("v-glass");
-  });
-
-  it("PATCHes a non-money flag immediately without a confirm dialog", async () => {
-    await renderEditor();
-
-    await toggleSwitch("abandoned_cart", true);
-
-    expect(document.body.querySelector('[data-testid="confirm-diff-dialog"]')).toBeFalsy();
-
-    const patch = requestMock.mock.calls.find(
-      ([path, init]) => path === "/admin/config/flags/abandoned_cart" && init?.method === "PATCH",
-    );
-    expect(patch).toBeTruthy();
-    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ enabled: true });
   });
 });

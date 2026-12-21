@@ -6,6 +6,8 @@ export const MONEY_AFFECTING_FLAGS = new Set([
   "coupons",
   "checkout_unverified_contact_phone",
   "refunds",
+  "pay_at_door",
+  "event_organiser_advance",
 ]);
 
 export function isMoneyAffectingFlag(flag: string): boolean {

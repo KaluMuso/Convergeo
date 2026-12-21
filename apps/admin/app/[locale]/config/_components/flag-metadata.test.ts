@@ -9,11 +9,16 @@ function flag(name: string): FeatureFlag {
 }
 
 describe("flag-metadata", () => {
-  it("marks the four money-affecting flags", () => {
+  it("marks the money-affecting flags", () => {
     for (const name of MONEY_AFFECTING_FLAGS) {
       expect(isMoneyAffectingFlag(name)).toBe(true);
     }
     expect(isMoneyAffectingFlag("abandoned_cart")).toBe(false);
+  });
+
+  it("confirms pay_at_door and event_organiser_advance as money-affecting", () => {
+    expect(isMoneyAffectingFlag("pay_at_door")).toBe(true);
+    expect(isMoneyAffectingFlag("event_organiser_advance")).toBe(true);
   });
 
   it("groups known flags and buckets unknown flags under other", () => {

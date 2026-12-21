@@ -583,22 +583,14 @@ def _profile_map(service_client: ServiceRoleClient, user_ids: list[str]) -> dict
 
 def _user_exists(service_client: ServiceRoleClient, user_id: str) -> bool:
     rows = _rows(
-        service_client.client.table("profiles")
-        .select("id")
-        .eq("id", user_id)
-        .limit(1)
-        .execute()
+        service_client.client.table("profiles").select("id").eq("id", user_id).limit(1).execute()
     )
     return bool(rows)
 
 
 def _verified_profile_phone(service_client: ServiceRoleClient, user_id: str) -> str | None:
     rows = _rows(
-        service_client.client.table("profiles")
-        .select("phone")
-        .eq("id", user_id)
-        .limit(1)
-        .execute()
+        service_client.client.table("profiles").select("phone").eq("id", user_id).limit(1).execute()
     )
     phone = rows[0].get("phone") if rows else None
     e164 = zm_e164_from_profile_phone(str(phone) if phone else None)
@@ -789,9 +781,7 @@ def put_phone_discovery(
         .execute()
     )
     existing_hash = (
-        str(existing[0]["phone_hash"])
-        if existing and existing[0].get("phone_hash")
-        else None
+        str(existing[0]["phone_hash"]) if existing and existing[0].get("phone_hash") else None
     )
     e164 = _verified_profile_phone(service_client, current_user.id)
     if body.enabled and not e164:

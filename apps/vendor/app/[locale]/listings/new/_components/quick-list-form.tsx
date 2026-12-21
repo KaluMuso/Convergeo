@@ -6,6 +6,7 @@ import { describeListingError } from "../_lib/listing-errors";
 import { Button, FormField, Input, Select, Textarea } from "../_lib/ui";
 
 import {
+  applyListingFieldPatch,
   DEFAULT_LISTING_FIELDS,
   ListingFields,
   listingFieldErrors,
@@ -26,13 +27,23 @@ const DEFAULT_FIELDS: ListingFieldValues = {
   stockQty: "",
 };
 
+/** Errors on fields always visible on the quick-list fast path (price is outside More details). */
+const QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS = new Set([
+  "title_override",
+  "category_id",
+  "description",
+  "price_ngwee",
+]);
+
+function hasMoreDetailsFieldError(errors: Record<string, string>): boolean {
+  return Object.keys(errors).some((key) => !QUICK_LIST_ALWAYS_VISIBLE_ERROR_KEYS.has(key));
+}
+
 type QuickListFormProps = {
   client: ListingClient;
   wholesaleEnabled: boolean;
-  onSuccess: (
-    response: ListingCreateResponse,
-    requiresEvidence: boolean,
-  ) => void;
+  showProductClassSelect: boolean;
+  onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   onRequestCatalog: () => void;
   labels: {
@@ -63,12 +74,14 @@ type QuickListFormProps = {
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
     required: string;
+    moreDetails: string;
   };
 };
 
 export function QuickListForm({
   client,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   onRequestCatalog,
@@ -78,12 +91,15 @@ export function QuickListForm({
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [categoryStatus, setCategoryStatus] = useState<
-    "loading" | "ready" | "error"
-  >("loading");
-  const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_FIELDS);
+  const [categoryStatus, setCategoryStatus] = useState<"loading" | "ready" | "error">("loading");
+  // Normal vendors can only create standalone (One-off) drafts here, so they
+  // start on Class D; admins keep the full picker and its Class C default.
+  const [fields, setFields] = useState<ListingFieldValues>(
+    showProductClassSelect ? DEFAULT_FIELDS : { ...DEFAULT_FIELDS, productClass: "D" },
+  );
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const submissionInFlight = useRef(false);
   const standalone = fields.productClass === "D" || fields.productClass === "E";
 
@@ -137,21 +153,20 @@ export function QuickListForm({
     }
     // Only parse once the structural checks pass: parsing an invalid unit or
     // quantity throws, which would surface as an unhandled rejection.
-    const parsed =
-      Object.keys(nextErrors).length === 0
-        ? parseListingFieldValues(fields)
-        : null;
+    const parsed = Object.keys(nextErrors).length === 0 ? parseListingFieldValues(fields) : null;
     if (
       parsed &&
       fields.productClass === "E" &&
       !nextErrors.vendor_capacity_per_week &&
-      (parsed.vendorCapacityPerWeek ?? 0) <
-        Math.max(parsed.minSteps, parsed.moq)
+      (parsed.vendorCapacityPerWeek ?? 0) < Math.max(parsed.minSteps, parsed.moq)
     ) {
       nextErrors.vendor_capacity_per_week = labels.fields.capacityInvalid;
     }
     if (!parsed || Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      if (hasMoreDetailsFieldError(nextErrors)) {
+        setMoreDetailsOpen(true);
+      }
       onError(labels.draftInvalid ?? labels.submitError);
       return;
     }
@@ -210,9 +225,7 @@ export function QuickListForm({
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <h2 className="font-display text-h4 text-display-ink">
-          {labels.heading}
-        </h2>
+        <h2 className="font-display text-h4 text-display-ink">{labels.heading}</h2>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 
@@ -221,11 +234,7 @@ export function QuickListForm({
           <p role="note" className="text-sm text-text-2">
             {labels.canonicalRequired}
           </p>
-          <Button
-            variant="secondary"
-            loadingLabel={labels.catalogLabel}
-            onClick={onRequestCatalog}
-          >
+          <Button variant="secondary" loadingLabel={labels.catalogLabel} onClick={onRequestCatalog}>
             {labels.catalogLabel}
           </Button>
         </div>
@@ -265,8 +274,7 @@ export function QuickListForm({
               ))}
             </Select>
           </FormField>
-          {categoryStatus === "error" ||
-          (categoryStatus === "ready" && categories.length === 0) ? (
+          {categoryStatus === "error" || (categoryStatus === "ready" && categories.length === 0) ? (
             <p role="alert" className="text-sm text-danger">
               {labels.categoriesUnavailable}
             </p>
@@ -283,10 +291,31 @@ export function QuickListForm({
               onChange={(event) => setDescription(event.target.value)}
             />
           </FormField>
-          <p role="note" className="text-sm text-text-2">
-            {labels.draftNotice}
-          </p>
         </>
+      ) : null}
+
+      {!showProductClassSelect ? (
+        <div
+          role="radiogroup"
+          aria-label={labels.fields.productClassLabel}
+          className="flex flex-col gap-1"
+        >
+          {(["D", "E"] as const).map((option) => (
+            <label key={option} className="flex min-h-11 items-center gap-2 text-sm text-text">
+              <input
+                type="radio"
+                name="standalone-product-class"
+                value={option}
+                checked={fields.productClass === option}
+                disabled={submitting}
+                onChange={() =>
+                  setFields((current) => applyListingFieldPatch(current, { productClass: option }))
+                }
+              />
+              {option === "D" ? labels.fields.classD : labels.fields.classE}
+            </label>
+          ))}
+        </div>
       ) : null}
 
       <ListingFields
@@ -296,6 +325,18 @@ export function QuickListForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses
+        showProductClassSelect={showProductClassSelect}
+        optionalBehindDisclosure
+        moreDetailsLabel={labels.moreDetails}
+        moreDetailsOpen={moreDetailsOpen}
+        onMoreDetailsOpenChange={setMoreDetailsOpen}
+        moreDetailsFooter={
+          standalone ? (
+            <p role="note" className="text-sm text-text-2">
+              {labels.draftNotice}
+            </p>
+          ) : null
+        }
       />
 
       <Button
@@ -303,9 +344,7 @@ export function QuickListForm({
         size="lg"
         className="w-full"
         loading={submitting}
-        disabled={
-          !standalone || categoryStatus !== "ready" || categories.length === 0
-        }
+        disabled={!standalone || categoryStatus !== "ready" || categories.length === 0}
         loadingLabel={labels.savingDraft}
         onClick={() => void handleSaveDraft()}
       >

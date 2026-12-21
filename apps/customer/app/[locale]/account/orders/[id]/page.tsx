@@ -1,4 +1,4 @@
-import { ApiError } from "@vergeo/config";
+import { ApiError, apiErrorMessages } from "@vergeo/config";
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +13,7 @@ import { getAccountListSession } from "../../_components/account-list-server";
 import { BuyAgain } from "../_components/buy-again";
 import { buildBuyAgainLabels } from "../_components/buy-again-labels";
 import { InvoiceLinkBlock } from "../_components/invoice-link";
+import { LiveOrderRefresh } from "../_components/live-order-refresh";
 import { OrderTimeline } from "../_components/order-timeline";
 import {
   createOrdersApiClient,
@@ -23,9 +24,11 @@ import {
   type OrderSummary,
 } from "../_components/orders-api";
 import { PickupCredentialsBlock } from "../_components/pickup-credentials";
+import { readyStageCopy } from "../_components/ready-stage";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -85,6 +88,8 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     raw(key: string): unknown;
   };
 
+  const commonT = createTranslator({ locale, messages, namespace: "common" });
+
   const api = createOrdersApiClient(() => accessToken);
 
   let order: OrderDetail;
@@ -107,7 +112,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.paymentCod"),
       confirmed: t("timeline.confirmed"),
       processing: t("timeline.processing"),
-      ready: t("timeline.ready"),
+      ready: readyStageCopy(order.fulfilment, t("timeline.ready"), t("timeline.readyForRider")),
       shipped: t("timeline.shipped"),
       delivered: t("timeline.delivered"),
       // COD: no money is held or released by the platform, so don't say "released".
@@ -136,12 +141,20 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.explain.paymentCod"),
       confirmed: t("timeline.explain.confirmed"),
       processing: t("timeline.explain.processing"),
-      ready: t("timeline.explain.ready"),
+      ready: readyStageCopy(
+        order.fulfilment,
+        t("timeline.explain.ready"),
+        t("timeline.explain.readyForRider"),
+      ),
       shipped: t("timeline.explain.shipped"),
       delivered: t("timeline.explain.delivered"),
       completed: t("timeline.explain.completed"),
       cancelled: t("timeline.explain.cancelled"),
       refunded: t("timeline.explain.refunded"),
+    },
+    paymentPending: {
+      label: t("list.paymentPending"),
+      explain: t("list.paymentPendingHint"),
     },
     now: t("timeline.now"),
   };
@@ -161,7 +174,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // Pay at the door (flag pay_at_door) — COD delivery only; failures degrade to
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
-  if (courierDelivery && order.payment_mode === "cod") {
+  // A finished delivery has nothing left to pay or hand over (#1601).
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
+  if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
       doorPayment = door.enabled ? door : null;
@@ -185,6 +200,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
 
   const content = (
     <section className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-6">
+      <LiveOrderRefresh status={order.status} />
       <header className="space-y-2 lg:col-span-2 min-w-0">
         <Link
           href={`/${locale}/account/orders`}
@@ -201,7 +217,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ? t("detail.fulfilmentPickup")
             : t("detail.fulfilmentDelivery")}
           {" · "}
-          {order.payment_mode === "cod" ? t("list.paymentCod") : t("list.paymentPrepaid")}
+          {order.payment_mode === "cod"
+            ? t("list.paymentCod")
+            : order.paid
+              ? t("list.paymentPrepaid")
+              : t("list.paymentPending")}
         </p>
         {(order.discount_ngwee ?? 0) > 0 ? (
           <OrderYouSavedLine
@@ -227,14 +247,22 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <OrderTimeline
             timeline={order.timeline}
             labels={timelineLabels}
+            locale={locale}
             paymentMode={order.payment_mode}
+            paid={order.paid}
           />
         </div>
 
         {courierDelivery ? (
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
-              delivery={courierDelivery}
+              // Paid by mobile money at the door: no cash is owed, so the cash line must go.
+              delivery={
+                doorPayment?.settled_via === "mobile_money"
+                  ? { ...courierDelivery, cod_amount_ngwee: 0 }
+                  : courierDelivery
+              }
+              locale={locale}
               labels={{
                 title: t("courier.title"),
                 courier: t("courier.courier"),
@@ -247,10 +275,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                   failed: t("courier.statuses.failed"),
                   cancelled: t("courier.statuses.cancelled"),
                 },
-                codDue: (amount) =>
-                  doorPayment
-                    ? t("doorPay.amountDue", { amount })
-                    : t("courier.codDue", { amount }),
+                // Cash is always the stated way to pay; mobile money is an extra
+                // option offered by the door-payment block when the flag is on.
+                codDue: (amount) => t("courier.codDue", { amount }),
                 handoverTitle: t("courier.handoverTitle"),
                 handoverBody: t("courier.handoverBody"),
                 handoverAria: (code) => t("courier.handoverAria", { code }),
@@ -268,7 +295,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               initial={doorPayment}
               labels={{
                 title: t("doorPay.title"),
-                intro: (amount) => t("doorPay.intro", { amount }),
+                intro: t.raw("doorPay.intro") as string,
                 waitingRider: t("doorPay.waitingRider"),
                 payNow: t("doorPay.payNow"),
                 sending: t("doorPay.sending"),
@@ -279,10 +306,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 checkStatus: t("doorPay.checkStatus"),
                 checking: t("doorPay.checking"),
                 failed: t("doorPay.failed"),
-                attemptsLeft: (count) => t("doorPay.attemptsLeft", { count }),
+                attemptsLeftOne: t.raw("doorPay.attemptsLeftOne") as string,
+                attemptsLeftOther: t.raw("doorPay.attemptsLeftOther") as string,
                 noAttemptsLeft: t("doorPay.noAttemptsLeft"),
                 paid: t("doorPay.paid"),
-                cash: (amount) => t("doorPay.cash", { amount }),
+                cash: t.raw("doorPay.cash") as string,
+                apiErrors: apiErrorMessages((key) => commonT(key as never)),
                 errors: {
                   invalidPhone: t("doorPay.errors.invalidPhone"),
                   operatorUnsupported: t("doorPay.errors.operatorUnsupported"),
@@ -297,6 +326,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? null : (
           <div className="min-w-0 order-6">
             <DispatchTimeline
+              locale={locale}
               fulfilment={order.fulfilment}
               status={order.status}
               courier={dispatchDetails.courier}
@@ -324,6 +354,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {order.pickup ? (
           <div className="min-w-0 order-7">
             <PickupCredentialsBlock
+              orderId={order.id}
               pickup={order.pickup}
               labels={{
                 title: t("pickup.title"),
@@ -331,6 +362,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 pinLabel: t("pickup.pinLabel"),
                 stubBody: t("pickup.stubBody"),
                 pinAria: String(t.raw("pickup.pinAria")),
+                qrRefreshing: t("pickup.qrRefreshing"),
                 sentToRecipient: t("gift.pinSentToRecipient"),
               }}
             />
@@ -353,11 +385,14 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         <div className="min-w-0 order-10">
           <InvoiceLinkBlock
             invoice={order.invoice}
+            orderId={order.id}
+            accessToken={accessToken}
             labels={{
               title: t("invoice.title"),
               download: t("invoice.download"),
               stubHelp: t("invoice.stubHelp"),
               unavailable: t("invoice.unavailable"),
+              error: t("invoice.error"),
             }}
           />
         </div>

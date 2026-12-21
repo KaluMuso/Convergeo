@@ -83,9 +83,7 @@ def _rate_limit_vendor(request: Request, user_id: str, service_client: _ServiceR
 def _purge_expired_cache() -> None:
     now = time.monotonic()
     expired = [
-        key
-        for key, (cached_at, _) in _cache.items()
-        if now - cached_at > _CACHE_TTL_SECONDS
+        key for key, (cached_at, _) in _cache.items() if now - cached_at > _CACHE_TTL_SECONDS
     ]
     for key in expired:
         _cache.pop(key, None)

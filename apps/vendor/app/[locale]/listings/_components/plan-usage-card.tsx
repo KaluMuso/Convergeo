@@ -92,14 +92,17 @@ export function PlanUsageCard({ locale, refreshKey = 0 }: PlanUsageCardProps) {
             count: status.listing_count,
             max: status.effective_max_listings,
           })
-        : t("plans.usage", { count: status.listing_count, max: status.effective_max_listings });
+        : t("plans.usage", {
+            count: status.listing_count,
+            max: status.effective_max_listings,
+          });
   const showPrompt = status.at_limit && status.limited_by === "plan";
 
   return (
     <section
       data-testid="vendor-plan-card"
       aria-labelledby="vendor-plan-heading"
-      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-4"
+      className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="vendor-plan-heading" className="text-base font-semibold text-text">

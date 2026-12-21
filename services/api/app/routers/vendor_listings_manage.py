@@ -17,6 +17,7 @@ from app.schemas.vendor_listing import (
     VendorListingEvidenceImage,
 )
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.customer_cache.listing_revalidate import revalidate_listing_change
 from app.services.inventory.adjustment import adjust_stock, stock_context
 from app.services.kyc.caps import (
     enforce_publish_limit,
@@ -26,6 +27,7 @@ from app.services.kyc.caps import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.field_errors import (
+    COMPARE_AT_MAX_MULTIPLE,
     issues_from_validation_error,
     listing_field_error,
     map_listing_db_error,
@@ -37,7 +39,7 @@ from app.services.listings.price_guards import (
 from app.services.moderation.prohibited import screen_listing
 from app.services.moderation.prohibited_flags import record_prohibited_listing_attempt
 from app.services.stock.revalidate import CartLineSnapshot, RevalidateResult, revalidate_lines
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 router = APIRouter(
@@ -166,6 +168,16 @@ class ListingUpdateRequest(StrictModel):
                 "compare_at_ngwee",
                 "compare_at_ngwee must be greater than price_ngwee",
                 "compare_at_too_low",
+            )
+        if (
+            self.compare_at_ngwee is not None
+            and self.price_ngwee is not None
+            and self.compare_at_ngwee > self.price_ngwee * COMPARE_AT_MAX_MULTIPLE
+        ):
+            raise field_value_error(
+                "compare_at_ngwee",
+                "compare_at_ngwee must be at most 2x price_ngwee",
+                "compare_at_too_high",
             )
         return self
 
@@ -704,8 +716,12 @@ def _apply_listing_update(
         if "compare_at_ngwee" in update_payload
         else listing.get("compare_at_ngwee")
     )
+    # Only enforce the 2x cap when this edit touches the price or the compare-at, so
+    # a legacy row never blocks an unrelated edit (e.g. stock).
     assert_compare_at_above_price(
-        new_compare_at, int(update_payload.get("price_ngwee", old_price))
+        new_compare_at,
+        int(update_payload.get("price_ngwee", old_price)),
+        enforce_cap="compare_at_ngwee" in update_payload or "price_ngwee" in update_payload,
     )
     price_changed = (
         (body.price_ngwee is not None and int(body.price_ngwee) != old_price)
@@ -817,6 +833,7 @@ async def update_vendor_listing(
     body: ListingUpdateRequest,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> ListingUpdateResponse:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     listing = _load_listing(service_client, listing_id)
@@ -852,6 +869,12 @@ async def update_vendor_listing(
         vendor=vendor,
     )
     refreshed = _load_listing(service_client, listing_id)
+    background_tasks.add_task(
+        revalidate_listing_change,
+        service_client,
+        listing_id=listing_id,
+        product_id=str(listing.get("product_id") or "") or None,
+    )
     return ListingUpdateResponse(
         listing=_to_listing_summary(refreshed if refreshed else updated),
         cart_revalidation=revalidation,
@@ -891,10 +914,11 @@ async def adjust_listing_stock(
     body: StockAdjustRequest,
     owner: Annotated[tuple[str, str], Depends(_stock_owner)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> dict[str, Any]:
     # RPC rechecks owner, location, units and current mode under locks. Never
     # precompute an absolute replacement or mutate reservations in this router.
-    return adjust_stock(
+    result = adjust_stock(
         service_client,
         p_actor_id=owner[1],
         p_vendor_id=owner[0],
@@ -906,6 +930,10 @@ async def adjust_listing_stock(
         p_sale_unit=body.sale_unit,
         p_unit_step_milli=body.unit_step_milli,
     )
+    background_tasks.add_task(
+        revalidate_listing_change, service_client, listing_id=listing_id, product_id=None
+    )
+    return result
 
 
 @router.post("/{listing_id}/pause", response_model=ListingUpdateResponse)
@@ -913,12 +941,14 @@ async def pause_vendor_listing(
     listing_id: str,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> ListingUpdateResponse:
     return await update_vendor_listing(
         listing_id,
         ListingUpdateRequest(status="paused"),
         current_user,
         service_client,
+        background_tasks,
     )
 
 
@@ -927,12 +957,14 @@ async def unpause_vendor_listing(
     listing_id: str,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> ListingUpdateResponse:
     return await update_vendor_listing(
         listing_id,
         ListingUpdateRequest(status="active"),
         current_user,
         service_client,
+        background_tasks,
     )
 
 

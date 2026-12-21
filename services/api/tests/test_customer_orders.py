@@ -25,6 +25,7 @@ DELIVERY_TIMELINE = [
     "payment_held",
     "confirmed",
     "processing",
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -364,6 +365,44 @@ def test_timeline_mapping_per_state(
     assert states[status if status != "cancelled" else "cancelled"] in {"current", "completed"}
 
 
+def test_delivery_ready_waits_for_the_rider_and_is_not_on_the_way() -> None:
+    """#1826: status ready with no rider must not light the shipped step."""
+    timeline = build_customer_timeline(
+        status="ready",
+        fulfilment="delivery",
+        cod=False,
+        paid=True,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {"to_status": "ready", "created_at": "2026-07-10T11:00:00Z"},
+        ],
+    )
+    states = _step_states(timeline)
+    assert states["ready"] == "current"
+    assert states["shipped"] == "upcoming"
+
+
+def test_delivery_shipped_is_on_the_way_only_after_ready() -> None:
+    timeline = build_customer_timeline(
+        status="shipped",
+        fulfilment="delivery",
+        cod=False,
+        paid=True,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {"to_status": "ready", "created_at": "2026-07-10T11:00:00Z"},
+            {"to_status": "shipped", "created_at": "2026-07-10T12:00:00Z"},
+        ],
+    )
+    states = _step_states(timeline)
+    assert states["ready"] == "completed"
+    assert states["shipped"] == "current"
+
+
 def test_timeline_cod_uses_payment_cod_step() -> None:
     timeline = build_customer_timeline(
         status="placed",
@@ -561,7 +600,10 @@ def test_pickup_with_issued_credentials_shows_qr_and_pin(
     expected = _seed_pickup_credentials(fake_client, pin=None)
     pickup = _get_pickup(monkeypatch, fake_client)
     assert pickup is not None
-    assert pickup["qr_token"] == "qr-token-abc"
+    from app.services.pickup.tokens import parse_rotating_pickup_qr_token
+
+    parsed = parse_rotating_pickup_qr_token(str(pickup["qr_token"]))
+    assert parsed.order_id == ORDER_A_ID
     assert pickup["pin"] == expected
     assert pickup["stub"] is False
 
@@ -583,7 +625,7 @@ def test_pickup_legacy_random_pin_is_not_revealed(
     pickup = _get_pickup(monkeypatch, fake_client)
     assert pickup is not None
     assert pickup["pin"] is None
-    assert pickup["qr_token"] == "qr-token-abc"
+    assert str(pickup["qr_token"]).startswith("r1.")
 
 
 def test_pickup_credentials_hidden_for_gift_payer(
@@ -646,3 +688,88 @@ def test_invoice_link_stub_when_invoice_exists(
         assert invoice["download_url"] == f"/account/orders/{ORDER_A_ID}/invoice"
 
     app.dependency_overrides.clear()
+
+
+def test_pickup_qr_endpoint_mints_fresh_token_and_404s_when_not_ready(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.services.pickup.tokens import parse_rotating_pickup_qr_token
+
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-signing-secret")
+    _seed_vendor(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, status="ready", fulfilment="pickup")
+    _seed_items(fake_client, ORDER_A_ID)
+    _seed_pickup_credentials(fake_client, pin=None)
+    _mock_auth(monkeypatch, CUSTOMER_A_ID)
+    service_wrapper = _mock_supabase(monkeypatch, fake_client)
+    app = create_app()
+    _apply_supabase_overrides(app, service_wrapper)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        ok = client.get(f"/account/orders/{ORDER_A_ID}/pickup-qr", headers=_auth_headers())
+        assert ok.status_code == 200
+        body = ok.json()
+        assert parse_rotating_pickup_qr_token(body["qr_token"]).order_id == ORDER_A_ID
+        assert body["qr_rotate_seconds"] == 60
+        for row in fake_client.tables["orders"].rows:
+            row["status"] = "processing"
+        gone = client.get(f"/account/orders/{ORDER_A_ID}/pickup-qr", headers=_auth_headers())
+        assert gone.status_code == 404
+    app.dependency_overrides.clear()
+
+
+def _placed_timeline(*, cod: bool, paid: bool, status: str = "placed") -> list[TimelineStepOut]:
+    return build_customer_timeline(
+        status=status,
+        fulfilment="delivery",
+        cod=cod,
+        paid=paid,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[{"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"}],
+    )
+
+
+def test_timeline_cash_order_placed_is_done_and_seller_has_not_confirmed() -> None:
+    states = _step_states(_placed_timeline(cod=True, paid=False))
+    assert states["placed"] == "completed"
+    assert states["payment_cod"] == "completed"
+    # The seller has not said yes: "confirmed" must not claim to be live.
+    assert states["confirmed"] == "upcoming"
+    assert "current" not in states.values()
+
+
+def test_timeline_unpaid_prepaid_order_waits_on_payment_not_on_placed() -> None:
+    states = _step_states(_placed_timeline(cod=False, paid=False))
+    assert states["placed"] == "completed"
+    assert states["payment_held"] == "current"
+    assert states["confirmed"] == "upcoming"
+
+
+def test_timeline_paid_prepaid_placed_order_differs_from_confirmed() -> None:
+    placed = _step_states(_placed_timeline(cod=False, paid=True))
+    assert placed["placed"] == "completed"
+    assert placed["payment_held"] == "completed"
+    assert placed["confirmed"] == "upcoming"
+    confirmed = _step_states(_placed_timeline(cod=False, paid=True, status="confirmed"))
+    assert confirmed["confirmed"] == "current"
+
+
+def test_timeline_cancelled_before_confirmation_keeps_placed_done() -> None:
+    timeline = build_customer_timeline(
+        status="cancelled",
+        fulfilment="delivery",
+        cod=True,
+        paid=False,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {
+                "from_status": "placed",
+                "to_status": "cancelled",
+                "created_at": "2026-07-10T10:02:00Z",
+            },
+        ],
+    )
+    assert _step_states(timeline)["placed"] == "completed"

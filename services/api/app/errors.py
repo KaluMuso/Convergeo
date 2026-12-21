@@ -150,7 +150,7 @@ def unhandled_exception_handler(request: Request, exc: Exception) -> JSONRespons
             status_code=409,
             content=build_error_envelope(
                 code="catalog.moderation_hold",
-                message="This item was taken down by Vergeo5 moderation. Contact support.",
+                message="This item was taken down by Convergeo moderation. Contact support.",
                 request_id=request_id,
             ),
             headers={"X-Request-ID": request_id},

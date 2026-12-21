@@ -14,6 +14,8 @@ export type CatalogListing = {
   title: string;
   productSlug: string | null;
   vendorName: string;
+  /** Public vendor slug when the catalogue API exposes it (optional). */
+  vendorSlug?: string | null;
   priceNgwee: number;
   /** Optional compare-at price in ngwee; struck through when > priceNgwee. */
   oldNgwee?: number;

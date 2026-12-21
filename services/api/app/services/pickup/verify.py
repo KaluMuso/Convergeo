@@ -17,7 +17,7 @@ from app.services.orders.state import (
 )
 from app.services.pickup.tokens import (
     PickupTokenPayload,
-    parse_pickup_qr_token,
+    parse_rotating_pickup_qr_token,
     verify_pin,
 )
 
@@ -176,7 +176,14 @@ def verify_pickup_by_qr(
     actor_id: str,
     note: str = "Pickup verified via QR",
 ) -> PickupVerifyResult:
-    payload = parse_pickup_qr_token(qr_token)
+    try:
+        payload = parse_rotating_pickup_qr_token(qr_token)
+    except ValueError as exc:
+        raise AppError(
+            code="pickup_token_stale",
+            message="Pickup QR has expired. Ask the customer for the current code or PIN.",
+            http_status=409,
+        ) from exc
     return _verify_pickup(
         order_id=payload.order_id,
         vendor_id=vendor_id,

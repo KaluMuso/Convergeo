@@ -26,6 +26,7 @@ function allVisible(): VendorNavCapabilities {
     jobs: true,
     clips: true,
     reviews: true,
+    questions: true,
     profile: true,
     payouts: true,
     disputes: true,
@@ -66,6 +67,7 @@ describe("filterVendorNavGroups", () => {
       jobs: false,
       clips: false,
       reviews: false,
+      questions: false,
       offers: false,
       coupons: false,
     });
@@ -96,6 +98,7 @@ describe("mobile More menu", () => {
       jobs: false,
       clips: false,
       reviews: false,
+      questions: false,
       profile: false,
       payouts: false,
       disputes: false,

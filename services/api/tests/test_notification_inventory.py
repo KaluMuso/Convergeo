@@ -1,7 +1,7 @@
 """Email + in-app coverage for every transactional notification (SMS/WhatsApp off).
 
 Guards: no template can be enqueued without an inventory entry, every transactional entry
-has branded Vergeo5 email copy and an in-app row, a missing/unknown template is never sent
+has branded Convergeo email copy and an in-app row, a missing/unknown template is never sent
 as a receipt, and a pickup PIN never reaches an email.
 """
 
@@ -117,7 +117,7 @@ def test_transactional_template_has_email_and_stream(template: str) -> None:
 def test_email_copy_is_branded_and_clean(template: str) -> None:
     subject, body, subject_key, body_key = render_email_html(template, payload=dict(SAMPLE))
     text = f"{subject} {body}".lower()
-    assert subject.startswith("[Vergeo5 ")
+    assert subject.startswith("[Convergeo ")
     assert "vergeo5" in body.lower()
     for banned in PHRASES_BANNED:
         if banned in ("{", "}"):
@@ -128,6 +128,28 @@ def test_email_copy_is_branded_and_clean(template: str) -> None:
         assert "receipt" not in text or template in {"payment_received"}, template
     assert subject_key.startswith("notifications.email.")
     assert body_key.startswith("notifications.email.")
+
+
+def test_delivery_ready_email_waits_for_a_rider() -> None:
+    _, waiting, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "ready", "fulfilment": "delivery"},
+    )
+    assert "waiting for a rider to collect it" in waiting
+    assert "on its way" not in waiting.lower()
+    assert "ready for pickup" not in waiting.lower()
+
+    _, pickup, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "ready", "fulfilment": "pickup"},
+    )
+    assert "ready for pickup" in pickup.lower()
+
+    _, shipped, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "shipped", "fulfilment": "delivery"},
+    )
+    assert "on its way" in shipped.lower()
 
 
 def test_ready_pickup_email_never_contains_the_pin() -> None:
@@ -259,10 +281,12 @@ class _Table:
                 err.code = "23505"  # type: ignore[attr-defined]
                 raise err
             self.rows.append(copy.deepcopy(self._payload))
+            self.rows[-1].setdefault("updated_at", "v0")  # mirrors the real column default
             return SimpleNamespace(data=[self._payload])
         if self._op == "update":
             for row in match:
                 row.update(copy.deepcopy(self._payload))
+                row["updated_at"] = f"v{int(str(row.get('updated_at', 'v0'))[1:]) + 1}"  # trigger
             return SimpleNamespace(data=[copy.deepcopy(r) for r in match])
         data = [copy.deepcopy(r) for r in match]
         return SimpleNamespace(data=(data[0] if data else None) if self._single else data)
@@ -313,6 +337,7 @@ def _enqueue(
             "status": "pending",
             "attempts": 0,
             "next_retry_at": None,
+            "updated_at": "v0",
         }
     )
 

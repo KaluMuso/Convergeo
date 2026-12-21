@@ -478,6 +478,31 @@ class TestVendorVariantsEndpoint:
         assert params["p_variants"][1]["price_ngwee"] == 25_000
         assert params["p_groups"][0]["values"][0] == {"label": "Red", "swatch_hex": "#C0392B"}
 
+    def test_empty_put_on_listing_without_options_is_a_noop(
+        self, vendor_api: tuple[TestClient, _Store]
+    ) -> None:
+        """Prod returned 422 saveFailed for an empty save on an option-less listing."""
+        client, store = vendor_api
+        store.tables["listing_option_groups"].clear()
+        store.tables["listing_option_values"].clear()
+        store.tables["vendor_listing_variants"].clear()
+        response = client.put(
+            f"/vendor/listings/{LISTING}/variants", json={"groups": [], "variants": []}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["groups"] == []
+        assert store.rpc_calls == []
+
+    def test_empty_put_still_clears_existing_options(
+        self, vendor_api: tuple[TestClient, _Store]
+    ) -> None:
+        client, store = vendor_api
+        response = client.put(
+            f"/vendor/listings/{LISTING}/variants", json={"groups": [], "variants": []}
+        )
+        assert response.status_code == 200, response.text
+        assert [name for name, _ in store.rpc_calls] == ["vendor_replace_listing_variants"]
+
     def test_put_rejects_other_vendors_listing(self, vendor_api: tuple[TestClient, _Store]) -> None:
         client, store = vendor_api
         response = client.put(f"/vendor/listings/{OTHER_LISTING}/variants", json=_put_body())

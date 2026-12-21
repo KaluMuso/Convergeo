@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ThemeProvider } from "@vergeo/ui/src/theme-provider";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import common from "../../../../../../packages/i18n/messages/en/common.json";
+
+const patchPreferences = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => "/en/account/preferences",
+}));
+
+vi.mock("./account-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./account-api")>();
+  return {
+    ...actual,
+    createAccountApiClient: () => ({ patchPreferences }),
+  };
+});
+
+import { PreferencesForm, type PreferencesFormLabels } from "./preferences-form";
+
+function renderForm(initialPrefs: { whatsapp: boolean; sms: boolean; email: boolean }) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={{ common }}>
+      <ThemeProvider>
+        <PreferencesForm
+          accessToken="token"
+          locale="en"
+          initialPrefs={initialPrefs}
+          labels={labels}
+          localeSwitcherLabels={localeSwitcherLabels}
+        />
+      </ThemeProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+const localeSwitcherLabels = {
+  ariaLabel: "Language",
+  names: { en: "English", bem: "Bemba", nya: "Nyanja", fr: "French" },
+};
+
+const labels: PreferencesFormLabels = {
+  themeTitle: "Display",
+  themeDescription: "Theme",
+  themeLight: "Light",
+  themeDark: "Dark",
+  themeSystem: "System",
+  notificationsTitle: "Notifications",
+  whatsapp: "WhatsApp",
+  whatsappHelp: "Order updates",
+  sms: "SMS",
+  smsHelp: "SMS help",
+  email: "Email",
+  emailHelp: "Email help",
+  save: "Save",
+  saving: "Saving",
+  saved: "Saved",
+  error: "Error",
+};
+
+beforeEach(() => {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("PreferencesForm", () => {
+  it("shows WhatsApp off when the API reports no opt-in timestamp", () => {
+    renderForm({ whatsapp: false, sms: true, email: true });
+
+    expect(screen.getByRole("switch", { name: /WhatsApp/ })).not.toBeChecked();
+  });
+
+  it("sends whatsapp true when the buyer turns the toggle on and saves", async () => {
+    patchPreferences.mockResolvedValue({
+      notif_prefs: { whatsapp: true, sms: true, email: true },
+      whatsapp_opt_in_at: "2026-12-07T12:00:00+00:00",
+      onboarding: { interests: [], completed_at: null },
+    });
+    const user = userEvent.setup();
+    renderForm({ whatsapp: false, sms: true, email: true });
+
+    await user.click(screen.getByRole("switch", { name: /WhatsApp/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patchPreferences).toHaveBeenCalledWith({
+        whatsapp: true,
+        sms: true,
+        email: true,
+      }),
+    );
+    await waitFor(() => expect(screen.getByRole("switch", { name: /WhatsApp/ })).toBeChecked());
+  });
+});

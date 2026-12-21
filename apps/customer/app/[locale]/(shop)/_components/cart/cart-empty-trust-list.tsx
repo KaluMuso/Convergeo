@@ -1,5 +1,3 @@
-"use client";
-
 import { LcPackage, LcShieldCheck, LcTruck } from "@vergeo/ui/src/lucide-icons";
 
 import { CustomerTrustStrip } from "@/components/customer-trust-strip";

@@ -138,14 +138,12 @@ def _ensure_customer_phone(db: PgConn) -> None:
 
 
 def _set_flag(db: PgConn, enabled: bool) -> bool:
-    prior = db.run(
-        "SELECT enabled::text FROM public.feature_flags WHERE flag = 'abandoned_cart';"
-    )
+    prior = db.run("SELECT enabled::text FROM public.feature_flags WHERE flag = 'abandoned_cart';")
     previous = prior.rows[0] if prior.ok and prior.rows else "false"
     db.run(
         f"""
         UPDATE public.feature_flags
-        SET enabled = {'true' if enabled else 'false'}
+        SET enabled = {"true" if enabled else "false"}
         WHERE flag = 'abandoned_cart';
         """
     )
@@ -158,26 +156,38 @@ class TestFunnelSequenceIntegrity:
         _insert_checkout_group(db, group_id)
 
         emitters: list[tuple[str, Callable[[], dict[str, Any] | None]]] = [
-            ("checkout_start", lambda: emit_checkout_start(
-                checkout_group_id=group_id,
-                customer_id=CUSTOMER_ID,
-                snapshot={"step": "session_created"},
-            )),
-            ("step_complete", lambda: emit_step_complete(
-                checkout_group_id=group_id,
-                customer_id=CUSTOMER_ID,
-                snapshot={"step": "fulfilment"},
-            )),
-            ("payment_start", lambda: emit_payment_start_funnel(
-                checkout_group_id=group_id,
-                customer_id=CUSTOMER_ID,
-                snapshot={"method": "momo"},
-            )),
-            ("order_placed", lambda: emit_order_placed_funnel(
-                checkout_group_id=group_id,
-                customer_id=CUSTOMER_ID,
-                snapshot={"order_count": 1},
-            )),
+            (
+                "checkout_start",
+                lambda: emit_checkout_start(
+                    checkout_group_id=group_id,
+                    customer_id=CUSTOMER_ID,
+                    snapshot={"step": "session_created"},
+                ),
+            ),
+            (
+                "step_complete",
+                lambda: emit_step_complete(
+                    checkout_group_id=group_id,
+                    customer_id=CUSTOMER_ID,
+                    snapshot={"step": "fulfilment"},
+                ),
+            ),
+            (
+                "payment_start",
+                lambda: emit_payment_start_funnel(
+                    checkout_group_id=group_id,
+                    customer_id=CUSTOMER_ID,
+                    snapshot={"method": "momo"},
+                ),
+            ),
+            (
+                "order_placed",
+                lambda: emit_order_placed_funnel(
+                    checkout_group_id=group_id,
+                    customer_id=CUSTOMER_ID,
+                    snapshot={"order_count": 1},
+                ),
+            ),
         ]
 
         for _stage, emit in emitters:
@@ -381,6 +391,16 @@ class TestFlagGating:
 
         sweep_abandoned()
         assert any(row["stage"] == "abandoned" for row in _funnel_rows(db, group_id))
+        # The email waits for the delay (default 24h); the analytics event does not.
+        assert _outbox_count(db, group_id) == 0
+        db.run(
+            f"""
+            UPDATE public.funnel_events
+            SET created_at = timezone('utc', now()) - interval '25 hours'
+            WHERE checkout_group_id = '{group_id}' AND stage = 'abandoned';
+            """
+        )
+        sweep_abandoned()
         assert _outbox_count(db, group_id) == 1
         _set_flag(db, previous_flag)
 

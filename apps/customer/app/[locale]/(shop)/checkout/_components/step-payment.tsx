@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, createApiClient } from "@vergeo/config";
+import { ApiError, apiErrorSentence, createApiClient, type ApiErrorMessages } from "@vergeo/config";
 import { detectZambiaNetwork } from "@vergeo/config/zambia-network";
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
@@ -8,7 +8,7 @@ import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Radio } from "@vergeo/ui/src/radio";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   DEFAULT_COUNTRY_CODE,
@@ -17,6 +17,9 @@ import {
   normalizeNationalNumber,
 } from "../../../(auth)/_components/auth-utils";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
+import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { PaymentRailChoice } from "./payment-rail-choice";
 
@@ -60,12 +63,18 @@ export type PaymentStepLabels = {
   /** Zamtel numbers cannot pay at checkout yet. */
   railZamtel?: string;
   codRejected: string;
+  /** Pilot: one open cash on delivery order per account. */
+  codOpenOrderLimit?: string;
   railRejected: string;
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */
   paymentsDisabled: string;
+  /** Plain-language sentences for API error codes (shared map); used before the generic `error`. */
+  apiErrors?: ApiErrorMessages;
   /** UX pass 4 — plain-language COD explainer. Templates use {amount} / {cap} / {total}. */
   codGuide?: PaymentCodGuideLabels;
+  /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
+  pilotOrderLimitTemplate?: string;
 };
 
 export type PaymentCodGuideLabels = {
@@ -130,6 +139,7 @@ type StepPaymentProps = {
   labels: PaymentStepLabels;
   onComplete: (payment: ValidatedPayment, options: PaymentOptions) => void | Promise<void>;
   preset?: PresetPayment;
+  pilotMaxOrderNgwee?: number | null;
 };
 
 function MethodOption({ selected, children }: { selected: boolean; children: ReactNode }) {
@@ -148,6 +158,30 @@ function MethodOption({ selected, children }: { selected: boolean; children: Rea
   );
 }
 
+/**
+ * The buyer's last explicit choice survives a checkout restart (reload, sign-in
+ * remount, a fresh checkout session). Without it every restart fell back to
+ * Mobile Money, so a cash pick could silently become an online payment.
+ */
+export const PAYMENT_METHOD_STORAGE_KEY = "vergeo5:checkout-payment-method:v1";
+
+export function readStoredPaymentMethod(): PaymentMethod | null {
+  try {
+    const value = window.sessionStorage.getItem(PAYMENT_METHOD_STORAGE_KEY);
+    return value === "momo" || value === "card" || value === "cod" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storePaymentMethod(method: PaymentMethod) {
+  try {
+    window.sessionStorage.setItem(PAYMENT_METHOD_STORAGE_KEY, method);
+  } catch {
+    // Storage blocked: the choice just does not survive a restart.
+  }
+}
+
 export function StepPayment({
   locale,
   sessionId,
@@ -155,13 +189,24 @@ export function StepPayment({
   labels,
   onComplete,
   preset,
+  pilotMaxOrderNgwee = null,
 }: StepPaymentProps) {
   const errorRef = useRef<HTMLParagraphElement | null>(null);
   const groupLabelId = useId();
+  const pilotCapNoticeId = useId();
   const [options, setOptions] = useState<PaymentOptions | null>(preset?.options ?? null);
-  const [method, setMethod] = useState<PaymentMethod>(
-    preset && !preset.methods.includes("momo") ? "card" : "momo",
+  const [method, setMethodState] = useState<PaymentMethod>(() =>
+    preset
+      ? !preset.methods.includes("momo")
+        ? "card"
+        : "momo"
+      : (readStoredPaymentMethod() ?? "momo"),
   );
+  const setMethod = (next: PaymentMethod) => {
+    setMethodState(next);
+    // The pay-later (preset) flow must not overwrite the single-checkout choice.
+    if (!preset) storePaymentMethod(next);
+  };
   const [rail, setRail] = useState<MomoRail>("mtn");
   const [nationalNumber, setNationalNumber] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -184,6 +229,16 @@ export function StepPayment({
       ? (labels.railMismatch ?? labels.railRejected)
       : null;
 
+  const overPilotCap = useMemo(
+    () => (options ? isOverPilotOrderCap(options.total_ngwee, pilotMaxOrderNgwee) : false),
+    [options, pilotMaxOrderNgwee],
+  );
+  const pilotCapMessage = useMemo(() => {
+    const template = labels.pilotOrderLimitTemplate;
+    if (!overPilotCap || pilotMaxOrderNgwee == null || !template) return null;
+    return pilotOrderLimitMessage(template, pilotMaxOrderNgwee);
+  }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
+
   useEffect(() => {
     if (preset) {
       return;
@@ -205,10 +260,10 @@ export function StepPayment({
           if (available) {
             const first = available[0];
             if (first && !available.includes(method)) {
-              setMethod(first);
+              setMethodState(first);
             }
           } else if (!response.cod_eligible && method === "cod") {
-            setMethod("momo");
+            setMethodState("momo");
           }
         }
       } catch {
@@ -274,7 +329,7 @@ export function StepPayment({
             ? labels.paymentsDisabled
             : error instanceof ApiError && error.code === "checkout.invalid_payer_number"
               ? labels.invalidPayer
-              : labels.error,
+              : (apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error),
         );
         setLoading(false);
       }
@@ -320,6 +375,10 @@ export function StepPayment({
           setErrorMessage(labels.codRejected);
           return;
         }
+        if (error.code === "checkout.cod_open_order_limit") {
+          setErrorMessage(labels.codOpenOrderLimit ?? labels.codRejected);
+          return;
+        }
         if (error.code === "checkout.rail_not_allowed") {
           setErrorMessage(labels.railRejected);
           return;
@@ -341,7 +400,7 @@ export function StepPayment({
           return;
         }
       }
-      setErrorMessage(labels.error);
+      setErrorMessage(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error);
     } finally {
       setLoading(false);
     }
@@ -366,7 +425,7 @@ export function StepPayment({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <h2 id={groupLabelId} className="font-display text-h2 text-display-ink">
+        <h2 id={groupLabelId} {...checkoutStepHeadingProps()}>
           {labels.title}
         </h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
@@ -613,6 +672,10 @@ export function StepPayment({
         <span ref={errorRef} className="sr-only" aria-hidden="true" />
       ) : null}
 
+      {pilotCapMessage ? (
+        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+      ) : null}
+
       {nothingOffered ? (
         <p
           role="alert"
@@ -625,10 +688,12 @@ export function StepPayment({
         <Button
           type="button"
           size="lg"
-          className="w-full"
+          className="w-full min-h-11"
           loading={loading}
           loadingLabel={labels.loading}
-          disabled={loading || (method === "momo" && networkProblem !== null)}
+          disabled={loading || overPilotCap || (method === "momo" && networkProblem !== null)}
+          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+          data-testid="checkout-payment-continue"
           onClick={() => {
             void handleSubmit();
           }}

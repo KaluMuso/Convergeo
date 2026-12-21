@@ -96,7 +96,9 @@ def _fixture_payload_for(template_id: str, base: dict[str, Any]) -> dict[str, An
         payload["deposit_ngwee"] = MONEY_NGEWEE
         payload["total_job_ngwee"] = MONEY_NGEWEE * 2
     elif template_id == "compliance_confirmation":
-        payload["confirmation_body"] = "You have been unsubscribed from Vergeo5 marketing messages."
+        payload["confirmation_body"] = (
+            "You have been unsubscribed from Convergeo marketing messages."
+        )
     elif template_id == "event_cancelled":
         payload["event_title"] = "Jazz Night"
         payload["event_date"] = "15 Aug 2026, 18:00 UTC"
@@ -122,6 +124,8 @@ def _fixture_payload_for(template_id: str, base: dict[str, Any]) -> dict[str, An
         payload["amount_ngwee"] = MONEY_NGEWEE
     elif template_id == "payout_sent":
         payload["amount_ngwee"] = MONEY_NGEWEE
+        payload["fee_ngwee"] = 850
+        payload["net_ngwee"] = MONEY_NGEWEE - 850
         payload["destination_label"] = "MTN number ending 1234"
     elif template_id == "order_completed":
         payload["order_url"] = FIXTURE_TRACK
@@ -167,7 +171,7 @@ def test_payment_received_i18n_slot(base_payload: dict[str, Any]) -> None:
         "amount_ngwee": MONEY_NGEWEE,
         "i18n_slots": {
             "trust_narrative": (
-                f"K{MONEY_FORMATTED[1:]} yenu yikwata bwino na Vergeo5 mpaka kufika."
+                f"K{MONEY_FORMATTED[1:]} yenu yikwata bwino na Convergeo mpaka kufika."
             ),
         },
     }
@@ -180,7 +184,11 @@ def test_payment_received_i18n_slot(base_payload: dict[str, Any]) -> None:
     ("http_status", "error_code", "error_subcode", "message", "expected"),
     [
         (429, None, None, "Too many requests", FailureKind.RETRYABLE),
-        (500, None, None, "Internal error", FailureKind.RETRYABLE),
+        (503, None, None, "Service unavailable", FailureKind.RETRYABLE),
+        (500, None, None, "Internal error", FailureKind.UNCERTAIN),
+        (502, None, None, "Bad gateway", FailureKind.UNCERTAIN),
+        (504, None, None, "Gateway timeout", FailureKind.UNCERTAIN),
+        (408, None, None, "Request timeout", FailureKind.UNCERTAIN),
         (400, 100, 132001, "Template name does not exist", FailureKind.PERMANENT),
         (400, 100, 131026, "Recipient is not a valid WhatsApp user", FailureKind.PERMANENT),
         (400, 100, 132000, "Number of parameters does not match", FailureKind.PERMANENT),
@@ -235,6 +243,7 @@ async def test_send_builds_cloud_api_payload_contract(monkeypatch: pytest.Monkey
 
     result = await adapter.send(message)
     assert result.success is True
+    assert result.provider_message_id == "wamid.test"
 
     assert captured["url"] == "https://graph.facebook.com/v23.0/1234567890/messages"
     assert captured["headers"]["authorization"] == "Bearer test-token"
@@ -353,3 +362,61 @@ def test_access_token_fallback_env(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
     asyncio.run(_run())
+
+
+def test_payout_sent_maps_gross_fee_net_destination() -> None:
+    from app.services.notifications.templates.whatsapp import _map_payout_sent
+
+    assert _map_payout_sent(
+        {
+            "amount_ngwee": 15_000,
+            "fee_ngwee": 850,
+            "net_ngwee": 14_150,
+            "destination_label": "MTN ••9005",
+        }
+    ) == ("K150.00", "K8.50", "K141.50", "MTN ••9005")
+    # Platform absorbs the fee: K0.00 and net equals gross.
+    assert _map_payout_sent({"amount_ngwee": 1_726, "fee_ngwee": 0}) == (
+        "K17.26",
+        "K0.00",
+        "K17.26",
+        "Mobile Money number",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (httpx.ReadTimeout("slow"), FailureKind.UNCERTAIN),
+        (httpx.RemoteProtocolError("dropped"), FailureKind.UNCERTAIN),
+        (httpx.ConnectTimeout("no route"), FailureKind.RETRYABLE),
+        (httpx.ConnectError("refused"), FailureKind.RETRYABLE),
+    ],
+)
+async def test_transport_errors_are_uncertain_unless_the_request_never_left(
+    monkeypatch: pytest.MonkeyPatch,
+    error: httpx.HTTPError,
+    expected: FailureKind,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise error
+
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "1234567890")
+    adapter = WhatsAppAdapter(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    message = OutboxMessage(
+        id="outbox-t",
+        dedupe_key="order_confirmed:ord-timeout:whatsapp",
+        channel="whatsapp",
+        template="order_confirmed",
+        payload=_fixture_payload_for(
+            "order_confirmed",
+            {"to": FIXTURE_TO, "locale": "en", "order_reference": FIXTURE_ORDER},
+        ),
+    )
+
+    result = await adapter.send(message)
+
+    assert result.success is False
+    assert result.failure_kind == expected

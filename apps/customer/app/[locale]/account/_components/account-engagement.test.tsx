@@ -16,6 +16,7 @@ import { AccountOverview } from "./account-overview";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/account",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
@@ -40,6 +41,7 @@ const navLabels = {
   ariaLabel: accountMessages.title,
   overview: accountMessages.nav.overview,
   orders: accountMessages.nav.orders,
+  returns: accountMessages.nav.returns,
   rewards: accountMessages.nav.rewards,
   tickets: accountMessages.nav.tickets,
   jobs: accountMessages.nav.jobs,
@@ -102,6 +104,9 @@ describe("AccountOverview", () => {
           ordersTitle: accountMessages.hub.ordersTitle,
           ordersBody: accountMessages.hub.ordersBody,
           ordersCta: accountMessages.hub.ordersCta,
+          returnsTitle: accountMessages.hub.returnsTitle,
+          returnsBody: accountMessages.hub.returnsBody,
+          returnsCta: accountMessages.hub.returnsCta,
           savedTitle: accountMessages.hub.savedTitle,
           savedEmpty: accountMessages.hub.savedEmpty,
           savedCount: accountMessages.hub.savedCount,
@@ -129,6 +134,9 @@ describe("AccountOverview", () => {
     expect(screen.getByTestId("account-overview")).toBeInTheDocument();
     expect(screen.getByTestId("account-hub-orders")).toHaveTextContent(
       accountMessages.hub.ordersTitle,
+    );
+    expect(screen.getByTestId("account-hub-returns")).toHaveTextContent(
+      accountMessages.hub.returnsTitle,
     );
     expect(screen.getByTestId("account-hub-saved")).toHaveTextContent(
       accountMessages.hub.savedEmpty,

@@ -24,7 +24,7 @@ import time
 from datetime import timedelta
 from typing import Annotated, Any, Protocol
 
-from app.core.auth import CurrentUser, get_current_user
+from app.core.auth import CurrentUser, _load_user_roles, get_current_user
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -34,7 +34,13 @@ from fastapi import APIRouter, Depends, Response
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
-_KIND_TO_SERIES = {"receipt": "RCP", "tax_invoice": "TAX"}
+# Stored series is "<prefix>-<year>", so filter by prefix.
+_KIND_TO_SERIES = {
+    "receipt": "RCT",
+    "invoice": "INV",
+    "tax_invoice": "INV",  # legacy alias
+    "credit_note": "CRN",
+}
 _RATE_LIMIT_PER_HOUR = 40
 _SIGNED_URL_TTL_SECONDS = 600
 _TOKEN_PARTS = 2
@@ -57,9 +63,21 @@ def _signing_secret() -> str:
     return secret
 
 
-def sign_invoice_token(*, order_id: str, subject_id: str, role: str, expires_at: int) -> str:
-    """HMAC-sign a short-lived download grant (order + principal + expiry)."""
-    payload = f"{order_id}:{subject_id}:{role}:{expires_at}"
+def _invoice_kind_token_value(kind: str | None) -> str:
+    return kind if kind is not None else ""
+
+
+def sign_invoice_token(
+    *,
+    order_id: str,
+    subject_id: str,
+    role: str,
+    expires_at: int,
+    kind: str | None = None,
+) -> str:
+    """HMAC-sign a short-lived download grant (order + principal + expiry + document kind)."""
+    kind_value = _invoice_kind_token_value(kind)
+    payload = f"{order_id}:{subject_id}:{role}:{expires_at}:{kind_value}"
     signature = hmac.new(
         _signing_secret().encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
     ).hexdigest()
@@ -67,11 +85,14 @@ def sign_invoice_token(*, order_id: str, subject_id: str, role: str, expires_at:
     return f"{encoded}.{signature}"
 
 
-def verify_invoice_token(token: str, *, order_id: str) -> tuple[str, str]:
-    """Return ``(subject_id, role)`` for a valid, unexpired token bound to ``order_id``.
+def verify_invoice_token(
+    token: str, *, order_id: str, kind: str | None = None
+) -> tuple[str, str]:
+    """Return ``(subject_id, role)`` for a valid, unexpired token bound to ``order_id`` and kind.
 
     Raises ``AppError`` (403) for tampered, malformed, expired, or order-mismatched tokens.
     """
+    expected_kind = _invoice_kind_token_value(kind)
     parts = token.split(".")
     if len(parts) != _TOKEN_PARTS:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
@@ -87,10 +108,14 @@ def verify_invoice_token(token: str, *, order_id: str) -> tuple[str, str]:
     if not hmac.compare_digest(expected, signature):
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
     fields = payload.split(":")
-    if len(fields) != 4:
+    if len(fields) == 4:
+        token_order, subject_id, role, expires_raw = fields
+        token_kind = ""
+    elif len(fields) == 5:
+        token_order, subject_id, role, expires_raw, token_kind = fields
+    else:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
-    token_order, subject_id, role, expires_raw = fields
-    if token_order != order_id:
+    if token_order != order_id or token_kind != expected_kind:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
     try:
         expires_at = int(expires_raw)
@@ -132,8 +157,9 @@ def _vendor_id_for_owner(service: _ServiceRoleClient, owner_user_id: str) -> str
     response = (
         scope_owner_vendor_query(
             service.client.table("vendors")
-        .select("id, owner_user_id")
-        .eq("owner_user_id", owner_user_id))
+            .select("id, owner_user_id")
+            .eq("owner_user_id", owner_user_id)
+        )
         .maybe_single()
         .execute()
     )
@@ -141,16 +167,26 @@ def _vendor_id_for_owner(service: _ServiceRoleClient, owner_user_id: str) -> str
     return str(row["id"]) if row and row.get("id") is not None else None
 
 
+_ADMIN_ROLES = frozenset({"superadmin", "admin"})
+
+
 def authorize_invoice_access(
     service: _ServiceRoleClient,
     *,
     order_id: str,
     subject_id: str,
+    roles: frozenset[str] = frozenset(),
 ) -> str:
-    """Return the requester's role (``customer``/``vendor``) or raise 404 (no IDOR leak)."""
+    """Return the requester's role (``customer``/``vendor``/``admin``) or raise 404.
+
+    ``roles`` are the caller's LIVE roles (never taken from a token). Admins may read
+    any invoice (support); everyone else is owner-scoped with a uniform 404.
+    """
     order_row = _load_order(service, order_id)
     if order_row is None:
         raise _not_found()
+    if roles & _ADMIN_ROLES:
+        return "admin"
     if str(order_row.get("customer_id")) == subject_id:
         return "customer"
     vendor_id = _vendor_id_for_owner(service, subject_id)
@@ -172,7 +208,7 @@ def _load_invoice_snapshot(
         series = _KIND_TO_SERIES.get(kind)
         if series is None:
             raise AppError(code="invalid_request", message="Unknown invoice kind", http_status=400)
-        query = query.eq("series", series)
+        query = query.like("series", f"{series}-%")
     rows = _rows(query.order("created_at", desc=True).limit(1).execute())
     if not rows:
         raise _not_found()
@@ -218,7 +254,9 @@ def create_signed_invoice_url(
     kind: str | None = None,
 ) -> dict[str, Any]:
     """Owner-scoped: mint a short-lived signed link a browser can follow without a bearer."""
-    role = authorize_invoice_access(service, order_id=order_id, subject_id=current_user.id)
+    role = authorize_invoice_access(
+        service, order_id=order_id, subject_id=current_user.id, roles=current_user.roles
+    )
     _load_invoice_snapshot(service, order_id=order_id, kind=kind)  # 404 if not issued yet
     _rate_limit(service, current_user.id)
     expires_at = int(time.time()) + _SIGNED_URL_TTL_SECONDS
@@ -227,6 +265,7 @@ def create_signed_invoice_url(
         subject_id=current_user.id,
         role=role,
         expires_at=expires_at,
+        kind=kind,
     )
     suffix = f"&kind={kind}" if kind is not None else ""
     return {
@@ -243,9 +282,19 @@ def download_signed_invoice(
     kind: str | None = None,
 ) -> Response:
     """Public route guarded by an HMAC-signed, short-lived, order-bound token."""
-    subject_id, _role = verify_invoice_token(token, order_id=order_id)
-    # Re-check ownership against live data (defence in depth beyond the signature).
-    authorize_invoice_access(service, order_id=order_id, subject_id=subject_id)
+    subject_id, _role = verify_invoice_token(token, order_id=order_id, kind=kind)
+    # Re-check access against LIVE data (defence in depth beyond the signature):
+    # ownership, and for admins the current roles, so a revoked admin loses access.
+    authorize_invoice_access(
+        service,
+        order_id=order_id,
+        subject_id=subject_id,
+        roles=(
+            _load_user_roles(subject_id, service)  # type: ignore[arg-type]
+            if _role == "admin"
+            else frozenset()
+        ),
+    )
     snapshot = _load_invoice_snapshot(service, order_id=order_id, kind=kind)
     return _pdf_response(snapshot)
 
@@ -258,7 +307,9 @@ def download_invoice(
     kind: str | None = None,
 ) -> Response:
     """Bearer-authenticated owner-scoped invoice/receipt PDF stream. Non-owner => 404."""
-    authorize_invoice_access(service, order_id=order_id, subject_id=current_user.id)
+    authorize_invoice_access(
+        service, order_id=order_id, subject_id=current_user.id, roles=current_user.roles
+    )
     snapshot = _load_invoice_snapshot(service, order_id=order_id, kind=kind)
     _rate_limit(service, current_user.id)
     return _pdf_response(snapshot)

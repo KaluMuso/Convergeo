@@ -1,12 +1,12 @@
 "use client";
 
-import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ngweeToZmwInput } from "../[id]/edit/_lib/money";
 import {
   MAX_GROUPS,
+  MAX_VALUE_LABEL_LENGTH,
   generateMatrix,
   newKey,
   toPayload,
@@ -16,6 +16,7 @@ import {
   type VariantErrors,
   type VariantRowDraft,
 } from "../_lib/variant-matrix";
+import { parseVariantSaveError } from "../_lib/variant-save-errors";
 import { Button, FormField, Input, Spinner, Switch } from "../new/_lib/ui";
 
 import type { ListingVariantsResponse } from "../[id]/edit/_lib/manage-client";
@@ -39,6 +40,16 @@ export type VariantsEditorProps = {
   unsupportedReason?: "classE" | "wholesale" | "measured" | null;
 };
 
+const DEFAULT_SWATCH = "#888888";
+
+function emptyValue(display: GroupDraft["display"]) {
+  return {
+    key: newKey("value"),
+    label: "",
+    swatchHex: display === "swatch" ? DEFAULT_SWATCH : "",
+  };
+}
+
 function fromResponse(response: ListingVariantsResponse): {
   groups: GroupDraft[];
   rows: VariantRowDraft[];
@@ -50,7 +61,7 @@ function fromResponse(response: ListingVariantsResponse): {
     values: group.values.map((value) => ({
       key: newKey("value"),
       label: value.label,
-      swatchHex: value.swatch_hex ?? "",
+      swatchHex: value.swatch_hex ?? (group.display === "swatch" ? DEFAULT_SWATCH : ""),
     })),
   }));
   const rows: VariantRowDraft[] = response.variants
@@ -80,12 +91,17 @@ export function VariantsEditor({
   const [rows, setRows] = useState<VariantRowDraft[]>([]);
   const [errors, setErrors] = useState<VariantErrors>({});
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<{ kind: "saved" | "error"; message: string } | null>(null);
+  const [status, setStatus] = useState<{
+    kind: "saved" | "error";
+    message: string;
+  } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const clientRef = useRef(client);
+  clientRef.current = client;
 
   useEffect(() => {
     let cancelled = false;
-    client
+    clientRef.current
       .getVariants(listingId)
       .then((response) => {
         if (cancelled) {
@@ -109,11 +125,15 @@ export function VariantsEditor({
       cancelled = true;
     };
     // Load once per listing; never re-fetch (and wipe the vendor's draft) on re-render.
-  }, [client, listingId]);
+  }, [listingId]);
 
   const errorText = useCallback(
     (key: VariantErrorKey | undefined) =>
-      key ? t(`listings.variants.errors.${key}`, { max: MAX_GROUPS }) : undefined,
+      key
+        ? t(`listings.variants.errors.${key}`, {
+            max: key === "valueLabelTooLong" ? MAX_VALUE_LABEL_LENGTH : MAX_GROUPS,
+          })
+        : undefined,
     [t],
   );
 
@@ -147,46 +167,21 @@ export function VariantsEditor({
       setRows(draft.rows);
       setStatus({ kind: "saved", message: t("listings.variants.saved") });
     } catch (error) {
-      const apiFields =
-        error instanceof ApiError && Array.isArray(error.details.fields)
-          ? (error.details.fields as Array<{ field?: string; message?: string }>)
-          : [];
-      if (apiFields.length > 0) {
-        const nextErrors: VariantErrors = { ...found };
-        for (const entry of apiFields) {
-          const field = entry.field ?? "";
-          const variantMatch = /^variants\.(\d+)\.(?:price_ngwee|stock_qty|sku)$/.exec(field);
-          if (variantMatch) {
-            const index = variantMatch[1];
-            const leaf = field.endsWith("price_ngwee")
-              ? "price"
-              : field.endsWith("stock_qty")
-                ? "stock"
-                : "sku";
-            nextErrors[`variants.${index}.${leaf}`] =
-              leaf === "price" ? "invalidPrice" : leaf === "stock" ? "invalidStock" : "invalidSku";
-          }
-        }
-        if (Object.keys(nextErrors).length > 0) {
-          setErrors(nextErrors);
-        }
-        const firstMessage = apiFields.find((entry) => entry.message)?.message;
-        setStatus({
-          kind: "error",
-          message: firstMessage ?? t("listings.variants.saveFailed"),
-        });
-      } else {
-        const reason =
-          error instanceof ApiError && typeof error.details.reason === "string"
-            ? (error.details.reason as VariantErrorKey)
-            : null;
-        setStatus({
-          kind: "error",
-          message: reason
-            ? t(`listings.variants.errors.${reason}`, { max: MAX_GROUPS })
-            : t("listings.variants.saveFailed"),
-        });
+      const parsed = parseVariantSaveError(error);
+      if (Object.keys(parsed.errors).length > 0) {
+        setErrors(parsed.errors);
       }
+      let message = t("listings.variants.saveFailed");
+      if (parsed.summary.kind === "validationMessage") {
+        message = parsed.summary.message;
+      } else if (parsed.summary.kind === "reason") {
+        message = t(`listings.variants.errors.${parsed.summary.reasonKey}`, {
+          max: MAX_GROUPS,
+        });
+      } else if (parsed.summary.kind === "fixErrors") {
+        message = t("listings.variants.fixErrors");
+      }
+      setStatus({ kind: "error", message });
     } finally {
       setSaving(false);
     }
@@ -251,7 +246,12 @@ export function VariantsEditor({
             onChange={(event) =>
               updateGroups(
                 groups.map((g, i) =>
-                  i === gi ? { ...g, display: event.target.checked ? "swatch" : "pill" } : g,
+                  i === gi
+                    ? {
+                        ...g,
+                        display: event.target.checked ? "swatch" : "pill",
+                      }
+                    : g,
                 ),
               )
             }
@@ -261,11 +261,18 @@ export function VariantsEditor({
               <li key={value.key} className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">
                   <FormField
-                    label={t("listings.variants.valueLabel", { number: vi + 1 })}
+                    label={t("listings.variants.valueLabel", {
+                      number: vi + 1,
+                    })}
                     errorMessage={errorText(errors[`groups.${gi}.values.${vi}`])}
+                    helpText={t("listings.variants.valueCounter", {
+                      count: Array.from(value.label).length,
+                      max: MAX_VALUE_LABEL_LENGTH,
+                    })}
                   >
                     <Input
                       value={value.label}
+                      maxLength={MAX_VALUE_LABEL_LENGTH}
                       data-testid={`variants-value-${gi}-${vi}`}
                       onChange={(event) =>
                         updateGroups(
@@ -313,11 +320,18 @@ export function VariantsEditor({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={t("listings.variants.removeValue", { value: value.label || vi + 1 })}
+                  aria-label={t("listings.variants.removeValue", {
+                    value: value.label || vi + 1,
+                  })}
                   onClick={() =>
                     updateGroups(
                       groups.map((g, i) =>
-                        i === gi ? { ...g, values: g.values.filter((_, j) => j !== vi) } : g,
+                        i === gi
+                          ? {
+                              ...g,
+                              values: g.values.filter((_, j) => j !== vi),
+                            }
+                          : g,
                       ),
                     )
                   }
@@ -345,7 +359,7 @@ export function VariantsEditor({
                     i === gi
                       ? {
                           ...g,
-                          values: [...g.values, { key: newKey("value"), label: "", swatchHex: "" }],
+                          values: [...g.values, emptyValue(g.display)],
                         }
                       : g,
                   ),
@@ -380,7 +394,7 @@ export function VariantsEditor({
                 key: newKey("group"),
                 name: "",
                 display: groups.length === 0 ? "swatch" : "pill",
-                values: [{ key: newKey("value"), label: "", swatchHex: "" }],
+                values: [emptyValue(groups.length === 0 ? "swatch" : "pill")],
               },
             ])
           }
@@ -424,7 +438,9 @@ export function VariantsEditor({
                     >
                       <Input
                         value={row.sku}
-                        aria-label={t("listings.variants.skuFor", { variant: label })}
+                        aria-label={t("listings.variants.skuFor", {
+                          variant: label,
+                        })}
                         onChange={(event) => updateRow(index, { sku: event.target.value })}
                       />
                     </FormField>
@@ -435,7 +451,9 @@ export function VariantsEditor({
                       <Input
                         inputMode="numeric"
                         value={row.stock}
-                        aria-label={t("listings.variants.stockFor", { variant: label })}
+                        aria-label={t("listings.variants.stockFor", {
+                          variant: label,
+                        })}
                         data-testid={`variants-stock-${index}`}
                         onChange={(event) => updateRow(index, { stock: event.target.value })}
                       />
@@ -448,7 +466,9 @@ export function VariantsEditor({
                         inputMode="decimal"
                         value={row.price}
                         placeholder={listingPriceInput}
-                        aria-label={t("listings.variants.priceFor", { variant: label })}
+                        aria-label={t("listings.variants.priceFor", {
+                          variant: label,
+                        })}
                         onChange={(event) => updateRow(index, { price: event.target.value })}
                       />
                     </FormField>
@@ -456,15 +476,21 @@ export function VariantsEditor({
                       <select
                         className="min-h-11 w-full rounded border border-border bg-bg px-2 text-sm text-text"
                         value={row.imagePublicId}
-                        aria-label={t("listings.variants.photoFor", { variant: label })}
+                        aria-label={t("listings.variants.photoFor", {
+                          variant: label,
+                        })}
                         onChange={(event) =>
-                          updateRow(index, { imagePublicId: event.target.value })
+                          updateRow(index, {
+                            imagePublicId: event.target.value,
+                          })
                         }
                       >
                         <option value="">{t("listings.variants.photoNone")}</option>
                         {imagePublicIds.map((publicId, position) => (
                           <option key={publicId} value={publicId}>
-                            {t("listings.variants.photoOption", { position: position + 1 })}
+                            {t("listings.variants.photoOption", {
+                              position: position + 1,
+                            })}
                           </option>
                         ))}
                       </select>

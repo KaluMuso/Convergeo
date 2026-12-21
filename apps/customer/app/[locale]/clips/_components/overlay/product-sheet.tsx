@@ -178,7 +178,11 @@ export function ProductSheet({
                     real anchor, so it works before hydration and after a JS
                     failure — the commerce path is never JS-exclusive. */}
                 <Link
-                  href={`/${locale}/l/${listing.listing_id}`}
+                  href={
+                    listing.product_slug
+                      ? `/${locale}/p/${encodeURIComponent(listing.product_slug)}`
+                      : `/${locale}/l/${listing.listing_id}`
+                  }
                   data-testid="clip-listing-link"
                   className="tap min-h-11 rounded-full border border-border px-4 py-2 text-sm text-text"
                 >

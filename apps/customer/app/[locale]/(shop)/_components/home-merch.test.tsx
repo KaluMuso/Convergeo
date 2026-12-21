@@ -115,9 +115,7 @@ describe("HomeHero fallback", () => {
     );
 
     expect(screen.getByTestId("hero-default")).toBeInTheDocument();
-    expect(
-      screen.getByText("Shop products, services, and events across Zambia"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Shop products from sellers across Zambia")).toBeInTheDocument();
   });
 
   it("renders buyer fallback copy instead of operational placeholder strings", () => {
@@ -136,10 +134,8 @@ describe("HomeHero fallback", () => {
     );
 
     expect(screen.getByTestId("hero-editorial-light")).toBeInTheDocument();
-    expect(
-      screen.getByText("Shop products, services, and events across Zambia"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Welcome to Vergeo5")).not.toBeInTheDocument();
+    expect(screen.getByText("Shop products from sellers across Zambia")).toBeInTheDocument();
+    expect(screen.queryByText("Welcome to Convergeo")).not.toBeInTheDocument();
     expect(
       screen.queryByText(
         "Your config-driven storefront will appear here as merchandising slots go live.",
@@ -161,10 +157,8 @@ describe("HomeHero fallback", () => {
       />,
     );
 
-    expect(
-      screen.getByText("Shop products, services, and events across Zambia"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Welcome to Vergeo5")).not.toBeInTheDocument();
+    expect(screen.getByText("Shop products from sellers across Zambia")).toBeInTheDocument();
+    expect(screen.queryByText("Welcome to Convergeo")).not.toBeInTheDocument();
   });
 });
 

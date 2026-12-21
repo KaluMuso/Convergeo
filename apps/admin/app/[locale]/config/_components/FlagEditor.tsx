@@ -7,20 +7,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { configApi, type FeatureFlag } from "./api";
 import { ConfirmDiffDialog } from "./ConfirmDiffDialog";
+import { isDangerousFeatureFlag } from "./flag-editor-danger";
 import { groupFlags, isMoneyAffectingFlag } from "./flag-metadata";
-
-type PendingToggle = {
-  flag: string;
-  from: boolean;
-  to: boolean;
-};
 
 export function FlagEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<PendingToggle | null>(null);
+  const [pending, setPending] = useState<{
+    flag: string;
+    from: boolean;
+    to: boolean;
+  } | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [submittingFlag, setSubmittingFlag] = useState<string | null>(null);
 
   const grouped = useMemo(() => groupFlags(rows), [rows]);
 
@@ -43,37 +44,35 @@ export function FlagEditor() {
 
   const statusLabel = (enabled: boolean) => (enabled ? t("common.enabled") : t("common.disabled"));
 
-  const commitToggle = async (flag: string, enabled: boolean) => {
-    try {
-      await configApi.request(`/admin/config/flags/${flag}`, {
-        method: "PATCH",
-        body: JSON.stringify({ enabled }),
-      });
-    } catch (caught) {
-      emitToastKey("actionFailed", { type: "error" });
-      throw caught;
-    }
-    emitToastKey("configSaved", { type: "success" });
-    await load();
-  };
-
-  const requestToggle = (flag: string, enabled: boolean, current: boolean) => {
-    if (enabled === current) {
+  const requestToggle = (flag: string, from: boolean, to: boolean) => {
+    if (from === to || pending !== null || submittingFlag !== null) {
       return;
     }
-    if (isMoneyAffectingFlag(flag)) {
-      setPending({ flag, from: current, to: enabled });
-      return;
-    }
-    void commitToggle(flag, enabled);
+    setConfirmError(null);
+    setPending({ flag, from, to });
   };
 
-  const confirmPending = async () => {
+  const commitToggle = async () => {
     if (!pending) {
       return;
     }
-    await commitToggle(pending.flag, pending.to);
+    setConfirmError(null);
+    setSubmittingFlag(pending.flag);
+    try {
+      await configApi.request(`/admin/config/flags/${pending.flag}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: pending.to }),
+      });
+    } catch {
+      setConfirmError(t("flags.saveError"));
+      emitToastKey("actionFailed", { type: "error" });
+      return;
+    } finally {
+      setSubmittingFlag(null);
+    }
+    emitToastKey("configSaved", { type: "success" });
     setPending(null);
+    await load();
   };
 
   if (loading) {
@@ -110,47 +109,69 @@ export function FlagEditor() {
             {t(`flags.groups.${key}`)}
           </h2>
           <div className="space-y-3">
-            {items.map((row) => (
-              <div
-                key={row.flag}
-                className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-sm text-text">{row.flag}</p>
-                    {isMoneyAffectingFlag(row.flag) ? (
-                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
-                        {t("flags.riskMoney")}
-                      </span>
+            {items.map((row) => {
+              const isPendingRow = pending?.flag === row.flag;
+              const checked = isPendingRow ? pending.to : row.enabled;
+              const toggleDisabled =
+                (pending !== null && !isPendingRow) ||
+                submittingFlag === row.flag ||
+                (pending !== null && isPendingRow);
+
+              return (
+                <div
+                  key={row.flag}
+                  className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-sm text-text">{row.flag}</p>
+                      {isMoneyAffectingFlag(row.flag) ? (
+                        <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
+                          {t("flags.riskMoney")}
+                        </span>
+                      ) : null}
+                    </div>
+                    {row.description ? (
+                      <p className="text-xs text-muted">{row.description}</p>
                     ) : null}
                   </div>
-                  {row.description ? <p className="text-xs text-muted">{row.description}</p> : null}
+                  <label className="inline-flex min-h-11 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      data-testid={`flag-switch-${row.flag}`}
+                      checked={checked}
+                      disabled={toggleDisabled}
+                      onChange={(event) =>
+                        requestToggle(row.flag, row.enabled, event.target.checked)
+                      }
+                    />
+                    <span className="text-sm">{statusLabel(checked)}</span>
+                  </label>
                 </div>
-                <label className="inline-flex min-h-11 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    data-testid={`flag-switch-${row.flag}`}
-                    checked={row.enabled}
-                    onChange={(event) => requestToggle(row.flag, event.target.checked, row.enabled)}
-                  />
-                  <span className="text-sm">{statusLabel(row.enabled)}</span>
-                </label>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       ))}
 
       <ConfirmDiffDialog
         open={pending !== null}
-        dangerous={pending !== null}
+        dangerous={
+          pending
+            ? isDangerousFeatureFlag(pending.flag) || isMoneyAffectingFlag(pending.flag)
+            : false
+        }
         fromLabel={t("confirm.from")}
         toLabel={t("confirm.to")}
         fromValue={pending ? statusLabel(pending.from) : ""}
         toValue={pending ? statusLabel(pending.to) : ""}
-        onCancel={() => setPending(null)}
-        onConfirm={confirmPending}
+        error={confirmError}
+        onCancel={() => {
+          setPending(null);
+          setConfirmError(null);
+        }}
+        onConfirm={commitToggle}
       />
     </div>
   );

@@ -20,9 +20,15 @@ from app.services.ledger.engine import account_balance_ngwee, resolve_account_id
 from app.services.ledger.templates import AccountRef
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
-from app.services.payments.network import network_for_msisdn, rail_matches_number
+from app.services.payments.network import (
+    is_zamtel_number,
+    network_for_msisdn,
+    rail_matches_number,
+)
 from app.services.payouts.eligibility import compute_eligibility
 from app.services.payouts.gate import payouts_enabled
+from app.services.payouts.policy import load_payout_policy, sent_amount_ngwee, snapshot_fee_ngwee
+from app.services.vendor_plans.resolver import flag_enabled
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field, field_validator
@@ -30,6 +36,8 @@ from pydantic import Field, field_validator
 router = APIRouter(prefix="/vendor/payouts", tags=["vendor-payouts"])
 
 PAYOUT_RAILS = frozenset({"mtn", "airtel", "zamtel"})
+# Zamtel payouts stay refused (server-side) until this flag is turned on.
+ZAMTEL_PAYOUT_FLAG = "payout_zamtel_enabled"
 METHOD_CHANGE_LIMIT_PER_DAY = 5
 VENDOR_READ_LIMIT_PER_MINUTE = 120
 MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
@@ -44,6 +52,8 @@ class PayoutBalances(StrictModel):
     escrow_held_ngwee: int
     released_available_ngwee: int
     paid_out_ngwee: int
+    # Released money already committed to in-flight payouts (not yet paid out).
+    reserved_ngwee: int = 0
     payouts_blocked: bool
     # True while the platform payout kill switch is off: no payout will run for
     # any vendor, so the UI must not present balances as about to be paid.
@@ -51,6 +61,11 @@ class PayoutBalances(StrictModel):
     payout_hold_until: str | None
     payout_msisdn: str | None
     payout_rail: str | None
+    # Payout policy (platform_config): auto-payout once released balance reaches the
+    # threshold; the vendor-borne transfer fee is deducted from each payout (0 when the
+    # platform absorbs it). UI: "K{released} of K{threshold} until your next payout".
+    payout_threshold_ngwee: int = 30_000
+    payout_fee_ngwee: int = 0
 
 
 class PayoutHistoryItem(StrictModel):
@@ -60,6 +75,9 @@ class PayoutHistoryItem(StrictModel):
     status: str
     lenco_reference: str
     created_at: str
+    # Gross payout = amount_ngwee; fee deducted from it; net = what reached the vendor.
+    fee_ngwee: int = 0
+    net_ngwee: int = 0
 
 
 class PayoutHistoryResponse(StrictModel):
@@ -219,6 +237,7 @@ def compute_vendor_balances(
     payout_hold_until: str | None,
 ) -> PayoutBalances:
     eligibility = compute_eligibility(service_client, vendor_id)
+    policy = load_payout_policy(service_client.client)
     hold_until = _parse_timestamp(payout_hold_until)
     payouts_blocked = hold_until is not None and hold_until > datetime.now(UTC)
 
@@ -226,11 +245,14 @@ def compute_vendor_balances(
         escrow_held_ngwee=vendor_escrow_held_ngwee(vendor_id),
         released_available_ngwee=eligibility.available_ngwee,
         paid_out_ngwee=vendor_paid_out_ngwee(vendor_id),
+        reserved_ngwee=eligibility.reserved_ngwee,
         payouts_blocked=payouts_blocked,
         payouts_paused=not payouts_enabled(),
         payout_hold_until=payout_hold_until,
         payout_msisdn=payout_msisdn,
         payout_rail=payout_rail,
+        payout_threshold_ngwee=policy.threshold_ngwee,
+        payout_fee_ngwee=policy.vendor_fee_ngwee,
     )
 
 
@@ -465,7 +487,7 @@ def get_payout_history(
     )
     response = (
         service_client.client.table("payouts")
-        .select("id, amount_ngwee, rail, status, lenco_reference, created_at")
+        .select("id, amount_ngwee, rail, status, lenco_reference, created_at, resolve_snapshot")
         .eq("vendor_id", vendor_id)
         .order("created_at", desc=True)
         .limit(limit)
@@ -479,6 +501,8 @@ def get_payout_history(
             status=str(row["status"]),
             lenco_reference=str(row["lenco_reference"]),
             created_at=str(row["created_at"]),
+            fee_ngwee=snapshot_fee_ngwee(row.get("resolve_snapshot")),
+            net_ngwee=sent_amount_ngwee(int(row["amount_ngwee"]), row.get("resolve_snapshot")),
         )
         for row in _rows(response)
     ]
@@ -549,6 +573,13 @@ async def change_payout_method(
     )
 
     normalized_msisdn = _normalize_msisdn(body.payout_msisdn)
+    if re.fullmatch(r"0\d{9}", normalized_msisdn) is None:
+        raise AppError(
+            code="invalid_msisdn",
+            message="Enter the Mobile Money number as 10 digits, for example 0971234567",
+            http_status=422,
+            details={"field": "payout_msisdn"},
+        )
     if body.payout_rail not in PAYOUT_RAILS:
         raise AppError(
             code="invalid_rail",
@@ -556,7 +587,9 @@ async def change_payout_method(
             http_status=400,
         )
 
-    if not rail_matches_number(normalized_msisdn, body.payout_rail):
+    if not rail_matches_number(normalized_msisdn, body.payout_rail) or (
+        is_zamtel_number(normalized_msisdn) and body.payout_rail != "zamtel"
+    ):
         raise AppError(
             code="payout.rail_number_mismatch",
             message="This number belongs to a different mobile money network",
@@ -565,6 +598,19 @@ async def change_payout_method(
                 "field": "payout_rail",
                 "rail": body.payout_rail,
                 "detected_rail": network_for_msisdn(normalized_msisdn),
+            },
+        )
+
+    if (body.payout_rail == "zamtel" or is_zamtel_number(normalized_msisdn)) and not flag_enabled(
+        service_client.client, ZAMTEL_PAYOUT_FLAG
+    ):
+        raise AppError(
+            code="payout.zamtel_unavailable",
+            message="Zamtel payouts are not available yet",
+            http_status=422,
+            details={
+                "field": "payout_rail",
+                "message_key": "vendor.payouts.errors.zamtelUnavailable",
             },
         )
 

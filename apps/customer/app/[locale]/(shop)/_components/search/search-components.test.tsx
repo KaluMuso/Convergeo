@@ -30,7 +30,7 @@ import { SearchInput } from "./search-input";
 import { ZeroResults } from "./zero-results";
 
 const searchInputLabels = {
-  placeholder: "Search Vergeo5",
+  placeholder: "Search Convergeo",
   submit: "Search",
   ariaLabel: "Search",
   suggestionsLabel: "Search suggestions",
@@ -170,6 +170,30 @@ describe("SearchInput autocomplete", () => {
 
     expect(screen.getByRole("listbox", { name: "Recent searches" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "chitenge" })).toBeInTheDocument();
+  });
+});
+
+describe("ResultsTabs closed verticals", () => {
+  it("leaves out the Services and Events tabs when they are hidden", () => {
+    render(
+      <ResultsTabs
+        locale="en"
+        query="phone"
+        activeKind="all"
+        page={1}
+        response={sampleResponse}
+        tabCounts={{ all: 3, products: 2, services: 0, events: 0, vendors: 1 }}
+        hiddenKinds={["services", "events"]}
+        labels={resultsTabsLabels}
+        apiBaseUrl="https://api.example.test"
+      />,
+    );
+
+    expect(screen.getByTestId("search-tab-all")).toHaveTextContent("All (3)");
+    expect(screen.getByTestId("search-tab-products")).toBeInTheDocument();
+    expect(screen.getByTestId("search-tab-vendors")).toBeInTheDocument();
+    expect(screen.queryByTestId("search-tab-services")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("search-tab-events")).not.toBeInTheDocument();
   });
 });
 
@@ -436,9 +460,9 @@ describe("search i18n messages", () => {
       askVergeo?: { slotLabel?: string };
     };
 
-    expect(messages.placeholder).toBe("Search Vergeo5");
+    expect(messages.placeholder).toBe("Search Convergeo");
     expect(messages.tabs?.all).toBe("All");
-    expect(messages.askVergeo?.slotLabel).toBe("Ask Vergeo5 assistant slot");
+    expect(messages.askVergeo?.slotLabel).toBe("Ask Convergeo assistant slot");
     expect(Object.keys(messages).some((key) => key.includes("."))).toBe(false);
   });
 });

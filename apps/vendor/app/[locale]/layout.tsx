@@ -8,6 +8,7 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { resolveVendorNavCapabilities } from "../../lib/nav-capabilities";
+import { resolveVendorBusinessType } from "../../lib/route-capabilities";
 import { BASE_SPEC, pickMessages, specNamespaces } from "../../lib/route-messages";
 import { SentryInit } from "../sentry-init";
 
@@ -19,8 +20,43 @@ import "../globals.css";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s · Vergeo5 Vendor",
-    default: "Vergeo5 Vendor",
+    template: "%s · Convergeo Vendor",
+    default: "Convergeo Vendor",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      {
+        url: "/brand/convergeo-icon-light-32.png",
+        sizes: "32x32",
+        type: "image/png",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/brand/convergeo-icon-dark-32.png",
+        sizes: "32x32",
+        type: "image/png",
+        media: "(prefers-color-scheme: dark)",
+      },
+      {
+        url: "/brand/convergeo-icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        url: "/brand/convergeo-icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
+    ],
+    apple: [
+      {
+        url: "/brand/convergeo-icon-180.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+    shortcut: "/favicon.ico",
   },
 };
 
@@ -52,10 +88,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Capabilities run in the same batch as the catalogs so the slowest probe is not
   // serialised behind them.
   const baseNamespaces = specNamespaces(BASE_SPEC);
-  const [baseMessages, baseLoaded, navCapabilities] = await Promise.all([
+  const [baseMessages, baseLoaded, navCapabilities, businessType] = await Promise.all([
     getMessages(),
     Promise.all(baseNamespaces.map((namespace) => loadNamespace(locale as Locale, namespace))),
     resolveVendorNavCapabilities(),
+    resolveVendorBusinessType(),
   ]);
   const messages: Record<string, unknown> = { ...baseMessages };
   baseNamespaces.forEach((namespace, index) => {
@@ -84,7 +121,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
             <SentryInit />
             {/* Authenticated chrome; header + nav, bare children on the login route. */}
             <ToastProvider dismissLabel={toastDismiss} copy={toastCopy}>
-              <VendorShell locale={locale} capabilities={navCapabilities}>
+              <VendorShell
+                locale={locale}
+                capabilities={navCapabilities}
+                businessType={businessType}
+              >
                 {children}
               </VendorShell>
             </ToastProvider>

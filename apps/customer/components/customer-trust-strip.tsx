@@ -1,3 +1,4 @@
+import { glassClass } from "@vergeo/ui/src/glass";
 import { IconTile } from "@vergeo/ui/src/icon-tile";
 import type { IconHue } from "@vergeo/ui/src/icon-hues";
 import type { ReactNode } from "react";
@@ -31,7 +32,7 @@ export function CustomerTrustStrip({
     <section
       data-testid={dataTestId}
       aria-label={ariaLabel}
-      className={["rounded-xl border border-border bg-surface px-2 py-2 sm:px-3", className]
+      className={["rounded-xl px-2 py-2 sm:px-3", glassClass("strip"), className]
         .filter(Boolean)
         .join(" ")}
     >

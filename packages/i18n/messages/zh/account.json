@@ -3,6 +3,7 @@
   "nav": {
     "overview": "概览",
     "orders": "订单",
+    "returns": "退货",
     "tickets": "门票",
     "jobs": "服务请求",
     "saved": "收藏",
@@ -14,11 +15,13 @@
     "signOut": "退出登录",
     "signingOut": "正在退出…",
     "following": "关注",
-    "rewards": "奖励"
+    "rewards": "奖励",
+    "quotes": "商品报价",
+    "people": "联系人"
   },
   "business": {
     "title": "企业模式",
-    "description": "验证您的企业，即可在 Vergeo5 上解锁批发价格和批量订购。",
+    "description": "验证您的企业，即可在 Convergeo 上解锁批发价格和批量订购。",
     "statusLabel": "状态",
     "status": {
       "none": "未申请",
@@ -49,16 +52,44 @@
   },
   "profile": {
     "title": "个人资料",
-    "description": "更新我们对您的称呼以及您在 Vergeo5 上偏好的语言。",
+    "description": "更新我们对您的称呼以及您在 Convergeo 上偏好的语言。",
     "nameLabel": "显示名称",
     "namePlaceholder": "您的姓名",
     "localeLabel": "语言",
     "phoneLabel": "手机号码",
     "phoneHelp": "您登录时验证的手机号码。",
+    "phoneComingSoon": "手机号码更新功能即将推出",
+    "phoneNone": "尚未添加手机号码。",
     "save": "保存更改",
     "saving": "保存中…",
     "updated": "已为 {name} 更新个人资料",
-    "error": "无法保存您的个人资料。请重试。"
+    "error": "无法保存您的个人资料。请重试。",
+    "phoneFlow": {
+      "phoneAddHelp": "添加您的手机号码，以便我们就您的订单联系您。我们会发送短信验证码进行确认。",
+      "phoneAdd": "添加手机号码",
+      "phoneChange": "更换手机号码",
+      "phoneCancel": "取消",
+      "phoneCountryCode": "国家代码",
+      "phoneNational": "手机号码",
+      "phonePlaceholder": "97X XXX XXX",
+      "phoneSendOtp": "发送验证码",
+      "phoneVerifyOtp": "验证并保存",
+      "phoneOtpAria": "输入6位验证码",
+      "phoneOtpDigit": "第 {position} 位，共 {total} 位",
+      "phoneResend": "重新发送验证码",
+      "phoneResendIn": "{seconds} 秒后可重新发送",
+      "phoneLoading": "请稍候…",
+      "phoneRequired": "请输入您的手机号码",
+      "phoneInvalid": "号码似乎有误。请输入赞比亚号码，例如 97X XXX XXX。",
+      "phoneTaken": "该号码已绑定到其他账户。",
+      "phoneSendFailed": "无法发送验证码。请检查网络后重试。",
+      "phoneSmsUnavailable": "短信验证码暂时不可用，因此暂时无法确认号码。请稍后再试。",
+      "phoneWrongCode": "验证码不正确。请查看手机上的验证码后重试。",
+      "phoneExpired": "验证码已过期。请点击重新发送验证码。",
+      "phoneThrottled": "尝试次数过多。请等待 {seconds} 秒后重试。",
+      "phoneGeneric": "操作失败。请检查验证码后重试。",
+      "phoneSaved": "手机号码已保存。"
+    }
   },
   "addresses": {
     "title": "收货地址",
@@ -100,7 +131,7 @@
   },
   "preferences": {
     "title": "偏好设置",
-    "description": "管理显示方式，以及 Vergeo5 就订单、票券和账户更新与您联系的方式。",
+    "description": "管理显示方式，以及 Convergeo 就订单、票券和账户更新与您联系的方式。",
     "themeTitle": "显示",
     "themeDescription": "选择浅色、深色或跟随设备。默认为系统。",
     "themeLight": "浅色",
@@ -135,7 +166,7 @@
     "retentionNote": "根据赞比亚法律要求，订单、付款和税务记录将以匿名形式至少保留七年。账本记录永不删除。",
     "analytics": {
       "title": "使用情况分析",
-      "description": "允许我们了解您如何使用 Vergeo5（例如您访问了哪些页面），帮助我们改进服务。",
+      "description": "允许我们了解您如何使用 Convergeo（例如您访问了哪些页面），帮助我们改进服务。",
       "toggleLabel": "分享使用情况分析",
       "on": "已开启：我们可以看到您访问的页面，并在您登录后将其关联到您的账户。关联记录将在 30 天后删除。",
       "off": "已关闭：我们只保留匿名计数，例如有多少人查看了某个页面。不会记录浏览路径，也不会与您关联。",
@@ -143,16 +174,16 @@
     },
     "export": {
       "title": "导出我的数据",
-      "description": "下载 Vergeo5 持有的关于您的个人数据副本——您的个人资料、地址、订单、票券和评价——以 JSON 文件形式提供，符合《赞比亚数据保护法》的规定。",
+      "description": "下载 Convergeo 持有的关于您的个人数据副本——您的个人资料、地址、订单、票券和评价——以 JSON 文件形式提供，符合《赞比亚数据保护法》的规定。",
       "button": "请求导出数据",
       "loading": "正在准备您的导出文件…",
       "success": "您的导出文件已就绪——立即下载。该链接将在短时间后失效。",
       "error": "我们无法准备您的导出文件。请重试。",
-      "policyLink": "阅读 Vergeo5 隐私政策"
+      "policyLink": "阅读 Convergeo 隐私政策"
     },
     "delete": {
       "title": "删除我的账户",
-      "description": "永久关闭您的 Vergeo5 账户。您的登录信息将被删除，个人资料将被匿名化。为保护您的账户，删除操作需要输入确认短语以及发送至您已验证手机的一次性验证码。",
+      "description": "永久关闭您的 Convergeo 账户。您的登录信息将被删除，个人资料将被匿名化。为保护您的账户，删除操作需要输入确认短语以及发送至您已验证手机的一次性验证码。",
       "warning": "此操作无法撤销。您的个人资料、已保存的地址和偏好设置将被永久删除，您将无法访问订单历史记录。根据赞比亚法律要求，订单、付款和税务记录将以匿名形式保留。",
       "confirmPhraseLabel": "如需确认，请输入“删除我的账户”",
       "confirmPhraseHint": "删除我的账户",
@@ -168,14 +199,15 @@
       "submit": "永久删除我的账户",
       "success": "账户已删除",
       "returnToLogin": "您的账户已被删除。返回登录",
-      "error": "我们无法删除您的账户。请检查验证码后重试。"
+      "error": "我们无法删除您的账户。请检查验证码后重试。",
+      "emailRequired": "您的账户未绑定电子邮箱，因此我们无法发送确认码。请联系客服删除您的账户。"
     },
     "deliveryConsent": {
       "title": "与配送合作方共享信息",
-      "description": "Vergeo5 的部分订单由持证快递公司配送。为完成配送，快递员需要您的姓名、电话和收货地址。只有在您同意后我们才会共享。自提订单无需共享。",
+      "description": "Convergeo 的部分订单由持证快递公司配送。为完成配送，快递员需要您的姓名、电话和收货地址。只有在您同意后我们才会共享。自提订单无需共享。",
       "label": "同意将我的姓名、电话和地址提供给配送合作方，用于配送我的订单",
       "grantedAt": "已于 {at} 同意。您可以随时关闭。",
-      "notGranted": "未同意。Vergeo5 员工将自行配送，或在使用快递前先询问您。",
+      "notGranted": "未同意。Convergeo 员工将自行配送，或在使用快递前先询问您。",
       "loading": "正在加载您的选择…",
       "loadFailed": "无法加载您的选择，请稍后再试。",
       "saveFailed": "无法保存您的选择，请重试。"
@@ -195,11 +227,14 @@
   },
   "hub": {
     "title": "账户概览",
-    "description": "管理订单、收藏商品、配送信息以及 Vergeo5 的显示方式。",
+    "description": "管理订单、收藏商品、配送信息以及 Convergeo 的显示方式。",
     "backToShop": "返回购物",
     "ordersTitle": "订单",
     "ordersBody": "跟踪每位卖家的配送、自提与付款状态。",
     "ordersCta": "查看订单",
+    "returnsTitle": "退货与问题",
+    "returnsBody": "对已付款订单申请退货或报告问题。在您确认收货前，我们会在托管中保管移动支付和卡付款。",
+    "returnsCta": "从订单开始",
     "savedTitle": "收藏商品",
     "savedEmpty": "此设备上还没有收藏。",
     "savedCount": "此设备上有 {count} 件收藏",
@@ -216,7 +251,10 @@
     "helpTitle": "帮助",
     "helpBody": "订单、付款与账户相关指南。",
     "helpCta": "帮助中心",
-    "deviceNote": "收藏与最近浏览保存在此设备，可随时清除。不代表锁库存或锁价。"
+    "deviceNote": "收藏与最近浏览保存在此设备，可随时清除。不代表锁库存或锁价。",
+    "vendorPortalTitle": "商家工具",
+    "vendorPortalBody": "您是 Convergeo 商家。打开商家端应用即可查看商品、订单与收入。",
+    "vendorPortalCta": "打开商家端"
   },
   "saved": {
     "title": "收藏商品",
@@ -307,7 +345,7 @@
   },
   "rewards": {
     "title": "奖励",
-    "description": "订单和评价可获得 Vergeo5 积分。",
+    "description": "订单和评价可获得 Convergeo 积分。",
     "balanceLabel": "您的积分",
     "balance": "{points, plural, other {# 积分}}",
     "progress": "{remaining, plural, =0 {您已达到奖励优惠券门槛。} other {距离下一张奖励优惠券还差 # 积分}}",
@@ -330,5 +368,62 @@
     "errors": {
       "rateLimited": "请求过多，请稍后再试。"
     }
+  },
+  "listingQuotes": {
+    "list": {
+      "title": "商品询价请求",
+      "intro": "商家针对您所询商品发来的正式报价。",
+      "emptyTitle": "暂无商品报价",
+      "emptyBody": "需要议价时，可在商品详情页发起定制报价请求。",
+      "browseCta": "浏览商品",
+      "posted": "发起于 {date}",
+      "status": "状态：{status}",
+      "quotedPrice": "报价金额：{amount}",
+      "viewCta": "查看报价"
+    },
+    "detail": {
+      "title": "报价请求",
+      "back": "返回商品报价",
+      "statusLabel": "状态",
+      "requestLabel": "您的请求",
+      "quotedPrice": "报价金额：{amount}",
+      "validUntil": "有效期至 {date}",
+      "pendingBody": "商家正在准备正式报价，报价就绪后我们会通知您。",
+      "expiredBody": "该报价在您接受前已过期，请联系商家获取新报价。",
+      "acceptedBody": "您已接受此报价，商品将按报价金额出现在您的购物车中。",
+      "rejectedBody": "此报价已被拒绝或取消。",
+      "viewCart": "查看购物车"
+    },
+    "status": {
+      "pending": "等待报价",
+      "quoted": "已报价",
+      "quoted_expired": "已过期",
+      "accepted": "已接受",
+      "rejected": "已拒绝",
+      "error": "不可用"
+    },
+    "accept": {
+      "title": "接受报价",
+      "intro": "将此协商价格加入您的购物车。结账时将按报价金额计算，而非原标价。",
+      "quotedPriceLabel": "报价金额",
+      "confirmCta": "接受报价并加入购物车",
+      "submitting": "正在加入购物车…",
+      "successTitle": "报价已加入购物车",
+      "successBody": "您的购物车现已按报价金额加入该商品。",
+      "viewCart": "查看购物车",
+      "errors": {
+        "expired": "此报价已过期，请向商家索取新报价。",
+        "invalidStatus": "此报价已无法接受。",
+        "signInRequired": "请先登录再接受此报价。",
+        "rateLimited": "尝试次数过多，请稍候再试。",
+        "generic": "无法将报价加入购物车，请重试。"
+      }
+    }
+  },
+  "errorPage": {
+    "title": "出了点问题",
+    "body": "我们无法加载此页面。",
+    "retry": "重试",
+    "back": "返回账户中心"
   }
 }

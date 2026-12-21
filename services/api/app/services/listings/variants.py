@@ -537,6 +537,8 @@ def validate_variant_payload(
         effective = variant.price_ngwee if variant.price_ngwee is not None else listing_price
         if variant.compare_at_ngwee is not None and variant.compare_at_ngwee <= effective:
             raise _invalid(f"variants.{index}.compare_at_ngwee", "invalidCompareAt")
+        if variant.compare_at_ngwee is not None and variant.compare_at_ngwee > effective * 2:
+            raise _invalid(f"variants.{index}.compare_at_ngwee", "invalidCompareAt")
         if variant.image_public_id is not None and variant.image_public_id not in image_ids:
             raise _invalid(f"variants.{index}.image_public_id", "imageNotOnListing")
         if variant.status not in {VARIANT_ACTIVE, VARIANT_ARCHIVED}:

@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { isBusinessTypesEnabled } from "../../../lib/route-capabilities";
 import { VendorPage } from "../_components/vendor-page";
 
 import { OnboardingFlow } from "./_components/onboarding-flow";
@@ -31,10 +32,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function OnboardingPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const showExtendedArchetypes = await isBusinessTypesEnabled();
 
   return (
     <VendorPage width="form">
-      <OnboardingFlow locale={locale} />
+      <OnboardingFlow locale={locale} showExtendedArchetypes={showExtendedArchetypes} />
     </VendorPage>
   );
 }

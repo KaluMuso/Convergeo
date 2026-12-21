@@ -69,11 +69,15 @@ def client_hash_to_storage_hash(client_hash: str, *, settings: Settings | None =
             details={"message_key": "social.errors.invalidPhoneHash"},
         )
     pepper = require_phone_pepper(settings)
-    return hmac.new(
-        pepper.encode("utf-8"),
-        cleaned.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest().lower()
+    return (
+        hmac.new(
+            pepper.encode("utf-8"),
+            cleaned.encode("utf-8"),
+            hashlib.sha256,
+        )
+        .hexdigest()
+        .lower()
+    )
 
 
 def zm_e164_from_profile_phone(phone: str | None) -> str | None:

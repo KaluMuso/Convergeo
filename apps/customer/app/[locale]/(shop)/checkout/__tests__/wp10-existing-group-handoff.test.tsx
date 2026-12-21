@@ -46,6 +46,21 @@ vi.mock("../../../../../lib/api-base-url", () => ({
   getApiBaseUrl: () => mocks.apiOrigin,
 }));
 
+vi.mock("../../../../../lib/storefront-config", () => ({
+  fetchStorefrontConfigClient: vi.fn(() =>
+    Promise.resolve({
+      freeDeliveryThresholdNgwee: null,
+      lowStockThreshold: null,
+      coupons: false,
+      giftOrders: false,
+      birthdays: false,
+      servicesLive: false,
+      eventsLive: false,
+      pilotMaxOrderNgwee: null,
+    }),
+  ),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mocks.push,
@@ -222,7 +237,9 @@ describe("WP10H existing checkout group handoff", () => {
 
   it("preserves the empty-product-cart redirect when no handoff is supplied", async () => {
     await visitCheckout({});
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/en/cart"));
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/en/cart?notice=checkout_empty"),
+    );
     expect(mocks.request).toHaveBeenCalledWith("/checkout/session", {
       method: "POST",
     });
@@ -475,7 +492,7 @@ describe("WP10H existing checkout group handoff", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Vos coordonnées");
     expect(
       screen.getByText(
-        "Nous envoyons les nouvelles de la commande à ce numéro par WhatsApp ou SMS.",
+        "Vous recevrez les mises à jour de commande dans l'application, et par e-mail si votre compte en dispose.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByTestId("checkout-loading-skeleton")).toBeInTheDocument();

@@ -7,6 +7,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  persistAuthMethod,
+  resolveAuthSigninMethod,
+  type AuthSigninMethod,
+} from "./auth-method-preference";
 import { resolvePostAuthPath } from "./auth-utils";
 import { EmailForm } from "./email-form";
 import { GoogleButton } from "./google-button";
@@ -70,6 +75,8 @@ type AuthLoginShellProps = {
   nextParam?: string | null;
   showSignupLink?: boolean;
   phoneEnabled?: boolean;
+  /** Build-time phone OTP flag from the server page — keeps SSR and hydration aligned. */
+  phoneOtpEnabled?: boolean;
 };
 
 function useOAuthCodeCompletion({
@@ -141,6 +148,33 @@ function useOAuthCodeCompletion({
   }, [defaultNextPath, genericError, locale, nextParam, portal, router, setOauthError]);
 }
 
+/**
+ * Sign-in method state. The first render matches the server (phone only when OTP is
+ * live); `?method=` and the stored preference are applied after mount and are ignored
+ * while phone OTP is off, so a stale link or saved choice never opens the phone form.
+ */
+function useAuthSigninMethodState(options: { otpEnabled: boolean; phoneEnabled?: boolean }) {
+  const { otpEnabled, phoneEnabled = true } = options;
+  const phoneLive = otpEnabled && phoneEnabled;
+  const [method, setMethod] = useState<AuthSigninMethod>(phoneLive ? "phone" : "email");
+
+  useEffect(() => {
+    setMethod(resolveAuthSigninMethod({ otpEnabled, phoneEnabled }));
+  }, [otpEnabled, phoneEnabled]);
+
+  const switchToEmail = () => {
+    setMethod("email");
+    persistAuthMethod("email");
+  };
+  const switchToPhone = () => {
+    if (!phoneLive) return;
+    setMethod("phone");
+    persistAuthMethod("phone");
+  };
+
+  return { method: phoneLive ? method : "email", switchToEmail, switchToPhone };
+}
+
 export function AuthLoginShell({
   locale,
   variant,
@@ -151,11 +185,20 @@ export function AuthLoginShell({
   nextParam,
   showSignupLink = variant === "customer",
   phoneEnabled = true,
+  phoneOtpEnabled,
 }: AuthLoginShellProps) {
-  const [method, setMethod] = useState<"phone" | "email">(
-    phoneEnabled && isPhoneOtpEnabled() ? "phone" : "email",
-  );
+  const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
+  const signin = useAuthSigninMethodState({ otpEnabled, phoneEnabled });
+  const { method } = signin;
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const switchToEmail = () => {
+    signin.switchToEmail();
+    setOauthError(null);
+  };
+  const switchToPhone = () => {
+    signin.switchToPhone();
+    setOauthError(null);
+  };
 
   const postAuthPath = resolvePostAuthPath(locale, nextParam, defaultNextPath);
 
@@ -175,20 +218,24 @@ export function AuthLoginShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {phoneEnabled && method === "phone" ? (
+      {phoneEnabled && otpEnabled && method === "phone" ? (
         // `nextParam` must reach PhoneForm too: middleware bounces a protected
         // route to `/{locale}/login?next=…`, and without this the phone leg
         // built its OTP URL from `{ phone }` alone and silently dropped the
         // destination that email/OAuth both keep.
         <PhoneForm
+          key="phone"
           locale={locale}
           labels={labels.phone}
           otpPath={otpPath}
           mode="login"
           nextParam={nextParam}
+          emailFallbackLabel={labels.emailToggle}
+          onEmailFallback={switchToEmail}
         />
       ) : (
         <EmailForm
+          key="email"
           locale={locale}
           labels={labels.email}
           mode="login"
@@ -206,16 +253,15 @@ export function AuthLoginShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {phoneEnabled ? (
+      {phoneEnabled && method === "email" ? (
         <button
           type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-          onClick={() => {
-            setMethod((current) => (current === "phone" ? "email" : "phone"));
-            setOauthError(null);
-          }}
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
+          onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
         >
-          {method === "phone" ? labels.emailToggle : labels.phoneToggle}
+          {labels.phoneToggle}
         </button>
       ) : null}
 
@@ -240,7 +286,7 @@ export function AuthLoginShell({
           {labels.signupPrompt}{" "}
           <Link
             href={`/${locale}${signupPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
           >
             {labels.signupLink}
           </Link>
@@ -274,6 +320,7 @@ type AuthSignupShellProps = {
   nextParam?: string | null;
   /** Which portal the new account is created for (vendor = seller sign-up). */
   portal?: AuthPortal;
+  phoneOtpEnabled?: boolean;
 };
 
 export function AuthSignupShell({
@@ -284,9 +331,20 @@ export function AuthSignupShell({
   defaultNextPath,
   nextParam,
   portal = "customer",
+  phoneOtpEnabled,
 }: AuthSignupShellProps) {
-  const [method, setMethod] = useState<"phone" | "email">(isPhoneOtpEnabled() ? "phone" : "email");
+  const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
+  const signin = useAuthSigninMethodState({ otpEnabled });
+  const { method } = signin;
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const switchToEmail = () => {
+    signin.switchToEmail();
+    setOauthError(null);
+  };
+  const switchToPhone = () => {
+    signin.switchToPhone();
+    setOauthError(null);
+  };
 
   const postAuthPath = resolvePostAuthPath(locale, nextParam, defaultNextPath);
 
@@ -306,16 +364,20 @@ export function AuthSignupShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {method === "phone" ? (
+      {otpEnabled && method === "phone" ? (
         <PhoneForm
+          key="phone"
           locale={locale}
           labels={labels.phone}
           otpPath={otpPath}
           mode="signup"
           nextParam={nextParam}
+          emailFallbackLabel={labels.emailToggle}
+          onEmailFallback={switchToEmail}
         />
       ) : (
         <EmailForm
+          key="email"
           locale={locale}
           labels={labels.email}
           mode="signup"
@@ -333,13 +395,17 @@ export function AuthSignupShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      <button
-        type="button"
-        className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
-        onClick={() => setMethod((current) => (current === "phone" ? "email" : "phone"))}
-      >
-        {method === "phone" ? labels.emailToggle : labels.phoneToggle}
-      </button>
+      {method === "email" ? (
+        <button
+          type="button"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
+          onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
+        >
+          {labels.phoneToggle}
+        </button>
+      ) : null}
 
       {isGoogleAuthEnabled() ? (
         <GoogleButton

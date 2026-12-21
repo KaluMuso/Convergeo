@@ -24,6 +24,21 @@ describe("Switch", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps long labels in the document for wrapping layouts", () => {
+    const longLabel =
+      "This item comes in different colours or sizes (set them up after publishing)";
+
+    render(
+      <div style={{ maxWidth: "11.25rem" }}>
+        <Switch id="variants-opt-in" label={longLabel} />
+      </div>,
+    );
+
+    const labelText = screen.getByText(longLabel);
+    expect(labelText).toBeVisible();
+    expect(labelText).toHaveClass("text-pretty");
+  });
+
   it("toggles with Space keyboard", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

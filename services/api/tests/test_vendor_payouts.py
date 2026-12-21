@@ -173,6 +173,12 @@ class FakeSupabaseClient:
         }
         self.rpc_results: dict[str, list[dict[str, Any]]] = {}
 
+    @property
+    def client(self) -> FakeSupabaseClient:
+        # Mirrors the service-role wrapper; the payout policy read falls back to
+        # defaults because this fake has no platform_config table.
+        return self
+
     def table(self, name: str) -> FakeTable:
         return self.tables[name]
 
@@ -289,7 +295,7 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
         ),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=125_000),
+            return_value=MagicMock(available_ngwee=125_000, reserved_ngwee=30_000),
         ),
         patch(
             "app.routers.vendor_payouts.vendor_payable_ledger_balance_ngwee",
@@ -307,8 +313,11 @@ def test_balance_derivation_matches_ledger_accounts(fake_client: FakeSupabaseCli
     assert balances.escrow_held_ngwee == 250_000
     assert balances.released_available_ngwee == 125_000
     assert balances.paid_out_ngwee == 75_000
+    assert balances.payout_threshold_ngwee == 30_000
+    assert balances.payout_fee_ngwee == 850
     assert balances.payouts_blocked is False
     assert balances.released_available_ngwee == 125_000
+    assert balances.reserved_ngwee == 30_000
 
 
 def test_method_change_sets_hold_and_blocks_payout(
@@ -329,7 +338,7 @@ def test_method_change_sets_hold_and_blocks_payout(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=0),
+            return_value=MagicMock(available_ngwee=0, reserved_ngwee=0),
         ),
     ):
         response = api_client.get(
@@ -513,7 +522,7 @@ def test_balances_say_when_payouts_are_switched_off(
         patch("app.routers.vendor_payouts.vendor_paid_out_ngwee", return_value=0),
         patch(
             "app.routers.vendor_payouts.compute_eligibility",
-            return_value=MagicMock(available_ngwee=40_000),
+            return_value=MagicMock(available_ngwee=40_000, reserved_ngwee=0),
         ),
     ):
         balances = compute_vendor_balances(
@@ -692,5 +701,70 @@ def test_method_change_rejects_rail_that_does_not_match_number(
     error = response.json()["error"]
     assert error["code"] == "payout.rail_number_mismatch"
     assert error["details"]["detected_rail"] == detected
+    otp_mock.assert_not_called()
+    assert vendor_row == before
+
+
+def test_method_change_refuses_zamtel_while_flag_off(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    """Zamtel payouts are refused server-side too, not only hidden on the page."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "+260955123456", "payout_rail": "zamtel", "otp": "000000"},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "payout.zamtel_unavailable"
+    otp_mock.assert_not_called()
+    assert vendor_row == before
+
+
+def test_method_change_refuses_zamtel_number_on_another_rail(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+) -> None:
+    """A Zamtel number must not slip through labelled MTN/Airtel (it would be paid as Zamtel)."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp"):
+        for number, rail in (("+260555123456", "mtn"), ("+260755123456", "airtel")):
+            response = api_client.post(
+                "/vendor/payouts/method",
+                headers={"Authorization": f"Bearer {TOKEN_A}"},
+                json={"payout_msisdn": number, "payout_rail": rail, "otp": "000000"},
+            )
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "payout.rail_number_mismatch"
+
+    assert vendor_row == before
+
+
+@pytest.mark.parametrize("number", ["0260951111111", "00260951111111", "095111111"])
+def test_method_change_refuses_non_canonical_numbers(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+    number: str,
+) -> None:
+    """A Zamtel number written 0260.../00260... must not save on the MTN rail."""
+    vendor_row = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_A_ID)
+    before = dict(vendor_row)
+
+    with patch("app.routers.vendor_payouts.verify_reauth_otp") as otp_mock:
+        response = api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": number, "payout_rail": "mtn", "otp": "000000"},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_msisdn"
     otp_mock.assert_not_called()
     assert vendor_row == before

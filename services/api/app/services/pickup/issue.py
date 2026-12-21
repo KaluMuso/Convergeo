@@ -8,7 +8,12 @@ from dataclasses import dataclass
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import sql_uuid
-from app.services.pickup.tokens import derive_pin, hash_pin, sign_pickup_qr_token
+from app.services.pickup.tokens import (
+    derive_pin,
+    hash_pin,
+    sign_pickup_qr_token,
+    sign_rotating_pickup_qr_token,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +115,14 @@ RETURNING pickup_token_version::text;
             http_status=409,
         )
 
+    # The static token above is only stored as the version anchor; the verifier
+    # accepts short-lived rotating tokens, which is what we hand back.
     return PickupIssueResult(
         order_id=order_id,
         vendor_id=vendor_id,
-        qr_token=qr_token,
+        qr_token=sign_rotating_pickup_qr_token(
+            order_id=order_id, vendor_id=vendor_id, version=next_version
+        ),
         pin=pin,
         token_version=next_version,
     )

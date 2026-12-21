@@ -55,6 +55,13 @@ const labels = {
 };
 
 describe("EmailForm portal post-auth", () => {
+  it("does not show required field errors before submit or touch", () => {
+    render(
+      <EmailForm locale="en" labels={labels} mode="login" portal="vendor" defaultNextPath="/en" />,
+    );
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
+  });
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();

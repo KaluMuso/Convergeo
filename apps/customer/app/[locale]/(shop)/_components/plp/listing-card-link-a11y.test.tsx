@@ -68,6 +68,40 @@ describe("ListingCard link a11y", () => {
     const wishlist = screen.getByTestId("product-card-wishlist");
     expect(link).toHaveAttribute("href", "/en/p/phone");
     expect(link).not.toContainElement(wishlist);
+    expect(wishlist).toHaveClass("v-card__action");
+    expect(screen.getByTestId("listing-card-link")).toHaveClass("z-0");
+  });
+
+  it("links the seller name to the vendor shop when a slug is present", () => {
+    render(
+      <ListingCard
+        locale="en"
+        labels={labels}
+        listing={{
+          id: "listing-1",
+          title: "Phone",
+          productSlug: "phone",
+          vendorName: "Alpha Electronics",
+          vendorSlug: "alpha-electronics",
+          priceNgwee: 100_000,
+          condition: "new",
+          inStock: true,
+          imagePublicId: null,
+          rating: 0,
+          reviewCount: 0,
+          distanceM: null,
+          belowMedian: false,
+          deliveryAvailable: false,
+          pickupAvailable: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("listing-card-vendor-link")).toHaveAttribute(
+      "href",
+      "/en/v/alpha-electronics",
+    );
+    expect(screen.getByTestId("product-card").textContent).toContain("Sold by Alpha Electronics");
   });
 
   it("uses the standalone listing route when no canonical product slug exists", () => {

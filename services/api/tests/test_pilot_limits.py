@@ -36,6 +36,9 @@ class FakeQuery:
     def eq(self, col: str, value: Any) -> FakeQuery:
         return FakeQuery([r for r in self.rows if r.get(col) == value])
 
+    def limit(self, _n: int) -> FakeQuery:
+        return self
+
     def neq(self, col: str, value: Any) -> FakeQuery:
         return FakeQuery([r for r in self.rows if r.get(col) != value])
 
@@ -53,6 +56,7 @@ class FakeClient:
             "platform_config": [{"key": k, "value": v} for k, v in (config or {}).items()],
             "checkout_groups": [],
             "orders": [],
+            "checkout_ticket_holds": [],
         }
 
     def table(self, name: str) -> FakeQuery:

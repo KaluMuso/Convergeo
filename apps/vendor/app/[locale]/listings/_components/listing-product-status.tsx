@@ -13,7 +13,7 @@ type ListingProductStatusProps = {
 
 /**
  * Buyer-visible truth: a listing can be Live while its canonical product is still
- * in moderation, so shoppers do not see it on Vergeo5 yet.
+ * in moderation, so shoppers do not see it on Convergeo yet.
  */
 export function ListingProductStatusChip({
   listingStatus,
@@ -30,7 +30,7 @@ export function ListingProductStatusChip({
       <StatusChip
         tone="warning"
         label={t("listings.manage.productStatus.inReview")}
-        className={className}
+        className={`max-w-full whitespace-normal text-left leading-snug ${className ?? ""}`.trim()}
       />
     );
   }

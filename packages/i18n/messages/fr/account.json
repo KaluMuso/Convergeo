@@ -3,6 +3,7 @@
   "nav": {
     "overview": "Aperçu",
     "orders": "Commandes",
+    "returns": "Retours",
     "tickets": "Billets",
     "jobs": "Demandes",
     "saved": "Enregistrés",
@@ -14,11 +15,13 @@
     "signOut": "Se déconnecter",
     "signingOut": "Déconnexion…",
     "following": "Abonnements",
-    "rewards": "Récompenses"
+    "rewards": "Récompenses",
+    "people": "Personnes",
+    "quotes": "Devis produits"
   },
   "business": {
     "title": "Mode entreprise",
-    "description": "Vérifiez votre entreprise pour débloquer les prix de gros et les commandes en volume sur Vergeo5.",
+    "description": "Vérifiez votre entreprise pour débloquer les prix de gros et les commandes en volume sur Convergeo.",
     "statusLabel": "Statut",
     "status": {
       "none": "Non demandé",
@@ -49,16 +52,44 @@
   },
   "profile": {
     "title": "Profil",
-    "description": "Modifiez la façon dont nous vous saluons et la langue que vous préférez sur Vergeo5.",
+    "description": "Modifiez la façon dont nous vous saluons et la langue que vous préférez sur Convergeo.",
     "nameLabel": "Nom affiché",
     "namePlaceholder": "Votre nom",
     "localeLabel": "Langue",
     "phoneLabel": "Numéro de mobile",
     "phoneHelp": "Votre numéro de mobile vérifié lors de la connexion.",
+    "phoneComingSoon": "La mise à jour du téléphone arrive bientôt",
+    "phoneNone": "Aucun numéro de téléphone ajouté pour le moment.",
     "save": "Enregistrer les modifications",
     "saving": "Enregistrement…",
     "updated": "Profil mis à jour pour {name}",
-    "error": "Impossible d'enregistrer votre profil. Veuillez réessayer."
+    "error": "Impossible d'enregistrer votre profil. Veuillez réessayer.",
+    "phoneFlow": {
+      "phoneAddHelp": "Ajoutez votre numéro mobile pour que nous puissions vous joindre au sujet de vos commandes. Nous vous enverrons un code par SMS pour le confirmer.",
+      "phoneAdd": "Ajouter un numéro",
+      "phoneChange": "Changer de numéro",
+      "phoneCancel": "Annuler",
+      "phoneCountryCode": "Indicatif pays",
+      "phoneNational": "Numéro de mobile",
+      "phonePlaceholder": "97X XXX XXX",
+      "phoneSendOtp": "Envoyez-moi un code",
+      "phoneVerifyOtp": "Vérifier le code et enregistrer",
+      "phoneOtpAria": "Saisissez le code à 6 chiffres",
+      "phoneOtpDigit": "Chiffre {position} sur {total}",
+      "phoneResend": "Envoyer un nouveau code",
+      "phoneResendIn": "Nouveau code dans {seconds}s",
+      "phoneLoading": "Veuillez patienter…",
+      "phoneRequired": "Saisissez votre numéro de téléphone",
+      "phoneInvalid": "Ce numéro semble incorrect. Saisissez un numéro zambien comme 97X XXX XXX.",
+      "phoneTaken": "Ce numéro est déjà lié à un autre compte.",
+      "phoneSendFailed": "Nous n'avons pas pu envoyer le code. Vérifiez votre réseau et réessayez.",
+      "phoneSmsUnavailable": "Les codes par SMS ne sont pas disponibles pour le moment, nous ne pouvons donc pas encore confirmer un numéro. Réessayez plus tard.",
+      "phoneWrongCode": "Ce code est incorrect. Vérifiez le code sur votre téléphone et réessayez.",
+      "phoneExpired": "Ce code a expiré. Appuyez sur Envoyer un nouveau code.",
+      "phoneThrottled": "Trop d'essais. Attendez {seconds}s, puis réessayez.",
+      "phoneGeneric": "Cela n'a pas fonctionné. Vérifiez le code et réessayez.",
+      "phoneSaved": "Numéro de téléphone enregistré."
+    }
   },
   "addresses": {
     "title": "Adresses de livraison",
@@ -100,7 +131,7 @@
   },
   "preferences": {
     "title": "Préférences",
-    "description": "Gérez l'affichage et la façon dont Vergeo5 vous contacte au sujet des commandes, des billets et des mises à jour du compte.",
+    "description": "Gérez l'affichage et la façon dont Convergeo vous contacte au sujet des commandes, des billets et des mises à jour du compte.",
     "themeTitle": "Affichage",
     "themeDescription": "Choisissez clair, sombre, ou suivre l'appareil. Par défaut : système.",
     "themeLight": "Clair",
@@ -135,7 +166,7 @@
     "retentionNote": "Les commandes, les paiements et les documents fiscaux sont conservés sous forme anonymisée pendant au moins sept ans, comme l'exige la loi zambienne. Les écritures comptables ne sont jamais supprimées.",
     "analytics": {
       "title": "Statistiques d'utilisation",
-      "description": "Aidez-nous à améliorer Vergeo5 en nous laissant voir comment vous l'utilisez, par exemple les pages que vous visitez.",
+      "description": "Aidez-nous à améliorer Convergeo en nous laissant voir comment vous l'utilisez, par exemple les pages que vous visitez.",
       "toggleLabel": "Partager les statistiques d'utilisation",
       "on": "Activé : nous pouvons voir les pages que vous visitez et, après votre connexion, les relier à votre compte. Ces liens sont supprimés après 30 jours.",
       "off": "Désactivé : nous ne conservons que des compteurs anonymes, par exemple le nombre de personnes ayant vu une page. Aucun parcours n'est enregistré et rien n'est relié à vous.",
@@ -143,16 +174,16 @@
     },
     "export": {
       "title": "Exporter mes données",
-      "description": "Téléchargez une copie des données personnelles que Vergeo5 détient à votre sujet — votre profil, vos adresses, vos commandes, vos billets et vos avis — sous forme de fichier JSON, comme le prévoit la loi zambienne sur la protection des données.",
+      "description": "Téléchargez une copie des données personnelles que Convergeo détient à votre sujet — votre profil, vos adresses, vos commandes, vos billets et vos avis — sous forme de fichier JSON, comme le prévoit la loi zambienne sur la protection des données.",
       "button": "Demander l'export des données",
       "loading": "Préparation de votre export…",
       "success": "Votre export est prêt — téléchargez-le maintenant. Le lien expire au bout d'un court instant.",
       "error": "Nous n'avons pas pu préparer votre export. Veuillez réessayer.",
-      "policyLink": "Lire la politique de confidentialité de Vergeo5"
+      "policyLink": "Lire la politique de confidentialité de Convergeo"
     },
     "delete": {
       "title": "Supprimer mon compte",
-      "description": "Fermez définitivement votre compte Vergeo5. Votre identifiant est supprimé et vos informations personnelles sont anonymisées. Pour protéger votre compte, la suppression nécessite une phrase de confirmation saisie et un code à usage unique envoyé à votre numéro vérifié.",
+      "description": "Fermez définitivement votre compte Convergeo. Votre identifiant est supprimé et vos informations personnelles sont anonymisées. Pour protéger votre compte, la suppression nécessite une phrase de confirmation saisie et un code à usage unique envoyé à votre numéro vérifié.",
       "warning": "Cette action est irréversible. Votre profil, vos adresses enregistrées et vos préférences seront définitivement supprimés, et vous perdrez l'accès à votre historique de commandes. Les commandes, les paiements et les documents fiscaux sont conservés sous forme anonymisée, comme l'exige la loi zambienne.",
       "confirmPhraseLabel": "Pour confirmer, saisissez SUPPRIMER MON COMPTE",
       "confirmPhraseHint": "SUPPRIMER MON COMPTE",
@@ -168,14 +199,15 @@
       "submit": "Supprimer définitivement mon compte",
       "success": "Compte supprimé",
       "returnToLogin": "Votre compte a été supprimé. Retour à la connexion",
-      "error": "Nous n'avons pas pu supprimer votre compte. Vérifiez le code et réessayez."
+      "error": "Nous n'avons pas pu supprimer votre compte. Vérifiez le code et réessayez.",
+      "emailRequired": "Votre compte n'a pas d'adresse e-mail, nous ne pouvons donc pas envoyer de code de confirmation. Contactez le support pour supprimer votre compte."
     },
     "deliveryConsent": {
       "title": "Partage avec les partenaires de livraison",
-      "description": "Vergeo5 confie certaines livraisons à des coursiers agréés. Pour livrer votre commande, le coursier a besoin de votre nom, de votre numéro de téléphone et de votre adresse de livraison. Nous ne les partageons qu'avec votre accord. Le retrait en boutique n'en a jamais besoin.",
+      "description": "Convergeo confie certaines livraisons à des coursiers agréés. Pour livrer votre commande, le coursier a besoin de votre nom, de votre numéro de téléphone et de votre adresse de livraison. Nous ne les partageons qu'avec votre accord. Le retrait en boutique n'en a jamais besoin.",
       "label": "Partager mon nom, mon téléphone et mon adresse avec le partenaire de livraison pour livrer mes commandes",
       "grantedAt": "Autorisé le {at}. Vous pouvez le désactiver à tout moment.",
-      "notGranted": "Non autorisé. L'équipe Vergeo5 livre elle-même ou vous demande avant de faire appel à un coursier.",
+      "notGranted": "Non autorisé. L'équipe Convergeo livre elle-même ou vous demande avant de faire appel à un coursier.",
       "loading": "Chargement de votre choix…",
       "loadFailed": "Impossible de charger votre choix. Réessayez plus tard.",
       "saveFailed": "Impossible d'enregistrer votre choix. Réessayez."
@@ -195,11 +227,14 @@
   },
   "hub": {
     "title": "Aperçu du compte",
-    "description": "Gérez commandes, produits enregistrés, livraison et l’affichage de Vergeo5.",
+    "description": "Gérez commandes, produits enregistrés, livraison et l’affichage de Convergeo.",
     "backToShop": "Retour aux achats",
     "ordersTitle": "Commandes",
     "ordersBody": "Suivez livraison, retrait et paiement pour chaque vendeur.",
     "ordersCta": "Voir les commandes",
+    "returnsTitle": "Retours et problèmes",
+    "returnsBody": "Demandez un retour ou signalez un problème sur une commande payée. Nous conservons les paiements Mobile Money et carte en séquestre jusqu'à confirmation de livraison.",
+    "returnsCta": "Commencer depuis vos commandes",
     "savedTitle": "Articles enregistrés",
     "savedEmpty": "Aucun produit enregistré sur cet appareil.",
     "savedCount": "{count} enregistrés sur cet appareil",
@@ -216,7 +251,10 @@
     "helpTitle": "Aide",
     "helpBody": "Guides pour commandes, paiements et compte.",
     "helpCta": "Centre d’aide",
-    "deviceNote": "Les enregistrés et vus récemment restent sur cet appareil. Ce n’est pas une réserve de stock ni de prix."
+    "deviceNote": "Les enregistrés et vus récemment restent sur cet appareil. Ce n’est pas une réserve de stock ni de prix.",
+    "vendorPortalTitle": "Outils vendeur",
+    "vendorPortalBody": "Vous vendez sur Convergeo. Ouvrez votre application vendeur pour gérer vos produits, commandes et revenus.",
+    "vendorPortalCta": "Ouvrir l'application vendeur"
   },
   "saved": {
     "title": "Articles enregistrés",
@@ -307,7 +345,7 @@
   },
   "rewards": {
     "title": "Récompenses",
-    "description": "Points Vergeo5 pour vos commandes et vos avis.",
+    "description": "Points Convergeo pour vos commandes et vos avis.",
     "balanceLabel": "Vos points",
     "balance": "{points, plural, one {# point} other {# points}}",
     "progress": "{remaining, plural, =0 {Vous avez atteint un coupon de récompense.} one {Encore # point avant votre prochain coupon} other {Encore # points avant votre prochain coupon}}",
@@ -330,5 +368,62 @@
     "errors": {
       "rateLimited": "Trop de requêtes. Réessayez dans un instant."
     }
+  },
+  "listingQuotes": {
+    "list": {
+      "title": "Demandes de devis produits",
+      "intro": "Devis officiels des vendeurs pour les produits que vous avez demandés.",
+      "emptyTitle": "Aucun devis produit pour le moment",
+      "emptyBody": "Demandez un devis personnalisé depuis une page produit lorsque vous souhaitez négocier un tarif.",
+      "browseCta": "Parcourir les produits",
+      "posted": "Demandé le {date}",
+      "status": "Statut : {status}",
+      "quotedPrice": "Prix proposé : {amount}",
+      "viewCta": "Voir le devis"
+    },
+    "detail": {
+      "title": "Demande de devis",
+      "back": "Retour aux devis produits",
+      "statusLabel": "Statut",
+      "requestLabel": "Votre demande",
+      "quotedPrice": "Prix proposé : {amount}",
+      "validUntil": "Valable jusqu'au {date}",
+      "pendingBody": "Le vendeur prépare un devis officiel. Nous vous préviendrons dès qu'il sera prêt.",
+      "expiredBody": "Ce devis a expiré avant votre acceptation. Contactez le vendeur pour obtenir un nouveau tarif.",
+      "acceptedBody": "Vous avez accepté ce devis. Il devrait apparaître dans votre panier au tarif convenu.",
+      "rejectedBody": "Ce devis a été refusé ou annulé.",
+      "viewCart": "Voir le panier"
+    },
+    "status": {
+      "pending": "En attente",
+      "quoted": "Devis reçu",
+      "quoted_expired": "Expiré",
+      "accepted": "Accepté",
+      "rejected": "Refusé",
+      "error": "Indisponible"
+    },
+    "accept": {
+      "title": "Accepter le devis",
+      "intro": "Ajoutez ce tarif négocié à votre panier. Le paiement utilisera le montant du devis, et non le prix affiché.",
+      "quotedPriceLabel": "Prix proposé",
+      "confirmCta": "Accepter le devis et ajouter au panier",
+      "submitting": "Ajout au panier…",
+      "successTitle": "Devis ajouté au panier",
+      "successBody": "Votre panier contient désormais cet article au tarif convenu.",
+      "viewCart": "Voir le panier",
+      "errors": {
+        "expired": "Ce devis a expiré. Demandez un nouveau tarif au vendeur.",
+        "invalidStatus": "Ce devis ne peut plus être accepté.",
+        "signInRequired": "Connectez-vous pour accepter ce devis.",
+        "rateLimited": "Trop de tentatives. Veuillez patienter et réessayer.",
+        "generic": "Impossible d'ajouter le devis à votre panier. Réessayez."
+      }
+    }
+  },
+  "errorPage": {
+    "title": "Une erreur s'est produite",
+    "body": "Impossible de charger cette page.",
+    "retry": "Réessayer",
+    "back": "Retour au compte"
   }
 }

@@ -109,3 +109,17 @@ describe("createApiClient", () => {
     }
   });
 });
+
+describe("204 No Content", () => {
+  it("resolves to null instead of throwing on an empty JSON-typed 204", async () => {
+    const { createApiClient } = await import("./api-client");
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(null, { status: 204, headers: { "content-type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createApiClient({ baseUrl: "http://api.test", getToken: () => null });
+    await expect(client.request<void>("/x", { method: "DELETE" })).resolves.toBeNull();
+    vi.unstubAllGlobals();
+  });
+});

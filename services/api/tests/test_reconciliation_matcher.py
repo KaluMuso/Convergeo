@@ -658,3 +658,55 @@ def test_missing_duplicate_and_missing_identity_rows_fail_independently() -> Non
     assert any("missing acceptance cases [1]" in issue for issue in result.issues)
     assert any("case 12 missing required evidence ['leg']" in issue for issue in result.issues)
     assert not result.certifiable
+
+
+def test_unmatched_rows_carry_amount_and_date_for_operators() -> None:
+    from datetime import UTC
+
+    provider = ProviderMovement(
+        movement_id="txn-topup",
+        account_id="acct",
+        currency="ZMW",
+        amount_ngwee=1300,
+        direction=MovementDirection.CREDIT,
+        kind=MovementKind.UNKNOWN,
+        observed_at=datetime(2026, 12, 7, 9, 30, tzinfo=UTC),
+    )
+    local = LocalMovement(
+        local_id="posting-1",
+        movement_group="payment:p1",
+        kind=MovementKind.COLLECTION,
+        amount_ngwee=800,
+        payment_id="p1",
+        ledger_transaction_id="lt-1",
+        ledger_linkage_id="p1",
+    )
+    report = match_movements([provider], [local])
+    assert report.provider_unmatched[0].amount_ngwee == 1300
+    assert report.provider_unmatched[0].occurred_at == "2026-12-07T09:30:00+00:00"
+    assert report.local_unmatched[0].amount_ngwee == 800
+
+
+def test_ledger_only_provider_fee_group_is_not_a_local_unmatched_finding() -> None:
+    fee = LocalMovement(
+        local_id="posting-fee",
+        movement_group="provider-fee:ledger-fee",
+        kind=MovementKind.PROVIDER_FEE,
+        amount_ngwee=-850,
+        payout_id="payout-1",
+        ledger_transaction_id="ledger-fee",
+        ledger_linkage_id="payout-1",
+    )
+    other = LocalMovement(
+        local_id="posting-x",
+        movement_group="payout:payout-2",
+        kind=MovementKind.VENDOR_PAYOUT,
+        amount_ngwee=-1000,
+        payout_id="payout-2",
+        ledger_transaction_id="ledger-x",
+        ledger_linkage_id="payout-2",
+    )
+
+    report = match_movements([], [fee, other])
+
+    assert [issue.identity for issue in report.local_unmatched] == ["payout:payout-2"]

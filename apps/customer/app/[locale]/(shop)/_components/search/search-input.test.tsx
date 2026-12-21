@@ -16,7 +16,7 @@ vi.mock("@vergeo/config", () => ({ createApiClient: () => ({ request }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const labels = {
-  placeholder: "Search Vergeo5",
+  placeholder: "Search Convergeo",
   submit: "Search",
   ariaLabel: "Search",
   suggestionsLabel: "Search suggestions",

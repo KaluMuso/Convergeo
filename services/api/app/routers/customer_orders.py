@@ -8,7 +8,12 @@ from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.listings.variants import snapshot_options
 from app.services.order_item_titles import display_title, resolve_missing_titles
-from app.services.pickup.tokens import derive_pin, verify_pin
+from app.services.pickup.tokens import (
+    QR_ROTATE_SECONDS,
+    derive_pin,
+    sign_rotating_pickup_qr_token,
+    verify_pin,
+)
 from app.services.refunds.constants import AWAITING_PROVIDER_STATUSES
 from fastapi import APIRouter, Depends
 from pydantic import Field
@@ -48,6 +53,8 @@ DELIVERY_PATH: tuple[str, ...] = (
     "payment",
     "confirmed",
     "processing",
+    # Packed and waiting at the shop. "On the way" is `shipped`, after pickup.
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -58,9 +65,9 @@ STATUS_RANK: dict[str, int] = {
     "confirmed": 1,
     "processing": 2,
     "ready": 3,
-    "shipped": 3,
-    "delivered": 4,
-    "completed": 5,
+    "shipped": 4,
+    "delivered": 5,
+    "completed": 6,
     "cancelled": -1,
 }
 
@@ -99,6 +106,8 @@ class PickupCredentialsOut(StrictModel):
     stub: bool = True
     #: Gift orders: the PIN went to the recipient's phone and is never shown to the payer.
     sent_to_recipient: bool = False
+    #: Seconds after which the client must fetch a fresh qr_token (old ones stop verifying).
+    qr_rotate_seconds: int = QR_ROTATE_SECONDS
 
 
 class InvoiceLinkOut(StrictModel):
@@ -435,6 +444,13 @@ def build_customer_timeline(
             )
         )
 
+    # The order exists, so "Placed" is always done. Nothing else is promoted:
+    # "current" here means the latest stage reached, and the seller has not
+    # confirmed yet, so no later step may claim to be live.
+    placed_step = next((step for step in steps if step.step_key == "placed"), None)
+    if placed_step is not None and placed_step.state == "current":
+        placed_step.state = "completed"
+
     if status == "cancelled":
         steps.append(
             TimelineStepOut(
@@ -548,9 +564,15 @@ def _load_pickup_credentials(
         row = _single_row(extended)
         if isinstance(row, dict):
             raw_qr = row.get("pickup_qr_secret")
-            qr_token = str(raw_qr) if isinstance(raw_qr, str) and raw_qr.strip() else None
             raw_hash = row.get("pickup_pin_hash")
             version = int(row.get("pickup_token_version") or 0)
+            # The stored static token is never shown: mint a short-lived one instead.
+            if isinstance(raw_qr, str) and raw_qr.strip() and version >= 1:
+                qr_token = sign_rotating_pickup_qr_token(
+                    order_id=str(order_row["id"]),
+                    vendor_id=str(order_row["vendor_id"]),
+                    version=version,
+                )
             if isinstance(raw_hash, str) and raw_hash and version >= 1:
                 order_id = str(order_row["id"])
                 candidate = derive_pin(order_id=order_id, version=version)
@@ -744,6 +766,22 @@ def get_customer_order(
         vendor_name=vendor_names.get(str(order_row["vendor_id"]), "Vendor"),
         related_orders=related_summaries,
     )
+
+
+@router.get("/{order_id}/pickup-qr", response_model=PickupCredentialsOut)
+def get_pickup_qr(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> PickupCredentialsOut:
+    """Fresh short-lived pickup QR (and PIN) for the owner's ready pickup order."""
+    order_row = _assert_customer_owns_order(
+        _load_order_row(service_client, order_id), current_user.id
+    )
+    creds = _load_pickup_credentials(service_client, order_row)
+    if creds is None:
+        raise AppError(code="not_found", message="No pickup credentials", http_status=404)
+    return creds
 
 
 class GiftReceiptItemOut(StrictModel):

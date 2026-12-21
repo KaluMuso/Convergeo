@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  CategorySelection,
-  categoryPath,
-} from "@vergeo/ui/src/category-selection";
+import { CategorySelection, categoryPath } from "@vergeo/ui/src/category-selection";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -11,10 +8,7 @@ import { describeListingError } from "../_lib/listing-errors";
 import { Button, FormField, Input, Spinner } from "../_lib/ui";
 
 import { buildCanonicalSpec, type DetailEntry } from "./canonical-details";
-import {
-  CanonicalDetailsFields,
-  type CanonicalDetailsLabels,
-} from "./canonical-details-fields";
+import { CanonicalDetailsFields, type CanonicalDetailsLabels } from "./canonical-details-fields";
 import { CommissionBanner } from "./commission-banner";
 import {
   DEFAULT_LISTING_FIELDS,
@@ -24,6 +18,7 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
@@ -32,11 +27,11 @@ type ListingClient = ReturnType<typeof createListingClient>;
 
 type NewCanonicalFormProps = {
   client: ListingClient;
+  /** Present only where the AI photo draft can be offered (flag-gated server side). */
+  photoDraftClient?: PhotoDraftClient;
   wholesaleEnabled: boolean;
-  onSuccess: (
-    response: ListingCreateResponse,
-    requiresEvidence: boolean,
-  ) => void;
+  showProductClassSelect: boolean;
+  onSuccess: (response: ListingCreateResponse, requiresEvidence: boolean) => void;
   onError: (message: string) => void;
   labels: {
     details: CanonicalDetailsLabels;
@@ -60,12 +55,15 @@ type NewCanonicalFormProps = {
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
     required: string;
+    photoDraft?: PhotoDraftLabels;
   };
 };
 
 export function NewCanonicalForm({
   client,
+  photoDraftClient,
   wholesaleEnabled,
+  showProductClassSelect,
   onSuccess,
   onError,
   labels,
@@ -78,9 +76,7 @@ export function NewCanonicalForm({
   const [details, setDetails] = useState<DetailEntry[]>([]);
   const [brand, setBrand] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [fields, setFields] = useState<ListingFieldValues>(
-    DEFAULT_LISTING_FIELDS,
-  );
+  const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_LISTING_FIELDS);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -108,8 +104,7 @@ export function NewCanonicalForm({
     };
   }, [client, labels.submitError, onError]);
 
-  const selectedCategory =
-    categories.find((item) => item.id === categoryId) ?? null;
+  const selectedCategory = categories.find((item) => item.id === categoryId) ?? null;
 
   const handleSubmit = async () => {
     const nextErrors: Record<string, string> = {
@@ -172,10 +167,7 @@ export function NewCanonicalForm({
         moq: parsed.moq,
         publish: !requiresListingEvidence(fields),
       });
-      onSuccess(
-        response,
-        response.requires_evidence ?? requiresListingEvidence(fields),
-      );
+      onSuccess(response, response.requires_evidence ?? requiresListingEvidence(fields));
     } catch (caught: unknown) {
       const result = describeListingError(
         caught,
@@ -202,11 +194,23 @@ export function NewCanonicalForm({
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <h2 className="font-display text-h4 text-display-ink">
-          {labels.heading}
-        </h2>
+        <h2 className="font-display text-h4 text-display-ink">{labels.heading}</h2>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
+
+      {labels.photoDraft && photoDraftClient ? (
+        <PhotoDraftPanel
+          client={photoDraftClient}
+          labels={labels.photoDraft}
+          currentName={productName}
+          onApply={(draft) => {
+            setProductName(draft.name);
+            if (draft.brand) setBrand(draft.brand);
+            if (draft.details.length > 0) setDetails(draft.details);
+          }}
+          onApplyDescription={setDescription}
+        />
+      ) : null}
 
       <FormField
         label={labels.nameLabel}
@@ -276,6 +280,7 @@ export function NewCanonicalForm({
         labels={labels.fields}
         errors={fieldErrors}
         allowStandaloneClasses={false}
+        showProductClassSelect={showProductClassSelect}
       />
 
       <p className="text-sm text-text-2">{labels.moderationNotice}</p>

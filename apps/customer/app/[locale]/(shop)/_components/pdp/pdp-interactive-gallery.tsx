@@ -84,6 +84,7 @@ export function PdpInteractiveGallery({
     () => images.filter((image) => image.publicId.trim().length > 0),
     [images],
   );
+  const hasMultipleImages = usableImages.length > 1;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | undefined>(activeIndex);
@@ -311,27 +312,35 @@ export function PdpInteractiveGallery({
         </p>
 
         <div className="mt-2 flex items-center justify-between gap-2 lg:hidden">
-          <button
-            type="button"
-            aria-label={previousLabel}
-            onClick={() => go(-1)}
-            disabled={currentIndex === 0}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface disabled:opacity-40"
+          {hasMultipleImages ? (
+            <button
+              type="button"
+              aria-label={previousLabel}
+              onClick={() => go(-1)}
+              disabled={currentIndex === 0}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-40"
+            >
+              <span aria-hidden>‹</span>
+            </button>
+          ) : null}
+          <p
+            data-testid="gallery-indicator"
+            className="mx-auto text-sm text-text-2"
+            aria-live="polite"
           >
-            <span aria-hidden>‹</span>
-          </button>
-          <p data-testid="gallery-indicator" className="text-sm text-text-2" aria-live="polite">
             {indicatorLabel(currentIndex + 1, usableImages.length)}
           </p>
-          <button
-            type="button"
-            aria-label={nextLabel}
-            onClick={() => go(1)}
-            disabled={currentIndex === usableImages.length - 1}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface disabled:opacity-40"
-          >
-            <span aria-hidden>›</span>
-          </button>
+          {hasMultipleImages ? (
+            <button
+              type="button"
+              aria-label={nextLabel}
+              onClick={() => go(1)}
+              disabled={currentIndex === usableImages.length - 1}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-border bg-surface focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-40"
+            >
+              <span aria-hidden>›</span>
+            </button>
+          ) : null}
         </div>
       </div>
 

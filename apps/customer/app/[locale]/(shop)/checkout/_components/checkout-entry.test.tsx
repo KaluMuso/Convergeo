@@ -46,6 +46,8 @@ const labels = {
   loading: messages.loading,
   error: messages.error,
   emptyCart: messages.emptyCart,
+  continueShopping: checkoutMessages.cart.browseCta,
+  returnsCta: checkoutMessages.cart.emptyReturnsCta,
 } as unknown as CheckoutShellLabels;
 const groupLabels = {
   pageTitle: "Group",
@@ -60,20 +62,14 @@ afterEach(() => {
 describe("CheckoutEntry", () => {
   it("never mounts the cart shell (session hook) for a ?group= handoff", async () => {
     query.value = "group=2f1c1a52-6a39-4e6c-9d57-0a7a9b1d5f11";
-    render(
-      <CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />,
-    );
-    expect(
-      await screen.findByTestId("group-checkout-stub"),
-    ).toBeInTheDocument();
+    render(<CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />);
+    expect(await screen.findByTestId("group-checkout-stub")).toBeInTheDocument();
     expect(useSessionSpy).not.toHaveBeenCalled();
   });
 
   it("mounts the cart shell when there is no group", () => {
     query.value = "";
-    render(
-      <CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />,
-    );
+    render(<CheckoutEntry locale="en" labels={labels} groupLabels={groupLabels} />);
     expect(useSessionSpy).toHaveBeenCalled();
   });
 });

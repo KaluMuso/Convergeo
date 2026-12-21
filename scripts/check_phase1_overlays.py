@@ -37,6 +37,8 @@ PHASE1_CRITICAL_PREFIXES: dict[str, list[str]] = {
         "plp.breadcrumbAria",
         "plp.results",
         "plp.emptyTitle",
+        "plp.emptyBodyNoFilters",
+        "plp.emptyBodyFiltered",
         "plp.emptyBody",
         "plp.unavailableTitle",
         "plp.unavailableBody",

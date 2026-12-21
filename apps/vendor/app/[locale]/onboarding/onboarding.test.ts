@@ -130,7 +130,10 @@ describe("step persistence", () => {
   });
   it("clears only the submitting account's draft", () => {
     writeLocalDraft(userId, { ...DEFAULT_DRAFT, businessName: "A Shop" });
-    writeLocalDraft("vendor-user-b", { ...DEFAULT_DRAFT, businessName: "B Shop" });
+    writeLocalDraft("vendor-user-b", {
+      ...DEFAULT_DRAFT,
+      businessName: "B Shop",
+    });
     clearLocalDraft(userId);
     expect(readLocalDraft(userId)).toBeNull();
     expect(readLocalDraft("vendor-user-b")?.businessName).toBe("B Shop");

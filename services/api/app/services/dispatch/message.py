@@ -124,7 +124,7 @@ def build_courier_message(ctx: CourierMessageContext) -> CourierMessage:
         f"Pickup {ctx.pickup.phone or 'n/a'}; Customer {ctx.dropoff.phone or 'n/a'}"
     )
     lines = [
-        f"Vergeo5 delivery request {ref} for {ctx.courier_name}",
+        f"Convergeo delivery request {ref} for {ctx.courier_name}",
         f"Pickup: {pickup}",
         f"Drop-off: {dropoff}",
         f"Items: {items}",
@@ -135,7 +135,7 @@ def build_courier_message(ctx: CourierMessageContext) -> CourierMessage:
         lines.append(f"Your ref: {_one_line(ctx.courier_reference)}")
     lines.append(
         "The customer will give the rider a 6-digit handover code on delivery; "
-        "send it to Vergeo5 ops to close the job."
+        "send it to Convergeo ops to close the job."
     )
     return CourierMessage(
         order_reference=ref,

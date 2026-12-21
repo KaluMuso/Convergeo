@@ -68,7 +68,14 @@
   },
   "detail": {
     "metaTitle": "{title} — Events",
-    "metaDescription": "{title} ku {venue}. Onani masiku, tickets, ndi venue details pa Vergeo5.",
+    "metaDescription": "⚠ {title} ku {venue}. Onani masiku, tickets, ndi venue details pa Convergeo.",
+    "pilotGate": {
+      "metaTitle": "⚠ Events — coming soon",
+      "heading": "⚠ This event is not bookable yet",
+      "body": "⚠ Ticket sales open when our events programme goes live. You can still browse products from this shop.",
+      "home": "⚠ Go to homepage",
+      "shop": "⚠ Browse products"
+    },
     "about": "Za event iyi",
     "dates": "Masiku ndi maola",
     "tickets": "Tickets",

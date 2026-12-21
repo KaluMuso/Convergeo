@@ -1,6 +1,7 @@
 "use client";
 
 import { formatK } from "@vergeo/i18n";
+import { useRef } from "react";
 
 import {
   formatMadeToOrderLeadTime,
@@ -18,6 +19,10 @@ import { VariantLineLabel } from "./variant-line-label";
 import type { CartLine, ChangeNotice } from "./mini-cart-drawer";
 
 import { cartLineTitle } from "@/lib/cart-line-title";
+import {
+  focusAfterCartLineRemove,
+  pickCartLineFocusTarget,
+} from "@/lib/focus-after-cart-line-remove";
 
 export type CartLineItemLabels = QtyStepperLabels & {
   /** Translated fallback when a line has no resolvable title (never the listing id). */
@@ -46,6 +51,10 @@ type CartLineItemProps = {
   locale: string;
   notice?: ChangeNotice;
   labels: CartLineItemLabels;
+  /** Line cannot be purchased (stock, inactive, or conflict). */
+  unavailable?: boolean;
+  /** Checkout or URL asked us to draw attention to this line. */
+  highlighted?: boolean;
   onQtyChange: (listingId: string, qty: number) => Promise<void>;
   onRemove: (listingId: string) => Promise<void>;
   onSaveForLater?: (listingId: string) => Promise<void>;
@@ -60,17 +69,23 @@ export function CartLineItem({
   locale,
   notice,
   labels,
+  unavailable = false,
+  highlighted = false,
   onQtyChange,
   onRemove,
   onSaveForLater,
 }: CartLineItemProps) {
+  const lineRef = useRef<HTMLElement>(null);
   const title = cartLineTitle(item, labels.untitledItem);
-  const outOfStock = isOutOfStock(notice);
+  const outOfStock = unavailable || isOutOfStock(notice);
   const offerDiscount =
     typeof item.list_line_total_ngwee === "number"
       ? Math.max(0, item.list_line_total_ngwee - item.line_total_ngwee)
       : 0;
-  const maxQty = notice?.kind === "qty_reduced" ? (notice.available_qty ?? item.qty) : 99;
+  // Retail soft cap of 99. Wholesale lines (MOQ/tiers above 99) must stay editable; the
+  // server still enforces stock and MOQ on every change.
+  const softCap = item.wholesale ? 9_999 : 99;
+  const maxQty = notice?.kind === "qty_reduced" ? (notice.available_qty ?? item.qty) : softCap;
   const saleUnit = resolveSaleUnit(item.sale_unit);
   const minimum = resolveMinimumSteps(item.min_steps);
   const formatQuantity = (qty: number) =>
@@ -91,14 +106,36 @@ export function CartLineItem({
     labels.leadTimeWhen,
   );
 
+  const handleRemove = async (): Promise<void> => {
+    // Pick the focus target before the await: the line is detached once it is removed.
+    const target = pickCartLineFocusTarget(lineRef.current);
+    await onRemove(item.listing_id);
+    requestAnimationFrame(() => focusAfterCartLineRemove(target));
+  };
+
   return (
     <article
+      ref={lineRef}
       data-testid={`cart-line-${item.listing_id}`}
-      className="flex flex-col gap-3 rounded border border-border bg-surface p-3"
+      data-cart-highlighted={highlighted ? "true" : undefined}
+      className={[
+        "flex flex-col gap-3 rounded border bg-surface p-3",
+        highlighted
+          ? "border-warning ring-2 ring-warning/40"
+          : unavailable
+            ? "border-danger/50"
+            : "border-border",
+      ].join(" ")}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-medium text-text">{title}</h3>
+          <h3
+            className="truncate text-sm font-medium text-text outline-none focus-visible:shadow-focusRing"
+            data-cart-line-focus
+            tabIndex={-1}
+          >
+            {title}
+          </h3>
           <VariantLineLabel
             options={item.variant_options}
             template={labels.variantOption ?? "{value}"}
@@ -163,7 +200,7 @@ export function CartLineItem({
           {onSaveForLater ? (
             <button
               type="button"
-              className="min-h-11 px-2 text-sm text-text-2 underline-offset-2 hover:underline"
+              className="min-h-11 min-w-11 px-2 text-sm text-text-2 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
               aria-label={labels.saveForLaterLabel.replace("{title}", title)}
               data-testid={`cart-save-for-later-${item.listing_id}`}
               onClick={() => void onSaveForLater(item.listing_id)}
@@ -173,10 +210,10 @@ export function CartLineItem({
           ) : null}
           <button
             type="button"
-            className="min-h-11 px-2 text-sm text-danger"
+            className="min-h-11 min-w-11 rounded border border-danger bg-danger/10 px-2 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={labels.removeLabel.replace("{title}", title)}
             data-testid={`cart-remove-${item.listing_id}`}
-            onClick={() => void onRemove(item.listing_id)}
+            onClick={() => void handleRemove()}
           >
             {labels.remove}
           </button>

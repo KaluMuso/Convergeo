@@ -169,17 +169,30 @@ def release_to_vendor(*, net_ngwee: int, vendor_id: str) -> TemplateResult:
     return TemplateResult(kind=LedgerTemplate.RELEASE_TO_VENDOR, legs=legs)
 
 
-def payout_executed(*, amount_ngwee: int, vendor_id: str) -> TemplateResult:
+def payout_executed(
+    *, amount_ngwee: int, vendor_id: str, fee_recovered_ngwee: int = 0
+) -> TemplateResult:
     """Vendor payout sent via Lenco — clear payable and reduce platform cash.
 
+    ``amount_ngwee`` is the GROSS payout (what leaves vendor_payable).
+
     Debit vendor_payable (vendor) (+amount).
-    Credit platform_cash (−amount).
+    Credit platform_cash (−(amount − fee_recovered)) — what is transferred to the vendor.
+    Credit fees (−fee_recovered) — the Lenco transfer fee deducted from the vendor.
+        The actual Lenco fee is booked separately (``lenco_fee``: debit fees, credit
+        platform_cash), so the two net to zero on ``fees`` and ``platform_cash`` falls by
+        exactly amount (net sent + fee Lenco charges). 0 = platform absorbs the fee.
     """
     amount = parse_ngwee(amount_ngwee)
-    legs = (
+    fee = parse_ngwee(fee_recovered_ngwee) if fee_recovered_ngwee else 0
+    if fee >= amount and fee > 0:
+        raise ValueError("fee_recovered_ngwee must be smaller than the payout amount")
+    legs: tuple[PostingLeg, ...] = (
         PostingLeg(AccountRef("vendor_payable", vendor_id), amount),
-        PostingLeg(AccountRef("platform_cash"), -amount),
+        PostingLeg(AccountRef("platform_cash"), -(amount - fee)),
     )
+    if fee:
+        legs = (*legs, PostingLeg(AccountRef("fees"), -fee))
     _assert_balanced(legs)
     return TemplateResult(kind=LedgerTemplate.PAYOUT_EXECUTED, legs=legs)
 
@@ -274,8 +287,13 @@ def clawback(
     vendor_id: str,
     delivery_fee_ngwee: int = 0,
     promo_return_ngwee: int = 0,
+    commission_return_ngwee: int = 0,
 ) -> TemplateResult:
     """Post-release refund clawback — recover funds from vendor payable.
+
+    ``commission_return_ngwee``: the commission Convergeo captured on the refunded item.
+    Convergeo gives it back itself (debit commission_revenue), so the vendor is clawed
+    for the item price minus that commission, i.e. only the net it was actually paid.
 
     Debit vendor_payable (vendor) (+clawback − delivery_fee).
     Debit delivery_revenue (+delivery_fee) — the refunded delivery fee the platform
@@ -291,12 +309,18 @@ def clawback(
     if fee > amount:
         msg = "delivery_fee_ngwee must not exceed clawback_ngwee"
         raise ValueError(msg)
-    vendor_part = amount - fee
+    commission_back = 0 if commission_return_ngwee == 0 else parse_ngwee(commission_return_ngwee)
+    if fee + commission_back > amount:
+        msg = "delivery fee plus commission return must not exceed clawback_ngwee"
+        raise ValueError(msg)
+    vendor_part = amount - fee - commission_back
     debit_legs: list[PostingLeg] = []
     if vendor_part > 0:
         debit_legs.append(PostingLeg(AccountRef("vendor_payable", vendor_id), vendor_part))
     if fee > 0:
         debit_legs.append(PostingLeg(AccountRef("delivery_revenue"), fee))
+    if commission_back > 0:
+        debit_legs.append(PostingLeg(AccountRef("commission_revenue"), commission_back))
     legs = (*debit_legs, PostingLeg(AccountRef("platform_cash"), -amount))
     if promo:
         legs = (

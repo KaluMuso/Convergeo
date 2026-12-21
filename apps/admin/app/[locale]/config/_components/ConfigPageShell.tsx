@@ -14,7 +14,8 @@ type ConfigPageShellProps = {
     | "flags"
     | "categories"
     | "vendor-plans"
-    | "busy-mode";
+    | "busy-mode"
+    | "platform-tpin";
   titleKey: string;
   subtitleKey: string;
   /** Sticky frosted tab bar (glass bar tokens); forms below stay solid. */
@@ -31,6 +32,7 @@ const TABS = [
   { slug: "categories", key: "categories" },
   { slug: "vendor-plans", key: "vendorPlans" },
   { slug: "busy-mode", key: "busyMode" },
+  { slug: "platform-tpin", key: "platformTpin" },
 ] as const;
 
 export async function ConfigPageShell({

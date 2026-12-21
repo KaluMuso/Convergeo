@@ -8,10 +8,10 @@ builder from ``events_public`` — no event data/schema change.
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 
+from app.core.site_url import public_site_url
 from app.deps import get_supabase_client
 from app.routers.events_public import EventDetailResponse, build_detail_response
 from fastapi import APIRouter, Depends, Header, Response
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 # DTEND now comes from each instance's effective end time (EventInstanceResponse
 # already coalesces a null ends_at to starts_at + the shared default duration).
-ICS_PRODID = "-//Vergeo5//Events//EN"
+ICS_PRODID = "-//Convergeo//Events//EN"
 _MAX_ICS_LINE_OCTETS = 75
 
 
@@ -30,7 +30,7 @@ class _ServiceClient(Protocol):
 
 
 def _site_base_url() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
+    return public_site_url()
 
 
 def escape_ics_text(value: str) -> str:

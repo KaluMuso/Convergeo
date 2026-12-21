@@ -68,7 +68,14 @@
   },
   "detail": {
     "metaTitle": "{title} — Events",
-    "metaDescription": "{title} at {venue}. View dates, tickets, and venue details on Vergeo5.",
+    "metaDescription": "{title} at {venue}. View dates, tickets, and venue details on Convergeo.",
+    "pilotGate": {
+      "metaTitle": "Events — coming soon",
+      "heading": "This event is not bookable yet",
+      "body": "Ticket sales open when our events programme goes live. You can still browse products from this shop.",
+      "home": "Go to homepage",
+      "shop": "Browse products"
+    },
     "about": "About this event",
     "dates": "Dates & times",
     "tickets": "Tickets",
