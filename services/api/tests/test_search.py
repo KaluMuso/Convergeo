@@ -750,11 +750,103 @@ def test_search_attaches_public_slugs_for_product_and_listing_hits(
 
     monkeypatch.setattr("app.services.search.fetch_query_embedding", _no_embedding)
     result = asyncio.run(run_search(_Client(handler), query="itel"))
-    by_kind = {hit.entity_kind: hit for hit in result.results}
-    assert by_kind["product"].slug == "itel-a70"
-    assert by_kind["listing"].slug == "itel-a70"
-    assert by_kind["product"].entity_id == str(product_id)
-    assert by_kind["listing"].entity_id == str(listing_id)
+    # The live listing and the catalogue product are the same ream. Show the listing.
+    assert [hit.entity_kind for hit in result.results] == ["listing"]
+    assert result.results[0].slug == "itel-a70"
+    assert result.results[0].entity_id == str(listing_id)
+
+
+def test_search_keeps_catalog_card_when_no_live_listing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A catalogue product with no listing hit stays. A listing of another product does too."""
+    import asyncio
+
+    from app.services.search import run_search
+
+    product_id = UUID("a0000133-0000-4000-8000-0000000000a4")
+    other_listing_id = UUID("1036bd7b-f861-9ea2-b97c-0ddbf22eb2ee")
+
+    def handler(name: str, params: dict[str, Any]) -> list[Any]:
+        if name == "expand_search_terms":
+            return [str(params.get("p_query", ""))]
+        if name != "search_rrf":
+            return []
+        return [
+            _hit(
+                entity_id=product_id,
+                title="A4 Copy Paper Ream",
+                entity_kind="product",
+                price_min_ngwee=8500,
+                price_max_ngwee=8500,
+                score=1.2,
+            ),
+            _hit(
+                entity_id=other_listing_id,
+                title="Other shop paper",
+                entity_kind="listing",
+                score=0.4,
+            ),
+        ]
+
+    class _Query(_EmptyTableQuery):
+        def __init__(self, table: str) -> None:
+            self._table = table
+            self._ids: set[str] | None = None
+            self._wholesale_only = False
+
+        def select(self, *_a: Any, **_k: Any) -> _Query:
+            return self
+
+        def in_(self, _column: str, values: list[str]) -> _Query:
+            self._ids = {str(value) for value in values}
+            return self
+
+        def eq(self, column: str, value: Any) -> _Query:
+            if column == "wholesale":
+                self._wholesale_only = bool(value)
+            return self
+
+        def order(self, *_a: Any, **_k: Any) -> _Query:
+            return self
+
+        def execute(self) -> FakeRpcResponse:
+            if self._wholesale_only:
+                return FakeRpcResponse([])
+            ids = self._ids or set()
+            if self._table == "products":
+                return FakeRpcResponse(
+                    [{"id": str(product_id), "slug": "a4-copy-paper-ream"}]
+                    if str(product_id) in ids
+                    else []
+                )
+            if self._table == "vendor_listings":
+                # Standalone listing: no product_id, so it must not hide the catalogue card.
+                return FakeRpcResponse(
+                    [
+                        {
+                            "id": str(other_listing_id),
+                            "product_id": None,
+                            "title_override": "Other shop paper",
+                            "status": "active",
+                            "vendors": {"status": "active"},
+                        }
+                    ]
+                    if str(other_listing_id) in ids
+                    else []
+                )
+            return FakeRpcResponse([])
+
+    class _Client(FakeSupabaseClient):
+        def table(self, name: str) -> _Query:
+            return _Query(name)
+
+    monkeypatch.setattr("app.services.search.fetch_query_embedding", _no_embedding)
+    result = asyncio.run(run_search(_Client(handler), query="paper"))
+    kinds = [hit.entity_kind for hit in result.results]
+    assert kinds == ["product", "listing"]
+    assert result.results[0].entity_id == str(product_id)
+    assert result.results[0].slug == "a4-copy-paper-ream"
 
 
 def _search_listing_hit(listing_id: UUID) -> SearchHit:

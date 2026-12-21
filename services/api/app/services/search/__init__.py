@@ -219,6 +219,41 @@ def _log_search_degradation(*, query: str, reason: str) -> None:
     )
 
 
+def collapse_catalog_duplicated_by_listing(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
+    """Keep one card per product: the listing when that live listing is also a hit.
+
+    Catalogue documents stay when no surviving listing points at them, so a
+    product with nothing to buy from still shows. Listings that failed the
+    route check are already gone, so only a live listing hides its catalogue twin.
+    """
+    listing_ids = [hit.entity_id for hit in hits if hit.entity_kind == "listing"]
+    product_ids = {hit.entity_id for hit in hits if hit.entity_kind == "product"}
+    if not listing_ids or not product_ids:
+        return hits
+    try:
+        response = (
+            client.table("vendor_listings")
+            .select("id, product_id")
+            .in_("id", listing_ids)
+            .execute()
+        )
+    except Exception:
+        logger.warning("search.listing_product_lookup_failed", exc_info=True)
+        return hits
+    covered: set[str] = set()
+    for row in _rows(response):
+        product_id = row.get("product_id")
+        if product_id and str(product_id) in product_ids:
+            covered.add(str(product_id))
+    if not covered:
+        return hits
+    return [
+        hit
+        for hit in hits
+        if not (hit.entity_kind == "product" and hit.entity_id in covered)
+    ]
+
+
 def drop_wholesale_listing_hits(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
     """Remove wholesale (B2B) listing hits from a consumer result set.
 
@@ -503,7 +538,11 @@ async def run_search(
     # "t-shirt") and catalogue products with no active offer are not results.
     candidates_before_guard = len(hits)
     hits = apply_relevance_guard(hits, query=trimmed, expanded_query=expanded_query)
-    guard_dropped_hits = len(hits) != candidates_before_guard
+    # A catalogue product and its live listing both match the same query (the
+    # A4 ream showed twice). Keep the listing card the shopper can buy from.
+    before_collapse = len(hits)
+    hits = collapse_catalog_duplicated_by_listing(client, hits)
+    guard_dropped_hits = len(hits) != candidates_before_guard or len(hits) != before_collapse
 
     kind_totals: SearchKindTotals | None = None
     if include_kind_totals and trimmed:
