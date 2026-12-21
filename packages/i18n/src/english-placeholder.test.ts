@@ -70,11 +70,12 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     expect(await resolveMessage("bem", "app.name")).toBe("Convergeo");
   });
 
-  it("keeps the K500 cap on the bem and nya delivery strip", async () => {
+  it("shows escrow wording and no COD claim on the bem and nya delivery strip", async () => {
     for (const locale of ["bem", "nya"] as const) {
       const catalog = await loadNamespace(locale, "catalog");
       const message = (catalog.home as { serviceBar: { message: string } }).serviceBar.message;
-      expect(message).toContain("K500");
+      expect(message).toContain("escrow");
+      expect(message).not.toMatch(/cash on delivery|K500/i);
       expect(message).not.toContain("⚠");
     }
   });
