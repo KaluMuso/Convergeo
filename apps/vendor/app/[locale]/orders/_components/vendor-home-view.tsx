@@ -363,7 +363,7 @@ export function VendorHomeView({
   const shopLive = kycApproved;
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip pb-4">
       <VendorRouteHeader title={t("home.title")} subtitle={t("home.eyebrow")} />
 
       <VendorQuickActionGrid locale={locale} kycCapabilities={homeKycCapabilities} />
@@ -435,8 +435,8 @@ export function VendorHomeView({
         <HomeTaskList locale={locale} tasks={tasks} />
 
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="mb-2 text-lg font-semibold text-text">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <h2 className="mb-2 min-w-0 text-lg font-semibold text-text">
               {t("home.needsAction.heading")}
             </h2>
             {needsCount > 0 ? (
@@ -491,7 +491,7 @@ export function VendorHomeView({
       />
 
       <section
-        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 px-1 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid min-w-0 max-w-full grid-cols-1 gap-2 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
       >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"
