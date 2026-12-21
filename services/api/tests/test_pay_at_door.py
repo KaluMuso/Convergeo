@@ -513,9 +513,10 @@ class TestPayAtDoor:
         assert lenco.initiated[-1].phone == CUSTOMER_PHONE
         assert lenco.initiated[-1].reference.startswith("ord-")
 
-        # The phone screen is not evidence: still withheld while pending.
+        # The phone screen is not evidence: the buyer sees the code, but ops
+        # still cannot verify it while the payment is pending (checked above).
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == code
 
         reference = _attempts(dispatch_id)[-1].lenco_reference
         outcome = door.apply_webhook(
@@ -742,7 +743,7 @@ class TestDoorFailures:
         assert "door_payment_collected" not in {t for t, _a, _n in _postings(db, order_id)}
         assert set(totals) == {"platform_cash", "door_payment_suspense"}
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == _code(db, dispatch_id)
 
     async def test_foreign_currency_never_settles_or_books_ngwee(
         self, db: PgConn, lenco: FakeLenco
@@ -763,7 +764,7 @@ class TestDoorFailures:
         assert again is not None and again.exception_reason == "currency_mismatch"
         assert _postings(db, order_id) == []
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == _code(db, dispatch_id)
 
     async def test_payment_after_cancellation_goes_to_exception_queue(
         self, db: PgConn, lenco: FakeLenco
