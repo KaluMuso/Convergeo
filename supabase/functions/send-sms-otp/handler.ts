@@ -150,7 +150,7 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
   );
 
   if (result.ok) {
-    return new Response(null, { status: 200 });
+    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   }
 
   if (result.retryable) {

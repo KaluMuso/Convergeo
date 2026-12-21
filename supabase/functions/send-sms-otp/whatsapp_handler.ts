@@ -57,6 +57,6 @@ export async function handleWhatsAppOtp(
     to_tail: maskedRecipient(to),
     provider_outcome: wa.ok ? "accepted" : wa.reason,
   });
-  if (wa.ok) return new Response(null, { status: 200 });
+  if (wa.ok) return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
 }

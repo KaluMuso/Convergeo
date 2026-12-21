@@ -26,6 +26,7 @@ test("first phone: sends the template to the number and never calls SMS", async 
   const f = async (u, init) => { urls.push([String(u), JSON.parse(init.body)]); return ok(); };
   const r = await handleWhatsAppOtp("260971000099", "12345678", env, f);
   assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "application/json"); // Auth rejects a hook reply without it
   assert.equal(urls.length, 1);
   assert.match(urls[0][0], /graph\.facebook\.com\/.*\/1431282673411399\/messages$/);
   assert.equal(urls[0][1].to, "260971000099");

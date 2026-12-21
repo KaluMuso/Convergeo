@@ -150,7 +150,8 @@ Deno.test("handleSendSmsOtp sends OTP via Africa's Talking on valid hook", async
   );
 
   assertEquals(response.status, 200);
-  assertEquals(await response.text(), "");
+  assertEquals(await response.text(), "{}");
+  assertEquals(response.headers.get("content-type"), "application/json");
   assertEquals(calls.length, 1);
   assertEquals(calls[0]?.url, "https://api.sandbox.africastalking.com/version1/messaging");
 
