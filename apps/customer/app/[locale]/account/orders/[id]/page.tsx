@@ -112,18 +112,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.paymentCod"),
       confirmed: t("timeline.confirmed"),
       processing: t("timeline.processing"),
-      ready: readyStageCopy(
-        order.fulfilment,
-        t("timeline.ready"),
-        t("timeline.readyForRider"),
-      ),
+      ready: readyStageCopy(order.fulfilment, t("timeline.ready"), t("timeline.readyForRider")),
       shipped: t("timeline.shipped"),
       delivered: t("timeline.delivered"),
       // COD: no money is held or released by the platform, so don't say "released".
       completed:
-        order.payment_mode === "cod"
-          ? t("timeline.completedCod")
-          : t("timeline.completed"),
+        order.payment_mode === "cod" ? t("timeline.completedCod") : t("timeline.completed"),
       cancelled: t("timeline.cancelled"),
       refunded: t("timeline.refunded"),
     },
@@ -164,12 +158,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     },
     now: t("timeline.now"),
   };
-  const beforeDispatch = [
-    "placed",
-    "confirmed",
-    "processing",
-    "ready",
-  ].includes(order.status);
+  const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
 
   // Courier dispatch v1 — owner-only endpoint; a failure here must never break
   // the order page, so it degrades to the legacy dispatch timeline.
@@ -186,10 +175,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
   // A finished delivery has nothing left to pay or hand over (#1601).
-  const deliveryFinished = isDeliveryFinished(
-    order.status,
-    courierDelivery?.status,
-  );
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
   if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
@@ -204,8 +190,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   );
 
   const dispatchEvents =
-    (order as OrderDetail & { dispatch_events?: DispatchOrderEvent[] })
-      .dispatch_events ?? [];
+    (order as OrderDetail & { dispatch_events?: DispatchOrderEvent[] }).dispatch_events ?? [];
   const dispatchDetails = extractDispatchFromEvents(dispatchEvents);
 
   const colMainWrap =
@@ -226,9 +211,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         <h2 className="font-display text-h2 text-display-ink">
           {t("detail.orderId", { id: order.id.slice(0, 8).toUpperCase() })}
         </h2>
-        <p className="text-sm text-text-2">
-          {t("detail.vendor", { vendor: order.vendor_name })}
-        </p>
+        <p className="text-sm text-text-2">{t("detail.vendor", { vendor: order.vendor_name })}</p>
         <p className="text-sm text-text-2">
           {order.fulfilment === "pickup"
             ? t("detail.fulfilmentPickup")
@@ -256,10 +239,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       <div className={colMainWrap}>
         {isCod ? (
           <div className="min-w-0 order-1">
-            <CodTrustLine
-              text={codTrustLine(locale, messages)}
-              testId="order-cod-trust"
-            />
+            <CodTrustLine text={codTrustLine(locale, messages)} testId="order-cod-trust" />
           </div>
         ) : null}
 
@@ -391,9 +371,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
 
         {order.is_gift ? (
           <section className="space-y-2 rounded border border-border bg-surface p-4 lg:p-5 min-w-0 order-9">
-            <h3 className="font-display text-h3 text-display-ink">
-              {t("gift.title")}
-            </h3>
+            <h3 className="font-display text-h3 text-display-ink">{t("gift.title")}</h3>
             <p className="text-sm text-text-2">{t("gift.body")}</p>
             <Link
               href={`/${locale}/account/orders/${order.id}/gift-receipt`}
@@ -428,15 +406,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               title: t("confirm.title"),
               // COD never touches escrow: no "held/released" wording on cash orders.
               body: isCod ? t("confirm.bodyCod") : t("confirm.body"),
-              trust: isCod
-                ? codTrustLine(locale, messages)
-                : t("confirm.trust"),
+              trust: isCod ? codTrustLine(locale, messages) : t("confirm.trust"),
               button: t("confirm.button"),
               confirming: t("confirm.confirming"),
               done: t("confirm.done"),
-              doneBody: isCod
-                ? t("confirm.doneBodyCod")
-                : t("confirm.doneBody"),
+              doneBody: isCod ? t("confirm.doneBodyCod") : t("confirm.doneBody"),
               error: t("confirm.error"),
             }}
           />
@@ -518,16 +492,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           className="space-y-2 rounded border border-border bg-bg-2 p-4 lg:p-5 min-w-0 order-3"
           data-testid="order-help"
         >
-          <h3
-            id="order-help-heading"
-            className="text-sm font-semibold text-display-ink"
-          >
+          <h3 id="order-help-heading" className="text-sm font-semibold text-display-ink">
             {t("help.title")}
           </h3>
           <p className="text-sm text-text-2">
-            {beforeDispatch
-              ? t("help.beforeDispatch")
-              : t("help.afterDispatch")}
+            {beforeDispatch ? t("help.beforeDispatch") : t("help.afterDispatch")}
           </p>
           <Link
             href={`/${locale}/contact`}
@@ -538,15 +507,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         </section>
 
         <section className="space-y-2 rounded border border-border bg-surface p-4 lg:p-5 min-w-0 order-8">
-          <h3 className="font-display text-h3 text-display-ink">
-            {t("detail.title")}
-          </h3>
+          <h3 className="font-display text-h3 text-display-ink">{t("detail.title")}</h3>
           <ul className="divide-y divide-border">
             {order.items.map((item: OrderItem) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 py-3 text-sm"
-              >
+              <li key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <span className="text-display-ink">
                   {t("detail.lineQty", {
                     title: item.title ?? t("detail.untitledItem"),
@@ -577,15 +541,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <dl className="space-y-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-text-2">{t("detail.subtotal")}</dt>
-              <dd className="font-mono text-display-ink">
-                {formatK(order.subtotal_ngwee)}
-              </dd>
+              <dd className="font-mono text-display-ink">{formatK(order.subtotal_ngwee)}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-text-2">{t("detail.deliveryFee")}</dt>
-              <dd className="font-mono text-display-ink">
-                {formatK(order.delivery_fee_ngwee)}
-              </dd>
+              <dd className="font-mono text-display-ink">{formatK(order.delivery_fee_ngwee)}</dd>
             </div>
             {order.discount_ngwee && order.discount_ngwee > 0 ? (
               <div className="flex justify-between gap-3 text-success">
@@ -595,9 +555,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             ) : null}
             <div className="flex justify-between gap-3 font-medium">
               <dt className="text-display-ink">{t("detail.total")}</dt>
-              <dd className="font-mono text-display-ink">
-                {formatK(order.total_ngwee)}
-              </dd>
+              <dd className="font-mono text-display-ink">{formatK(order.total_ngwee)}</dd>
             </div>
           </dl>
         </section>
@@ -615,9 +573,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
 
       {otherOrders.length > 0 ? (
         <section className="space-y-3 lg:col-span-2 min-w-0 order-20 lg:row-start-3">
-          <h3 className="font-display text-h3 text-display-ink">
-            {t("detail.relatedTitle")}
-          </h3>
+          <h3 className="font-display text-h3 text-display-ink">{t("detail.relatedTitle")}</h3>
           <ul className="space-y-2">
             {otherOrders.map((related: OrderSummary) => (
               <li key={related.id}>
@@ -626,9 +582,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                   className="flex min-h-11 items-center justify-between rounded border border-border bg-surface px-4 py-3 text-sm"
                 >
                   <span>{related.vendor_name}</span>
-                  <span className="font-mono">
-                    {formatK(related.total_ngwee)}
-                  </span>
+                  <span className="font-mono">{formatK(related.total_ngwee)}</span>
                 </Link>
               </li>
             ))}
@@ -637,7 +591,5 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       ) : null}
     </section>
   );
-  return (
-    <AccountListBoundary accountId={accountId}>{content}</AccountListBoundary>
-  );
+  return <AccountListBoundary accountId={accountId}>{content}</AccountListBoundary>;
 }
