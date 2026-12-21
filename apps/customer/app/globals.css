@@ -165,6 +165,14 @@ body {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Cart (phones): the sticky order summary + Checkout card is published as
+   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+@media (max-width: 63.99rem) {
+  :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
+    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 47.99rem) {
   .v-home-fab-pad {
     padding-bottom: var(--sp-6);
@@ -181,6 +189,35 @@ body {
   .v-fab-stack--account,
   .v-fab-stack--lifted {
     right: var(--sp-6);
+    bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* PWA install / update toast. Clears the tab bar, the buy bar, and the Ask button. */
+.v-pwa-install-prompt {
+  z-index: 45;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  /* 3.25rem Ask button + its right inset + a small gap, so the card never runs under it. */
+  right: calc(3.25rem + var(--sp-4) + var(--sp-2) + env(safe-area-inset-right, 0px));
+  width: auto;
+}
+
+@media (max-width: 63.99rem) {
+  .v-pwa-install-prompt {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .v-pwa-install-prompt--raised {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  .v-pwa-install-prompt,
+  .v-pwa-install-prompt--raised {
+    left: auto;
+    right: calc(3.25rem + var(--sp-6) + var(--sp-3) + env(safe-area-inset-right, 0px));
+    width: min(22rem, calc(100vw - 8rem));
     bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
   }
 }

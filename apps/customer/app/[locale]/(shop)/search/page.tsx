@@ -434,7 +434,10 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     wishlistRemove: tCatalog("plp.card.wishlistRemove"),
     mediaEmpty: tCatalog("plp.card.mediaEmpty"),
     noReviews: tCatalog("plp.card.noReviews"),
-    reviewCount: String(tCatalog.raw("plp.card.reviewCount")),
+    reviewCount: (tCatalog as unknown as (key: string, values?: Record<string, number>) => string)(
+      "plp.card.reviewCount",
+      { count: 0 },
+    ),
     offerBadge: buildOfferBadgeLabels((key) => tCatalog.raw(key)),
     productGridAria: t("results.productGridAria"),
     loadMore: t("pagination.loadMore"),
@@ -473,7 +476,9 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
       <div className="mb-3 space-y-3 lg:mb-4">
         <PageHeader
           title={t("title")}
-          subtitle={query ? t("results.forQuery", { query }) : undefined}
+          subtitle={
+            query && view.status !== "results" ? t("results.forQuery", { query }) : undefined
+          }
           actions={
             query && pilotHide.askVergeo ? (
               <SaveSearchButton

@@ -9,6 +9,7 @@ const VOICE_LANG: Record<string, string> = {
   en: "en",
   fr: "fr",
   zh: "zh",
+  sw: "en",
   bem: "en",
   nya: "en",
 };

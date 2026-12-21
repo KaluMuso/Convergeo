@@ -3,14 +3,8 @@ import { buildPermanentHookFailure, buildRetryableHookFailure } from "./hook_res
 import { buildOtpMessage, otpRecipient, verifySendSmsHook } from "./hook.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
-import { selectOtpTransport, sendWahaOtp } from "./waha_transport.ts";
-import {
-  maskedRecipient,
-  sendWhatsAppOtp,
-  whatsappOtpAllowed,
-  whatsappOtpEnabled,
-  whatsappOtpRecipientAllowed,
-} from "./whatsapp_otp.ts";
+import { selectOtpTransport } from "./transport.ts";
+import { handleWhatsAppOtp } from "./whatsapp_handler.ts";
 
 type HandlerDeps = {
   fetchImpl?: typeof fetch;
@@ -53,27 +47,6 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
   }
 
   const transport = selectOtpTransport(env);
-  if (transport === "waha") {
-    const result = await sendWahaOtp(hookPayload, req.headers, env, deps.fetchImpl ?? fetch);
-    if (result.ok) {
-      return new Response(JSON.stringify({}), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    return new Response(
-      JSON.stringify({
-        error: {
-          http_code: result.status,
-          message: "OTP delivery unavailable",
-        },
-      }),
-      {
-        status: result.status,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  }
   if (transport === "disabled") {
     return new Response(
       JSON.stringify({
@@ -84,6 +57,15 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
         headers: { "Content-Type": "application/json" },
       },
     );
+  }
+  if (transport === "whatsapp") {
+    let recipient: string | null = null;
+    try {
+      recipient = otpRecipient(hookPayload.user);
+    } catch {
+      // handled as an invalid phone below
+    }
+    return await handleWhatsAppOtp(recipient, hookPayload.sms.otp, env, deps.fetchImpl ?? fetch);
   }
   if (transport !== "at") {
     return new Response(
@@ -155,23 +137,6 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
     );
   }
 
-  // WhatsApp (official Cloud API only) AND SMS. The Cloud API answers 200 for numbers that are not
-  // on WhatsApp and only fails later via the status webhook (131026), so a 200 is not delivery.
-  // SMS is therefore always sent too; the code is never stored for a later webhook fallback.
-  let whatsappAccepted = false;
-  if (whatsappOtpEnabled(env) && whatsappOtpRecipientAllowed(to, env)) {
-    if (!whatsappOtpAllowed(to)) {
-      logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
-    } else {
-      const wa = await sendWhatsAppOtp(to, hookPayload.sms.otp, env, deps.fetchImpl ?? fetch);
-      whatsappAccepted = wa.ok;
-      logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
-        to_tail: maskedRecipient(to),
-        provider_outcome: wa.ok ? "accepted" : wa.reason,
-      });
-    }
-  }
-
   const result = await sendAtSms(
     {
       to,
@@ -184,7 +149,7 @@ export async function handleSendSmsOtp(req: Request, deps: HandlerDeps = {}): Pr
     deps.fetchImpl ?? fetch,
   );
 
-  if (result.ok || whatsappAccepted) {
+  if (result.ok) {
     return new Response(null, { status: 200 });
   }
 

@@ -10,7 +10,7 @@ import { CartPageSkeleton } from "./cart-page-skeleton";
 const labels = {
   escrow: "Held by Convergeo until you confirm",
   delivery: "Delivery in Lusaka",
-  pickup: "Pickup nationwide",
+  pickup: "Pick up from the seller where they offer it.",
 };
 
 describe("cart first paint trust list", () => {

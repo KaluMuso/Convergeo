@@ -232,7 +232,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -1369,11 +1371,72 @@
       "heading": "Do this now",
       "empty": "Nothing to do — no orders are waiting for you.",
       "emptyTitle": "All done",
-      "count": "{count, plural, one {# order needs you} other {# orders need you}}"
+      "count": "{count, plural, one {# order needs you} other {# orders need you}}",
+      "emptyByType": {
+        "orders": {
+          "title": "All done",
+          "body": "Nothing to do — no orders are waiting for you."
+        },
+        "requests": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Price requests and bookings are on their own pages."
+        },
+        "tickets": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Ticket sales and check-in are on the Events page."
+        },
+        "jobs": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Delivery jobs are on the Jobs page."
+        },
+        "enquiries": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Questions from the public are on the Questions page."
+        }
+      }
     },
     "actions": {
       "openQueue": "See orders",
       "confirmOrders": "Say yes to new orders"
+    },
+    "modules": {
+      "ariaLabel": "Your selling modules",
+      "products": {
+        "title": "Products",
+        "body": "Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "Your first product",
+        "emptyBody": "Add a product so buyers can find and order from your shop.",
+        "emptyCta": "Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "Services",
+        "body": "Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "Your first service",
+        "emptyBody": "List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "Events",
+        "body": "Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "Your first event",
+        "emptyBody": "Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "Wholesale and bulk",
+        "body": "Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "Wholesale pricing",
+        "emptyBody": "Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
     },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
@@ -1391,6 +1454,46 @@
         "heading": "Your events",
         "body": "Make events, set ticket prices and get your door team ready.",
         "cta": "See my events"
+      },
+      "typeLabels": {
+        "shop": "shop",
+        "wholesaler": "wholesale",
+        "service_provider": "services",
+        "event_organiser": "events",
+        "transporter": "transport and delivery",
+        "institution": "organisation"
+      },
+      "byType": {
+        "shop": {
+          "heading": "Your shop",
+          "body": "Keep your stock and prices up to date so buyers can order.",
+          "cta": "See my products"
+        },
+        "wholesaler": {
+          "heading": "Your wholesale stock",
+          "body": "List bulk items with their prices, then check new orders every day.",
+          "cta": "See my products"
+        },
+        "service_provider": {
+          "heading": "Your services",
+          "body": "Show your services and answer price requests.",
+          "cta": "See my services"
+        },
+        "event_organiser": {
+          "heading": "Your events",
+          "body": "Make events, set ticket prices and get your door team ready.",
+          "cta": "See my events"
+        },
+        "transporter": {
+          "heading": "Your delivery jobs",
+          "body": "See delivery jobs, collect parcels and confirm each handover.",
+          "cta": "See my jobs"
+        },
+        "institution": {
+          "heading": "Your page",
+          "body": "Keep your details up to date and answer questions from the public.",
+          "cta": "Open my profile"
+        }
       }
     },
     "businessArchetypes": {
@@ -1399,7 +1502,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -2383,6 +2488,8 @@
       "submitting": "Submitting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Please try again.",
+      "loadFailed": "Could not load this dispute. Try again.",
+      "authRequired": "Sign in to view this dispute.",
       "back": "Back to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2675,6 +2782,7 @@
     }
   },
   "shell": {
+    "skipToContent": "Skip to content",
     "groups": {
       "operate": "Daily work",
       "sell": "Sell more",
@@ -2945,7 +3053,8 @@
         "bem": "Bemba",
         "nya": "Nyanja",
         "fr": "Français",
-        "zh": "中文"
+        "zh": "中文",
+        "sw": "Kiswahili"
       }
     },
     "collab": {
@@ -2992,6 +3101,35 @@
         "band": "{label}: {fee}",
         "methodTitle": "Switch to a Convergeo courier?"
       }
+    }
+  },
+  "collections": {
+    "loading": "Loading school bundles…",
+    "title": "School-list bundles",
+    "intro": "Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "Create a bundle",
+    "nameLabel": "Bundle name",
+    "slugLabel": "Store link slug",
+    "slugHint": "Lowercase letters, numbers and hyphens only.",
+    "create": "Save bundle",
+    "creating": "Saving…",
+    "listHeading": "Your bundles",
+    "empty": "No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "{count, plural, one {# listing} other {# listings}}",
+    "addListings": "Add listings",
+    "addListingsHeading": "Add listings to {title}",
+    "listingPickerLabel": "Choose listings",
+    "saveItems": "Update bundle listings",
+    "savingItems": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "loadFailed": "We could not load your bundles. Please try again.",
+      "saveFailed": "Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "Sign in to manage bundles.",
+      "nameRequired": "Enter a bundle name.",
+      "slugRequired": "Enter a link slug.",
+      "slugInvalid": "Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "Choose at least one listing."
     }
   },
   "offers": {
@@ -3305,6 +3443,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "Loading shop details…",
+      "loadFailed": "Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",

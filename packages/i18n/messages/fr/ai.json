@@ -24,10 +24,11 @@
   "ai.answer.not_found": "Je n'ai pas trouvé cela sur Convergeo.",
   "ai.answer.rate_limited": "Trop de questions — veuillez patienter un instant et réessayer.",
   "ai.answer.unavailable": "Ask Convergeo est temporairement indisponible. Veuillez réessayer sous peu.",
-  "ai.faq.cod.a": "Pendant le pilote, toutes les commandes se paient en espèces à la livraison : rien n'est débité en ligne. Certaines commandes peuvent ne pas être éligibles ; le paiement vous le dit avant de commander.",
-  "ai.faq.escrow.a": "Le paiement en ligne avec protection acheteur par séquestre arrive bientôt. D'ici là, vous payez en espèces à la livraison.",
-  "ai.faq.returns.a": "Signalez un problème depuis la page de votre commande et notre équipe l'examinera. Nous organiserons directement avec vous tout remboursement approuvé.",
+  "ai.faq.cod.a": "Le paiement à la livraison est disponible pour les commandes jusqu'à K500, livraison comprise : vous payez le livreur à l'arrivée de votre commande. Pour les totaux plus élevés, payez par Mobile Money MTN ou Airtel ou par carte à la caisse.",
+  "ai.faq.escrow.a": "Lorsque vous payez par Mobile Money MTN ou Airtel ou par carte, Convergeo conserve l'argent en séquestre jusqu'à ce que vous confirmiez la livraison. Le vendeur n'est payé qu'après cela.",
+  "ai.faq.returns.a": "Signalez un problème depuis la page de votre commande et notre équipe l'examinera. Si elle est approuvée, nous vous remboursons sur votre numéro Mobile Money sous 24 heures. Si la boutique est en tort, les frais de livraison vous sont aussi remboursés, et Convergeo prend en charge le trajet retour.",
   "ai.ask.voiceDenied": "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur, ou tapez votre question.",
   "ai.ask.speak": "Lire la réponse à voix haute",
-  "ai.ask.speakStop": "Arrêter la lecture"
+  "ai.ask.speakStop": "Arrêter la lecture",
+  "ai.faq.cod.q": "Puis-je payer en espèces à la livraison ?"
 }

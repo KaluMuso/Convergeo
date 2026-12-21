@@ -758,6 +758,26 @@ describe("refocus rechecks grants quietly", () => {
   });
 });
 
+describe("support.manage reaches the returns board without finance order tools", () => {
+  it("opens /orders/returns but denies order search and detail", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(container.querySelector('[data-protected-route="/en/orders/returns"]')).not.toBeNull();
+    await renderRoute("/en/orders");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    await renderRoute("/en/orders/some-order");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+  });
+
+  it("does not add an Orders nav link for support-only operators", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(navHrefs()).toEqual(["/en/disputes", "/en/support"]);
+  });
+});
+
 describe("logistics.manage reaches the dispatch board and order detail only", () => {
   it("shows a Dispatch nav item and opens /orders/dispatch", async () => {
     current = grants(["logistics.manage"]);

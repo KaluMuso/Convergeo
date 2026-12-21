@@ -148,6 +148,11 @@ function kycApp(overrides: Partial<KycApplication>): KycApplication {
     rejection_reason: null,
     rejected_docs: null,
     updated_at: "2026-11-12T00:00:00Z",
+    capabilities: {
+      wholesale: false,
+      organise_events: false,
+      directory_verified: false,
+    },
     ...overrides,
   };
 }
