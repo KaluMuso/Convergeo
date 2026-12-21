@@ -42,6 +42,11 @@ vi.mock("../../../account/_components/account-api", () => ({
 
 import { StepContact, type ContactStepLabels } from "./step-contact";
 
+// Each test types a phone number and six OTP digits. userEvent's default per-key delay is a
+// real timer, so a loaded CI runner can pass the 5s default; delay:null removes it and this
+// raises the ceiling for the slow tail.
+vi.setConfig({ testTimeout: 30_000 });
+
 const labels: ContactStepLabels = {
   title: "Your contact details",
   subtitle: "Order updates",
@@ -127,7 +132,7 @@ describe("StepContact authenticated OTP ordering", () => {
       return { contact_skipped: false };
     });
     const onComplete = vi.fn(() => events.push("onComplete"));
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     render(<StepContact labels={labels} onComplete={onComplete} />);
     await submitOtp(user);
@@ -149,7 +154,7 @@ describe("StepContact authenticated OTP ordering", () => {
       .mockRejectedValueOnce(new Error("merge failed"))
       .mockResolvedValueOnce({ access_token: "real-session-token" });
     const onComplete = vi.fn();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     render(<StepContact labels={labels} onComplete={onComplete} />);
     await submitOtp(user);
@@ -182,7 +187,7 @@ it("does not resume accepted OTP work after the contact surface unmounts", async
     }),
   );
   const onComplete = vi.fn();
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const view = render(<StepContact labels={labels} onComplete={onComplete} />);
   await submitOtp(user);
   expect(verifyOtp).toHaveBeenCalledOnce();

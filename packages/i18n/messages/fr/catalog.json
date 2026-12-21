@@ -92,11 +92,11 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs et les prix partout en Zambie sur Convergeo — paiement à la livraison jusqu'à K500, livraison à Lusaka."
+      "description": "Comparez vendeurs et prix à travers la Zambie sur Convergeo — Mobile Money, carte et séquestre, livraison à Lusaka."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison jusqu'à K500 (livraison incluse) · Livraison à Lusaka"
+      "message": "Paiements Mobile Money et carte en séquestre · Livraison à Lusaka"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
@@ -143,7 +143,7 @@
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
       "fulfillment": "Livraison à Lusaka. Retrait lorsque la boutique le propose.",
-      "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
+      "returns": "Article défectueux ou erroné ? Article et livraison remboursés. Vous changez d'avis ? Article remboursé, et nous payons le retour.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
     "demo": {
@@ -254,10 +254,10 @@
     },
     "trustStrip": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
-      "cod": "Paiement à la livraison",
+      "cod": "Séquestre Mobile Money · Payez en ligne en toute sécurité",
       "verified": "Vendeurs vérifiés",
       "lusaka": "Livraison à Lusaka",
-      "returns": "Retours faciles"
+      "returns": "Politique de retour"
     },
     "dealsRail": {
       "title": "Offres du jour"
@@ -407,8 +407,8 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt.",
-      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures pour un remboursement complet."
+      "escrow": "Les paiements Mobile Money et par carte sont placés en séquestre jusqu'à votre confirmation de livraison.",
+      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures : article et livraison remboursés. Vous changez d'avis (si le vendeur l'accepte) ? Le prix de l'article est remboursé, pas la livraison initiale, nous payons le retour et il n'y a aucuns frais de restockage."
     },
     "condition": {
       "new": "Neuf",
@@ -578,7 +578,7 @@
   "deals": {
     "metaTitle": "Offres du jour",
     "title": "Offres du jour",
-    "subtitle": "Prix à durée limitée de vendeurs vérifiés. Payez à la livraison.",
+    "subtitle": "Prix à durée limitée de vendeurs vérifiés.",
     "endsIn": "Se termine dans {time}",
     "ended": "Terminé",
     "off": "-{percent} %",
