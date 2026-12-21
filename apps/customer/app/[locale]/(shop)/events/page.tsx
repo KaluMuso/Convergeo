@@ -14,7 +14,6 @@ import { Suspense } from "react";
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
-import { BackToTop } from "../_components/back-to-top";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
 import { DateFilterChips } from "../_components/events/date-filter-chips";
 import { EventGrid, type EventBrowseItem } from "../_components/events/event-grid";
@@ -23,6 +22,7 @@ import {
   type EventCategory,
   type EventDateWindow,
 } from "../_components/events/event-taxonomy";
+import { LazyBackToTop } from "../_components/lazy-back-to-top";
 
 import type { Metadata } from "next";
 
@@ -471,7 +471,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
                 page: t("browse.pagination.page"),
               }}
             />
-            <BackToTop label={tCatalog("plp.backToTop")} />
+            <LazyBackToTop label={tCatalog("plp.backToTop")} />
           </>
         ) : allItems.length > 0 ? (
           <>
