@@ -284,7 +284,7 @@
       "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
-      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
+      "codOpenOrderLimit": "Vous ne pouvez avoir qu'une seule commande en paiement à la livraison en cours pendant notre pilote. Attendez qu'elle soit livrée ou payez par Mobile Money ou carte."
     },
     "review": {
       "title": "Vérifiez votre commande",

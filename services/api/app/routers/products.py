@@ -32,6 +32,7 @@ from app.services.vendor_plans.canonical_photos import (
     merge_listing_gallery,
 )
 from app.services.vendor_plans.resolver import shared_photos_enabled
+from app.services.wholesale.access import get_wholesale_buyer
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -920,6 +921,7 @@ class PickupLocationsResponse(BaseModel):
 def get_pickup_locations(
     listing_id: str,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
+    wholesale_buyer: Annotated[bool, Depends(get_wholesale_buyer)],
 ) -> PickupLocationsResponse:
     """Active branches carrying a branch-tracked listing — the Customer PDP's
     required-pickup-branch selector reads this before Add to Cart.
@@ -934,7 +936,7 @@ def get_pickup_locations(
     an empty list with `branch_tracked=true`, so the caller can render an
     honest "no pickup branch available" state instead of a fabricated one.
     """
-    fetch_listing(listing_id)
+    fetch_listing(listing_id, business_eligible=wholesale_buyer)
 
     if not is_branch_tracked(listing_id):
         return PickupLocationsResponse(listing_id=listing_id, branch_tracked=False, locations=[])
