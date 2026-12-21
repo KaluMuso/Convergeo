@@ -7,6 +7,7 @@ from typing import Any
 
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
 from app.services.whatsapp.vendor_product import handle_add_product
+from app.services.whatsapp.vendor_shop import handle_vendor_shop
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,19 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             raw_caption = image.get("caption")
             caption = raw_caption if isinstance(raw_caption, str) else ""
         add_text = caption.strip() or text
-        return handle_add_product(
+        if handle_add_product(
             client,
             phone=phone,
             text=add_text,
             inbound_message_id=inbound_id,
             photo_id=photo_id,
+        ):
+            return True
+        return handle_vendor_shop(
+            client,
+            phone=phone,
+            text=text,
+            inbound_message_id=inbound_id,
         )
     except Exception:
         logger.warning("whatsapp.vendor_inbound_failed", exc_info=True)
