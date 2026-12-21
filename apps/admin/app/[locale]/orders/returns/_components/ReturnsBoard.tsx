@@ -84,9 +84,7 @@ export function ReturnsBoard({ locale }: { locale: string }) {
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted">
             <span>{formatLusakaDateTime(new Date(row.created_at), locale)}</span>
-            {row.order_id && !canOpenOrder ? (
-              <span>{shortOrderRef(row.order_id)}</span>
-            ) : null}
+            {row.order_id && !canOpenOrder ? <span>{shortOrderRef(row.order_id)}</span> : null}
             {row.order_id && canOpenOrder ? (
               <Link
                 href={`/${locale}/orders/${row.order_id}`}
