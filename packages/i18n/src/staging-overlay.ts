@@ -19,10 +19,7 @@ export const STAGING_OVERLAY_LOCALES: readonly Locale[] = ["bem", "nya"];
 export function isStagingOverlayEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return (
-    env.NEXT_PUBLIC_I18N_STAGING_OVERLAY === "1" &&
-    env.VERCEL_ENV !== "production"
-  );
+  return env.NEXT_PUBLIC_I18N_STAGING_OVERLAY === "1" && env.VERCEL_ENV !== "production";
 }
 
 export function overlayAppliesTo(locale: Locale): boolean {

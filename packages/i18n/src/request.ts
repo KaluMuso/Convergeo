@@ -4,11 +4,7 @@ import { deepMergeMessages } from "./deep-merge";
 import { stripEnglishPlaceholdersInTree } from "./english-placeholder";
 import englishPlaceholderSidecar from "./english-placeholder-sidecar.json";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "./locales";
-import {
-  applyOverlay,
-  isStagingOverlayEnabled,
-  overlayAppliesTo,
-} from "./staging-overlay";
+import { applyOverlay, isStagingOverlayEnabled, overlayAppliesTo } from "./staging-overlay";
 
 export const NAMESPACES = [
   "common",
@@ -46,18 +42,11 @@ export function expandDottedKeys(source: Messages): Messages {
 
   // Copy object branches first so dotted leaves can join an existing branch.
   for (const [key, value] of Object.entries(source)) {
-    if (
-      key
-        .split(".")
-        .some((part) =>
-          ["__proto__", "prototype", "constructor"].includes(part),
-        )
-    ) {
+    if (key.split(".").some((part) => ["__proto__", "prototype", "constructor"].includes(part))) {
       throw new Error(`Unsafe message key: ${key}`);
     }
     if (!key.includes(".")) {
-      expanded[key] =
-        typeof value === "string" ? value : expandDottedKeys(value);
+      expanded[key] = typeof value === "string" ? value : expandDottedKeys(value);
     }
   }
   for (const [key, value] of Object.entries(source)) {
@@ -66,14 +55,12 @@ export function expandDottedKeys(source: Messages): Messages {
     let branch = expanded;
     for (const part of parts.slice(0, -1)) {
       const existing = Object.hasOwn(branch, part) ? branch[part] : undefined;
-      if (typeof existing === "string")
-        throw new Error(`Message key collision: ${key}`);
+      if (typeof existing === "string") throw new Error(`Message key collision: ${key}`);
       if (existing === undefined) branch[part] = {};
       branch = branch[part] as Messages;
     }
     const leaf = parts.at(-1)!;
-    if (Object.hasOwn(branch, leaf))
-      throw new Error(`Message key collision: ${key}`);
+    if (Object.hasOwn(branch, leaf)) throw new Error(`Message key collision: ${key}`);
     branch[leaf] = typeof value === "string" ? value : expandDottedKeys(value);
   }
 
@@ -97,56 +84,31 @@ export function getEnglishPlaceholderSidecar(): typeof englishPlaceholderSidecar
   return englishPlaceholderSidecar;
 }
 
-const namespaceLoaders: Record<
-  Namespace,
-  (locale: Locale) => Promise<Messages>
-> = {
-  common: (locale) =>
-    import(`../messages/${locale}/common.json`).then((m) => m.default),
-  nav: (locale) =>
-    import(`../messages/${locale}/nav.json`).then((m) => m.default),
-  auth: (locale) =>
-    import(`../messages/${locale}/auth.json`).then((m) => m.default),
-  catalog: (locale) =>
-    import(`../messages/${locale}/catalog.json`).then((m) => m.default),
-  clips: (locale) =>
-    import(`../messages/${locale}/clips.json`).then((m) => m.default),
-  search: (locale) =>
-    import(`../messages/${locale}/search.json`).then((m) => m.default),
-  checkout: (locale) =>
-    import(`../messages/${locale}/checkout.json`).then((m) => m.default),
-  orders: (locale) =>
-    import(`../messages/${locale}/orders.json`).then((m) => m.default),
-  vendor: (locale) =>
-    import(`../messages/${locale}/vendor.json`).then((m) => m.default),
-  admin: (locale) =>
-    import(`../messages/${locale}/admin.json`).then((m) => m.default),
-  events: (locale) =>
-    import(`../messages/${locale}/events.json`).then((m) => m.default),
-  services: (locale) =>
-    import(`../messages/${locale}/services.json`).then((m) => m.default),
-  directory: (locale) =>
-    import(`../messages/${locale}/directory.json`).then((m) => m.default),
-  legal: (locale) =>
-    import(`../messages/${locale}/legal.json`).then((m) => m.default),
+const namespaceLoaders: Record<Namespace, (locale: Locale) => Promise<Messages>> = {
+  common: (locale) => import(`../messages/${locale}/common.json`).then((m) => m.default),
+  nav: (locale) => import(`../messages/${locale}/nav.json`).then((m) => m.default),
+  auth: (locale) => import(`../messages/${locale}/auth.json`).then((m) => m.default),
+  catalog: (locale) => import(`../messages/${locale}/catalog.json`).then((m) => m.default),
+  clips: (locale) => import(`../messages/${locale}/clips.json`).then((m) => m.default),
+  search: (locale) => import(`../messages/${locale}/search.json`).then((m) => m.default),
+  checkout: (locale) => import(`../messages/${locale}/checkout.json`).then((m) => m.default),
+  orders: (locale) => import(`../messages/${locale}/orders.json`).then((m) => m.default),
+  vendor: (locale) => import(`../messages/${locale}/vendor.json`).then((m) => m.default),
+  admin: (locale) => import(`../messages/${locale}/admin.json`).then((m) => m.default),
+  events: (locale) => import(`../messages/${locale}/events.json`).then((m) => m.default),
+  services: (locale) => import(`../messages/${locale}/services.json`).then((m) => m.default),
+  directory: (locale) => import(`../messages/${locale}/directory.json`).then((m) => m.default),
+  legal: (locale) => import(`../messages/${locale}/legal.json`).then((m) => m.default),
   notifications: (locale) =>
     import(`../messages/${locale}/notifications.json`).then((m) => m.default),
-  account: (locale) =>
-    import(`../messages/${locale}/account.json`).then((m) => m.default),
-  ai: (locale) =>
-    import(`../messages/${locale}/ai.json`).then((m) => m.default),
-  marketing: (locale) =>
-    import(`../messages/${locale}/marketing.json`).then((m) => m.default),
-  customer: (locale) =>
-    import(`../messages/${locale}/customer.json`).then((m) => m.default),
-  social: (locale) =>
-    import(`../messages/${locale}/social.json`).then((m) => m.default),
+  account: (locale) => import(`../messages/${locale}/account.json`).then((m) => m.default),
+  ai: (locale) => import(`../messages/${locale}/ai.json`).then((m) => m.default),
+  marketing: (locale) => import(`../messages/${locale}/marketing.json`).then((m) => m.default),
+  customer: (locale) => import(`../messages/${locale}/customer.json`).then((m) => m.default),
+  social: (locale) => import(`../messages/${locale}/social.json`).then((m) => m.default),
 };
 
-export async function loadNamespace(
-  locale: Locale,
-  namespace: Namespace,
-): Promise<Messages> {
+export async function loadNamespace(locale: Locale, namespace: Namespace): Promise<Messages> {
   const key = cacheKey(locale, namespace);
   const cached = namespaceCache.get(key);
   if (cached) {
@@ -172,9 +134,7 @@ export async function loadNamespace(
   if (overlayAppliesTo(locale) && isStagingOverlayEnabled()) {
     // Unchecked machine drafts: staging only, never production (see staging-overlay.ts).
     try {
-      const overlay = (await import(
-        `../staging-overlay/${locale}/${namespace}.json`
-      )) as {
+      const overlay = (await import(`../staging-overlay/${locale}/${namespace}.json`)) as {
         default: Messages;
       };
       messages = applyOverlay(messages, expandDottedKeys(overlay.default));
@@ -199,8 +159,7 @@ export async function loadMessages(
 ): Promise<Record<Namespace, Messages>> {
   const entries = await Promise.all(
     namespaces.map(
-      async (namespace) =>
-        [namespace, await loadNamespace(locale, namespace)] as const,
+      async (namespace) => [namespace, await loadNamespace(locale, namespace)] as const,
     ),
   );
 
@@ -247,21 +206,14 @@ export async function resolveMessage(
   const { namespace, messageKey } = parseMessageKey(key);
   const messages = await loadNamespace(locale, namespace);
   const fallbackMessages =
-    locale === DEFAULT_LOCALE
-      ? messages
-      : await loadNamespace(DEFAULT_LOCALE, namespace);
+    locale === DEFAULT_LOCALE ? messages : await loadNamespace(DEFAULT_LOCALE, namespace);
 
   const template =
-    getMessage(messages, messageKey) ??
-    getMessage(fallbackMessages, messageKey) ??
-    key;
+    getMessage(messages, messageKey) ?? getMessage(fallbackMessages, messageKey) ?? key;
   return interpolate(template, values);
 }
 
-function interpolate(
-  template: string,
-  values?: Record<string, string | number>,
-): string {
+function interpolate(template: string, values?: Record<string, string | number>): string {
   if (!values) {
     return template;
   }
