@@ -484,17 +484,34 @@ def _rows(response: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _restore_review_boosts(client: Any, vendor_id: str) -> None:
-    """Put rating_bayes back after a projection upsert replaces boost_signals.
+# Projection upserts rebuild these from the live row. Every other key on the
+# card, including the review boost, has to be copied across the rewrite.
+_REFRESHED_BOOST_KEYS = frozenset({"in_stock", "verified", "below_median"})
 
-    The cascade also rebuilds canonical product documents, including products
-    other shops sell, so those aggregates are restored too.
-    """
-    client.rpc(
-        "recompute_review_aggregate",
-        {"p_entity_kind": "vendor", "p_entity_id": vendor_id},
-    ).execute()
 
+def _kept_boost_fields(signals: Any) -> dict[str, Any]:
+    """Rating and other boosts a projection upsert would drop."""
+    if not isinstance(signals, dict):
+        return {}
+    return {key: value for key, value in signals.items() if key not in _REFRESHED_BOOST_KEYS}
+
+
+def _search_document(client: Any, entity_kind: str, entity_id: str) -> dict[str, Any] | None:
+    response = (
+        client.table("search_documents")
+        .select("entity_kind, entity_id, boost_signals")
+        .eq("entity_kind", entity_kind)
+        .eq("entity_id", entity_id)
+        .maybe_single()
+        .execute()
+    )
+    data = getattr(response, "data", None)
+    return data if isinstance(data, dict) else None
+
+
+def _affected_search_cards(client: Any, vendor_id: str) -> list[tuple[str, str]]:
+    """Vendor card plus the listing and product cards the cascade rewrites."""
+    cards: list[tuple[str, str]] = [("vendor", vendor_id)]
     offset = 0
     product_ids: set[str] = set()
     while True:
@@ -510,22 +527,50 @@ def _restore_review_boosts(client: Any, vendor_id: str) -> None:
         for row in page:
             listing_id = row.get("id")
             if listing_id:
-                client.rpc(
-                    "recompute_review_aggregate",
-                    {"p_entity_kind": "listing", "p_entity_id": str(listing_id)},
-                ).execute()
+                cards.append(("listing", str(listing_id)))
             product_id = row.get("product_id")
             if product_id:
                 product_ids.add(str(product_id))
         if len(page) < _LISTING_PAGE:
             break
         offset += _LISTING_PAGE
+    cards.extend(("product", product_id) for product_id in sorted(product_ids))
+    return cards
 
-    for product_id in sorted(product_ids):
-        client.rpc(
-            "recompute_review_aggregate",
-            {"p_entity_kind": "product", "p_entity_id": product_id},
-        ).execute()
+
+def _snapshot_kept_boosts(
+    client: Any,
+    cards: list[tuple[str, str]],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    snapshot: dict[tuple[str, str], dict[str, Any]] = {}
+    for entity_kind, entity_id in cards:
+        row = _search_document(client, entity_kind, entity_id)
+        if row is None:
+            continue
+        kept = _kept_boost_fields(row.get("boost_signals"))
+        if kept:
+            snapshot[(entity_kind, entity_id)] = kept
+    return snapshot
+
+
+def _restore_kept_boosts(
+    client: Any,
+    snapshot: dict[tuple[str, str], dict[str, Any]],
+) -> None:
+    for (entity_kind, entity_id), kept in snapshot.items():
+        row = _search_document(client, entity_kind, entity_id)
+        if row is None:
+            continue
+        current = row.get("boost_signals")
+        merged = dict(current) if isinstance(current, dict) else {}
+        merged.update(kept)
+        (
+            client.table("search_documents")
+            .update({"boost_signals": merged})
+            .eq("entity_kind", entity_kind)
+            .eq("entity_id", entity_id)
+            .execute()
+        )
 
 
 def _refresh_search_projection(
@@ -539,14 +584,16 @@ def _refresh_search_projection(
     vendor document, and it cascades to those children only when ``status``
     changes. Saving a location does not update the vendor row, so that trigger
     never runs. These existing projection functions re-read the current name
-    and coordinates.
+    and coordinates. Each upsert replaces ``boost_signals``, so the rating
+    boost already on the vendor, listing, and product cards is copied back
+    afterwards instead of being recomputed.
     """
     client = service_client.client
+    cards = _affected_search_cards(client, vendor_id)
+    kept = _snapshot_kept_boosts(client, cards)
     client.rpc("search_upsert_vendor", {"p_vendor_id": vendor_id}).execute()
     client.rpc("search_cascade_vendor_children", {"p_vendor_id": vendor_id}).execute()
-    # Those upserts replace boost_signals outright, which drops rating_bayes.
-    # Recompute merges the rating keys back from published reviews.
-    _restore_review_boosts(client, vendor_id)
+    _restore_kept_boosts(client, kept)
 
 
 def _upsert_location(
