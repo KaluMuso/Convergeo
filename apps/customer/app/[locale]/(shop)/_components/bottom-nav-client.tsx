@@ -1,8 +1,9 @@
 "use client";
 
 import { BottomNav, type BottomNavItem, type BottomNavLinkProps } from "@vergeo/ui/src/bottom-nav";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+import { SecondaryLink } from "../../../../lib/secondary-link";
 
 import { openMobileMenu, preloadMobileDrawer } from "./mega-menu/menu-events";
 import { useMerchPreviewToken, withMerchPreviewParam } from "./merch-preview-nav";
@@ -26,13 +27,13 @@ function isBrowseHref(href: string): boolean {
 function ShopBottomNavLink({ href, children, ...rest }: BottomNavLinkProps) {
   if (!isBrowseHref(href)) {
     return (
-      <Link href={href} {...rest}>
+      <SecondaryLink href={href} {...rest}>
         {children}
-      </Link>
+      </SecondaryLink>
     );
   }
   return (
-    <Link
+    <SecondaryLink
       href={href}
       {...rest}
       aria-haspopup="dialog"
@@ -52,7 +53,7 @@ function ShopBottomNavLink({ href, children, ...rest }: BottomNavLinkProps) {
       }}
     >
       {children}
-    </Link>
+    </SecondaryLink>
   );
 }
 
