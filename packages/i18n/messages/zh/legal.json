@@ -14,8 +14,10 @@
       "vendorAgreement": "商家协议",
       "help": "帮助中心",
       "contact": "联系我们",
-      "sell": "开始销售"
-    }
+      "sell": "开始销售",
+      "bookAVisit": "预约上门拜访"
+    },
+    "paymentNote": "Mobile Money 移动支付（MTN 与 Airtel）"
   },
   "terms": {
     "title": "服务条款",
@@ -27,7 +29,7 @@
       },
       "marketplace": {
         "heading": "平台角色",
-        "body": "Convergeo 是一个发现与交易平台。商家自行发布其产品、服务、活动和供应品。我们负责促成付款与资金托管，但除非另有明确说明，我们本身并非卖方。"
+        "body": "Convergeo 是一个发现与交易平台。试点期间，商家自行发布其产品。服务、活动和供应品尚未进入正在营业的商店。我们负责促成付款与资金托管，但除非另有明确说明，我们本身并非卖方。"
       },
       "escrow": {
         "heading": "资金托管与付款",
@@ -43,7 +45,7 @@
       },
       "tax": {
         "heading": "税务定位",
-        "body": "Convergeo 上线时适用营业税（Turnover Tax，4%，低于 K800,000 门槛），并自第一天起采用符合 ZRA 要求的连续收据编号。上线时暂不征收增值税（VAT）；收据的架构已为未来在需要 VAT 注册时激活 Smart Invoice VSDC 做好准备。"
+        "body": "Convergeo 已在 ZRA 登记营业税（Turnover Tax）。收据自第一天起采用符合 ZRA 要求的连续编号。上线时暂不征收增值税（VAT）；收据的架构已为未来在需要 VAT 注册时激活 Smart Invoice VSDC 做好准备。"
       },
       "prohibited": {
         "heading": "禁止行为",
@@ -229,7 +231,7 @@
       "defaultRate": "8%",
       "freeEvents": "免费活动",
       "freeEventsRate": "0%",
-      "footnote": "费率对应平台配置（基点：500/800/1000/1200/500/300/500/800/0）。管理团队可进行调整——您的仪表板会在发布前显示适用费率。"
+      "footnote": "费率可能由 Convergeo 调整。您在发布商品前可在商家后台查看当前费率。"
     }
   }
 }

@@ -15,6 +15,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.routers.webhooks_whatsapp import verify_hub_signature
+from app.services import whatsapp_consent as consent
 from app.services.notifications.dedupe import build_dedupe_key
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
@@ -928,6 +929,32 @@ def test_start_never_writes_back_stale_sms_and_email_settings_from_an_earlier_re
     assert prefs["whatsapp"] is True
     assert prefs["sms"] is False
     assert prefs["email"] is False
+
+
+def test_start_from_a_replaced_number_cannot_consent_the_new_number(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The profile phone changes after START resolved it: the write refuses, WhatsApp stays off."""
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": False, "email": False})
+    real_stop_check = consent.profile_stop_at_or_after
+
+    def number_replaced_meanwhile(*args: Any, **kwargs: Any) -> bool:
+        store.profiles[PROFILE_ID]["phone"] = "+260971000999"
+        return real_stop_check(*args, **kwargs)
+
+    monkeypatch.setattr(
+        "app.services.whatsapp_consent.profile_stop_at_or_after", number_replaced_meanwhile
+    )
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.phone-1", timestamp=now - 30)
+        == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
 def test_crash_right_after_start_write_then_stop_still_wins(

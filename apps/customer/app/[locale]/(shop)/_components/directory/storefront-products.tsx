@@ -58,7 +58,7 @@ export function StorefrontProducts({
   }, [category, listings, query]);
 
   const chip = (active: boolean) =>
-    `inline-flex min-h-10 shrink-0 items-center rounded-pill border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-focusRing ${
+    `inline-flex min-h-11 shrink-0 items-center rounded-pill border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-focusRing ${
       active
         ? "border-primary bg-primary text-[var(--primary-btn-fg)]"
         : "border-border bg-surface text-text-2 hover:border-primary hover:text-primary"
