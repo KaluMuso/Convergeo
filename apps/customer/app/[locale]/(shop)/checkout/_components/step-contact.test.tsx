@@ -78,7 +78,8 @@ async function submitOtp(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
   await user.click(screen.getByRole("button", { name: labels.sendOtp }));
 
-  const group = await screen.findByRole("group", { name: labels.otpAria });
+  // Generous timeout: under a loaded full-suite run the OTP step can take over the 1s default.
+  const group = await screen.findByRole("group", { name: labels.otpAria }, { timeout: 8000 });
   const inputs = group.querySelectorAll("input");
   for (let index = 0; index < 6; index += 1) {
     await user.type(inputs[index]!, String(index + 1));

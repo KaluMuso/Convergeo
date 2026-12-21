@@ -23,7 +23,7 @@
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
+      "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
       "fallbackTitle": "Shiteni ifintu, services, no events mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Cash on delivery up to K500 · Lusaka delivery · Collect from participating sellers"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -105,7 +105,7 @@
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
       "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
+      "fulfillment": "⚠ Delivery mu Lusaka. Pickup ilyo shop ipeela.",
       "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
     },

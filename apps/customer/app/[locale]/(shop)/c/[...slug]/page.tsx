@@ -132,7 +132,7 @@ async function fetchCatalog(queryString: string): Promise<CatalogApiResponse | n
   const suffix = queryString ? `?${queryString}` : "";
   try {
     return await fetchJson<CatalogApiResponse>(`${baseUrl}/catalog/listings${suffix}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ["catalog-listings"] },
     });
   } catch {
     return null;

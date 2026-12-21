@@ -1,6 +1,9 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
+import { Button } from "@vergeo/ui/src/button";
+import { Input } from "@vergeo/ui/src/input";
+import { Select } from "@vergeo/ui/src/select";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -131,17 +134,24 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       <p>{t("help")}</p>
       {error ? <p role="alert">{error}</p> : null}
       {message ? <p role="status">{message}</p> : null}
-      <button type="button" disabled={busy} onClick={() => void refresh()}>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        loadingLabel={t("refresh")}
+        disabled={busy}
+        onClick={() => void refresh()}
+      >
         {t("refresh")}
-      </button>
+      </Button>
       {stock?.stock_mode === "tracked" ? (
         <>
           <p>{t("units", { unit: stock.sale_unit, step: stock.unit_step_milli })}</p>
           <fieldset disabled={busy || pending !== null} className="space-y-2">
             {stock.branch_tracked ? (
-              <label>
+              <label className="flex flex-col gap-1 text-sm">
                 {t("branch")}
-                <select value={location} onChange={(event) => setLocation(event.target.value)}>
+                <Select value={location} onChange={(event) => setLocation(event.target.value)}>
                   <option value="">{t("choose")}</option>
                   {stock.branches.map((branch) => (
                     <option
@@ -153,7 +163,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                       {!branch.active ? ` (${t("inactive")})` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : (
               <>
@@ -161,26 +171,31 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                 {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
               </>
             )}
-            <label>
+            <label className="flex flex-col gap-1 text-sm">
               {t("delta")}
-              <input
+              <Input
                 value={delta}
                 inputMode="numeric"
                 onChange={(event) => setDelta(event.target.value)}
               />
             </label>
-            <label>
+            <label className="flex flex-col gap-1 text-sm">
               {t("reason")}
-              <input
+              <Input
                 value={reason}
                 maxLength={240}
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
           </fieldset>
-          <button type="button" disabled={busy} onClick={() => void submit()}>
+          <Button
+            type="button"
+            loadingLabel={t("apply")}
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {pending ? t("retry") : t("apply")}
-          </button>
+          </Button>
         </>
       ) : stock ? (
         <p>{t("notTracked")}</p>
