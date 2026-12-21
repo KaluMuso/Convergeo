@@ -165,6 +165,14 @@ body {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Cart (phones): the sticky order summary + Checkout card is published as
+   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+@media (max-width: 63.99rem) {
+  :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
+    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 47.99rem) {
   .v-home-fab-pad {
     padding-bottom: var(--sp-6);
