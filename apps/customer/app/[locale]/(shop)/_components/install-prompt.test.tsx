@@ -6,11 +6,16 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/en/p/sample-product",
+}));
+
 import commonMessages from "../../../../../../packages/i18n/messages/en/common.json";
 
 import InstallPrompt, {
   INSTALL_DISMISS_KEY,
   INSTALL_REPROMPT_MS,
+  installPromptClearsStickyBar,
   promptSkipWaiting,
   shouldShowInstallPrompt,
 } from "./install-prompt";
@@ -24,11 +29,7 @@ beforeEach(() => {
 
 function renderPrompt() {
   return render(
-    <NextIntlClientProvider
-      locale="en"
-      messages={{ common: commonMessages }}
-      onError={() => {}}
-    >
+    <NextIntlClientProvider locale="en" messages={{ common: commonMessages }} onError={() => {}}>
       <InstallPrompt />
     </NextIntlClientProvider>,
   );
@@ -54,9 +55,27 @@ describe("install prompt frequency cap", () => {
   it("suppresses within the re-prompt window, re-shows after it", () => {
     const now = 1_000_000_000_000;
     expect(shouldShowInstallPrompt(now - 1000, now)).toBe(false);
-    expect(shouldShowInstallPrompt(now - INSTALL_REPROMPT_MS - 1, now)).toBe(
-      true,
-    );
+    expect(shouldShowInstallPrompt(now - INSTALL_REPROMPT_MS - 1, now)).toBe(true);
+  });
+});
+
+describe("install prompt clearance", () => {
+  it("lifts above sticky buy and checkout bars", () => {
+    expect(installPromptClearsStickyBar("/en/p/phone")).toBe(true);
+    expect(installPromptClearsStickyBar("/en/s/plumber")).toBe(true);
+    expect(installPromptClearsStickyBar("/en/e/show")).toBe(true);
+    expect(installPromptClearsStickyBar("/en/cart")).toBe(true);
+    expect(installPromptClearsStickyBar("/en/checkout")).toBe(true);
+    expect(installPromptClearsStickyBar("/en")).toBe(false);
+    expect(installPromptClearsStickyBar("/en/search")).toBe(false);
+  });
+
+  it("lifts above the sticky buy box on product routes", () => {
+    renderPrompt();
+    fireBeforeInstall();
+    const shell = document.querySelector(".v-pwa-install-prompt");
+    expect(shell).toHaveClass("v-pwa-install-prompt--raised");
+    expect(shell?.className).not.toContain("inset-x-0");
   });
 });
 

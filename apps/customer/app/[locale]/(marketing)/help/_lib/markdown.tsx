@@ -238,16 +238,7 @@ export function renderInline(text: string): ReactNode[] {
   while (index < text.length) {
     if (text.startsWith("**", index)) {
       flush();
-      if (inBold) {
-        inBold = false;
-        const after = text.slice(index + 2);
-        const first = after[0];
-        if (first !== undefined && first !== " " && first !== "\n" && after.indexOf("**") > 0) {
-          inBold = true;
-        }
-      } else {
-        inBold = true;
-      }
+      inBold = !inBold;
       index += 2;
       continue;
     }

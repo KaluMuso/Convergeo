@@ -10,9 +10,9 @@ or ticket transition that already committed.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from app.core.site_url import public_site_url
 from app.services.notifications.events import emit_event
 from app.services.orders.email_context import order_links
 from app.services.orders.events import emit_order_lifecycle
@@ -28,7 +28,7 @@ _DISPUTE_RESOLUTION_COPY = {
 
 
 def _site() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
+    return public_site_url()
 
 
 def _short_ref(order_id: str) -> str:

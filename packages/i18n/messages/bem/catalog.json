@@ -18,7 +18,7 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay cash when your order arrives. Online payment is coming soon.",
+      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
@@ -104,7 +104,7 @@
     },
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
-      "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
+      "escrow": "⚠ You pay → Held by Convergeo → Released",
       "fulfillment": "⚠ Delivery mu Lusaka. Pickup ilyo shop ipeela.",
       "returns": "⚠ Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
@@ -365,7 +365,7 @@
     },
     "support": {
       "heading": "⚠ Need help from Convergeo?",
-      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00. Closed Sundays and public holidays.",
       "phone": "⚠ Call support",
       "whatsapp": "⚠ WhatsApp support",
       "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."

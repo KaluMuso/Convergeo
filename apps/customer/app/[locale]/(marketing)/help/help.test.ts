@@ -140,13 +140,23 @@ describe("help markdown wrapped list items", () => {
 
   it("renders adjacent bold spans in a wrapped list item without raw **", () => {
     const blocks = parseBlocks(
-      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor's **next payouts**.",
+      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor** **next payouts**.",
     );
     const item = (blocks[0] as { kind: "ul"; items: string[] }).items[0] ?? "";
     const html = inlineHtml(item);
     expect(html).toContain("<strong>After funds are released:</strong>");
-    expect(html).toMatch(/<strong>recover them from the vendor[\s\S]*<\/strong>/);
+    expect(html).toContain("<strong>recover them from the vendor</strong>");
     expect(html).toMatch(/<strong>next payouts<\/strong>/);
+    expect(html).not.toContain("**");
+  });
+
+  it("keeps a closing ** closed when text follows it directly", () => {
+    const html = inlineHtml(
+      "Returns are **optional per listing**. Where allowed, the window is (usually **48 hours to 7 days**) and the item must be **unused**.",
+    );
+    expect(html).toContain("<strong>optional per listing</strong>. Where allowed");
+    expect(html).toContain("(usually <strong>48 hours to 7 days</strong>) and");
+    expect(html.match(/<strong>/g)).toHaveLength(3);
     expect(html).not.toContain("**");
   });
 
