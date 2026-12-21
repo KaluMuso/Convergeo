@@ -502,13 +502,15 @@ function CartPageBody({
     const root = document.documentElement;
     const publish = () => root.style.setProperty("--cart-summary-h", `${el.offsetHeight}px`);
     publish();
+    root.dataset.cartSummary = "on";
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
     observer?.observe(el);
     return () => {
       observer?.disconnect();
       root.style.removeProperty("--cart-summary-h");
+      delete root.dataset.cartSummary;
     };
-  }, [hasSummary]);
+  }, [hasSummary, cart]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);

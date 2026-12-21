@@ -166,12 +166,10 @@ body {
 }
 
 /* Cart (phones): the sticky order summary + Checkout card is published as
-   --cart-summary-h by the cart page; ride above it (3.5rem = its bottom offset). */
+   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
 @media (max-width: 63.99rem) {
-  .v-fab-stack.v-fab-stack--cart {
-    bottom: calc(
-      3.5rem + var(--cart-summary-h, 14rem) + var(--sp-3) + env(safe-area-inset-bottom, 0px)
-    );
+  :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
+    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
   }
 }
 
