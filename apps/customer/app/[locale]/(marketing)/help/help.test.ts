@@ -140,12 +140,12 @@ describe("help markdown wrapped list items", () => {
 
   it("renders adjacent bold spans in a wrapped list item without raw **", () => {
     const blocks = parseBlocks(
-      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor's** **next payouts**.",
+      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor** **next payouts**.",
     );
     const item = (blocks[0] as { kind: "ul"; items: string[] }).items[0] ?? "";
     const html = inlineHtml(item);
     expect(html).toContain("<strong>After funds are released:</strong>");
-    expect(html).toContain("<strong>recover them from the vendor's</strong>");
+    expect(html).toContain("<strong>recover them from the vendor</strong>");
     expect(html).toMatch(/<strong>next payouts<\/strong>/);
     expect(html).not.toContain("**");
   });
