@@ -12,16 +12,7 @@ Five signed-in vendor routes at **360×740**, Fast-3G throttle profile (same emu
 
 ## Capture
 
-1. Start harness mock + vendor dev (`docs/ops/screenshots/harness/README.md`, port `54332`).
-2. From repo root:
-
-```bash
-node e2e/scripts/vendor-lighthouse-360.mjs before   # optional baseline on master
-# …apply S1 shell changes…
-node e2e/scripts/vendor-lighthouse-360.mjs after
-```
-
-Artifacts land in `docs/ops/lighthouse-vendor-layout-360/{before|after}/`.
+The scripted Lighthouse runner was dropped from the T2 train (Codex kept finding gaps in an untested local-only tool). Run Lighthouse by hand against the signed-in vendor routes above, using the harness session from `docs/ops/screenshots/harness/README.md`, and store reports under `docs/ops/lighthouse-vendor-layout-360/{before|after}/`.
 
 ## Playwright overflow check
 
@@ -45,7 +36,7 @@ Skips cleanly when the vendor dev server is not running.
 
 ## Lighthouse scores (local)
 
-`@lhci/cli` is wired at the repo root (`pnpm perf:lighthouse`). Copy `e2e/scripts/vendor-lighthouse-360.mjs` output into `docs/ops/lighthouse-vendor-layout-360/after/` once LHCI is available.
+`@lhci/cli` is wired at the repo root (`pnpm perf:lighthouse`). Copy manual run output into `docs/ops/lighthouse-vendor-layout-360/after/` once LHCI is available.
 
 | Route            | Before (founder report) | After (this branch)         |
 | ---------------- | ----------------------- | --------------------------- |
