@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Cash on delivery up to K500 · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Cash on delivery mpaka K500 (kuphatikiza delivery) · Delivery ku Lusaka"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -363,6 +363,13 @@
         "signInRequired": "Lowani kuti mupembe quote."
       }
     },
+    "support": {
+      "heading": "⚠ Need help from Convergeo?",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "⚠ Call support",
+      "whatsapp": "⚠ WhatsApp support",
+      "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."
+    },
     "reportListing": {
       "cta": "Nenani listing",
       "heading": "Nenani za listing iyi",
@@ -477,6 +484,8 @@
       }
     },
     "defaultCategory": "Zinthu zonse",
+    "emptyBodyNoFilters": "Amalonda akubwera tsiku ndi tsiku. Yang'anani ma-category kapena bwerani posachedwa.",
+    "emptyBodyFiltered": "Yesani kuchotsa ma-filters kapena yang'anani category ina.",
     "emptyBody": "Yesani kuchotsa ma-filters kapena yang'anani category ina.",
     "emptyTitle": "Palibe ma-listings",
     "filters": {

@@ -59,6 +59,39 @@ describe("CategoryGrid (CUST-HOME-01)", () => {
     expect(screen.queryByTestId("category-fallback-icon")).not.toBeInTheDocument();
   });
 
+  it("hides categories marked empty (has_listings false)", () => {
+    render(
+      <CategoryGrid
+        categories={[
+          {
+            id: "1",
+            name: "Electronics",
+            slug: "electronics",
+            path: "electronics",
+            position: 0,
+            parent_id: null,
+            prohibited: false,
+            has_listings: true,
+          },
+          {
+            id: "2",
+            name: "Fashion",
+            slug: "fashion",
+            path: "fashion",
+            position: 1,
+            parent_id: null,
+            prohibited: false,
+            has_listings: false,
+          },
+        ]}
+        locale="en"
+        t={t}
+      />,
+    );
+    expect(screen.getByTestId("home-category-electronics")).toBeInTheDocument();
+    expect(screen.queryByTestId("home-category-fashion")).not.toBeInTheDocument();
+  });
+
   it("renders accessible links with colour/icon fallback when no image is configured", () => {
     render(
       <CategoryGrid

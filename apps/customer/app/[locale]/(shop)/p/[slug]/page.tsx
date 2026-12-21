@@ -28,6 +28,7 @@ import {
   productReviewsCacheTag,
 } from "../../../../../lib/product-reviews-cache";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import { buildCategoryBreadcrumbCrumbs } from "../../_components/category-tree";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { PdpOfferBox } from "../../_components/offers/pdp-offer-box";
@@ -641,16 +642,15 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     categoriesResult.ok && categoriesResult.categories.length > 0
       ? categoriesResult.categories.find((category) => category.id === product.category_id)
       : undefined;
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const categorySlugParts = productCategory?.path.split("/").filter(Boolean) ?? [];
+  const categoryCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, categorySlugParts);
   const breadcrumbItems = [
     { name: tNav("shop.home"), path: "" },
-    ...(productCategory
-      ? [
-          {
-            name: productCategory.name,
-            path: `c/${productCategory.path}`,
-          },
-        ]
-      : []),
+    ...categoryCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
     { name: product.name, path: `p/${product.slug}` },
   ];
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, breadcrumbItems);
@@ -795,6 +795,17 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             </Link>
             <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
           </li>
+          {categoryCrumbs.map((crumb) => (
+            <li key={crumb.slug} className="flex min-w-0 items-center gap-1">
+              <Link
+                href={`/${locale}/c/${crumb.slugParts.join("/")}`}
+                className="truncate text-primary hover:underline focus-visible:outline-none"
+              >
+                {crumb.name}
+              </Link>
+              <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
+            </li>
+          ))}
           <li className="flex min-w-0 items-center gap-1">
             <span className="truncate font-medium text-text" aria-current="page">
               {product.name}

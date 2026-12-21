@@ -64,7 +64,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Cash on delivery up to K500 · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Cash on delivery kufika K500 (na delivery) · Delivery ya Lusaka"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -363,6 +363,13 @@
         "signInRequired": "Ingileni mukati ukufwaya quote."
       }
     },
+    "support": {
+      "heading": "⚠ Need help from Convergeo?",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "⚠ Call support",
+      "whatsapp": "⚠ WhatsApp support",
+      "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."
+    },
     "reportListing": {
       "cta": "Reporteni listing",
       "heading": "Reporteni listing iyi",
@@ -477,6 +484,8 @@
       }
     },
     "defaultCategory": "Ifintu fyonse",
+    "emptyBodyNoFilters": "Abacushi bakwisa bululu umuli umo. Langeni categories nangu bweleni limbi.",
+    "emptyBodyFiltered": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyBody": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyTitle": "Takwaba listings",
     "filters": {

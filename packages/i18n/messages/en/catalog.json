@@ -13,6 +13,8 @@
     "resultsUnknown": "Listing count unavailable",
     "childCategories": "Shop by subcategory",
     "emptyTitle": "Nothing here yet",
+    "emptyBodyNoFilters": "Sellers are joining every week. Browse categories or check back soon.",
+    "emptyBodyFiltered": "Clear your filters, or look in another category.",
     "emptyBody": "Clear your filters, or look in another category.",
     "unavailableTitle": "We couldn't load this page",
     "unavailableBody": "Check your internet and try again, or use search.",
@@ -110,7 +112,7 @@
         "title": "Welcome to Convergeo",
         "subtitle": "Your config-driven storefront will appear here as merchandising slots go live."
       },
-      "escrowLine": "Pay with mobile money or card — held by Convergeo until you are happy.",
+      "escrowLine": "Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "You order",
       "escrowStep2": "We deliver",
       "escrowStep3": "You pay on arrival",
@@ -129,7 +131,7 @@
         },
         "tech": {
           "title": "Phones, laptops, and everyday tech",
-          "subtitle": "Compare prices and sellers before you checkout."
+          "subtitle": "Compare prices and sellers before you check out."
         },
         "power": {
           "title": "Solar and power for home and business",
@@ -467,6 +469,13 @@
         "generic": "Could not send your request. Check your connection and try again.",
         "signInRequired": "Sign in to request a quote."
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     },
     "reportListing": {
       "cta": "Report listing",

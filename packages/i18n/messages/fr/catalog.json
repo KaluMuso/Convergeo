@@ -11,6 +11,8 @@
     "breadcrumbAria": "Fil d'Ariane",
     "results": "{count, plural, one {# annonce} other {# annonces}}",
     "emptyTitle": "Rien ici pour l'instant",
+    "emptyBodyNoFilters": "De nouveaux vendeurs arrivent chaque semaine. Parcourez les catégories ou revenez bientôt.",
+    "emptyBodyFiltered": "Effacez les filtres ou regardez une autre catégorie.",
     "emptyBody": "Effacez les filtres ou regardez une autre catégorie.",
     "unavailableTitle": "Impossible de charger cette page",
     "unavailableBody": "Vérifiez votre connexion et réessayez, ou utilisez la recherche.",
@@ -94,7 +96,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison jusqu'à K500 · Livraison à Lusaka · Retrait national"
+      "message": "Paiement à la livraison jusqu'à K500 (livraison incluse) · Livraison à Lusaka"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
@@ -415,6 +417,13 @@
       "authenticity": "État et authenticité"
     },
     "leadTime": "Nécessite {days} jours de délai",
+    "support": {
+      "heading": "Besoin d'aide de Convergeo ?",
+      "body": "Appelez-nous ou écrivez sur WhatsApp — du lundi au samedi, 08h00–18h00.",
+      "phone": "Appeler l'assistance",
+      "whatsapp": "Assistance WhatsApp",
+      "whatsappPrefill": "Bonjour Convergeo — j'ai besoin d'aide avec un produit sur le site."
+    },
     "reportListing": {
       "cta": "Signaler l'annonce",
       "heading": "Signaler cette annonce",
