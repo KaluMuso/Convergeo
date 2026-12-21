@@ -213,6 +213,7 @@
         "promiseLater": "Delivery on {date}, {start}–{end}"
       },
       "notOffered": "This seller does not offer that hand-over option for an item in your cart.",
+      "pickupUnavailable": "This seller does not offer collection for this item. Choose delivery, or a seller who offers pickup.",
       "area": {
         "label": "Your area",
         "help": "Pick your area so we can price the trip from the shop to you. Optional.",

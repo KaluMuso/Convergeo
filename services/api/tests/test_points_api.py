@@ -126,6 +126,27 @@ def test_vendor_digest_flag_off_sends_nothing(
     assert not any("vendor_weekly_digest(" in s for s in scripts)
 
 
+def test_vendor_digest_flag_on_invokes_weekly_function(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripts: list[str] = []
+
+    def run(script: str) -> SqlResult:
+        scripts.append(script)
+        if "feature_flags" in script and "vendor_weekly_digest" in script:
+            return SqlResult(ok=True, rows=["true"])
+        return SqlResult(ok=True, rows=['{"vendor_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}'])
+
+    monkeypatch.setattr("app.routers.internal_vendor_digest.run_sql_script", run)
+    resp = client.post("/internal/vendor-digest/weekly", headers={"X-Internal-Token": TOKEN})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["enabled"] is True
+    assert body["sent"] is True
+    assert len(body["vendors"]) == 1
+    assert any("vendor_weekly_digest(" in s for s in scripts)
+
+
 def test_points_sweep_with_token(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.services.points.ledger.run_sql_script",
