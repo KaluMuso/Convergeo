@@ -467,6 +467,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
           locale={locale}
           t={t}
           brandName={brandName}
+          heroCategorySignals={merch.allCategories}
           sponsoredSlides={feedPage.carousel}
         />
       )}

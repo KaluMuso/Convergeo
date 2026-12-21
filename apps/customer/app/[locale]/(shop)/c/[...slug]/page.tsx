@@ -20,7 +20,11 @@ import {
   fetchCategoryPresentations,
   resolveCategoryBanner,
 } from "../../_components/category-presentation";
-import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
+import {
+  buildCategoryBreadcrumbCrumbs,
+  buildCategoryTree,
+  categoryDisplayName,
+} from "../../_components/category-tree";
 import { LazyBackToTop } from "../../_components/lazy-back-to-top";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
@@ -35,7 +39,7 @@ import { type FacetCounts } from "../../_components/plp/facet-panel";
 import { LazyFacetPanel, LazyMobileFilterDrawer } from "../../_components/plp/lazy-plp-facets";
 import { type CatalogListing } from "../../_components/plp/listing-grid";
 import { PlpBrowseClient } from "../../_components/plp/load-more";
-import { decodePlpFilters } from "../../_components/plp/plp-filters";
+import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
 import type { Metadata } from "next";
@@ -230,6 +234,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const filterState = decodePlpFilters(displaySearchParams);
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
+  const plpEmptyBodyKey = plpEmptyBodyMessageKey(filterState);
 
   // W8: offer pills ("Buy 2 get 1 free") — one cached read; no-op when `bundles` is off.
   const listings = await attachOfferBadges((catalog?.items ?? []).map(mapListing));
@@ -319,9 +324,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     },
   };
 
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const breadcrumbCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, slug);
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, [
     { name: tNav("shop.home"), path: "" },
-    { name: categoryName, path: `c/${slug.join("/")}` },
+    ...breadcrumbCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
   ]);
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
@@ -337,7 +347,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
         LinkComponent={Link}
         items={[
           { key: "home", label: tNav("shop.home"), href: `/${locale}` },
-          { key: "category", label: categoryName },
+          ...breadcrumbCrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbCrumbs.length - 1;
+            return {
+              key: `category-${crumb.slug}`,
+              label: crumb.name,
+              ...(isLast ? {} : { href: `/${locale}/c/${crumb.slugParts.join("/")}` }),
+            };
+          }),
         ]}
       />
       {categoryBanner ? <CategoryBanner banner={categoryBanner} /> : null}
@@ -429,7 +446,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           ) : listings.length === 0 ? (
             <EmptyState
               title={t("plp.emptyTitle")}
-              body={t("plp.emptyBody")}
+              body={t(plpEmptyBodyKey)}
               data-testid="plp-empty"
             />
           ) : (
