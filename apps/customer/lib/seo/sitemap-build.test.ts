@@ -150,10 +150,17 @@ describe("chunked sitemap manifest", () => {
       const locs = chunk0.map((entry) => entry.url);
       expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
       expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
+
       const ids = await mod.listSitemapChunkIds();
-      const products = ids.length - 5;
-      expect(await mod.buildSitemapChunk(products + 2)).toEqual([]);
-      expect(await mod.buildSitemapChunk(products + 4)).toEqual([]);
+      for (const id of ids) {
+        const chunk = await mod.buildSitemapChunk(id);
+        expect((chunk ?? []).length).toBeGreaterThan(0);
+      }
+      const allLocs = (await Promise.all(ids.map((id) => mod.buildSitemapChunk(id)))).flatMap(
+        (entries) => (entries ?? []).map((entry) => entry.url),
+      );
+      expect(allLocs.some((url) => url.includes("/e/"))).toBe(false);
+      expect(allLocs.some((url) => url.includes("/s/"))).toBe(false);
     } finally {
       availabilityMock.value = { services: true, events: true };
     }
