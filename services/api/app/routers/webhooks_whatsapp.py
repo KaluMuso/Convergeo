@@ -440,7 +440,7 @@ def _handle_opt_keyword(
             "whatsapp support inbound",
             extra={
                 "event": "unknown_sender",
-                "from_phone": phone,
+                "from_phone_masked": _mask_phone(phone),
                 "keyword": normalized,
             },
         )
@@ -472,6 +472,17 @@ def _handle_opt_keyword(
     return True
 
 
+def _mask_phone(phone: str) -> str:
+    """Last 3 digits only, for logs (never the full number)."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    return f"***{digits[-3:]}" if digits else "unknown"
+
+
+def _id_tail(value: object) -> str | None:
+    """Last 6 characters of a WhatsApp message id. A wamid base64-encodes the phone number."""
+    return value[-6:] if isinstance(value, str) and value else None
+
+
 def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
     body: str | None = None
     text = message.get("text")
@@ -483,10 +494,10 @@ def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
         "whatsapp support inbound",
         extra={
             "event": "unknown_inbound",
-            "from_phone": phone,
+            "from_phone_masked": _mask_phone(phone),
             "message_type": message.get("type"),
             "body": body,
-            "message_id": message.get("id"),
+            "message_id_tail": _id_tail(message.get("id")),
         },
     )
 
@@ -529,7 +540,7 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
                 "whatsapp status for unknown outbox message",
                 extra={
                     # A wamid base64-encodes the recipient number: keep only a short tail.
-                    "whatsapp_message_id_tail": message_id[-6:],
+                    "whatsapp_message_id_tail": _id_tail(message_id),
                     "status": status,
                     "meta_errors": _status_error_summary(item),
                 },

@@ -755,6 +755,43 @@ def test_unmatched_status_without_errors_logs_empty_list(
     assert records[0].__dict__["meta_errors"] == []
 
 
+def test_unknown_inbound_log_masks_phone_and_message_id(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = _inbound_payload(body="Hello support", sender="260999999999")
+    message = payload["entry"][0]["changes"][0]["value"]["messages"][0]
+    message["id"] = WAMID
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("INFO"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    records = [
+        r
+        for r in caplog.records
+        if r.__dict__.get("event") in {"unknown_inbound", "unknown_sender"}
+    ]
+    assert records
+    for record in records:
+        rendered = f"{record.getMessage()} {record.__dict__}"
+        assert "260999999999" not in rendered
+        assert WAMID not in rendered
+        assert WAMID[:-6] not in rendered
+        assert record.__dict__["from_phone_masked"] == "***999"
+        assert "from_phone" not in record.__dict__
+    inbound = [r for r in records if r.__dict__["event"] == "unknown_inbound"]
+    assert inbound[0].__dict__["message_id_tail"] == WAMID[-6:]
+
+
 def test_verify_hub_signature_unit() -> None:
     body = b'{"test":true}'
     signature = _sign_body(body)
