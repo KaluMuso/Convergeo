@@ -689,6 +689,67 @@ def test_unknown_sender_logged_and_200(
     ) or any("unknown_inbound" in str(record.__dict__) for record in caplog.records)
 
 
+def test_unmatched_status_logs_meta_error_code_without_phone(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # No outbox row for this wamid (e.g. an OTP sent by the auth hook). The log must say why
+    # Meta failed it, but never carry the recipient number or the free-text error body.
+    payload = _status_payload(message_id="wamid.OTP-NOT-IN-OUTBOX", status="failed")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["errors"] = [
+        {
+            "code": 131026,
+            "title": "Message undeliverable",
+            "message": f"Message undeliverable to {PHONE_WA}",
+            "error_data": {"details": f"recipient {PHONE_WA} is not on WhatsApp"},
+        }
+    ]
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    assert store.outbox_updates == 0
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    assert len(records) == 1
+    extra = records[0].__dict__
+    assert extra["status"] == "failed"
+    assert extra["meta_errors"] == [{"code": 131026, "title": "Message undeliverable"}]
+    assert PHONE_WA not in str(extra)
+    assert PHONE_WA not in records[0].getMessage()
+
+
+def test_unmatched_status_without_errors_logs_empty_list(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    body = json.dumps(_status_payload(message_id="wamid.NONE", status="delivered")).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    assert records[0].__dict__["meta_errors"] == []
+
+
 def test_verify_hub_signature_unit() -> None:
     body = b'{"test":true}'
     signature = _sign_body(body)

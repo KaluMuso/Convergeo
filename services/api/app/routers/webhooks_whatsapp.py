@@ -491,6 +491,30 @@ def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
     )
 
 
+def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Meta error code + title for a status callback, safe to log.
+
+    Only the numeric code and the short title. Never recipient_id, the free-text message
+    or error_data.details (those can echo a phone number), and never any token.
+    """
+    errors = item.get("errors")
+    if not isinstance(errors, list):
+        return []
+    summary: list[dict[str, Any]] = []
+    for err in errors[:5]:
+        if not isinstance(err, dict):
+            continue
+        code = err.get("code")
+        title = err.get("title")
+        summary.append(
+            {
+                "code": code if isinstance(code, int) and not isinstance(code, bool) else None,
+                "title": title[:120] if isinstance(title, str) else None,
+            }
+        )
+    return summary
+
+
 def _process_statuses(client: Any, statuses: list[Any]) -> None:
     for item in statuses:
         if not isinstance(item, dict):
@@ -503,7 +527,11 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
         if row is None:
             logger.warning(
                 "whatsapp status for unknown outbox message",
-                extra={"whatsapp_message_id": message_id, "status": status},
+                extra={
+                    "whatsapp_message_id": message_id,
+                    "status": status,
+                    "meta_errors": _status_error_summary(item),
+                },
             )
             continue
         updated = _apply_status_update(client, row, status)
