@@ -15,6 +15,9 @@ describe("vendor layout 360px shell contracts", () => {
     expect(shell).toContain("skipToContent");
     expect(shell).toContain("pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]");
     expect(shell).toContain("overflow-x-hidden");
+    // The outer wrapper holds the sticky header and sidebar: it must clip, not become a scroll container.
+    expect(shell).toContain('className="flex min-h-dvh flex-col overflow-x-clip"');
+    expect(shell).not.toContain('className="flex min-h-dvh flex-col overflow-x-hidden"');
   });
 
   it("collapses header chrome and enforces 44px-ish tap targets in nav hooks", () => {
