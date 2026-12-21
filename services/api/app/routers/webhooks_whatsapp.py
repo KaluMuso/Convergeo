@@ -515,6 +515,7 @@ def _write_start_prefs(
     *,
     start_at_iso: str,
     phone: str | None = None,
+    opt_in_at_iso: str | None = None,
 ) -> bool:
     """Re-subscribe WhatsApp only, on the CURRENT row, unless a STOP at/after ``start_at_iso``.
 
@@ -526,6 +527,7 @@ def _write_start_prefs(
     marker column is missing the write errors and START fails closed. ``prefs`` is unused and
     kept for call compatibility. If the row keeps changing for every attempt, START is ignored.
     """
+    opt_in_at = opt_in_at_iso or datetime.now(UTC).isoformat()
     for _ in range(_START_WRITE_ATTEMPTS):
         response = (
             client.table(PROFILES_TABLE)
@@ -546,7 +548,7 @@ def _write_start_prefs(
         merged = {**base, "whatsapp": True}
         query = (
             client.table(PROFILES_TABLE)
-            .update({"notif_prefs": merged, "whatsapp_opt_in_at": datetime.now(UTC).isoformat()})
+            .update({"notif_prefs": merged, "whatsapp_opt_in_at": opt_in_at})
             .eq("id", profile_id)
         )
         if phone:
@@ -581,24 +583,40 @@ def _start_is_fresh(message_timestamp: str | None, *, now: datetime) -> bool:
     return -60 <= age <= _START_MAX_AGE_SECONDS
 
 
-def _revert_start(client: Any, profile_id: str) -> None:
-    """Undo an unverified START: switch WhatsApp off and leave SMS and email as they were.
+def _same_instant(left: Any, right: str) -> bool:
+    """True when two stored/written timestamps are the same instant, whatever their format."""
+    if not isinstance(left, str):
+        return False
+    try:
+        return datetime.fromisoformat(left) == datetime.fromisoformat(right)
+    except ValueError:
+        return False
+
+
+def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
+    """Undo THIS unverified START: switch WhatsApp off and leave SMS and email as they were.
 
     The post-write check fails closed, so it also fires when a consent lookup merely failed;
-    wiping the other channels then would silently drop unrelated consents. Same compare-and-set
-    shape as the START write. If the row keeps changing, fall back to switching everything off
-    (the safe direction) rather than leave an unverified subscription in place.
+    wiping the other channels then would silently drop unrelated consents. The revert only
+    applies while the subscription on the row is the one this START wrote (its opt-in time), so
+    a newer START that re-subscribed meanwhile is never undone. Same compare-and-set shape as the
+    START write; if the row keeps changing under us, fall back to switching everything off (the
+    safe direction) unless the subscription is no longer ours.
     """
     for _ in range(_START_WRITE_ATTEMPTS):
         response = (
             client.table(PROFILES_TABLE)
-            .select("notif_prefs")
+            .select("notif_prefs, whatsapp_opt_in_at")
             .eq("id", profile_id)
             .maybe_single()
             .execute()
         )
         row = getattr(response, "data", None)
-        current = row.get("notif_prefs") if isinstance(row, dict) else None
+        if not isinstance(row, dict):
+            break
+        if not _same_instant(row.get("whatsapp_opt_in_at"), opt_in_at_iso):
+            return  # another START (or a STOP) owns the row now
+        current = row.get("notif_prefs")
         if not isinstance(current, dict):
             break
         reverted = {k: v for k, v in current.items() if isinstance(v, bool)}
@@ -607,6 +625,7 @@ def _revert_start(client: Any, profile_id: str) -> None:
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": reverted, "whatsapp_opt_in_at": None})
             .eq("id", profile_id)
+            .eq("whatsapp_opt_in_at", opt_in_at_iso)
             .eq("notif_prefs", json.dumps(current, separators=(",", ":")))
             .execute()
         )
@@ -722,9 +741,15 @@ def _handle_opt_keyword(
         )
         # Never switch SMS or email on: those are separate consents the person controls.
         prefs["whatsapp"] = True
+        opt_in_at = datetime.now(UTC).isoformat()
         try:
             applied = _write_start_prefs(
-                client, profile_id, prefs, start_at_iso=event_iso, phone=profile_phone
+                client,
+                profile_id,
+                prefs,
+                start_at_iso=event_iso,
+                phone=profile_phone,
+                opt_in_at_iso=opt_in_at,
             )
         except Exception:
             # Release the replay marker so the 5xx makes Meta redeliver and the retry can finish.
@@ -739,7 +764,7 @@ def _handle_opt_keyword(
         ) or consent.profile_stop_at_or_after(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
-            _revert_start(client, profile_id)
+            _revert_start(client, profile_id, opt_in_at_iso=opt_in_at)
             return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.
         _enqueue_opt_confirmation(

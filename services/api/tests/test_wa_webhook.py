@@ -983,6 +983,40 @@ def test_unverified_start_rollback_keeps_sms_and_email_settings(
     assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
+def test_rollback_never_undoes_a_newer_start_that_resubscribed(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An older START's rollback must not switch off a subscription a newer START just made."""
+    now = int(time.time())
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": True, "email": True})
+    calls = {"n": 0}
+
+    def lookup(*_a: Any, **_k: Any) -> bool:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            # After our START write, a newer START re-subscribes (its own opt-in time).
+            store.profiles[PROFILE_ID]["notif_prefs"] = {
+                "whatsapp": True,
+                "sms": True,
+                "email": True,
+            }
+            store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] = datetime.fromtimestamp(
+                now + 600, tz=UTC
+            ).isoformat()
+        return calls["n"] > 1
+
+    monkeypatch.setattr("app.services.whatsapp_consent.stop_at_or_after", lookup)
+    assert (
+        _post_opt(webhook_client, body="START", message_id="wamid.roll-2", timestamp=now - 30)
+        == 200
+    )
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is True
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
+
+
 def test_crash_right_after_start_write_then_stop_still_wins(
     webhook_client: TestClient,
     store: InMemoryStore,
