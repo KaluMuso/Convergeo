@@ -411,7 +411,7 @@ export function VendorHomeView({
 
   const tasks = buildHomeTasks({
     kycOverall,
-    needsActionCount: needsCount,
+    needsActionCount: needsCount ?? 0,
     hasDeliveryWaiting,
     cutoff,
     sellerKind: isServicesVendor ? "services" : isEventOrganiser ? "events" : "products",
