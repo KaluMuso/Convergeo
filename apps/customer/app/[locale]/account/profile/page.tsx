@@ -94,7 +94,7 @@ export default async function AccountProfilePage({ params }: PageProps) {
           />
         ) : (
           <div className="space-y-1" data-testid="profile-phone-coming-soon">
-            <p className="text-sm font-medium text-text-1">{t("profile.phoneLabel")}</p>
+            <p className="text-sm font-medium text-display-ink">{t("profile.phoneLabel")}</p>
             <p className="text-sm text-text-2">{profile.phone ?? t("profile.phoneNone")}</p>
             <p className="text-xs text-text-2">{t("profile.phoneComingSoon")}</p>
           </div>
