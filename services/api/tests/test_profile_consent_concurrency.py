@@ -51,12 +51,18 @@ class _Table:
         self.filters.append((column, value))
         return self
 
+    def is_(self, column: str, value: Any) -> _Table:
+        self.filters.append((column, None if value == "null" else value))
+        return self
+
     def maybe_single(self) -> _Table:
         return self
 
     def execute(self) -> _Result:
         row = self.store.row
         if self.mode == "select":
+            if not all(row.get(column) == value for column, value in self.filters):
+                return _Result(None)
             result = _Result(deepcopy(row))
             self.store.after_read()
             return result
@@ -78,6 +84,7 @@ class _Store:
             "notif_prefs": notif_prefs,
             "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00" if opted_in else None,
             "updated_at": "v0",
+            "deleted_at": None,
         }
         self.on_read: Callable[[], None] | None = None
 
@@ -237,3 +244,17 @@ def test_a_writer_that_keeps_losing_the_race_fails_cleanly() -> None:
         update_profile_if_unchanged(store, USER, always_conflicting)
     assert excinfo.value.code == "account.profile_busy"
     assert excinfo.value.http_status == 409
+
+
+def test_soft_deleted_profile_is_never_read_or_written() -> None:
+    store = _opted_in_on_old_phone()
+    store.row["deleted_at"] = "2026-12-20T10:00:00+00:00"
+    built: list[bool] = []
+
+    def build(row: dict[str, Any]) -> dict[str, Any]:
+        built.append(True)
+        return {"notif_prefs": {"whatsapp": True}}
+
+    assert update_profile_if_unchanged(store, USER, build) is None
+    assert built == []
+    assert store.version == 0

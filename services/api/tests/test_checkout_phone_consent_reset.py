@@ -15,10 +15,10 @@ class TestPhoneChangeResetsWhatsappConsent(_ContactFlowHelpers):
         service, profile_table = self._service(
             self._auth_user(auth_phone, True), profile_phone=profile_phone
         )
-        chain = profile_table.select.return_value.eq.return_value.maybe_single.return_value
-        chain.execute.return_value = MagicMock(
-            data={"phone": profile_phone, "notif_prefs": notif_prefs}
-        )
+        row = MagicMock(data={"phone": profile_phone, "notif_prefs": notif_prefs})
+        select_eq = profile_table.select.return_value.eq.return_value
+        select_eq.maybe_single.return_value.execute.return_value = row
+        select_eq.is_.return_value.maybe_single.return_value.execute.return_value = row
         return service, profile_table
 
     def test_changing_the_number_clears_opt_in_and_whatsapp_preference(self) -> None:

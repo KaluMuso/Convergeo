@@ -94,8 +94,11 @@ def _make_client(service_override: object | None = None) -> TestClient:
 
 def _mock_profile_execute(phone: str | None) -> MagicMock:
     profile_table = MagicMock()
-    chain = profile_table.select.return_value.eq.return_value.maybe_single.return_value
-    chain.execute.return_value = MagicMock(data={"phone": phone})
+    row = MagicMock(data={"phone": phone})
+    select_eq = profile_table.select.return_value.eq.return_value
+    select_eq.maybe_single.return_value.execute.return_value = row
+    # Guarded consent writes re-read the live (not soft-deleted) profile row.
+    select_eq.is_.return_value.maybe_single.return_value.execute.return_value = row
     return profile_table
 
 

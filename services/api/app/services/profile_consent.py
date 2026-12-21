@@ -42,6 +42,7 @@ def update_profile_if_unchanged(
             client.table("profiles")
             .select(PROFILE_CONSENT_COLUMNS)
             .eq("id", user_id)
+            .is_("deleted_at", "null")
             .maybe_single()
             .execute()
         )
@@ -51,7 +52,9 @@ def update_profile_if_unchanged(
         updates = build(row)
         if not updates:
             return row
-        query = client.table("profiles").update(updates).eq("id", user_id)
+        # Live profiles only: the service-role client bypasses the owner policies that
+        # hide a soft-deleted account, so the predicate is repeated here.
+        query = client.table("profiles").update(updates).eq("id", user_id).is_("deleted_at", "null")
         stamp = row.get("updated_at")
         if stamp:
             query = query.eq("updated_at", stamp)
