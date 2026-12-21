@@ -61,7 +61,10 @@ export function KycChecklistCard({
           {t("onboarding.checklist.heading")}
         </h2>
         <p className="shrink-0 text-xs font-medium text-text-2">
-          {t("onboarding.checklist.progress", { done: checklist.doneCount, total })}
+          {t("onboarding.checklist.progress", {
+            done: checklist.doneCount,
+            total,
+          })}
         </p>
       </div>
 
