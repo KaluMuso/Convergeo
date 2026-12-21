@@ -276,9 +276,27 @@ methods in the app. WAHA is never used for codes (D35).
   message telling the person to use email or Google; never retried, so a timeout cannot send two
   codes. Best-effort limit of 3 codes per number per 10 minutes per function instance; Supabase
   Auth's own SMS limits stay authoritative.
-- Before the allowlist goes to `*` (and before prod): a DB-backed per-number and per-IP limit (the in-memory one is per function instance), and the sign-in phone form must show this hook's "use email or Google" message instead of its generic error. Only +260 mobile numbers (`+260[79]xxxxxxxx`) are accepted.
+- Database limit (migration `20261221220000_whatsapp_otp_send_limit.sql`): at most 3 codes per number
+  per 10 minutes and a global cap per 24 hours (`WHATSAPP_OTP_DAILY_CAP`, default 200), shared by
+  every function instance. Only an HMAC of the number is stored. If the database cannot answer, no
+  code is sent (fail closed). Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase
+  provides to edge functions. The hook payload carries no client IP, so there is no per-IP limit
+  here; Supabase Auth's own per-IP limits apply before the hook runs.
+- `WHATSAPP_PROD_ALLOWLIST=*` does not open sign-in codes by itself. Everyone is allowed only when
+  `WHATSAPP_OTP_ALLOW_ALL=true` is also set as a function secret. Only +260 mobile numbers
+  (`+260[79]xxxxxxxx`) are accepted. Non-allowlisted and switched-off cases return the same message.
+- Set Supabase Auth, Phone provider, SMS OTP expiry to 600 seconds (dashboard setting, not in config.toml).
+- The phone sign-in form still shows its generic send-failed text instead of this hook's "use email
+  or Google" message (UI, for Cursor).
 - A Cloud API 200 means accepted, not delivered. A number that is not on WhatsApp fails later
   (error 131026) on the status webhook; the person then uses email or Google.
+- Staging finding (21 Dec 2026, King): `otp_login` (Authentication, `en`, Meta template ID
+  1582837463878079, already approved; do not recreate) reached the test phone only after that phone
+  had sent "Hi" to the business number first. Three earlier sends with no prior chat were accepted
+  by Meta but never delivered. Meta's docs do not describe this. Portfolio limits (250 unique
+  recipients per 24h until verified) are not the cause at this volume. Until the Meta error code is
+  visible (unmatched-status logging), treat first-contact delivery as unproven and keep email and
+  Google as the visible fallback.
 - Codes and tokens are never logged; only the last four digits of the number.
 
 ### `otp_login` template (Authentication, create in WhatsApp Manager)

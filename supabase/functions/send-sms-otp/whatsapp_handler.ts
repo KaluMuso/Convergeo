@@ -3,6 +3,7 @@
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import {
+  acquireWhatsAppOtpSlot,
   maskedRecipient,
   sendWhatsAppOtp,
   whatsappOtpAllowed,
@@ -46,11 +47,19 @@ export async function handleWhatsAppOtp(
   }
   if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
     logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
-    return jsonError(503, `WhatsApp codes are not available for this number yet. ${USE_OTHER_METHOD}`);
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
   if (!whatsappOtpAllowed(to)) {
     logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
+  }
+  const slot = await acquireWhatsAppOtpSlot(to, env, fetchImpl);
+  if (slot !== "ok") {
+    logSmsOtpEvent("whatsapp_otp_limit_blocked", { to_tail: maskedRecipient(to), provider_outcome: slot });
+    if (slot === "number_limit") {
+      return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
+    }
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
   const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl);
   logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
