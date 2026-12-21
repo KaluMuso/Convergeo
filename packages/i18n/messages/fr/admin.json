@@ -832,7 +832,8 @@
       "submit": "Appliquer l'intervention",
       "submitting": "Application…",
       "success": "Statut mis à jour via la machine à états.",
-      "failure": "Transition rejetée ou échouée."
+      "failure": "Transition rejetée ou échouée.",
+      "refundQueuedNotSent": "Les versements sont désactivés pour le pilote. L'annulation signale cette commande pour une décision de remboursement dans le journal d'audit. Aucun remboursement n'est créé et aucun argent n'est envoyé."
     },
     "escrow": {
       "title": "Blocage / déblocage manuel en séquestre",
@@ -869,6 +870,9 @@
       "empty": "Aucun événement dans la chronologie pour le moment.",
       "statusChange": "{from} → {to}",
       "missing": "—"
+    },
+    "delivery": {
+      "codZero": "Paiement à la livraison, plus rien à encaisser"
     }
   },
   "accessDenied": {
@@ -1009,7 +1013,8 @@
         "due_soon": "Échéance proche",
         "overdue": "En retard",
         "unknown": "Inconnu"
-      }
+      },
+      "payoutsOffBanner": "Les versements automatisés et les remboursements clients sont désactivés. Vous pouvez examiner les litiges et débloquer les fonds pour le vendeur ; les décisions de remboursement au client restent indisponibles tant que les versements ne sont pas activés."
     },
     "detail": {
       "back": "Retour à la file d'attente",
@@ -1078,7 +1083,14 @@
         "submitting": "Traitement…",
         "success": "Décision enregistrée — les parties seront notifiées.",
         "failure": "Impossible d'enregistrer la décision.",
-        "alreadyResolved": "Ce litige a déjà été résolu."
+        "alreadyResolved": "Ce litige a déjà été résolu.",
+        "payoutsOffTitle": "Les remboursements sont désactivés pour le pilote",
+        "payoutsOffBody": "Aucun argent n'est envoyé aux clients tant que les versements sont désactivés, les options de remboursement sont donc indisponibles. Le déblocage au vendeur reste possible.",
+        "confirmSummary": {
+          "full_refund": "Rembourser {amount} au client. Le litige est clôturé.",
+          "partial_refund": "Rembourser {amount} au client et débloquer le reste pour le vendeur. Le litige est clôturé."
+        },
+        "refundUnavailablePayoutsDisabled": "Les remboursements sont indisponibles tant que les versements sont désactivés. Aucun fonds n'a été déplacé — choisissez Débloquer pour le vendeur ou réessayez une fois les versements activés."
       }
     }
   },
@@ -1532,6 +1544,16 @@
         "rollup_failed": "L’agrégation quotidienne a échoué pour le {day}.",
         "rollup_stale": "Les agrégations sont en retard (dernière : {day})."
       }
+    },
+    "dash": {
+      "revenue": {
+        "hint": "D'après le grand livre : commissions plus frais de livraison crédités à la plateforme, nets des annulations de remboursement.",
+        "refundsTitle": "Remboursements"
+      },
+      "performance": {
+        "contributionHint": "Ce que la plateforme conserve d'une commande payée : commission plus frais de livraison, moins les frais de paiement, le coursier et les remboursements.",
+        "refundLoss": "Perdu en remboursements"
+      }
     }
   },
   "dispatch": {
@@ -1567,6 +1589,12 @@
         "operatorUnsupported": "Seuls les numéros MTN et Airtel peuvent recevoir la demande.",
         "required": "La commande doit être payée avant la remise."
       }
+    },
+    "errors": {
+      "refundPathRequired": "Cette commande a été payée en ligne : la finance doit l'annuler et la rembourser."
+    },
+    "returned": {
+      "help": "Annule la commande et remet le stock en place. Les commandes prépayées doivent aussi être remboursées par la finance."
     }
   },
   "offers": {
@@ -2219,5 +2247,13 @@
     "empty": "Aucune réponse enregistrée.",
     "emptyFlagged": "Aucune réponse signalée. Décochez « Signalées uniquement » pour tout voir.",
     "loadMore": "Charger plus"
+  },
+  "rolesUi": {
+    "permissionsHelp": "finance.operate déplace des fonds (remboursements, séquestre, décisions de litiges, paiement à la livraison). support.manage voit les clients avec des numéros de téléphone masqués. audit.read n'est jamais implicite avec le rôle admin."
+  },
+  "today": {
+    "disputes": {
+      "title": "Litiges et demandes de remboursement"
+    }
   }
 }

@@ -8,9 +8,9 @@ percentage comes only from a real ``compare_at_ngwee`` above the price paid.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from app.core.site_url import public_site_url
 from app.services.categories.taxonomy import cloudinary_image_url
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ def discount_percent(price_ngwee: int | None, compare_at_ngwee: int | None) -> i
 
 
 def _site() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
+    return public_site_url()
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:

@@ -26,13 +26,18 @@ export const SITEMAP_CHUNK_SIZE = 5000;
 
 export type SitemapUrlEntry = MetadataRoute.Sitemap[number];
 
-type SitemapManifest = {
-  productChunks: number;
-  chunkIds: number[];
-};
+type ChunkKind =
+  | { type: "static" }
+  | { type: "products"; index: number }
+  | { type: "vendors" }
+  | { type: "events" }
+  | { type: "categories" }
+  | { type: "services" };
 
-let manifestPromise: Promise<SitemapManifest> | null = null;
-let productSlugsPromise: Promise<string[]> | null = null;
+type SitemapManifest = {
+  chunkIds: number[];
+  chunkKinds: Map<number, ChunkKind>;
+};
 
 /** Escape text for XML element / attribute content. */
 export function escapeXml(value: string): string {
@@ -71,31 +76,59 @@ function sitemapEntry(
   };
 }
 
+// Not memoized in module state (see getSitemapManifest): the fetch layer owns freshness.
 async function getProductSlugs(): Promise<string[]> {
-  if (!productSlugsPromise) {
-    productSlugsPromise = fetchProductSitemapSlugs();
-  }
-  return productSlugsPromise;
+  return fetchProductSitemapSlugs();
 }
 
+/**
+ * Built per call (never cached in module state): a long-lived server must not keep serving a
+ * chunk list from the first request after vendors, categories or events appear or disappear.
+ * The underlying fetches carry their own revalidate windows.
+ */
 async function getSitemapManifest(): Promise<SitemapManifest> {
-  if (!manifestPromise) {
-    manifestPromise = (async () => {
-      const productSlugs = await getProductSlugs();
-      const productChunks = Math.max(1, Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE));
-      const chunkIds: number[] = [0];
-      for (let chunk = 0; chunk < productChunks; chunk += 1) {
-        chunkIds.push(chunk + 1);
-      }
-      // After products: vendors, events, categories, services
-      chunkIds.push(productChunks + 1);
-      chunkIds.push(productChunks + 2);
-      chunkIds.push(productChunks + 3);
-      chunkIds.push(productChunks + 4);
-      return { productChunks, chunkIds };
-    })();
+  const availability = await getStorefrontAvailability();
+  const [productSlugs, vendorSlugs, categoryEntries, eventSlugs, serviceSlugs] =
+    await Promise.all([
+      getProductSlugs(),
+      fetchVendorSitemapSlugs(),
+      fetchCategorySitemapEntries(),
+      availability.events ? fetchEventSitemapSlugs() : Promise.resolve([]),
+      availability.services ? fetchServiceSitemapSlugs() : Promise.resolve([]),
+    ]);
+
+  // Ids are positional and stable: products take 1..productChunks (at least one slot), then
+  // vendors, events, categories, services each keep a fixed id. Empty kinds are only left out
+  // of `chunkIds` (the index and 404 check), never renumbered, so cached chunk URLs keep
+  // meaning the same thing when a collection becomes empty or populated.
+  const productChunks = Math.max(1, Math.ceil(productSlugs.length / SITEMAP_CHUNK_SIZE));
+  const indexableCategories = categoryEntries.filter((row) => row.path !== "all");
+
+  const chunkIds: number[] = [0];
+  const chunkKinds = new Map<number, ChunkKind>([[0, { type: "static" }]]);
+
+  for (let index = 0; index < productChunks; index += 1) {
+    chunkKinds.set(index + 1, { type: "products", index });
+    if (productSlugs.length > 0) {
+      chunkIds.push(index + 1);
+    }
   }
-  return manifestPromise;
+
+  const fixed: Array<[ChunkKind, boolean]> = [
+    [{ type: "vendors" }, vendorSlugs.length > 0],
+    [{ type: "events" }, availability.events && eventSlugs.length > 0],
+    [{ type: "categories" }, indexableCategories.length > 0],
+    [{ type: "services" }, availability.services && serviceSlugs.length > 0],
+  ];
+  fixed.forEach(([kind, hasEntries], offset) => {
+    const id = productChunks + 1 + offset;
+    chunkKinds.set(id, kind);
+    if (hasEntries) {
+      chunkIds.push(id);
+    }
+  });
+
+  return { chunkIds, chunkKinds };
 }
 
 /** Numeric chunk ids that should be listed in the sitemap index. */
@@ -116,28 +149,24 @@ export async function listSitemapChunkUrls(siteUrl: string = getSiteUrl()): Prom
  * current manifest (caller should 404).
  */
 export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] | null> {
-  const { productChunks, chunkIds } = await getSitemapManifest();
+  const { chunkIds, chunkKinds } = await getSitemapManifest();
   if (!chunkIds.includes(id)) {
     return null;
   }
 
-  const vendorChunkId = productChunks + 1;
-  const eventChunkId = productChunks + 2;
-  const categoryChunkId = productChunks + 3;
-  const serviceChunkId = productChunks + 4;
+  const kind = chunkKinds.get(id);
+  if (!kind) {
+    return null;
+  }
 
-  // Services and events stay out of the sitemap while their pilot flags are off
-  // (chunk ids stay stable; their chunks are simply empty).
   const availability = await getStorefrontAvailability();
 
-  if (id === 0) {
+  if (kind.type === "static") {
     const categoryEntries = await fetchCategorySitemapEntries();
     const hasPublicCategories = categoryEntries.some((row) => row.path !== "all");
     const entries: SitemapUrlEntry[] = [];
-    // Only SEO-published locales (not routable-but-unreviewed bem/nya).
     for (const locale of sitemapLocales()) {
       for (const segment of SITEMAP_STATIC_SEGMENTS) {
-        // Omit the empty categories hub from the sitemap (page is also noindex).
         if (segment === "categories" && !hasPublicCategories) {
           continue;
         }
@@ -153,10 +182,9 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id >= 1 && id <= productChunks) {
+  if (kind.type === "products") {
     const productSlugs = await getProductSlugs();
-    const chunkIndex = id - 1;
-    const start = chunkIndex * SITEMAP_CHUNK_SIZE;
+    const start = kind.index * SITEMAP_CHUNK_SIZE;
     const chunk = productSlugs.slice(start, start + SITEMAP_CHUNK_SIZE);
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -167,7 +195,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === vendorChunkId) {
+  if (kind.type === "vendors") {
     const vendorSlugs = await fetchVendorSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -178,10 +206,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === eventChunkId) {
-    if (!availability.events) {
-      return [];
-    }
+  if (kind.type === "events") {
     const eventSlugs = await fetchEventSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -192,11 +217,14 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === categoryChunkId) {
+  if (kind.type === "categories") {
     const categoryEntries = await fetchCategorySitemapEntries();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
       for (const category of categoryEntries) {
+        if (category.path === "all") {
+          continue;
+        }
         entries.push(
           sitemapEntry(
             locale,
@@ -210,10 +238,7 @@ export async function buildSitemapChunk(id: number): Promise<SitemapUrlEntry[] |
     return entries;
   }
 
-  if (id === serviceChunkId) {
-    if (!availability.services) {
-      return [];
-    }
+  if (kind.type === "services") {
     const serviceSlugs = await fetchServiceSitemapSlugs();
     const entries: SitemapUrlEntry[] = [];
     for (const locale of sitemapLocales()) {
@@ -288,7 +313,6 @@ export function isCanonicalPublicSitemapUrl(url: string, siteUrl: string = getSi
     return false;
   }
   const parts = path.split("/").filter(Boolean);
-  // /{locale} or /{locale}/{segment...}
   const locale = parts[0];
   if (!locale || !sitemapLocales().includes(locale)) {
     return false;

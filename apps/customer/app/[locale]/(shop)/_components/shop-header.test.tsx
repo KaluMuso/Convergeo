@@ -118,6 +118,11 @@ describe("ShopHeader", () => {
     expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
   });
 
+  it("hides the search sparkle when ask_vergeo is off", () => {
+    render(<ShopHeader locale="en" labels={labels} showAskVergeo={false} />);
+    expect(screen.queryByTestId("search-ask-vergeo")).not.toBeInTheDocument();
+  });
+
   it("exposes search-forward primary nav with Directory and without theme control", () => {
     render(<ShopHeader locale="en" labels={labels} />);
 

@@ -24,6 +24,7 @@ import {
   type OrderSummary,
 } from "../_components/orders-api";
 import { PickupCredentialsBlock } from "../_components/pickup-credentials";
+import { readyStageCopy } from "../_components/ready-stage";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
@@ -111,7 +112,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.paymentCod"),
       confirmed: t("timeline.confirmed"),
       processing: t("timeline.processing"),
-      ready: t("timeline.ready"),
+      ready: readyStageCopy(order.fulfilment, t("timeline.ready"), t("timeline.readyForRider")),
       shipped: t("timeline.shipped"),
       delivered: t("timeline.delivered"),
       // COD: no money is held or released by the platform, so don't say "released".
@@ -140,7 +141,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.explain.paymentCod"),
       confirmed: t("timeline.explain.confirmed"),
       processing: t("timeline.explain.processing"),
-      ready: t("timeline.explain.ready"),
+      ready: readyStageCopy(
+        order.fulfilment,
+        t("timeline.explain.ready"),
+        t("timeline.explain.readyForRider"),
+      ),
       shipped: t("timeline.explain.shipped"),
       delivered: t("timeline.explain.delivered"),
       completed: t("timeline.explain.completed"),

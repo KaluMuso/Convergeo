@@ -7,6 +7,7 @@ import { createAccountApiClient, type Birthday } from "../_components/account-ap
 import { getAccountAccessToken, getAccountTranslator } from "../_components/account-server";
 import { BirthdayForm, type BirthdayLabels } from "../_components/birthday-form";
 import { ProfileForm } from "../_components/profile-form";
+import { ProfilePhone, type ProfilePhoneLabels } from "../_components/profile-phone";
 
 import type { Metadata } from "next";
 
@@ -65,8 +66,6 @@ export default async function AccountProfilePage({ params }: PageProps) {
             nameLabel: t("profile.nameLabel"),
             namePlaceholder: t("profile.namePlaceholder"),
             localeLabel: t("profile.localeLabel"),
-            phoneLabel: t("profile.phoneLabel"),
-            phoneHelp: t("profile.phoneHelp"),
             save: t("profile.save"),
             saving: t("profile.saving"),
             updated: String(t.raw("profile.updated")),
@@ -77,6 +76,15 @@ export default async function AccountProfilePage({ params }: PageProps) {
               nya: t("locales.nya"),
               fr: t("locales.fr"),
             },
+          }}
+        />
+        <ProfilePhone
+          accessToken={accessToken}
+          currentPhone={profile.phone}
+          labels={{
+            ...(t.raw("profile.phoneFlow") as Omit<ProfilePhoneLabels, "phoneLabel" | "phoneHelp">),
+            phoneLabel: t("profile.phoneLabel"),
+            phoneHelp: t("profile.phoneHelp"),
           }}
         />
         {showBirthday ? (

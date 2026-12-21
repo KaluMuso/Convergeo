@@ -149,7 +149,8 @@
       }
     },
     "payout": {
-      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison."
+      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
+      "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
     },
     "faq": {
       "heading": "Questions fréquentes",
@@ -159,7 +160,8 @@
           "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez publier 30 produits le premier mois, puis 20."
         },
         "payout": {
-          "question": "Quand suis-je payé ?"
+          "question": "Quand suis-je payé ?",
+          "answer": "Les paiements en ligne sont ajoutés à votre solde dès que l'acheteur confirme la livraison ou à la fin du délai de libération automatique. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
@@ -214,7 +216,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "Continuer",
       "saving": "Enregistrement…"
@@ -1349,6 +1353,45 @@
       "openQueue": "Voir les commandes",
       "confirmOrders": "Accepter les nouvelles commandes"
     },
+    "modules": {
+      "ariaLabel": "Vos modules de vente",
+      "products": {
+        "title": "Produits",
+        "body": "Gardez prix et stock à jour pour les acheteurs qui comparent.",
+        "cta": "Voir mes produits",
+        "emptyTitle": "Votre premier produit",
+        "emptyBody": "Ajoutez un produit pour que les acheteurs puissent commander.",
+        "emptyCta": "Ajouter votre premier produit",
+        "count": "{count, plural, one {# produit actif} other {# produits actifs}}"
+      },
+      "services": {
+        "title": "Services",
+        "body": "Mettez à jour votre grille tarifaire et répondez aux demandes.",
+        "cta": "Voir mes services",
+        "emptyTitle": "Votre premier service",
+        "emptyBody": "Listez ce que vous proposez pour recevoir des demandes ou réservations.",
+        "emptyCta": "Ajouter votre premier service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "Événements",
+        "body": "Suivez les ventes de billets et préparez le contrôle à l'entrée.",
+        "cta": "Voir mes événements",
+        "emptyTitle": "Votre premier événement",
+        "emptyBody": "Créez un événement et définissez les types de billets.",
+        "emptyCta": "Créer votre premier événement",
+        "count": "{count, plural, one {# événement} other {# événements}}"
+      },
+      "wholesale": {
+        "title": "Vente en gros",
+        "body": "Tarifs par palier et quantités minimales pour acheteurs professionnels vérifiés.",
+        "cta": "Voir les annonces en gros",
+        "emptyTitle": "Tarifs en gros",
+        "emptyBody": "Activez le gros sur une annonce pour vendre aux entreprises vérifiées.",
+        "emptyCta": "Ajouter une annonce en gros",
+        "count": "{count, plural, one {# annonce en gros} other {# annonces en gros}}"
+      }
+    },
     "quickStart": {
       "eyebrow": "Pour votre entreprise {businessType}",
       "products": {
@@ -1413,7 +1456,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "électronique",
@@ -1606,7 +1651,8 @@
       "earned": "Total gagné",
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
-      "paidOut": "Envoyé (versé)"
+      "paidOut": "Envoyé (versé)",
+      "ledgerNote": "L'argent d'une commande est ajouté ici après réception par l'acheteur. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures."
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
@@ -1697,7 +1743,8 @@
         "body": "Ajoutez votre numéro Mobile Money dès maintenant. Nous vérifions que le nom correspond à votre nom vérifié, puis nous attendons 24 heures avant de pouvoir l'utiliser. Rien n'y est envoyé tant que les versements ne sont pas activés.",
         "cta": "Ajouter ou modifier le numéro de versement"
       }
-    }
+    },
+    "feeNote": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
   },
   "scan": {
     "meta": {
@@ -2410,7 +2457,8 @@
       "order": "Commande {id}",
       "refund": "Remboursement si accepté : {amount}",
       "evidence": "{count, plural, one {# photo jointe} other {# photos jointes}}",
-      "viewOrder": "Voir la commande"
+      "viewOrder": "Voir la commande",
+      "returnTripPilot": "Convergeo prend en charge le trajet retour pendant le pilote. Vous payez K0."
     },
     "actions": {
       "accept": "Accepter le retour",
@@ -2421,6 +2469,13 @@
     "errors": {
       "loadFailed": "Impossible de charger les demandes de retour. Tirez pour actualiser.",
       "actionFailed": "Échec de l'action. Réessayez."
+    },
+    "confirm": {
+      "acceptBody": "Vous allez rembourser {amount} pour {title}. Cette action est irréversible. Convergeo prend en charge le trajet retour pendant le pilote, vous payez donc K0.",
+      "acceptCta": "Oui, rembourser l'acheteur"
+    },
+    "toast": {
+      "accepted": "Le remboursement de {amount} est en cours d'envoi à l'acheteur."
     }
   },
   "rfq": {
@@ -3365,7 +3420,11 @@
     }
   },
   "requests": {
-    "home": {},
+    "home": {
+      "payoutsPilot": {
+        "body": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement. Ouvrez Versements pour ajouter votre numéro."
+      }
+    },
     "jobs": {
       "budgetRange": "Buyer budget: {min} – {max}",
       "budgetFrom": "Buyer budget: from {min}",

@@ -30,7 +30,8 @@ Costs (July 2026, "Rest of Africa" band): utility templates ≈ **$0.006/msg** a
 ### 3. Add the real number
 
 - WhatsApp Manager (business.facebook.com/wa/manage) → Phone numbers → **Add phone number** → enter the dedicated +260 number → verify via SMS or voice OTP.
-- Set the **display name**: "Vergeo5" (must plausibly relate to the business/website; Meta reviews it, usually minutes–48h).
+- Set the **display name**: "Convergeo" (customer-facing brand since 10 Dec; must plausibly relate to the business/website; Meta reviews it, usually minutes–48h). The name customers see is the *approved* display name: check it under WhatsApp Manager → Phone numbers → the number → "Display name status" (must read Approved, not In review). A handle such as "@convergeo" in the chat header is not the display name.
+- **Links in messages** are template variables (`{{3}}` track URL), not part of the Meta-approved text. They come from `PUBLIC_SITE_URL`; when it is unset the API uses `https://customer.staging.vergeo5.com` if `ENV=staging`, else `https://vergeo5.com`.
 
 ### 4. Permanent access token (production credential)
 

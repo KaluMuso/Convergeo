@@ -54,6 +54,13 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("hides Ask Vergeo when showAskVergeo is false", () => {
+    nav.pathname = "/en/deals";
+    render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);
+    expect(screen.getByTestId("floating-actions")).toBeInTheDocument();
+    expect(screen.queryByTestId("fab-ask")).not.toBeInTheDocument();
+  });
+
   it("shows Ask Vergeo on cart but hides the stack on checkout", () => {
     nav.pathname = "/en/cart";
     const { unmount: unmountCart } = render(
