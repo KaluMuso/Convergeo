@@ -93,11 +93,11 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
+      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Cash on delivery up to K500 (including delivery) · Lusaka delivery"
+      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -147,7 +147,7 @@
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
       "fulfillment": "Lusaka delivery. Pickup where the shop offers it.",
-      "returns": "Broken or wrong item? Return it within 48 hours.",
+      "returns": "Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
     "demo": {
@@ -260,10 +260,10 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · Cash on delivery up to K500",
+      "cod": "Mobile Money escrow · Pay safely online",
       "verified": "Verified sellers",
       "lusaka": "Lusaka delivery",
-      "returns": "Easy returns"
+      "returns": "Returns policy"
     },
     "dealsRail": {
       "title": "Today's deals"
@@ -502,8 +502,8 @@
       "delivery": "Delivery available for this seller",
       "pickup": "Pickup available for this seller",
       "returns": "Returns & refunds",
-      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders.",
-      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund."
+      "escrow": "Mobile Money and card payments are held in escrow until you confirm delivery.",
+      "returnEligibility": "Faulty or wrong item? Report it within 48 hours and get the item and delivery refunded. Changed your mind (where the seller allows it)? The item price is refunded, the original delivery is not, we pay the return trip and there is no restocking fee."
     },
     "condition": {
       "new": "New",
@@ -676,7 +676,7 @@
   "deals": {
     "metaTitle": "Today's deals",
     "title": "Today's deals",
-    "subtitle": "Limited-time prices from verified sellers. Pay when it arrives.",
+    "subtitle": "Limited-time prices from verified sellers.",
     "endsIn": "Ends in {time}",
     "ended": "Ended",
     "off": "-{percent}%",
