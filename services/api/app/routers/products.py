@@ -4,7 +4,7 @@ import logging
 import re
 from typing import Annotated, Any, Literal, Protocol
 
-from app.core.local_ttl import get_local, set_local
+from app.core.local_ttl import clear_local, get_local, set_local
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.cart.store import fetch_listing
@@ -966,6 +966,11 @@ def get_pickup_locations(
             for row in rows
         ],
     )
+
+
+def invalidate_pdp_memo() -> None:
+    """Drop the product-page memo after a vendor edit (invalidation only, never reads it)."""
+    clear_local()
 
 
 @router.get("/{slug}", response_model=ProductDetailResponse)

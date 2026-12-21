@@ -5,6 +5,8 @@ export const fontBody = DM_Sans({
   subsets: ["latin"],
   variable: "--font-body",
   display: "swap",
+  weight: ["400", "500", "600", "700"],
+  preload: true,
 });
 
 /**
@@ -17,6 +19,8 @@ export const fontDisplay = Bricolage_Grotesque({
   variable: "--font-display",
   display: "swap",
   adjustFontFallback: true,
+  weight: ["400", "600", "700", "800"],
+  preload: false,
 });
 
 /** Order IDs, OTP, tabular amounts. Not preloaded — rare on first paint. */

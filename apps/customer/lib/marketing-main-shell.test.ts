@@ -17,6 +17,17 @@ describe("marketing main shell (360px)", () => {
     expect(MARKETING_MAIN_SHELL_CLASS).toContain("overflow-x-hidden");
   });
 
+  it("is used on lowest-scoring marketing routes in batch Q3-A", () => {
+    for (const file of [
+      "app/[locale]/(marketing)/about/page.tsx",
+      "app/[locale]/(marketing)/book-a-visit/page.tsx",
+      "app/[locale]/(marketing)/help/page.tsx",
+      "app/[locale]/(marketing)/help/[slug]/page.tsx",
+    ]) {
+      expect(read(file)).toContain("MARKETING_MAIN_SHELL_CLASS");
+    }
+  });
+
   it("is used on the shared legal shell (batch Q3-B)", () => {
     expect(read("app/[locale]/(marketing)/legal/_components/legal-shell.tsx")).toContain(
       "MARKETING_MAIN_SHELL_CLASS",

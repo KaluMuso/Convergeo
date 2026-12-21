@@ -29,7 +29,13 @@
     "cleaning": "Nettoyage",
     "tailoring": "Couture",
     "logistics": "Logistique",
-    "packaging": "Emballage"
+    "packaging": "Emballage",
+    "lodging": "Hébergement",
+    "property": "Immobilier",
+    "fitness": "Fitness",
+    "rentals": "Locations",
+    "family-fun": "Loisirs en famille",
+    "staffing": "Recrutement"
   },
   "badges": {
     "fast": "Réponse rapide",

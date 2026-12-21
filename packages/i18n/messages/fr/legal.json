@@ -27,7 +27,7 @@
       },
       "marketplace": {
         "heading": "Rôle de la place de marché",
-        "body": "Convergeo est une plateforme de découverte et de commerce. Les vendeurs publient eux-mêmes leurs produits, services, événements et fournitures. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
+        "body": "Convergeo est une plateforme de découverte et de commerce. Pendant le pilote, les vendeurs publient leurs propres produits. Les services, les événements et les fournitures ne font pas encore partie de la boutique en ligne. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
       },
       "escrow": {
         "heading": "Séquestre et paiements",
@@ -143,7 +143,7 @@
       },
       "lane2Refund": {
         "heading": "Volet 2 — Ce que vous récupérez",
-        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock ni de frais de transport retour. Les frais de livraison payés ne sont pas remboursés. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures."
+        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures."
       },
       "lane2Steps": {
         "heading": "Volet 2 — Comment retourner",
@@ -185,7 +185,7 @@
       },
       "returns": {
         "heading": "Obligations de retour",
-        "body": "Vous devez honorer les retours du Volet 1 (défectueux/erroné/non conforme à la description). Les retours pour changement d'avis du Volet 2 sont optionnels — activez-les par annonce avec la fenêtre de votre choix (48 heures à 7 jours). L'acheteur récupère le prix de l'article sans déduction ; les frais de livraison ne sont pas remboursés."
+        "body": "Vous devez honorer les retours du Volet 1 (défectueux/erroné/non conforme à la description). Les retours pour changement d'avis du Volet 2 sont optionnels — activez-les par annonce avec la fenêtre de votre choix (48 heures à 7 jours). L'acheteur récupère le prix de l'article sans déduction ; les frais de livraison ne sont pas remboursés. Convergeo prend en charge le trajet retour et il n'y a pas de frais de remise en stock."
       },
       "prohibited": {
         "heading": "Articles interdits",

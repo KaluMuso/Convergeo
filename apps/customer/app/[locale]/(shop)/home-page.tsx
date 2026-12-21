@@ -16,7 +16,6 @@ import { Suspense } from "react";
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
-import { BackToTop } from "./_components/back-to-top";
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
 import { buildVendorLadderLabels } from "./_components/directory/vendor-ladder-labels";
@@ -24,6 +23,7 @@ import { EventsRow } from "./_components/events-row";
 import { FeaturedCollections } from "./_components/featured-collections";
 import { FlashDeal } from "./_components/flash-deal";
 import { HomeHero } from "./_components/hero";
+import { LazyHomeBackToTop, LazyHomeRecentlyViewedRail } from "./_components/home/lazy-home-extras";
 import {
   HomeHeroBand,
   HomeProductRail,
@@ -48,7 +48,6 @@ import {
 } from "./_components/home-feed/home-stream";
 import { planHomeLayout } from "./_components/home-layout";
 import { HomeRailFallback } from "./_components/home-rail-fallback";
-import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
 import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
@@ -492,7 +491,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
         renderCampaignSection(sectionKey, locale, t, merch.slots, merch.categories),
       )}
 
-      <HomeRecentlyViewedRail
+      <LazyHomeRecentlyViewedRail
         locale={locale}
         labels={{
           title: t("home.rails.recentTitle"),
@@ -515,7 +514,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
           contact: t("home.mobileFooter.contact"),
         }}
       />
-      <BackToTop label={t("plp.backToTop")} />
+      <LazyHomeBackToTop label={t("plp.backToTop")} />
     </div>
   );
 }
