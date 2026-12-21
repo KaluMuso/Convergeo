@@ -25,15 +25,6 @@ test.describe("vendor · mobile layout @360", () => {
   let mock: Awaited<ReturnType<typeof startMockBackend>> | undefined;
 
   test.beforeAll(async () => {
-    const externalSession = process.env.VENDOR_FIXTURE_SESSION?.trim();
-    if (externalSession) {
-      mock = {
-        setRoles: () => undefined,
-        close: async () => undefined,
-        sessionCookie: () => ({ name: "sb-127-auth-token", value: externalSession }),
-      };
-      return;
-    }
     try {
       mock = await startMockBackend({ port: MOCK_PORT });
       mock.setRoles(["vendor"]);
@@ -41,7 +32,7 @@ test.describe("vendor · mobile layout @360", () => {
       const code = (error as NodeJS.ErrnoException)?.code;
       if (code === "EADDRINUSE") {
         throw new Error(
-          `Port ${MOCK_PORT} is already bound — stop the other harness or set VENDOR_FIXTURE_SESSION (see docs/ops/lighthouse-vendor-layout-360.md)`,
+          `Port ${MOCK_PORT} is already bound — stop the other harness on that port or set VENDOR_LAYOUT_MOCK_PORT (see docs/ops/lighthouse-vendor-layout-360.md)`,
         );
       }
       throw error;

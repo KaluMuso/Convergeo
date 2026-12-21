@@ -16,21 +16,18 @@ The scripted Lighthouse runner was dropped from the T2 train (Codex kept finding
 
 ## Playwright overflow check
 
+The spec starts its own mock backend (default port `54339`, override with `VENDOR_LAYOUT_MOCK_PORT`) and signs the session cookie with that mock's key, so do **not** start a second mock: a session minted by another process will not verify.
+
 ```bash
 P=54339
-# terminal A: API fixture
-node -e "import('./docs/ops/screenshots/harness/mock-backend.mjs').then(async m=>{const b=await m.startMockBackend({port:$P});b.setRoles(['vendor']);})"
-# terminal B: vendor dev (same port)
+# terminal A: vendor dev pointed at the port the spec will bind (the spec starts the mock itself)
 P=$P NEXT_PUBLIC_DEPLOYMENT_PLANE=development \
   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$P NEXT_PUBLIC_SUPABASE_ANON_KEY=local-screenshot-fixture \
   NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:$P NEXT_PUBLIC_VERGEO_API_URL=http://127.0.0.1:$P \
   NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=convergeo pnpm --filter vendor dev
-# terminal C: session + tests (mock already running → pass VENDOR_FIXTURE_SESSION)
-export VENDOR_FIXTURE_SESSION="$(MOCK_PORT=$P node docs/ops/screenshots/harness/print-vendor-session.mjs)"
+# terminal B: run the spec (it binds the mock on $P)
 cd e2e && E2E_VENDOR_BASE_URL=http://127.0.0.1:3001 npx playwright test specs/vendor-mobile-layout.spec.ts --project=mobile-390
 ```
-
-Or let the spec start the mock itself (default port `54339`) with vendor dev pointed at that port and **no** second mock process.
 
 Skips cleanly when the vendor dev server is not running.
 
