@@ -38,6 +38,7 @@ import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
 import { createServicesClient } from "../../services/_lib/services-client";
 import { homeKycCapabilitiesFromApplication } from "../_lib/home-kyc-capabilities";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import { ordersForDoThisNow } from "../_lib/queue-display-model";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
 import { VendorHomeModules } from "./home-modules/vendor-home-modules";
@@ -67,6 +68,8 @@ export function VendorHomeView({
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [dashboard, setDashboard] = useState<VendorDashboard | null>(null);
+  /** Saved orders are not "do this now" until a live dashboard replaces them. */
+  const [actionsLive, setActionsLive] = useState(false);
   const [analyticsSummary, setAnalyticsSummary] = useState<VendorAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +113,7 @@ export function VendorHomeView({
         .then(setAnalyticsSummary);
       const data = await queueClient.getDashboard();
       setDashboard(data);
+      setActionsLive(true);
       setError(null);
       setOffline(false);
       writeQueueCache({
@@ -121,6 +125,7 @@ export function VendorHomeView({
       const cached = readQueueCache();
       if (cached?.dashboard) {
         setDashboard(cached.dashboard);
+        setActionsLive(false);
         setOffline(true);
         setError(null);
         setErrorKey(null);
@@ -136,7 +141,7 @@ export function VendorHomeView({
   useEffect(() => {
     const cached = readQueueCache();
     if (cached?.dashboard) {
-      setDashboard(cached.dashboard);
+      setDashboard((current) => current ?? cached.dashboard);
     }
   }, []);
 
@@ -145,6 +150,7 @@ export function VendorHomeView({
     queueClient,
     (data) => {
       setDashboard(data);
+      setActionsLive(true);
       setError(null);
       setOffline(false);
       writeQueueCache({
@@ -320,7 +326,9 @@ export function VendorHomeView({
     );
   }
 
-  const needsCount = dashboard?.queue_counts.needs_action ?? 0;
+  const actionsReady = actionsLive || offline;
+  const actionOrders = ordersForDoThisNow(actionsReady ? (dashboard?.needs_action ?? []) : []);
+  const needsCount = actionsReady ? actionOrders.length : null;
   const customersPaidTodayNgwee = dashboard?.takings_ngwee ?? 0;
   const itemValueNgwee = analyticsSummary?.gmv_ngwee;
   const earnedNgwee = payoutBalances !== null ? vendorTotalEarnedNgwee(payoutBalances) : null;
@@ -336,7 +344,7 @@ export function VendorHomeView({
   // Home must agree with the stricter auditable check (tier + record status).
   const checklistOverall = kycApp ? buildKycChecklist(kycApp).overall : null;
   const kycOverall = checklistOverall === "approved" && !kycApproved ? "pending" : checklistOverall;
-  const waitingOrders = dashboard?.needs_action ?? [];
+  const waitingOrders = actionOrders;
   const hasDeliveryWaiting = waitingOrders.some((order) => isBoundByDispatchCutoff(order));
 
   // Prefer the strategy operating archetype. Fall back to the legacy merchandise
@@ -440,13 +448,15 @@ export function VendorHomeView({
         />
         <StatCard
           label={t("home.needsAction.heading")}
-          value={String(needsCount)}
+          value={needsCount === null ? "—" : String(needsCount)}
           icon={<LcClipboardList className="size-5" duotone aria-hidden />}
           iconHue="orange"
           delta={
-            needsCount > 0
-              ? { text: t("home.stats.actionNeeded"), trend: "down" }
-              : { text: t("home.stats.caughtUp"), trend: "up" }
+            needsCount === null
+              ? undefined
+              : needsCount > 0
+                ? { text: t("home.stats.actionNeeded"), trend: "down" }
+                : { text: t("home.stats.caughtUp"), trend: "up" }
           }
         />
         <StatCard
@@ -490,14 +500,18 @@ export function VendorHomeView({
             <h2 className="mb-2 min-w-0 text-lg font-semibold text-text">
               {t("home.needsAction.heading")}
             </h2>
-            {needsCount > 0 ? (
+            {needsCount !== null && needsCount > 0 ? (
               <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
                 {needsCount}
               </span>
             ) : null}
           </div>
 
-          {!dashboard || dashboard.needs_action.length === 0 ? (
+          {!actionsReady ? (
+            <p className="text-sm text-text-2" role="status">
+              {t("home.loading")}
+            </p>
+          ) : actionOrders.length === 0 ? (
             <VendorEmptyState
               title={
                 businessTypeVariant
@@ -516,7 +530,7 @@ export function VendorHomeView({
             />
           ) : (
             <ul className="flex flex-col gap-3">
-              {dashboard.needs_action.map((order) => (
+              {actionOrders.map((order) => (
                 <OrderCard
                   key={order.id}
                   locale={locale}
