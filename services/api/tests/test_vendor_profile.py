@@ -94,6 +94,10 @@ class FakeQuery:
                 if self._matches(row):
                     row.update(self._payload)
                     updated.append(dict(row))
+            # vendors_search_sync upserts the vendor card on every vendor write
+            # and drops rating keys. Child cards are left alone unless status changes.
+            if self._parent.name == "vendors" and self._parent.client is not None:
+                _replace_projection_boosts(self._parent.client, entity_kind="vendor")
             return MagicMock(data=updated, count=len(updated))
 
         rows = self._filtered_rows()
@@ -123,7 +127,9 @@ class FakeQuery:
 
 
 class FakeTable:
-    def __init__(self) -> None:
+    def __init__(self, name: str = "") -> None:
+        self.name = name
+        self.client: FakeSupabaseClient | None = None
         self.rows: list[dict[str, Any]] = []
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
@@ -136,12 +142,18 @@ class FakeTable:
         return FakeQuery(self, []).update(payload)
 
 
-def _replace_projection_boosts(fake: FakeSupabaseClient) -> None:
+def _replace_projection_boosts(
+    fake: FakeSupabaseClient,
+    *,
+    entity_kind: str | None = None,
+) -> None:
     """Model search_upsert_*, which writes a fresh boost object and drops ratings."""
     docs = fake.tables.get("search_documents")
     if docs is None:
         return
     for row in docs.rows:
+        if entity_kind is not None and row.get("entity_kind") != entity_kind:
+            continue
         signals = row.get("boost_signals")
         current = signals if isinstance(signals, dict) else {}
         row["boost_signals"] = {
@@ -168,12 +180,17 @@ class FakeSupabaseClient:
     def __init__(self) -> None:
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
         self.tables: dict[str, FakeTable] = {
-            "vendors": FakeTable(),
-            "vendor_locations": FakeTable(),
-            "vendor_listings": FakeTable(),
-            "search_documents": FakeTable(),
-            "user_roles": FakeTable(),
+            name: FakeTable(name)
+            for name in (
+                "vendors",
+                "vendor_locations",
+                "vendor_listings",
+                "search_documents",
+                "user_roles",
+            )
         }
+        for table in self.tables.values():
+            table.client = self
 
     def table(self, name: str) -> FakeTable:
         return self.tables[name]
@@ -592,8 +609,10 @@ def test_profile_refresh_keeps_rating_bayes(
 ) -> None:
     """A shop rename keeps the rating boost already stored on each search card.
 
-    The projection upsert replaces boost_signals. Nothing here recomputes
-    reviews, so a 4.8 boost survives only when the save copies it back.
+    The vendor update's search trigger replaces the vendor card before the
+    explicit refresh, and that refresh replaces listing and product cards too.
+    Nothing here recomputes reviews, so a 4.8 boost survives only when the
+    save copied the fields before the vendor write.
     """
     fake_client.tables["vendor_listings"].rows.append(
         {"id": LISTING_ID, "vendor_id": VENDOR_A_ID, "product_id": PRODUCT_ID}

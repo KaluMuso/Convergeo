@@ -573,9 +573,24 @@ def _restore_kept_boosts(
         )
 
 
+def _capture_search_boosts(
+    service_client: _ServiceRoleClient,
+    vendor_id: str,
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Read rating boosts before a vendor write.
+
+    ``vendors_search_sync`` calls ``search_upsert_vendor`` on that write and
+    replaces the vendor card's ``boost_signals``. The snapshot has to exist
+    before the update, or the rating is already gone.
+    """
+    client = service_client.client
+    return _snapshot_kept_boosts(client, _affected_search_cards(client, vendor_id))
+
+
 def _refresh_search_projection(
     service_client: _ServiceRoleClient,
     vendor_id: str,
+    kept: dict[tuple[str, str], dict[str, Any]],
 ) -> None:
     """Rewrite search documents that copy this shop's name and location.
 
@@ -585,12 +600,9 @@ def _refresh_search_projection(
     changes. Saving a location does not update the vendor row, so that trigger
     never runs. These existing projection functions re-read the current name
     and coordinates. Each upsert replaces ``boost_signals``, so the rating
-    boost already on the vendor, listing, and product cards is copied back
-    afterwards instead of being recomputed.
+    boost captured before the vendor write is copied back afterwards.
     """
     client = service_client.client
-    cards = _affected_search_cards(client, vendor_id)
-    kept = _snapshot_kept_boosts(client, cards)
     client.rpc("search_upsert_vendor", {"p_vendor_id": vendor_id}).execute()
     client.rpc("search_cascade_vendor_children", {"p_vendor_id": vendor_id}).execute()
     _restore_kept_boosts(client, kept)
@@ -653,9 +665,19 @@ def patch_vendor_profile(
     vendor_row = dict(vendor)
     vendor_id = str(vendor_row["id"])
     refresh_search = False
+    # Captured before the first vendors write. The search trigger on that
+    # write replaces the vendor card and drops its rating boost.
+    kept_boosts: dict[tuple[str, str], dict[str, Any]] | None = None
+
+    def capture_boosts() -> dict[tuple[str, str], dict[str, Any]]:
+        nonlocal kept_boosts
+        if kept_boosts is None:
+            kept_boosts = _capture_search_boosts(service_client, vendor_id)
+        return kept_boosts
 
     if body.slug is not None and body.slug != str(vendor_row["slug"]):
         refresh_search = True
+        capture_boosts()
         vendor_row = _apply_slug_change(service_client, vendor_row, body.slug)
 
     vendor_updates: dict[str, Any] = {}
@@ -688,6 +710,8 @@ def patch_vendor_profile(
             vendor_updates["whatsapp_msisdn"] = normalized
 
     if vendor_updates:
+        # Any vendors write fires search_upsert_vendor, including a logo-only save.
+        capture_boosts()
         response = (
             service_client.client.table("vendors")
             .update(vendor_updates)
@@ -706,6 +730,7 @@ def patch_vendor_profile(
 
     if body.location is not None:
         refresh_search = True
+        capture_boosts()
         hours_payload = cleaned_hours
         if hours_payload is None:
             if location is not None and isinstance(location.get("hours"), dict):
@@ -731,7 +756,12 @@ def patch_vendor_profile(
         ).execute()
 
     if refresh_search:
-        _refresh_search_projection(service_client, vendor_id)
+        _refresh_search_projection(service_client, vendor_id, capture_boosts())
+    elif kept_boosts:
+        _restore_kept_boosts(
+            service_client.client,
+            {key: value for key, value in kept_boosts.items() if key[0] == "vendor"},
+        )
 
     refreshed_vendor = _load_vendor_for_owner(service_client, str(vendor_row["owner_user_id"]))
     refreshed_location = _load_primary_location(service_client, vendor_id)
