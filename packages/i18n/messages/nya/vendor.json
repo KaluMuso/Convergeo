@@ -3097,6 +3097,35 @@
       }
     }
   },
+  "collections": {
+    "loading": "⚠ Loading school bundles…",
+    "title": "⚠ School-list bundles",
+    "intro": "⚠ Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "⚠ Create a bundle",
+    "nameLabel": "⚠ Bundle name",
+    "slugLabel": "⚠ Store link slug",
+    "slugHint": "⚠ Lowercase letters, numbers and hyphens only.",
+    "create": "⚠ Save bundle",
+    "creating": "⚠ Saving…",
+    "listHeading": "⚠ Your bundles",
+    "empty": "⚠ No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "⚠ {count, plural, one {# listing} other {# listings}}",
+    "addListings": "⚠ Add listings",
+    "addListingsHeading": "⚠ Add listings to {title}",
+    "listingPickerLabel": "⚠ Choose listings",
+    "saveItems": "⚠ Update bundle listings",
+    "savingItems": "⚠ Saving…",
+    "cancel": "⚠ Cancel",
+    "errors": {
+      "loadFailed": "⚠ We could not load your bundles. Please try again.",
+      "saveFailed": "⚠ Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "⚠ Sign in to manage bundles.",
+      "nameRequired": "⚠ Enter a bundle name.",
+      "slugRequired": "⚠ Enter a link slug.",
+      "slugInvalid": "⚠ Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "⚠ Choose at least one listing."
+    }
+  },
   "offers": {
     "loading": "⚠ Loading offers…",
     "backToList": "⚠ ← Offers",
