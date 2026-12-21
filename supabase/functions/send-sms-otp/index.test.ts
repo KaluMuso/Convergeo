@@ -2,7 +2,7 @@ import { assertEquals, assertThrows } from "jsr:@std/assert";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { resolveAtEnvironment, resolveAtMessagingUrl } from "./at_config.ts";
 import { classifyRecipientStatus, sendAtSms } from "./at_client.ts";
-import { handleSendSmsOtp } from "./index.ts";
+import { handleSendSmsOtp } from "./handler.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import { otpRecipient, verifySendSmsHook } from "./hook.ts";
