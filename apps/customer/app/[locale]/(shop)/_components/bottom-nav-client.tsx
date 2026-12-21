@@ -3,6 +3,7 @@
 import { BottomNav, type BottomNavItem, type BottomNavLinkProps } from "@vergeo/ui/src/bottom-nav";
 import { usePathname } from "next/navigation";
 
+import { usePilotHideConfig } from "../../../../lib/pilot-hide-context";
 import { SecondaryLink } from "../../../../lib/secondary-link";
 
 import { openMobileMenu, preloadMobileDrawer } from "./mega-menu/menu-events";
@@ -116,14 +117,16 @@ export function BottomNavClient({ items, ariaLabel, locale }: BottomNavClientPro
   if (!shouldRenderShopBottomNav(resolvedPath, locale)) {
     return null;
   }
+  const { askVergeo } = usePilotHideConfig();
+  const gatedItems = askVergeo ? items : items.filter((item) => item.key !== "ask");
   const previewToken = useMerchPreviewToken();
-  const previewAwareItems = items.map((item) => ({
+  const previewAwareItems = gatedItems.map((item) => ({
     ...item,
     href: withMerchPreviewParam(item.href, previewToken),
   }));
 
   let bestIndex = -1;
-  items.forEach((item, index) => {
+  gatedItems.forEach((item, index) => {
     if (isShopBottomNavItemActive(item.key, resolvedPath, locale)) {
       bestIndex = index;
     }
