@@ -108,14 +108,19 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   }
   const resolvedSearchParams = await searchParams;
   const merchPreview = readMerchPreviewParam(resolvedSearchParams);
-  const t = await getCatalogTranslator(locale);
+  const [t, availability] = await Promise.all([
+    getCatalogTranslator(locale),
+    getStorefrontAvailability(),
+  ]);
+  const productsOnly = !availability.services && !availability.events;
+  const title = t(productsOnly ? "home.meta.titleProducts" : "home.meta.title");
 
   return {
-    title: t("home.meta.title"),
+    title,
     description: t("home.meta.description"),
     alternates: buildCanonicalAlternates(locale),
     openGraph: {
-      title: t("home.meta.title"),
+      title,
       description: t("home.meta.description"),
       type: "website",
       locale,
