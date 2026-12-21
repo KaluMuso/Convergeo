@@ -19,6 +19,9 @@ import {
   type StorefrontCollection,
 } from "../_lib/collections-client";
 
+/** Mirrors `MAX_ITEMS_PER_COLLECTION` in services/api vendor_collections router. */
+const MAX_ITEMS_PER_COLLECTION = 50;
+
 export function SchoolBundlesManager({ locale }: { locale: string }) {
   const t = useTranslations("vendor.collections");
   const tSignIn = useTranslations("vendor.profile.actions");
@@ -286,6 +289,7 @@ export function SchoolBundlesManager({ locale }: { locale: string }) {
                   <input
                     type="checkbox"
                     checked={checked}
+                    disabled={!checked && selectedListingIds.length >= MAX_ITEMS_PER_COLLECTION}
                     onChange={(event) => {
                       setSelectedListingIds((current) =>
                         event.target.checked
