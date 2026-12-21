@@ -138,15 +138,26 @@ describe("help markdown wrapped list items", () => {
     ]);
   });
 
-  it("renders adjacent bold spans in a wrapped list item without raw **", () => {
+  it("renders a wrapped bold list item without leaving the closer open", () => {
     const blocks = parseBlocks(
-      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor's **next payouts**.",
+      "- **After funds are released:** we still honour valid refunds and **recover them from the\n  vendor's next payouts**.",
     );
     const item = (blocks[0] as { kind: "ul"; items: string[] }).items[0] ?? "";
     const html = inlineHtml(item);
     expect(html).toContain("<strong>After funds are released:</strong>");
-    expect(html).toMatch(/<strong>recover them from the vendor[\s\S]*<\/strong>/);
-    expect(html).toMatch(/<strong>next payouts<\/strong>/);
+    expect(html).toContain("<strong>recover them from the vendor&#x27;s next payouts</strong>");
+    expect(html).not.toContain("<strong>next payouts");
+    expect(html).not.toContain("**");
+  });
+
+  it("closes bold before punctuation even when another bold phrase follows", () => {
+    const html = inlineHtml(
+      "Change-of-mind returns are **optional per listing**. Where a vendor allows them, the listing shows a return window (usually **48 hours to 7 days**).",
+    );
+    expect(html).toContain("<strong>optional per listing</strong>");
+    expect(html).toContain(". Where a vendor allows them");
+    expect(html).not.toContain("<strong>. Where a vendor allows them");
+    expect(html).toContain("<strong>48 hours to 7 days</strong>");
     expect(html).not.toContain("**");
   });
 
