@@ -265,6 +265,25 @@ describe("BuyBox", () => {
     });
   });
 
+  it("hides cash on delivery until pay_at_door is on", () => {
+    const affordable = { ...inStockListing, priceNgwee: 20_000 };
+    const { unmount } = render(
+      <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    unmount();
+    render(
+      <BuyBox
+        listing={affordable}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
+  });
+
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {
     render(
       <BuyBox
