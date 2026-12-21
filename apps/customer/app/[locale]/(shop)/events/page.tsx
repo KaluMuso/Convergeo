@@ -236,7 +236,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
 
   if (eventsResult.kind === "unavailable") {
     return (
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 pb-8">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 overflow-x-hidden pb-8">
         <ApiUnavailablePanel
           retryHref={`/${locale}/events`}
           labels={{
@@ -343,7 +343,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 pb-8">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 overflow-x-hidden pb-8">
       <header className="overflow-hidden rounded-lg bg-panel text-panel-text shadow-2">
         <div className="grid min-h-[16rem] lg:min-h-[24rem] lg:grid-cols-[minmax(0,0.95fr)_minmax(24rem,1.05fr)]">
           <div className="flex flex-col justify-center gap-5 p-6 md:p-10 lg:p-12">
