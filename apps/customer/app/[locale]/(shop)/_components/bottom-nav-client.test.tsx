@@ -3,13 +3,14 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_PILOT_HIDE_CONFIG } from "../../../../lib/pilot-hide-config";
 import { PilotHideProvider } from "../../../../lib/pilot-hide-context";
 
 import { BottomNavClient, shouldRenderShopBottomNav } from "./bottom-nav-client";
+
+import type { ReactNode } from "react";
 
 vi.mock("next/navigation", () => ({
   usePathname: vi.fn(),
