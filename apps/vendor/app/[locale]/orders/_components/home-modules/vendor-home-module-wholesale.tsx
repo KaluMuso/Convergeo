@@ -26,9 +26,7 @@ export function VendorHomeModuleWholesale({
       title={t(hasWholesale ? "home.modules.wholesale.title" : "home.modules.wholesale.emptyTitle")}
       body={t(hasWholesale ? "home.modules.wholesale.body" : "home.modules.wholesale.emptyBody")}
       ctaLabel={t(hasWholesale ? "home.modules.wholesale.cta" : "home.modules.wholesale.emptyCta")}
-      ctaHref={
-        hasWholesale ? `/${locale}/listings?wholesale=1` : `/${locale}/listings/new#wholesale`
-      }
+      ctaHref={hasWholesale ? `/${locale}/listings` : `/${locale}/listings/new#wholesale`}
       countLabel={countLabel}
     />
   );
