@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleWhatsAppOtp } from "./whatsapp_handler.ts";
-import { resetWhatsAppOtpLimiter, whatsappOtpAllowed } from "./whatsapp_otp.ts";
+import { TOTAL_BUDGET_MS, metaTimeLeftMs, resetWhatsAppOtpLimiter, whatsappOtpAllowed } from "./whatsapp_otp.ts";
 import { selectOtpTransport } from "./transport.ts";
 
 const env = {
@@ -150,4 +150,52 @@ test("allowlist * opens sign-in codes only with WHATSAPP_OTP_ALLOW_ALL=true; 503
   const r = await handleWhatsAppOtp("+260971000094", "12345678", { ...env, WHATSAPP_OTP_ALLOW_ALL: undefined }, wrap(ok));
   assert.equal(r.status, 503);
   assert.doesNotMatch((await r.json()).error.message, /this number/);
+});
+
+// A fetch that never answers on its own and only ends when the caller aborts it, like a stalled network.
+const hangs = (init) => new Promise((_, reject) => {
+  init.signal.addEventListener("abort", () => reject(new Error("aborted")));
+});
+
+test("Meta time left shrinks with what the database check used; too little left means no Meta call", () => {
+  assert.equal(TOTAL_BUDGET_MS < 5_000, true); // Auth's hook limit is 5 s
+  assert.equal(metaTimeLeftMs(1_000, 1_000), 2_500);
+  assert.equal(metaTimeLeftMs(1_000, 2_500), 2_500);
+  assert.equal(metaTimeLeftMs(1_000, 3_000), 2_000);
+  assert.equal(metaTimeLeftMs(1_000, 4_700), 0); // 300 ms left is below the 500 ms floor
+  assert.equal(metaTimeLeftMs(1_000, 6_000), 0);
+});
+
+test("a stalled database and a stalled Meta together stay inside Auth's 5 s hook limit", async () => {
+  resetWhatsAppOtpLimiter();
+  // Database answers just before its own timeout, then Meta stalls until aborted.
+  const f = async (u, init) => {
+    if (String(u).includes("/rest/v1/rpc/")) {
+      await new Promise((r) => setTimeout(r, 1_400));
+      return new Response('"ok"', { status: 200 });
+    }
+    return hangs(init);
+  };
+  const t0 = Date.now();
+  const r = await handleWhatsAppOtp("+260971000080", "12345678", env, f);
+  const took = Date.now() - t0;
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error.message, /email or Google/);
+  assert.ok(took < 4_500, `took ${took} ms`);
+});
+
+test("a database that never answers is cut off early and nothing is sent to Meta", async () => {
+  resetWhatsAppOtpLimiter();
+  let metaCalls = 0;
+  const f = async (u, init) => {
+    if (String(u).includes("/rest/v1/rpc/")) return hangs(init);
+    metaCalls += 1;
+    return ok();
+  };
+  const t0 = Date.now();
+  const r = await handleWhatsAppOtp("+260971000081", "12345678", env, f);
+  const took = Date.now() - t0;
+  assert.equal(r.status, 503);
+  assert.equal(metaCalls, 0);
+  assert.ok(took < 2_500, `took ${took} ms`);
 });

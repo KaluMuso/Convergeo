@@ -279,7 +279,8 @@ methods in the app. WAHA is never used for codes (D35).
 - Database limit (migration `20261221220000_whatsapp_otp_send_limit.sql`): at most 3 codes per number
   per 10 minutes and a global cap per 24 hours (`WHATSAPP_OTP_DAILY_CAP`, default 200), shared by
   every function instance. Only an HMAC of the number is stored. If the database cannot answer, no
-  code is sent (fail closed). Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase
+  code is sent (fail closed). The database check (1.5 s) and the Meta call share a 4 s budget, under
+  Auth's 5 s hook limit; if less than 0.5 s is left, Meta is not called. Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase
   provides to edge functions. The hook payload carries no client IP, so there is no per-IP limit
   here; Supabase Auth's own per-IP limits apply before the hook runs.
 - `WHATSAPP_PROD_ALLOWLIST=*` does not open sign-in codes by itself. Everyone is allowed only when

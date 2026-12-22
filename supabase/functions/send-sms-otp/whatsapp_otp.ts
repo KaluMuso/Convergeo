@@ -5,7 +5,12 @@ import { maskPhoneTail } from "./logging.ts";
 type Env = Record<string, string | undefined>;
 export type WhatsAppOtpResult = { ok: true } | { ok: false; reason: string };
 
-const FETCH_MS = 2_500;
+// Supabase Auth gives the send-sms hook 5 s in total. The database check and the Meta call share
+// one budget of TOTAL_BUDGET_MS, so a slow database cannot push the whole request past the limit.
+export const TOTAL_BUDGET_MS = 4_000;
+const DB_FETCH_MS = 1_500;
+const META_FETCH_MS = 2_500;
+const MIN_META_MS = 500;
 const DEFAULT_API_VERSION = "v23.0";
 const DEFAULT_TEMPLATE = "otp_login";
 const LIMIT_PER_WINDOW = 3;
@@ -65,13 +70,18 @@ async function hashPhone(to: string, key: string): Promise<string> {
  * Database-backed limit shared by every function instance (per number and a global daily cap).
  * Fails closed: if the database cannot answer, no code is sent. Only an HMAC of the number is stored.
  */
-export async function acquireWhatsAppOtpSlot(to: string, env: Env, fetchImpl: typeof fetch): Promise<OtpSlot> {
+export async function acquireWhatsAppOtpSlot(
+  to: string,
+  env: Env,
+  fetchImpl: typeof fetch,
+  timeoutMs = DB_FETCH_MS,
+): Promise<OtpSlot> {
   const url = env.SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return "error";
   const dailyCap = Number.parseInt(env.WHATSAPP_OTP_DAILY_CAP ?? "", 10);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_MS);
+  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, DB_FETCH_MS));
   try {
     const res = await fetchImpl(`${url.replace(/\/$/, "")}/rest/v1/rpc/whatsapp_otp_try_acquire`, {
       method: "POST",
@@ -125,6 +135,7 @@ export async function sendWhatsAppOtp(
   otp: string,
   env: Env,
   fetchImpl: typeof fetch,
+  timeoutMs = META_FETCH_MS,
 ): Promise<WhatsAppOtpResult> {
   const token = env.WHATSAPP_TOKEN || env.WHATSAPP_ACCESS_TOKEN;
   const phoneId = env.WHATSAPP_PHONE_NUMBER_ID;
@@ -132,7 +143,7 @@ export async function sendWhatsAppOtp(
   const version = env.WHATSAPP_API_VERSION || DEFAULT_API_VERSION;
   const url = `https://graph.facebook.com/${version}/${phoneId}/messages`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_MS);
+  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, META_FETCH_MS));
   try {
     const res = await fetchImpl(url, {
       method: "POST",
@@ -147,6 +158,12 @@ export async function sendWhatsAppOtp(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Time left for the Meta call once the database check is done, or 0 if too little remains. */
+export function metaTimeLeftMs(startedAt: number, now = Date.now()): number {
+  const left = TOTAL_BUDGET_MS - (now - startedAt);
+  return left >= MIN_META_MS ? Math.min(left, META_FETCH_MS) : 0;
 }
 
 export function maskedRecipient(to: string): string {
