@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+
+type CheckoutStickyActionsProps = {
+  children: ReactNode;
+  className?: string;
+};
+
+/**
+ * Keeps primary checkout CTAs visible on long steps at 360px without horizontal
+ * scroll. It sits in the flow as the step's last block, so no extra padding is
+ * needed below the step body.
+ */
+export function CheckoutStickyActions({ children, className }: CheckoutStickyActionsProps) {
+  return (
+    <div
+      className={
+        "sticky bottom-0 z-20 -mx-4 mt-4 border-t border-border bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" +
+        (className ? ` ${className}` : "")
+      }
+      data-testid="checkout-sticky-actions"
+      data-checkout-sticky
+    >
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-2">{children}</div>
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ from typing import Any
 from app.errors import AppError
 from app.services.notifications.templates.whatsapp import format_k
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
+from app.services.whatsapp.confirmations import SWITCHED_OFF, ask
 from app.services.whatsapp.flags import WA_VENDOR_MENU, flag_enabled
 from app.services.whatsapp.identity import resolve_vendor_owner
 from app.services.whatsapp.reply import queue_session_reply
@@ -21,12 +22,12 @@ logger = logging.getLogger(__name__)
 
 _MENU = (
     "Convergeo shop menu.\n"
-    "ORDERS — your latest orders\n"
+    "ORDERS — your open orders\n"
     "ACCEPT <code> — accept an order\n"
     "PACK <code> — start packing it\n"
     "READY <code> — mark it ready\n"
-    "Reply with one of those. Photos, hours and stock stay in the app until "
-    "those switches are on."
+    "Reply with one of those. A change asks you to reply YES <code> first. "
+    "Photos, hours and stock stay in the app until those switches are on."
 )
 _OPEN_STATUSES = ("placed", "confirmed", "processing")
 _SHOWN = 10
@@ -131,6 +132,35 @@ def handle_vendor_menu(
         )
         return True
 
+    label = {"accept": "Accept", "pack": "Start packing", "ready": "Mark ready"}[verb]
+    short = str(order["id"])[:8]
+    ask(
+        client,
+        vendor=vendor,
+        phone=phone,
+        action="order",
+        params={"order_id": str(order["id"]), "verb": verb},
+        question=f"{label}: order {short}, {format_k(_total_ngwee(order))}?",
+        inbound_message_id=inbound_message_id,
+    )
+    return True
+
+
+def run_order_action(
+    client: Any, *, vendor: dict[str, str], params: dict[str, Any], pending_id: str
+) -> str:
+    """Run a confirmed ACCEPT, PACK or READY against the order as it is now."""
+    if not flag_enabled(client, WA_VENDOR_MENU):
+        return SWITCHED_OFF
+    verb = str(params.get("verb") or "")
+    order_id = str(params.get("order_id") or "")
+    order = next(
+        (row for row in _orders(client, vendor["vendor_id"]) if str(row.get("id")) == order_id),
+        None,
+    )
+    if order is None or verb not in {"accept", "pack", "ready"}:
+        return "That order is no longer open. Reply ORDERS."
+
     # Imported here: the router imports notification modules that import this package.
     from app.routers.vendor_orders import VendorActionName, run_vendor_order_action
 
@@ -156,13 +186,7 @@ def handle_vendor_menu(
             "whatsapp.vendor_order_refused",
             extra={"code": exc.code, "vendor_id": vendor["vendor_id"]},
         )
-        queue_session_reply(
-            client,
-            to_phone=phone,
-            body="That order cannot take that step right now. Reply ORDERS.",
-            inbound_message_id=inbound_message_id,
-        )
-        return True
+        return "That order cannot take that step right now. Reply ORDERS."
 
     body = f"Done. The order is now {outcome.to_status}."
     code = str(order["id"])[:8]
@@ -170,7 +194,4 @@ def handle_vendor_menu(
         body = f"{body} Reply PACK {code} when you start packing."
     elif action == "pack":
         body = f"{body} Reply READY {code} when it is packed."
-    queue_session_reply(
-        client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
-    )
-    return True
+    return body

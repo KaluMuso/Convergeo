@@ -1,0 +1,108 @@
+"""Hold a change until the vendor replies ``YES <code>``.
+
+The caller creates a pending action, sends the code, and runs the action only
+when ``take_pending`` returns it. It returns a row once, and the caller must
+re-check flags and ownership before acting.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.services.whatsapp.phones import e164, rows
+
+logger = logging.getLogger(__name__)
+
+CONFIRM_TTL = timedelta(minutes=5)
+_TABLE = "whatsapp_pending_actions"
+_REPLY = re.compile(r"^\s*yes[\s:]+(\d{4})\s*$", re.IGNORECASE)
+
+
+def parse_confirmation(text: str) -> str | None:
+    match = _REPLY.match(text or "")
+    return match.group(1) if match else None
+
+
+def create_pending(
+    client: Any,
+    *,
+    vendor_id: str,
+    phone: str,
+    action: str,
+    params: dict[str, Any],
+    inbound_message_id: str | None,
+    now: datetime | None = None,
+) -> str | None:
+    """Store the action and return its code. None means send nothing.
+
+    A repeated delivery of the same message returns None. A new request replaces
+    the sender's earlier unconfirmed one, so only one code is ever live.
+    """
+    number = e164(phone)
+    if number is None or not inbound_message_id:
+        return None
+    seen = rows(
+        client.table(_TABLE)
+        .select("id")
+        .eq("source_message_id", inbound_message_id)
+        .limit(1)
+        .execute()
+    )
+    if seen:
+        return None
+    moment = now or datetime.now(UTC)
+    (
+        client.table(_TABLE)
+        .update({"consumed_at": moment.isoformat()})
+        .eq("vendor_id", vendor_id)
+        .eq("phone", number)
+        .is_("consumed_at", "null")
+        .execute()
+    )
+    code = f"{secrets.randbelow(10_000):04d}"
+    try:
+        client.table(_TABLE).insert(
+            {
+                "vendor_id": vendor_id,
+                "phone": number,
+                "source_message_id": inbound_message_id,
+                "code": code,
+                "action": action,
+                "params": params,
+                "expires_at": (moment + CONFIRM_TTL).isoformat(),
+            }
+        ).execute()
+    except Exception:
+        logger.warning("whatsapp.pending_action_insert_failed", exc_info=True)
+        return None
+    return code
+
+
+def take_pending(
+    client: Any,
+    *,
+    vendor_id: str,
+    phone: str,
+    code: str,
+    now: datetime | None = None,
+) -> dict[str, Any] | None:
+    """Consume the live action for this code. Wrong, expired or used gives None."""
+    number = e164(phone)
+    if number is None:
+        return None
+    moment = (now or datetime.now(UTC)).isoformat()
+    taken = rows(
+        client.table(_TABLE)
+        .update({"consumed_at": moment})
+        .eq("vendor_id", vendor_id)
+        .eq("phone", number)
+        .eq("code", code)
+        .is_("consumed_at", "null")
+        .gt("expires_at", moment)
+        .execute()
+    )
+    return taken[0] if len(taken) == 1 else None

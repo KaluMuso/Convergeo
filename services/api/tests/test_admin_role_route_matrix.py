@@ -152,6 +152,9 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "vendors.manage": frozenset(
         {
             # Admin catalog control (T4): vendor suspension holds.
+            "GET /admin/vendors/{vendor_id}/whatsapp-number",
+            "PUT /admin/vendors/{vendor_id}/whatsapp-number",
+            "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
             "GET /admin/catalog/vendors",
             "PATCH /admin/catalog/vendors/{entity_id}",
             "POST /admin/catalog/vendors/{entity_id}/moderate",
