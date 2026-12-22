@@ -48,6 +48,13 @@ const APPS = {
       { name: "search", path: "/en/search?q=laptop", signedIn: false },
       { name: "categories", path: "/en/categories", signedIn: false },
       { name: "help", path: "/en/help", signedIn: false },
+      { name: "contact", path: "/en/contact", signedIn: false },
+      {
+        name: "help-refunds",
+        path: "/en/help/how-refunds-work",
+        signedIn: false,
+        height: { 360: 1500, 1280: 1000 },
+      },
       {
         name: "pdp",
         path: "/en/p/hp-250-g9-core-i5",

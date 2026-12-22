@@ -15,6 +15,7 @@ export type OrderNextStepKey =
   | "readyForPickup"
   | "awaitCollection"
   | "awaitRider"
+  | "waitingForRider"
   | "awaitDelivery"
   | "awaitConfirmation"
   | "done"
@@ -56,10 +57,12 @@ export function orderNextStep({
       if (pickup) {
         return "awaitCollection";
       }
-      // Courier dispatch hides `ship` from the shop: nothing for the shop to do then.
-      return available_actions && !available_actions.includes("ship")
-        ? "awaitDelivery"
-        : "awaitRider";
+      // Courier dispatch hides `ship`. The parcel is packed and waiting for a
+      // rider to accept it. It is not on the way until the status is shipped.
+      if (available_actions && !available_actions.includes("ship")) {
+        return "waitingForRider";
+      }
+      return "awaitRider";
     case "shipped":
       return "awaitDelivery";
     case "delivered":
