@@ -3572,6 +3572,7 @@
     "requested": "⚠ Done. We'll be in touch.",
     "indicativePrice": "⚠ Starting price; our team confirms the final price.",
     "teamNote": "⚠ Note from our team: {note}",
+    "unavailable": "⚠ Not available yet. You can cancel your request.",
     "unit": {
       "one_off": "⚠ one-off",
       "per_month": "⚠ per month",

@@ -58,8 +58,8 @@
     },
     "call": {
       "heading": "致电或发邮件",
-      "body": "请致电支持团队 +260761359005，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
-      "cta": "致电 +260761359005",
+      "body": "请致电支持团队，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
+      "cta": "致电 {phone}",
       "hint": "更想发邮件？请写信至 support@vergeo5.com。"
     },
     "hours": {
@@ -101,7 +101,7 @@
     "hero": {
       "eyebrow": "帮助中心",
       "headline": "我们能帮您什么？",
-      "subhead": "搜索答案，或按主题浏览。仍需帮助？请发送邮件至 support@vergeo5.com 或致电 +260 761 359 005。"
+      "subhead": "搜索答案，或按主题浏览。仍需帮助？请发送邮件至 support@vergeo5.com 或致电支持团队。"
     },
     "search": {
       "label": "搜索帮助文章",
@@ -131,8 +131,8 @@
     "cta": {
       "heading": "没有找到答案？",
       "contact": "给我们留言",
-      "phone": "致电 +260761359005",
-      "body": "请发送邮件至 support@vergeo5.com 或致电 +260 761 359 005。我们的服务时间为周一至周六 08:00 至 18:00。"
+      "phone": "致电 {phone}",
+      "body": "请发送邮件至 support@vergeo5.com 或致电支持团队。我们的服务时间为周一至周六 08:00 至 18:00。"
     }
   },
   "notFound": {

@@ -10,6 +10,8 @@ import { ConfirmDiffDialog } from "./ConfirmDiffDialog";
 import { isDangerousFeatureFlag } from "./flag-editor-danger";
 import { groupFlags, isMoneyAffectingFlag } from "./flag-metadata";
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function FlagEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<FeatureFlag[]>([]);
@@ -95,7 +97,7 @@ export function FlagEditor() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6" data-testid="config-flag-editor">
       <p
         role="status"
         data-testid="flags-money-status-strip"
@@ -120,11 +122,16 @@ export function FlagEditor() {
               return (
                 <div
                   key={row.flag}
-                  className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-mono text-sm text-text">{row.flag}</p>
+                      <p
+                        id={`flag-label-${row.flag}`}
+                        className="break-all font-mono text-sm text-text"
+                      >
+                        {row.flag}
+                      </p>
                       {isMoneyAffectingFlag(row.flag) ? (
                         <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
                           {t("flags.riskMoney")}
@@ -140,6 +147,8 @@ export function FlagEditor() {
                       type="checkbox"
                       role="switch"
                       data-testid={`flag-switch-${row.flag}`}
+                      aria-labelledby={`flag-label-${row.flag}`}
+                      className={`size-5 ${FOCUS_RING}`}
                       checked={checked}
                       disabled={toggleDisabled}
                       onChange={(event) =>
