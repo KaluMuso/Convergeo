@@ -2,7 +2,7 @@ import { assertEquals, assertThrows } from "jsr:@std/assert";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { resolveAtEnvironment, resolveAtMessagingUrl } from "./at_config.ts";
 import { classifyRecipientStatus, sendAtSms } from "./at_client.ts";
-import { handleSendSmsOtp } from "./index.ts";
+import { handleSendSmsOtp } from "./handler.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import { otpRecipient, verifySendSmsHook } from "./hook.ts";
@@ -150,7 +150,8 @@ Deno.test("handleSendSmsOtp sends OTP via Africa's Talking on valid hook", async
   );
 
   assertEquals(response.status, 200);
-  assertEquals(await response.text(), "");
+  assertEquals(await response.text(), "{}");
+  assertEquals(response.headers.get("content-type"), "application/json");
   assertEquals(calls.length, 1);
   assertEquals(calls[0]?.url, "https://api.sandbox.africastalking.com/version1/messaging");
 
@@ -164,58 +165,6 @@ Deno.test("handleSendSmsOtp sends OTP via Africa's Talking on valid hook", async
   assertEquals(form.get("username"), "sandbox");
   assertEquals(form.get("message"), "Your Vergeo5 code is 654321");
 });
-
-Deno.test(
-  "WAHA acceptance returns a JSON 200 hook response only after an exact receipt",
-  async () => {
-    const wahaEnv = {
-      SEND_SMS_HOOK_SECRET: HOOK_SECRET,
-      SUPABASE_URL: "https://iyasmrmbcrvlfxpzescb.supabase.co",
-      SMS_OTP_TRANSPORT: "waha",
-      WAHA_OTP_ENABLED: "true",
-      WAHA_OTP_N8N_WEBHOOK_URL: "https://n8n.vergeo5.com/webhook/convergeo-auth-otp-draft",
-      WAHA_OTP_N8N_AUTH_TOKEN: "a".repeat(32),
-      WAHA_OTP_N8N_HMAC_SECRET: "b".repeat(32),
-    };
-    const hookBody = { user: { phone: "+260971000099" }, sms: { otp: "654321" } };
-    let sends = 0;
-    const accepted = await makeHookRequest(
-      hookBody,
-      {},
-      async (_input, init) => {
-        sends++;
-        const request = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify({ accepted: true, requestId: request.requestId }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      },
-      wahaEnv,
-    );
-    assertEquals(accepted.status, 200);
-    assertEquals(accepted.headers.get("content-type"), "application/json");
-    assertEquals(await accepted.text(), "{}");
-    assertEquals(sends, 1);
-
-    const rejected = await makeHookRequest(
-      hookBody,
-      {},
-      async () => {
-        sends++;
-        return new Response(JSON.stringify({ accepted: true, requestId: "wrong" }), {
-          status: 200,
-        });
-      },
-      wahaEnv,
-    );
-    assertEquals(rejected.status, 503);
-    assertEquals(rejected.headers.get("content-type"), "application/json");
-    assertEquals(JSON.parse(await rejected.text()), {
-      error: { http_code: 503, message: "OTP delivery unavailable" },
-    });
-    assertEquals(sends, 2);
-  },
-);
 
 Deno.test("handleSendSmsOtp uses live endpoint when AT_ENVIRONMENT=live", async () => {
   const calls: Array<{ url: string }> = [];
@@ -558,14 +507,9 @@ Deno.test("diagnostic logs never include secret or OTP values", () => {
   assertEquals(serialized.includes("***0099"), true);
 });
 
-const wahaTestEnv = {
+const stagingTestEnv = {
   ...testEnv,
   SUPABASE_URL: "https://iyasmrmbcrvlfxpzescb.supabase.co",
-  SMS_OTP_TRANSPORT: "waha",
-  WAHA_OTP_ENABLED: "true",
-  WAHA_OTP_N8N_WEBHOOK_URL: "https://n8n.vergeo5.com/webhook/convergeo-auth-otp-draft",
-  WAHA_OTP_N8N_AUTH_TOKEN: "a".repeat(32),
-  WAHA_OTP_N8N_HMAC_SECRET: "b".repeat(32),
 };
 
 Deno.test(
@@ -578,7 +522,7 @@ Deno.test(
     };
     for (const SUPABASE_URL of [
       undefined,
-      wahaTestEnv.SUPABASE_URL,
+      stagingTestEnv.SUPABASE_URL,
       "https://other-project.example",
     ]) {
       for (const SMS_OTP_TRANSPORT of [undefined, "", "disabled"]) {
@@ -586,7 +530,7 @@ Deno.test(
           { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
           {},
           noFetch,
-          { ...wahaTestEnv, SUPABASE_URL, SMS_OTP_TRANSPORT },
+          { ...stagingTestEnv, SUPABASE_URL, SMS_OTP_TRANSPORT },
         );
         assertEquals(response.status, 503);
         assertEquals(response.headers.get("content-type"), "application/json");
@@ -597,7 +541,7 @@ Deno.test(
 );
 
 Deno.test(
-  "WAHA wrong project, missing enablement and invalid selection cannot fall back to AT",
+  "waha selection, unknown selection and live AT on staging all refuse without provider I/O",
   async () => {
     let calls = 0;
     const noFetch: typeof fetch = async () => {
@@ -605,20 +549,18 @@ Deno.test(
       throw new Error("unexpected provider I/O");
     };
     const cases = [
-      { ...wahaTestEnv, SUPABASE_URL: "https://other-project.example" },
-      { ...wahaTestEnv, WAHA_OTP_ENABLED: undefined },
-      { ...wahaTestEnv, WAHA_OTP_ENABLED: "false" },
-      { ...wahaTestEnv, WAHA_OTP_ENABLED: "TRUE" },
-      { ...wahaTestEnv, SMS_OTP_TRANSPORT: "unknown" },
+      { env: { ...stagingTestEnv, SMS_OTP_TRANSPORT: "waha" }, status: 500 },
+      { env: { ...stagingTestEnv, SMS_OTP_TRANSPORT: "unknown" }, status: 500 },
+      { env: { ...stagingTestEnv, AT_ENVIRONMENT: "live" }, status: 503 },
     ];
-    for (const env of cases) {
+    for (const { env, status } of cases) {
       const response = await makeHookRequest(
         { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
         {},
         noFetch,
         env,
       );
-      assertEquals(response.status, env.SMS_OTP_TRANSPORT === "unknown" ? 500 : 503);
+      assertEquals(response.status, status);
     }
     assertEquals(calls, 0);
   },
@@ -632,7 +574,11 @@ Deno.test(
       calls++;
       throw new Error("unexpected provider I/O");
     };
-    for (const env of [testEnv, wahaTestEnv, { ...wahaTestEnv, SMS_OTP_TRANSPORT: "disabled" }]) {
+    for (const env of [
+      testEnv,
+      stagingTestEnv,
+      { ...stagingTestEnv, SMS_OTP_TRANSPORT: "disabled" },
+    ]) {
       const response = await makeHookRequest(
         { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
         { "webhook-signature": "v1,badsignature" },
@@ -648,10 +594,10 @@ Deno.test(
   },
 );
 
-Deno.test("validly signed but expired handoff cannot reach a provider", async () => {
+Deno.test("validly signed but expired hook cannot reach a provider", async () => {
   const payload = JSON.stringify({ user: { phone: "+260971000099" }, sms: { otp: "654321" } });
   const id = crypto.randomUUID();
-  const timestamp = new Date(Date.now() - 10_000);
+  const timestamp = new Date(Date.now() - 10 * 60_000);
   const signature = new Webhook(BASE64_SECRET).sign(id, timestamp, payload);
   let calls = 0;
   const response = await handleSendSmsOtp(
@@ -665,112 +611,42 @@ Deno.test("validly signed but expired handoff cannot reach a provider", async ()
       },
     }),
     {
-      env: wahaTestEnv,
+      env: stagingTestEnv,
       fetchImpl: async () => {
         calls++;
         throw new Error("unexpected provider I/O");
       },
     },
   );
-  assertEquals(response.status, 400);
+  assertEquals(response.status, 401);
   assertEquals(calls, 0);
 });
 
 Deno.test(
-  "WAHA provider errors and PENDING-only receipts return uncertainty without SMS fallback",
-  async () => {
-    const logs: string[] = [];
-    const original = console.log;
-    console.log = (...parts) => logs.push(parts.join(" "));
-    let calls = 0;
-    try {
-      const outcomes = [
-        () => new Response("fixture sensitive provider error", { status: 503 }),
-        () => new Response(JSON.stringify({ status: "PENDING" }), { status: 200 }),
-        () => new Response(JSON.stringify({ accepted: true, requestId: "wrong" }), { status: 200 }),
-        () => {
-          throw new Error("fixture sensitive provider exception");
-        },
-      ];
-      for (const outcome of outcomes) {
-        const response = await makeHookRequest(
-          { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
-          {},
-          async (input) => {
-            calls++;
-            assertEquals(String(input), wahaTestEnv.WAHA_OTP_N8N_WEBHOOK_URL);
-            return outcome();
-          },
-          wahaTestEnv,
-        );
-        assertEquals(response.status, 503);
-        assertEquals(response.headers.get("retry-after"), null);
-        assertEquals(JSON.parse(await response.text()), {
-          error: { http_code: 503, message: "OTP delivery unavailable" },
-        });
-      }
-      assertEquals(calls, outcomes.length);
-      assertEquals(logs.join(" ").includes("fixture sensitive"), false);
-      assertEquals(logs.join(" ").includes("654321"), false);
-    } finally {
-      console.log = original;
-    }
-  },
-);
-
-Deno.test(
-  "WAHA lost response aborts exactly one mocked handoff without AT fallback or retry",
+  "explicit sandbox AT remains available on staging and never calls anything else",
   async () => {
     let calls = 0;
-    let aborted = false;
     const response = await makeHookRequest(
       { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
       {},
-      async (input, init) => {
+      async (input) => {
         calls++;
-        assertEquals(String(input), wahaTestEnv.WAHA_OTP_N8N_WEBHOOK_URL);
-        return await new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener(
-            "abort",
-            () => {
-              aborted = true;
-              reject(new Error("mocked lost response"));
-            },
-            { once: true },
-          );
-        });
+        assertEquals(String(input), "https://api.sandbox.africastalking.com/version1/messaging");
+        return new Response(atSuccessBody(101), { status: 201 });
       },
-      wahaTestEnv,
+      { ...testEnv, SUPABASE_URL: stagingTestEnv.SUPABASE_URL },
     );
-    assertEquals(response.status, 503);
-    assertEquals(response.headers.get("retry-after"), null);
+    assertEquals(response.status, 200);
     assertEquals(calls, 1);
-    assertEquals(aborted, true);
   },
 );
-
-Deno.test("explicit sandbox AT remains available on staging and never calls WAHA", async () => {
-  let calls = 0;
-  const response = await makeHookRequest(
-    { user: { phone: "+260971000099" }, sms: { otp: "654321" } },
-    {},
-    async (input) => {
-      calls++;
-      assertEquals(String(input), "https://api.sandbox.africastalking.com/version1/messaging");
-      return new Response(atSuccessBody(101), { status: 201 });
-    },
-    { ...testEnv, SUPABASE_URL: wahaTestEnv.SUPABASE_URL },
-  );
-  assertEquals(response.status, 200);
-  assertEquals(calls, 1);
-});
 
 Deno.test("non-POST hooks cannot read or send an OTP", async () => {
   let calls = 0;
   const response = await handleSendSmsOtp(
     new Request("http://localhost/send-sms-otp", { method: "GET" }),
     {
-      env: wahaTestEnv,
+      env: stagingTestEnv,
       fetchImpl: async () => {
         calls++;
         throw new Error("unexpected provider I/O");
@@ -809,3 +685,135 @@ Deno.test("otpRecipient uses phone for a normal phone sign-in", () => {
 Deno.test("otpRecipient rejects a payload with no phone", () => {
   assertThrows(() => otpRecipient({ phone: "", new_phone: null }), Error);
 });
+
+// WAHA is never an OTP path (D35). Every phone-change shape must reach at most Africa's Talking,
+// and a provider failure must never fall back to anything else.
+const wahaPresentEnv = {
+  ...testEnv,
+  WAHA_OTP_ENABLED: "true",
+  WAHA_OTP_N8N_WEBHOOK_URL: "https://n8n.vergeo5.com/webhook/convergeo-auth-otp-draft",
+  WAHA_OTP_N8N_AUTH_TOKEN: "a".repeat(32),
+  WAHA_OTP_N8N_HMAC_SECRET: "b".repeat(32),
+};
+
+const phoneChangeShapes: Array<[string, Record<string, unknown>]> = [
+  [
+    "first phone",
+    {
+      user: { phone: "", new_phone: "260971000099" },
+      sms: { otp: "111111" },
+    },
+  ],
+  [
+    "replacement",
+    {
+      user: { phone: "260971000001", new_phone: "260971000099" },
+      sms: { otp: "222222" },
+    },
+  ],
+  [
+    "resend of a pending change",
+    {
+      user: { phone: "260971000001", new_phone: "260971000099" },
+      sms: { otp: "333333" },
+    },
+  ],
+  [
+    "plain sign-in",
+    {
+      user: { phone: "260971000099" },
+      sms: { otp: "444444" },
+    },
+  ],
+];
+
+Deno.test("waha selection makes zero provider calls for every phone-change shape", async () => {
+  let calls = 0;
+  const noFetch: typeof fetch = async () => {
+    calls++;
+    throw new Error("unexpected provider I/O");
+  };
+  for (const [, body] of phoneChangeShapes) {
+    const response = await makeHookRequest(body, {}, noFetch, {
+      ...wahaPresentEnv,
+      SMS_OTP_TRANSPORT: "waha",
+    });
+    assertEquals(response.status, 500);
+  }
+  assertEquals(calls, 0);
+});
+
+Deno.test(
+  "phone-change codes only ever reach Africa's Talking, even with WAHA configured",
+  async () => {
+    for (const [, body] of phoneChangeShapes) {
+      const urls: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        urls.push(String(input));
+        return new Response(atSuccessBody(101), { status: 201 });
+      };
+      const response = await makeHookRequest(body, {}, fetchImpl, wahaPresentEnv);
+      assertEquals(response.status, 200);
+      assertEquals(urls, ["https://api.sandbox.africastalking.com/version1/messaging"]);
+    }
+  },
+);
+
+Deno.test("provider failure never falls back to WAHA or any second provider", async () => {
+  const failures: Array<[string, () => Response | Promise<Response>]> = [
+    ["http 5xx", () => new Response("down", { status: 503 })],
+    ["http 4xx", () => new Response("bad", { status: 400 })],
+    [
+      "transport error",
+      () => {
+        throw new TypeError("network down");
+      },
+    ],
+  ];
+  for (const [, body] of phoneChangeShapes) {
+    for (const [, failure] of failures) {
+      const urls: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        urls.push(String(input));
+        return await failure();
+      };
+      const response = await makeHookRequest(body, {}, fetchImpl, wahaPresentEnv);
+      assertEquals(response.status >= 400, true);
+      assertEquals(
+        urls.every((url) => url.startsWith("https://api.sandbox.africastalking.com/")),
+        true,
+      );
+    }
+  }
+});
+
+Deno.test(
+  "whatsapp transport sends the code to new_phone, not the old phone, through the signed hook",
+  async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return new Response("{}", { status: 200 });
+    };
+    const response = await makeHookRequest(
+      {
+        user: { phone: "260971000001", new_phone: "260971000002" },
+        sms: { otp: "87654321" },
+      },
+      {},
+      fetchImpl,
+      {
+        SEND_SMS_HOOK_SECRET: HOOK_SECRET,
+        SMS_OTP_TRANSPORT: "whatsapp",
+        SMS_OTP_WHATSAPP_ENABLED: "true",
+        WHATSAPP_SEND_ENABLED: "true",
+        WHATSAPP_PROD_ALLOWLIST: "*",
+        WHATSAPP_TOKEN: "t".repeat(20),
+        WHATSAPP_PHONE_NUMBER_ID: "1431282673411399",
+      },
+    );
+    assertEquals(response.status, 200);
+    assertEquals(calls.length, 1);
+    assertEquals(calls[0]?.body.to, "260971000002");
+  },
+);

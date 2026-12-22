@@ -1,0 +1,20 @@
+{
+  "returns": {
+    "title": "Ukubwesha no kubwezeshamo",
+    "description": "Policy ya ukubwesha ku ma-order ya Convergeo — ifintu ifilibilo ne change of mind.",
+    "sections": {
+      "lane2Refund": {
+        "heading": "Lane 2 — Nangu mukubwesa",
+        "body": "Nga mwacinja imitwe, mukubwesa item price yonse. Taufusheni kantu: tá restocking fee. Delivery fee imo mwaliwile táibweshwa. Convergeo yalipila return trip. Example: mwashita item ya K1,000 ne delivery ya K50 no kubwesa pa change of mind — mukubwesa K1,000. Nga shop ile na mulandu, mwalikubwesa K1,050 (item na delivery). Mu pilot, ma-refund a cash ne Mobile Money apapaidwa ku Mobile Money number yenu mu masaa 24."
+      }
+    }
+  },
+  "vendorAgreement": {
+    "sections": {
+      "returns": {
+        "heading": "Ukubwesha",
+        "body": "Mufwile ukuchita ukubwesha kwa Lane 1 (faulty/wrong/not as described). Lane 2 change of mind ni optional — activateni pa listing ne window yenu (masaa 48 mpaka inshiku 7). Buyer akubwesa item price yonse; delivery fee táibweshwa. Convergeo yalipila return trip, tá restocking fee."
+      }
+    }
+  }
+}

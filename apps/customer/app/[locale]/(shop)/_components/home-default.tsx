@@ -365,6 +365,8 @@ type HomeHeroBandProps = {
   t: CatalogTranslator;
   /** Brand wordmark — must remain the strongest first-viewport signal. */
   brandName: string;
+  /** Stock signals for curated hero slides (full flat category list). */
+  heroCategorySignals?: Pick<CategoryRow, "slug" | "has_listings">[];
   /** Sponsored carousel slides from `GET /home/feed` (first page only). */
   sponsoredSlides?: AdCreative[];
 };
@@ -373,10 +375,20 @@ type HomeHeroBandProps = {
  * Merch-first default hero (audit §4.1): rotating carousel with curated imagery,
  * brand + headline + CTAs on slide 1. Escrow ladder lives in HomeTrustStrip.
  */
-export function HomeHeroBand({ locale, brandName, sponsoredSlides }: HomeHeroBandProps) {
+export function HomeHeroBand({
+  locale,
+  brandName,
+  heroCategorySignals,
+  sponsoredSlides,
+}: HomeHeroBandProps) {
   return (
     <div data-testid="home-hero-band" className="v-home-hero-band">
-      <HomeHeroCarousel locale={locale} brandName={brandName} sponsoredSlides={sponsoredSlides} />
+      <HomeHeroCarousel
+        locale={locale}
+        brandName={brandName}
+        categories={heroCategorySignals}
+        sponsoredSlides={sponsoredSlides}
+      />
     </div>
   );
 }

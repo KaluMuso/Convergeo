@@ -52,7 +52,7 @@ export const ROUTE_SPEC = {
   offers: { admin: ["offers"] },
   orders: { admin: ["boards", "common", "dispatch", "orders"], services: ["funding"] },
   roles: { admin: ["common", "rolesUi"] },
-  services: { admin: ["oversightUi"] },
+  services: { admin: ["boards", "oversightUi"] },
   support: { admin: ["boards", "support"] },
   theme: {},
   translations: { admin: ["translations"] },
