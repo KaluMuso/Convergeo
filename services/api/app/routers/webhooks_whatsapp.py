@@ -520,19 +520,24 @@ def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
 
 _LOG_UNSAFE = re.compile(r"[^A-Za-z0-9 .,:;_()'/-]")
 _TAIL_UNSAFE = re.compile(r"[^A-Za-z0-9=+/_-]")
-_LONG_DIGITS = re.compile(r"\d{7,}")
+# 7+ digits even when split by spaces or punctuation (a phone number typed any way).
+_DIGIT_RUN = re.compile(r"\d(?:[ .,:;_()'/-]*\d){6,}")
+_WAMID = re.compile(r"(?i)wamid\S*")
 
 
 def _log_safe(value: str, limit: int) -> str:
     """Make Meta-supplied text safe to put in a log line.
 
-    Drops anything outside a plain-text allowlist (no newlines, quotes, braces or other
-    control characters, so a title cannot forge a second log line or extra key=value pairs
-    in a way a reader would trust) and masks any run of 7+ digits (a phone number).
+    A full message id is replaced first, then anything outside a plain-text allowlist is
+    dropped (no newlines, quotes, braces, ``=`` or control characters, so a title cannot forge
+    a second log line or extra key=value pairs), then any run of 7+ digits is masked even when
+    separated by spaces or punctuation (a phone number), and only then is it truncated.
     """
-    cleaned = _LOG_UNSAFE.sub(" ", value)
-    cleaned = _LONG_DIGITS.sub("#", cleaned)
-    return " ".join(cleaned.split())[:limit]
+    cleaned = _WAMID.sub("id", value)
+    cleaned = _LOG_UNSAFE.sub(" ", cleaned)
+    cleaned = " ".join(cleaned.split())
+    cleaned = _DIGIT_RUN.sub("#", cleaned)
+    return cleaned[:limit]
 
 
 def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -552,7 +557,9 @@ def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
         title = err.get("title")
         summary.append(
             {
-                "code": code if isinstance(code, int) and not isinstance(code, bool) else None,
+                "code": code
+                if isinstance(code, int) and not isinstance(code, bool) and 0 <= code <= 9_999_999
+                else None,
                 "title": _log_safe(title, 120) if isinstance(title, str) else None,
             }
         )
@@ -566,7 +573,7 @@ def _status_meta_timestamp(item: dict[str, Any]) -> int | None:
         value = int(raw) if isinstance(raw, (str, int)) and not isinstance(raw, bool) else None
     except ValueError:
         return None
-    return value if value is not None and value > 0 else None
+    return value if value is not None and 0 < value <= 9_999_999_999 else None
 
 
 def _status_pricing_category(item: dict[str, Any]) -> str | None:
@@ -611,7 +618,7 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
                 extra={
                     # A wamid base64-encodes the recipient number: keep only a short tail.
                     "whatsapp_message_id_tail": _id_tail(message_id),
-                    "status": status,
+                    "status": _log_safe(status.strip().lower(), 24).replace(" ", "_"),
                     "meta_errors": _status_error_summary(item),
                     "meta_timestamp": _status_meta_timestamp(item),
                 },
