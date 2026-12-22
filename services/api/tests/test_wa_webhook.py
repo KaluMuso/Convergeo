@@ -572,7 +572,7 @@ def test_status_callback_updates_outbox(
     assert row["payload"]["delivery_status"] == "failed"
 
 
-def test_failed_status_webhook_enqueues_sms_fallback(
+def test_failed_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -587,13 +587,13 @@ def test_failed_status_webhook_enqueues_sms_fallback(
     response = webhook_client.post("/webhooks/whatsapp", content=body, headers=headers)
 
     assert response.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
-    sms = sms_rows[0]
-    assert sms["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "sms")
-    assert sms["status"] == "pending"
-    assert sms["payload"]["recipient_id"] == PROFILE_ID
-    assert sms["payload"]["fallback"]["to_channel"] == "sms"
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
+    email = email_rows[0]
+    assert email["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "email")
+    assert email["status"] == "pending"
+    assert email["payload"]["recipient_id"] == PROFILE_ID
+    assert email["payload"]["fallback"]["to_channel"] == "email"
 
 
 def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
@@ -613,12 +613,12 @@ def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
 
     assert first.status_code == 200
     assert second.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
     assert store.outbox_inserts == 1
 
 
-def test_undelivered_status_webhook_enqueues_sms_fallback(
+def test_undelivered_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -636,8 +636,8 @@ def test_undelivered_status_webhook_enqueues_sms_fallback(
     whatsapp_row = next(row for row in store.outbox.values() if row["channel"] == "whatsapp")
     assert whatsapp_row["status"] == "failed"
     assert whatsapp_row["payload"]["delivery_status"] == "undelivered"
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
 
 
 def test_delivered_status_webhook_enqueues_no_fallback(

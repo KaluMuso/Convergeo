@@ -88,14 +88,13 @@ async function getProductSlugs(): Promise<string[]> {
  */
 async function getSitemapManifest(): Promise<SitemapManifest> {
   const availability = await getStorefrontAvailability();
-  const [productSlugs, vendorSlugs, categoryEntries, eventSlugs, serviceSlugs] =
-    await Promise.all([
-      getProductSlugs(),
-      fetchVendorSitemapSlugs(),
-      fetchCategorySitemapEntries(),
-      availability.events ? fetchEventSitemapSlugs() : Promise.resolve([]),
-      availability.services ? fetchServiceSitemapSlugs() : Promise.resolve([]),
-    ]);
+  const [productSlugs, vendorSlugs, categoryEntries, eventSlugs, serviceSlugs] = await Promise.all([
+    getProductSlugs(),
+    fetchVendorSitemapSlugs(),
+    fetchCategorySitemapEntries(),
+    availability.events ? fetchEventSitemapSlugs() : Promise.resolve([]),
+    availability.services ? fetchServiceSitemapSlugs() : Promise.resolve([]),
+  ]);
 
   // Ids are positional and stable: products take 1..productChunks (at least one slot), then
   // vendors, events, categories, services each keep a fixed id. Empty kinds are only left out

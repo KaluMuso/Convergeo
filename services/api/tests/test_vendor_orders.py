@@ -331,7 +331,7 @@ def test_cod_order_shows_checkout_phone_to_its_own_shop(
     assert response.json()["customer_phone"] == "+260971234567"
 
 
-def test_cod_order_prefers_the_profile_phone(
+def test_cod_order_prefers_the_checkout_phone_over_the_profile_phone(
     monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
 ) -> None:
     _seed_vendors(fake_client)
@@ -339,6 +339,19 @@ def test_cod_order_prefers_the_profile_phone(
     fake_client.tables["profiles"].rows.append({"id": CUSTOMER_ID, "phone": "+260961111111"})
     fake_client.tables["checkout_groups"].rows.append(
         {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.json()["customer_phone"] == "+260971234567"
+
+
+def test_cod_order_falls_back_to_the_profile_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["profiles"].rows.append({"id": CUSTOMER_ID, "phone": "+260961111111"})
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": None}
     )
     response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
     assert response.json()["customer_phone"] == "+260961111111"

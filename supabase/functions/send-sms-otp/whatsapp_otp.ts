@@ -1,0 +1,107 @@
+// OTP over the official WhatsApp Cloud API (authentication template).
+// Never WAHA (D35). Default OFF; email and Google sign-in are the fallback (SMS is parked).
+import { maskPhoneTail } from "./logging.ts";
+
+type Env = Record<string, string | undefined>;
+export type WhatsAppOtpResult = { ok: true } | { ok: false; reason: string };
+
+const FETCH_MS = 2_500;
+const DEFAULT_API_VERSION = "v23.0";
+const DEFAULT_TEMPLATE = "otp_login";
+const LIMIT_PER_WINDOW = 3;
+const WINDOW_MS = 10 * 60_000;
+const recent = new Map<string, number[]>();
+
+export function whatsappOtpEnabled(env: Env): boolean {
+  // Explicit opt-in only; credentials alone never turn this on. WHATSAPP_SEND_ENABLED is the
+  // same master kill switch the API uses, so one switch covers every WhatsApp send.
+  return env.SMS_OTP_WHATSAPP_ENABLED === "true" &&
+    env.WHATSAPP_SEND_ENABLED === "true" &&
+    Boolean(env.WHATSAPP_TOKEN || env.WHATSAPP_ACCESS_TOKEN) &&
+    Boolean(env.WHATSAPP_PHONE_NUMBER_ID);
+}
+
+/** Best-effort per-isolate limiter. Supabase Auth's own limits stay authoritative. */
+export function whatsappOtpAllowed(phone: string, now = Date.now()): boolean {
+  const hits = (recent.get(phone) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (hits.length >= LIMIT_PER_WINDOW) {
+    recent.set(phone, hits);
+    return false;
+  }
+  hits.push(now);
+  recent.set(phone, hits);
+  if (recent.size > 5_000) {
+    // Drop only expired entries, so flooding with new numbers cannot reset live counters.
+    for (const [key, times] of recent) {
+      if (times.every((t) => now - t >= WINDOW_MS)) recent.delete(key);
+    }
+  }
+  return true;
+}
+
+/** Same fail-closed allowlist as the API: empty/unset = nobody, "*" = everyone. */
+export function whatsappOtpRecipientAllowed(to: string, env: Env): boolean {
+  const items = (env.WHATSAPP_PROD_ALLOWLIST ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (items.includes("*")) return true;
+  const digits = to.replace(/\D/g, "");
+  return digits.length > 0 && items.some((v) => v.replace(/\D/g, "") === digits);
+}
+
+export function resetWhatsAppOtpLimiter(): void {
+  recent.clear();
+}
+
+export function buildWhatsAppOtpBody(to: string, otp: string, env: Env) {
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: to.replace(/^\+/, ""),
+    type: "template",
+    template: {
+      name: env.WHATSAPP_OTP_TEMPLATE || DEFAULT_TEMPLATE,
+      language: { code: env.WHATSAPP_OTP_LANGUAGE || "en" },
+      components: [
+        { type: "body", parameters: [{ type: "text", text: otp }] },
+        {
+          type: "button",
+          sub_type: "url",
+          index: "0",
+          parameters: [{ type: "text", text: otp }],
+        },
+      ],
+    },
+  };
+}
+
+export async function sendWhatsAppOtp(
+  to: string,
+  otp: string,
+  env: Env,
+  fetchImpl: typeof fetch,
+): Promise<WhatsAppOtpResult> {
+  const token = env.WHATSAPP_TOKEN || env.WHATSAPP_ACCESS_TOKEN;
+  const phoneId = env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneId || !/^\d+$/.test(phoneId)) return { ok: false, reason: "not_configured" };
+  const version = env.WHATSAPP_API_VERSION || DEFAULT_API_VERSION;
+  const url = `https://graph.facebook.com/${version}/${phoneId}/messages`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_MS);
+  try {
+    const res = await fetchImpl(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(buildWhatsAppOtpBody(to, otp, env)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, reason: `http_${res.status}` };
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function maskedRecipient(to: string): string {
+  return maskPhoneTail(to);
+}

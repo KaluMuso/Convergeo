@@ -3,6 +3,7 @@
 Status: DRAFT for review (Codex review required before any code). Owner: King. Scope: WhatsApp **Cloud API only**. WAHA is not used for any of this (the D35 intake lane is retired by this program, see section 7; D35 Amendment A, Channel posting, is untouched and out of scope).
 
 **Update, 21 Dec 2026 (King):**
+
 - **SMS is dropped** until there are paying customers. Channels are WhatsApp Cloud API, then email. Anywhere this design said "fallback to SMS" now means email. Sign-in codes go over WhatsApp (Authentication template, copy-code button); email and Google sign-in stay as the other ways in. Built in #1698.
 - **Review rule until Codex is back (~27 Dec):** WhatsApp, notifications, OTP, orders and migrations merge on Duet SAFE plus Grok Build SAFE at the same head. Payouts, refunds, ledger and Lenco money wait for Codex. UI and copy stay Sonnet plus green CI.
 - **Phase A order (section 8.1):** a) vendor "hi" menu and My orders (view, Accept, Ready), b) add a product as a draft listing (photo, name, price) approved in the app, c) My shop (hours, landmark, logo), d) stock plus and minus, e) customer order status and tracking, f) rider jobs and pickup code. Each is one PR behind a flag (default off) and the prod allowlist. Payout, bank and KYC changes never go through WhatsApp.
