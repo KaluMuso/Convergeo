@@ -42,7 +42,9 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 def _orders(client: Any, vendor_id: str) -> list[dict[str, Any]]:
     response = (
         client.table("orders")
-        .select("id, status, fulfilment, total_ngwee")
+        .select(
+            "id, status, fulfilment, delivery_fee_ngwee, order_items(qty, unit_price_ngwee)"
+        )
         .eq("vendor_id", vendor_id)
         .in_("status", list(_OPEN_STATUSES))
         .order("created_at")
@@ -52,6 +54,15 @@ def _orders(client: Any, vendor_id: str) -> list[dict[str, Any]]:
     return _rows(response)
 
 
+def _total_ngwee(order: dict[str, Any]) -> int:
+    """Items plus delivery: ``orders`` has no total column."""
+    items = order.get("order_items")
+    lines = items if isinstance(items, list) else []
+    return sum(int(row["qty"]) * int(row["unit_price_ngwee"]) for row in lines) + int(
+        order.get("delivery_fee_ngwee") or 0
+    )
+
+
 def _format_orders(orders: list[dict[str, Any]]) -> str:
     if not orders:
         return "No orders waiting. Reply ORDERS any time."
@@ -59,8 +70,7 @@ def _format_orders(orders: list[dict[str, Any]]) -> str:
     for order in orders[:_SHOWN]:
         code = str(order.get("id") or "")[:8]
         status = str(order.get("status") or "")
-        total = order.get("total_ngwee")
-        amount = format_k(int(total)) if isinstance(total, int) else ""
+        amount = format_k(_total_ngwee(order))
         lines.append(f"{code} {status} {amount}".strip())
     if len(orders) > _SHOWN:
         lines.append(f"{len(orders) - _SHOWN} more in the app.")
