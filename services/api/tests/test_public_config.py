@@ -260,6 +260,7 @@ def test_storefront_config_returns_platform_config_values(
         "services_live": False,
         "events_live": False,
         "pilot_max_order_ngwee": None,
+        "product_questions_enabled": False,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
 
@@ -306,4 +307,5 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "services_live": False,
         "events_live": False,
         "pilot_max_order_ngwee": None,
+        "product_questions_enabled": False,
     }

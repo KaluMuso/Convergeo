@@ -120,13 +120,13 @@ export default async function ThemePresetsPage({ params }: PageProps) {
                 style={{ backgroundColor: ground }}
               >
                 <span
-                  className="inline-flex min-h-9 items-center rounded-md px-3 text-xs font-semibold"
+                  className="inline-flex min-h-11 items-center rounded-md px-3 text-xs font-semibold"
                   style={{ backgroundColor: primary, color: "#ffffff" }}
                 >
                   {t("sampleCta")}
                 </span>
                 <span
-                  className="inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium"
+                  className="inline-flex min-h-11 items-center rounded-md px-3 text-xs font-medium"
                   style={{ backgroundColor: `${accent}1a`, color: accent }}
                 >
                   {t("roles.accent")}
