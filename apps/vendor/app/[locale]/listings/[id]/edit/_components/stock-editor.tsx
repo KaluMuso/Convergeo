@@ -15,6 +15,15 @@ type Props = {
   client: ReturnType<typeof createManageClient>;
 };
 
+/**
+ * Field chrome has to live in this file. The vendor Tailwind build does not
+ * scan packages/ui, so Input and Select classes used only there are dropped
+ * and the boxes disappear on a 360px column (no fill, no border, clipped by
+ * the page's overflow). These are design tokens, not new colours.
+ */
+const STOCK_FIELD =
+  "box-border h-11 min-h-11 w-full min-w-0 max-w-full rounded border border-border-input bg-surface px-4 text-body text-text placeholder:text-text-3";
+
 export function StockEditor({ listingId, ownerId, client }: Props) {
   const t = useTranslations("vendor.listings.manage.stock");
   const [stock, setStock] = useState<StockContext | null>(null);
@@ -127,7 +136,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   return (
     <section
       id="stock"
-      className="space-y-3 rounded-lg border border-border p-3"
+      className="min-w-0 max-w-full space-y-3 rounded-lg border border-border bg-surface p-3 text-text"
       aria-label={t("heading")}
     >
       <h2 className="font-medium">{t("heading")}</h2>
@@ -138,6 +147,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
         type="button"
         variant="secondary"
         size="sm"
+        className="w-full min-w-0 sm:w-auto"
         loadingLabel={t("refresh")}
         disabled={busy}
         onClick={() => void refresh()}
@@ -147,11 +157,18 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       {stock?.stock_mode === "tracked" ? (
         <>
           <p>{t("units", { unit: stock.sale_unit, step: stock.unit_step_milli })}</p>
-          <fieldset disabled={busy || pending !== null} className="space-y-2">
+          <fieldset
+            disabled={busy || pending !== null}
+            className="m-0 flex w-full min-w-0 max-w-full flex-col gap-2 border-0 p-0"
+          >
             {stock.branch_tracked ? (
-              <label className="flex flex-col gap-1 text-sm">
+              <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
                 {t("branch")}
-                <Select value={location} onChange={(event) => setLocation(event.target.value)}>
+                <Select
+                  className={STOCK_FIELD}
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                >
                   <option value="">{t("choose")}</option>
                   {stock.branches.map((branch) => (
                     <option
@@ -171,17 +188,19 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                 {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
               </>
             )}
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
               {t("delta")}
               <Input
+                className={STOCK_FIELD}
                 value={delta}
                 inputMode="numeric"
                 onChange={(event) => setDelta(event.target.value)}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
               {t("reason")}
               <Input
+                className={STOCK_FIELD}
                 value={reason}
                 maxLength={240}
                 onChange={(event) => setReason(event.target.value)}
@@ -190,6 +209,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
           </fieldset>
           <Button
             type="button"
+            className="w-full min-w-0 sm:w-auto"
             loadingLabel={t("apply")}
             disabled={busy}
             onClick={() => void submit()}

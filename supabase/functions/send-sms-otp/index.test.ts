@@ -2,7 +2,7 @@ import { assertEquals, assertThrows } from "jsr:@std/assert";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { resolveAtEnvironment, resolveAtMessagingUrl } from "./at_config.ts";
 import { classifyRecipientStatus, sendAtSms } from "./at_client.ts";
-import { handleSendSmsOtp } from "./index.ts";
+import { handleSendSmsOtp } from "./handler.ts";
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import { otpRecipient, verifySendSmsHook } from "./hook.ts";
@@ -150,7 +150,8 @@ Deno.test("handleSendSmsOtp sends OTP via Africa's Talking on valid hook", async
   );
 
   assertEquals(response.status, 200);
-  assertEquals(await response.text(), "");
+  assertEquals(await response.text(), "{}");
+  assertEquals(response.headers.get("content-type"), "application/json");
   assertEquals(calls.length, 1);
   assertEquals(calls[0]?.url, "https://api.sandbox.africastalking.com/version1/messaging");
 
@@ -784,4 +785,38 @@ Deno.test("provider failure never falls back to WAHA or any second provider", as
       );
     }
   }
+});
+
+Deno.test("whatsapp transport sends the code to new_phone, not the old phone, through the signed hook", async () => {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    if (String(input).includes("/rest/v1/rpc/whatsapp_otp_try_acquire")) {
+      return new Response('"ok"', { status: 200 });
+    }
+    calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    return new Response("{}", { status: 200 });
+  };
+  const response = await makeHookRequest(
+    {
+      user: { phone: "260971000001", new_phone: "260971000002" },
+      sms: { otp: "87654321" },
+    },
+    {},
+    fetchImpl,
+    {
+      SEND_SMS_HOOK_SECRET: HOOK_SECRET,
+      SMS_OTP_TRANSPORT: "whatsapp",
+      SMS_OTP_WHATSAPP_ENABLED: "true",
+      WHATSAPP_SEND_ENABLED: "true",
+      WHATSAPP_PROD_ALLOWLIST: "*",
+      WHATSAPP_OTP_ALLOW_ALL: "true",
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "s".repeat(40),
+      WHATSAPP_TOKEN: "t".repeat(20),
+      WHATSAPP_PHONE_NUMBER_ID: "1431282673411399",
+    },
+  );
+  assertEquals(response.status, 200);
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0]?.body.to, "260971000002");
 });

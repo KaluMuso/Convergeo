@@ -30,7 +30,7 @@
       },
       "marketplace": {
         "heading": "Marketplace role",
-        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. Services, events, and supplies are not part of the live shop yet. We facilitate payments and escrow but are not the seller unless explicitly stated."
+        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. We facilitate payments and escrow but are not the seller unless explicitly stated."
       },
       "escrow": {
         "heading": "Escrow & payments",
@@ -42,7 +42,8 @@
       },
       "orders": {
         "heading": "Orders & delivery",
-        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account. Cash on delivery may be offered for eligible orders up to K500."
+        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account.",
+        "codNote": "Cash on delivery may be offered for eligible orders up to K500."
       },
       "tax": {
         "heading": "Tax posture",

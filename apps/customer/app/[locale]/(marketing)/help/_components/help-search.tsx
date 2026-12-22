@@ -52,7 +52,7 @@ export function HelpSearch({ index, locale }: HelpSearchProps) {
           type="search"
           value={query}
           placeholder={t("search.placeholder")}
-          className="h-12 w-full rounded-lg border border-border bg-surface px-4 font-body text-text placeholder:text-text-3 focus-visible:shadow-focusRing focus-visible:outline-none"
+          className="min-h-11 h-12 w-full max-w-full rounded-lg border border-border bg-surface px-4 font-body text-text placeholder:text-text-3 focus-visible:shadow-focusRing focus-visible:outline-none"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>

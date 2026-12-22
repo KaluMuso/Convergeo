@@ -93,6 +93,7 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
+      "titleProducts": "Shop products in Zambia",
       "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery."
     },
     "serviceBar": {
@@ -173,6 +174,13 @@
       "title": "Shop by category",
       "viewAll": "All categories",
       "browseLabel": "Browse {category}"
+    },
+    "mobileFooter": {
+      "navLabel": "Site links",
+      "terms": "Terms",
+      "returns": "Returns",
+      "help": "Help",
+      "contact": "Contact"
     },
     "rails": {
       "newTitle": "New on Convergeo",
@@ -471,7 +479,7 @@
     },
     "support": {
       "heading": "Need help from Convergeo?",
-      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00. Closed Sundays and public holidays.",
       "phone": "Call support",
       "whatsapp": "WhatsApp support",
       "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."

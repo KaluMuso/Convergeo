@@ -75,7 +75,10 @@ test.describe("staging batch Q6 @staging", () => {
       await startInputs.nth(1).fill(ends);
       const capacity = page.getByRole("spinbutton").first();
       if (await capacity.isVisible()) await capacity.fill("200");
-      await page.getByRole("button", { name: /^save|create/i }).first().click();
+      await page
+        .getByRole("button", { name: /^save|create/i })
+        .first()
+        .click();
       await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit/, { timeout: 60_000 });
       const match = page.url().match(/\/events\/([0-9a-f-]+)\/edit/);
       if (!match) throw new Error("event id not found after create");
@@ -85,16 +88,25 @@ test.describe("staging batch Q6 @staging", () => {
 
     await test.step("organiser adds tier ticket type with 3 price tiers", async () => {
       await page.goto(urlOn(requireVendorBaseUrl(), `/events/${eventId}/tickets`));
-      await page.getByRole("button", { name: /add|new ticket|create/i }).first().click();
-      await page.getByLabel(/kind|type/i).selectOption("tier").catch(async () => {
-        await page.locator("select").first().selectOption("tier");
-      });
+      await page
+        .getByRole("button", { name: /add|new ticket|create/i })
+        .first()
+        .click();
+      await page
+        .getByLabel(/kind|type/i)
+        .selectOption("tier")
+        .catch(async () => {
+          await page.locator("select").first().selectOption("tier");
+        });
       await page.getByRole("textbox", { name: /name/i }).first().fill("Tiered admission");
       await page.getByRole("textbox", { name: /price/i }).first().fill("80");
       await page.getByRole("button", { name: /^save/i }).first().click();
       const tierTypeRow = page.getByText("Tiered admission").first();
       await expect(tierTypeRow).toBeVisible({ timeout: 30_000 });
-      await page.getByRole("button", { name: /pricing|tiers/i }).first().click();
+      await page
+        .getByRole("button", { name: /pricing|tiers/i })
+        .first()
+        .click();
       // Tier rows are the `li.items-end` rows; the enclosing ticket-type <li> also contains
       // the early-bird price input, so match on the row's own class and require a quantity input.
       const tierItems = page.locator("li.items-end").filter({
@@ -116,7 +128,10 @@ test.describe("staging batch Q6 @staging", () => {
       skipIfMissing(missingStagingQaPersona("customer"), "customer login");
       await loginStagingQaCustomer(page);
       await page.goto(path(`/search?q=${encodeURIComponent(eventTitle)}`));
-      await page.getByRole("link", { name: new RegExp(eventTitle, "i") }).first().click();
+      await page
+        .getByRole("link", { name: new RegExp(eventTitle, "i") })
+        .first()
+        .click();
       await expect(page).toHaveURL(/\/e\//);
       const picker = page.locator('section[aria-labelledby^="ticket-picker-"]');
       await expect(picker).toBeVisible({ timeout: 30_000 });
@@ -179,7 +194,10 @@ test.describe("staging batch Q6 @staging", () => {
       await page.locator("select").first().selectOption("beauty");
       await page.locator("textarea").first().fill("Staging batch Q6 — express manicure.");
       await page.getByRole("textbox", { name: /area/i }).fill("Lusaka, Woodlands");
-      await page.getByRole("textbox", { name: /from price|price/i }).first().fill("150");
+      await page
+        .getByRole("textbox", { name: /from price|price/i })
+        .first()
+        .fill("150");
       await page.getByRole("checkbox", { name: /book online|bookable/i }).check();
       await page.getByLabel(/booking price/i).fill("150");
       const createResponse = page.waitForResponse(

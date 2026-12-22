@@ -822,13 +822,13 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Type how many to add or take away. A positive number adds stock you just received. A negative number removes stock. This is a change, not a new total. Stock already promised to buyers is not included. You cannot change how this item is sold here. Only the shop that owns this stock can add another branch.",
         "refresh": "Refresh availability",
-        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
+        "units": "Sold by the {unit}. If the step is 1000, one tap is one whole {unit}. This step is {step}.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
-        "pooled": "Available pooled stock: {qty}",
+        "pooled": "In stock now: {qty}",
         "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
@@ -1165,6 +1165,39 @@
       "previewAccent": "New arrivals"
     }
   },
+  "taxIds": {
+    "tpin": {
+      "sectionTitle": "⚠ ZRA tax ID",
+      "intro": "⚠ Your 10-digit ZRA TPIN is printed on the buyer's payment receipt when you provide it.",
+      "label": "⚠ ZRA TPIN",
+      "placeholder": "⚠ e.g. 1002 003 004",
+      "help": "⚠ Optional. Enter all 10 digits; spaces are fine. Leave blank to remove it.",
+      "save": "⚠ Save TPIN",
+      "saving": "⚠ Saving…",
+      "saved": "⚠ TPIN saved. It will appear on new receipts."
+    },
+    "smartInvoice": {
+      "heading": "⚠ ZRA Smart Invoice",
+      "intro": "⚠ Optional. If you issued a ZRA Smart Invoice for this order, add its number here so it appears on the buyer's receipt.",
+      "label": "⚠ ZRA Smart Invoice no.",
+      "help": "⚠ Up to 64 characters: letters, digits, spaces, and . / _ -",
+      "whenPaid": "⚠ You can add a Smart Invoice number after the order is paid or marked pay-on-delivery.",
+      "save": "⚠ Save Smart Invoice no.",
+      "saving": "⚠ Saving…",
+      "saved": "⚠ Smart Invoice number saved for this order."
+    },
+    "errors": {
+      "unavailable": "⚠ Tax ID fields are not available yet. Try again later — your details are not hidden.",
+      "noBusiness": "⚠ Link your shop to a registered business before adding a TPIN.",
+      "notOwner": "⚠ Only the business owner can change the TPIN.",
+      "orderNotPaid": "⚠ You can only add a Smart Invoice number on a paid or pay-on-delivery order that is not cancelled.",
+      "tpinInvalid": "⚠ Enter exactly 10 digits, or leave the field blank to clear it.",
+      "tpinTaken": "⚠ This TPIN is already registered to another business. Check the number or contact support.",
+      "smartInvoiceInvalid": "⚠ Use letters, digits, spaces, and . / _ - only (up to 64 characters), or leave blank to clear.",
+      "loadFailed": "⚠ Could not load tax details. Try again.",
+      "saveFailed": "⚠ Could not save. Try again."
+    }
+  },
   "orders": {
     "meta": {
       "title": "⚠ Order detail — Convergeo Vendor",
@@ -1337,6 +1370,10 @@
         "unknown": {
           "title": "Check this order",
           "body": "Refresh to see the latest status."
+        },
+        "waitingForRider": {
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
         },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
@@ -1673,6 +1710,7 @@
       "awaitConfirmation": "Fyafika — ukulolela kasitoma",
       "done": "Fyapwa",
       "cancelled": "Fyafumishiwapo",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
@@ -3033,7 +3071,10 @@
       "whatsappOptIn": "⚠ Send new-order alerts on WhatsApp",
       "whatsappStopHint": "⚠ Reply STOP to opt out.",
       "whatsappSaving": "⚠ Saving…",
-      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
+      "email": "⚠ Email",
+      "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
       "heading": "⚠ Payout method",
@@ -3374,7 +3415,12 @@
     "title": "My businesses & shops",
     "intro": "Run every branch of your business from one account. Each shop has its own storefront, stock, payout number and plan.",
     "loading": "Loading your businesses…",
+    "errorTitle": "Could not load your businesses",
+    "retry": "Try again",
     "disabled": "Multiple shops are not available yet.",
+    "disabledTitle": "Multiple shops not available",
+    "emptyTitle": "No businesses yet",
+    "emptyBody": "Once your business profile is set up, you can manage shops and branches here.",
     "primary": "Main shop",
     "acting": "You are working here",
     "payoutHold": "Payouts for this shop are on hold until our team checks the shared Mobile Money number.",

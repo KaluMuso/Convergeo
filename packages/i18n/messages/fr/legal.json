@@ -14,8 +14,10 @@
       "vendorAgreement": "Contrat vendeur",
       "help": "Centre d'aide",
       "contact": "Nous contacter",
-      "sell": "Commencer à vendre"
-    }
+      "sell": "Commencer à vendre",
+      "bookAVisit": "Planifier une visite"
+    },
+    "paymentNote": "Mobile Money (MTN et Airtel)"
   },
   "terms": {
     "title": "Conditions d'utilisation",
@@ -27,7 +29,7 @@
       },
       "marketplace": {
         "heading": "Rôle de la place de marché",
-        "body": "Convergeo est une plateforme de découverte et de commerce. Pendant le pilote, les vendeurs publient leurs propres produits. Les services, les événements et les fournitures ne font pas encore partie de la boutique en ligne. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
+        "body": "Convergeo est une plateforme de découverte et de commerce. Pendant le pilote, les vendeurs publient leurs propres produits. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
       },
       "escrow": {
         "heading": "Séquestre et paiements",
@@ -39,7 +41,8 @@
       },
       "orders": {
         "heading": "Commandes et livraison",
-        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte. Le paiement à la livraison peut être proposé pour les commandes éligibles jusqu'à K500."
+        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte.",
+        "codNote": "Le paiement à la livraison peut être proposé pour les commandes éligibles jusqu'à K500."
       },
       "tax": {
         "heading": "Régime fiscal",

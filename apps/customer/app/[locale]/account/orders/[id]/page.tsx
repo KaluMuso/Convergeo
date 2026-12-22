@@ -256,7 +256,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? (
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
-              delivery={courierDelivery}
+              // Paid by mobile money at the door: no cash is owed, so the cash line must go.
+              delivery={
+                doorPayment?.settled_via === "mobile_money"
+                  ? { ...courierDelivery, cod_amount_ngwee: 0 }
+                  : courierDelivery
+              }
               locale={locale}
               labels={{
                 title: t("courier.title"),
@@ -270,10 +275,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                   failed: t("courier.statuses.failed"),
                   cancelled: t("courier.statuses.cancelled"),
                 },
-                codDue: (amount) =>
-                  doorPayment
-                    ? t("doorPay.amountDue", { amount })
-                    : t("courier.codDue", { amount }),
+                // Cash is always the stated way to pay; mobile money is an extra
+                // option offered by the door-payment block when the flag is on.
+                codDue: (amount) => t("courier.codDue", { amount }),
                 handoverTitle: t("courier.handoverTitle"),
                 handoverBody: t("courier.handoverBody"),
                 handoverAria: (code) => t("courier.handoverAria", { code }),

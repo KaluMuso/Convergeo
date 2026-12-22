@@ -399,7 +399,8 @@ def test_live_channels_follow_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert live_channels_from_env() == frozenset({"email"})
     for name, value in (("AT_API_KEY", "k"), ("AT_USERNAME", "u"), ("AT_SENDER_ID", "s")):
         monkeypatch.setenv(name, value)
-    assert live_channels_from_env() == frozenset({"email", "sms"})
+    # SMS is parked (21 Dec 2026): Africa's Talking credentials alone never make it live.
+    assert live_channels_from_env() == frozenset({"email"})
 
 
 @pytest.mark.asyncio

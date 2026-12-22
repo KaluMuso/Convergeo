@@ -238,8 +238,10 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261214180000",
     "20261214200000",
     "20261219200000",
-    "20261219230000",
     "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222170000",
 ]
 
 
@@ -283,7 +285,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 238
+    assert len(sql_files) == len(migrations) == 239
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -373,12 +375,13 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     product_questions_pending = ["20261214180000"]
     pilot_hide = ["20261214200000"]
     business_archetypes_more = ["20261219200000"]
-    whatsapp_inbound = ["20261219230000"]
+    whatsapp_inbound = ["20261222170000"]
     wholesale_buyer = ["20261220120000"]
+    whatsapp_otp_send_limit = ["20261221220000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-99:] == (
+    assert actual_versions[-100:] == (
         repairs
         + post_repair
         + queued_features
@@ -448,8 +451,9 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + product_questions_pending
         + pilot_hide
         + business_archetypes_more
-        + whatsapp_inbound
         + wholesale_buyer
+        + whatsapp_otp_send_limit
+        + whatsapp_inbound
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 
