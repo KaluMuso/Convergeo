@@ -158,7 +158,7 @@
       "otpAria": "Saisissez le code à 6 chiffres",
       "otpDigit": "Chiffre {position} sur {total}",
       "resend": "Envoyer un nouveau code",
-      "sayHiHint": "Le code n’arrive pas ? Ouvrez WhatsApp sur votre téléphone, vérifiez que vous êtes en ligne, puis touchez Renvoyer.",
+      "sayHiHint": "Le code n’arrive pas ? Ouvrez WhatsApp sur votre téléphone, vérifiez que vous êtes en ligne, puis touchez « {resend} ».",
       "sayHiLink": "Envoyez-nous Hi",
       "otherSignIn": "Utiliser l’e-mail ou Google",
       "resendIn": "Nouveau code dans {seconds} s",

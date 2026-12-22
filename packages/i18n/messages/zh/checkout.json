@@ -152,7 +152,7 @@
       "otpAria": "输入 6 位验证码",
       "otpDigit": "第 {position} 位，共 {total} 位",
       "resend": "重新发送验证码",
-      "sayHiHint": "没收到验证码？请在手机上打开 WhatsApp，确认网络在线，然后点按重新发送。",
+      "sayHiHint": "没收到验证码？请在手机上打开 WhatsApp，确认网络在线，然后点按“{resend}”。",
       "sayHiLink": "给我们发 Hi",
       "otherSignIn": "使用邮箱或 Google",
       "resendIn": "{seconds} 秒后可重发",

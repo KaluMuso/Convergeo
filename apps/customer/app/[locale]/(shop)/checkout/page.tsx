@@ -106,7 +106,10 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       otpAria: t("checkout.contact.otpAria"),
       otpDigitTemplate: String(t.raw("checkout.contact.otpDigit")),
       resend: t("checkout.contact.resend"),
-      sayHiHint: t("checkout.contact.sayHiHint"),
+      sayHiHint: String(t.raw("checkout.contact.sayHiHint")).replace(
+        "{resend}",
+        t("checkout.contact.resend"),
+      ),
       sayHiLink: t("checkout.contact.sayHiLink"),
       otherSignIn: t("checkout.contact.otherSignIn"),
       resendInTemplate: String(t.raw("checkout.contact.resendIn")),

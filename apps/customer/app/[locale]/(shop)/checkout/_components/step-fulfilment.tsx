@@ -356,7 +356,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       otpAria: messages.contact.otpAria,
       otpDigit: messages.contact.otpDigitTemplate,
       resend: messages.contact.resend,
-      sayHiHint: messages.contact.sayHiHint,
+      sayHiHint: messages.contact.sayHiHint?.replace("{resend}", messages.contact.resend ?? ""),
       sayHiLink: messages.contact.sayHiLink,
       otherSignIn: messages.contact.otherSignIn,
       resendIn: messages.contact.resendInTemplate,
