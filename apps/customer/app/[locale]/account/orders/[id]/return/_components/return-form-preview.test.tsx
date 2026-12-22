@@ -65,7 +65,7 @@ function answerLikeAnApi(url: string) {
           lane2_eligible: changeOfMind,
           fee_breakdown: changeOfMind ? { refund_ngwee: 12_300 } : {},
         }),
-      10,
+      100,
     );
   });
 }
@@ -75,7 +75,7 @@ describe("return preview requests", () => {
     request.mockImplementation(answerLikeAnApi);
 
     render(<ReturnForm orderId="ord-1" orderItemId="item-1" accessToken="token" labels={labels} />);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(request).toHaveBeenCalledTimes(2);
     expect(screen.getByText("K123.00")).toBeInTheDocument();
