@@ -540,7 +540,8 @@ async def run_search(
         )
         if facets is None:
             facets = compute_search_facets(
-                fold_listed_products(hits, listing_products),
+                hits,
+                listing_products=listing_products,
                 category_path=category_path,
                 price_min_ngwee=price_min_ngwee,
                 price_max_ngwee=price_max_ngwee,

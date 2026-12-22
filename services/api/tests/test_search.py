@@ -884,6 +884,7 @@ def test_search_folds_a_product_only_into_a_listing_that_passes_the_filters(
                 entity_id=product_id,
                 title="A4 Copy Paper Ream",
                 entity_kind="product",
+                category_path="office/paper",
                 price_min_ngwee=5_000,
                 price_max_ngwee=50_000,
                 score=1.2,
@@ -892,6 +893,7 @@ def test_search_folds_a_product_only_into_a_listing_that_passes_the_filters(
                 entity_id=listing_id,
                 title="A4 Copy Paper Ream",
                 entity_kind="listing",
+                category_path="office/paper",
                 price_min_ngwee=5_000,
                 price_max_ngwee=5_000,
                 score=1.0,
@@ -951,6 +953,12 @@ def test_search_folds_a_product_only_into_a_listing_that_passes_the_filters(
     )
     assert [hit.entity_kind for hit in result.results] == expected
     assert result.total == 1
+    # The category counts the pair once, whichever of the two survived.
+    if kind == "supplies":
+        assert result.facets is None
+    else:
+        assert result.facets is not None
+        assert [bucket.count for bucket in result.facets.categories] == [1]
 
 
 def _search_listing_hit(listing_id: UUID) -> SearchHit:

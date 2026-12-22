@@ -48,6 +48,8 @@ def listing_product_ids(client: Any, hits: Sequence[_Hit]) -> dict[str, str]:
 
 def fold_listed_products[T: _Hit](hits: list[T], listing_products: Mapping[str, str]) -> list[T]:
     """Drop a product when one of its listings is in this same list."""
+    if not listing_products:
+        return list(hits)
     covered = {
         listing_products[hit.entity_id]
         for hit in hits
