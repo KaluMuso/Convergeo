@@ -62,9 +62,5 @@ export default async function AccountListingQuoteDetailPage({ params }: PageProp
     notFound();
   }
 
-  return (
-    <div className="min-w-0 overflow-x-hidden" data-testid="account-quote-detail-page">
-      <QuoteDetailClient locale={locale} threadId={id} refreshKey={randomUUID()} />
-    </div>
-  );
+  return <QuoteDetailClient locale={locale} threadId={id} refreshKey={randomUUID()} />;
 }
