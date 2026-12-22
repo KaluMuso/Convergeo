@@ -18,6 +18,7 @@ export type TopUtilityBarLabels = {
   instagramAria: string;
   emailAria: string;
   whatsappAria: string;
+  whatsappLabel: string;
 };
 
 export type TopUtilityBarLinks = {
@@ -144,7 +145,7 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               aria-label={labels.whatsappAria}
             >
               <WhatsappIcon className="h-3.5 w-3.5 shrink-0" />
-              WhatsApp
+              {labels.whatsappLabel}
             </a>
           ) : null}
           <a

@@ -22,6 +22,7 @@ const labels = {
   instagramAria: "Instagram",
   emailAria: "Email",
   whatsappAria: "WhatsApp support",
+  whatsappLabel: "WhatsApp",
 };
 
 describe("TopUtilityBar X link", () => {

@@ -9,13 +9,13 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
-
 import {
   buildWhatsappLink,
   getSupportPhoneDisplay,
   getSupportPhoneTelHref,
 } from "../contact/_components/config";
 import { SupportChannelLinks } from "../contact/_components/support-channel-links";
+
 import { HelpSearch } from "./_components/help-search";
 import { buildSearchIndex, getAllArticles, isHelpArticleVisible } from "./_lib/content";
 

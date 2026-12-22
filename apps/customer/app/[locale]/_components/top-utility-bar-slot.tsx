@@ -44,6 +44,7 @@ export async function TopUtilityBarSlot({ locale }: TopUtilityBarSlotProps) {
         instagramAria: tCommon("utilityBar.instagramAria"),
         emailAria: tCommon("utilityBar.emailAria"),
         whatsappAria: tCommon("utilityBar.whatsappAria"),
+        whatsappLabel: tCommon("utilityBar.whatsappLabel"),
       }}
       links={{
         phoneHref: getSupportPhoneTelHref(),

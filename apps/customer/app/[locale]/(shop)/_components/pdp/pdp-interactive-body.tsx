@@ -20,10 +20,10 @@ import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
 import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
-import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
+import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { PdpWishlistButton } from "./pdp-wishlist-button";
 import { useListingPurchase } from "./use-listing-purchase";
 import {
