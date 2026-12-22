@@ -133,12 +133,10 @@ describe("loadNamespace", () => {
     expect(getLoadedNamespaceKeys()).toContain("bem:auth");
   });
 
-  it("deep-merges bem admin overlay over English", async () => {
-    const admin = (await loadNamespace("bem", "admin")) as {
-      accessDenied?: { signInLink?: string };
-    };
-    expect(admin.accessDenied?.signInLink).toBe("Ingilani na akanshi");
-    expect(getLoadedNamespaceKeys()).toContain("bem:admin");
+  it("falls back to English when locale namespace file is missing", async () => {
+    const admin = (await loadNamespace("bem", "admin")) as { title?: string };
+    expect(admin).toBeTruthy();
+    expect(getLoadedNamespaceKeys()).toContain("en:admin");
   });
 
   it("deep-merges Phase-1 bem catalog over English for non-critical keys", async () => {

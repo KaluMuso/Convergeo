@@ -24,8 +24,8 @@ describe("loadRawNamespace", () => {
   });
 
   it("returns null when the locale has no file for the namespace (no fallback)", async () => {
-    // Raw access must NOT fall back to English — clips is still absent for bem.
-    expect(await loadRawNamespace("bem", "clips")).toBeNull();
+    // Raw access must NOT fall back to English — admin is still absent for bem.
+    expect(await loadRawNamespace("bem", "admin")).toBeNull();
   });
 
   it("returns bem catalog overlay without English merge (Phase-1 file exists)", async () => {
@@ -56,7 +56,7 @@ describe("localeNamespaceKeys", () => {
     const bemEvents = await localeNamespaceKeys("bem", "events");
     expect(bemEvents).toContain("ticketPurchase.earlyBird");
     expect(bemEvents).toEqual(enKeys);
-    expect(await localeNamespaceKeys("bem", "clips")).toEqual([]);
+    expect(await localeNamespaceKeys("bem", "admin")).toEqual([]);
     const bemCatalog = await localeNamespaceKeys("bem", "catalog");
     expect(bemCatalog).toContain("home.hero.escrowStep1");
   });
