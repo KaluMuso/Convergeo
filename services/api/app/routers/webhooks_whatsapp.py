@@ -440,7 +440,7 @@ def _handle_opt_keyword(
             "whatsapp support inbound",
             extra={
                 "event": "unknown_sender",
-                "from_phone": phone,
+                "from_phone_masked": _mask_phone(phone),
                 "keyword": normalized,
             },
         )
@@ -472,23 +472,63 @@ def _handle_opt_keyword(
     return True
 
 
+def _mask_phone(phone: str) -> str:
+    """Last 3 digits only, for logs (never the full number)."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    return f"***{digits[-3:]}" if digits else "unknown"
+
+
+def _id_tail(value: object) -> str | None:
+    """Last 6 characters of a WhatsApp message id. A wamid base64-encodes the phone number."""
+    return value[-6:] if isinstance(value, str) and value else None
+
+
 def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
-    body: str | None = None
+    """Log that an unmatched inbound message arrived, never what it said.
+
+    The message text is customer content and can hold names, numbers or addresses, so only its
+    length is logged. The type and masked sender are enough to count and triage.
+    """
+    body_length: int | None = None
     text = message.get("text")
     if isinstance(text, dict):
         raw_body = text.get("body")
         if isinstance(raw_body, str):
-            body = raw_body[:500]
+            body_length = len(raw_body)
     logger.info(
         "whatsapp support inbound",
         extra={
             "event": "unknown_inbound",
-            "from_phone": phone,
+            "from_phone_masked": _mask_phone(phone),
             "message_type": message.get("type"),
-            "body": body,
-            "message_id": message.get("id"),
+            "body_length": body_length,
+            "message_id_tail": _id_tail(message.get("id")),
         },
     )
+
+
+def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Meta error code + title for a status callback, safe to log.
+
+    Only the numeric code and the short title. Never recipient_id, the free-text message
+    or error_data.details (those can echo a phone number), and never any token.
+    """
+    errors = item.get("errors")
+    if not isinstance(errors, list):
+        return []
+    summary: list[dict[str, Any]] = []
+    for err in errors[:5]:
+        if not isinstance(err, dict):
+            continue
+        code = err.get("code")
+        title = err.get("title")
+        summary.append(
+            {
+                "code": code if isinstance(code, int) and not isinstance(code, bool) else None,
+                "title": title[:120] if isinstance(title, str) else None,
+            }
+        )
+    return summary
 
 
 def _process_statuses(client: Any, statuses: list[Any]) -> None:
@@ -503,7 +543,12 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
         if row is None:
             logger.warning(
                 "whatsapp status for unknown outbox message",
-                extra={"whatsapp_message_id": message_id, "status": status},
+                extra={
+                    # A wamid base64-encodes the recipient number: keep only a short tail.
+                    "whatsapp_message_id_tail": _id_tail(message_id),
+                    "status": status,
+                    "meta_errors": _status_error_summary(item),
+                },
             )
             continue
         updated = _apply_status_update(client, row, status)
