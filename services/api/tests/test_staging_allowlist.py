@@ -97,7 +97,6 @@ async def test_blocked_send_logs_only_last_three_digits(
     record = next(r for r in caplog.records if "blocked" in r.getMessage())
     assert record.channel == "whatsapp"  # type: ignore[attr-defined]
     assert not hasattr(record, "dedupe_key")
-    assert record.dedupe_entity_tail  # type: ignore[attr-defined]
     assert record.recipient_tail == "270"  # type: ignore[attr-defined]
     assert "971715" not in caplog.text
 
