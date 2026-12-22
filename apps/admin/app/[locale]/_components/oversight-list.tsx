@@ -260,25 +260,16 @@ function PackageLines({
     <span className="mt-1 block text-xs text-text-2" data-testid="oversight-service-packages">
       {t("packages", { count: rows.length })}
       {rows.map((row) => (
-        <span key={row.id} className="flex flex-wrap items-center gap-2 py-0.5">
-          <span>
-            {t("packageLine", {
-              name: row.name,
-              price:
-                typeof row.price_ngwee === "number" && Number.isInteger(row.price_ngwee)
-                  ? formatK(row.price_ngwee)
-                  : t("packagePriceQuote"),
-              days: row.delivery_days ?? 0,
-              status: row.status,
-            })}
-          </span>
-          {row.status ? (
-            <AdminStatusPill
-              label={row.status}
-              tone={adminStatusToneFromKey(row.status)}
-              className="normal-case"
-            />
-          ) : null}
+        <span key={row.id} className="block py-0.5">
+          {t("packageLine", {
+            name: row.name,
+            price:
+              typeof row.price_ngwee === "number" && Number.isInteger(row.price_ngwee)
+                ? formatK(row.price_ngwee)
+                : t("packagePriceQuote"),
+            days: row.delivery_days ?? 0,
+            status: row.status,
+          })}
         </span>
       ))}
     </span>

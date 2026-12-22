@@ -281,7 +281,7 @@ export function StepReview({
   };
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>

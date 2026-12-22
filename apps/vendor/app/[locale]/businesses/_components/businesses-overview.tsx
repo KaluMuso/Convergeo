@@ -11,15 +11,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { readActingBranch, writeActingBranch } from "../../../../lib/acting-branch";
 import { getVendorStorefrontUrl } from "../../../../lib/customer-app";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorPageSkeleton } from "../../_components/page-skeleton";
 import { branchErrorKey } from "../_lib/branch-errors";
 import {
   createBusinessesClient,
   isAllowedEvidence,
   type Business,
 } from "../_lib/businesses-client";
-
-import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
-import { VendorPageSkeleton } from "../../_components/page-skeleton";
 
 import { BranchEvidence } from "./branch-evidence";
 

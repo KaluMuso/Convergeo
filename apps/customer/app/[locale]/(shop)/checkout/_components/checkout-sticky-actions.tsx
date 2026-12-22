@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 
 type CheckoutStickyActionsProps = {
   children: ReactNode;
-  /** Extra bottom padding so long forms clear the tab bar / home indicator. */
   className?: string;
 };
 
 /**
  * Keeps primary checkout CTAs visible on long steps at 360px without horizontal
- * scroll. Pairs with step bodies that use `pb-28` when sticky actions are present.
+ * scroll. It sits in the flow as the step's last block, so no extra padding is
+ * needed below the step body.
  */
 export function CheckoutStickyActions({ children, className }: CheckoutStickyActionsProps) {
   return (

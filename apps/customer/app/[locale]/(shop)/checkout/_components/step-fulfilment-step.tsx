@@ -301,7 +301,7 @@ export function StepFulfilment({
     : null;
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="space-y-5">
       <ReservationCountdown
         expiresAt={session.expires_at}
         label={countdownLabels.label}

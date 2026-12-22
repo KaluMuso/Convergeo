@@ -424,7 +424,7 @@ export function StepPayment({
   const codGuide = labels.codGuide;
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h2 id={groupLabelId} {...checkoutStepHeadingProps()}>
           {labels.title}
