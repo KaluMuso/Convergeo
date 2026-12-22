@@ -69,10 +69,10 @@
     "executionOrder": "v1",
     "timezone": "UTC"
   },
-  "versionId": "task-data-export-purge",
+  "versionId": "whatsapp-inbound-purge-v1",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "note": "Daily DPA sweep: deletes account-data-export bundles under private-artifacts/data-exports/ older than DATA_EXPORT_TTL_HOURS (default 24h). Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN)."
+    "note": "Daily DPA sweep: deletes WhatsApp inbound messages older than 90 days (whatsapp_inbound_messages). Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
   },
   "tags": [
     {

@@ -58,7 +58,7 @@ def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | 
             .execute()
         )
     except Exception:
-        logger.warning("whatsapp stop marker read failed", exc_info=True)
+        logger.warning("whatsapp stop marker read failed")
         return False, None
     row = getattr(response, "data", None)
     if not isinstance(row, dict):
@@ -121,10 +121,15 @@ def record_consent_event(
     except APIError as exc:
         if getattr(exc, "code", None) == _UNIQUE_VIOLATION:
             return "duplicate"
-        logger.warning("whatsapp consent event insert failed", exc_info=True)
+        # Never exc_info: an APIError can quote the failing row (phone, wamid).
+        logger.warning(
+            "whatsapp consent event insert failed type=%s code=%s",
+            type(exc).__name__,
+            getattr(exc, "code", None),
+        )
         return "unavailable"
-    except Exception:
-        logger.warning("whatsapp consent event insert failed", exc_info=True)
+    except Exception as exc:
+        logger.warning("whatsapp consent event insert failed type=%s", type(exc).__name__)
         return "unavailable"
     data = getattr(response, "data", None)
     return "recorded" if data else "duplicate"
@@ -143,7 +148,7 @@ def stop_at_or_after(client: Any, *, profile_id: str, occurred_at_iso: str) -> b
             .execute()
         )
     except Exception:
-        logger.warning("whatsapp consent lookup failed; treating as blocked", exc_info=True)
+        logger.warning("whatsapp consent lookup failed; treating as blocked")
         return True
     data = getattr(response, "data", None)
     return not isinstance(data, list) or len(data) > 0
@@ -154,8 +159,8 @@ def release_consent_event(client: Any, *, wa_message_id: str) -> None:
     try:
         client.table(TABLE).delete().eq("wa_message_id", wa_message_id).execute()
     except Exception:
+        # A wamid encodes the sender's phone: log only its tail, never the exception text.
         logger.warning(
-            "failed to release whatsapp consent event",
-            exc_info=True,
-            extra={"wa_message_id": wa_message_id},
+            "failed to release whatsapp consent event id_tail=%s",
+            wa_message_id[-6:],
         )

@@ -348,7 +348,7 @@ def _resolve_unique_profile_by_phone(client: Any, phone: str) -> dict[str, Any] 
                 .execute()
             )
         except Exception:
-            logger.warning("whatsapp inbound profile lookup failed", exc_info=True)
+            logger.warning("whatsapp inbound profile lookup failed")
             return None
         rows = _extract_data(response)
         for row in rows if isinstance(rows, list) else []:
