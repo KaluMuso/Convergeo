@@ -1,5 +1,7 @@
-import { FeedSkeleton } from "./_components/feed-states";
+import { RouteLoadingLabel } from "../_components/route-loading-label";
+
+import { FeedSkeletonShell } from "./_components/feed-states";
 
 export default function Loading() {
-  return <FeedSkeleton />;
+  return <FeedSkeletonShell label={<RouteLoadingLabel />} />;
 }

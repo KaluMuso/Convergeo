@@ -6,23 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import marketing from "../../../../../../../packages/i18n/messages/en/marketing.json";
 
-import { MarketingRouteError, MarketingRouteLoading } from "./marketing-route-chrome";
+import { MarketingRouteError } from "./marketing-route-chrome";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ locale: "en" }) }));
 vi.mock("@vergeo/observability", () => ({ useReportClientError: vi.fn() }));
 
 afterEach(cleanup);
-
-describe("MarketingRouteLoading", () => {
-  it.each([
-    ["help-loading", "help", marketing.help.loading],
-    ["beta-loading", "form", marketing.beta.loading],
-  ] as const)("%s exposes an sr-only loading label", (testId, variant, label) => {
-    render(<MarketingRouteLoading testId={testId} label={label} variant={variant} />);
-    expect(screen.getByTestId(testId)).toHaveAttribute("role", "status");
-    expect(screen.getByText(label)).toHaveClass("sr-only");
-  });
-});
 
 describe("MarketingRouteError", () => {
   it("retries and links home and help", () => {

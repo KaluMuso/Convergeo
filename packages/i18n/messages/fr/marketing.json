@@ -126,16 +126,14 @@
       "relatedHeading": "Articles connexes",
       "notHelpful": "Besoin d'aide supplémentaire ?",
       "contactCta": "Contacter l'assistance",
-      "comingSoon": "Payez avec MTN ou Airtel Mobile Money ou par carte — nous gardons l'argent jusqu'à votre confirmation de livraison.",
-      "loading": "Chargement de l'article…"
+      "comingSoon": "Payez avec MTN ou Airtel Mobile Money ou par carte — nous gardons l'argent jusqu'à votre confirmation de livraison."
     },
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
       "contact": "Envoyez-nous un message",
       "phone": "Appeler le +260761359005",
       "body": "Écrivez à support@vergeo5.com ou appelez le +260 761 359 005. Nous répondons du lundi au samedi, de 08h00 à 18h00."
-    },
-    "loading": "Chargement du centre d'aide…"
+    }
   },
   "notFound": {
     "meta": {
@@ -212,8 +210,7 @@
       "validation": {
         "messageRequired": "Veuillez ajouter un peu de détail avant d'envoyer."
       }
-    },
-    "loading": "Chargement de l'accès bêta…"
+    }
   },
   "bookAVisit": {
     "meta": {
@@ -232,13 +229,6 @@
         "hint": "support@vergeo5.com"
       }
     },
-    "scheduleLine": "Nous visitons les boutiques à Lusaka du lundi au samedi. Appelez-nous ou écrivez-nous du lundi au samedi, de 08h00 à 18h00.",
-    "loading": "Chargement de la réservation de visite…"
-  },
-  "browse": {
-    "loading": "Ouverture des catégories…"
-  },
-  "calendar": {
-    "loading": "Ouverture des événements…"
+    "scheduleLine": "Nous visitons les boutiques à Lusaka du lundi au samedi. Appelez-nous ou écrivez-nous du lundi au samedi, de 08h00 à 18h00."
   }
 }

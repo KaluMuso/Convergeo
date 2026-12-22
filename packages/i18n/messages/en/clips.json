@@ -96,11 +96,6 @@
     "pausedBody": "We pause clips when video costs run high, so the rest of Convergeo stays fast. Everything else still works.",
     "savedByDataSaver": "Data saver has saved you about {size}"
   },
-  "detail": {
-    "loading": "Loading clip…",
-    "unavailableTitle": "This clip is unavailable",
-    "unavailableBody": "It may have been removed or the link is wrong."
-  },
   "a11y": {
     "feedLabel": "Clips feed",
     "clipLabel": "Clip by {vendor}",

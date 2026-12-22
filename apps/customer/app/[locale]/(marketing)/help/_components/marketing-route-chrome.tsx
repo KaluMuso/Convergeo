@@ -11,6 +11,7 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { reloadOnceForChunkError } from "../../../../../lib/chunk-reload";
 import { resolveMarketingErrorCopy } from "../../../../../lib/marketing-error-copy";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
+import { RouteLoadingLabel } from "../../../_components/route-loading-label";
 
 type MarketingRouteErrorProps = {
   error: Error & { digest?: string };
@@ -77,16 +78,10 @@ export function MarketingRouteError({
 
 type MarketingRouteLoadingProps = {
   testId: string;
-  /** Screen-reader label; skeleton stays aria-hidden. */
-  label: string;
   variant?: "article" | "form" | "help";
 };
 
-export function MarketingRouteLoading({
-  testId,
-  label,
-  variant = "article",
-}: MarketingRouteLoadingProps) {
+export function MarketingRouteLoading({ testId, variant = "article" }: MarketingRouteLoadingProps) {
   return (
     <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <div
@@ -95,7 +90,7 @@ export function MarketingRouteLoading({
         aria-live="polite"
         data-testid={testId}
       >
-        <span className="sr-only">{label}</span>
+        <RouteLoadingLabel />
         <div aria-hidden="true" className="flex flex-col gap-4">
           <Skeleton shape="line" width="40%" height="1rem" />
           <Skeleton shape="line" width="85%" height="2rem" />

@@ -234,6 +234,5 @@
       "freeEventsRate": "0 %",
       "footnote": "Les taux reflètent la configuration de la plateforme (points de base : 500/800/1000/1200/500/300/500/800/0). L'administration peut les ajuster — votre tableau de bord affiche le taux avant publication."
     }
-  },
-  "loading": "Chargement du document…"
+  }
 }

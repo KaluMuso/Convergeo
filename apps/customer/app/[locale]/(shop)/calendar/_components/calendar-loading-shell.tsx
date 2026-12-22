@@ -1,8 +1,8 @@
 import { Skeleton } from "@vergeo/ui/src/skeleton";
-import { getTranslations } from "next-intl/server";
 
-export async function CalendarLoadingShell({ testId }: { testId: string }) {
-  const t = await getTranslations("marketing.calendar");
+import { RouteLoadingLabel } from "../../../_components/route-loading-label";
+
+export function CalendarLoadingShell({ testId }: { testId: string }) {
   return (
     <div
       className="motion-fade mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-6"
@@ -10,7 +10,7 @@ export async function CalendarLoadingShell({ testId }: { testId: string }) {
       aria-live="polite"
       data-testid={testId}
     >
-      <span className="sr-only">{t("loading")}</span>
+      <RouteLoadingLabel />
       <div aria-hidden="true" className="flex flex-col gap-4">
         <Skeleton shape="line" width="55%" height="1.6rem" />
         <div className="flex gap-2 overflow-hidden">

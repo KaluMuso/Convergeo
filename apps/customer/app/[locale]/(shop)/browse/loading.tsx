@@ -1,5 +1,5 @@
 import { BrowseLoadingShell } from "./_components/browse-loading-shell";
 
-export default async function Loading() {
+export default function Loading() {
   return <BrowseLoadingShell testId="browse-loading" />;
 }
