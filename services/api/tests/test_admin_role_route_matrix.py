@@ -36,9 +36,11 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
+            "GET /admin/boards/returns",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
         }
@@ -52,6 +54,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
+            "GET /admin/boards/returns",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
@@ -66,6 +70,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "support.manage": frozenset(
         {
+            "GET /admin/boards/returns",
+            "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
@@ -230,12 +236,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "services.read": frozenset(
         {
             # Admin catalog control (T4): services are read-only here.
+            "GET /admin/boards/service-requests",
             "GET /admin/catalog/services",
             "GET /admin/services",
         }
     ),
     "services.manage": frozenset(
         {
+            "GET /admin/boards/service-requests",
             "GET /admin/rfq/jobs",
             "GET /admin/service-providers",
             "GET /admin/services",
@@ -378,6 +386,10 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/catalog/services/{entity_id}",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
+        # Binding a vendor's WhatsApp number lets that number act for the shop.
+        "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
+        "GET /admin/vendors/{vendor_id}/whatsapp-number",
+        "PUT /admin/vendors/{vendor_id}/whatsapp-number",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
         "GET /admin/clip-pilot",

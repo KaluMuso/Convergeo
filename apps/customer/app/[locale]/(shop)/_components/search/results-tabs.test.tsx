@@ -5,7 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetLocalWishlistStoreForTests } from "../plp/use-local-wishlist";
 
-import { SearchProductCard, type ResultsTabsLabels, type SearchHit } from "./results-tabs";
+import {
+  ResultsTabs,
+  SearchProductCard,
+  type ResultsTabsLabels,
+  type SearchHit,
+} from "./results-tabs";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const LABELS: ResultsTabsLabels = {
   loadMore: "Load more",
@@ -118,5 +128,46 @@ describe("SearchProductCard price mapping", () => {
       />,
     );
     expect(screen.getByText("K149.00")).toBeInTheDocument();
+  });
+});
+
+describe("ResultsTabs listing hits", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  function renderHits(results: SearchHit[]) {
+    render(
+      <ResultsTabs
+        locale="en"
+        query="paper"
+        activeKind="all"
+        page={1}
+        response={{
+          query: "paper",
+          expanded_query: "paper",
+          page: 1,
+          page_size: 20,
+          total: results.length,
+          results,
+          degraded: false,
+        }}
+        tabCounts={{ all: 1, products: 1, services: 0, events: 0, vendors: 0 }}
+        labels={LABELS}
+        apiBaseUrl="http://api.test"
+      />,
+    );
+  }
+
+  it("shows a listing of a catalogue product as a product card", () => {
+    renderHits([{ ...baseHit, entity_kind: "listing" }]);
+    expect(screen.getByTestId("search-product-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("search-result-row")).not.toBeInTheDocument();
+  });
+
+  it("keeps a standalone listing as a row", () => {
+    renderHits([{ ...baseHit, entity_kind: "listing", slug: null }]);
+    expect(screen.getByTestId("search-result-row")).toBeInTheDocument();
+    expect(screen.queryByTestId("search-product-card")).not.toBeInTheDocument();
   });
 });

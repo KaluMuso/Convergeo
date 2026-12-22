@@ -517,10 +517,12 @@ def test_dashboard_skips_payment_lookup_for_orders_it_cannot_change(
     with TestClient(app) as client:
         response = client.get("/vendor/orders/dashboard", headers=_auth_headers())
     assert response.status_code == 200
+    body = response.json()
     # Only the three live prepaid orders need a payments lookup, not the 150 completed ones.
     assert fake.tables["payments"].in_calls == [3]
-    # Completed orders are still counted.
-    assert response.json()["queue_counts"]["all"] == 153
+    # Completed orders are still counted, but they are not waiting on the seller.
+    assert body["queue_counts"]["all"] == 153
+    assert all(item["status"] != "completed" for item in body["needs_action"])
 
 
 def test_queue_chunks_large_in_lists_and_keeps_every_order(

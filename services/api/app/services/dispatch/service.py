@@ -1152,11 +1152,10 @@ def party_dispatch_view(order_id: str, *, include_handover_code: bool) -> dict[s
         "timeline": _timeline_from_row(dispatch),
         "handover_code": None,
     }
-    if (
-        include_handover_code
-        and dispatch.status in ACTIVE_STATUSES
-        and door_payments.handover_released(dispatch)
-    ):
+    # The order owner always sees their own code, whatever ``pay_at_door`` says
+    # (cash orders must show cash + code). The door gate still stops ops from
+    # *verifying* the code until the order is paid (``verify_handover_code``).
+    if include_handover_code and dispatch.status in ACTIVE_STATUSES:
         dispatch_sql = sql_uuid(dispatch.id, "dispatch_id")
         result = run_sql_script(
             "SELECT code FROM public.dispatch_handover_codes "

@@ -10,6 +10,17 @@
 const DEV_CUSTOMER_APP_URL = "http://localhost:3000";
 /** Public customer origin when NEXT_PUBLIC_SITE_URL is unset in production. */
 const PRODUCTION_CUSTOMER_APP_URL = "https://www.vergeo5.com";
+/** Customer origin for the staging and preview planes. */
+const STAGING_CUSTOMER_APP_URL = "https://customer.staging.vergeo5.com";
+
+function isProductionCustomerOrigin(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === "vergeo5.com" || host === "www.vergeo5.com";
+  } catch {
+    return false;
+  }
+}
 
 function normaliseSiteUrl(raw: string | undefined): string | null {
   if (!raw) {
@@ -38,15 +49,30 @@ function normaliseSiteUrl(raw: string | undefined): string | null {
 /** Resolve the customer app base URL for the current build, or `null` when unavailable. */
 export function getCustomerAppUrl(): string | null {
   const configured = normaliseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  const plane = process.env.NEXT_PUBLIC_DEPLOYMENT_PLANE;
+
+  // A staging build must not send sellers to the live shop, even when the
+  // production site URL was copied into the environment.
+  if (plane === "staging" || plane === "preview") {
+    if (configured && !isProductionCustomerOrigin(configured)) {
+      return configured;
+    }
+    return STAGING_CUSTOMER_APP_URL;
+  }
+
   if (configured) {
     return configured;
   }
 
-  if (process.env.NODE_ENV === "production") {
+  if (plane === "development" || process.env.NODE_ENV !== "production") {
+    return DEV_CUSTOMER_APP_URL;
+  }
+
+  if (plane === "production") {
     return PRODUCTION_CUSTOMER_APP_URL;
   }
 
-  return DEV_CUSTOMER_APP_URL;
+  return null;
 }
 
 /** Locale-aware public vendor storefront URL, or `null` when the customer app is unavailable. */

@@ -10,6 +10,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.rfq.quote_expiry import persist_expired_submitted_quotes
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
@@ -33,6 +34,11 @@ class ExpireTickResponse(StrictModel):
     scanned: int
     expired: int
     skipped: int
+    next_cursor: str | None = None
+
+
+class ExpireQuotesTickResponse(StrictModel):
+    updated: int
     next_cursor: str | None = None
 
 
@@ -209,3 +215,22 @@ async def expire_tick_batch(
         skipped=skipped,
         next_cursor=_next_cursor(candidates, request.limit),
     )
+
+
+@router.post(
+    "/expire-quotes-tick",
+    response_model=ExpireQuotesTickResponse,
+    dependencies=[Depends(require_internal_job_jobs_token)],
+)
+async def expire_quotes_tick_batch(
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+    body: BatchJobRequest | None = None,
+) -> ExpireQuotesTickResponse:
+    """Persist expiration for submitted quotes past ``expires_at`` (batch/cron)."""
+    request = body or BatchJobRequest()
+    updated, next_cursor = persist_expired_submitted_quotes(
+        service_client.client,
+        limit=request.limit,
+        cursor=request.cursor,
+    )
+    return ExpireQuotesTickResponse(updated=updated, next_cursor=next_cursor)

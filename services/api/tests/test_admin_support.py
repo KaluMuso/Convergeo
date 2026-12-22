@@ -309,14 +309,14 @@ def test_canned_send_enqueues_outbox_with_channel_fallback(
     )
     assert response.status_code == 200
     payload = response.json()
-    assert payload["channel"] == "sms"
+    assert payload["channel"] == "email"
     assert payload["template_key"] == "delivery_eta"
     assert payload["deduped"] is False
 
     outbox = fake_client.tables["notification_outbox"].rows
     assert len(outbox) == 1
     row = outbox[0]
-    # Dispatch resolves the fixed requested primary channel to SMS using prefs.
+    # Dispatch resolves the fixed requested primary channel to email using prefs (SMS is parked).
     assert row["channel"] == "whatsapp"
     assert row["template"] == "admin-support-reply"
     assert row["dedupe_key"] == build_dedupe_key(SUPPORT_EVENT_TYPE, FIRST_MESSAGE_ID, "whatsapp")
@@ -324,7 +324,7 @@ def test_canned_send_enqueues_outbox_with_channel_fallback(
     assert row["payload"]["recipient_id"] == CUSTOMER_ID
     assert (
         resolve_channel(row["channel"], fake_client.tables["profiles"].rows[0]["notif_prefs"])
-        == "sms"
+        == "email"
     )
     assert row["payload"]["kind"] == "canned"
     assert row["payload"]["template_key"] == "delivery_eta"
@@ -451,14 +451,12 @@ def test_concurrent_reuse_has_one_atomic_outbox_reservation(
             }
         )
         try:
-            return (
-                support_send(
-                    body,
-                    request,
-                    actor,
-                    service,
-                    AdminAuditRecorder(ADMIN_ID, service),
-                )
+            return support_send(
+                body,
+                request,
+                actor,
+                service,
+                AdminAuditRecorder(ADMIN_ID, service),
             )
         except AppError as exc:
             return exc
@@ -553,7 +551,7 @@ def test_retry_after_preference_change_and_customer_log_lookup(
     retry = admin_support_client.post("/admin/support/send", headers=headers, json=body)
     assert retry.status_code == 200
     assert retry.json()["deduped"] is True
-    assert retry.json()["channel"] == "sms"
+    assert retry.json()["channel"] == "email"
     assert len(fake_client.tables["notification_outbox"].rows) == 1
 
     for index, audit in enumerate(audit_rows):
@@ -574,7 +572,7 @@ def test_retry_after_preference_change_and_customer_log_lookup(
     assert log.status_code == 200
     outbox_entries = [entry for entry in log.json() if entry["source"] == "outbox"]
     assert len(outbox_entries) == 1
-    assert outbox_entries[0]["channel"] == "sms"
+    assert outbox_entries[0]["channel"] == "email"
     assert len([entry for entry in log.json() if entry["source"] == "audit_log"]) == 1
 
 
@@ -619,7 +617,6 @@ def test_support_fallback_preserves_operation_and_customer_log(
     log = admin_support_client.get(f"/admin/support/log?customer_id={CUSTOMER_ID}", headers=headers)
     assert log.status_code == 200
     assert {entry["channel"] for entry in log.json() if entry["source"] == "outbox"} == {
-        "sms",
         "email",
     }
 

@@ -130,6 +130,28 @@ def test_email_copy_is_branded_and_clean(template: str) -> None:
     assert body_key.startswith("notifications.email.")
 
 
+def test_delivery_ready_email_waits_for_a_rider() -> None:
+    _, waiting, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "ready", "fulfilment": "delivery"},
+    )
+    assert "waiting for a rider to collect it" in waiting
+    assert "on its way" not in waiting.lower()
+    assert "ready for pickup" not in waiting.lower()
+
+    _, pickup, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "ready", "fulfilment": "pickup"},
+    )
+    assert "ready for pickup" in pickup.lower()
+
+    _, shipped, _, _ = render_email_html(
+        "order_status_changed",
+        payload={**SAMPLE, "order_id": "ORD-1", "to_status": "shipped", "fulfilment": "delivery"},
+    )
+    assert "on its way" in shipped.lower()
+
+
 def test_ready_pickup_email_never_contains_the_pin() -> None:
     _, body, _, _ = render_email_html("order_ready_pickup", payload=dict(SAMPLE))
     assert "424242" not in body
@@ -377,7 +399,8 @@ def test_live_channels_follow_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert live_channels_from_env() == frozenset({"email"})
     for name, value in (("AT_API_KEY", "k"), ("AT_USERNAME", "u"), ("AT_SENDER_ID", "s")):
         monkeypatch.setenv(name, value)
-    assert live_channels_from_env() == frozenset({"email", "sms"})
+    # SMS is parked (21 Dec 2026): Africa's Talking credentials alone never make it live.
+    assert live_channels_from_env() == frozenset({"email"})
 
 
 @pytest.mark.asyncio
