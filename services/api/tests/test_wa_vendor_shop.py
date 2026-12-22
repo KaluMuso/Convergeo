@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.vendor_shop import handle_vendor_shop
+from tests.test_wa_safeguards import FakeDb
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
 OWNER_ID = "22222222-2222-4222-8222-222222222222"
@@ -32,6 +34,10 @@ class _Query:
 
     def eq(self, column: str, value: Any) -> _Query:
         self._filters.append((column, value))
+        return self
+
+    def is_(self, column: str, _null: str) -> _Query:
+        self._filters.append((column, None))
         return self
 
     def limit(self, *_a: Any) -> _Query:
@@ -66,10 +72,13 @@ class _Client:
         self.inserts: list[dict[str, Any]] = []
         self.updates: list[dict[str, Any]] = []
         self.rpcs: list[str] = []
+        self.pending = FakeDb()
 
     def table(self, name: str) -> Any:
         if name == "notification_outbox":
             return _Insert(self)
+        if name == "whatsapp_pending_actions":
+            return self.pending.table(name)
         query = _Query(name, self.world)
         query.client = self
         return query
@@ -97,6 +106,9 @@ def _world(*, enabled: bool) -> dict[str, list[dict[str, Any]]]:
     return {
         "feature_flags": [{"flag": "wa_vendor_shop", "enabled": enabled}],
         "profiles": [{"id": OWNER_ID, "phone": PHONE}],
+        "whatsapp_vendor_numbers": [
+            {"vendor_id": VENDOR_ID, "phone": PHONE, "revoked_at": None}
+        ],
         "vendors": [
             {
                 "id": VENDOR_ID,
@@ -125,6 +137,17 @@ def _allow(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.routers.vendor_profile._restore_review_boosts", lambda *_a: None)
 
 
+def _yes(client: _Client, message_id: str) -> None:
+    code = client.inserts[-1]["payload"]["body"].split("Reply YES ")[1][:4]
+    assert handle_confirmation(
+        client,
+        vendor={"vendor_id": VENDOR_ID, "owner_user_id": OWNER_ID},
+        phone=PHONE,
+        text=f"YES {code}",
+        inbound_message_id=message_id,
+    )
+
+
 def test_flag_off_does_not_change_the_shop(monkeypatch: pytest.MonkeyPatch) -> None:
     _allow(monkeypatch)
     client = _Client(_world(enabled=False))
@@ -146,6 +169,8 @@ def test_landmark_and_hours_save(monkeypatch: pytest.MonkeyPatch) -> None:
         )
         is True
     )
+    assert client.updates == []
+    _yes(client, "s2-yes")
     assert client.updates[0]["values"] == {"landmark": "Ibex Hill"}
     assert (
         handle_vendor_shop(
@@ -153,6 +178,8 @@ def test_landmark_and_hours_save(monkeypatch: pytest.MonkeyPatch) -> None:
         )
         is True
     )
+    assert len(client.updates) == 1
+    _yes(client, "s3-yes")
     saved = client.updates[1]["values"]["hours"]
     assert saved["tue"] == {"open": "08:00", "close": "17:00"}
     assert saved["mon"]["open"] == "09:00"
@@ -176,6 +203,17 @@ def test_the_oldest_branch_is_edited_and_search_is_refreshed(
     world["vendor_locations"] = [newer, main]
     client = _Client(world)
     handle_vendor_shop(client, phone=PHONE, text="landmark Ibex Hill", inbound_message_id="s5")
+    _yes(client, "s5-yes")
     assert [update["id"] for update in client.updates] == [LOCATION_ID]
     assert "search_upsert_vendor" in client.rpcs
     assert "search_cascade_vendor_children" in client.rpcs
+
+
+def test_shop_switched_off_before_yes_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(enabled=True))
+    handle_vendor_shop(client, phone=PHONE, text="landmark Ibex Hill", inbound_message_id="s6")
+    client.world["feature_flags"][0]["enabled"] = False
+    _yes(client, "s6-yes")
+    assert client.updates == []
+    assert "switched off" in client.inserts[-1]["payload"]["body"]

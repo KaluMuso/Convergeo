@@ -19,6 +19,7 @@ from app.routers.vendor_profile import (
     validate_vendor_hours,
 )
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
+from app.services.whatsapp.confirmations import SWITCHED_OFF, ask
 from app.services.whatsapp.flags import WA_VENDOR_SHOP, flag_enabled
 from app.services.whatsapp.identity import resolve_vendor_owner
 from app.services.whatsapp.reply import queue_session_reply
@@ -124,15 +125,13 @@ def handle_vendor_shop(
                 inbound_message_id=inbound_message_id,
             )
             return True
-        client.table("vendor_locations").update({"landmark": landmark}).eq(
-            "id", str(location["id"])
-        ).execute()
-        # Search documents copy the landmark; the app refreshes them on save too.
-        _refresh_search_projection(SimpleNamespace(client=client), vendor["vendor_id"])
-        queue_session_reply(
+        ask(
             client,
-            to_phone=phone,
-            body=f"Landmark saved: {landmark}",
+            vendor=vendor,
+            phone=phone,
+            action="shop",
+            params={"landmark": landmark},
+            question=f"Change your landmark to: {landmark}?",
             inbound_message_id=inbound_message_id,
         )
         return True
@@ -155,7 +154,7 @@ def handle_vendor_shop(
     existing: dict[str, Any] = raw_existing if isinstance(raw_existing, dict) else {}
     proposed = {**existing, day: {"open": open_time, "close": close_time}}
     try:
-        cleaned = validate_vendor_hours(proposed)
+        validate_vendor_hours(proposed)
     except AppError:
         queue_session_reply(
             client,
@@ -164,13 +163,46 @@ def handle_vendor_shop(
             inbound_message_id=inbound_message_id,
         )
         return True
-    client.table("vendor_locations").update({"hours": cleaned}).eq(
-        "id", str(location["id"])
-    ).execute()
-    queue_session_reply(
+    ask(
         client,
-        to_phone=phone,
-        body=f"Hours saved for {day}: {open_time}-{close_time}",
+        vendor=vendor,
+        phone=phone,
+        action="shop",
+        params={"day": day, "open": open_time, "close": close_time},
+        question=f"Change {day} hours to {open_time}-{close_time}?",
         inbound_message_id=inbound_message_id,
     )
     return True
+
+
+def run_shop_action(
+    client: Any, *, vendor: dict[str, str], params: dict[str, Any], pending_id: str
+) -> str:
+    """Save a confirmed landmark or day's hours on the shop's primary branch."""
+    if not flag_enabled(client, WA_VENDOR_SHOP):
+        return SWITCHED_OFF
+    location = _load_primary_location(SimpleNamespace(client=client), vendor["vendor_id"])
+    if location is None or not location.get("id"):
+        return "Set the map pin in the app first, then send the change here."
+    landmark = params.get("landmark")
+    if isinstance(landmark, str):
+        client.table("vendor_locations").update({"landmark": landmark}).eq(
+            "id", str(location["id"])
+        ).execute()
+        # Search documents copy the landmark; the app refreshes them on save too.
+        _refresh_search_projection(SimpleNamespace(client=client), vendor["vendor_id"])
+        return f"Landmark saved: {landmark}"
+    day = str(params.get("day") or "")
+    open_time, close_time = str(params.get("open") or ""), str(params.get("close") or "")
+    raw_existing = location.get("hours")
+    existing: dict[str, Any] = raw_existing if isinstance(raw_existing, dict) else {}
+    try:
+        cleaned = validate_vendor_hours(
+            {**existing, day: {"open": open_time, "close": close_time}}
+        )
+    except AppError:
+        return "Those hours are not valid. Send: hours mon 08:00-17:00"
+    client.table("vendor_locations").update({"hours": cleaned}).eq(
+        "id", str(location["id"])
+    ).execute()
+    return f"Hours saved for {day}: {open_time}-{close_time}"

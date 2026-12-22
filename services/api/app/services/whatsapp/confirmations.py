@@ -23,6 +23,7 @@ _NOT_VALID = "That code is wrong or has expired. Send the command again."
 # action -> (module, function). Imported on use to keep the lanes independent.
 _RUNNERS: dict[str, tuple[str, str]] = {
     "order": ("app.services.whatsapp.vendor_menu", "run_order_action"),
+    "shop": ("app.services.whatsapp.vendor_shop", "run_shop_action"),
 }
 
 
