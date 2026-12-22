@@ -35,6 +35,7 @@ alter table public.whatsapp_inbound_messages enable row level security;
 -- No policies: customers, vendors and anon can never read these. Admin reads go through
 -- the API with the service role.
 revoke all on table public.whatsapp_inbound_messages from anon, authenticated;
+grant select, insert, update, delete on table public.whatsapp_inbound_messages to service_role;
 
 alter table public.profiles
   add column if not exists whatsapp_stop_at timestamptz;
