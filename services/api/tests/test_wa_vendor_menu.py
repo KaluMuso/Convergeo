@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.services.orders.state import OrderStatus, OrderTransitionError, resolve_transition
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
@@ -23,6 +25,9 @@ class _Query:
         self._table = table
         self._world = world
         self._filters: list[tuple[str, Any]] = []
+        self._limit: int | None = None
+        self._order: str | None = None
+        self._single = False
 
     def select(self, *_a: Any, **_k: Any) -> _Query:
         return self
@@ -35,7 +40,16 @@ class _Query:
         self._filters.append((column, set(values)))
         return self
 
-    def limit(self, *_a: Any) -> _Query:
+    def limit(self, count: int) -> _Query:
+        self._limit = count
+        return self
+
+    def order(self, column: str, **_k: Any) -> _Query:
+        self._order = column
+        return self
+
+    def maybe_single(self) -> _Query:
+        self._single = True
         return self
 
     def execute(self) -> _Resp:
@@ -45,6 +59,11 @@ class _Query:
                 rows = [row for row in rows if row.get(column) in expected]
             else:
                 rows = [row for row in rows if row.get(column) == expected]
+        if self._order:
+            rows.sort(key=lambda row: str(row.get(self._order) or ""))
+        rows = rows[: self._limit]
+        if self._single:
+            return _Resp(rows[0] if rows else None)  # type: ignore[arg-type]
         return _Resp(rows)
 
 
@@ -89,6 +108,7 @@ def _world(*, menu: bool) -> dict[str, list[dict[str, Any]]]:
             {
                 "id": ORDER_ID,
                 "vendor_id": VENDOR_ID,
+                "customer_id": "44444444-4444-4444-8444-444444444444",
                 "status": "placed",
                 "fulfilment": "pickup",
                 "total_ngwee": 8500,
@@ -132,27 +152,95 @@ def test_stranger_gets_nothing_even_when_the_flag_is_on(monkeypatch: pytest.Monk
     assert client.inserts == []
 
 
-def test_accept_uses_the_guarded_transition(monkeypatch: pytest.MonkeyPatch) -> None:
+def _wire(
+    monkeypatch: pytest.MonkeyPatch, client: _Client
+) -> dict[str, list[Any]]:
+    """Run the real route helper; stub only the database-script and notify edges."""
+    seen: dict[str, list[Any]] = {"notices": [], "pins": []}
+    module = "app.routers.vendor_orders"
+
+    def _transition(**kwargs: Any) -> Any:
+        row = client.world["orders"][0]
+        result = resolve_transition(
+            from_status=OrderStatus(row["status"]),
+            event=kwargs["event"],
+            actor_role=kwargs["actor_role"],
+            fulfilment=row["fulfilment"],
+        )
+        if not result.permitted:
+            raise OrderTransitionError(
+                code="order.bad_step",
+                message="no",
+                http_status=409,
+                from_status=OrderStatus(row["status"]),
+                event=kwargs["event"],
+                actor_role=kwargs["actor_role"],
+            )
+        before = OrderStatus(row["status"])
+        row["status"] = result.to_status.value
+        return SimpleNamespace(
+            from_status=before, to_status=result.to_status, event=kwargs["event"]
+        )
+
+    monkeypatch.setattr(f"{module}.transition_order", _transition)
+    monkeypatch.setattr(f"{module}._is_paid_order", lambda *_a: True)
+    monkeypatch.setattr(f"{module}.courier_dispatch_owns_shipping", lambda *_a: False)
+    monkeypatch.setattr(
+        f"{module}._enqueue_status_notification",
+        lambda *_a, **kw: seen["notices"].append(kw["to_status"]),
+    )
+    monkeypatch.setattr(
+        f"{module}._announce_ready_for_pickup",
+        lambda *_a, **kw: seen["pins"].append(kw["order_row"]["id"]),
+    )
+    return seen
+
+
+def test_accept_pack_ready_runs_the_app_route_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     _allow(monkeypatch)
     client = _Client(_world(menu=True))
-    calls: list[dict[str, Any]] = []
+    seen = _wire(monkeypatch, client)
+    for index, verb in enumerate(("accept", "pack", "ready")):
+        assert handle_vendor_menu(
+            client, phone=PHONE, text=f"{verb} 33333333", inbound_message_id=f"m{index}"
+        )
+    assert client.world["orders"][0]["status"] == "ready"
+    assert seen["notices"] == ["confirmed", "processing", "ready"]
+    assert seen["pins"] == [ORDER_ID]
 
-    class _Status:
-        value = "confirmed"
 
-    class _Outcome:
-        to_status = _Status()
-
-    def _transition(**kwargs: Any) -> _Outcome:
-        calls.append(kwargs)
-        return _Outcome()
-
-    monkeypatch.setattr("app.services.whatsapp.vendor_menu.transition_order", _transition)
-    assert (
-        handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="m4")
-        is True
+def test_ready_before_pack_is_refused_and_issues_no_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    client.world["orders"][0]["status"] = "confirmed"
+    seen = _wire(monkeypatch, client)
+    assert handle_vendor_menu(
+        client, phone=PHONE, text="ready 33333333", inbound_message_id="m9"
     )
-    assert calls[0]["order_id"] == ORDER_ID
-    assert calls[0]["event"].value == "confirm"
-    assert calls[0]["actor_id"] == OWNER_ID
-    assert "confirmed" in client.inserts[-1]["payload"]["body"]
+    assert client.world["orders"][0]["status"] == "confirmed"
+    assert seen["pins"] == []
+    assert "cannot take that step" in client.inserts[-1]["payload"]["body"]
+
+
+def test_every_open_order_can_be_matched_past_the_shown_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    newest = client.world["orders"][0]
+    newest["created_at"] = "2026-12-20"
+    older = [
+        {**newest, "id": f"{n:08d}-0000-4000-8000-000000000000", "created_at": f"2026-12-{n:02d}"}
+        for n in range(1, 13)
+    ]
+    client.world["orders"] = [newest, *older]
+    handle_vendor_menu(client, phone=PHONE, text="orders", inbound_message_id="m5")
+    body = client.inserts[-1]["payload"]["body"]
+    assert "00000001" in body and "33333333" not in body
+    assert "3 more in the app." in body
+    client.world["orders"] = [newest, *older]
+    seen = _wire(monkeypatch, client)
+    handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="m6")
+    assert seen["notices"] == ["confirmed"]

@@ -1,4 +1,4 @@
-"""Vendor hi-menu: list orders, accept, and mark ready.
+"""Vendor hi-menu: list orders, accept, pack, and mark ready.
 
 Flag ``wa_vendor_menu`` (default off). Decline is not offered here: rejecting
 an order can start a refund, and this lane does not touch money.
@@ -7,12 +7,12 @@ an order can start a refund, and this lane does not touch money.
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 from typing import Any
 
 from app.errors import AppError
 from app.services.notifications.templates.whatsapp import format_k
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
-from app.services.orders.state import ActorRole, OrderEvent, transition_order
 from app.services.whatsapp.flags import WA_VENDOR_MENU, flag_enabled
 from app.services.whatsapp.identity import resolve_vendor_owner
 from app.services.whatsapp.reply import queue_session_reply
@@ -23,11 +23,13 @@ _MENU = (
     "Convergeo shop menu.\n"
     "ORDERS — your latest orders\n"
     "ACCEPT <code> — accept an order\n"
+    "PACK <code> — start packing it\n"
     "READY <code> — mark it ready\n"
     "Reply with one of those. Photos, hours and stock stay in the app until "
     "those switches are on."
 )
 _OPEN_STATUSES = ("placed", "confirmed", "processing")
+_SHOWN = 10
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -43,7 +45,8 @@ def _orders(client: Any, vendor_id: str) -> list[dict[str, Any]]:
         .select("id, status, fulfilment, total_ngwee")
         .eq("vendor_id", vendor_id)
         .in_("status", list(_OPEN_STATUSES))
-        .limit(5)
+        .order("created_at")
+        .limit(200)
         .execute()
     )
     return _rows(response)
@@ -53,13 +56,15 @@ def _format_orders(orders: list[dict[str, Any]]) -> str:
     if not orders:
         return "No orders waiting. Reply ORDERS any time."
     lines = ["Your orders:"]
-    for order in orders:
+    for order in orders[:_SHOWN]:
         code = str(order.get("id") or "")[:8]
         status = str(order.get("status") or "")
         total = order.get("total_ngwee")
         amount = format_k(int(total)) if isinstance(total, int) else ""
         lines.append(f"{code} {status} {amount}".strip())
-    lines.append("Reply ACCEPT <code> or READY <code>.")
+    if len(orders) > _SHOWN:
+        lines.append(f"{len(orders) - _SHOWN} more in the app.")
+    lines.append("Reply ACCEPT <code>, PACK <code> or READY <code>.")
     return "\n".join(lines)
 
 
@@ -71,12 +76,6 @@ def _match_order(orders: list[dict[str, Any]], token: str) -> dict[str, Any] | N
     if len(matches) != 1:
         return None
     return matches[0]
-
-
-def _ready_event(order: dict[str, Any]) -> OrderEvent:
-    if str(order.get("fulfilment") or "") == "pickup":
-        return OrderEvent.READY_FOR_PICKUP
-    return OrderEvent.READY_FOR_COLLECTION
 
 
 def handle_vendor_menu(
@@ -109,7 +108,7 @@ def handle_vendor_menu(
 
     parts = command.split(maxsplit=1)
     verb = parts[0] if parts else ""
-    if verb not in {"accept", "ready"} or len(parts) != 2:
+    if verb not in {"accept", "pack", "ready"} or len(parts) != 2:
         return False
 
     order = _match_order(_orders(client, vendor["vendor_id"]), parts[1])
@@ -122,15 +121,25 @@ def handle_vendor_menu(
         )
         return True
 
-    event = OrderEvent.CONFIRM if verb == "accept" else _ready_event(order)
-    note = "Accepted on WhatsApp" if verb == "accept" else "Marked ready on WhatsApp"
+    # Imported here: the router imports notification modules that import this package.
+    from app.routers.vendor_orders import VendorActionName, run_vendor_order_action
+
+    action: VendorActionName
+    if verb == "accept":
+        action = "confirm"
+    elif verb == "pack":
+        action = "pack"
+    elif str(order.get("fulfilment") or "") == "pickup":
+        action = "ready_for_pickup"
+    else:
+        action = "ready_for_collection"
     try:
-        outcome = transition_order(
+        outcome = run_vendor_order_action(
+            SimpleNamespace(client=client),
+            vendor_id=vendor["vendor_id"],
+            actor_user_id=vendor["owner_user_id"],
             order_id=str(order["id"]),
-            event=event,
-            actor_role=ActorRole.VENDOR,
-            actor_id=vendor["owner_user_id"],
-            note=note,
+            action=action,
         )
     except AppError as exc:
         logger.info(
@@ -145,10 +154,13 @@ def handle_vendor_menu(
         )
         return True
 
+    body = f"Done. The order is now {outcome.to_status}."
+    code = str(order["id"])[:8]
+    if action == "confirm":
+        body = f"{body} Reply PACK {code} when you start packing."
+    elif action == "pack":
+        body = f"{body} Reply READY {code} when it is packed."
     queue_session_reply(
-        client,
-        to_phone=phone,
-        body=f"Done. The order is now {outcome.to_status.value}.",
-        inbound_message_id=inbound_message_id,
+        client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
     )
     return True
