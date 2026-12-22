@@ -3,6 +3,10 @@
 The webhook stores customer messages in ``whatsapp_inbound_messages`` when the
 ``whatsapp_inbound`` flag is on. RLS blocks every client role from that table, so
 this is the only way an admin sees them.
+
+Full ``admin`` / ``superadmin`` only (founder decision 2026-12-22): moderators, support
+staff and ``rbac_*`` roles are refused in the API, not just hidden in the UI. Every view
+writes an audit row, and the list shows only the last four digits of the sender number.
 """
 
 from __future__ import annotations
@@ -10,6 +14,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Protocol
 
+from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
+from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.routers.admin_base import router as admin_router
 from fastapi import APIRouter, Depends, Query
@@ -46,7 +52,7 @@ def _mask_phone(phone: str) -> str:
     digits = phone.strip()
     if len(digits) <= 4:
         return "****"
-    return f"{digits[:3]}****{digits[-4:]}"
+    return f"****{digits[-4:]}"
 
 
 def _parse_timestamp(value: Any) -> datetime | None:
@@ -80,6 +86,8 @@ def _to_out(row: dict[str, Any]) -> InboundMessageOut:
 @inbox_router.get("/whatsapp-inbox", response_model=list[InboundMessageOut])
 def list_whatsapp_inbox(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    _admin: Annotated[CurrentUser, Depends(require_role("admin"))],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
     status: Annotated[Literal["open", "auto_replied", "resolved"], Query()] = "open",
     limit: Annotated[int, Query(ge=1, le=_MAX_LIMIT)] = 50,
 ) -> list[InboundMessageOut]:
@@ -94,7 +102,16 @@ def list_whatsapp_inbox(
     )
     data = getattr(response, "data", None)
     rows = [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
-    return [_to_out(row) for row in rows]
+    out = [_to_out(row) for row in rows]
+    # Reading customers' messages is itself audited: who looked, at which messages.
+    recorder.record(
+        action="admin.whatsapp_inbox.view",
+        entity_type="whatsapp_inbound_messages",
+        entity_id=None,
+        before=None,
+        after={"status": status, "count": len(out), "message_ids": [m.id for m in out]},
+    )
+    return out
 
 
 admin_router.include_router(inbox_router)
