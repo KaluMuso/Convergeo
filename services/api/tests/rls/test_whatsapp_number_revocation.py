@@ -25,7 +25,9 @@ SELECT coalesce(
   (SELECT revoked_reason FROM public.whatsapp_vendor_numbers WHERE phone = '+260970000001'),
   CASE WHEN EXISTS (SELECT 1 FROM public.whatsapp_vendor_numbers WHERE phone = '+260970000001')
        THEN 'live' ELSE 'erased' END
-) || ':' || (SELECT count(*) FROM public.whatsapp_pending_actions WHERE source_message_id = '{mid}');
+) || ':' || (
+  SELECT count(*) FROM public.whatsapp_pending_actions WHERE source_message_id = '{mid}'
+);
 """
 
 
