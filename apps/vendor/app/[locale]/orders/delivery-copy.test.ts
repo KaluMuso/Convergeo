@@ -21,6 +21,25 @@ function awaitDeliveryBody(messages: unknown): string {
   throw new Error("awaitDelivery copy not found");
 }
 
+function waitingForRiderCopy(messages: unknown): { title: string; body: string; hint: string } {
+  const root = messages as {
+    orders: {
+      guide: {
+        steps: {
+          waitingForRider: { title: string; body: string };
+          awaitDelivery: { title: string };
+        };
+      };
+    };
+    queue: { nextStep: { waitingForRider: string; awaitDelivery: string } };
+  };
+  return {
+    title: root.orders.guide.steps.waitingForRider.title,
+    body: root.orders.guide.steps.waitingForRider.body,
+    hint: root.queue.nextStep.waitingForRider,
+  };
+}
+
 describe("shop 'on the way with the rider' guidance", () => {
   // Courier dispatch is off for the pilot, so the buyer is never shown a handover
   // code. The shop must not be told the buyer gives the rider one.
@@ -32,5 +51,25 @@ describe("shop 'on the way with the rider' guidance", () => {
     ["zh", zh, /验证码/],
   ])("does not promise a handover code (%s)", (_locale, messages, pattern) => {
     expect(awaitDeliveryBody(messages)).not.toMatch(pattern);
+  });
+
+  it.each([
+    ["en", en],
+    ["bem", bem],
+    ["nya", nya],
+    ["fr", fr],
+    ["zh", zh],
+  ])("waiting for a rider is not the on-the-way step (%s)", (_locale, messages) => {
+    const copy = waitingForRiderCopy(messages);
+    const root = messages as {
+      orders: { guide: { steps: { awaitDelivery: { title: string } } } };
+      queue: { nextStep: { awaitDelivery: string } };
+    };
+    expect(copy.title).not.toBe(root.orders.guide.steps.awaitDelivery.title);
+    expect(copy.hint).not.toBe(root.queue.nextStep.awaitDelivery);
+    expect(`${copy.title} ${copy.body} ${copy.hint}`.toLowerCase()).not.toMatch(
+      /no rider has accepted|aucun livreur ne l'a encore accepté|还没有骑手接单/,
+    );
+    expect(copy.body.length).toBeGreaterThan(0);
   });
 });
