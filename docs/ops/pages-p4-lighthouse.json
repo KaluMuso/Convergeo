@@ -11,7 +11,6 @@
     { "id": "C063", "path": "/account/profile", "before": 82, "afterEstimate": 88 },
     { "id": "C064", "path": "/account/quotes/[id]", "before": 74, "afterEstimate": 86 },
     { "id": "C066", "path": "/account/recent", "before": 82, "afterEstimate": 92 },
-    { "id": "C067", "path": "/account/returns", "before": 64, "afterEstimate": 85 },
     { "id": "C070", "path": "/account/tickets/[id]/transfer", "before": 69, "afterEstimate": 87 }
   ]
 }

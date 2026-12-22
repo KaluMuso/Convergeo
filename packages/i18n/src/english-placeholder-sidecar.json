@@ -3,7 +3,6 @@
   "description": "bem/nya keys whose on-disk value carries the ⚠ prefix: unreviewed draft text (English or machine-drafted vernacular), awaiting native review. The prefix is stripped at runtime in loadNamespace; the text itself is NOT verified English.",
   "bem": [
     "account.hub.description",
-    "account.hub.returnsRedirecting",
     "account.nav.people",
     "account.nav.rewards",
     "account.privacy.analytics.description",
@@ -1349,7 +1348,6 @@
   ],
   "nya": [
     "account.hub.description",
-    "account.hub.returnsRedirecting",
     "account.nav.people",
     "account.nav.rewards",
     "account.privacy.analytics.description",
