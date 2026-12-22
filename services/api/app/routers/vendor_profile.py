@@ -474,6 +474,81 @@ def _apply_slug_change(
     return updated
 
 
+_LISTING_PAGE = 1000
+
+
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return []
+
+
+def _restore_review_boosts(client: Any, vendor_id: str) -> None:
+    """Put rating_bayes back after a projection upsert replaces boost_signals.
+
+    The cascade also rebuilds canonical product documents, including products
+    other shops sell, so those aggregates are restored too.
+    """
+    client.rpc(
+        "recompute_review_aggregate",
+        {"p_entity_kind": "vendor", "p_entity_id": vendor_id},
+    ).execute()
+
+    offset = 0
+    product_ids: set[str] = set()
+    while True:
+        response = (
+            client.table("vendor_listings")
+            .select("id, product_id")
+            .eq("vendor_id", vendor_id)
+            .order("id")
+            .range(offset, offset + _LISTING_PAGE - 1)
+            .execute()
+        )
+        page = _rows(response)
+        for row in page:
+            listing_id = row.get("id")
+            if listing_id:
+                client.rpc(
+                    "recompute_review_aggregate",
+                    {"p_entity_kind": "listing", "p_entity_id": str(listing_id)},
+                ).execute()
+            product_id = row.get("product_id")
+            if product_id:
+                product_ids.add(str(product_id))
+        if len(page) < _LISTING_PAGE:
+            break
+        offset += _LISTING_PAGE
+
+    for product_id in sorted(product_ids):
+        client.rpc(
+            "recompute_review_aggregate",
+            {"p_entity_kind": "product", "p_entity_id": product_id},
+        ).execute()
+
+
+def _refresh_search_projection(
+    service_client: _ServiceRoleClient,
+    vendor_id: str,
+) -> None:
+    """Rewrite search documents that copy this shop's name and location.
+
+    Listing, service, and event documents store the shop name in ``body`` and
+    the first location's coordinates. The vendors trigger rebuilds only the
+    vendor document, and it cascades to those children only when ``status``
+    changes. Saving a location does not update the vendor row, so that trigger
+    never runs. These existing projection functions re-read the current name
+    and coordinates.
+    """
+    client = service_client.client
+    client.rpc("search_upsert_vendor", {"p_vendor_id": vendor_id}).execute()
+    client.rpc("search_cascade_vendor_children", {"p_vendor_id": vendor_id}).execute()
+    # Those upserts replace boost_signals outright, which drops rating_bayes.
+    # Recompute merges the rating keys back from published reviews.
+    _restore_review_boosts(client, vendor_id)
+
+
 def _upsert_location(
     service_client: _ServiceRoleClient,
     *,
@@ -530,15 +605,19 @@ def patch_vendor_profile(
 ) -> VendorProfileResponse:
     vendor_row = dict(vendor)
     vendor_id = str(vendor_row["id"])
+    refresh_search = False
 
-    if body.slug is not None:
+    if body.slug is not None and body.slug != str(vendor_row["slug"]):
+        refresh_search = True
         vendor_row = _apply_slug_change(service_client, vendor_row, body.slug)
 
     vendor_updates: dict[str, Any] = {}
     if body.display_name is not None:
         vendor_updates["display_name"] = body.display_name.strip()
+        refresh_search = True
     if body.description is not None:
         vendor_updates["description"] = body.description.strip() or None
+        refresh_search = True
     if body.logo_url is not None:
         vendor_updates["logo_url"] = body.logo_url.strip() or None
     if body.cover_url is not None:
@@ -579,6 +658,7 @@ def patch_vendor_profile(
     location = _load_primary_location(service_client, vendor_id)
 
     if body.location is not None:
+        refresh_search = True
         hours_payload = cleaned_hours
         if hours_payload is None:
             if location is not None and isinstance(location.get("hours"), dict):
@@ -602,6 +682,9 @@ def patch_vendor_profile(
         service_client.client.table("vendor_locations").update({"hours": cleaned_hours}).eq(
             "id", location["id"]
         ).execute()
+
+    if refresh_search:
+        _refresh_search_projection(service_client, vendor_id)
 
     refreshed_vendor = _load_vendor_for_owner(service_client, str(vendor_row["owner_user_id"]))
     refreshed_location = _load_primary_location(service_client, vendor_id)

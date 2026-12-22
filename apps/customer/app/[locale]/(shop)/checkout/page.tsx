@@ -144,6 +144,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       pickupClosed: t("checkout.fulfilment.pickupClosed"),
       outsideZone: t("checkout.fulfilment.outsideZone"),
       notOffered: t("checkout.fulfilment.notOffered"),
+      pickupUnavailable: t("checkout.fulfilment.pickupUnavailable"),
       mixedHint: t("checkout.fulfilment.mixedHint"),
       continue: t("checkout.fulfilment.continue"),
       subtotal: t("checkout.fulfilment.subtotal"),

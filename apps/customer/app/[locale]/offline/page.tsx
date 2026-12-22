@@ -17,7 +17,7 @@ export default function OfflinePage() {
   const locale = useLocale();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[360px] flex-col items-start justify-center gap-4 p-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[360px] flex-col items-start justify-center gap-4 overflow-x-hidden px-[max(1.5rem,env(safe-area-inset-left))] py-6 pr-[max(1.5rem,env(safe-area-inset-right))]">
       <p
         aria-hidden="true"
         className="font-mono text-sm font-bold uppercase tracking-wide text-text-3"
@@ -32,7 +32,7 @@ export default function OfflinePage() {
           onClick={() => {
             window.location.reload();
           }}
-          className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-body font-medium text-surface focus-visible:shadow-focusRing focus-visible:outline-none"
         >
           {t("retry")}
         </button>

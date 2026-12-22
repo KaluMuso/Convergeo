@@ -4,6 +4,7 @@ Workflow: `infra/n8n/social-daily-posts.json` (live draft id `2L1t9U8PWRFzjrkj`)
 API: `GET /internal/n8n/social/picks?count=3&exclude=<ids>` (X-Internal-Token, read-only).
 
 ## Flow
+
 1. 18:00 Africa/Lusaka (or the "Manual dry run" trigger).
 2. API returns up to 3 listings: active vendor, status active, not wholesale, in stock (tracked qty > 0
    or always available), active catalog product, a real non-demo photo, one per vendor first.
@@ -21,6 +22,7 @@ API: `GET /internal/n8n/social/picks?count=3&exclude=<ids>` (X-Internal-Token, r
    and includes the WhatsApp Channel text to paste by hand. If `SOCIAL_WAHA_CHANNEL_ENABLED=true`, the first 2 posts of the day are also sent to the Channel through the isolated WAHA session.
 
 ## n8n setup (King)
+
 Env vars on the n8n container: `META_PAGE_ID`, `META_IG_USER_ID`, `SOCIAL_PREVIEW_EMAIL`
 (optional `META_GRAPH_VERSION`, default v23.0). Credentials: "Meta System User Token" (Header Auth: Authorization = Bearer <token>),
 "OpenRouter API Key" (Header Auth, same form); reuse "Vergeo5 Internal - N8N Token" and "Resend Ops Alerts".
@@ -28,6 +30,7 @@ Bind `settings.errorWorkflow` instance-locally. The caption model is set in the 
 "Build Caption Requests" (`moonshotai/kimi-k2`).
 
 ## Meta requirements
+
 Permissions: `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`,
 `instagram_basic`, `instagram_content_publish`, `business_management`. Token: a never-expiring
 System User token in the Convergeo Meta Business, with the Page and the Instagram professional

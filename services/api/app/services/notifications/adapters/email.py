@@ -4,6 +4,7 @@ import html
 import logging
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
@@ -458,6 +460,14 @@ _ORDER_STATUS_LABELS = {
 }
 
 
+def order_status_label(payload: Mapping[str, Any]) -> str:
+    """Buyer-facing status phrase. Delivery `ready` is waiting for a rider, not in transit."""
+    status = str(payload.get("to_status") or "")
+    if status == "ready" and str(payload.get("fulfilment") or "") == "delivery":
+        return "waiting for a rider to collect it"
+    return _ORDER_STATUS_LABELS.get(status, "updated")
+
+
 def _format_amount(payload: dict[str, Any]) -> str:
     for key in ("amount_ngwee", "total_ngwee"):
         value = payload.get(key)
@@ -569,9 +579,7 @@ def render_email_html(
     msisdn_digits = "".join(ch for ch in str(payload.get("payout_msisdn") or "") if ch.isdigit())
     vars_map.update(
         {
-            "status_label": html.escape(
-                _ORDER_STATUS_LABELS.get(str(payload.get("to_status") or ""), "updated")
-            ),
+            "status_label": html.escape(order_status_label(payload)),
             "venue": html.escape(str(payload.get("venue") or "see the Convergeo app")),
             "event_date": html.escape(str(payload.get("event_date") or "to be confirmed")),
             "note": html.escape(str(payload.get("note") or "")),
@@ -781,16 +789,16 @@ class ResendEmailAdapter:
                 },
             )
             return SendResult(success=True)
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message="Resend timeout",
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

@@ -4,6 +4,7 @@ import { deepMergeMessages } from "./deep-merge";
 import { stripEnglishPlaceholdersInTree } from "./english-placeholder";
 import englishPlaceholderSidecar from "./english-placeholder-sidecar.json";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "./locales";
+import { applyOverlay, isStagingOverlayEnabled, overlayAppliesTo } from "./staging-overlay";
 
 export const NAMESPACES = [
   "common",
@@ -130,6 +131,17 @@ export async function loadNamespace(locale: Locale, namespace: Namespace): Promi
   if (locale === "bem" || locale === "nya") {
     messages = stripEnglishPlaceholdersInTree(messages);
   }
+  if (overlayAppliesTo(locale) && isStagingOverlayEnabled()) {
+    // Unchecked machine drafts: staging only, never production (see staging-overlay.ts).
+    try {
+      const overlay = (await import(`../staging-overlay/${locale}/${namespace}.json`)) as {
+        default: Messages;
+      };
+      messages = applyOverlay(messages, expandDottedKeys(overlay.default));
+    } catch {
+      // No overlay file for this namespace: keep the normal catalog.
+    }
+  }
   if (locale === DEFAULT_LOCALE) {
     namespaceCache.set(key, messages);
     return messages;
@@ -154,7 +166,10 @@ export async function loadMessages(
   return Object.fromEntries(entries) as Record<Namespace, Messages>;
 }
 
-function parseMessageKey(key: string): { namespace: Namespace; messageKey: string } {
+function parseMessageKey(key: string): {
+  namespace: Namespace;
+  messageKey: string;
+} {
   const dotIndex = key.indexOf(".");
   if (dotIndex === -1) {
     return { namespace: "common", messageKey: key };
