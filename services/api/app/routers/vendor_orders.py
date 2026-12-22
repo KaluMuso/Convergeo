@@ -669,11 +669,11 @@ def _announce_ready_for_pickup(
                         ),
                     },
                 )
-        except Exception:
+        except Exception as exc:
+            # Type only: a failed gift-PIN insert can quote the recipient's phone.
             logger.warning(
                 "Pickup token issuance / notification failed after ready transition",
-                extra={"order_id": order_id},
-                exc_info=True,
+                extra={"order_id": order_id, "error_type": type(exc).__name__},
             )
 
 
