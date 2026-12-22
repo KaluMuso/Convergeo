@@ -484,19 +484,24 @@ def _id_tail(value: object) -> str | None:
 
 
 def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
-    body: str | None = None
+    """Log that an unmatched inbound message arrived, never what it said.
+
+    The message text is customer content and can hold names, numbers or addresses, so only its
+    length is logged. The type and masked sender are enough to count and triage.
+    """
+    body_length: int | None = None
     text = message.get("text")
     if isinstance(text, dict):
         raw_body = text.get("body")
         if isinstance(raw_body, str):
-            body = raw_body[:500]
+            body_length = len(raw_body)
     logger.info(
         "whatsapp support inbound",
         extra={
             "event": "unknown_inbound",
             "from_phone_masked": _mask_phone(phone),
             "message_type": message.get("type"),
-            "body": body,
+            "body_length": body_length,
             "message_id_tail": _id_tail(message.get("id")),
         },
     )

@@ -54,6 +54,7 @@ function formatEventDate(iso: string | null, locale: string): string {
     weekday: "short",
     day: "numeric",
     month: "short",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     timeZone: "Africa/Lusaka",
