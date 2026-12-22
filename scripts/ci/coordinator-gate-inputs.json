@@ -662,7 +662,7 @@
     "20261220120000_wholesale_buyer_flag.sql": "5389615e1ac0be0bb38a0f99dc8674d4bc8ec7a6fded0ddcebe9de2b9ff0c026",
     "20261221220000_whatsapp_otp_send_limit.sql": "337f8989533319f6b5874ad3f6b00df02a584c1c67f3e9b5a8b67a656008976e",
     "20261222161000_whatsapp_vendor_safeguards.sql": "6910c2d4bfae478d4daceabf19481adca93fe8f11fa9db6f0d4c57939361b4f0",
-    "20261222175000_backup_reader_role.sql": "128f677f7ed8b42840b82ce56707acf81d1e96102c08ae0114927f9fedbf85ec"
+    "20261222175000_backup_reader_role.sql": "0af775d4676483f79a3f16d8903fa75979c036f74a088caa79c345cb75f0e884"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

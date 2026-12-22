@@ -313,6 +313,9 @@ def test_backup_reader_migration_is_read_only_and_has_no_password() -> None:
     stripped = "\n".join(x for x in sql.splitlines() if not x.lstrip().startswith("--"))
     assert "noinherit" not in stripped  # NOINHERIT would make pg_read_all_data useless on PG16+
     assert "nosuperuser" in sql and "nocreaterole" in sql
+    # A non-superuser (Supabase postgres) may not name the attribute in ALTER ROLE.
+    alters = [x for x in sql.splitlines() if x.startswith("alter role")]
+    assert alters and not any("superuser" in x for x in alters)
     code = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
     assert "password" not in code
     for banned in (

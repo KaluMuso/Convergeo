@@ -30,8 +30,9 @@ begin
 end
 $backup_reader$;
 
+-- ALTER ROLE may not name SUPERUSER at all unless the caller is one, and the Supabase postgres role is not.
 -- INHERIT matters: with NOINHERIT the membership in pg_read_all_data would carry no privileges (PG16+).
-alter role backup_reader with login nosuperuser nocreatedb nocreaterole inherit noreplication bypassrls connection limit 2;
+alter role backup_reader with login nocreatedb nocreaterole inherit noreplication bypassrls connection limit 2;
 alter role backup_reader set default_transaction_read_only = on;
 alter role backup_reader set statement_timeout = '30min';
 alter role backup_reader set idle_in_transaction_session_timeout = '10min';
