@@ -20,9 +20,8 @@ reach production) should be read before building anything in section 4.
 | New security surface                        | None                                                 | Large (section 5)                                          |
 | Needs                                       | UI copy and one public env value                     | Table, endpoints, hook change, webhook change, #1702       |
 
-**Recommendation: ship A first and measure. Build B only if numbers still fail after A.** A matches
-the one thing we have seen work. B is what was asked for, so it is specified in full below; which
-one to build is the owner's decision.
+**Decision (owner, 22 Dec 2026): build A first, after this review.** Option B is parked and is only
+revisited if numbers still fail after A. Sections 4 to 7 are kept for that case.
 
 ## 3. Option A: say hi, then resend
 
@@ -160,8 +159,15 @@ divert without a `claiming` row; code never appears in logs or the inbox table; 
 
 ## 8. Questions for the security review
 
-1. Is B acceptable for customer sign-in at all, or only for confirming a phone on an already
+For A (to be built):
+
+1. Does sending customers to message the business number before resending add any risk we have
+   missed?
+
+For B (parked; answers wanted before it is ever built):
+
+2. Is B acceptable for customer sign-in at all, or only for confirming a phone on an already
    signed-in account (noting the attach-to-attacker risk in section 5)?
-2. Is diverting Auth's code inside the hook acceptable, or is there a safer way to issue a phone
+3. Is diverting Auth's code inside the hook acceptable, or is there a safer way to issue a phone
    session?
-3. Should B also refuse accounts with saved refund or order history?
+4. Should B also refuse accounts with saved refund or order history?
