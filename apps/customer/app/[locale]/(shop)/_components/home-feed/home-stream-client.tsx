@@ -6,10 +6,7 @@ import { lazy, Suspense, useCallback, useMemo, type ReactNode } from "react";
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { ProgressiveLoadControls } from "../progressive-load/progressive-load-controls";
-import {
-  useProgressiveLoad,
-  type ProgressivePage,
-} from "../progressive-load/use-progressive-load";
+import { useProgressiveLoad, type ProgressivePage } from "../progressive-load/use-progressive-load";
 
 import {
   HOME_STREAM_PAGE_SIZE,
@@ -28,10 +25,7 @@ const STREAM_FETCH_TIMEOUT_MS = 12_000;
 /** Pages made entirely of already-shown listings are skipped, at most this many. */
 const MAX_SKIPPED_PAGES = 3;
 
-export type StreamFetcher = (
-  cursor: string,
-  signal: AbortSignal,
-) => Promise<HomeStreamPage>;
+export type StreamFetcher = (cursor: string, signal: AbortSignal) => Promise<HomeStreamPage>;
 
 export const fetchStreamPage: StreamFetcher = async (cursor, signal) => {
   const url = absoluteApiUrl(
@@ -73,11 +67,7 @@ function StreamSkeleton() {
       aria-hidden="true"
     >
       {Array.from({ length: 4 }, (_, index) => (
-        <Skeleton
-          key={index}
-          shape="block"
-          className="aspect-[3/4] w-full rounded-lg"
-        />
+        <Skeleton key={index} shape="block" className="aspect-[3/4] w-full rounded-lg" />
       ))}
     </div>
   );
@@ -98,6 +88,7 @@ export function HomeStreamClient({
   cardLabels,
   labels,
   fetcher = fetchStreamPage,
+  hasInitialItems = true,
 }: {
   children: ReactNode;
   initialCursor: string | null;
@@ -107,11 +98,12 @@ export function HomeStreamClient({
   cardLabels: FeedLabels["card"];
   labels: Omit<StreamLabels, "title">;
   fetcher?: StreamFetcher;
+  /** False when the server rendered no cards: then "all caught up" is hidden too. */
+  hasInitialItems?: boolean;
 }) {
   const seen = useMemo(() => new Set(seenIds), [seenIds]);
   const fetchPage = useCallback(
-    (cursor: string, signal: AbortSignal) =>
-      loadStreamPage(fetcher, cursor, signal, seen),
+    (cursor: string, signal: AbortSignal) => loadStreamPage(fetcher, cursor, signal, seen),
     [fetcher, seen],
   );
   const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
@@ -135,7 +127,7 @@ export function HomeStreamClient({
         status={status}
         hasMore={hasMore}
         lastAppendedCount={lastAppendedCount}
-        labels={labels}
+        labels={hasInitialItems || items.length > 0 ? labels : { ...labels, endOfResults: "" }}
         onLoadMore={loadMore}
         sentinelRef={sentinelRef}
         testIdPrefix="home-stream"

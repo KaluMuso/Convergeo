@@ -5,6 +5,8 @@ import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { SecondaryLink } from "../../../../lib/secondary-link";
+
 import { BrandLogo } from "./brand-logo";
 import { CartNavTrigger, getCartItemCount, setStoreState, useCartStore } from "./cart/cart-store";
 import { DesktopHeaderSearch } from "./desktop-header-search";
@@ -54,6 +56,9 @@ type ShopHeaderProps = {
   labels: ShopHeaderLabels;
   showAskVergeo?: boolean;
   showFlashDeals?: boolean;
+  /** Pilot gate: false hides the Services / Events links while services_live / events_live are off. */
+  showServices?: boolean;
+  showEvents?: boolean;
   /** @deprecated Locale lives in the utility bar; kept for call-site compatibility. */
   localeSwitcher?: React.ReactNode;
   /** Mobile search affordance — typically `MobileHeaderSearch` from the layout. */
@@ -90,6 +95,8 @@ export function ShopHeader({
   mainId = "shop-main",
   showAskVergeo = true,
   showFlashDeals = true,
+  showServices = true,
+  showEvents = true,
 }: ShopHeaderProps) {
   const previewToken = useMerchPreviewToken();
   const { cart } = useCartStore();
@@ -160,8 +167,16 @@ export function ShopHeader({
   // moved into the search field as the sparkle button).
   const navLinks = [
     { key: "directory", href: `/${locale}/vendors`, label: labels.directory },
-    { key: "services", href: `/${locale}/services`, label: labels.services },
-    { key: "events", href: `/${locale}/events`, label: labels.events },
+    ...(showServices
+      ? [
+          {
+            key: "services",
+            href: `/${locale}/services`,
+            label: labels.services,
+          },
+        ]
+      : []),
+    ...(showEvents ? [{ key: "events", href: `/${locale}/events`, label: labels.events }] : []),
   ].map((link) => ({
     ...link,
     href: withMerchPreviewParam(link.href, previewToken),
@@ -169,7 +184,7 @@ export function ShopHeader({
   const accountHref = withMerchPreviewParam(`/${locale}/account`, previewToken);
 
   const logoLinkClassName =
-    "inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
+    "inline-flex min-h-11 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
 
   const mobileLogo = (
     <MerchPreviewLink
@@ -302,9 +317,9 @@ export function ShopHeader({
           <ul className="m-0 flex list-none items-center gap-1 p-0 lg:order-4 lg:gap-0.5">
             {navLinks.map((link) => (
               <li key={link.key} className="shrink-0">
-                <Link href={link.href} className={navLinkClassName}>
+                <SecondaryLink href={link.href} className={navLinkClassName}>
                   {link.label}
-                </Link>
+                </SecondaryLink>
               </li>
             ))}
           </ul>

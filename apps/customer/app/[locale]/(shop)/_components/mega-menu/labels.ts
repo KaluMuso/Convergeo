@@ -37,6 +37,9 @@ export const FALLBACK_ROOT_SLUGS = [
 ] as const;
 
 export type MegaMenuLabels = {
+  /** Pilot gate: hide the Services / Events departments while their flags are off (default true). */
+  showServices?: boolean;
+  showEvents?: boolean;
   /** Desktop trigger button text. */
   trigger: string;
   panelAria: string;

@@ -30,7 +30,7 @@
   "escrow": {
     "cod": "Lipirani mu cash mukalandira order yanu.",
     "held": "⚠ Your payment is held by Convergeo through our licensed payment provider, Lenco, and is not paid to the vendor until your order is delivered and you confirm it, or the dispute window closes.",
-    "refunded": "Refund ikubwerera ku mobile money wallet yanu.",
+    "refunded": "Refund ikubwerera ku Mobile Money wallet yanu.",
     "released": "Ndalama zatsimikizidwa kwa vendor pambuyo pa fulfilment.",
     "strip": {
       "paid": "Walipira kale",
@@ -59,6 +59,7 @@
     "placed": "Yaiyikidwa",
     "processing": "Ikukonzedwa",
     "ready": "Yakonzeka ku pickup",
+    "readyForRider": "Ikudikira rider",
     "refunded": "Refund ikuyenda",
     "shipped": "Yatumizidwa"
   },
@@ -72,7 +73,8 @@
     "placed": "Order yaiyikidwa",
     "processing": "Vendor ikukonza order yanu",
     "ready": "Yakonzeka ku pickup",
-    "refunded": "Refund ku mobile money yanu",
+    "readyForRider": "Yakonzeka — ikudikira rider kutenga",
+    "refunded": "Refund ku Mobile Money yanu",
     "shipped": "Ikubwera kwa inu",
     "title": "Progress ya order",
     "explain": {
@@ -82,11 +84,12 @@
       "confirmed": "Seller wavomereza order yanu ndipo akuikonza.",
       "processing": "Seller akunyamula zinthu zanu.",
       "ready": "Order yanu yakonzeka. Onetsani code ya pickup kwa seller mukamatenga.",
+      "readyForRider": "Order yanu yapakidwa ku shop. Rider sanatenge.",
       "shipped": "Order yanu ili ndi rider. Siyani foni ili on ngati angakuyimbireni.",
       "delivered": "Order yanu yafika. Onani zinthu zanu, kenako tsimikizani pansipa.",
       "completed": "Order iyi yatha.",
       "cancelled": "Order iyi yaletsedwa. Lankhulani ndi support ngati simunayembekezere.",
-      "refunded": "Ndalama yanu ikubwerera ku mobile money wallet yanu."
+      "refunded": "Ndalama yanu ikubwerera ku Mobile Money wallet yanu."
     },
     "now": "Pano",
     "completedCod": "Order yatha"
@@ -122,8 +125,8 @@
   },
   "doorPay": {
     "title": "Lipirani pa khomo",
-    "intro": "Lipirani {amount} ndi mobile money pamene rider ali pa khomo panu, mutatha kuyang'ana katundu wanu.",
-    "amountDue": "Lipirani {amount} ndi mobile money pa khomo, mutatha kuyang'ana katundu wanu.",
+    "intro": "Lipirani {amount} ndi Mobile Money pamene rider ali pa khomo panu, mutatha kuyang'ana katundu wanu.",
+    "amountDue": "Lipirani {amount} ndi Mobile Money pa khomo, mutatha kuyang'ana katundu wanu.",
     "waitingRider": "Batani la kulipira lidzaonekera pano rider akanena kuti wafika.",
     "payNow": "Lipirani tsopano pa foni",
     "sending": "Tikutumiza pempho la malipiro…",

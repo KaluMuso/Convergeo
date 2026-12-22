@@ -8,7 +8,7 @@ Three things the cash confirmation must not do on a guess:
 * Release the shop's net while a dispute is open, or race a dispute being opened. The
   release posts under the per-order money lock, and the dispute is checked inside that
   same transaction (``release_guard_sql``). Dispute creation takes the same lock
-  (migration 20261217120000), so one of the two always sees the other.
+  (migration 20261222140000), so one of the two always sees the other.
 * Hide a half-finished booking. ``booking_state`` says whether every posting a confirmed
   collection should have is there, so the admin can finish it (the same confirm call is
   an idempotent repair).

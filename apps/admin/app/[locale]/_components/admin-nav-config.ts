@@ -156,16 +156,28 @@ export function resolveAdminActiveGroup(
   return groups.find((group) => group.items.some((item) => item.key === active))?.key;
 }
 
+/** True when `pathRest` is the returns-in-progress board (API: support.manage + finance). */
+function isOrdersReturnsRoute(pathRest: string): boolean {
+  const rest = pathRest.replace(/\/+$/, "");
+  return rest === "/orders/returns" || rest.startsWith("/orders/returns/");
+}
+
 /**
  * Order detail (`/orders/<id>`) is readable by finance roles (`orders`) and by logistics
  * operators (`dispatch`), because the API grants `GET /admin/orders/{id}` to both. The
  * search page (`/orders`) and every other route keep their single nav item's permission.
+ *
+ * `/orders/returns` maps to the `orders` nav item but is also open to `support.manage`
+ * (without granting other finance-only order surfaces).
  */
 export function adminRouteAllowedByAlternateItem(
   pathRest: string,
   capabilities: AdminNavCapabilities,
 ): boolean {
   const rest = pathRest.replace(/\/+$/, "");
+  if (isOrdersReturnsRoute(rest)) {
+    return capabilities.support || capabilities.orders;
+  }
   return (
     /^\/orders\/(?!dispatch$)[^/]+$/.test(rest) && (capabilities.orders || capabilities.dispatch)
   );

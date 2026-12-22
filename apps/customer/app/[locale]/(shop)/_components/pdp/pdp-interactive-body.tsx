@@ -158,10 +158,13 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
+  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   trustLabels: {
     delivery: string;
     pickup: string;
     returns: string;
+    returnEligibility?: string;
     escrow: string;
   };
   wishlistLabels: {
@@ -212,6 +215,7 @@ export function PdpInteractiveBody({
   vendorLabels,
   comparisonCodCapNgwee,
   comparisonCodChipsEnabled,
+  showCashOnDelivery = false,
   trustLabels,
   wishlistLabels,
   contactVendorLabels,
@@ -438,6 +442,7 @@ export function PdpInteractiveBody({
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
             codCapNgwee={comparisonCodCapNgwee}
+            showCashOnDelivery={showCashOnDelivery}
             variantSlot={
               hasVariants ? (
                 <VariantPicker
@@ -486,6 +491,7 @@ export function PdpInteractiveBody({
             pickupAvailable={selectedComparison?.pickupAvailable ?? false}
             logisticsPillLabels={logisticsPillLabels}
             returnsLabel={trustLabels.returns}
+            returnEligibilityLabel={trustLabels.returnEligibility}
             returnsHref={`/${locale}/legal/returns`}
             escrowLabel={trustLabels.escrow}
             deliveryEstimate={formatDeliveryEstimate(

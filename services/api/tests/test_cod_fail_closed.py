@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -361,7 +362,7 @@ def test_a_settled_or_absent_door_payment_passes() -> None:
 
 def _booking_patches(
     ctx: MagicMock, amounts: ReleaseAccountingAmounts, post: object, door_mm: bool
-):
+) -> tuple[Any, ...]:
     return (
         patch("app.services.payments.cod._load_cod_order", return_value=ctx),
         patch("app.services.payments.cod._assert_cod_order"),
@@ -424,7 +425,9 @@ def test_dispute_opening_inside_the_collection_transaction_posts_nothing_and_is_
     assert not any(k.startswith("cod-release-") for k in posted)
 
 
-@pytest.mark.parametrize(("door_mm", "expected"), [(True, "mobile_money"), (False, "platform_courier")])
+@pytest.mark.parametrize(
+    ("door_mm", "expected"), [(True, "mobile_money"), (False, "platform_courier")]
+)
 def test_audit_collector_is_the_rail_that_took_the_money(door_mm: bool, expected: str) -> None:
     audit = _run_booking(lambda **_: MagicMock(id="txn-1", created=True), door_mm=door_mm)
     assert audit.call_args.kwargs["collected_by"] == expected
