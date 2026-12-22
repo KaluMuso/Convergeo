@@ -60,7 +60,8 @@ class _Query:
             else:
                 rows = [row for row in rows if row.get(column) == expected]
         if self._order:
-            rows.sort(key=lambda row: str(row.get(self._order) or ""))
+            column_name = self._order
+            rows.sort(key=lambda row: str(row.get(column_name) or ""))
         rows = rows[: self._limit]
         if self._single:
             return _Resp(rows[0] if rows else None)  # type: ignore[arg-type]
@@ -178,6 +179,7 @@ def _wire(
                 actor_role=kwargs["actor_role"],
             )
         before = OrderStatus(row["status"])
+        assert result.to_status is not None
         row["status"] = result.to_status.value
         return SimpleNamespace(
             from_status=before, to_status=result.to_status, event=kwargs["event"]
