@@ -44,7 +44,10 @@ export default async function AccountPreferencesPage({ params }: PageProps) {
   const preferences = await api.getPreferences();
 
   return (
-    <section className="space-y-4 sm:space-y-6">
+    <section
+      className="min-w-0 space-y-4 overflow-x-hidden sm:space-y-6"
+      data-testid="preferences-page"
+    >
       <header className="max-w-2xl space-y-1">
         <h2 className="font-display text-h2 text-display-ink">{t("preferences.title")}</h2>
         <p className="text-sm text-text-2">{t("preferences.description")}</p>
@@ -64,8 +67,6 @@ export default async function AccountPreferencesPage({ params }: PageProps) {
             notificationsTitle: t("preferences.notificationsTitle"),
             whatsapp: t("preferences.whatsapp"),
             whatsappHelp: t("preferences.whatsappHelp"),
-            sms: t("preferences.sms"),
-            smsHelp: t("preferences.smsHelp"),
             email: t("preferences.email"),
             emailHelp: t("preferences.emailHelp"),
             save: t("preferences.save"),

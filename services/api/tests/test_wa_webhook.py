@@ -919,3 +919,46 @@ def test_failed_vendor_message_respects_vendor_sms_preference(
     _post_failed_status(webhook_client)
 
     assert not [row for row in store.outbox.values() if row["channel"] == "sms"]
+
+
+def test_dedupe_log_fields_never_hold_a_full_message_id() -> None:
+    from app.routers.webhooks_whatsapp import _dedupe_log_fields
+
+    wamid = "wamid.HBgMMjYwOTcxNzE1MjcwFQIAEhggQUJDREVGMTIzNDU2"
+    fields = _dedupe_log_fields(f"opt_confirmation:{wamid}:whatsapp")
+    assert fields == {"dedupe_event_type": "opt_confirmation", "dedupe_entity_tail": wamid[-6:]}
+    assert wamid not in str(fields)
+    assert _dedupe_log_fields("bad") == {"dedupe_event_type": "bad", "dedupe_entity_tail": None}
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"id": "wamid.n1", "type": "text", "text": {"body": "orders"}},
+        {"id": "wamid.n2", "from": "US.13491208655", "type": "text", "text": {"body": "orders"}},
+        {"id": "wamid.n3", "from": "", "type": "text", "text": {"body": "orders"}},
+    ],
+)
+def test_a_message_without_a_phone_number_reaches_no_vendor_step(
+    message: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import webhooks_whatsapp
+    from app.services.whatsapp import inbound
+
+    counted: list[str] = []
+
+    def _bump(**kwargs: Any) -> tuple[bool, int]:
+        counted.append(kwargs["key"])
+        return True, 0
+
+    def _lane(*_a: Any, **_k: Any) -> bool:
+        raise AssertionError("no vendor lane may run")
+
+    monkeypatch.setattr(inbound, "flag_enabled", lambda *_a: True)
+    monkeypatch.setattr("app.services.whatsapp.guard.bump_rate_counter", _bump)
+    monkeypatch.setattr(inbound, "handle_confirmation", _lane)
+    monkeypatch.setattr(inbound, "handle_vendor_menu", _lane)
+    monkeypatch.setattr(webhooks_whatsapp, "_handle_opt_keyword", lambda *_a, **_k: False)
+    fresh = {**message, "timestamp": str(int(datetime.now(UTC).timestamp()))}
+    webhooks_whatsapp._process_messages(object(), [fresh])
+    assert counted == []

@@ -3,6 +3,25 @@ import { ApiError } from "@vergeo/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const getDashboard = vi.fn();
+const queueCache = vi.hoisted(() => ({
+  value: null as {
+    dashboard: {
+      needs_action: Array<{
+        id: string;
+        status: string;
+        fulfilment: string;
+        total_ngwee: number;
+        item_count: number;
+        preview_title: string;
+        created_at: string;
+        available_actions: string[];
+        urgency: number;
+      }>;
+      queue_counts: { needs_action: number };
+      takings_ngwee: number;
+    };
+  } | null,
+}));
 
 vi.mock("@vergeo/auth/use-session", () => ({
   useSession: () => ({ session: { access_token: "token" }, loading: false }),
@@ -35,11 +54,12 @@ vi.mock("../../_components/vendor-nav-capabilities-context", () => ({
 }));
 vi.mock("./orders-queue-client", () => ({
   createOrdersQueueClient: () => ({ getDashboard }),
-  readQueueCache: () => null,
+  readQueueCache: () => queueCache.value,
   writeQueueCache: vi.fn(),
 }));
 vi.mock("./order-guidance", () => ({
   useDispatchCutoff: () => null,
+  OrderNextStepHint: () => null,
 }));
 vi.mock("../_lib/use-dashboard-refresh", () => ({
   useDashboardRefresh: vi.fn(),
@@ -68,6 +88,7 @@ import { VendorHomeView } from "./vendor-home-view";
 afterEach(() => {
   cleanup();
   getDashboard.mockReset();
+  queueCache.value = null;
 });
 
 describe("VendorHomeView (P7 / V119)", () => {
@@ -91,5 +112,88 @@ describe("VendorHomeView (P7 / V119)", () => {
     const root = container.firstElementChild;
     expect(root?.className).toMatch(/overflow-x-clip/);
     expect(root?.className).toMatch(/min-w-0/);
+  });
+
+  it("drops a saved finished order once the live dashboard has nothing to do (#1890)", async () => {
+    queueCache.value = {
+      dashboard: {
+        needs_action: [
+          {
+            id: "2d9521a0-0000-4000-8000-000000000001",
+            status: "confirmed",
+            fulfilment: "delivery",
+            total_ngwee: 1_000,
+            item_count: 1,
+            preview_title: "Finished lamp",
+            created_at: "2026-12-20T08:00:00Z",
+            available_actions: ["pack"],
+            urgency: 1,
+          },
+        ],
+        queue_counts: { needs_action: 1 },
+        takings_ngwee: 0,
+      },
+    };
+    getDashboard.mockResolvedValue({
+      needs_action: [],
+      queue_counts: { needs_action: 0 },
+      takings_ngwee: 0,
+      business_archetype: null,
+      archetype: null,
+    });
+    render(<VendorHomeView locale="en" />);
+    await screen.findByTestId("vendor-home-stat-customers-paid");
+    expect(screen.queryByText("Finished lamp")).toBeNull();
+    expect(screen.getByText("vendor.home.needsAction.emptyTitle")).toBeTruthy();
+  });
+
+  it("hides a completed order that still offers pack", async () => {
+    getDashboard.mockResolvedValue({
+      needs_action: [
+        {
+          id: "2d9521a0-0000-4000-8000-000000000001",
+          status: "completed",
+          fulfilment: "delivery",
+          total_ngwee: 1_000,
+          item_count: 1,
+          preview_title: "Finished lamp",
+          created_at: "2026-12-20T08:00:00Z",
+          available_actions: ["pack"],
+          urgency: 1,
+        },
+      ],
+      queue_counts: { needs_action: 0 },
+      takings_ngwee: 0,
+      business_archetype: null,
+      archetype: null,
+    });
+    render(<VendorHomeView locale="en" />);
+    await screen.findByTestId("vendor-home-stat-customers-paid");
+    expect(screen.queryByText("Finished lamp")).toBeNull();
+  });
+
+  it("shows the full waiting count when the preview is capped at 10", async () => {
+    getDashboard.mockResolvedValue({
+      needs_action: Array.from({ length: 10 }, (_, index) => ({
+        id: `ord-${index}`,
+        status: "confirmed",
+        fulfilment: "pickup",
+        total_ngwee: 1_000,
+        item_count: 1,
+        preview_title: `Waiting ${index}`,
+        created_at: "2026-12-20T08:00:00Z",
+        available_actions: ["pack"],
+        urgency: index,
+      })),
+      queue_counts: { needs_action: 11 },
+      takings_ngwee: 0,
+      business_archetype: null,
+      archetype: null,
+    });
+    render(<VendorHomeView locale="en" />);
+    await screen.findByTestId("vendor-home-stat-customers-paid");
+    expect(screen.getAllByText("11").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Waiting /)).toHaveLength(10);
+    expect(screen.queryByText("10")).toBeNull();
   });
 });

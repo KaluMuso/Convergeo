@@ -46,8 +46,10 @@ def within_rate_limit(client: Any, phone: str) -> bool:
             limit=RATE_LIMIT,
             client=client,
         )
-    except Exception:
-        logger.warning("whatsapp.vendor_rate_check_failed", exc_info=True)
+    except Exception as exc:
+        logger.warning(
+            "whatsapp.vendor_rate_check_failed", extra={"error_type": type(exc).__name__}
+        )
         return False
     return allowed
 

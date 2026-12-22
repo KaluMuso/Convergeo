@@ -29,6 +29,7 @@ from app.services.notifications.whatsapp_guard import (
     whatsapp_recipient_allowed,
     whatsapp_send_enabled,
 )
+from app.services.whatsapp.dedupe_key import dedupe_log_fields
 from app.services.whatsapp.identity import phone_digits
 from app.services.whatsapp.reply import SESSION_TEMPLATE
 
@@ -202,7 +203,7 @@ class WhatsAppAdapter:
         if not whatsapp_recipient_allowed(to_raw):
             logger.info(
                 "WhatsApp session reply blocked by production guard",
-                extra={"dedupe_key": message.dedupe_key, "to": mask_recipient(to_raw)},
+                extra={**dedupe_log_fields(message.dedupe_key), "to": mask_recipient(to_raw)},
             )
             return SendResult(
                 success=False,
@@ -287,7 +288,7 @@ class WhatsAppAdapter:
                     "WhatsApp send blocked by production guard",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                         "to": mask_recipient(rendered.to_e164),
                         "enabled": whatsapp_send_enabled(),
                     },
@@ -325,7 +326,7 @@ class WhatsAppAdapter:
                     "WhatsApp template sent",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -345,7 +346,7 @@ class WhatsAppAdapter:
                 "WhatsApp send failed",
                 extra={
                     "template": message.template,
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "http_status": response.status_code,
                     "error_code": error_code,
                     "error_subcode": error_subcode,
@@ -356,7 +357,7 @@ class WhatsAppAdapter:
         except httpx.HTTPError as exc:
             logger.warning(
                 "WhatsApp transport error",
-                extra={"template": message.template, "dedupe_key": message.dedupe_key},
+                extra={"template": message.template, **dedupe_log_fields(message.dedupe_key)},
             )
             return SendResult(
                 success=False,
