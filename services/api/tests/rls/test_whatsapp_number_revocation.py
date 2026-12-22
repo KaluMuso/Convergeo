@@ -9,6 +9,9 @@ from tests.rls.conftest import PgConn
 # Each script runs in one transaction and rolls back, so the seed is untouched.
 _SETUP = """
 BEGIN;
+-- Give the owner the number first: seed or earlier tests may leave it empty.
+UPDATE public.profiles SET phone = '+260970000001'
+WHERE id = (SELECT v.owner_user_id FROM public.vendors v ORDER BY v.id LIMIT 1);
 INSERT INTO public.whatsapp_vendor_numbers (vendor_id, phone, bound_by)
 SELECT v.id, '+260970000001', v.owner_user_id FROM public.vendors v ORDER BY v.id LIMIT 1;
 INSERT INTO public.whatsapp_pending_actions

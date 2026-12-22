@@ -195,11 +195,16 @@ export default function TransferTicketPage({ params }: PageProps) {
 
   if (!session) {
     return (
-      <p className="text-sm text-text-2">
-        <Link href={`/${locale}/login`} className="font-semibold text-primary">
-          {t("title")}
-        </Link>
-      </p>
+      <section className="min-w-0 overflow-x-hidden" data-testid="ticket-transfer-signin">
+        <p className="text-sm text-text-2">
+          <Link
+            href={`/${locale}/login`}
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+          >
+            {t("loginRequired")}
+          </Link>
+        </p>
+      </section>
     );
   }
 
@@ -216,10 +221,10 @@ export default function TransferTicketPage({ params }: PageProps) {
   const transferable = ticket.status === "issued" && !cutoffPassed;
 
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5 overflow-x-hidden" data-testid="ticket-transfer-page">
       <Link
         href={`/${locale}/account/tickets/${ticketId}`}
-        className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
       >
         {t("back")}
       </Link>
