@@ -5,6 +5,8 @@ import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { SecondaryLink } from "../../../../lib/secondary-link";
+
 import { BrandLogo } from "./brand-logo";
 import { CartNavTrigger, getCartItemCount, setStoreState, useCartStore } from "./cart/cart-store";
 import { DesktopHeaderSearch } from "./desktop-header-search";
@@ -182,7 +184,7 @@ export function ShopHeader({
   const accountHref = withMerchPreviewParam(`/${locale}/account`, previewToken);
 
   const logoLinkClassName =
-    "inline-flex min-h-6 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
+    "inline-flex min-h-11 shrink-0 items-center rounded-sm transition-opacity duration-fast ease-std hover:opacity-90 focus-visible:outline-none focus-visible:shadow-focusRing";
 
   const mobileLogo = (
     <MerchPreviewLink
@@ -315,9 +317,9 @@ export function ShopHeader({
           <ul className="m-0 flex list-none items-center gap-1 p-0 lg:order-4 lg:gap-0.5">
             {navLinks.map((link) => (
               <li key={link.key} className="shrink-0">
-                <Link href={link.href} className={navLinkClassName}>
+                <SecondaryLink href={link.href} className={navLinkClassName}>
                   {link.label}
-                </Link>
+                </SecondaryLink>
               </li>
             ))}
           </ul>

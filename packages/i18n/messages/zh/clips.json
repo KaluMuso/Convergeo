@@ -1,0 +1,111 @@
+{
+  "feed": {
+    "title": "短视频",
+    "subtitle": "来自赞比亚商家的商品短视频",
+    "loading": "正在加载短视频…",
+    "empty": {
+      "title": "暂无短视频",
+      "body": "商家正在拍摄中，请稍后再来看看。"
+    },
+    "error": {
+      "title": "无法加载短视频",
+      "body": "请检查网络连接后重试。",
+      "retry": "重试"
+    },
+    "endOfFeed": "已经看完所有短视频啦",
+    "loadMore": "加载更多短视频",
+    "byVendor": "来自 {vendor}",
+    "viewCount": "{count, plural, one {# 次观看} other {# 次观看}}",
+    "likeCount": "{count, plural, one {# 次点赞} other {# 次点赞}}",
+    "commentCount": "{count, plural, one {# 条评论} other {# 条评论}}"
+  },
+  "player": {
+    "tapToPlay": "点击播放",
+    "play": "播放短视频",
+    "pause": "暂停短视频",
+    "replay": "重播短视频",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "muted": "已静音",
+    "loading": "正在加载视频…",
+    "duration": "{seconds}秒",
+    "failed": {
+      "title": "此短视频无法播放",
+      "body": "其余视频内容仍可正常浏览。",
+      "retry": "重试播放此短视频"
+    }
+  },
+  "saver": {
+    "label": "省流量模式",
+    "on": "省流量模式已开启",
+    "off": "省流量模式已关闭",
+    "toggle": "切换省流量模式",
+    "description": "仅在您点击时以较小体积播放。默认开启，为您节省流量套餐。",
+    "onHint": "仅在您点击时才会加载视频。",
+    "offHint": "在 Wi-Fi 环境下短视频可能会自动播放。",
+    "cellularNotice": "您当前正在使用移动数据 —— 点击后才会播放视频。"
+  },
+  "size": {
+    "chip": "约 {size}",
+    "megabytes": "{value} MB",
+    "kilobytes": "{value} KB",
+    "label": "此短视频大约消耗 {size} 流量",
+    "unknown": "大小未知"
+  },
+  "overlay": {
+    "shopThisClip": "购买视频同款",
+    "title": "本视频商品",
+    "close": "关闭",
+    "addToCart": "加入购物车",
+    "added": "已加入购物车",
+    "adding": "正在加入…",
+    "viewProduct": "查看商品",
+    "outOfStock": "暂时缺货",
+    "priceLabel": "价格",
+    "empty": "此短视频暂未关联商品",
+    "failed": "无法加入购物车，请重试。"
+  },
+  "share": {
+    "action": "分享",
+    "copyLink": "复制链接",
+    "copied": "链接已复制",
+    "failed": "无法复制链接",
+    "title": "{vendor} 在 Convergeo 上",
+    "description": "观看此短视频并选购其中的商品。",
+    "watchOnVergeo": "在 Convergeo 上观看"
+  },
+  "engagement": {
+    "like": "点赞",
+    "unlike": "取消点赞",
+    "liked": "已点赞",
+    "comment": "评论",
+    "comments": "评论",
+    "commentPlaceholder": "写下评论",
+    "commentSubmit": "发布",
+    "commentsOff": "评论功能暂时关闭",
+    "report": "举报短视频",
+    "reportReason": "请告诉我们哪里有问题",
+    "reportSubmit": "提交举报",
+    "reported": "感谢反馈 —— 我们的团队会尽快核查",
+    "signInRequired": "请先登录再执行此操作"
+  },
+  "cost": {
+    "sessionUsage": "本次浏览约已使用 {size} 流量",
+    "budgetWarning": "您今天浏览短视频已消耗较多流量",
+    "paused": "短视频功能当前已暂停",
+    "pausedBody": "当视频流量成本较高时我们会暂停短视频功能，以确保 Convergeo 其他页面保持流畅。其他所有功能均正常可用。",
+    "savedByDataSaver": "省流量模式已为您节省约 {size} 流量"
+  },
+  "a11y": {
+    "feedLabel": "短视频信息流",
+    "clipLabel": "来自 {vendor} 的短视频",
+    "posterAlt": "来自 {vendor} 的短视频预览图",
+    "captionLabel": "短视频文案",
+    "playerLabel": "短视频播放器",
+    "controlsLabel": "短视频控制栏",
+    "productsLabel": "本视频关联商品",
+    "sizeChipLabel": "大约流量消耗",
+    "saverToggleLabel": "省流量模式设置",
+    "skipToContent": "跳过短视频信息流"
+  }
+}

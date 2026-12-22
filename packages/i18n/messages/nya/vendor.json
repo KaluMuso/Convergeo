@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+          "description": "⚠ New orders appear in your app. We add online payments to your balance when the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts by hand via Mobile Money."
         }
       }
     },
@@ -157,8 +157,8 @@
     },
     "payout": {
       "heading": "⚠ Payouts to Mobile Money",
-      "promise": "⚠ During the pilot, customers pay cash on delivery.",
-      "body": "⚠ We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "⚠ Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -232,7 +232,9 @@
         "service_professional": "Katswiri wopereka ntchito",
         "manufacturer": "Wopanga katundu",
         "importer_wholesaler": "Wolowetsa kapena wogulitsa katundu wambiri",
-        "event_organiser": "Wokonza zochitika"
+        "event_organiser": "Wokonza zochitika",
+        "transporter": "⚠ I deliver goods",
+        "institution": "⚠ I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -613,7 +615,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
@@ -820,13 +822,13 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Type how many to add or take away. A positive number adds stock you just received. A negative number removes stock. This is a change, not a new total. Stock already promised to buyers is not included. You cannot change how this item is sold here. Only the shop that owns this stock can add another branch.",
         "refresh": "Refresh availability",
-        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
+        "units": "Sold by the {unit}. If the step is 1000, one tap is one whole {unit}. This step is {step}.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
-        "pooled": "Available pooled stock: {qty}",
+        "pooled": "In stock now: {qty}",
         "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
@@ -1336,6 +1338,10 @@
           "title": "Check this order",
           "body": "Refresh to see the latest status."
         },
+        "waitingForRider": {
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
+        },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
@@ -1369,11 +1375,72 @@
       "heading": "Do this now",
       "empty": "Nothing to do — no orders are waiting for you.",
       "emptyTitle": "All done",
-      "count": "{count, plural, one {# order needs you} other {# orders need you}}"
+      "count": "{count, plural, one {# order needs you} other {# orders need you}}",
+      "emptyByType": {
+        "orders": {
+          "title": "⚠ All done",
+          "body": "⚠ Nothing to do — no orders are waiting for you."
+        },
+        "requests": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Price requests and bookings are on their own pages."
+        },
+        "tickets": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Ticket sales and check-in are on the Events page."
+        },
+        "jobs": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Delivery jobs are on the Jobs page."
+        },
+        "enquiries": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Questions from the public are on the Questions page."
+        }
+      }
     },
     "actions": {
       "openQueue": "Tsegulani order queue",
       "confirmOrders": "Tsimikizani new orders"
+    },
+    "modules": {
+      "ariaLabel": "⚠ Your selling modules",
+      "products": {
+        "title": "⚠ Products",
+        "body": "⚠ Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "⚠ Your first product",
+        "emptyBody": "⚠ Add a product so buyers can find and order from your shop.",
+        "emptyCta": "⚠ Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "⚠ Services",
+        "body": "⚠ Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "⚠ Your first service",
+        "emptyBody": "⚠ List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "⚠ Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "⚠ Events",
+        "body": "⚠ Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "⚠ Your first event",
+        "emptyBody": "⚠ Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "⚠ Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "⚠ Wholesale and bulk",
+        "body": "⚠ Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "⚠ Wholesale pricing",
+        "emptyBody": "⚠ Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "⚠ Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
     },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
@@ -1391,6 +1458,46 @@
         "heading": "Konzani zochitika zanu",
         "body": "Pangani zochitika, sinthani mitundu ya matikiti, ndipo konzekerani gulu lanu loyang'ana matikiti.",
         "cta": "Yang'anirani zochitika zanu"
+      },
+      "typeLabels": {
+        "shop": "⚠ shop",
+        "wholesaler": "⚠ wholesale",
+        "service_provider": "⚠ services",
+        "event_organiser": "⚠ events",
+        "transporter": "⚠ transport and delivery",
+        "institution": "⚠ organisation"
+      },
+      "byType": {
+        "shop": {
+          "heading": "⚠ Your shop",
+          "body": "⚠ Keep your stock and prices up to date so buyers can order.",
+          "cta": "⚠ See my products"
+        },
+        "wholesaler": {
+          "heading": "⚠ Your wholesale stock",
+          "body": "⚠ List bulk items with their prices, then check new orders every day.",
+          "cta": "⚠ See my products"
+        },
+        "service_provider": {
+          "heading": "⚠ Your services",
+          "body": "⚠ Show your services and answer price requests.",
+          "cta": "⚠ See my services"
+        },
+        "event_organiser": {
+          "heading": "⚠ Your events",
+          "body": "⚠ Make events, set ticket prices and get your door team ready.",
+          "cta": "⚠ See my events"
+        },
+        "transporter": {
+          "heading": "⚠ Your delivery jobs",
+          "body": "⚠ See delivery jobs, collect parcels and confirm each handover.",
+          "cta": "⚠ See my jobs"
+        },
+        "institution": {
+          "heading": "⚠ Your page",
+          "body": "⚠ Keep your details up to date and answer questions from the public.",
+          "cta": "⚠ Open my profile"
+        }
       }
     },
     "businessArchetypes": {
@@ -1399,7 +1506,9 @@
       "service_professional": "ntchito za akatswiri",
       "manufacturer": "kupanga katundu",
       "importer_wholesaler": "kulowetsa kapena kugulitsa katundu wambiri",
-      "event_organiser": "zochitika"
+      "event_organiser": "zochitika",
+      "transporter": "⚠ delivery and transport",
+      "institution": "⚠ school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -1568,6 +1677,7 @@
       "awaitConfirmation": "Yafika — kudikira kasitomala",
       "done": "Yatha",
       "cancelled": "Yathetsedwa",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
@@ -2383,6 +2493,8 @@
       "submitting": "Tumizaniting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Yesaninso.",
+      "loadFailed": "⚠ Could not load this dispute. Try again.",
+      "authRequired": "⚠ Sign in to view this dispute.",
       "back": "Bwererani to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2675,6 +2787,7 @@
     }
   },
   "shell": {
+    "skipToContent": "⚠ Skip to content",
     "groups": {
       "operate": "Ntchito",
       "sell": "Kugulitsa ndi kukula",
@@ -2951,7 +3064,8 @@
         "bem": "Bemba",
         "nya": "Nyanja",
         "fr": "Français",
-        "zh": "中文"
+        "zh": "中文",
+        "sw": "Kiswahili"
       }
     },
     "collab": {
@@ -2998,6 +3112,35 @@
         "band": "⚠ {label}: {fee}",
         "methodTitle": "⚠ Switch to a Convergeo courier?"
       }
+    }
+  },
+  "collections": {
+    "loading": "⚠ Loading school bundles…",
+    "title": "⚠ School-list bundles",
+    "intro": "⚠ Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "⚠ Create a bundle",
+    "nameLabel": "⚠ Bundle name",
+    "slugLabel": "⚠ Store link slug",
+    "slugHint": "⚠ Lowercase letters, numbers and hyphens only.",
+    "create": "⚠ Save bundle",
+    "creating": "⚠ Saving…",
+    "listHeading": "⚠ Your bundles",
+    "empty": "⚠ No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "⚠ {count, plural, one {# listing} other {# listings}}",
+    "addListings": "⚠ Add listings",
+    "addListingsHeading": "⚠ Add listings to {title}",
+    "listingPickerLabel": "⚠ Choose listings",
+    "saveItems": "⚠ Update bundle listings",
+    "savingItems": "⚠ Saving…",
+    "cancel": "⚠ Cancel",
+    "errors": {
+      "loadFailed": "⚠ We could not load your bundles. Please try again.",
+      "saveFailed": "⚠ Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "⚠ Sign in to manage bundles.",
+      "nameRequired": "⚠ Enter a bundle name.",
+      "slugRequired": "⚠ Enter a link slug.",
+      "slugInvalid": "⚠ Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "⚠ Choose at least one listing."
     }
   },
   "offers": {
@@ -3311,6 +3454,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "⚠ Loading shop details…",
+      "loadFailed": "⚠ Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",

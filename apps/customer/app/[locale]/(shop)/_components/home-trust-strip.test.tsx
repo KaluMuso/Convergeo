@@ -45,7 +45,7 @@ describe("HomeTrustStrip", () => {
       catalogMessages.home.trustStrip.cod,
       "Verified sellers",
       "Lusaka delivery",
-      "Easy returns",
+      catalogMessages.home.trustStrip.returns,
     ]);
   });
 
