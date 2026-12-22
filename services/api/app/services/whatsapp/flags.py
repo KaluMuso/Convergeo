@@ -29,8 +29,11 @@ def flag_enabled(client: Any, flag: str) -> bool:
         response = (
             client.table("feature_flags").select("enabled").eq("flag", flag).limit(1).execute()
         )
-    except Exception:
-        logger.warning("whatsapp.flag_read_failed", extra={"flag": flag}, exc_info=True)
+    except Exception as exc:
+        logger.warning(
+            "whatsapp.flag_read_failed",
+            extra={"flag": flag, "error_type": type(exc).__name__},
+        )
         return False
     rows = _rows(response)
     return bool(rows) and rows[0].get("enabled") is True
