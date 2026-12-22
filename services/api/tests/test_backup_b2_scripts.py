@@ -11,6 +11,7 @@ import os
 import stat
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -197,7 +198,7 @@ def _restore(env: dict[str, str], **extra: str) -> subprocess.CompletedProcess[s
 
 def _backup_then_restore(
     env: dict[str, str], **extra: str
-) -> tuple[subprocess.CompletedProcess[str], dict]:
+) -> tuple[subprocess.CompletedProcess[str], dict[str, Any]]:
     assert _run(env).returncode == 0
     (Path(env["STUB_DIR"]) / "read.env").write_text(Path(env["BACKUP_B2_ENV_FILE"]).read_text())
     r = _restore(
