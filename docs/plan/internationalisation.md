@@ -173,4 +173,4 @@ Phases 1–3 each ship behind "ZM only" invariants: the same tests, same outputs
 
 ## 9. Code seam in this PR (zero behaviour change)
 
-`services/api/app/core/country.py` adds an immutable `ZAMBIA` default (`code`, currency code, minor-unit name, calling code, phone regex) and `get_country("ZM")`. `payments/money.py` now takes `SUPPORTED_CURRENCY` from that constant; the value is still `"ZMW"`. A test pins the values so a drift is caught. Nothing else is rewired; the money, phone, and tax code paths are untouched.
+`services/api/app/core/country.py` adds an immutable `ZAMBIA` default (`code`, currency code, minor-unit name, calling code, phone regex) and `get_country("ZM")`. Nothing imports it yet: `payments/money.py` keeps its own `SUPPORTED_CURRENCY = "ZMW"`, and a test checks the two agree so a drift is caught. The money, phone, and tax code paths are untouched; rewiring them is Phase 1.

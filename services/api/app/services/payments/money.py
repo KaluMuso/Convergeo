@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from app.core.country import ZAMBIA
 from app.schemas.base import parse_ngwee
 
-SUPPORTED_CURRENCY = ZAMBIA.currency
+SUPPORTED_CURRENCY = "ZMW"
 _TWO_DP = Decimal("0.01")
 _NGEWEE_PER_MAJOR = Decimal(100)
 
