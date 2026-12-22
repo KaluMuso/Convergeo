@@ -111,7 +111,8 @@ def _world(*, menu: bool) -> dict[str, list[dict[str, Any]]]:
                 "customer_id": "44444444-4444-4444-8444-444444444444",
                 "status": "placed",
                 "fulfilment": "pickup",
-                "total_ngwee": 8500,
+                "delivery_fee_ngwee": 500,
+                "order_items": [{"qty": 2, "unit_price_ngwee": 4000}],
             }
         ],
     }
@@ -244,3 +245,22 @@ def test_every_open_order_can_be_matched_past_the_shown_ten(
     seen = _wire(monkeypatch, client)
     handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="m6")
     assert seen["notices"] == ["confirmed"]
+
+
+def test_orders_total_is_items_plus_delivery_from_real_columns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``orders`` has no total column; selecting one fails the whole query."""
+    _allow(monkeypatch)
+    selected: list[str] = []
+
+    def _select(self: _Query, columns: str, **_k: Any) -> _Query:
+        if self._table == "orders":
+            selected.append(columns)
+        return self
+
+    monkeypatch.setattr(_Query, "select", _select)
+    client = _Client(_world(menu=True))
+    handle_vendor_menu(client, phone=PHONE, text="orders", inbound_message_id="m7")
+    assert "total_ngwee" not in selected[0]
+    assert "K85.00" in client.inserts[-1]["payload"]["body"]
