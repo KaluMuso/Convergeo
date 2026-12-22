@@ -61,6 +61,7 @@ export const ROUTE_SPEC = {
   settings: { vendor: ["settings"] },
   sticker: { vendor: ["sticker", "profile"] },
   source: { vendor: ["source"] },
+  storefront: { vendor: ["collections", "listings", "profile.actions"] },
 } as const satisfies Record<string, MessageSpec>;
 
 export type RouteKey = keyof typeof ROUTE_SPEC;

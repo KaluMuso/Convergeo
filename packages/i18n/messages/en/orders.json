@@ -44,6 +44,7 @@
     "confirmed": "Confirmed",
     "processing": "Being packed",
     "ready": "Ready for pickup",
+    "readyForRider": "Waiting for the rider",
     "shipped": "On the way",
     "delivered": "Delivered",
     "completed": "Completed",
@@ -58,11 +59,12 @@
     "confirmed": "Seller said yes",
     "processing": "Seller is packing it",
     "ready": "Ready for pickup",
+    "readyForRider": "Ready — waiting for the rider to collect it",
     "shipped": "On the way to you",
     "delivered": "Delivered",
     "completed": "Seller has been paid",
     "cancelled": "Order cancelled",
-    "refunded": "Refund to your mobile money",
+    "refunded": "Refund to your Mobile Money",
     "explain": {
       "placed": "We've received your order and sent it to the seller.",
       "paymentHeld": "We keep your money safe. The seller gets it only after you get your order.",
@@ -70,11 +72,12 @@
       "confirmed": "The seller said yes and is getting it ready.",
       "processing": "The seller is packing your items.",
       "ready": "Your order is ready. Show your pickup code to the seller when you collect.",
+      "readyForRider": "Your order is packed and waiting at the shop. A rider has not collected it yet.",
       "shipped": "Your order is with the rider. Keep your phone on in case they call.",
       "delivered": "Your order has been delivered. Check your items, then confirm below.",
       "completed": "This order is complete.",
       "cancelled": "This order was stopped. Contact us if you didn't expect this.",
-      "refunded": "Your refund is on its way to your mobile money wallet."
+      "refunded": "Your refund is on its way to your Mobile Money wallet."
     },
     "now": "Now",
     "completedCod": "Order complete"
@@ -82,7 +85,7 @@
   "escrow": {
     "held": "We keep your money safe until you get your order.",
     "released": "The seller has been paid.",
-    "refunded": "Your money is going back to your mobile money.",
+    "refunded": "Your money is going back to your Mobile Money.",
     "cod": "Pay in cash when you receive your order.",
     "strip": {
       "paid": "You paid",
@@ -213,6 +216,7 @@
       "total": "Total refund"
     },
     "windowExpired": "More than 48 hours have passed, so returns are closed. Contact us for help.",
+    "openReturn": "A return for this item is already open. We will update you on this page when the shop responds.",
     "loading": "Loading return form…",
     "submit": "Send return request",
     "submitting": "Submitting…",
@@ -265,8 +269,8 @@
   },
   "doorPay": {
     "title": "Pay at the door",
-    "intro": "Pay {amount} by mobile money when the rider is at your door, after you check your items.",
-    "amountDue": "Pay {amount} by mobile money at the door, after you check your items.",
+    "intro": "Pay {amount} by Mobile Money when the rider is at your door, after you check your items.",
+    "amountDue": "Pay {amount} by Mobile Money at the door, after you check your items.",
     "waitingRider": "The payment button appears here when the rider says they have arrived.",
     "payNow": "Pay now on your phone",
     "sending": "Sending the payment prompt…",

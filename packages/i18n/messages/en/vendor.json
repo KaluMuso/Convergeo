@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "Sell to your customers",
-          "description": "New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+          "description": "New orders appear in your app. We add online payments to your balance when the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts by hand via Mobile Money."
         }
       }
     },
@@ -157,8 +157,8 @@
     },
     "payout": {
       "heading": "Payouts to Mobile Money",
-      "promise": "Customers pay with Mobile Money, card, or cash on delivery.",
-      "body": "We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "promise": "Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "body": "We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +169,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -232,7 +232,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -246,8 +248,8 @@
       "selfieHelp": "Hold the phone in front of your face and look at it.",
       "legalNameLabel": "Your full name (same as on your NRC)",
       "legalNamePlaceholder": "e.g. Chanda Mwansa",
-      "legalNameHelp": "It must be the same as the name on your mobile money.",
-      "momoLabel": "Mobile money number",
+      "legalNameHelp": "It must match the name on your MTN or Airtel Mobile Money account.",
+      "momoLabel": "Mobile Money number",
       "momoPlaceholder": "e.g. 0977123456",
       "momoHelp": "An MTN or Airtel number in your name. This is where we will send your sales money.",
       "continue": "Continue",
@@ -275,7 +277,7 @@
         "docs": {
           "nrc": {
             "title": "NRC photo",
-            "body": "Your green National Registration Card (front). The name must match your mobile money account."
+            "body": "Your green National Registration Card (front). The name must match your Mobile Money account."
           },
           "selfie": {
             "title": "Face photo",
@@ -303,7 +305,7 @@
       "businessCategoryLabel": "Main category",
       "businessArchetypeLabel": "Business type",
       "docsSection": "Documents",
-      "momoSection": "Mobile money",
+      "momoSection": "Mobile Money",
       "nrcUploaded": "NRC photo uploaded",
       "selfieUploaded": "Face photo added",
       "notUploaded": "Not uploaded",
@@ -351,7 +353,7 @@
       "loadFailed": "We couldn't open your sign-up. Check your internet and try again.",
       "saveFailed": "We couldn't save your shop details. Try again.",
       "submitFailed": "We couldn't send it. Check your internet and try again.",
-      "momoNotFound": "We couldn't find a mobile money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
+      "momoNotFound": "We couldn't find a Mobile Money account for this number. Check the number, and that it is an MTN or Airtel line registered in your name.",
       "momoCheckUnavailable": "We could not check your Mobile Money number just now. This is on our side, not yours. Your details are saved. Please try again in a few minutes.",
       "authRequired": "Sign in to finish your seller sign-up.",
       "permissionDenied": "This sign-up belongs to another account. Sign in with the email you signed up with, or email support@vergeo5.com.",
@@ -514,6 +516,19 @@
         "add": "Add detail",
         "remove": "Remove detail",
         "invalid": "Fill in each detail and its answer, or remove it. Each detail name can be used once. Keep within the limits shown."
+      },
+      "photoDraft": {
+        "button": "Fill details from a photo",
+        "disclosure": "Your photo is sent to an AI service only when you tap this button. You check everything before it is used.",
+        "working": "Looking at your photo…",
+        "failed": "We couldn't do that just now. Please fill the details in by hand.",
+        "proposalHeading": "Suggested details",
+        "categoryHint": "Looks like: {category}. Choose the category below.",
+        "use": "Use these details",
+        "dismiss": "Not now",
+        "descriptionButton": "Suggest a description",
+        "descriptionHeading": "Suggested description",
+        "descriptionUse": "Use this description"
       }
     },
     "quickList": {
@@ -602,7 +617,7 @@
       "optionLusakaDelivery": "Delivery in Lusaka",
       "fulfilmentLusakaOnly": "We deliver in Lusaka for you.",
       "optionPickupShop": "Pickup at my shop or branch",
-      "optionPickupNationwide": "Nationwide pickup (buyers anywhere in Zambia can collect)",
+      "optionPickupNationwide": "Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "Made-to-order items are not stock-counted, so they are always available."
     },
     "success": {
@@ -807,13 +822,13 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Type how many to add or take away. A positive number adds stock you just received. A negative number removes stock. This is a change, not a new total. Stock already promised to buyers is not included. You cannot change how this item is sold here. Only the shop that owns this stock can add another branch.",
         "refresh": "Refresh availability",
-        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
+        "units": "Sold by the {unit}. If the step is 1000, one tap is one whole {unit}. This step is {step}.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
-        "pooled": "Available pooled stock: {qty}",
+        "pooled": "In stock now: {qty}",
         "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
@@ -1069,7 +1084,14 @@
       "upload": "Upload logo",
       "uploading": "Uploading…",
       "uploadFailed": "Logo upload failed. Try again.",
-      "help": "Square images work best. Resized before upload to save data."
+      "help": "Upload your whole logo. Shoppers always see all of it, never cropped. Resized before upload to save data.",
+      "sizeGuide": "Best: PNG or JPG, at least 400 px tall, logo centred on a plain or transparent background. Wide logos (over 3:2) show in a rounded rectangle; square or tall logos show in a circle.",
+      "previewTitle": "How shoppers see it",
+      "fit": "Fit",
+      "fill": "Fill",
+      "fitHelp": "Fit shows your whole logo. This is what shoppers see.",
+      "fillHelp": "Fill would crop the edges. Preview only, so you can see what you avoid.",
+      "initialsHelp": "No logo yet: shoppers see your shop initials."
     },
     "cover": {
       "alt": "Shop cover image",
@@ -1078,7 +1100,9 @@
       "uploading": "Uploading…",
       "remove": "Remove",
       "uploadFailed": "Cover upload failed. Try again.",
-      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data."
+      "help": "A wide banner (about 3:1) heads your storefront. Resized before upload to save data.",
+      "safeZone": "Safe zone",
+      "safeZoneHelp": "Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
     "badge": {
       "preferred": "Convergeo Preferred badge earned",
@@ -1346,6 +1370,10 @@
           "title": "Check this order",
           "body": "Refresh to see the latest status."
         },
+        "waitingForRider": {
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
+        },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
@@ -1379,11 +1407,72 @@
       "heading": "Do this now",
       "empty": "Nothing to do — no orders are waiting for you.",
       "emptyTitle": "All done",
-      "count": "{count, plural, one {# order needs you} other {# orders need you}}"
+      "count": "{count, plural, one {# order needs you} other {# orders need you}}",
+      "emptyByType": {
+        "orders": {
+          "title": "All done",
+          "body": "Nothing to do — no orders are waiting for you."
+        },
+        "requests": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Price requests and bookings are on their own pages."
+        },
+        "tickets": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Ticket sales and check-in are on the Events page."
+        },
+        "jobs": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Delivery jobs are on the Jobs page."
+        },
+        "enquiries": {
+          "title": "No orders waiting",
+          "body": "No orders are waiting for you. Questions from the public are on the Questions page."
+        }
+      }
     },
     "actions": {
       "openQueue": "See orders",
       "confirmOrders": "Say yes to new orders"
+    },
+    "modules": {
+      "ariaLabel": "Your selling modules",
+      "products": {
+        "title": "Products",
+        "body": "Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "Your first product",
+        "emptyBody": "Add a product so buyers can find and order from your shop.",
+        "emptyCta": "Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "Services",
+        "body": "Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "Your first service",
+        "emptyBody": "List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "Events",
+        "body": "Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "Your first event",
+        "emptyBody": "Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "Wholesale and bulk",
+        "body": "Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "Wholesale pricing",
+        "emptyBody": "Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
     },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
@@ -1401,6 +1490,46 @@
         "heading": "Your events",
         "body": "Make events, set ticket prices and get your door team ready.",
         "cta": "See my events"
+      },
+      "typeLabels": {
+        "shop": "shop",
+        "wholesaler": "wholesale",
+        "service_provider": "services",
+        "event_organiser": "events",
+        "transporter": "transport and delivery",
+        "institution": "organisation"
+      },
+      "byType": {
+        "shop": {
+          "heading": "Your shop",
+          "body": "Keep your stock and prices up to date so buyers can order.",
+          "cta": "See my products"
+        },
+        "wholesaler": {
+          "heading": "Your wholesale stock",
+          "body": "List bulk items with their prices, then check new orders every day.",
+          "cta": "See my products"
+        },
+        "service_provider": {
+          "heading": "Your services",
+          "body": "Show your services and answer price requests.",
+          "cta": "See my services"
+        },
+        "event_organiser": {
+          "heading": "Your events",
+          "body": "Make events, set ticket prices and get your door team ready.",
+          "cta": "See my events"
+        },
+        "transporter": {
+          "heading": "Your delivery jobs",
+          "body": "See delivery jobs, collect parcels and confirm each handover.",
+          "cta": "See my jobs"
+        },
+        "institution": {
+          "heading": "Your page",
+          "body": "Keep your details up to date and answer questions from the public.",
+          "cta": "Open my profile"
+        }
       }
     },
     "businessArchetypes": {
@@ -1409,7 +1538,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -1578,6 +1709,7 @@
       "awaitConfirmation": "Delivered — waiting for the customer",
       "done": "Completed",
       "cancelled": "Cancelled",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
@@ -2393,6 +2525,8 @@
       "submitting": "Submitting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Please try again.",
+      "loadFailed": "Could not load this dispute. Try again.",
+      "authRequired": "Sign in to view this dispute.",
       "back": "Back to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2419,6 +2553,7 @@
       "item": "{title} × {qty}",
       "order": "Order {id}",
       "refund": "Refund if accepted: {amount}",
+      "returnTripPilot": "Convergeo pays the return trip during the pilot. You are charged K0 for it.",
       "evidence": "{count, plural, one {# photo attached} other {# photos attached}}",
       "evidenceThumb": "Photo {n}",
       "noEvidence": "No photos attached",
@@ -2431,7 +2566,7 @@
     },
     "confirm": {
       "acceptTitle": "Accept this return?",
-      "acceptBody": "You will refund {amount} for {title}. This cannot be undone.",
+      "acceptBody": "You will refund {amount} for {title}. This cannot be undone. Convergeo pays the return trip during the pilot, so you are charged K0 for it.",
       "acceptCta": "Yes, refund buyer",
       "contestTitle": "Contest this return?",
       "contestBody": "Convergeo will review {title} with your evidence and the buyer's photos.",
@@ -2684,6 +2819,7 @@
     }
   },
   "shell": {
+    "skipToContent": "Skip to content",
     "groups": {
       "operate": "Daily work",
       "sell": "Sell more",
@@ -2954,7 +3090,8 @@
         "bem": "Bemba",
         "nya": "Nyanja",
         "fr": "Français",
-        "zh": "中文"
+        "zh": "中文",
+        "sw": "Kiswahili"
       }
     },
     "collab": {
@@ -3001,6 +3138,35 @@
         "band": "{label}: {fee}",
         "methodTitle": "Switch to a Convergeo courier?"
       }
+    }
+  },
+  "collections": {
+    "loading": "Loading school bundles…",
+    "title": "School-list bundles",
+    "intro": "Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "Create a bundle",
+    "nameLabel": "Bundle name",
+    "slugLabel": "Store link slug",
+    "slugHint": "Lowercase letters, numbers and hyphens only.",
+    "create": "Save bundle",
+    "creating": "Saving…",
+    "listHeading": "Your bundles",
+    "empty": "No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "{count, plural, one {# listing} other {# listings}}",
+    "addListings": "Add listings",
+    "addListingsHeading": "Add listings to {title}",
+    "listingPickerLabel": "Choose listings",
+    "saveItems": "Update bundle listings",
+    "savingItems": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "loadFailed": "We could not load your bundles. Please try again.",
+      "saveFailed": "Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "Sign in to manage bundles.",
+      "nameRequired": "Enter a bundle name.",
+      "slugRequired": "Enter a link slug.",
+      "slugInvalid": "Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "Choose at least one listing."
     }
   },
   "offers": {
@@ -3314,6 +3480,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "Loading shop details…",
+      "loadFailed": "Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",

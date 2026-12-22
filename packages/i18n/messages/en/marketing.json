@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "About Convergeo",
-      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with mobile money, card, or cash on delivery."
+      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card."
     },
     "hero": {
       "eyebrow": "About us",
       "headline": "Zambia's marketplace, built for trust",
-      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments and cash on delivery where offered."
+      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments."
     },
     "mission": {
       "heading": "Our mission",
@@ -17,11 +17,11 @@
       "heading": "What we stand for",
       "trust": {
         "title": "Trust first",
-        "body": "Online payments are held by Convergeo until you confirm delivery. Cash on delivery stays available on eligible orders."
+        "body": "Online payments are held by Convergeo until you confirm delivery."
       },
       "local": {
         "title": "Built for Zambia",
-        "body": "Cash on delivery, landmark addressing, Lusaka delivery and nationwide pickup, priced in Kwacha."
+        "body": "Landmark addressing and Lusaka delivery, priced in Kwacha."
       },
       "fast": {
         "title": "Fast on any network",
@@ -34,8 +34,8 @@
     },
     "howItWorks": {
       "heading": "How Convergeo works",
-      "step1": "Discover products, services and events from sellers across Zambia.",
-      "step2": "Pay with MTN or Airtel mobile money, card, or cash on delivery when your order qualifies.",
+      "step1": "Discover products from sellers across Zambia.",
+      "step2": "Pay with MTN or Airtel Mobile Money or card.",
       "step3": "Your order is delivered or ready for pickup.",
       "step4": "We step in if anything goes wrong."
     },
@@ -64,13 +64,13 @@
     },
     "hours": {
       "heading": "When we're around",
-      "body": "Monday to Saturday, 08:00–18:00 (CAT). Messages sent outside these hours are answered the next working day."
+      "body": "Monday to Saturday, 08:00–18:00 (CAT). Closed Sundays and public holidays. Messages sent outside these hours are answered the next working day."
     },
     "form": {
       "heading": "Send a message",
       "nameLabel": "Your name",
       "namePlaceholder": "e.g. Chanda Mwansa",
-      "phoneLabel": "Phone or email (optional)",
+      "phoneLabel": "Phone or email",
       "phonePlaceholder": "So we can reply to you",
       "messageLabel": "Message",
       "messagePlaceholder": "How can we help?",
@@ -87,7 +87,9 @@
         "messageRequired": "Please write a message.",
         "messageTooShort": "Please add a little more detail.",
         "messageTooLong": "That message is too long — please shorten it.",
-        "contactTooLong": "That contact detail is too long."
+        "contactTooLong": "That contact detail is too long.",
+        "contactRequired": "Please give a phone number or email so we can reply.",
+        "contactInvalid": "Enter a valid phone number or email address."
       }
     }
   },
@@ -124,7 +126,7 @@
       "relatedHeading": "Related articles",
       "notHelpful": "Still need help?",
       "contactCta": "Contact support",
-      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery. Cash on delivery for orders under K500."
+      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery."
     },
     "cta": {
       "heading": "Didn't find your answer?",

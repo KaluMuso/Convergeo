@@ -9,6 +9,7 @@ import {
 } from "@vergeo/config/security-headers";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { apexHostRedirects } from "./lib/apex-host-redirects";
 import { resolveApiBaseUrl } from "./lib/api-base-url";
 import { assertCiPerfBuild } from "./lib/ci-perf-harness";
 
@@ -130,6 +131,7 @@ const nextConfig: NextConfig = {
   // "Directory" was renamed to "Vendors" (owner, Nov 2026); keep old links working.
   async redirects() {
     return [
+      ...apexHostRedirects(),
       { source: "/:locale/directory", destination: "/:locale/vendors", permanent: true },
       { source: "/:locale/shops", destination: "/:locale/vendors", permanent: true },
     ];

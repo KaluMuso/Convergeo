@@ -7,7 +7,7 @@ import { Stepper } from "@vergeo/ui/src/stepper";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -15,6 +15,7 @@ import {
   getReadyCustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
+import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
 import {
@@ -146,6 +147,8 @@ export type FulfilmentStepLabels = {
   outsideZone: string;
   /** Shown when the seller does not offer a hand-over route for an item. */
   notOffered?: string;
+  /** Shown beside a disabled “I will collect it” choice. */
+  pickupUnavailable?: string;
   mixedHint: string;
   continue: string;
   subtotal: string;
@@ -392,6 +395,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       pickupClosed: messages.fulfilment.pickupClosed,
       outsideZone: messages.fulfilment.outsideZone,
       notOffered: messages.fulfilment.notOffered,
+      pickupUnavailable: messages.fulfilment.pickupUnavailable,
       mixedHint: messages.fulfilment.mixedHint,
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,
@@ -558,6 +562,7 @@ function IdentityCheckoutShell({
     );
   }, [generation, session?.user.id]);
   const [step, setStep] = useState(0);
+  const stepSurfaceRef = useRef<HTMLDivElement>(null);
   const [checkoutSession, setCheckoutSession] = useState<CheckoutSession | null>(null);
   const [fulfilmentTotals, setFulfilmentTotals] = useState<FulfilmentTotals | null>(null);
   const [paymentSelection, setPaymentSelection] = useState<ValidatedPayment | null>(null);
@@ -822,6 +827,19 @@ function IdentityCheckoutShell({
   const busy = sessionLoading || initializing || cartLoading;
   const showContact = step === 0 && !checkoutSession;
 
+  const focusReadyRef = useRef(false);
+  useLayoutEffect(() => {
+    if (busy) {
+      return;
+    }
+    // Do not pull focus to the heading on first load: only when the step changes after that.
+    if (!focusReadyRef.current) {
+      focusReadyRef.current = true;
+      return;
+    }
+    focusCheckoutStep(stepSurfaceRef.current);
+  }, [step, checkoutSession?.session_id, busy]);
+
   // Keep public contact copy in the same DOM slot across both session-loading
   // boundaries. Only the controls wait for auth; mounting StepContact earlier
   // would also run its authenticated completion effect earlier.
@@ -837,14 +855,16 @@ function IdentityCheckoutShell({
         LinkComponent={Link}
       />
 
-      {showContact ? (
-        <div className="space-y-4">
-          <ContactStepIntro labels={labels.contact} />
-          {content}
-        </div>
-      ) : (
-        content
-      )}
+      <div ref={stepSurfaceRef} className="space-y-6">
+        {showContact ? (
+          <div className="space-y-4">
+            <ContactStepIntro labels={labels.contact} />
+            {content}
+          </div>
+        ) : (
+          content
+        )}
+      </div>
     </div>
   );
 

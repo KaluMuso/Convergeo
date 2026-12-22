@@ -102,6 +102,8 @@ function fast3gProject() {
 
 export default defineConfig({
   testDir: "./specs",
+  // @staging specs (playwright.staging.config.ts) are staging-QA only — never PR CI.
+  grepInvert: /@staging/,
   // Whole-suite budget. The matrix shrank from 325 to 66 project-test
   // instances (PR B — removed the unscoped 5x spec×project fan-out and
   // mobile-layout's internal viewport loop); 720s is derived from run #47's

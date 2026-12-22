@@ -52,8 +52,8 @@ describe("english placeholder prefix", () => {
     expect(getEnglishPlaceholderSidecar().issue).toBe(1382);
     expect(englishPlaceholderSidecar.bem).toEqual(scanPlaceholderKeys("bem"));
     expect(englishPlaceholderSidecar.nya).toEqual(scanPlaceholderKeys("nya"));
-    expect(englishPlaceholderSidecar.bem.length).toBe(1139);
-    expect(englishPlaceholderSidecar.nya.length).toBe(1139);
+    expect(englishPlaceholderSidecar.bem.length).toBe(1309);
+    expect(englishPlaceholderSidecar.nya.length).toBe(1309);
   });
 });
 
@@ -68,6 +68,42 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     expect(invoiceTitle).toBe("Payment receipt (not a tax invoice)");
     expect(invoiceTitle).not.toContain("⚠");
     expect(await resolveMessage("bem", "app.name")).toBe("Convergeo");
+  });
+
+  it("shows escrow wording and no COD claim on the bem and nya delivery strip", async () => {
+    for (const locale of ["bem", "nya"] as const) {
+      const catalog = await loadNamespace(locale, "catalog");
+      const message = (catalog.home as { serviceBar: { message: string } }).serviceBar.message;
+      expect(message).toContain("escrow");
+      expect(message).not.toMatch(/cash on delivery|K500/i);
+      expect(message).not.toContain("⚠");
+    }
+  });
+
+  it("hides the cash-on-delivery line on the bem and nya home banner", async () => {
+    for (const locale of ["bem", "nya"] as const) {
+      const catalog = await loadNamespace(locale, "catalog");
+      const home = catalog.home as {
+        hero: { escrowLine: string };
+        trust: { escrow: string };
+      };
+      const banner = `${home.hero.escrowLine} ${home.trust.escrow}`;
+      expect(banner).not.toMatch(/cash on delivery|pay cash when|pay when it arrives/i);
+      expect(banner).not.toContain("⚠");
+      expect(home.hero.escrowLine).toMatch(/Mobile Money/i);
+      expect(home.trust.escrow).toMatch(/Held by Convergeo/);
+    }
+  });
+
+  it("keeps services, events, and supplies off the pilot terms page", async () => {
+    const banned = /services|events|supplies|événements|fournitures|服务|活动|供应/i;
+    for (const locale of ["en", "fr", "zh"] as const) {
+      const legal = await loadNamespace(locale, "legal");
+      const body = (legal.terms as { sections: { marketplace: { body: string } } }).sections
+        .marketplace.body;
+      expect(body).not.toMatch(banned);
+      expect(body.length).toBeGreaterThan(40);
+    }
   });
 
   it("leaves en and fr untouched", async () => {

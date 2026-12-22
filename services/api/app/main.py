@@ -36,11 +36,15 @@ logger = logging.getLogger(__name__)
 
 def discover_routers() -> list[APIRouter]:
     routers: list[APIRouter] = []
+    seen: set[int] = set()
     package = importlib.import_module("app.routers")
     for module_info in pkgutil.iter_modules(package.__path__, package.__name__ + "."):
         module = importlib.import_module(module_info.name)
         router = getattr(module, "router", None)
-        if isinstance(router, APIRouter):
+        # Several modules re-import a shared router (e.g. admin_base.router);
+        # include each router object once or its routes register N times.
+        if isinstance(router, APIRouter) and id(router) not in seen:
+            seen.add(id(router))
             routers.append(router)
     return routers
 

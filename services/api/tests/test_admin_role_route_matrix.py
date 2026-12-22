@@ -36,9 +36,11 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
+            "GET /admin/boards/returns",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
         }
@@ -52,6 +54,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
+            "GET /admin/boards/returns",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
@@ -65,6 +69,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "support.manage": frozenset(
         {
+            "GET /admin/boards/returns",
+            "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
@@ -228,12 +234,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "services.read": frozenset(
         {
             # Admin catalog control (T4): services are read-only here.
+            "GET /admin/boards/service-requests",
             "GET /admin/catalog/services",
             "GET /admin/services",
         }
     ),
     "services.manage": frozenset(
         {
+            "GET /admin/boards/service-requests",
             "GET /admin/rfq/jobs",
             "GET /admin/service-providers",
             "GET /admin/services",
@@ -398,6 +406,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/ai-assist/reset-text-kill",
         "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
+        # AI listing media: read-only cost table and flag state (same tier as AI status).
+        "GET /admin/ai-media/costs",
         "GET /admin/config/categories/ai/status",
         "POST /admin/config/categories/ai/{category_id}/adopt-image",
         "POST /admin/config/categories/ai/{category_id}/generate-images",

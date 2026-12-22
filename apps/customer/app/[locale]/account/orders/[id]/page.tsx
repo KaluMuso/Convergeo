@@ -24,9 +24,11 @@ import {
   type OrderSummary,
 } from "../_components/orders-api";
 import { PickupCredentialsBlock } from "../_components/pickup-credentials";
+import { readyStageCopy } from "../_components/ready-stage";
 
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
+import { isDeliveryFinished } from "./_components/delivery-finished";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -110,7 +112,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.paymentCod"),
       confirmed: t("timeline.confirmed"),
       processing: t("timeline.processing"),
-      ready: t("timeline.ready"),
+      ready: readyStageCopy(order.fulfilment, t("timeline.ready"), t("timeline.readyForRider")),
       shipped: t("timeline.shipped"),
       delivered: t("timeline.delivered"),
       // COD: no money is held or released by the platform, so don't say "released".
@@ -139,7 +141,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
       paymentCod: t("timeline.explain.paymentCod"),
       confirmed: t("timeline.explain.confirmed"),
       processing: t("timeline.explain.processing"),
-      ready: t("timeline.explain.ready"),
+      ready: readyStageCopy(
+        order.fulfilment,
+        t("timeline.explain.ready"),
+        t("timeline.explain.readyForRider"),
+      ),
       shipped: t("timeline.explain.shipped"),
       delivered: t("timeline.explain.delivered"),
       completed: t("timeline.explain.completed"),
@@ -168,7 +174,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // Pay at the door (flag pay_at_door) — COD delivery only; failures degrade to
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
-  if (courierDelivery && order.payment_mode === "cod") {
+  // A finished delivery has nothing left to pay or hand over (#1601).
+  const deliveryFinished = isDeliveryFinished(order.status, courierDelivery?.status);
+  if (courierDelivery && order.payment_mode === "cod" && !deliveryFinished) {
     try {
       const door = await api.getDoorPayment(order.id);
       doorPayment = door.enabled ? door : null;
@@ -248,7 +256,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? (
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
-              delivery={courierDelivery}
+              // Paid by mobile money at the door: no cash is owed, so the cash line must go.
+              delivery={
+                doorPayment?.settled_via === "mobile_money"
+                  ? { ...courierDelivery, cod_amount_ngwee: 0 }
+                  : courierDelivery
+              }
               locale={locale}
               labels={{
                 title: t("courier.title"),
@@ -262,10 +275,9 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                   failed: t("courier.statuses.failed"),
                   cancelled: t("courier.statuses.cancelled"),
                 },
-                codDue: (amount) =>
-                  doorPayment
-                    ? t("doorPay.amountDue", { amount })
-                    : t("courier.codDue", { amount }),
+                // Cash is always the stated way to pay; mobile money is an extra
+                // option offered by the door-payment block when the flag is on.
+                codDue: (amount) => t("courier.codDue", { amount }),
                 handoverTitle: t("courier.handoverTitle"),
                 handoverBody: t("courier.handoverBody"),
                 handoverAria: (code) => t("courier.handoverAria", { code }),

@@ -373,6 +373,7 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.logo")}</h2>
               <LogoUpload
                 logoUrl={logoUrl}
+                shopName={displayName}
                 disabled={saving}
                 getToken={getToken}
                 onUploaded={setLogoUrl}

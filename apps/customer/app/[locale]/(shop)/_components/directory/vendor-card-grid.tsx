@@ -1,9 +1,8 @@
 import { browseCardGridClass } from "@vergeo/ui/src/browse-grid";
-import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { VendorCard } from "@vergeo/ui/src/vendor-card";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
-import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { categoryDisplayName } from "../category-display-name";
 
 import { vendorTrustForCard, type VendorLadderLabels } from "./vendor-ladder-labels";
@@ -54,30 +53,6 @@ function formatVerifiedYear(createdAt: string | null | undefined): string {
   return Number.isFinite(year) ? String(year) : String(new Date().getFullYear());
 }
 
-function isCloudinaryPublicId(value: string): boolean {
-  return !value.startsWith("http://") && !value.startsWith("https://");
-}
-
-function VendorLogo({ logoUrl }: { logoUrl: string }) {
-  if (isCloudinaryPublicId(logoUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={logoUrl}
-        alt=""
-        width={112}
-        ratio="1/1"
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-
-  return (
-    <span aria-hidden className="block h-full w-full">
-      <ExternalUrlImage src={logoUrl} alt="" className="h-full w-full object-cover" />
-    </span>
-  );
-}
-
 export function VendorCardGrid({ locale, vendors, labels }: VendorCardGridProps) {
   return (
     <div className={`motion-fade ${browseCardGridClass}`}>
@@ -123,7 +98,8 @@ export function VendorCardGrid({ locale, vendors, labels }: VendorCardGridProps)
               name={vendor.displayName}
               categoryLabel={categoryText}
               locationLabel={vendor.landmark ?? labels.defaultLocation}
-              avatar={vendor.logoUrl ? <VendorLogo logoUrl={vendor.logoUrl} /> : undefined}
+              avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}
+              avatarBare
               trust={trust.trust}
               trustLabel={trustLabel}
               stats={[

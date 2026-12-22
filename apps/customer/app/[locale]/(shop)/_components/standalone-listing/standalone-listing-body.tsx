@@ -21,6 +21,8 @@ export type StandaloneListingBodyProps = {
   };
   buyBoxLabels: BuyBoxLabels;
   pickupLabels: PickupLocationPickerLabels;
+  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
 };
 
 export function StandaloneListingBody({
@@ -32,6 +34,7 @@ export function StandaloneListingBody({
   galleryLabels,
   buyBoxLabels,
   pickupLabels,
+  showCashOnDelivery = false,
 }: StandaloneListingBodyProps) {
   const t = useTranslations("catalog");
   const indicatorLabel = useCallback(
@@ -64,6 +67,7 @@ export function StandaloneListingBody({
             ratingLabel: null,
           }}
           locale={locale}
+          showCashOnDelivery={showCashOnDelivery}
         />
       </div>
     </div>

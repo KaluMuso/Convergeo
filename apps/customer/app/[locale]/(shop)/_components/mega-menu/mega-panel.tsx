@@ -2,7 +2,6 @@
 
 import { glassClass } from "@vergeo/ui/src/glass";
 import { useFocusTrap } from "@vergeo/ui/src/modal";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -15,6 +14,9 @@ import {
   type PointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
+
+import { SecondaryLink } from "../../../../../lib/secondary-link";
+import { isPathAvailable } from "../../../../../lib/storefront-availability";
 
 import {
   recordBrowsedCategory,
@@ -74,7 +76,11 @@ export default function MegaPanel({
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
-    setBrowsed(readBrowsedCategories());
+    const availability = {
+      services: labels.showServices !== false,
+      events: labels.showEvents !== false,
+    };
+    setBrowsed(readBrowsedCategories().filter((item) => isPathAvailable(item.href, availability)));
     const header = document.querySelector('[data-testid="shop-header"]');
     setTop(header ? Math.round(header.getBoundingClientRect().bottom) : 0);
   }, []);
@@ -101,26 +107,46 @@ export default function MegaPanel({
   );
 
   const entries = useMemo(() => {
-    const list: Array<{ group: "foryou" | "products" | "services" | "events"; entry: RailEntry }> =
-      [];
+    const list: Array<{
+      group: "foryou" | "products" | "services" | "events";
+      entry: RailEntry;
+    }> = [];
     if (browsed.length > 0) {
-      list.push({ group: "foryou", entry: { id: FOR_YOU_ID, label: labels.forYou, dept: null } });
+      list.push({
+        group: "foryou",
+        entry: { id: FOR_YOU_ID, label: labels.forYou, dept: null },
+      });
     }
     if (model) {
       for (const dept of model.products) {
-        list.push({ group: "products", entry: { id: dept.id, label: dept.label, dept } });
+        list.push({
+          group: "products",
+          entry: { id: dept.id, label: dept.label, dept },
+        });
       }
-      list.push({
-        group: "services",
-        entry: { id: model.services.id, label: model.services.label, dept: model.services },
-      });
-      list.push({
-        group: "events",
-        entry: { id: model.events.id, label: model.events.label, dept: model.events },
-      });
+      if (labels.showServices !== false) {
+        list.push({
+          group: "services",
+          entry: {
+            id: model.services.id,
+            label: model.services.label,
+            dept: model.services,
+          },
+        });
+      }
+      if (labels.showEvents !== false) {
+        list.push({
+          group: "events",
+          entry: {
+            id: model.events.id,
+            label: model.events.label,
+            dept: model.events,
+          },
+        });
+      }
     }
     return list;
-  }, [browsed, labels.forYou, model]);
+  }, [browsed, labels.forYou, labels.showServices, labels.showEvents, model]);
 
   const resolvedActiveId =
     activeId && entries.some((item) => item.entry.id === activeId)
@@ -201,7 +227,11 @@ export default function MegaPanel({
   };
 
   const handleNavigate = (link: MenuLink) => () => {
-    recordBrowsedCategory({ slug: link.slug, label: link.label, href: link.href });
+    recordBrowsedCategory({
+      slug: link.slug,
+      label: link.label,
+      href: link.href,
+    });
     onClose();
   };
 
@@ -305,13 +335,13 @@ export default function MegaPanel({
             <>
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 className="font-display text-h3 font-bold text-display-ink">{active.label}</h2>
-                <Link
+                <SecondaryLink
                   href={`/${locale}/search`}
                   onClick={onClose}
                   className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {labels.browseFeatured}
-                </Link>
+                </SecondaryLink>
               </div>
               <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0 xl:grid-cols-5 lg:grid-cols-4">
                 {active.dept ? (

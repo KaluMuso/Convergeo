@@ -123,6 +123,8 @@ export type ResultsTabsProps = {
   page: number;
   response: SearchResponse;
   tabCounts: TabCounts;
+  /** Tabs to leave out (a closed pilot vertical, for example services or events). */
+  hiddenKinds?: readonly SearchKindFilter[];
   labels: ResultsTabsLabels;
   /** API origin for client page appends (same base as SSR). */
   apiBaseUrl: string;
@@ -141,7 +143,7 @@ function tabLabel(labels: ResultsTabsLabels, kind: SearchKindFilter, count: numb
     events: labels.events,
     vendors: labels.vendors,
   };
-  return labels.count.replace("{label}", nameMap[kind]).replace("{count}", String(count));
+  return labels.count.replaceAll("{label}", nameMap[kind]).replaceAll("{count}", String(count));
 }
 
 function readImagePublicId(hit: SearchHit): string | null {
@@ -177,7 +179,7 @@ function distanceLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null
     return null;
   }
   const value = km < 10 ? km.toFixed(1) : String(Math.round(km));
-  return labels.distanceAway.replace("{km}", value);
+  return labels.distanceAway.replaceAll("{km}", value);
 }
 
 function openNowLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null {
@@ -238,12 +240,12 @@ function SearchResultRow({
         {hit.body ? <p className="mt-1 line-clamp-2 text-sm text-text-2">{hit.body}</p> : null}
         {category ? (
           <p className="mt-1 text-xs text-text-3">
-            {labels.category.replace("{category}", category)}
+            {labels.category.replaceAll("{category}", category)}
           </p>
         ) : null}
         {priceNgwee != null ? (
           <p className="mt-1 text-sm font-medium text-text">
-            {labels.priceFrom.replace("{price}", formatK(priceNgwee))}
+            {labels.priceFrom.replaceAll("{price}", formatK(priceNgwee))}
           </p>
         ) : null}
         {distance ? (
@@ -306,7 +308,7 @@ export function SearchProductCard({
       rating={0}
       reviewCount={0}
       noReviewsLabel={labels.noReviews}
-      reviewCountLabel={labels.reviewCount.replace("{count}", "0")}
+      reviewCountLabel={labels.reviewCount}
       quickAddLabel=""
       wishlistLabel={wishlistLabel}
       wishlistStatusAnnouncement={wishlistStatusAnnouncement}
@@ -415,6 +417,8 @@ function nextPageCursor(response: SearchResponse): string | null {
   return null;
 }
 
+const NO_HIDDEN_KINDS: readonly SearchKindFilter[] = [];
+
 export function ResultsTabs({
   locale,
   query,
@@ -422,6 +426,7 @@ export function ResultsTabs({
   page,
   response,
   tabCounts,
+  hiddenKinds = NO_HIDDEN_KINDS,
   labels,
   apiBaseUrl,
   filterState = {},
@@ -457,12 +462,13 @@ export function ResultsTabs({
         throw new Error(`Search load failed (${res.status})`);
       }
       const body = (await res.json()) as SearchResponse;
+      const hiddenEntities = new Set(hiddenKinds.map((kind) => kind.replace(/s$/, "")));
       return {
-        items: body.results,
+        items: body.results.filter((hit) => !hiddenEntities.has(hit.entity_kind)),
         nextCursor: nextPageCursor(body),
       };
     },
-    [activeKind, apiBaseUrl, filterState, query, response.page_size, userLat, userLng],
+    [activeKind, apiBaseUrl, filterState, hiddenKinds, query, response.page_size, userLat, userLng],
   );
 
   const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
@@ -502,7 +508,7 @@ export function ResultsTabs({
   );
 
   const tabItems = useMemo(() => {
-    const kinds = searchTabKinds();
+    const kinds = searchTabKinds().filter((kind) => !hiddenKinds.includes(kind));
     return kinds.map((kind) => ({
       key: kind,
       label: (
@@ -547,6 +553,7 @@ export function ResultsTabs({
     sentinelRef,
     status,
     tabCounts,
+    hiddenKinds,
   ]);
 
   return (
