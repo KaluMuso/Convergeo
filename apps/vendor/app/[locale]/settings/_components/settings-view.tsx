@@ -197,12 +197,20 @@ export function SettingsView({ locale }: Props) {
       <Section id="notifications" title={t("settings.notifications.heading")}>
         <p className="text-sm text-text-2">{t("settings.notifications.body")}</p>
         <VendorNotificationPreferences accessToken={session?.access_token ?? null} />
-        <Link
-          href={`/${locale}/notifications`}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-        >
-          {t("settings.notifications.open")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/${locale}/notifications`}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+          >
+            {t("settings.notifications.open")}
+          </Link>
+          <Link
+            href={`/${locale}/profile`}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+          >
+            {t("settings.notifications.whatsapp")}
+          </Link>
+        </div>
       </Section>
 
       <Section id="payout" title={t("settings.payout.heading")}>

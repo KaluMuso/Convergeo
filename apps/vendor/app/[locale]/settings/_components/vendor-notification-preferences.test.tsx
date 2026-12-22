@@ -16,14 +16,10 @@ vi.mock("../../../../lib/account-preferences-client", () => ({
     getPreferences,
     patchPreferences,
   }),
-  resolveVendorWhatsappPreference: (response: {
-    notif_prefs: { whatsapp: boolean };
-    whatsapp_opt_in_at?: string | null;
-  }) => response.notif_prefs.whatsapp,
 }));
 
 vi.mock("./vendor-whatsapp-opt-in", () => ({
-  VendorWhatsappOptIn: () => null,
+  VendorWhatsappOptIn: () => <div data-testid="vendor-whatsapp" />,
 }));
 
 import { VendorNotificationPreferences } from "./vendor-notification-preferences";
@@ -33,24 +29,65 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function renderPrefs() {
+  return render(
+    <NextIntlClientProvider locale="en" messages={{ vendor }}>
+      <VendorNotificationPreferences accessToken="tok" />
+    </NextIntlClientProvider>,
+  );
+}
+
+const saved = { notif_prefs: { whatsapp: true, sms: true, email: true } };
+
 describe("VendorNotificationPreferences", () => {
-  it("PATCHes sms when the seller toggles SMS", async () => {
-    getPreferences.mockResolvedValue({
-      notif_prefs: { whatsapp: true, sms: true, email: true },
-    });
+  it("lists WhatsApp then email, and no SMS switch", async () => {
+    getPreferences.mockResolvedValue(saved);
+    renderPrefs();
+
+    const email = await screen.findByRole("switch", { name: /Email/ });
+    await waitFor(() => expect(email).toBeChecked());
+    expect(screen.queryByRole("switch", { name: /SMS/ })).toBeNull();
+    expect(
+      screen.getByTestId("vendor-whatsapp").compareDocumentPosition(email) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("PATCHes only email when the seller turns it off", async () => {
+    getPreferences.mockResolvedValue(saved);
     patchPreferences.mockResolvedValue({
-      notif_prefs: { whatsapp: true, sms: false, email: true },
+      notif_prefs: { whatsapp: true, sms: true, email: false },
     });
     const user = userEvent.setup();
-    render(
-      <NextIntlClientProvider locale="en" messages={{ vendor }}>
-        <VendorNotificationPreferences accessToken="tok" />
-      </NextIntlClientProvider>,
-    );
+    renderPrefs();
 
-    const sms = await screen.findByTestId("vendor-pref-sms");
-    expect(sms).toBeChecked();
-    await user.click(sms);
-    await waitFor(() => expect(patchPreferences).toHaveBeenCalledWith({ sms: false }));
+    const email = await screen.findByRole("switch", { name: /Email/ });
+    await waitFor(() => expect(email).toBeEnabled());
+    await user.click(email);
+
+    await waitFor(() => expect(patchPreferences).toHaveBeenCalledWith({ email: false }));
+    expect(email).not.toBeChecked();
+  });
+
+  it("puts the switch back and says so when saving fails", async () => {
+    getPreferences.mockResolvedValue(saved);
+    patchPreferences.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup();
+    renderPrefs();
+
+    const email = await screen.findByRole("switch", { name: /Email/ });
+    await waitFor(() => expect(email).toBeEnabled());
+    await user.click(email);
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(email).toBeChecked();
+  });
+
+  it("keeps the switch disabled when the saved value cannot be loaded", async () => {
+    getPreferences.mockRejectedValue(new Error("offline"));
+    renderPrefs();
+
+    await waitFor(() => expect(getPreferences).toHaveBeenCalled());
+    expect(screen.getByRole("switch", { name: /Email/ })).toBeDisabled();
   });
 });

@@ -3039,12 +3039,9 @@
       "whatsappStopHint": "⚠ Reply STOP to opt out.",
       "whatsappSaving": "⚠ Saving…",
       "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
-      "loading": "Ilekete ifyo mulefwaya pa notifications…",
-      "sms": "SMS",
-      "smsHelp": "Mafyebo ya phone nga WhatsApp tailepomba.",
-      "email": "Email",
-      "emailHelp": "Ama-receipt na ama-alert kwa email.",
-      "channelSaveFailed": "Twafilwa ukusunga ifyo mwasala. Esheni na kabili."
+      "email": "⚠ Email",
+      "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
       "heading": "⚠ Payout method",

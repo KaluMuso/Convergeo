@@ -3039,11 +3039,8 @@
       "whatsappStopHint": "Reply STOP to opt out.",
       "whatsappSaving": "Saving…",
       "whatsappSaveFailed": "Could not update WhatsApp alerts.",
-      "loading": "Loading notification preferences…",
-      "sms": "SMS",
-      "smsHelp": "Text alerts when WhatsApp cannot deliver.",
       "email": "Email",
-      "emailHelp": "Receipts and account alerts by email.",
+      "emailHelp": "Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
       "channelSaveFailed": "Could not update that preference. Try again."
     },
     "payout": {

@@ -107,26 +107,6 @@
     "loadMore": "Show more",
     "viewFeed": "See new from stores you follow"
   },
-  "preferences": {
-    "title": "Ifyo mulefwaya",
-    "description": "Sungileni uko Convergeo ikutumenye pa ma-order, ma-ticket na account.",
-    "themeTitle": "Display",
-    "themeDescription": "Sungileni light, dark, nangu yanga pa device yenu.",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "System",
-    "notificationsTitle": "Notifications",
-    "whatsapp": "WhatsApp",
-    "whatsappHelp": "Amashintilo pa order no delivery pa WhatsApp. Lembani STOP ukuleka.",
-    "sms": "SMS",
-    "smsHelp": "Mafyebo nga WhatsApp tailepomba.",
-    "email": "Email",
-    "emailHelp": "Ama-receipt, security alerts, na marketing nga mwasuminisha.",
-    "save": "Sungeni ifyo mulefwaya",
-    "saving": "Ileleta…",
-    "saved": "Ifyo mulefwaya fyasungilwe",
-    "error": "Twafilwa ukusunga. Esheni na kabili."
-  },
   "privacy": {
     "deliveryConsent": {
       "title": "Ukwabana amashina ne ba delivery",

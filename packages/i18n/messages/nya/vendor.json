@@ -3039,12 +3039,9 @@
       "whatsappStopHint": "⚠ Reply STOP to opt out.",
       "whatsappSaving": "⚠ Saving…",
       "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
-      "loading": "Ikuyesa zomwe mukufuna pa notifications…",
-      "sms": "SMS",
-      "smsHelp": "Mauthenga pa phone pamene WhatsApp sichitike.",
-      "email": "Email",
-      "emailHelp": "Ma-receipt ndi ma-alert pa email.",
-      "channelSaveFailed": "Sitinathe kusunga zomwe munasankha. Yesani kachiwiri."
+      "email": "⚠ Email",
+      "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
       "heading": "⚠ Payout method",

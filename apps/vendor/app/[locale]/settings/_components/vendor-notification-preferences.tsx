@@ -4,11 +4,7 @@ import { Switch } from "@vergeo/ui/src/switch";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  createAccountPreferencesClient,
-  resolveVendorWhatsappPreference,
-  type VendorNotificationPrefs,
-} from "../../../../lib/account-preferences-client";
+import { createAccountPreferencesClient } from "../../../../lib/account-preferences-client";
 
 import { VendorWhatsappOptIn } from "./vendor-whatsapp-opt-in";
 
@@ -16,90 +12,52 @@ type Props = {
   accessToken: string | null;
 };
 
+/** WhatsApp first, then email. SMS is parked (see notifications/fallback.py). */
 export function VendorNotificationPreferences({ accessToken }: Props) {
   const t = useTranslations("vendor");
-  const [prefs, setPrefs] = useState<VendorNotificationPrefs>({
-    whatsapp: true,
-    sms: true,
-    email: true,
-  });
-  const [loading, setLoading] = useState(true);
-  const [savingChannel, setSavingChannel] = useState<"sms" | "email" | null>(null);
-  const [failedChannel, setFailedChannel] = useState<"sms" | "email" | null>(null);
+  // null until the saved value arrives, so the switch never shows a guess.
+  const [email, setEmail] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const getToken = useCallback(() => accessToken, [accessToken]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setLoading(false);
-      return;
-    }
+    if (!accessToken) return;
     let cancelled = false;
     createAccountPreferencesClient(getToken)
       .getPreferences()
       .then((response) => {
-        if (!cancelled) {
-          setPrefs({
-            ...response.notif_prefs,
-            whatsapp: resolveVendorWhatsappPreference(response),
-          });
-          setLoading(false);
-        }
+        if (!cancelled) setEmail(response.notif_prefs.email);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        // Leave the switch disabled; the WhatsApp field loads on its own.
       });
     return () => {
       cancelled = true;
     };
   }, [accessToken, getToken]);
 
-  const patchChannel = async (channel: "sms" | "email", next: boolean) => {
-    if (!accessToken) return;
-    setSavingChannel(channel);
-    setFailedChannel(null);
-    setPrefs((current) => ({ ...current, [channel]: next }));
+  const onEmailChange = async (next: boolean) => {
+    setSaving(true);
+    setFailed(false);
+    setEmail(next);
     try {
       const updated = await createAccountPreferencesClient(getToken).patchPreferences({
-        [channel]: next,
+        email: next,
       });
-      setPrefs({
-        ...updated.notif_prefs,
-        whatsapp: resolveVendorWhatsappPreference(updated),
-      });
+      setEmail(updated.notif_prefs.email);
     } catch {
-      setFailedChannel(channel);
-      setPrefs((current) => ({ ...current, [channel]: !next }));
+      setFailed(true);
+      setEmail(!next);
     } finally {
-      setSavingChannel(null);
+      setSaving(false);
     }
   };
-
-  if (loading) {
-    return <p className="text-sm text-text-2">{t("settings.notifications.loading")}</p>;
-  }
 
   return (
     <div className="space-y-4">
       <VendorWhatsappOptIn accessToken={accessToken} />
-      <Switch
-        id="vendor-pref-sms"
-        label={
-          <span>
-            <span className="block font-medium">{t("settings.notifications.sms")}</span>
-            <span className="block text-sm text-text-2">{t("settings.notifications.smsHelp")}</span>
-          </span>
-        }
-        checked={prefs.sms}
-        disabled={savingChannel === "sms" || !accessToken}
-        data-testid="vendor-pref-sms"
-        onChange={(event) => void patchChannel("sms", event.target.checked)}
-      />
-      {failedChannel === "sms" ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("settings.notifications.channelSaveFailed")}
-        </p>
-      ) : null}
       <Switch
         id="vendor-pref-email"
         label={
@@ -110,12 +68,12 @@ export function VendorNotificationPreferences({ accessToken }: Props) {
             </span>
           </span>
         }
-        checked={prefs.email}
-        disabled={savingChannel === "email" || !accessToken}
+        checked={email ?? false}
+        disabled={email === null || saving}
         data-testid="vendor-pref-email"
-        onChange={(event) => void patchChannel("email", event.target.checked)}
+        onChange={(event) => void onEmailChange(event.target.checked)}
       />
-      {failedChannel === "email" ? (
+      {failed ? (
         <p role="alert" className="text-sm text-danger">
           {t("settings.notifications.channelSaveFailed")}
         </p>
