@@ -88,7 +88,7 @@ export function BranchReview({ locale, branchId }: Props) {
   const openFlags = detail.flags.filter((flag) => flag.status === "open");
   const reviewable = detail.branch_status === "pending_review";
   const row = (label: string, value: React.ReactNode) => (
-    <div className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,9rem)_1fr] sm:gap-2">
+    <div className="grid grid-cols-1 pt-2 text-sm sm:grid-cols-[minmax(0,9rem)_1fr] sm:gap-2 sm:pt-0">
       <dt className="text-muted">{label}</dt>
       <dd className="m-0 min-w-0 break-words text-text">{value}</dd>
     </div>
