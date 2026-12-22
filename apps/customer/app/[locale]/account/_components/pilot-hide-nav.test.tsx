@@ -47,6 +47,33 @@ describe("AccountNav pilot-hide", () => {
     );
     expect(screen.queryByRole("link", { name: "Saved" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Business" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Tickets" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Jobs" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Quotes" })).toBeNull();
     expect(screen.getByRole("link", { name: "Orders" })).toBeTruthy();
+  });
+
+  it("shows tickets, jobs and product quotes when those flags are on", () => {
+    render(
+      <AccountNav
+        locale="en"
+        labels={labels}
+        showSaved={false}
+        showBusiness={false}
+        showRewards={false}
+        showTickets
+        showJobs
+        showQuotes
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Tickets" })).toHaveAttribute(
+      "href",
+      "/en/account/tickets",
+    );
+    expect(screen.getByRole("link", { name: "Jobs" })).toHaveAttribute("href", "/en/account/jobs");
+    expect(screen.getByRole("link", { name: "Quotes" })).toHaveAttribute(
+      "href",
+      "/en/account/quotes",
+    );
   });
 });

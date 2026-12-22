@@ -21,6 +21,7 @@ import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
+import { CheckoutStickyActions } from "./checkout-sticky-actions";
 import { ReservationCountdown } from "./reservation-countdown";
 
 import type {
@@ -444,13 +445,25 @@ export function StepFulfilment({
                     checked={fulfilment === "pickup"}
                     disabled={group.pickup_offered === false}
                     aria-describedby={
-                      guide ? `fulfilment-help-pickup-${group.vendor_id}` : undefined
+                      group.pickup_offered === false
+                        ? `fulfilment-pickup-unavailable-${group.vendor_id}`
+                        : guide
+                          ? `fulfilment-help-pickup-${group.vendor_id}`
+                          : undefined
                     }
                     onChange={() => {
                       setGroupFulfilment(group.vendor_id, "pickup");
                     }}
                   />
-                  {guide ? (
+                  {group.pickup_offered === false ? (
+                    <p
+                      id={`fulfilment-pickup-unavailable-${group.vendor_id}`}
+                      className="pl-8 font-body text-xs text-text-2"
+                      data-testid="pickup-unavailable"
+                    >
+                      {labels.pickupUnavailable ?? labels.notOffered}
+                    </p>
+                  ) : guide ? (
                     <p
                       id={`fulfilment-help-pickup-${group.vendor_id}`}
                       className="pl-8 font-body text-xs text-text-3"
@@ -501,31 +514,33 @@ export function StepFulfilment({
         </div>
       </div>
 
-      {errorMessage ? (
-        <p role="alert" className="font-body text-sm text-danger">
-          {errorMessage}
-        </p>
-      ) : null}
+      <CheckoutStickyActions>
+        {errorMessage ? (
+          <p role="alert" className="font-body text-sm text-danger">
+            {errorMessage}
+          </p>
+        ) : null}
 
-      {pilotCapMessage ? (
-        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-      ) : null}
+        {pilotCapMessage ? (
+          <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+        ) : null}
 
-      <Button
-        type="button"
-        size="lg"
-        className="w-full min-h-11"
-        loading={loading}
-        loadingLabel={labels.loading}
-        disabled={loading || overPilotCap}
-        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-        data-testid="checkout-fulfilment-continue"
-        onClick={() => {
-          void handleSubmit();
-        }}
-      >
-        {labels.continue}
-      </Button>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full min-h-11"
+          loading={loading}
+          loadingLabel={labels.loading}
+          disabled={loading || overPilotCap}
+          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+          data-testid="checkout-fulfilment-continue"
+          onClick={() => {
+            void handleSubmit();
+          }}
+        >
+          {labels.continue}
+        </Button>
+      </CheckoutStickyActions>
 
       <p className="sr-only" aria-live="assertive">
         {timedOut ? reservationExpiredMessage : ""}

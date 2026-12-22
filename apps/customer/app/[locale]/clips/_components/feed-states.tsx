@@ -15,7 +15,7 @@ export function FeedSkeleton() {
       role="status"
       aria-live="polite"
       data-testid="clips-skeleton"
-      className="flex h-[100dvh] w-full flex-col gap-3 p-4"
+      className="flex h-[100dvh] w-full flex-col gap-3 overflow-x-hidden px-[max(1rem,env(safe-area-inset-left))] py-4 pr-[max(1rem,env(safe-area-inset-right))]"
     >
       <span className="sr-only">{t("feed.loading")}</span>
       <div aria-hidden className="h-2/3 w-full animate-pulse rounded-2 bg-bg-2" />
@@ -30,7 +30,7 @@ export function FeedEmpty() {
   return (
     <div
       data-testid="clips-empty"
-      className="mx-auto max-w-md overflow-x-hidden px-4 py-16 text-center"
+      className="mx-auto max-w-md overflow-x-hidden px-[max(1rem,env(safe-area-inset-left))] py-16 pr-[max(1rem,env(safe-area-inset-right))] text-center"
     >
       <h2 className="text-h3 font-semibold text-text">{t("feed.empty.title")}</h2>
       <p className="mt-2 text-sm text-muted">{t("feed.empty.body")}</p>
@@ -44,7 +44,7 @@ export function FeedError({ onRetry }: { onRetry?: () => void }) {
     <div
       role="alert"
       data-testid="clips-error"
-      className="mx-auto max-w-md overflow-x-hidden px-4 py-16 text-center"
+      className="mx-auto max-w-md overflow-x-hidden px-[max(1rem,env(safe-area-inset-left))] py-16 pr-[max(1rem,env(safe-area-inset-right))] text-center"
     >
       <h2 className="text-h3 font-semibold text-text">{t("feed.error.title")}</h2>
       <p className="mt-2 text-sm text-muted">{t("feed.error.body")}</p>
@@ -52,7 +52,7 @@ export function FeedError({ onRetry }: { onRetry?: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className="tap mt-4 min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text focus-visible:outline-none focus-visible:shadow-focusRing"
+          className="tap mt-4 min-h-11 w-full max-w-xs rounded-full border border-border bg-surface px-4 py-2 text-sm text-text focus-visible:shadow-focusRing focus-visible:outline-none sm:w-auto"
         >
           {t("feed.error.retry")}
         </button>

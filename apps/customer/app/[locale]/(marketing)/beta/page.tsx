@@ -2,6 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+
 import { BetaGate } from "./_components/beta-gate";
 
 import type { Metadata } from "next";
@@ -51,7 +53,7 @@ export default async function BetaPage({ params }: PageProps) {
   const clientMessages = await loadMarketing(locale);
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-md overflow-x-hidden px-4 py-10">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-md py-10`}>
       <header className="mb-8 space-y-3">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}

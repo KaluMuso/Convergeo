@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { reloadOnceForChunkError } from "../../../../../lib/chunk-reload";
 import { resolveMarketingErrorCopy } from "../../../../../lib/marketing-error-copy";
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
 
 type MarketingRouteErrorProps = {
   error: Error & { digest?: string };
@@ -87,10 +88,7 @@ export function MarketingRouteLoading({
   variant = "article",
 }: MarketingRouteLoadingProps) {
   return (
-    <main
-      id="marketing-main"
-      className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8"
-    >
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <div
         className="motion-fade mx-auto max-w-3xl"
         role="status"

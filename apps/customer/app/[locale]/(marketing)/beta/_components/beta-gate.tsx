@@ -137,7 +137,7 @@ export function BetaGate({ locale }: { locale: string }) {
         <LinkButton
           href={`/${locale}`}
           variant="primary"
-          className="min-h-11 px-5 focus-visible:shadow-focusRing"
+          className="min-h-11 w-full px-5 focus-visible:shadow-focusRing sm:w-auto"
           LinkComponent={Link}
         >
           {t("success.cta")}
@@ -176,7 +176,7 @@ export function BetaGate({ locale }: { locale: string }) {
           type="submit"
           loading={status === "submitting"}
           loadingLabel={t("form.submitting")}
-          className="min-h-11 self-start focus-visible:shadow-focusRing"
+          className="min-h-11 w-full focus-visible:shadow-focusRing sm:w-auto sm:self-start"
         >
           {t("form.submit")}
         </Button>
