@@ -3,6 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { BOOK_A_VISIT_PHONE_TEL } from "../../../../lib/book-a-visit";
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 
 import { getSupportEmail } from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
@@ -77,7 +78,7 @@ export default async function ContactPage({ params }: PageProps) {
   const t = await getMarketingTranslator(locale);
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <header className="mx-auto mb-6 max-w-3xl space-y-3">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
@@ -91,13 +92,18 @@ export default async function ContactPage({ params }: PageProps) {
           <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
           <p className="text-body text-text">{t("call.body")}</p>
           <a
-            className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface focus-visible:shadow-focusRing focus-visible:outline-none sm:w-auto"
             href={BOOK_A_VISIT_PHONE_TEL}
           >
             {t("call.cta")}
           </a>
           <p className="text-sm text-text-2">
-            <a href={`mailto:${getSupportEmail()}`}>{t("call.hint")}</a>
+            <a
+              className="inline-flex min-h-11 items-center py-1 text-primary underline-offset-2 focus-visible:shadow-focusRing focus-visible:outline-none hover:underline"
+              href={`mailto:${getSupportEmail()}`}
+            >
+              {t("call.hint")}
+            </a>
           </p>
         </section>
 

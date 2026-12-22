@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "赞比亚的市场 — 货到付款"
+    "tagline": "赞比亚市集 — Mobile Money 与托管"
   },
   "meta": {
-    "defaultDescription": "在 Convergeo 上选购赞比亚各地卖家的商品——多商家市场平台。",
-    "defaultTitle": "Convergeo — 赞比亚商品购物"
+    "defaultDescription": "在 Convergeo 上选购商品、预订服务并发现赞比亚各地活动——多商家市场平台。",
+    "defaultTitle": "Convergeo — 赞比亚购物、服务与活动",
+    "defaultDescriptionProducts": "在 Convergeo 上选购赞比亚各地卖家的商品——多商家市场平台。",
+    "defaultTitleProducts": "Convergeo — 赞比亚商品购物"
   },
   "common": {
     "loading": "加载中…",
@@ -116,7 +118,7 @@
   },
   "paymentTrust": {
     "footerSeal": "您付款 → Convergeo 托管 → 放款给商家",
-    "footerPaymentNote": "货到付款 · 在线支付即将推出"
+    "footerPaymentNote": "Mobile Money 与银行卡支付，由平台托管"
   },
   "codTrust": {
     "line": "货到付款 → 我们送货 → 您确认收货"
@@ -139,7 +141,7 @@
       "escrow": "款项由 Convergeo 托管，直到您确认满意",
       "verified": "认证商家",
       "returns": "退货政策",
-      "momoCod": "支持 Mobile Money 移动支付或货到付款"
+      "momoCod": "支持 Mobile Money 移动支付或银行卡"
     },
     "recentlyViewed": {
       "title": "最近浏览",

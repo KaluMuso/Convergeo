@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import { VendorErrorState } from "../../_components/async-state";
 import { formatOrderCode } from "../../_lib/order-code";
 import { Button, FormField, Spinner } from "../../listings/new/_lib/ui";
 
@@ -33,6 +34,7 @@ type VendorDisputeDetailViewProps = {
 
 export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session } = useSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dispute, setDispute] = useState<DisputeDetail | null>(null);
@@ -43,6 +45,7 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const client = useMemo(
     () =>
@@ -58,6 +61,8 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
       return;
     }
     setLoading(true);
+    setLoadFailed(false);
+    setError(undefined);
     try {
       const row = await client.request<DisputeDetail>(`/disputes/${disputeId}`);
       setDispute(row);
@@ -65,15 +70,20 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
         setResponseText(row.vendor_response);
       }
     } catch {
-      setError(t("disputes.detail.error"));
+      setDispute(null);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [client, disputeId, session?.access_token, t]);
+  }, [client, disputeId, session?.access_token]);
 
   useEffect(() => {
+    if (!session?.access_token) {
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [load, session?.access_token]);
 
   const canRespond = dispute?.status === "open";
 
@@ -141,20 +151,43 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
 
   if (loading) {
     return (
-      <div className="flex min-h-40 items-center justify-center">
+      <div
+        className="flex min-h-40 items-center justify-center"
+        role="status"
+        data-testid="dispute-detail-loading"
+      >
         <Spinner label={t("disputes.detail.title")} />
+        <span className="sr-only">{t("disputes.detail.title")}</span>
       </div>
     );
   }
 
-  if (!dispute) {
-    return <p className="text-sm text-danger">{error ?? t("disputes.detail.error")}</p>;
+  if (!session?.access_token) {
+    return (
+      <p className="text-sm text-text-2" role="status">
+        {t("disputes.detail.authRequired")}
+      </p>
+    );
+  }
+
+  if (loadFailed || !dispute) {
+    return (
+      <VendorErrorState
+        title={t("disputes.detail.loadFailed")}
+        retryLabel={tCommon("common.retry")}
+        data-testid="dispute-detail-error-state"
+        onRetry={() => void load()}
+      />
+    );
   }
 
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 max-w-full space-y-6 overflow-x-clip">
       <header className="space-y-2">
-        <Link href="../disputes" className="inline-flex min-h-11 items-center text-sm text-primary">
+        <Link
+          href="../disputes"
+          className="inline-flex min-h-11 items-center text-sm text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        >
           {t("disputes.detail.back")}
         </Link>
         <h1 className="font-display text-h2 text-display-ink">{t("disputes.detail.title")}</h1>
@@ -192,7 +225,7 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
           <FormField id="vendor-response" label={t("disputes.detail.responseLabel")}>
             <textarea
               id="vendor-response"
-              className="min-h-24 w-full rounded border border-border bg-surface px-3 py-2 text-sm"
+              className="min-h-24 w-full rounded border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               placeholder={t("disputes.detail.responsePlaceholder")}
               value={responseText}
               onChange={(event) => setResponseText(event.target.value)}
@@ -203,13 +236,17 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
             <p className="text-sm font-medium text-display-ink">
               {t("disputes.detail.evidenceLabel")}
             </p>
-            <p className="text-xs text-text-2">{t("disputes.detail.evidenceHelp")}</p>
+            <p id="dispute-evidence-help" className="text-xs text-text-2">
+              {t("disputes.detail.evidenceHelp")}
+            </p>
             <input
               ref={fileInputRef}
+              id="dispute-evidence-upload"
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               className="sr-only"
               multiple
+              aria-describedby="dispute-evidence-help"
               onChange={(event) => void handleUpload(event.target.files)}
             />
             <Button

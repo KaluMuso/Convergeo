@@ -645,13 +645,13 @@ describe("read-only oversight and moderation destinations", () => {
       expect(container.querySelector('[role="status"]')?.textContent).toBe(
         "admin.oversightUi.loading",
       );
-      expect(container.textContent).not.toContain("admin.oversightUi.empty");
+      expect(container.textContent).not.toContain("admin.boards.states.oversight.emptyTitle");
       await act(async () => pending.resolve(reply({ detail: "fixture_sensitive_error" }, 500)));
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
         "admin.oversightUi.loadFailed",
       );
       await click(button("admin.oversightUi.retry"));
-      expect(container.textContent).toContain("admin.oversightUi.empty");
+      expect(container.textContent).toContain("admin.boards.states.oversight.emptyTitle");
       expect(container.querySelector('[role="alert"]')).toBeNull();
       expect(mutations()).toEqual([]);
       expect(

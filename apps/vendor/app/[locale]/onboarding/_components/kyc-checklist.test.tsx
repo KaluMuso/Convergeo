@@ -32,6 +32,11 @@ const app: KycApplication = {
   rejection_reason: "NRC photo is blurry",
   rejected_docs: ["nrc"],
   updated_at: "2026-11-12T00:00:00Z",
+  capabilities: {
+    wholesale: false,
+    organise_events: false,
+    directory_verified: false,
+  },
 };
 
 describe("KycChecklistCard", () => {

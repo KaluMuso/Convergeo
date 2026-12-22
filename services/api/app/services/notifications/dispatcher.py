@@ -22,6 +22,8 @@ from app.services.notifications.dedupe import (
     split_dedupe_key,
 )
 from app.services.notifications.fallback import (
+    LEGACY_CHANNEL_ORDER,
+    SMS_FALLBACK_ENABLED,
     DeliveryContext,
     channel_consented,
     channel_enabled,
@@ -240,7 +242,7 @@ def live_channels_from_env() -> frozenset[str]:
     live = {"email"}
     if whatsapp_configured():
         live.add("whatsapp")
-    if sms_configured():
+    if SMS_FALLBACK_ENABLED and sms_configured():
         live.add("sms")
     return frozenset(live)
 
@@ -256,7 +258,9 @@ def route_to_live_channel(channel: str, live: frozenset[str] | None) -> str:
         return channel
     # Only move FORWARD from the requested channel (whatsapp -> sms -> email). Going back
     # would resend on a channel that already failed and strand the email fallback.
-    order = DEFAULT_CHANNEL_ORDER
+    # Legacy order so a row queued as "sms" before SMS was parked moves on to email, never back
+    # to WhatsApp.
+    order = LEGACY_CHANNEL_ORDER
     start = order.index(channel) + 1 if channel in order else 0
     for candidate in order[start:]:
         if candidate in live:
@@ -313,12 +317,15 @@ def resolve_channel(
     requested_channel: str,
     notif_prefs: dict[str, Any] | None,
 ) -> str:
-    """Honor recipient prefs; fall back through whatsapp → sms → email when absent."""
+    """Honor recipient prefs; fall back through whatsapp → email when absent."""
     prefs = notif_prefs or {}
     order = DEFAULT_CHANNEL_ORDER
 
     if requested_channel in order and channel_enabled(requested_channel, prefs):
         return requested_channel
+    if requested_channel == "sms" and channel_enabled("email", prefs):
+        # A row queued as SMS before SMS was parked goes out by email, not WhatsApp again.
+        return "email"
 
     for channel in order:
         if channel_enabled(channel, prefs):

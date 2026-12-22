@@ -572,7 +572,7 @@ def test_status_callback_updates_outbox(
     assert row["payload"]["delivery_status"] == "failed"
 
 
-def test_failed_status_webhook_enqueues_sms_fallback(
+def test_failed_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -587,13 +587,13 @@ def test_failed_status_webhook_enqueues_sms_fallback(
     response = webhook_client.post("/webhooks/whatsapp", content=body, headers=headers)
 
     assert response.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
-    sms = sms_rows[0]
-    assert sms["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "sms")
-    assert sms["status"] == "pending"
-    assert sms["payload"]["recipient_id"] == PROFILE_ID
-    assert sms["payload"]["fallback"]["to_channel"] == "sms"
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
+    email = email_rows[0]
+    assert email["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "email")
+    assert email["status"] == "pending"
+    assert email["payload"]["recipient_id"] == PROFILE_ID
+    assert email["payload"]["fallback"]["to_channel"] == "email"
 
 
 def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
@@ -613,12 +613,12 @@ def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
 
     assert first.status_code == 200
     assert second.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
     assert store.outbox_inserts == 1
 
 
-def test_undelivered_status_webhook_enqueues_sms_fallback(
+def test_undelivered_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -636,8 +636,8 @@ def test_undelivered_status_webhook_enqueues_sms_fallback(
     whatsapp_row = next(row for row in store.outbox.values() if row["channel"] == "whatsapp")
     assert whatsapp_row["status"] == "failed"
     assert whatsapp_row["payload"]["delivery_status"] == "undelivered"
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
 
 
 def test_delivered_status_webhook_enqueues_no_fallback(
@@ -687,6 +687,138 @@ def test_unknown_sender_logged_and_200(
         and record.__dict__.get("event") == "unknown_inbound"
         for record in caplog.records
     ) or any("unknown_inbound" in str(record.__dict__) for record in caplog.records)
+
+
+def test_unmatched_status_logs_meta_error_code_without_phone(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # No outbox row for this wamid (e.g. an OTP sent by the auth hook). The log must say why
+    # Meta failed it, but never carry the recipient number or the free-text error body.
+    # WAMID base64-decodes to the recipient number, so the full id must not be logged either.
+    payload = _status_payload(message_id=WAMID, status="failed")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["errors"] = [
+        {
+            "code": 131026,
+            "title": "Message undeliverable",
+            "message": f"Message undeliverable to {PHONE_WA}",
+            "error_data": {"details": f"recipient {PHONE_WA} is not on WhatsApp"},
+        }
+    ]
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    assert store.outbox_updates == 0
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    assert len(records) == 1
+    extra = records[0].__dict__
+    assert extra["status"] == "failed"
+    assert extra["meta_errors"] == [{"code": 131026, "title": "Message undeliverable"}]
+    assert extra["whatsapp_message_id_tail"] == WAMID[-6:]
+    rendered = f"{extra} {records[0].getMessage()}"
+    assert PHONE_WA not in rendered
+    assert WAMID not in rendered
+    assert WAMID[:-6] not in rendered
+    assert "whatsapp_message_id" not in extra
+
+
+def test_unmatched_status_without_errors_logs_empty_list(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    body = json.dumps(_status_payload(message_id="wamid.NONE", status="delivered")).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    assert records[0].__dict__["meta_errors"] == []
+
+
+def test_unknown_inbound_log_masks_phone_and_message_id(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = _inbound_payload(body="Hello support", sender="260999999999")
+    message = payload["entry"][0]["changes"][0]["value"]["messages"][0]
+    message["id"] = WAMID
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("INFO"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    records = [
+        r
+        for r in caplog.records
+        if r.__dict__.get("event") in {"unknown_inbound", "unknown_sender"}
+    ]
+    assert records
+    for record in records:
+        rendered = f"{record.getMessage()} {record.__dict__}"
+        assert "260999999999" not in rendered
+        assert WAMID not in rendered
+        assert WAMID[:-6] not in rendered
+        assert record.__dict__["from_phone_masked"] == "***999"
+        assert "from_phone" not in record.__dict__
+    inbound = [r for r in records if r.__dict__["event"] == "unknown_inbound"]
+    assert inbound[0].__dict__["message_id_tail"] == WAMID[-6:]
+
+
+def test_unknown_inbound_log_never_contains_message_text(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret_text = "my address is Plot 12 Kabulonga and my number is 0977123456"
+    payload = _inbound_payload(body=secret_text, sender="260999999999")
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("INFO"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    inbound = [r for r in caplog.records if r.__dict__.get("event") == "unknown_inbound"]
+    assert inbound
+    for record in inbound:
+        rendered = f"{record.getMessage()} {record.__dict__}"
+        assert "Kabulonga" not in rendered
+        assert "0977123456" not in rendered
+        assert "body" not in record.__dict__
+        assert record.__dict__["body_length"] == len(secret_text)
 
 
 def test_verify_hub_signature_unit() -> None:
