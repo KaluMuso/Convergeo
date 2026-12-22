@@ -74,5 +74,6 @@ test("allowlist is fail closed and matches digits", () => {
   assert.equal(whatsappOtpRecipientAllowed("+260971000099", { WHATSAPP_PROD_ALLOWLIST: "" }), false);
   assert.equal(whatsappOtpRecipientAllowed("+260971000099", { WHATSAPP_PROD_ALLOWLIST: "260971000099" }), true);
   assert.equal(whatsappOtpRecipientAllowed("+260971000098", { WHATSAPP_PROD_ALLOWLIST: "260971000099" }), false);
-  assert.equal(whatsappOtpRecipientAllowed("+260971000098", { WHATSAPP_PROD_ALLOWLIST: "*" }), true);
+  assert.equal(whatsappOtpRecipientAllowed("+260971000098", { WHATSAPP_PROD_ALLOWLIST: "*", WHATSAPP_OTP_ALLOW_ALL: "true" }), true);
+  assert.equal(whatsappOtpRecipientAllowed("+260971000098", { WHATSAPP_PROD_ALLOWLIST: "*" }), false);
 });

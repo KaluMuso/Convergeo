@@ -270,6 +270,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/business/{buyer_id}/reject": ADMIN_WRITE,
     "POST /admin/business/{buyer_id}/verify": ADMIN_WRITE,
     "POST /admin/echo": ADMIN_WRITE,
+    "PUT /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
+    "DELETE /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
     "POST /admin/roles": ADMIN_WRITE,
     "PATCH /admin/roles/{key}": ADMIN_WRITE,
     "DELETE /admin/roles/{key}": ADMIN_WRITE,

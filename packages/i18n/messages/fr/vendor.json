@@ -3511,6 +3511,7 @@
     "requested": "C'est fait. Nous vous recontacterons.",
     "indicativePrice": "Prix indicatif ; notre équipe confirme le prix final.",
     "teamNote": "Note de notre équipe : {note}",
+    "unavailable": "Pas encore disponible. Vous pouvez annuler votre demande.",
     "unit": {
       "one_off": "paiement unique",
       "per_month": "par mois",

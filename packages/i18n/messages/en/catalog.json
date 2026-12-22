@@ -577,6 +577,13 @@
         "cta": "Set price alert",
         "subscribed": "We'll notify you when the price drops"
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     }
   },
   "returnableBadge": {

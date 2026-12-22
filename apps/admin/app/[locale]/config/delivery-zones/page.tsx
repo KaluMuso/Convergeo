@@ -31,7 +31,9 @@ export default async function DeliveryZonesConfigPage({ params }: PageProps) {
       titleKey="deliveryZones.title"
       subtitleKey="deliveryZones.subtitle"
     >
-      <DeliveryZoneEditor />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <DeliveryZoneEditor />
+      </div>
     </ConfigPageShell>
   );
 }

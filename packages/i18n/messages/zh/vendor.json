@@ -3387,6 +3387,7 @@
     "requested": "已提交，我们会尽快联系您。",
     "indicativePrice": "参考价格，最终价格由我们的团队确认。",
     "teamNote": "团队备注：{note}",
+    "unavailable": "暂未开放。您可以取消申请。",
     "unit": {
       "one_off": "一次性",
       "per_month": "每月",
