@@ -286,7 +286,7 @@ export function AuthLoginShell({
           {labels.signupPrompt}{" "}
           <Link
             href={`/${locale}${signupPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
           >
             {labels.signupLink}
           </Link>

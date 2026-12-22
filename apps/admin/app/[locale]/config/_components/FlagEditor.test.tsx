@@ -26,6 +26,8 @@ vi.mock("./api", () => ({
 
 const FLAGS = [
   { flag: "clips", enabled: false, description: "Clips feed" },
+  { flag: "pay_at_door", enabled: false, description: "Pay at door" },
+  { flag: "event_organiser_advance", enabled: false, description: "Organiser advance" },
   {
     flag: "checkout_unverified_contact_phone",
     enabled: true,
@@ -47,7 +49,7 @@ async function mount() {
 }
 
 const toggle = (flag: string) =>
-  document.body.querySelector(`[data-testid="flag-toggle-${flag}"]`) as HTMLInputElement;
+  document.body.querySelector(`[data-testid="flag-switch-${flag}"]`) as HTMLInputElement;
 
 const confirmButton = () =>
   document.body.querySelector('[data-testid="confirm-diff-submit"]') as HTMLButtonElement;
@@ -107,5 +109,30 @@ describe("FlagEditor confirm toggles", () => {
       "flags.saveError",
     );
     expect(toggle("clips").checked).toBe(true);
+  });
+
+  it.each(["pay_at_door", "event_organiser_advance"])(
+    "requires confirm before PATCHing money flag %s",
+    async (flag) => {
+      await mount();
+      await act(async () => toggle(flag).click());
+      expect(request.mock.calls.some((c) => String(c[0]).includes("/flags/"))).toBe(false);
+      expect(document.body.querySelector('[data-testid="confirm-dangerous-hint"]')).not.toBeNull();
+      await act(async () => confirmButton().click());
+      expect(request).toHaveBeenCalledWith(`/admin/config/flags/${flag}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: true }),
+      });
+    },
+  );
+
+  it("renders the money hint on a glass status strip and solid flag rows", async () => {
+    await mount();
+    const strip = document.body.querySelector('[data-testid="flags-money-status-strip"]');
+    expect(strip?.className).toContain("v-glass");
+    expect(strip?.className).toContain("v-glass--bar");
+    const row = toggle("clips").closest("div");
+    expect(row?.className).toContain("bg-surface");
+    expect(row?.className).not.toContain("v-glass");
   });
 });

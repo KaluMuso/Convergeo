@@ -152,7 +152,7 @@ export function ContactForm({ labels }: { labels: ContactFormLabels }) {
         type="submit"
         loading={status === "submitting"}
         loadingLabel={labels.submitting}
-        className="self-start"
+        className="w-full sm:w-auto sm:self-start"
       >
         {labels.submit}
       </Button>

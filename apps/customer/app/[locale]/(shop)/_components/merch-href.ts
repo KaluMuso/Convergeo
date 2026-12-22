@@ -1,6 +1,6 @@
 import { repairServiceVerticalHref } from "../../../../lib/shop-internal-href";
 
-const LOCALES = new Set(["en", "bem", "nya", "fr", "zh"]);
+const LOCALES = new Set(["en", "bem", "nya", "fr", "zh", "sw"]);
 
 /**
  * Prefix the viewer's locale when an admin enters a root-relative path without a locale

@@ -225,7 +225,13 @@ PENDING_REPAIR_VERSIONS = {
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000",
     "20261214200000",
-    "20261219230000",
+    "20261219200000",
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    # Inbound WhatsApp messages / admin support inbox (additive, documented down).
+    "20261222170000",
 }
 
 
