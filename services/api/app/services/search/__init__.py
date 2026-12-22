@@ -18,6 +18,7 @@ from app.services.search.embedding_client import (
     get_embedding_timeout_seconds,
 )
 from app.services.search.kind_totals import compute_kind_totals, filter_hits_by_kind
+from app.services.search.listing_fold import fold_listed_products, listing_product_ids
 from app.services.search.open_now import attach_open_now
 from app.services.search.query_builder import (
     DEFAULT_PAGE,
@@ -217,41 +218,6 @@ def _log_search_degradation(*, query: str, reason: str) -> None:
             "degraded": True,
         },
     )
-
-
-def collapse_catalog_duplicated_by_listing(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
-    """Keep one card per product: the listing when that live listing is also a hit.
-
-    Catalogue documents stay when no surviving listing points at them, so a
-    product with nothing to buy from still shows. Listings that failed the
-    route check are already gone, so only a live listing hides its catalogue twin.
-    """
-    listing_ids = [hit.entity_id for hit in hits if hit.entity_kind == "listing"]
-    product_ids = {hit.entity_id for hit in hits if hit.entity_kind == "product"}
-    if not listing_ids or not product_ids:
-        return hits
-    try:
-        response = (
-            client.table("vendor_listings")
-            .select("id, product_id")
-            .in_("id", listing_ids)
-            .execute()
-        )
-    except Exception:
-        logger.warning("search.listing_product_lookup_failed", exc_info=True)
-        return hits
-    covered: set[str] = set()
-    for row in _rows(response):
-        product_id = row.get("product_id")
-        if product_id and str(product_id) in product_ids:
-            covered.add(str(product_id))
-    if not covered:
-        return hits
-    return [
-        hit
-        for hit in hits
-        if not (hit.entity_kind == "product" and hit.entity_id in covered)
-    ]
 
 
 def drop_wholesale_listing_hits(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
@@ -539,14 +505,14 @@ async def run_search(
     candidates_before_guard = len(hits)
     hits = apply_relevance_guard(hits, query=trimmed, expanded_query=expanded_query)
     # A catalogue product and its live listing both match the same query (the
-    # A4 ream showed twice). Keep the listing card the shopper can buy from.
-    before_collapse = len(hits)
-    hits = collapse_catalog_duplicated_by_listing(client, hits)
-    guard_dropped_hits = len(hits) != candidates_before_guard or len(hits) != before_collapse
+    # A4 ream showed twice). Totals and facets count the pair once.
+    listing_products = listing_product_ids(client, hits)
+    folded = fold_listed_products(hits, listing_products)
+    guard_dropped_hits = len(folded) != candidates_before_guard
 
     kind_totals: SearchKindTotals | None = None
     if include_kind_totals and trimmed:
-        totals = compute_kind_totals(hits)
+        totals = compute_kind_totals(folded)
         kind_totals = SearchKindTotals.model_validate(totals)
         hits = filter_hits_by_kind(hits, kind)
 
@@ -574,7 +540,7 @@ async def run_search(
         )
         if facets is None:
             facets = compute_search_facets(
-                hits,
+                fold_listed_products(hits, listing_products),
                 category_path=category_path,
                 price_min_ngwee=price_min_ngwee,
                 price_max_ngwee=price_max_ngwee,
@@ -586,6 +552,8 @@ async def run_search(
         price_min_ngwee=price_min_ngwee,
         price_max_ngwee=price_max_ngwee,
     )
+    # Fold last: a listing outside the price range must not hide its product.
+    display_hits = fold_listed_products(display_hits, listing_products)
     # Proximity-first discovery: when the searcher shares a location, re-rank the
     # whole filtered candidate window by relevance blended with distance before
     # paginating. Ranking is byte-identical when no location is supplied.

@@ -849,6 +849,110 @@ def test_search_keeps_catalog_card_when_no_live_listing(
     assert result.results[0].slug == "a4-copy-paper-ream"
 
 
+@pytest.mark.parametrize(
+    ("price_min", "kind", "totals", "expected"),
+    [
+        (None, None, False, ["listing"]),
+        (None, "supplies", True, ["listing"]),
+        (None, "products", True, ["listing"]),
+        # The K50 listing is filtered out, so the K50 to K500 product must stay.
+        (40_000, None, False, ["product"]),
+        (40_000, "products", True, ["product"]),
+    ],
+)
+def test_search_folds_a_product_only_into_a_listing_that_passes_the_filters(
+    monkeypatch: pytest.MonkeyPatch,
+    price_min: int | None,
+    kind: Any,
+    totals: bool,
+    expected: list[str],
+) -> None:
+    import asyncio
+
+    from app.services.search import run_search
+
+    product_id = UUID("a0000133-0000-4000-8000-0000000000a4")
+    listing_id = UUID("1036bd7b-f861-9ea2-b97c-0ddbf22eb2ee")
+
+    def handler(name: str, params: dict[str, Any]) -> list[Any]:
+        if name == "expand_search_terms":
+            return [str(params.get("p_query", ""))]
+        if name != "search_rrf":
+            return []
+        return [
+            _hit(
+                entity_id=product_id,
+                title="A4 Copy Paper Ream",
+                entity_kind="product",
+                price_min_ngwee=5_000,
+                price_max_ngwee=50_000,
+                score=1.2,
+            ),
+            _hit(
+                entity_id=listing_id,
+                title="A4 Copy Paper Ream",
+                entity_kind="listing",
+                price_min_ngwee=5_000,
+                price_max_ngwee=5_000,
+                score=1.0,
+            ),
+        ]
+
+    class _Query(_EmptyTableQuery):
+        def __init__(self, table: str) -> None:
+            self._table = table
+            self._wholesale_only = False
+
+        def select(self, *_a: Any, **_k: Any) -> _Query:
+            return self
+
+        def in_(self, *_a: Any) -> _Query:
+            return self
+
+        def eq(self, column: str, value: Any) -> _Query:
+            if column == "wholesale":
+                self._wholesale_only = bool(value)
+            return self
+
+        def order(self, *_a: Any, **_k: Any) -> _Query:
+            return self
+
+        def execute(self) -> FakeRpcResponse:
+            if self._wholesale_only:
+                return FakeRpcResponse([])
+            if self._table == "products":
+                return FakeRpcResponse([{"id": str(product_id), "slug": "a4"}])
+            if self._table == "vendor_listings":
+                return FakeRpcResponse(
+                    [
+                        {
+                            "id": str(listing_id),
+                            "product_id": str(product_id),
+                            "status": "active",
+                            "products": {"slug": "a4", "status": "active"},
+                        }
+                    ]
+                )
+            return FakeRpcResponse([])
+
+    class _Client(FakeSupabaseClient):
+        def table(self, name: str) -> _Query:
+            return _Query(name)
+
+    monkeypatch.setattr("app.services.search.fetch_query_embedding", _no_embedding)
+    result = asyncio.run(
+        run_search(
+            _Client(handler),
+            query="paper",
+            kind=kind,
+            price_min_ngwee=price_min,
+            include_kind_totals=totals,
+        )
+    )
+    assert [hit.entity_kind for hit in result.results] == expected
+    assert result.total == 1
+
+
 def _search_listing_hit(listing_id: UUID) -> SearchHit:
     return SearchHit.model_validate(
         _hit(
