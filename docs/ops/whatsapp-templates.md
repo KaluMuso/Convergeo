@@ -305,19 +305,20 @@ methods in the app. WAHA is never used for codes (D35).
 Category **Authentication**, name `otp_login`, language **English** (`en`). Meta writes the body
 itself; you only choose options:
 
-| Setting                     | Value                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| Body                        | Fixed by Meta: `{{1}} is your verification code.` (code only, no other text allowed) |
-| Add security recommendation | **On** (adds "For your security, do not share this code.")                           |
-| Add expiry time             | **On, 10 minutes** (footer "This code expires in 10 minutes.")                       |
-| Button                      | **Copy code**, label `Copy code`                                                     |
-| Validity period             | 10 minutes (so a late delivery is dropped, not shown)                                |
+| Setting | Value |
+| --- | --- |
+| Body | Fixed by Meta: `{{1}} is your verification code.` (code only, no other text allowed) |
+| Add security recommendation | **On** (adds "For your security, do not share this code.") |
+| Add expiry time | **On, 10 minutes** (footer "This code expires in 10 minutes.") |
+| Button | **Copy code**, label `Copy code` |
+| Validity period | 10 minutes (so a late delivery is dropped, not shown) |
 
-**Before the staging test:** set Supabase Auth, Phone provider, _SMS OTP expiry_ to **600 seconds** on staging and prod. The template says the code expires in 10 minutes, so Auth must agree or the code dies earlier than the message says.
+**Before the staging test:** set Supabase Auth, Phone provider, *SMS OTP expiry* to **600 seconds** on staging and prod. The template says the code expires in 10 minutes, so Auth must agree or the code dies earlier than the message says.
 
 The API call sends the code as the body parameter and again as the button parameter, which is what
 the copy-code button needs. Create `bem_ZM` and `nya_ZM` versions after native review of the
 button label only; the body text is Meta's.
+
 
 ---
 

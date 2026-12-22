@@ -15,10 +15,10 @@ import {
 const USE_OTHER_METHOD = "Use email or Google to sign in instead.";
 
 function jsonError(status: number, message: string): Response {
-  return new Response(JSON.stringify({ error: { http_code: status, message, retryable: false } }), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+  return new Response(
+    JSON.stringify({ error: { http_code: status, message, retryable: false } }),
+    { status, headers: { "Content-Type": "application/json" } },
+  );
 }
 
 /**
@@ -44,10 +44,7 @@ export async function handleWhatsAppOtp(
   // once the allowlist opens up, including direct signInWithOtp calls that skip the API checks.
   if (!/^\+260[79]\d{8}$/.test(to)) {
     logSmsOtpEvent("whatsapp_otp_non_zm_number", { to_tail: maskedRecipient(to) });
-    return jsonError(
-      400,
-      `WhatsApp codes only work for Zambian mobile numbers. ${USE_OTHER_METHOD}`,
-    );
+    return jsonError(400, `WhatsApp codes only work for Zambian mobile numbers. ${USE_OTHER_METHOD}`);
   }
   if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
     logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
@@ -60,25 +57,16 @@ export async function handleWhatsAppOtp(
   const startedAt = Date.now();
   const slot = await acquireWhatsAppOtpSlot(to, env, fetchImpl);
   if (slot !== "ok") {
-    logSmsOtpEvent("whatsapp_otp_limit_blocked", {
-      to_tail: maskedRecipient(to),
-      provider_outcome: slot,
-    });
+    logSmsOtpEvent("whatsapp_otp_limit_blocked", { to_tail: maskedRecipient(to), provider_outcome: slot });
     if (slot === "number_limit") {
-      return jsonError(
-        429,
-        "Too many codes requested. Wait a few minutes, or use email or Google.",
-      );
+      return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
     }
     return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
   const metaMs = metaTimeLeftMs(startedAt);
   if (metaMs === 0) {
     // Not enough of Auth's 5 s hook window left to try Meta; fail cleanly instead of timing out.
-    logSmsOtpEvent("whatsapp_otp_failed", {
-      to_tail: maskedRecipient(to),
-      provider_outcome: "budget_exhausted",
-    });
+    logSmsOtpEvent("whatsapp_otp_failed", { to_tail: maskedRecipient(to), provider_outcome: "budget_exhausted" });
     return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
   }
   const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl, metaMs);
@@ -86,7 +74,6 @@ export async function handleWhatsAppOtp(
     to_tail: maskedRecipient(to),
     provider_outcome: wa.ok ? "accepted" : wa.reason,
   });
-  if (wa.ok)
-    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  if (wa.ok) return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
   return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
 }

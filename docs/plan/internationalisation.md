@@ -10,16 +10,16 @@ Non-goals: launching a second country, multi-currency carts, cross-border orders
 
 ## 2. What is Zambia-specific today (audit)
 
-| Concern             | Where it lives now                                                                                                                                                                                                          | Coupling                                                                      |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Currency            | `services/api/app/services/payments/money.py` (`SUPPORTED_CURRENCY = "ZMW"`, `assert_zmw_currency`), `packages/i18n/src/format/money.ts` (`formatK`, hard `K` prefix, `en-ZM`), `packages/types/src/api/money.ts` (`Ngwee`) | Hard-coded; also column/field names say `ngwee`                               |
-| Phone               | `services/api/app/services/social/phone.py` (`+260`, `260[79][5-7]…`), OTP and WhatsApp flows                                                                                                                               | Hard-coded regex and prefix                                                   |
-| Tax                 | `services/api/app/services/invoicing/*` (series RCT/INV/CRN, TPIN, VSDC stub), D13 Turnover Tax then VAT                                                                                                                    | Zambia ZRA rules baked into invoice builder wording                           |
-| Payments            | `services/api/app/services/payments/registry.py` (`PaymentStrategy` protocol, provider name lookup) with only `lenco` registered                                                                                            | Good seam already exists; provider choice is not per-country                  |
-| Notifications       | `services/api/app/services/notifications/adapter_registry.py` and `adapters/{whatsapp,sms,email}.py`; SMS is Africa's Talking                                                                                               | Channel adapters are pluggable; sender IDs and SMS provider are Zambia-chosen |
-| Delivery addressing | Landmark + GPS, Lusaka manual dispatch, nationwide pickup (`services/dispatch`, `services/pickup`, `services/geo`)                                                                                                          | Province/district/landmark model, no postcode concept                         |
-| Languages           | `packages/i18n/src/locales.ts`: en, bem, nya, fr (public), zh                                                                                                                                                               | Locale list is global, not per country                                        |
-| Compliance copy     | Zambia DPA wording, escrow wording naming Lenco                                                                                                                                                                             | Copy, not code                                                                |
+| Concern | Where it lives now | Coupling |
+|---|---|---|
+| Currency | `services/api/app/services/payments/money.py` (`SUPPORTED_CURRENCY = "ZMW"`, `assert_zmw_currency`), `packages/i18n/src/format/money.ts` (`formatK`, hard `K` prefix, `en-ZM`), `packages/types/src/api/money.ts` (`Ngwee`) | Hard-coded; also column/field names say `ngwee` |
+| Phone | `services/api/app/services/social/phone.py` (`+260`, `260[79][5-7]…`), OTP and WhatsApp flows | Hard-coded regex and prefix |
+| Tax | `services/api/app/services/invoicing/*` (series RCT/INV/CRN, TPIN, VSDC stub), D13 Turnover Tax then VAT | Zambia ZRA rules baked into invoice builder wording |
+| Payments | `services/api/app/services/payments/registry.py` (`PaymentStrategy` protocol, provider name lookup) with only `lenco` registered | Good seam already exists; provider choice is not per-country |
+| Notifications | `services/api/app/services/notifications/adapter_registry.py` and `adapters/{whatsapp,sms,email}.py`; SMS is Africa's Talking | Channel adapters are pluggable; sender IDs and SMS provider are Zambia-chosen |
+| Delivery addressing | Landmark + GPS, Lusaka manual dispatch, nationwide pickup (`services/dispatch`, `services/pickup`, `services/geo`) | Province/district/landmark model, no postcode concept |
+| Languages | `packages/i18n/src/locales.ts`: en, bem, nya, fr (public), zh | Locale list is global, not per country |
+| Compliance copy | Zambia DPA wording, escrow wording naming Lenco | Copy, not code |
 
 ## 3. Core idea: a CountryConfig record
 
@@ -145,13 +145,13 @@ Each migration is reversible, includes a backfill that sets Zambia defaults, and
 
 ## 6. Phased rollout
 
-| Phase | Content                                                                                                                                                                          | Behaviour change                                    |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 0     | This document; one tiny code seam (section 9)                                                                                                                                    | None                                                |
-| 1     | `countries` table plus ZM seed; `/public/config` exposes a read-only country block; Python and TS read currency, phone, and language from config with ZM fallbacks; parity tests | None for ZM                                         |
-| 2     | `TaxRegime` strategy extraction; invoice wording from regime+locale                                                                                                              | None for ZM (golden-file test on existing invoices) |
-| 3     | Currency column on orders/payments/ledger; `resolve_provider`; address model JSON                                                                                                | None for ZM                                         |
-| 4     | First target country: pick provider, regime, delivery model, legal review; enable behind a flag and a closed pilot                                                               | New market only                                     |
+| Phase | Content | Behaviour change |
+|---|---|---|
+| 0 | This document; one tiny code seam (section 9) | None |
+| 1 | `countries` table plus ZM seed; `/public/config` exposes a read-only country block; Python and TS read currency, phone, and language from config with ZM fallbacks; parity tests | None for ZM |
+| 2 | `TaxRegime` strategy extraction; invoice wording from regime+locale | None for ZM (golden-file test on existing invoices) |
+| 3 | Currency column on orders/payments/ledger; `resolve_provider`; address model JSON | None for ZM |
+| 4 | First target country: pick provider, regime, delivery model, legal review; enable behind a flag and a closed pilot | New market only |
 
 Phases 1–3 each ship behind "ZM only" invariants: the same tests, same outputs, same money. Phase 4 needs King's go-ahead and separate legal and payment-provider work.
 
