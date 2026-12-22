@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 from app.errors import AppError
 from app.services.ai_media import flags, illustration
@@ -102,6 +103,7 @@ def db(monkeypatch: pytest.MonkeyPatch) -> FakeDb:
     monkeypatch.setattr(illustration, "estimate_cost_micros", lambda **_k: 40_000)
     monkeypatch.setattr(illustration, "record_admin_ai_spend", MagicMock())
     monkeypatch.setattr(illustration.cost_log, "write_cost_log", MagicMock())
+    monkeypatch.setattr(illustration, "resolve_effective_plan", lambda *_a, **_k: None)
     return fake
 
 
@@ -221,15 +223,101 @@ async def test_budget_kill_switch_stops_it(db: FakeDb, monkeypatch: pytest.Monke
 
 
 @pytest.mark.anyio
-async def test_provider_failure_costs_nothing_and_stores_nothing(
-    db: FakeDb, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "failure",
+    [
+        RuntimeError("boom"),
+        httpx.ReadTimeout("slow"),
+        httpx.ConnectError("reset"),
+        httpx.HTTPStatusError(
+            "bad gateway", request=httpx.Request("POST", "https://x"), response=httpx.Response(502)
+        ),
+    ],
+)
+async def test_unknown_provider_failures_still_count_the_estimate(
+    db: FakeDb, monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
-    _gen(monkeypatch, side_effect=RuntimeError("boom"))
+    _gen(monkeypatch, side_effect=failure)
     with pytest.raises(AppError) as err:
         await _run(db)
     assert err.value.code == "ai_media.failed"
-    illustration.record_admin_ai_spend.assert_not_called()
+    illustration.record_admin_ai_spend.assert_called_once()
     assert db.tables["ai_assist_suggestions"] == []
+
+
+@pytest.mark.anyio
+async def test_a_200_without_a_public_id_still_counts_the_estimate(
+    db: FakeDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _gen(monkeypatch, return_value=[{"session_id": "s", "option_index": "0"}])
+    with pytest.raises(AppError) as err:
+        await _run(db)
+    assert err.value.code == "ai_media.failed"
+    illustration.record_admin_ai_spend.assert_called_once()
+    assert db.tables["ai_assist_suggestions"] == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "failure",
+    [
+        RuntimeError("CLOUDINARY_URL is not configured"),
+        httpx.HTTPStatusError(
+            "bad request", request=httpx.Request("POST", "https://x"), response=httpx.Response(400)
+        ),
+    ],
+)
+async def test_a_refusal_that_cannot_have_billed_costs_nothing(
+    db: FakeDb, monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    _gen(monkeypatch, side_effect=failure)
+    with pytest.raises(AppError):
+        await _run(db)
+    illustration.record_admin_ai_spend.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_archived_listing_is_refused_before_any_spend(
+    db: FakeDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gen = _gen(monkeypatch)
+    db.tables["vendor_listings"][0]["status"] = "archived"
+    with pytest.raises(AppError) as err:
+        await _run(db)
+    assert err.value.code == "listing_not_editable"
+    gen.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_plan_photo_cap_stops_generation(db: FakeDb, monkeypatch: pytest.MonkeyPatch) -> None:
+    gen = _gen(monkeypatch)
+    plan = MagicMock(max_images_per_listing=1)
+    monkeypatch.setattr(illustration, "resolve_effective_plan", lambda *_a, **_k: plan)
+    with pytest.raises(AppError) as err:
+        await _run(db)
+    assert err.value.code == "ai_media.gallery_full"
+    gen.assert_not_awaited()
+
+
+def test_accept_refused_on_an_archived_listing(db: FakeDb) -> None:
+    _proposed(db)
+    db.tables["vendor_listings"][0]["status"] = "archived"
+    with pytest.raises(AppError) as err:
+        _accept(db)
+    assert err.value.code == "listing_not_editable"
+    assert db.inserts == []
+
+
+def test_accept_refused_over_the_plan_photo_cap(
+    db: FakeDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _proposed(db)
+    plan = MagicMock(max_images_per_listing=1)
+    monkeypatch.setattr(illustration, "resolve_effective_plan", lambda *_a, **_k: plan)
+    with pytest.raises(AppError) as err:
+        _accept(db)
+    assert err.value.code == "ai_media.gallery_full"
+    assert db.inserts == []
 
 
 def _proposed(db: FakeDb, **over: Any) -> None:

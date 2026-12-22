@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.errors import AppError
+from app.services.ai_media.marker import is_illustration
 from app.services.inventory.location_stock import validate_branch_stock_qty
 
 
@@ -155,14 +156,12 @@ def count_weekly_committed_qty(client: Any, listing_id: str) -> int:
 
 
 def count_listing_images(client: Any, listing_id: str) -> int:
+    """Real photos on the listing. AI illustrations are never photo evidence."""
     response = (
         client.table("listing_images")
-        .select("id", count="exact")
+        .select("id,cloudinary_public_id")
         .eq("listing_id", listing_id)
         .execute()
     )
-    count = getattr(response, "count", None)
-    if isinstance(count, int):
-        return count
     rows = response.data if isinstance(response.data, list) else []
-    return len(rows)
+    return sum(1 for row in rows if not is_illustration(str(row.get("cloudinary_public_id", ""))))

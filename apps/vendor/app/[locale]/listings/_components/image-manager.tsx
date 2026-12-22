@@ -221,10 +221,20 @@ export async function uploadWithRetry(
 
 type Translate = ReturnType<typeof useTranslations<"vendor">>;
 
+/** AI illustrations carry this folder in their Cloudinary id (set by the server). */
+const isIllustrationId = (publicId: string): boolean => `/${publicId}`.includes("/illustration/");
+
+/** An illustration may never become the first (main) image. */
+const illustrationWouldLead = (ordered: ListingImageRecord[]): boolean => {
+  const first = ordered[0];
+  return first !== undefined && isIllustrationId(first.cloudinary_public_id);
+};
+
 /** Plan photo cap / duplicate refusals get a friendly message, not "upload failed". */
 export function imageErrorNotice(error: unknown, t: Translate): string | null {
   if (!(error instanceof ApiError)) return null;
   if (error.code === "duplicate_image") return t("listings.images.duplicate");
+  if (error.code === "illustration_not_a_photo") return t("listings.images.illustration.notAPhoto");
   if (error.code !== "image_limit_reached") return null;
   const max = typeof error.details.max_images === "number" ? error.details.max_images : null;
   if (error.details.upgrade_available === true && max !== null) {
@@ -505,6 +515,10 @@ export function ImageManager({
       }
       next[fromIndex] = swap;
       next[targetIndex] = current;
+      if (illustrationWouldLead(next)) {
+        setRejectNotice(t("listings.images.illustration.notAPhoto"));
+        return;
+      }
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
@@ -514,7 +528,7 @@ export function ImageManager({
       );
       syncImages(reordered);
     },
-    [apiClient, listingId, localImages, syncImages],
+    [apiClient, listingId, localImages, syncImages, t],
   );
 
   const setCover = useCallback(
@@ -526,6 +540,10 @@ export function ImageManager({
       }
       const next = [sorted[index], ...sorted.filter((_, itemIndex) => itemIndex !== index)];
       const filtered = next.filter((image): image is ListingImageRecord => Boolean(image));
+      if (illustrationWouldLead(filtered)) {
+        setRejectNotice(t("listings.images.illustration.notAPhoto"));
+        return;
+      }
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
@@ -537,13 +555,18 @@ export function ImageManager({
       );
       syncImages(reordered);
     },
-    [apiClient, listingId, localImages, syncImages],
+    [apiClient, listingId, localImages, syncImages, t],
   );
 
   const detachImage = useCallback(
     async (imageId: string) => {
       if (wouldDropBelowImageMinimum(localImages.length, 1, minimumImages)) {
         setRejectNotice(t("listings.images.minimum_required", { count: minimumImages }));
+        return;
+      }
+      const rest = sortByPosition(localImages).filter((image) => image.id !== imageId);
+      if (illustrationWouldLead(rest)) {
+        setRejectNotice(t("listings.images.illustration.notAPhoto"));
         return;
       }
       await apiClient.request<void>(`/vendor/listings/${listingId}/images/${imageId}`, {

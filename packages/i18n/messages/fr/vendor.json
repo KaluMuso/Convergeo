@@ -443,6 +443,7 @@
         "reject": "Pas maintenant",
         "badName": "Décrivez l'article avec des mots uniquement : pas de prix, de liens ni de numéros.",
         "needsRealPhoto": "Ajoutez d'abord une vraie photo. Une illustration ne peut jamais être la photo principale.",
+        "notAPhoto": "Une illustration ne peut pas être votre photo principale. Gardez d'abord une vraie photo.",
         "galleryFull": "Vous avez déjà 8 photos. Supprimez-en une d'abord.",
         "dailyCap": "Vous avez utilisé les illustrations du jour. Réessayez demain."
       },

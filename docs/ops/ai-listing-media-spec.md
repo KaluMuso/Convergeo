@@ -134,3 +134,10 @@ Off again: set `enabled = false`; the button disappears and the endpoint answers
 Each call counts against the $10/mo text budget and the $15/mo overall ceiling, and against the vendor's 20 calls/day.
 
 Notes for King's decision: (1) the earlier Cloudinary credit cap idea for PR 2 is replaced by the provider plan above (USD cap per provider, default 0). (2) The photo URL sent to the model is an unsigned Cloudinary delivery URL (`c_limit,w_768`); if the Cloudinary account has "strict transformations" on, add that transformation to the allowed list or the call fails.
+
+### Illustration guard rails (review fixes, 22 Dec)
+
+- An illustration is never the first or only photo, enforced in the API: attach refuses illustration ids, delete refuses to leave one as slot 1, reorder refuses to put one first. Accept adds it to slot 2 or later after the listing-status and plan photo-cap checks.
+- It is left out of shared canonical product photos, used-goods photo evidence and Google product data.
+- The per-shop daily limit (3) reuses the registered `admin_ai_image` rate scope with an `illustration:vendor:<id>:<day>` key, so no migration is needed.
+- A timeout, transport error, 5xx or a 200 without a usable id counts the estimated cost against the monthly cap. Only a 4xx refusal or a missing key counts as nothing.

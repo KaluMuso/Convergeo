@@ -443,6 +443,7 @@
         "reject": "⚠ Not now",
         "badName": "⚠ Describe the item with words only: no prices, links or phone numbers.",
         "needsRealPhoto": "⚠ Add a real photo first. An illustration can never be the main photo.",
+        "notAPhoto": "⚠ An illustration can't be your main photo. Keep a real photo first.",
         "galleryFull": "⚠ You already have 8 photos. Remove one first.",
         "dailyCap": "⚠ You've used today's illustrations. Try again tomorrow."
       },
