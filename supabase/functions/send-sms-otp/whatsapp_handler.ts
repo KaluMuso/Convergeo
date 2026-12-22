@@ -14,10 +14,14 @@ import {
 
 const USE_OTHER_METHOD = "Use email or Google to sign in instead.";
 
-function jsonError(status: number, message: string): Response {
+// Supabase Auth only passes a hook's message on to the app when the hook answers HTTP 200 (or 202)
+// with a JSON body {"error":{"http_code","message"}}. Any other status makes Auth drop the body
+// and show a generic 500. So failures are sent as 200 with the error object; http_code is the
+// status the app will see.
+function jsonError(httpCode: number, message: string): Response {
   return new Response(
-    JSON.stringify({ error: { http_code: status, message, retryable: false } }),
-    { status, headers: { "Content-Type": "application/json" } },
+    JSON.stringify({ error: { http_code: httpCode, message } }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
   );
 }
 
@@ -32,6 +36,7 @@ export async function handleWhatsAppOtp(
   otp: string,
   env: Record<string, string | undefined>,
   fetchImpl: typeof fetch,
+  clock: () => number = Date.now,
 ): Promise<Response> {
   let to: string;
   try {
@@ -54,7 +59,7 @@ export async function handleWhatsAppOtp(
     logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
   }
-  const startedAt = Date.now();
+  const startedAt = clock();
   const slot = await acquireWhatsAppOtpSlot(to, env, fetchImpl);
   if (slot !== "ok") {
     logSmsOtpEvent("whatsapp_otp_limit_blocked", { to_tail: maskedRecipient(to), provider_outcome: slot });
@@ -63,7 +68,7 @@ export async function handleWhatsAppOtp(
     }
     return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
-  const metaMs = metaTimeLeftMs(startedAt);
+  const metaMs = metaTimeLeftMs(startedAt, clock());
   if (metaMs === 0) {
     // Not enough of Auth's 5 s hook window left to try Meta; fail cleanly instead of timing out.
     logSmsOtpEvent("whatsapp_otp_failed", { to_tail: maskedRecipient(to), provider_outcome: "budget_exhausted" });
