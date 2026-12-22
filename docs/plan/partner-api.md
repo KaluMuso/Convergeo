@@ -25,18 +25,18 @@ Non-goals for v1: customer PII bulk export, admin/platform-wide data, payout ini
 
 Versioned under `/partner/v1`, a new router set separate from the vendor-app routes so it has its own auth, rate limits, and OpenAPI document (`/partner/v1/openapi.json`, published at `docs/openapi/partner-v1.yaml` and checked in CI for drift).
 
-| Group    | Method and path                                                                                                                   | Purpose                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Orders   | `GET /orders`, `GET /orders/{id}`                                                                                                 | List with `updated_since` cursor, status filter; lines, totals, tax, buyer delivery contact limited to what fulfilment needs |
-| Payments | `GET /payments`, `GET /orders/{id}/payments`                                                                                      | Collections, fees, commission, hold/release state, payout reference                                                          |
-| Payouts  | `GET /payouts`, `GET /payouts/{id}`                                                                                               | Read-only settlement data for reconciliation                                                                                 |
-| Invoices | `GET /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`                                                                   | Receipt/invoice series, tax lines, TPIN, PDF                                                                                 |
-| Products | `GET /listings`, `GET /listings/{id}`                                                                                             | The vendor's listings, SKU, price, state                                                                                     |
-| Prices   | `PUT /listings/{id}/price`                                                                                                        | Optional, scope `listings:write`; subject to existing pricing bounds and approval rules                                      |
-| Stock    | `GET /stock`, `POST /stock/adjustments`, `PUT /stock/{sku}`                                                                       | Absolute or delta stock per location; idempotent; goes through guarded inventory operations                                  |
-| Webhooks | `GET/POST/DELETE /webhooks`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`, `POST /webhooks/deliveries/{id}/replay` | Subscription management and delivery log                                                                                     |
-| Exports  | `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/download`                                                                | Async CSV generation                                                                                                         |
-| Meta     | `GET /me`, `GET /status`                                                                                                          | Key identity, scopes, rate-limit state, API version                                                                          |
+| Group | Method and path | Purpose |
+|---|---|---|
+| Orders | `GET /orders`, `GET /orders/{id}` | List with `updated_since` cursor, status filter; lines, totals, tax, buyer delivery contact limited to what fulfilment needs |
+| Payments | `GET /payments`, `GET /orders/{id}/payments` | Collections, fees, commission, hold/release state, payout reference |
+| Payouts | `GET /payouts`, `GET /payouts/{id}` | Read-only settlement data for reconciliation |
+| Invoices | `GET /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf` | Receipt/invoice series, tax lines, TPIN, PDF |
+| Products | `GET /listings`, `GET /listings/{id}` | The vendor's listings, SKU, price, state |
+| Prices | `PUT /listings/{id}/price` | Optional, scope `listings:write`; subject to existing pricing bounds and approval rules |
+| Stock | `GET /stock`, `POST /stock/adjustments`, `PUT /stock/{sku}` | Absolute or delta stock per location; idempotent; goes through guarded inventory operations |
+| Webhooks | `GET/POST/DELETE /webhooks`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`, `POST /webhooks/deliveries/{id}/replay` | Subscription management and delivery log |
+| Exports | `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/download` | Async CSV generation |
+| Meta | `GET /me`, `GET /status` | Key identity, scopes, rate-limit state, API version |
 
 SKU mapping: listings get an optional vendor-supplied `external_sku` and `external_ref` (indexed, unique per vendor). ERPs match on these, never on our UUIDs alone. Orders expose both `id` and a human `order_number`.
 
@@ -70,17 +70,17 @@ Per-key token bucket on the existing rate-limit layer (`core/ratelimit_policies.
 
 ### 7.1 Events
 
-| Event                                                     | Fired when                                                                                             |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `order.created`                                           | Order placed (any payment method)                                                                      |
-| `order.status_changed`                                    | Any guarded order transition (accepted, shipped, delivered, completed, cancelled) with `from` and `to` |
-| `payment.succeeded` / `payment.failed`                    | Collection reaches a terminal state                                                                    |
-| `payment.held` / `payment.released`                       | Escrow hold and release                                                                                |
-| `refund.created` / `refund.completed`                     | Ledger-orchestrated refunds                                                                            |
-| `payout.initiated` / `payout.completed` / `payout.failed` | Vendor payouts                                                                                         |
-| `invoice.issued`                                          | Receipt/invoice number allocated                                                                       |
-| `stock.low` / `stock.changed`                             | Threshold crossed, or change made outside the API (customer purchase, vendor app edit)                 |
-| `listing.updated`                                         | Price or state change                                                                                  |
+| Event | Fired when |
+|---|---|
+| `order.created` | Order placed (any payment method) |
+| `order.status_changed` | Any guarded order transition (accepted, shipped, delivered, completed, cancelled) with `from` and `to` |
+| `payment.succeeded` / `payment.failed` | Collection reaches a terminal state |
+| `payment.held` / `payment.released` | Escrow hold and release |
+| `refund.created` / `refund.completed` | Ledger-orchestrated refunds |
+| `payout.initiated` / `payout.completed` / `payout.failed` | Vendor payouts |
+| `invoice.issued` | Receipt/invoice number allocated |
+| `stock.low` / `stock.changed` | Threshold crossed, or change made outside the API (customer purchase, vendor app edit) |
+| `listing.updated` | Price or state change |
 
 Payload: `{ id (event_id), type, api_version, created_at, vendor_id, data: <same shape as GET resource> }`. Payloads are thin enough to avoid unnecessary PII; buyer contact only in `order.created` and only fulfilment fields.
 
@@ -105,12 +105,12 @@ For vendors whose ERP imports files (common for Sage and QuickBooks desktop):
 
 ## 9. ERP connector approach
 
-| ERP                              | Likely route in v1                                                                                | Notes                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Odoo                             | Official-style module calling the REST API plus webhook receiver (Odoo controller); or n8n        | Odoo has easy HTTP and cron; strong fit for Zambian SMEs |
-| QuickBooks (Online)              | n8n/Zapier-class workflow or integrator, mapping orders to sales receipts and payouts to deposits | Intuit OAuth lives on their side                         |
-| Sage (50/Intacct/Business Cloud) | CSV import first; API connector by integrator later                                               | Varies by edition                                        |
-| SAP B1 / S/4HANA                 | Integrator via Service Layer or middleware; we supply API + webhooks + sample mappings            | Larger clients, expect partner-led projects              |
+| ERP | Likely route in v1 | Notes |
+|---|---|---|
+| Odoo | Official-style module calling the REST API plus webhook receiver (Odoo controller); or n8n | Odoo has easy HTTP and cron; strong fit for Zambian SMEs |
+| QuickBooks (Online) | n8n/Zapier-class workflow or integrator, mapping orders to sales receipts and payouts to deposits | Intuit OAuth lives on their side |
+| Sage (50/Intacct/Business Cloud) | CSV import first; API connector by integrator later | Varies by edition |
+| SAP B1 / S/4HANA | Integrator via Service Layer or middleware; we supply API + webhooks + sample mappings | Larger clients, expect partner-led projects |
 
 We do not host ERP-specific adapters in our core in v1. Our job is a clean contract, sandbox, docs, Postman collection, and sample n8n workflows (n8n is already in the stack). We can publish first-party connectors later if demand justifies.
 
@@ -125,7 +125,7 @@ Accounting mapping guidance (documented, not enforced): order total = sales; pla
 - `partner_exports(id, partner_id, kind, filters, status, file_path, expires_at)`
 - `listings.external_sku`, `listings.external_ref` (unique per vendor where not null)
 - Audit via the existing audit log path.
-  All tables RLS-on with no client access; server role only; isolation tests per table. Migration names avoid auth/api/key/token/secret (gitleaks), for example `partner_integrations_foundation`.
+All tables RLS-on with no client access; server role only; isolation tests per table. Migration names avoid auth/api/key/token/secret (gitleaks), for example `partner_integrations_foundation`.
 
 ## 11. Security and privacy
 
@@ -140,12 +140,12 @@ Per-key dashboards in the admin app (requests, errors, latency, webhook failures
 
 ## 13. Phasing (post-approval)
 
-| Phase | Scope                                                                                                                                                      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A     | Keys, scopes, `/me`, read endpoints for orders, payments, payouts, invoices, listings; OpenAPI and docs; admin kill switch; flag `partner_api` OFF in prod |
-| B     | Webhooks with outbox, signing, retries, delivery log; vendor Integrations page                                                                             |
-| C     | CSV exports with ERP column templates; stock import and `stock:write` through guarded operations                                                           |
-| D     | Price writes, scheduled exports, integrator org accounts, first-party Odoo module or n8n templates                                                         |
+| Phase | Scope |
+|---|---|
+| A | Keys, scopes, `/me`, read endpoints for orders, payments, payouts, invoices, listings; OpenAPI and docs; admin kill switch; flag `partner_api` OFF in prod |
+| B | Webhooks with outbox, signing, retries, delivery log; vendor Integrations page |
+| C | CSV exports with ERP column templates; stock import and `stock:write` through guarded operations |
+| D | Price writes, scheduled exports, integrator org accounts, first-party Odoo module or n8n templates |
 
 Each phase: PR per pebble, failure-path tests (cross-vendor read denied, revoked key, expired key, scope missing, replayed webhook, bad signature, SSRF target rejected, rate limit hit, idempotent stock replay), staging soak, then King's word before any prod flag.
 
