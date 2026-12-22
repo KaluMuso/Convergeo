@@ -1192,6 +1192,7 @@
       "notOwner": "Only the business owner can change the TPIN.",
       "orderNotPaid": "You can only add a Smart Invoice number on a paid or pay-on-delivery order that is not cancelled.",
       "tpinInvalid": "Enter exactly 10 digits, or leave the field blank to clear it.",
+      "tpinTaken": "This TPIN is already registered to another business. Check the number or contact support.",
       "smartInvoiceInvalid": "Use letters, digits, spaces, and . / _ - only (up to 64 characters), or leave blank to clear.",
       "loadFailed": "Could not load tax details. Try again.",
       "saveFailed": "Could not save. Try again."

@@ -566,7 +566,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         ) : null}
       </section>
 
-      <SmartInvoiceField order={order} />
+      {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? (
+        <SmartInvoiceField order={order} />
+      ) : null}
 
       {courier ? <CourierStatusCard dispatch={courier} /> : null}
 

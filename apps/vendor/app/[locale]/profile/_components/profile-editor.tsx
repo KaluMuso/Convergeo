@@ -341,7 +341,7 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
               <p className="text-xs text-text-3">{t("profile.fields.descriptionHelp")}</p>
             </section>
 
-            <TpinFieldCard />
+            {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? <TpinFieldCard /> : null}
 
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.contact")}</h2>
