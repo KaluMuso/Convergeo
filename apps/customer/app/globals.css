@@ -8,12 +8,29 @@
 @source "../../../packages/ui/src/app-header.tsx";
 @source "../../../packages/ui/src/merch/hero-carousel.tsx";
 @source "../../../packages/ui/src/select.tsx";
+@source "../../../packages/ui/src/switch.tsx";
 @source "../../../packages/ui/src/product-card.tsx";
 
 html,
 body {
   max-width: 100vw;
   overflow-x: hidden;
+}
+
+/* Checkout's sticky action bar. `overflow-x: hidden` on both html and body turns body into a
+   scroll container that never scrolls, so nothing inside it can stick. `clip` still hides
+   sideways overflow without doing that. Scoped to pages that render the bar; the shop header
+   stays in the flow there so it cannot crowd the form when the keyboard is open. */
+body:has([data-checkout-sticky]) {
+  overflow-x: clip;
+}
+
+body:has([data-checkout-sticky]) .v-shop-header {
+  position: static;
+}
+
+html:has([data-checkout-sticky]) {
+  scroll-padding-bottom: 7rem;
 }
 
 /* Home hero band: true edge-to-edge (breaks out of the padded, max-width <main>), flush

@@ -67,8 +67,6 @@ export default async function AccountPreferencesPage({ params }: PageProps) {
             notificationsTitle: t("preferences.notificationsTitle"),
             whatsapp: t("preferences.whatsapp"),
             whatsappHelp: t("preferences.whatsappHelp"),
-            sms: t("preferences.sms"),
-            smsHelp: t("preferences.smsHelp"),
             email: t("preferences.email"),
             emailHelp: t("preferences.emailHelp"),
             save: t("preferences.save"),
