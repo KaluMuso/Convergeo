@@ -2,7 +2,7 @@
 
 import { isValidUnitDecimal, unitDecimalToMilli } from "../_lib/measure";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
-import { FULFILMENT_OPTIONS, USED_GRADES } from "../_lib/types";
+import { USED_GRADES } from "../_lib/types";
 import { Checkbox, FormField, Input, Select, Switch, Textarea } from "../_lib/ui";
 
 import type {
@@ -15,6 +15,17 @@ import type {
   UsedGrade,
 } from "../_lib/types";
 import type { ChangeEvent, ReactNode } from "react";
+
+/**
+ * Fulfilment choices offered on listing create/edit forms. Nationwide pickup is never offered.
+ * Shop pickup is hidden for the pilot (Lusaka delivery only) unless
+ * NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED is exactly "true".
+ */
+export function listingFormFulfilmentOptions(): readonly FulfilmentOption[] {
+  return process.env.NEXT_PUBLIC_VENDOR_SHOP_PICKUP_ENABLED === "true"
+    ? ["lusaka_delivery", "pickup_shop"]
+    : ["lusaka_delivery"];
+}
 
 export type ListingFieldValues = {
   priceZmw: string;
@@ -44,7 +55,7 @@ export const DEFAULT_LISTING_FIELDS: ListingFieldValues = {
   condition: "new",
   conditionDetail: "used_good",
   defectNotes: "",
-  fulfilmentOptions: ["lusaka_delivery", "pickup_shop"],
+  fulfilmentOptions: ["lusaka_delivery"],
   fulfilmentMode: "stocked",
   leadTimeDays: "",
   vendorCapacityPerWeek: "",
@@ -102,8 +113,8 @@ export type ListingFieldLabels = {
   fulfilmentOptionsHelp: string;
   fulfilmentOptionsInvalid: string;
   optionLusakaDelivery: string;
+  fulfilmentLusakaOnly: string;
   optionPickupShop: string;
-  optionPickupNationwide: string;
   leadTimeLabel: string;
   leadTimeHelp: string;
   leadTimeInvalid: string;
@@ -335,6 +346,7 @@ export function ListingFields({
   onMoreDetailsOpenChange,
   moreDetailsFooter,
 }: ListingFieldsProps) {
+  const fulfilmentChoices = listingFormFulfilmentOptions();
   const priceError =
     values.priceZmw && !isValidZmwDecimal(values.priceZmw)
       ? labels.priceInvalid
@@ -628,38 +640,42 @@ export function ListingFields({
         </>
       ) : null}
 
-      <FormField
-        asGroup
-        label={labels.fulfilmentOptionsLabel}
-        helpText={labels.fulfilmentOptionsHelp}
-        errorMessage={errors.fulfilment_options}
-      >
-        <div className="flex flex-col">
-          {FULFILMENT_OPTIONS.map((option) => (
-            <Checkbox
-              key={option}
-              label={
-                option === "lusaka_delivery"
-                  ? labels.optionLusakaDelivery
-                  : option === "pickup_shop"
-                    ? labels.optionPickupShop
-                    : labels.optionPickupNationwide
-              }
-              checked={values.fulfilmentOptions.includes(option)}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                const next = event.target.checked
-                  ? [...values.fulfilmentOptions, option]
-                  : values.fulfilmentOptions.filter((current) => current !== option);
-                handleChange({
-                  fulfilmentOptions: FULFILMENT_OPTIONS.filter((candidate) =>
-                    next.includes(candidate),
-                  ),
-                });
-              }}
-            />
-          ))}
-        </div>
-      </FormField>
+      {fulfilmentChoices.length === 1 ? (
+        <p className="text-sm text-text-2" data-testid="listing-fulfilment-lusaka-only">
+          {labels.fulfilmentLusakaOnly}
+        </p>
+      ) : (
+        <FormField
+          asGroup
+          label={labels.fulfilmentOptionsLabel}
+          helpText={labels.fulfilmentOptionsHelp}
+          errorMessage={errors.fulfilment_options}
+        >
+          <div className="flex flex-col">
+            {fulfilmentChoices.map((option) => (
+              <Checkbox
+                key={option}
+                label={
+                  option === "lusaka_delivery"
+                    ? labels.optionLusakaDelivery
+                    : labels.optionPickupShop
+                }
+                checked={values.fulfilmentOptions.includes(option)}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  const next = event.target.checked
+                    ? [...values.fulfilmentOptions, option]
+                    : values.fulfilmentOptions.filter((current) => current !== option);
+                  handleChange({
+                    fulfilmentOptions: fulfilmentChoices.filter((candidate) =>
+                      next.includes(candidate),
+                    ),
+                  });
+                }}
+              />
+            ))}
+          </div>
+        </FormField>
+      )}
 
       {wholesaleEnabled && values.saleUnit === "each" ? (
         <section

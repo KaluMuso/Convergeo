@@ -231,7 +231,7 @@ def _maybe_enqueue_lifecycle_fallback(
     *,
     delivery_status: str,
 ) -> None:
-    """After a WhatsApp delivery failure webhook, queue SMS fallback if appropriate."""
+    """After a WhatsApp delivery failure webhook, queue the email fallback (SMS is parked)."""
     dedupe_key = str(row.get("dedupe_key", ""))
     event_type, entity_id = split_dedupe_key(dedupe_key)
     if not event_type or not entity_id:
@@ -295,7 +295,7 @@ def _maybe_enqueue_lifecycle_fallback(
         )
     except Exception:
         logger.warning(
-            "Failed to enqueue WhatsApp lifecycle SMS fallback",
+            "Failed to enqueue WhatsApp lifecycle fallback",
             exc_info=True,
             extra={"outbox_id": row.get("id"), "dedupe_key": dedupe_key},
         )
@@ -400,12 +400,21 @@ def _write_notif_prefs(
     prefs: dict[str, bool],
     *,
     opted_in: bool,
+    phone: str | None = None,
 ) -> None:
     # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
+    # The keyword came from ``phone``, so the write only lands while that is still the number on
+    # the profile: a START sent from a number that has since been replaced cannot consent the new
+    # one (a STOP needs no protection of its own, the replacement already withdrew consent).
     opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    client.table(PROFILES_TABLE).update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}).eq(
-        "id", profile_id
-    ).execute()
+    query = (
+        client.table(PROFILES_TABLE)
+        .update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at})
+        .eq("id", profile_id)
+    )
+    if phone:
+        query = query.eq("phone", phone)
+    query.execute()
 
 
 def _handle_opt_keyword(
@@ -437,7 +446,13 @@ def _handle_opt_keyword(
         )
         return True
 
-    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
+    _write_notif_prefs(
+        client,
+        str(profile["id"]),
+        prefs,
+        opted_in=kind == "start",
+        phone=profile.get("phone") if isinstance(profile.get("phone"), str) else None,
+    )
     if inbound_message_id:
         _enqueue_opt_confirmation(
             client,

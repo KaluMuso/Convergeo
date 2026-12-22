@@ -22,7 +22,10 @@ describe("contact validation", () => {
   });
 
   it("rejects an over-long message", () => {
-    const result = validateContact({ name: "Chanda", message: "x".repeat(MESSAGE_MAX + 1) });
+    const result = validateContact({
+      name: "Chanda",
+      message: "x".repeat(MESSAGE_MAX + 1),
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.message).toBe("messageTooLong");
@@ -32,6 +35,7 @@ describe("contact validation", () => {
   it("strips CR/LF from the name to block email-header injection", () => {
     const result = validateContact({
       name: "Chanda\r\nBcc: evil@example.com",
+      contact: "0971234567",
       message: "Please help me with my order thanks.",
     });
     expect(result.ok).toBe(true);
@@ -74,5 +78,22 @@ describe("contact rate limiting", () => {
     }
     expect(checkRateLimit(key, DEFAULT_LIMIT, 60_000, now).allowed).toBe(false);
     expect(checkRateLimit(key, DEFAULT_LIMIT, 60_000, now + 60_001).allowed).toBe(true);
+  });
+
+  it("requires a phone number or email so a promised reply can be sent", () => {
+    const base = {
+      name: "Chanda",
+      message: "Please help me with my order thanks.",
+    };
+    expect(validateContact({ ...base, contact: "" })).toEqual({
+      ok: false,
+      errors: { contact: "contactRequired" },
+    });
+    expect(validateContact({ ...base, contact: "not a contact" })).toEqual({
+      ok: false,
+      errors: { contact: "contactInvalid" },
+    });
+    expect(validateContact({ ...base, contact: "+260 97 123 4567" }).ok).toBe(true);
+    expect(validateContact({ ...base, contact: "chanda@example.com" }).ok).toBe(true);
   });
 });

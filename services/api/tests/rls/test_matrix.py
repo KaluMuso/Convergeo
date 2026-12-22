@@ -1684,8 +1684,9 @@ EXPECTATIONS: TableExpectations = {
         },
     },
     "kyc_records": {
+        # 20261212030000: anon holds no privilege on kyc_records (was permit with zero rows).
         Persona.ANON: {
-            "select": "permit",
+            "select": "deny",
             "insert": "deny",
             "update": "deny",
             "delete": "deny",

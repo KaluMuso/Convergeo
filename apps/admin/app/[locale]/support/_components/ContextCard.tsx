@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 
 import { type ContextCard } from "./api";
@@ -58,7 +59,7 @@ export function ContextCardView({ card, locale }: ContextCardViewProps) {
                 <div className="text-xs text-muted">
                   {t("orderLine", {
                     status: t(`statuses.${order.status}` as "statuses.placed"),
-                    date: new Date(order.created_at).toLocaleString(locale),
+                    date: formatLusakaDateTime(new Date(order.created_at), locale),
                   })}
                 </div>
               </li>

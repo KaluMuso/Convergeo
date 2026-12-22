@@ -1,17 +1,20 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "Le marché de la Zambie — payez à l'arrivée"
+    "tagline": "La marketplace de la Zambie — Mobile Money et séquestre"
   },
   "meta": {
     "defaultDescription": "Achetez des produits, réservez des services et trouvez des événements en Zambie sur Convergeo — la place de marché multi-vendeurs.",
-    "defaultTitle": "Convergeo — Produits, services et événements en Zambie"
+    "defaultTitle": "Convergeo — Produits, services et événements en Zambie",
+    "defaultDescriptionProducts": "Achetez des produits de vendeurs partout en Zambie sur Convergeo — la place de marché multi-vendeurs.",
+    "defaultTitleProducts": "Convergeo — Produits en Zambie"
   },
   "common": {
     "loading": "Chargement…",
     "retry": "Réessayer",
     "servicesComingSoon": "Les services arrivent bientôt. La réservation ouvrira dès que tout sera prêt.",
-    "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt."
+    "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt.",
+    "featureUnavailable": "Cette fonctionnalité n'est pas disponible pour le moment."
   },
   "errorPage": {
     "code": "500",
@@ -63,7 +66,6 @@
     "ariaLabel": "Langue, contact et réseaux sociaux",
     "socialAria": "Réseaux sociaux",
     "facebookAria": "Convergeo sur Facebook",
-    "twitterAria": "Convergeo sur X",
     "instagramAria": "Convergeo sur Instagram",
     "emailAria": "Envoyer un e-mail à Convergeo",
     "countryCode": "ZM"
@@ -120,39 +122,38 @@
   },
   "paymentTrust": {
     "footerSeal": "Payez en espèces à l'arrivée de votre commande",
-    "footerPaymentNote": "Paiement à la livraison · Paiement en ligne bientôt disponible"
+    "footerPaymentNote": "Mobile Money et cartes avec séquestre"
   },
   "codTrust": {
     "line": "Vous payez à la livraison → Nous livrons → Vous confirmez"
   },
   "social": {
     "facebook": "https://www.facebook.com/",
-    "twitter": "https://twitter.com/",
     "instagram": "https://www.instagram.com/"
   },
   "value": {
     "share": {
-      "label": "Share on WhatsApp"
+      "label": "Partager sur WhatsApp"
     },
     "save": {
-      "add": "Save",
-      "remove": "Remove from saved",
-      "savedAnnounce": "Saved to your list"
+      "add": "Enregistrer",
+      "remove": "Retirer des favoris",
+      "savedAnnounce": "Enregistré dans votre liste"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Convergeo",
-      "escrow": "Held by Convergeo until you're happy",
-      "verified": "Verified sellers",
-      "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "ariaLabel": "Pourquoi il est sûr d'acheter sur Convergeo",
+      "escrow": "Conservé par Convergeo jusqu'à votre satisfaction",
+      "verified": "Vendeurs vérifiés",
+      "returns": "Politique de retour",
+      "momoCod": "Payez avec Mobile Money ou par carte"
     },
     "recentlyViewed": {
-      "title": "Recently viewed",
-      "viewProduct": "View {name}"
+      "title": "Consultés récemment",
+      "viewProduct": "Voir {name}"
     },
     "listing": {
-      "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "sellersFrom": "{count} vendeurs à partir de {price}",
+      "deliversToday": "Livraison à Lusaka"
     }
   },
   "apiErrors": {

@@ -215,6 +215,18 @@ PENDING_REPAIR_VERSIONS = {
     "20261212000000",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    "20261212020000",
+    "20261212030000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    "20261214200000",
+    "20261219200000",
+    "20261220120000",
 }
 
 

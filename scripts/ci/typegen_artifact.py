@@ -23,7 +23,7 @@ META_IMAGE = (
     "a84cc713585eea7b401e4a2561ec4a1e48c87083d1c7ecb4502f204bb4391300"
 )
 META_ALIAS = "public.ecr.aws/supabase/postgres-meta:v0.96.6"
-MIGRATION_COUNT = 228
+MIGRATION_COUNT = 237
 REPAIR_ORDER = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
 # Reviewed variants (#762), money-path reconciliation (#759 into #718) and the
 # 2026-11 queued features (#764-#768) replay after repairs, in filename order.
@@ -176,6 +176,21 @@ POST_REPAIR_ORDER = [
     "20261212000000",
     # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    "20261212020000",
+    "20261212030000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    # Pilot-hide feature flags (seven rows, all enabled=true at seed).
+    "20261214200000",
+    # Vendor business archetypes: transporter, institution (additive, documented down).
+    "20261219200000",
+    # Wholesale buyer flag (seeded OFF; documented down).
+    "20261220120000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

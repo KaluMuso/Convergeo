@@ -1,8 +1,10 @@
 "use client";
 
+import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
+import { kwachaToNgwee } from "../../../../lib/kwacha-input";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 
 import { MANUAL_ESCROW_CONFIRMATION, type OrderDetail, ordersApi } from "./api";
@@ -15,8 +17,8 @@ type EscrowPanelProps = {
 
 export function EscrowPanel({ order, onSuccess }: EscrowPanelProps) {
   const t = useTranslations("admin.orders.escrow");
-  const [operation, setOperation] = useState<"hold" | "release">("hold");
-  const [amountNgwee, setAmountNgwee] = useState("");
+  const [operation, setOperation] = useState<"" | "hold" | "release">("");
+  const [amountKwacha, setAmountKwacha] = useState("");
   const [reason, setReason] = useState("");
   const [confirmationPhrase, setConfirmationPhrase] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,8 +33,13 @@ export function EscrowPanel({ order, onSuccess }: EscrowPanelProps) {
     setError(null);
     setPermissionDenied(false);
     setSuccess(false);
-    const parsedAmount = Number.parseInt(amountNgwee, 10);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    const parsedAmount = kwachaToNgwee(amountKwacha);
+    if (operation === "") {
+      setError(t("operationRequired"));
+      setSubmitting(false);
+      return;
+    }
+    if (parsedAmount === null) {
       setError(t("invalidAmount"));
       setSubmitting(false);
       return;
@@ -53,7 +60,7 @@ export function EscrowPanel({ order, onSuccess }: EscrowPanelProps) {
         }),
       });
       setSuccess(true);
-      setAmountNgwee("");
+      setAmountKwacha("");
       setReason("");
       setConfirmationPhrase("");
       onSuccess();
@@ -106,22 +113,31 @@ export function EscrowPanel({ order, onSuccess }: EscrowPanelProps) {
           value={operation}
           onChange={(change) => setOperation(change.target.value as typeof operation)}
         >
+          <option value="" disabled>
+            {t("operations.choose")}
+          </option>
           <option value="hold">{t("operations.hold")}</option>
           <option value="release">{t("operations.release")}</option>
         </select>
       </label>
 
       <label className="block space-y-1 text-sm">
-        <span className="text-muted">{t("amountNgwee")}</span>
+        <span className="text-muted">{t("amountKwacha")}</span>
         <input
           className="min-h-11 w-full rounded-md border border-border px-3 font-mono"
-          inputMode="numeric"
-          value={amountNgwee}
-          onChange={(change) => setAmountNgwee(change.target.value)}
+          inputMode="decimal"
+          value={amountKwacha}
+          onChange={(change) => setAmountKwacha(change.target.value)}
           placeholder={t("amountPlaceholder")}
           data-testid="escrow-amount"
         />
       </label>
+
+      {kwachaToNgwee(amountKwacha) !== null ? (
+        <p className="text-sm font-medium text-text" data-testid="escrow-amount-preview">
+          {t("amountPreview", { amount: formatK(kwachaToNgwee(amountKwacha) ?? 0) })}
+        </p>
+      ) : null}
 
       <label className="block space-y-1 text-sm">
         <span className="text-muted">{t("reason")}</span>
@@ -152,7 +168,13 @@ export function EscrowPanel({ order, onSuccess }: EscrowPanelProps) {
       <button
         type="button"
         className="inline-flex min-h-11 items-center rounded-md bg-danger px-4 text-sm font-medium text-white disabled:opacity-60"
-        disabled={submitting || !reason.trim() || !confirmationPhrase.trim() || !amountNgwee.trim()}
+        disabled={
+          submitting ||
+          operation === "" ||
+          !reason.trim() ||
+          !confirmationPhrase.trim() ||
+          !amountKwacha.trim()
+        }
         onClick={() => void submit()}
       >
         {submitting ? t("submitting") : t("submit")}

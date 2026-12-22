@@ -26,6 +26,7 @@
     "./src/browse-grid": "./src/browse-grid.ts",
     "./src/glass": "./src/glass.ts",
     "./src/primary-action": "./src/primary-action.ts",
+    "./src/chrome": "./src/chrome.ts",
     "./src/use-visible-polling": "./src/use-visible-polling.ts",
     "./src/media/cloudinary-url": "./src/media/cloudinary-url.ts",
     "./src/*": "./src/*.tsx"

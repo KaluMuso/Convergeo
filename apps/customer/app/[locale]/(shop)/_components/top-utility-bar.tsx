@@ -1,6 +1,6 @@
 "use client";
 
-import { PUBLIC_LOCALES } from "@vergeo/i18n";
+import { getPickerLocales } from "@vergeo/i18n";
 import { usePathname } from "next/navigation";
 
 import { swapLocaleInPath } from "../../../../lib/locale-path";
@@ -14,7 +14,6 @@ export type TopUtilityBarLabels = {
   email: string;
   socialAria: string;
   facebookAria: string;
-  twitterAria: string;
   instagramAria: string;
   emailAria: string;
 };
@@ -24,7 +23,6 @@ export type TopUtilityBarLinks = {
   emailHref: string;
   /** Profile URLs; `null` hides that network's icon. */
   facebook: string | null;
-  twitter: string | null;
   instagram: string | null;
 };
 
@@ -50,19 +48,12 @@ function ZambiaFlag({ className }: { className?: string }) {
   );
 }
 
-function SocialIcon({ kind }: { kind: "facebook" | "twitter" | "instagram" | "mail" }) {
+function SocialIcon({ kind }: { kind: "facebook" | "instagram" | "mail" }) {
   const common = "h-3.5 w-3.5";
   if (kind === "facebook") {
     return (
       <svg viewBox="0 0 24 24" className={common} aria-hidden fill="currentColor">
         <path d="M14 8h3V5h-3c-2.2 0-4 1.8-4 4v2H7v3h3v7h3v-7h3l1-3h-4V9c0-.6.4-1 1-1z" />
-      </svg>
-    );
-  }
-  if (kind === "twitter") {
-    return (
-      <svg viewBox="0 0 24 24" className={common} aria-hidden fill="currentColor">
-        <path d="M18.2 3H21l-6.5 7.4L22 21h-6.2l-4.3-5.5L6.2 21H3.4l7-8L2.2 3h6.3l3.9 5.1L18.2 3zm-1.1 16.2h1.7L7 4.7H5.2l11.9 14.5z" />
       </svg>
     );
   }
@@ -114,16 +105,16 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               {labels.countryCode}
             </span>
           </span>
-          <label className="inline-flex min-h-6 min-w-6 items-center gap-1.5 text-panel-muted">
+          <label className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-panel-muted">
             <span className="sr-only">{labels.localeAria}</span>
             <select
               value={locale}
               onChange={handleLocaleChange}
               aria-label={labels.localeAria}
               data-testid="top-utility-locale"
-              className="min-h-6 min-w-6 max-w-[7.5rem] cursor-pointer truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              className="min-h-11 min-w-11 max-w-[7.5rem] cursor-pointer max-lg:text-base truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
-              {PUBLIC_LOCALES.map((code) => (
+              {getPickerLocales(undefined, locale).map((code) => (
                 <option key={code} value={code} className="bg-panel text-panel-text">
                   {code} · {labels.localeNames[code] ?? code}
                 </option>
@@ -159,17 +150,6 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               target="_blank"
             >
               <SocialIcon kind="facebook" />
-            </a>
-          ) : null}
-          {links.twitter ? (
-            <a
-              href={links.twitter}
-              className={socialClass}
-              aria-label={labels.twitterAria}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <SocialIcon kind="twitter" />
             </a>
           ) : null}
           {links.instagram ? (

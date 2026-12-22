@@ -150,6 +150,16 @@ it("shows earned, held and paid amounts plus history while payouts are off (K17.
   expect(screen.queryByText(/no balance/i)).not.toBeInTheDocument();
 });
 
+it("shows the fee and threshold note in the header (feeNote)", async () => {
+  getBalances.mockResolvedValue(balances({}));
+  getHistory.mockResolvedValue({ items: [] });
+
+  renderView();
+
+  const note = await screen.findByTestId("payouts-fee-note");
+  expect(note).toHaveTextContent(copy.feeNote);
+});
+
 it("keeps total earned steady while a payout is in flight (reserved counts toward earned)", async () => {
   getBalances.mockResolvedValue(
     balances({
