@@ -1,4 +1,7 @@
-"""Admin binds or removes the WhatsApp number a shop may send commands from."""
+"""Admin binds or removes the WhatsApp number a shop may send commands from.
+
+Full admins only: binding a number lets it act for the shop.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +9,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_moderator
+from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -52,7 +55,7 @@ def _audit_view(row: dict[str, Any] | None) -> dict[str, Any]:
 def get_whatsapp_number(
     vendor_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
-    _user: Annotated[CurrentUser, Depends(require_moderator())],
+    _user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ) -> WhatsAppNumberOut:
     return _out(vendor_id, live_binding(service_client.client, str(vendor_id)))
 
@@ -62,7 +65,7 @@ def put_whatsapp_number(
     vendor_id: UUID,
     body: WhatsAppNumberIn,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
-    user: Annotated[CurrentUser, Depends(require_moderator())],
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> WhatsAppNumberOut:
     client = service_client.client
@@ -82,6 +85,7 @@ def put_whatsapp_number(
 def delete_whatsapp_number(
     vendor_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    _user: Annotated[CurrentUser, Depends(require_role("admin"))],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> WhatsAppNumberOut:
     client = service_client.client
