@@ -11,7 +11,7 @@
     "account": "账户",
     "cart": "购物车",
     "cartWithCount": "购物车，{count} 件商品",
-    "searchPlaceholder": "搜索商品、服务、活动…",
+    "searchPlaceholder": "搜索商品和店铺",
     "searchSubmit": "搜索",
     "allCategories": "全部类别",
     "categoriesPanelAria": "全部类别",
@@ -19,7 +19,7 @@
     "categoriesEmpty": "类别暂时不可用，请稍后重试。",
     "viewAllCategories": "查看全部分类",
     "featuredTitle": "Convergeo 新品",
-    "featuredPromo": "比较卖家，符合条件的订单可货到付现。",
+    "featuredPromo": "比较赞比亚各地的卖家与价格。",
     "featuredPromoCta": "搜索市场",
     "fallbackCategoryRoots": {
       "groceries-staples": "食品杂货",

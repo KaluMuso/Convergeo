@@ -398,6 +398,7 @@ def _enqueue_status_notification(
     from_status: str,
     to_status: str,
     note: str,
+    fulfilment: str,
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -414,6 +415,7 @@ def _enqueue_status_notification(
             "customer_id": customer_id,
             "from_status": from_status,
             "to_status": to_status,
+            "fulfilment": fulfilment,
             "note": note,
         },
     )
@@ -486,7 +488,9 @@ def _start_vendor_reject_refund(
 def _load_cod_customer_phone(
     service_client: _ServiceRoleClient, order_row: dict[str, Any]
 ) -> str | None:
-    """Cash orders only: the buyer's call number (profile phone, else the checkout phone).
+    """Cash orders only: the buyer's call number.
+
+    The phone typed at checkout for this order wins; the profile phone is the fallback.
 
     Callers have already checked that the order belongs to the requesting shop; a prepaid
     order never exposes a phone here.
@@ -496,18 +500,6 @@ def _load_cod_customer_phone(
     # Data minimisation: once the order is over, the shop no longer needs the number.
     if str(order_row.get("status")) in {"completed", "cancelled"}:
         return None
-    customer_id = order_row.get("customer_id")
-    if isinstance(customer_id, str):
-        profile = _single_row(
-            service_client.client.table("profiles")
-            .select("phone")
-            .eq("id", customer_id)
-            .maybe_single()
-            .execute()
-        )
-        phone = (profile or {}).get("phone")
-        if isinstance(phone, str) and phone.strip():
-            return phone.strip()
     group_id = order_row.get("checkout_group_id")
     if isinstance(group_id, str):
         group = _single_row(
@@ -518,6 +510,18 @@ def _load_cod_customer_phone(
             .execute()
         )
         phone = (group or {}).get("contact_phone")
+        if isinstance(phone, str) and phone.strip():
+            return phone.strip()
+    customer_id = order_row.get("customer_id")
+    if isinstance(customer_id, str):
+        profile = _single_row(
+            service_client.client.table("profiles")
+            .select("phone")
+            .eq("id", customer_id)
+            .maybe_single()
+            .execute()
+        )
+        phone = (profile or {}).get("phone")
         if isinstance(phone, str) and phone.strip():
             return phone.strip()
     return None
@@ -596,6 +600,7 @@ def _execute_vendor_action(
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
+        fulfilment=fulfilment,
     )
     if refund_path:
         _enqueue_refund_notification(

@@ -25,6 +25,7 @@ DELIVERY_TIMELINE = [
     "payment_held",
     "confirmed",
     "processing",
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -362,6 +363,44 @@ def test_timeline_mapping_per_state(
     assert _step_keys(timeline) == expected_keys
     states = _step_states(timeline)
     assert states[status if status != "cancelled" else "cancelled"] in {"current", "completed"}
+
+
+def test_delivery_ready_waits_for_the_rider_and_is_not_on_the_way() -> None:
+    """#1826: status ready with no rider must not light the shipped step."""
+    timeline = build_customer_timeline(
+        status="ready",
+        fulfilment="delivery",
+        cod=False,
+        paid=True,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {"to_status": "ready", "created_at": "2026-07-10T11:00:00Z"},
+        ],
+    )
+    states = _step_states(timeline)
+    assert states["ready"] == "current"
+    assert states["shipped"] == "upcoming"
+
+
+def test_delivery_shipped_is_on_the_way_only_after_ready() -> None:
+    timeline = build_customer_timeline(
+        status="shipped",
+        fulfilment="delivery",
+        cod=False,
+        paid=True,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {"to_status": "ready", "created_at": "2026-07-10T11:00:00Z"},
+            {"to_status": "shipped", "created_at": "2026-07-10T12:00:00Z"},
+        ],
+    )
+    states = _step_states(timeline)
+    assert states["ready"] == "completed"
+    assert states["shipped"] == "current"
 
 
 def test_timeline_cod_uses_payment_cod_step() -> None:

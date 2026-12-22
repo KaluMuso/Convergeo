@@ -31,6 +31,11 @@ class TestArchetypeValidation:
         )
         assert req.business_archetype == "market_trader"
 
+    @pytest.mark.parametrize("value", ["transporter", "institution"])
+    def test_accepts_transporter_and_institution(self, value: str) -> None:
+        req = KycSubmitRequest.model_validate(_base_payload(business_archetype=value))
+        assert req.business_archetype == value
+
     def test_rejects_unknown_business_archetype(self) -> None:
         with pytest.raises(ValidationError):
             KycSubmitRequest.model_validate(

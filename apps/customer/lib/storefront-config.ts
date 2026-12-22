@@ -68,7 +68,10 @@ export async function fetchStorefrontConfig(): Promise<StorefrontConfig> {
     return EMPTY_STOREFRONT_CONFIG;
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60 } });
+    const response = await fetch(url, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2_000),
+    });
     if (!response.ok) {
       return EMPTY_STOREFRONT_CONFIG;
     }

@@ -54,6 +54,13 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("hides Ask Vergeo when showAskVergeo is false", () => {
+    nav.pathname = "/en/deals";
+    render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);
+    expect(screen.getByTestId("floating-actions")).toBeInTheDocument();
+    expect(screen.queryByTestId("fab-ask")).not.toBeInTheDocument();
+  });
+
   it("shows Ask Vergeo on cart but hides the stack on checkout", () => {
     nav.pathname = "/en/cart";
     const { unmount: unmountCart } = render(
@@ -69,10 +76,17 @@ describe("FloatingActions", () => {
     expect(screen.queryByRole("button", { name: "Ask Vergeo" })).not.toBeInTheDocument();
   });
 
-  it("hides the 'Show site links' toggle on phones (max-md) but keeps Ask", () => {
+  it("lifts the round buttons above the Checkout card on /cart (Ask stays available)", () => {
+    nav.pathname = "/en/cart";
+    render(<FloatingActions locale="en" labels={labels} footer={null} />);
+    expect(screen.getByTestId("floating-actions")).toHaveClass("v-fab-stack--cart");
+    expect(screen.getByTestId("fab-ask")).toBeInTheDocument();
+  });
+
+  it("keeps the 'Show site links' toggle on phones so home always has footer links", () => {
     nav.pathname = "/en";
     render(<FloatingActions locale="en" labels={labels} footer={<footer>Site links</footer>} />);
-    expect(screen.getByTestId("fab-footer-toggle")).toHaveClass("max-md:!hidden");
+    expect(screen.getByTestId("fab-footer-toggle")).not.toHaveClass("max-md:!hidden");
     expect(screen.getByTestId("fab-ask")).not.toHaveClass("max-md:!hidden");
   });
 

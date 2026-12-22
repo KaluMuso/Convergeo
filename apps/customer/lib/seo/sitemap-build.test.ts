@@ -20,6 +20,14 @@ vi.mock("./sitemap-sources", () => ({
   fetchVendorSitemapSlugs: vi.fn(async () => ["tech-hub-lusaka"]),
 }));
 
+const availabilityMock = vi.hoisted(() => ({
+  value: { services: true, events: true } as { services: boolean; events: boolean },
+}));
+
+vi.mock("../storefront-availability", () => ({
+  getStorefrontAvailability: vi.fn(async () => availabilityMock.value),
+}));
+
 vi.mock("./sitemap-events", () => ({
   fetchEventSitemapSlugs: vi.fn(async () => ["lusaka-night-market"]),
 }));
@@ -131,6 +139,36 @@ describe("chunked sitemap manifest", () => {
 
     for (const url of locs) {
       expect(mod.isCanonicalPublicSitemapUrl(url, "https://vergeo5.com")).toBe(true);
+    }
+  });
+
+  it("leaves services and events out of the sitemap while their flags are off", async () => {
+    const mod = await import("./sitemap-build");
+    availabilityMock.value = { services: false, events: false };
+    try {
+      const chunk0 = (await mod.buildSitemapChunk(0)) ?? [];
+      const locs = chunk0.map((entry) => entry.url);
+      expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
+      expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
+
+      const ids = await mod.listSitemapChunkIds();
+      for (const id of ids) {
+        const chunk = await mod.buildSitemapChunk(id);
+        expect((chunk ?? []).length).toBeGreaterThan(0);
+      }
+      const allLocs = (await Promise.all(ids.map((id) => mod.buildSitemapChunk(id)))).flatMap(
+        (entries) => (entries ?? []).map((entry) => entry.url),
+      );
+      expect(allLocs.some((url) => url.includes("/e/"))).toBe(false);
+      expect(allLocs.some((url) => url.includes("/s/"))).toBe(false);
+
+      // Ids stay put when events/services drop out: vendors=2 and categories=4 keep their
+      // URLs, the empty events (3) and services (5) ids are simply not served.
+      expect(ids).toEqual([0, 1, 2, 4]);
+      expect(await mod.buildSitemapChunk(3)).toBeNull();
+      expect(await mod.buildSitemapChunk(5)).toBeNull();
+    } finally {
+      availabilityMock.value = { services: true, events: true };
     }
   });
 

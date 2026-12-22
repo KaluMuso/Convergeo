@@ -10,7 +10,6 @@ from typing import Any
 
 import pytest
 from app.services.commissions.engine import (
-    SUPPLIES_STACK_BPS,
     capture_order_commission,
     commission_ngwee_for_line,
     compute_order_commission,
@@ -182,50 +181,40 @@ class TestCommissionMath:
             }
             result = compute_order_commission(snapshot)
             assert result.commission_ngwee == expected, category_key
-            assert commission_ngwee_for_line(
-                line_total_ngwee=line_total,
-                rate_bps=rate_bps,
-            ) == expected
-
-    def test_supplies_wholesale_stacks_three_percent(self) -> None:
-        line_total = 1_000_000
-        base_rate = 500
-        stacked = base_rate + SUPPLIES_STACK_BPS
-        snapshot = {
-            "lines": [
-                _snapshot_line(
-                    category_key="electronics",
-                    rate_bps=base_rate,
+            assert (
+                commission_ngwee_for_line(
                     line_total_ngwee=line_total,
-                    wholesale=True,
+                    rate_bps=rate_bps,
                 )
-            ]
-        }
-        result = compute_order_commission(snapshot)
-        assert effective_rate_bps(
-            base_rate_bps=base_rate,
-            category_key="electronics",
-            wholesale=True,
-        ) == stacked
-        assert result.lines[0].effective_rate_bps == stacked
-        assert result.commission_ngwee == (line_total * stacked) // 10_000
+                == expected
+            )
 
-    def test_supplies_category_wholesale_double_stack(self) -> None:
-        line_total = 2_000_000
-        base_rate = 300
-        stacked = base_rate + SUPPLIES_STACK_BPS
-        snapshot = {
-            "lines": [
-                _snapshot_line(
-                    category_key="supplies",
-                    rate_bps=base_rate,
-                    line_total_ngwee=line_total,
-                    wholesale=True,
+    def test_wholesale_flag_never_stacks_on_the_snapshot_rate(self) -> None:
+        # Even a snapshot line that carries wholesale=True pays exactly its rate_bps:
+        # K20,000 at the published 3% supplies rate = K600; at an 8% category rate = K1,600.
+        for category_key, rate_bps, expected in (
+            ("supplies", 300, 60_000),
+            ("electronics", 800, 160_000),
+        ):
+            snapshot = {
+                "lines": [
+                    _snapshot_line(
+                        category_key=category_key,
+                        rate_bps=rate_bps,
+                        line_total_ngwee=2_000_000,
+                        wholesale=True,
+                    )
+                ]
+            }
+            result = compute_order_commission(snapshot)
+            assert (
+                effective_rate_bps(
+                    base_rate_bps=rate_bps, category_key=category_key, wholesale=True
                 )
-            ]
-        }
-        result = compute_order_commission(snapshot)
-        assert result.commission_ngwee == (line_total * stacked) // 10_000
+                == rate_bps
+            )
+            assert result.lines[0].effective_rate_bps == rate_bps
+            assert result.commission_ngwee == expected
 
     def test_free_events_zero_commission(self) -> None:
         snapshot = {
@@ -252,8 +241,7 @@ class TestCommissionMath:
         }
         before = compute_order_commission(snapshot).commission_ngwee
         db.run(
-            "UPDATE public.commission_rates SET rate_bps = 9999 "
-            "WHERE category_key = 'electronics';"
+            "UPDATE public.commission_rates SET rate_bps = 9999 WHERE category_key = 'electronics';"
         )
         after = compute_order_commission(snapshot).commission_ngwee
         assert before == after == 22_500
@@ -455,18 +443,14 @@ class TestGaplessTransactionShape:
             lines=(InvoiceInputLine(description="Item", qty=1, unit_price_ngwee=1_000),),
         ).to_snapshot()
 
-    def test_allocate_and_insert_are_one_transaction(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_allocate_and_insert_are_one_transaction(self, monkeypatch: pytest.MonkeyPatch) -> None:
         captured: dict[str, str] = {}
 
         def fake_run(script: str) -> SqlResult:
             captured["script"] = script
             return SqlResult(ok=True, rows=["INSERT 0 1", "7"])
 
-        monkeypatch.setattr(
-            "app.services.invoicing.allocation.run_sql_script", fake_run
-        )
+        monkeypatch.setattr("app.services.invoicing.allocation.run_sql_script", fake_run)
 
         allocated = allocate_and_persist_invoice(
             series="RCP",
@@ -489,9 +473,7 @@ class TestGaplessTransactionShape:
         assert script.index("BEGIN;") < script.index("next_invoice_no")
         assert script.index("INSERT INTO public.invoices") < script.rindex("COMMIT;")
 
-    def test_persist_failure_raises_no_number(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_persist_failure_raises_no_number(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
             "app.services.invoicing.allocation.run_sql_script",
             lambda script: SqlResult(ok=False, rows=[], error="insert failed"),
@@ -515,9 +497,7 @@ class TestInvoicingVatOff:
             series="INV-2026",
             invoice_no=42,
             order_id=str(uuid.uuid4()),
-            lines=(
-                InvoiceInputLine(description="Chitenge", qty=2, unit_price_ngwee=85_000),
-            ),
+            lines=(InvoiceInputLine(description="Chitenge", qty=2, unit_price_ngwee=85_000),),
             seller_tpin="2000000000",
             vat_flag=False,
         )
