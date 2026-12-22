@@ -137,7 +137,7 @@ export function BetaGate({ locale }: { locale: string }) {
         <LinkButton
           href={`/${locale}`}
           variant="primary"
-          className="w-full px-5 sm:w-auto"
+          className="min-h-11 w-full px-5 focus-visible:shadow-focusRing sm:w-auto"
           LinkComponent={Link}
         >
           {t("success.cta")}
@@ -149,7 +149,12 @@ export function BetaGate({ locale }: { locale: string }) {
 
   return (
     <>
-      <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={onSubmit}
+        aria-busy={status === "submitting" ? "true" : undefined}
+      >
         <FormField
           label={t("form.codeLabel")}
           required
@@ -171,7 +176,7 @@ export function BetaGate({ locale }: { locale: string }) {
           type="submit"
           loading={status === "submitting"}
           loadingLabel={t("form.submitting")}
-          className="w-full sm:w-auto sm:self-start"
+          className="min-h-11 w-full focus-visible:shadow-focusRing sm:w-auto sm:self-start"
         >
           {t("form.submit")}
         </Button>

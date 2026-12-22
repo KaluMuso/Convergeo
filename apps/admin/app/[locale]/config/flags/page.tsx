@@ -32,7 +32,9 @@ export default async function FlagsConfigPage({ params }: PageProps) {
       subtitleKey="flags.subtitle"
       glassStickyNav
     >
-      <FlagEditor />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <FlagEditor />
+      </div>
     </ConfigPageShell>
   );
 }
