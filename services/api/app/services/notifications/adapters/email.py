@@ -507,6 +507,14 @@ def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     return ngwee_to_major_str(value) if isinstance(value, int) else "0.00"
 
 
+ORDER_EMAILS_V2_ENV = "ORDER_EMAILS_V2"
+
+
+def order_emails_v2_enabled() -> bool:
+    """New order-email content (rich order emails, B2 to B5 of #1387); default OFF."""
+    return os.environ.get(ORDER_EMAILS_V2_ENV, "").strip().lower() == "true"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -520,7 +528,11 @@ def render_email_html(
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
     template_name = template
-    if template_name == "order_status_changed" and payload.get("to_status") == "processing":
+    if (
+        template_name == "order_status_changed"
+        and payload.get("to_status") == "processing"
+        and order_emails_v2_enabled()
+    ):
         template_name = "order_packed"  # dedicated "packed" copy; the outbox row is unchanged
     locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]

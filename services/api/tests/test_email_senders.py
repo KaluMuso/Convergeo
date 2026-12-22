@@ -148,7 +148,8 @@ async def test_unknown_email_template_fails_permanently_instead_of_sending_a_rec
     assert calls == []
 
 
-def test_processing_status_renders_the_packed_email() -> None:
+def test_processing_status_renders_the_packed_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
     subject, html_body, _, body_key = render_email_html(
         "order_status_changed",
         payload={"order_reference": "ABCD1234", "to_status": "processing"},
@@ -166,4 +167,13 @@ def test_other_statuses_keep_the_generic_status_email() -> None:
         payload={"order_reference": "ABCD1234", "to_status": "shipped"},
     )
     assert "on its way" in html_body
+    assert body_key == "notifications.email.order_status_changed.body"
+
+
+def test_packed_email_is_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORDER_EMAILS_V2", raising=False)
+    _, _, _, body_key = render_email_html(
+        "order_status_changed",
+        payload={"order_reference": "ABCD1234", "to_status": "processing"},
+    )
     assert body_key == "notifications.email.order_status_changed.body"
