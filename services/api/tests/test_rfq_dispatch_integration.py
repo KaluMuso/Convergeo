@@ -662,19 +662,19 @@ async def test_whatsapp_opt_out_routes_past_whatsapp() -> None:
 
     capture = _CapturingTransport()
     whatsapp_adapter = _whatsapp_adapter(capture)
-    sms_adapter = NoopAdapter()
+    email_adapter = NoopAdapter()
     dispatcher = NotificationDispatcher(
         fake,
-        {"whatsapp": whatsapp_adapter, "sms": sms_adapter},
-        channel_pace_seconds={"whatsapp": 0.0, "sms": 0.0},
+        {"whatsapp": whatsapp_adapter, "email": email_adapter},
+        channel_pace_seconds={"whatsapp": 0.0, "email": 0.0},
     )
     try:
         stats = await dispatcher.run_batch()
     finally:
         await whatsapp_adapter.client.aclose()  # type: ignore[union-attr]
 
-    # WhatsApp was skipped entirely (no Cloud API call); SMS carried it instead.
+    # WhatsApp was skipped entirely (no Cloud API call); email carried it instead (SMS is parked).
     assert capture.requests == []
     assert stats.sent == 1
-    assert len(sms_adapter.sent) == 1
-    assert sms_adapter.sent[0].channel == "sms"
+    assert len(email_adapter.sent) == 1
+    assert email_adapter.sent[0].channel == "email"

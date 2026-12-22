@@ -6,7 +6,7 @@
     "title": "您的购物车",
     "emptyTitle": "您的购物车是空的",
     "emptyBody": "找到喜欢的商品，加到这里。",
-    "emptyTrustEscrow": "订单送到时付现金。网上不扣任何钱。",
+    "emptyTrustEscrow": "使用 MTN 或 Airtel Mobile Money 或银行卡付款——我们会代为保管资金，直到您确认收货。",
     "emptyTrustDelivery": "下单前就能看到卢萨卡运费。",
     "emptyTrustPickup": "不在卢萨卡？可到卖家处自取。",
     "browseCta": "继续购物",
@@ -64,7 +64,7 @@
     "loadErrorBody": "请检查网络，然后点“重试”。商品不会丢失。",
     "loadErrorRetry": "重试",
     "multiSellerNote": "商品来自不同卖家。每个卖家可分别选择送货或自取。",
-    "escrowTeaser": "货到付款：把现金交给骑手。结账时会告诉您是否可以这样付。",
+    "escrowTeaser": "使用 MTN 或 Airtel Mobile Money 或银行卡付款，我们会代为保管资金，直到您确认收货；之后才付给卖家。",
     "stockUnavailableNotice": "购物车中有商品无法结账，请先在下方查看。",
     "unavailableRecoveryTitle": "结账前需处理这些商品",
     "unavailableRecoveryBody": "移除缺货或不可购买的商品；其他商品会保留在购物车中。",
@@ -213,6 +213,7 @@
         "cutoffAfter": "店铺在 14:00 后确认订单，您的订单将于明日发出，大多数订单后天送达。"
       },
       "notOffered": "卖家不为您购物车中的某件商品提供该交付方式。",
+      "pickupUnavailable": "此商品不提供自提。请选择配送，或选择提供自提的其他卖家。",
       "area": {
         "label": "您所在的区域",
         "help": "选择区域，以便按店铺到您的路程计算运费。可选。",

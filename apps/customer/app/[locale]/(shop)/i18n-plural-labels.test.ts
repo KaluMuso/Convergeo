@@ -88,7 +88,7 @@ describe("plural word actually changes between one and many", () => {
 });
 
 describe("store page product count (/v/[slug])", () => {
-  it.each(LOCALES)("%s: 1 and 5 render with no raw ICU", (locale) => {
+  it.each([...LOCALES, "fr"] as const)("%s: 1 and 5 render with no raw ICU", (locale) => {
     const directory = loadNamespace(locale, "directory");
     const messages = { directory } as AbstractIntlMessages;
     const t = createTranslator({
