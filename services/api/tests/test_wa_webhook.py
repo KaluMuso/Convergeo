@@ -792,6 +792,35 @@ def test_unknown_inbound_log_masks_phone_and_message_id(
     assert inbound[0].__dict__["message_id_tail"] == WAMID[-6:]
 
 
+def test_unknown_inbound_log_never_contains_message_text(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret_text = "my address is Plot 12 Kabulonga and my number is 0977123456"
+    payload = _inbound_payload(body=secret_text, sender="260999999999")
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("INFO"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    inbound = [r for r in caplog.records if r.__dict__.get("event") == "unknown_inbound"]
+    assert inbound
+    for record in inbound:
+        rendered = f"{record.getMessage()} {record.__dict__}"
+        assert "Kabulonga" not in rendered
+        assert "0977123456" not in rendered
+        assert "body" not in record.__dict__
+        assert record.__dict__["body_length"] == len(secret_text)
+
+
 def test_verify_hub_signature_unit() -> None:
     body = b'{"test":true}'
     signature = _sign_body(body)
