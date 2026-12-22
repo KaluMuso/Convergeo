@@ -12,7 +12,13 @@ from importlib import import_module
 from typing import Any
 
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
-from app.services.whatsapp.confirm import create_pending, parse_confirmation, take_pending
+from app.services.whatsapp.confirm import (
+    create_pending,
+    find_used,
+    parse_confirmation,
+    record_result,
+    take_pending,
+)
 from app.services.whatsapp.reply import queue_session_reply
 
 logger = logging.getLogger(__name__)
@@ -69,8 +75,16 @@ def handle_confirmation(
     if code is None or not whatsapp_recipient_allowed(phone):
         return False
     pending = take_pending(client, vendor_id=vendor["vendor_id"], phone=phone, code=code)
+    reply_to = inbound_message_id
     runner = _RUNNERS.get(str(pending.get("action"))) if pending else None
-    if pending is None or runner is None:
+    if pending is None:
+        used = find_used(client, vendor_id=vendor["vendor_id"], phone=phone, code=code)
+        body = _already_confirmed(used) if used else _NOT_VALID
+        # One delivery can reach two workers. This reply must not take the
+        # dedupe key that belongs to the result of the worker that runs it.
+        if used and reply_to:
+            reply_to = f"{reply_to}:repeat"
+    elif runner is None:
         body = _NOT_VALID
     else:
         run: Callable[..., str] = getattr(import_module(runner[0]), runner[1])
@@ -81,7 +95,20 @@ def handle_confirmation(
             params=raw if isinstance(raw, dict) else {},
             pending_id=str(pending.get("id") or ""),
         )
-    queue_session_reply(
-        client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
-    )
+        record_result(client, pending=pending, result=body)
+    queue_session_reply(client, to_phone=phone, body=body, inbound_message_id=reply_to)
     return True
+
+
+def _already_confirmed(used: dict[str, Any]) -> str:
+    params = used.get("params")
+    result = params.get("result") if isinstance(params, dict) else None
+    if not result:
+        return (
+            "We already have your YES. Do not send the command again. "
+            "The result will show here and in the app."
+        )
+    return (
+        "You already confirmed that code and it ran once. Do not send the command again. "
+        f"The answer was:\n{result}"
+    )

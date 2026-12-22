@@ -55,7 +55,7 @@ grant select, insert, update, delete on table public.whatsapp_vendor_numbers to 
 grant select, insert, update, delete on table public.whatsapp_pending_actions to service_role;
 
 -- A removed phone (account deletion) erases the rows; a changed phone revokes.
-create function private.whatsapp_numbers_on_phone_change()
+create or replace function private.whatsapp_numbers_on_phone_change()
 returns trigger
 language plpgsql
 security definer
@@ -79,7 +79,7 @@ begin
 end;
 $$;
 
-create function private.whatsapp_numbers_on_owner_change()
+create or replace function private.whatsapp_numbers_on_owner_change()
 returns trigger
 language plpgsql
 security definer

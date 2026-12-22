@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from app.services.orders.state import OrderStatus, OrderTransitionError, resolve_transition
+from app.services.whatsapp import confirm
 from app.services.whatsapp.confirm import parse_confirmation
 from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.inbound import handle_vendor_whatsapp
@@ -323,6 +324,43 @@ def test_a_command_alone_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     assert client.world["orders"][0]["status"] == "placed"
     assert "wrong or has expired" in client.inserts[-1]["payload"]["body"]
+
+
+def test_a_second_yes_repeats_the_answer_and_runs_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    seen = _wire(monkeypatch, client)
+    handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="r1")
+    code = _code(client)
+    for inbound in ("r2", "r3"):
+        handle_confirmation(
+            client, vendor=_VENDOR, phone=PHONE, text=f"YES {code}", inbound_message_id=inbound
+        )
+    assert seen["notices"] == ["confirmed"]
+    result, repeat = (row["payload"]["body"] for row in client.inserts[-2:])
+    assert result in repeat and "Do not send the command again" in repeat
+    assert "wrong or has expired" not in repeat
+
+
+def test_the_losing_worker_cannot_take_the_results_reply_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Same delivery on two workers: the loser answers before the winner does."""
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    _wire(monkeypatch, client)
+    handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="w1")
+    code = _code(client)
+    pending = confirm.take_pending(client, vendor_id=VENDOR_ID, phone=PHONE, code=code)
+    assert pending is not None  # the winner holds the action and has not replied
+    handle_confirmation(
+        client, vendor=_VENDOR, phone=PHONE, text=f"YES {code}", inbound_message_id="w2"
+    )
+    loser = client.inserts[-1]
+    assert "Do not send the command again" in loser["payload"]["body"]
+    assert "w2:repeat" in loser["dedupe_key"]
 
 
 def test_flag_turned_off_before_yes_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
