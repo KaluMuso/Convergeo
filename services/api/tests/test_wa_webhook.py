@@ -15,6 +15,7 @@ from app.deps import get_supabase_client
 from app.main import create_app
 from app.routers.webhooks_whatsapp import verify_hub_signature
 from app.services.notifications.dedupe import build_dedupe_key
+from app.services.whatsapp.guard import is_stale
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
 
@@ -427,6 +428,28 @@ def test_stop_disables_all_channels(
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": False, "sms": False, "email": False}
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+
+def test_a_stale_stop_still_opts_out(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    """The vendor lanes ignore old messages; STOP is handled before them."""
+    store.seed_profile()
+    payload = _inbound_payload(body="STOP", message_id="wamid.old-stop")
+    message = payload["entry"][0]["changes"][0]["value"]["messages"][0]
+    message["timestamp"] = "1000000000"
+    assert is_stale(message)
+    body = json.dumps(payload).encode("utf-8")
+
+    response = webhook_client.post(
+        "/webhooks/whatsapp",
+        content=body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(body)},
+    )
+
+    assert response.status_code == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
 def test_stop_inbound_enqueues_stop_confirmation(
