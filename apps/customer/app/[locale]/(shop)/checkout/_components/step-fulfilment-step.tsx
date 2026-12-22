@@ -445,13 +445,25 @@ export function StepFulfilment({
                     checked={fulfilment === "pickup"}
                     disabled={group.pickup_offered === false}
                     aria-describedby={
-                      guide ? `fulfilment-help-pickup-${group.vendor_id}` : undefined
+                      group.pickup_offered === false
+                        ? `fulfilment-pickup-unavailable-${group.vendor_id}`
+                        : guide
+                          ? `fulfilment-help-pickup-${group.vendor_id}`
+                          : undefined
                     }
                     onChange={() => {
                       setGroupFulfilment(group.vendor_id, "pickup");
                     }}
                   />
-                  {guide ? (
+                  {group.pickup_offered === false ? (
+                    <p
+                      id={`fulfilment-pickup-unavailable-${group.vendor_id}`}
+                      className="pl-8 font-body text-xs text-text-2"
+                      data-testid="pickup-unavailable"
+                    >
+                      {labels.pickupUnavailable ?? labels.notOffered}
+                    </p>
+                  ) : guide ? (
                     <p
                       id={`fulfilment-help-pickup-${group.vendor_id}`}
                       className="pl-8 font-body text-xs text-text-3"

@@ -158,7 +158,7 @@ export function ClipComposer() {
   }, [file, onSubmit, runUpload, signed]);
 
   return (
-    <section className="flex flex-col gap-4 p-4">
+    <section className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip">
       <h1 className="text-h2 font-semibold text-text">{t("clips.compose.title")}</h1>
 
       <div className="rounded-2 border border-border bg-bg-2 p-3 text-sm text-text">
@@ -187,7 +187,7 @@ export function ClipComposer() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             data-testid="clips-use-picker"
-            className="tap mt-2 min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text"
+            className="tap mt-2 min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {t("clips.camera.usePicker")}
           </button>
@@ -212,7 +212,7 @@ export function ClipComposer() {
       <button
         type="button"
         data-testid="clips-record-button"
-        className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text"
+        className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         onClick={async () => {
           const media = navigator.mediaDevices;
           if (!media?.getUserMedia) {
@@ -278,7 +278,7 @@ export function ClipComposer() {
           type="button"
           onClick={onRetry}
           data-testid="clips-retry"
-          className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text"
+          className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {t("clips.compose.retry")}
         </button>
@@ -288,7 +288,7 @@ export function ClipComposer() {
           onClick={() => void onSubmit()}
           disabled={!file || phase === "creating" || phase === "uploading"}
           data-testid="clips-submit"
-          className="tap min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-surface disabled:opacity-50"
+          className="tap min-h-11 w-full rounded-full bg-primary px-4 py-2 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"
         >
           {t("clips.compose.submit")}
         </button>

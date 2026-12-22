@@ -108,6 +108,64 @@
         "emptyTitle": "No offers in this view",
         "emptyBody": "Widen the filters or wait until vendors publish bundles and promotions."
       }
+    },
+    "views": {
+      "ordersToday": {
+        "title": "Today's orders",
+        "subtitle": "Orders placed since midnight Lusaka time, grouped by status. Read-only.",
+        "dayLabel": "Lusaka day {day}",
+        "statusHeading": "By status",
+        "listHeading": "Newest first",
+        "empty": "No orders yet today.",
+        "loading": "Loading today's orders…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view orders.",
+        "error": "Could not load today's orders.",
+        "openOrder": "Open order",
+        "statuses": {
+          "placed": "Placed",
+          "confirmed": "Confirmed",
+          "processing": "Processing",
+          "ready": "Ready",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "completed": "Completed",
+          "cancelled": "Cancelled"
+        }
+      },
+      "serviceRequests": {
+        "title": "Open service requests",
+        "subtitle": "Jobs open for quotes — no actions from this view. Read-only.",
+        "empty": "No open service requests.",
+        "loading": "Loading open requests…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view service requests.",
+        "error": "Could not load service requests.",
+        "quotes": "{count, plural, one {# quote} other {# quotes}}"
+      },
+      "returnsInProgress": {
+        "title": "Returns in progress",
+        "subtitle": "Return requests awaiting completion. Read-only.",
+        "empty": "No returns in progress.",
+        "loading": "Loading returns…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view returns.",
+        "error": "Could not load returns.",
+        "lane": "Lane {lane}",
+        "openOrder": "Open order"
+      },
+      "whatsappOutbox": {
+        "title": "WhatsApp outbox",
+        "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
+        "empty": "No WhatsApp outbox rows.",
+        "loading": "Loading outbox…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view the outbox.",
+        "error": "Could not load the WhatsApp outbox.",
+        "destination": "To {masked}",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+        "nextRetry": "Next retry {at}"
+      }
     }
   },
   "hubs": {
@@ -348,6 +406,21 @@
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
       "enabled": "Status",
+      "moneyHint": "Flags marked money risk require a confirmation step before they change.",
+      "riskMoney": "Money risk",
+      "groups": {
+        "launch": "Launch and access",
+        "payments": "Payments and money movement",
+        "checkout": "Checkout and promotions",
+        "catalog": "Catalog releases",
+        "events": "Events",
+        "services": "Services",
+        "vendor": "Vendor platform",
+        "social": "Social and clips",
+        "engagement": "Engagement and notifications",
+        "operations": "Operations and analytics",
+        "other": "Other"
+      },
       "saveError": "Could not update this flag. Try again."
     },
     "categories": {
