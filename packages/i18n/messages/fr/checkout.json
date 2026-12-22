@@ -73,7 +73,7 @@
     "unavailableConflictLine": "Article indisponible ({id}…)",
     "unavailableInactiveLine": "Plus disponible",
     "summaryHeading": "Récapitulatif",
-    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
+    "pilotOrderLimit": "Une seule commande ne peut pas dépasser {limit} pendant notre pilote. Ce contrôle ne tient compte que des articles et des frais de plateforme ; nous vérifions à nouveau avec la livraison au paiement. Veuillez réduire votre panier.",
     "sellerIndex": "Vendeur {index} sur {total}",
     "mergeRecoveryTitle": "Vérifiez votre panier",
     "mergeRecoveryBody": "Vous avez ajouté des articles avant de vous connecter. Rien n'a été retiré. Choisissez ce que vous gardez.",
@@ -124,7 +124,10 @@
       "weeks": "dans environ {count} semaines",
       "oneMonth": "dans environ un mois",
       "months": "dans environ {count} mois"
-    }
+    },
+    "loading": "Chargement de votre panier…",
+    "quotedPriceBadge": "Prix sur devis",
+    "rfqMergeReview": "Veuillez vérifier votre panier. Un prix demandé nécessite votre attention."
   },
   "checkout": {
     "pageTitle": "Paiement",
@@ -161,10 +164,10 @@
       "generic": "Cela n'a pas marché. Vérifiez le code et réessayez.",
       "skippedLoggedIn": "Utilisation du numéro de téléphone de votre compte",
       "needPhone": "Ajoutez votre numéro pour continuer. Vous recevrez les mises à jour de commande dans l'application, et par e-mail si votre compte en dispose.",
-      "savePhone": "Save number and continue",
-      "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
-      "phoneMismatch": "That number doesn't match the one on your account. Use your account number, or update it in Account settings.",
+      "savePhone": "Enregistrer le numéro et continuer",
+      "saveFailed": "Impossible de continuer. Vérifiez votre connexion et réessayez.",
+      "phoneTaken": "Ce numéro est déjà associé à un autre compte. Utilisez un autre numéro ou connectez-vous avec celui-ci.",
+      "phoneMismatch": "Ce numéro ne correspond pas à celui de votre compte. Utilisez le numéro de votre compte ou mettez-le à jour dans les paramètres.",
       "needContactPhone": "Ajoutez un numéro de téléphone pour que le vendeur ou le livreur puisse vous appeler au sujet de votre retrait ou livraison.",
       "contactOnlyNote": "Nous utilisons ce numéro uniquement pour vous appeler au sujet de cette commande. Les remboursements sont envoyés au numéro Mobile Money utilisé pour payer.",
       "saveContactPhone": "Enregistrer le numéro et continuer",
@@ -204,7 +207,10 @@
         "cutoffMadeToOrder": "Les articles faits sur mesure partent quand ils sont prêts. Chaque article indique le nombre de jours.",
         "promiseToday": "Livraison aujourd'hui, {start}–{end}",
         "promiseTomorrow": "Livraison demain, {start}–{end}",
-        "promiseLater": "Livraison le {date}, {start}–{end}"
+        "promiseLater": "Livraison le {date}, {start}–{end}",
+        "cutoffTitle": "Quand arrivera ma commande ?",
+        "cutoffBefore": "Livraison à Lusaka. Si la boutique confirme votre commande avant 14h00, elle part aujourd'hui. La plupart des commandes arrivent le lendemain.",
+        "cutoffAfter": "La boutique a confirmé après 14h00, votre commande partira donc demain. La plupart des commandes arrivent le surlendemain."
       },
       "notOffered": "Ce vendeur ne propose pas cette option de remise pour un article de votre panier.",
       "pickupUnavailable": "Ce vendeur ne propose pas le retrait pour cet article. Choisissez la livraison, ou un vendeur qui propose le retrait.",
@@ -281,10 +287,10 @@
       },
       "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
       "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
-      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
-      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
-      "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
+      "pilotOrderLimit": "Une seule commande ne peut pas dépasser {limit} pendant notre pilote. Veuillez réduire votre panier.",
+      "pilotDailyLimit": "Vous pouvez passer jusqu'à {limit} de commandes par jour pendant notre pilote. Il vous reste {remaining} aujourd'hui.",
+      "pilotPlatformLimit": "Nous avons atteint la limite quotidienne de commandes de notre pilote. Veuillez réessayer demain.",
+      "codOpenOrderLimit": "Vous ne pouvez avoir qu'une seule commande en paiement à la livraison en cours pendant notre pilote. Attendez qu'elle soit livrée ou payez par Mobile Money ou carte."
     },
     "review": {
       "title": "Vérifiez votre commande",
@@ -334,7 +340,7 @@
       "typeEventTickets": "Billets d'événement",
       "ticketLine": "{type} × {qty}",
       "platformFee": "Frais de service billetterie",
-      "discount": "Coupon {code}",
+      "discount": "Code promo {code}",
       "estimatedReady": "Prêt vers le {date}",
       "estimatedDelivery": "Livraison estimée vers le {date}"
     },
@@ -374,7 +380,8 @@
         "contactCta": "Nous contacter",
         "continueShopping": "Continuer les achats"
       },
-      "neutralTitle": "Votre commande"
+      "neutralTitle": "Votre commande",
+      "ticketUnavailableBody": "Le paiement de ce billet ne peut pas être relancé pour cette commande. Consultez votre commande pour plus de détails."
     },
     "ussd": {
       "title": "Vérifiez votre téléphone",
@@ -473,6 +480,28 @@
         "tooMany": "Trop de modifications. Attendez quelques minutes.",
         "featureUnavailable": "Les cadeaux ne sont pas encore disponibles."
       }
+    },
+    "group": {
+      "providerLabel": "Prestataire",
+      "pageTitle": "Finalisez votre paiement",
+      "loading": "Chargement du paiement…",
+      "error": "Impossible d'ouvrir ce paiement. Vérifiez votre connexion Internet et réessayez.",
+      "loginRequired": "Connectez-vous pour payer",
+      "forbidden": "Ce paiement appartient à un autre compte. Connectez-vous avec le compte utilisé pour la réservation.",
+      "notFound": "Nous n'avons pas trouvé ce paiement. Il a peut-être été supprimé.",
+      "expired": "Le délai pour ce paiement a expiré. Retournez à l'événement ou à la prestation et recommencez.",
+      "notPayable": "Ce paiement est déjà réglé ou clôturé. Ouvrez votre commande pour en savoir plus.",
+      "ticketHeading": "Billets d'événement",
+      "serviceHeading": "Réservation de service",
+      "subtotal": "Billets",
+      "platformFee": "Frais de réservation",
+      "total": "Total à payer",
+      "serviceNote": "C'est le montant à régler maintenant, selon le devis que vous avez accepté.",
+      "payCta": "Payer {amount}",
+      "viewOrder": "Voir ma commande",
+      "viewTickets": "Voir mes billets",
+      "viewJob": "Retour à la prestation",
+      "tierLine": "{tier} × {qty}"
     }
   },
   "variant": {

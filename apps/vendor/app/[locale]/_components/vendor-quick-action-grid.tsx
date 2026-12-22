@@ -85,7 +85,7 @@ export function VendorQuickActionGrid({ locale, kycCapabilities }: VendorQuickAc
             <Link
               key={action.key}
               href={action.href}
-              className={`card-lift press-scale flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface p-3 text-center shadow-1 focus-visible:outline-none focus-visible:shadow-focusRing ${action.key === "payouts" ? "col-span-2 sm:col-span-1" : ""}`}
+              className="card-lift press-scale flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface p-3 text-center shadow-1 focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               <VendorActionIcon hue={hue} size={48}>
                 <Icon className="size-6" duotone aria-hidden />

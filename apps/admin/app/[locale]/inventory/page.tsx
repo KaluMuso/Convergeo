@@ -11,5 +11,9 @@ export async function generateMetadata({ params }: MetaProps): Promise<Metadata>
 }
 
 export default function InventoryPage() {
-  return <OversightList kind="inventory" />;
+  return (
+    <div className="min-w-0 max-w-full overflow-x-hidden" data-testid="admin-inventory-page">
+      <OversightList kind="inventory" />
+    </div>
+  );
 }

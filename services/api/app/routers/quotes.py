@@ -16,6 +16,7 @@ from app.schemas.base import NgweeInt, StrictModel
 from app.services.moderation.contact_strip import strip_contacts
 from app.services.notifications.dedupe import build_dedupe_key
 from app.services.rfq.broadcast import RFQ_MATCH_EVENT, match_providers
+from app.services.rfq.quote_expiry import quote_effective_status
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
@@ -246,14 +247,14 @@ def _assert_provider_matched(
         )
 
 
-def _serialize_quote_row(row: dict[str, Any]) -> QuoteItem:
+def _serialize_quote_row(row: dict[str, Any], *, now: datetime | None = None) -> QuoteItem:
     return QuoteItem(
         id=str(row["id"]),
         job_id=str(row["job_id"]),
         provider_vendor_id=str(row["provider_vendor_id"]),
         amount_ngwee=int(row["amount_ngwee"]),
         message=row.get("message"),
-        status=str(row["status"]),
+        status=quote_effective_status(row, now=now),
         expires_at=str(row["expires_at"]) if row.get("expires_at") else None,
         created_at=str(row["created_at"]),
         provider=None,
@@ -266,23 +267,6 @@ def _load_quote(client: Any, quote_id: str) -> dict[str, Any]:
     if row is None:
         raise AppError(code="not_found", message="Quote not found", http_status=404)
     return row
-
-
-def _expire_stale_quotes(client: Any, *, job_id: str) -> None:
-    now = datetime.now(tz=UTC)
-    response = (
-        client.table("job_quotes")
-        .select("id, expires_at, status")
-        .eq("job_id", job_id)
-        .eq("status", "submitted")
-        .execute()
-    )
-    for row in _rows(response):
-        expires_at = _parse_timestamp(str(row["expires_at"]) if row.get("expires_at") else None)
-        if expires_at is not None and expires_at <= now:
-            client.table("job_quotes").update({"status": "expired"}).eq("id", str(row["id"])).eq(
-                "status", "submitted"
-            ).execute()
 
 
 def _quote_is_compare_visible(row: dict[str, Any], *, now: datetime | None = None) -> bool:
@@ -301,6 +285,8 @@ def _quote_is_compare_visible(row: dict[str, Any], *, now: datetime | None = Non
 def _enrich_quotes_for_compare(
     client: Any,
     quote_rows: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
 ) -> list[QuoteItem]:
     vendor_ids = sorted(
         {str(row["provider_vendor_id"]) for row in quote_rows if row.get("provider_vendor_id")}
@@ -332,7 +318,7 @@ def _enrich_quotes_for_compare(
             rating_count=rating_count,
             response_time_tier=response_tiers.get(vendor_id),
         )
-        item = _serialize_quote_row(row)
+        item = _serialize_quote_row(row, now=now)
         item = item.model_copy(update={"provider": provider})
         items.append(item)
 
@@ -594,7 +580,7 @@ def list_job_quotes(
 ) -> JobQuotesResponse:
     job = _load_job(service_client.client, job_id)
     client = service_client.client
-    _expire_stale_quotes(client, job_id=job_id)
+    read_now = datetime.now(tz=UTC)
 
     is_owner = str(job.get("customer_id")) == current_user.id
     vendor: dict[str, Any] | None = None
@@ -614,15 +600,15 @@ def list_job_quotes(
     quote_rows = _rows(quotes_response)
 
     if is_owner:
-        visible_rows = [row for row in quote_rows if _quote_is_compare_visible(row)]
-        items = _enrich_quotes_for_compare(client, visible_rows)
+        visible_rows = [row for row in quote_rows if _quote_is_compare_visible(row, now=read_now)]
+        items = _enrich_quotes_for_compare(client, visible_rows, now=read_now)
         return JobQuotesResponse(job_id=job_id, view="customer_compare", items=items)
 
     assert vendor is not None
     vendor_id = str(vendor["id"])
     _assert_provider_matched(service_client, job=job, vendor_id=vendor_id)
     own_rows = _filter_provider_own_quotes(quote_rows, vendor_id=vendor_id)
-    items = [_serialize_quote_row(row) for row in own_rows]
+    items = [_serialize_quote_row(row, now=read_now) for row in own_rows]
     return JobQuotesResponse(job_id=job_id, view="provider_own", items=items)
 
 
@@ -643,12 +629,13 @@ def withdraw_quote(
             message="You may only withdraw your own quotes",
             http_status=403,
         )
-    if str(quote.get("status")) != "submitted":
+    status = quote_effective_status(quote)
+    if status != "submitted":
         raise AppError(
             code="invalid_transition",
             message="Only submitted quotes can be withdrawn",
             http_status=409,
-            details={"status": quote.get("status")},
+            details={"status": status},
         )
 
     update_response = (
@@ -689,12 +676,13 @@ def decline_quote(
             message="Only the job owner may decline quotes",
             http_status=403,
         )
-    if str(quote.get("status")) != "submitted":
+    status = quote_effective_status(quote)
+    if status != "submitted":
         raise AppError(
             code="invalid_transition",
             message="Only submitted quotes can be declined",
             http_status=409,
-            details={"status": quote.get("status")},
+            details={"status": status},
         )
 
     update_payload: dict[str, Any] = {"status": "declined"}

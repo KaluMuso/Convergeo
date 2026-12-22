@@ -15,7 +15,9 @@
     "signOut": "Se déconnecter",
     "signingOut": "Déconnexion…",
     "following": "Abonnements",
-    "rewards": "Récompenses"
+    "rewards": "Récompenses",
+    "people": "Personnes",
+    "quotes": "Devis produits"
   },
   "business": {
     "title": "Mode entreprise",
@@ -56,12 +58,14 @@
     "localeLabel": "Langue",
     "phoneLabel": "Numéro de mobile",
     "phoneHelp": "Votre numéro de mobile vérifié lors de la connexion.",
+    "phoneComingSoon": "La mise à jour du téléphone arrive bientôt",
+    "phoneNone": "Aucun numéro de téléphone ajouté pour le moment.",
     "save": "Enregistrer les modifications",
     "saving": "Enregistrement…",
     "updated": "Profil mis à jour pour {name}",
     "error": "Impossible d'enregistrer votre profil. Veuillez réessayer.",
     "phoneFlow": {
-      "phoneAddHelp": "Ajoutez votre numéro mobile pour que nous puissions vous joindre au sujet de vos commandes. Nous vous enverrons un code par SMS pour le confirmer.",
+      "phoneAddHelp": "Ajoutez votre numéro mobile pour que nous puissions vous joindre au sujet de vos commandes. Nous vous enverrons un code sur WhatsApp pour le confirmer.",
       "phoneAdd": "Ajouter un numéro",
       "phoneChange": "Changer de numéro",
       "phoneCancel": "Annuler",
@@ -79,7 +83,7 @@
       "phoneInvalid": "Ce numéro semble incorrect. Saisissez un numéro zambien comme 97X XXX XXX.",
       "phoneTaken": "Ce numéro est déjà lié à un autre compte.",
       "phoneSendFailed": "Nous n'avons pas pu envoyer le code. Vérifiez votre réseau et réessayez.",
-      "phoneSmsUnavailable": "Les codes par SMS ne sont pas disponibles pour le moment, nous ne pouvons donc pas encore confirmer un numéro. Réessayez plus tard.",
+      "phoneSmsUnavailable": "Les codes WhatsApp ne sont pas disponibles pour le moment, nous ne pouvons donc pas encore confirmer un numéro. Réessayez plus tard.",
       "phoneWrongCode": "Ce code est incorrect. Vérifiez le code sur votre téléphone et réessayez.",
       "phoneExpired": "Ce code a expiré. Appuyez sur Envoyer un nouveau code.",
       "phoneThrottled": "Trop d'essais. Attendez {seconds}s, puis réessayez.",
@@ -195,7 +199,8 @@
       "submit": "Supprimer définitivement mon compte",
       "success": "Compte supprimé",
       "returnToLogin": "Votre compte a été supprimé. Retour à la connexion",
-      "error": "Nous n'avons pas pu supprimer votre compte. Vérifiez le code et réessayez."
+      "error": "Nous n'avons pas pu supprimer votre compte. Vérifiez le code et réessayez.",
+      "emailRequired": "Votre compte n'a pas d'adresse e-mail, nous ne pouvons donc pas envoyer de code de confirmation. Contactez le support pour supprimer votre compte."
     },
     "deliveryConsent": {
       "title": "Partage avec les partenaires de livraison",
@@ -246,7 +251,10 @@
     "helpTitle": "Aide",
     "helpBody": "Guides pour commandes, paiements et compte.",
     "helpCta": "Centre d’aide",
-    "deviceNote": "Les enregistrés et vus récemment restent sur cet appareil. Ce n’est pas une réserve de stock ni de prix."
+    "deviceNote": "Les enregistrés et vus récemment restent sur cet appareil. Ce n’est pas une réserve de stock ni de prix.",
+    "vendorPortalTitle": "Outils vendeur",
+    "vendorPortalBody": "Vous vendez sur Convergeo. Ouvrez votre application vendeur pour gérer vos produits, commandes et revenus.",
+    "vendorPortalCta": "Ouvrir l'application vendeur"
   },
   "saved": {
     "title": "Articles enregistrés",
@@ -360,5 +368,62 @@
     "errors": {
       "rateLimited": "Trop de requêtes. Réessayez dans un instant."
     }
+  },
+  "listingQuotes": {
+    "list": {
+      "title": "Demandes de devis produits",
+      "intro": "Devis officiels des vendeurs pour les produits que vous avez demandés.",
+      "emptyTitle": "Aucun devis produit pour le moment",
+      "emptyBody": "Demandez un devis personnalisé depuis une page produit lorsque vous souhaitez négocier un tarif.",
+      "browseCta": "Parcourir les produits",
+      "posted": "Demandé le {date}",
+      "status": "Statut : {status}",
+      "quotedPrice": "Prix proposé : {amount}",
+      "viewCta": "Voir le devis"
+    },
+    "detail": {
+      "title": "Demande de devis",
+      "back": "Retour aux devis produits",
+      "statusLabel": "Statut",
+      "requestLabel": "Votre demande",
+      "quotedPrice": "Prix proposé : {amount}",
+      "validUntil": "Valable jusqu'au {date}",
+      "pendingBody": "Le vendeur prépare un devis officiel. Nous vous préviendrons dès qu'il sera prêt.",
+      "expiredBody": "Ce devis a expiré avant votre acceptation. Contactez le vendeur pour obtenir un nouveau tarif.",
+      "acceptedBody": "Vous avez accepté ce devis. Il devrait apparaître dans votre panier au tarif convenu.",
+      "rejectedBody": "Ce devis a été refusé ou annulé.",
+      "viewCart": "Voir le panier"
+    },
+    "status": {
+      "pending": "En attente",
+      "quoted": "Devis reçu",
+      "quoted_expired": "Expiré",
+      "accepted": "Accepté",
+      "rejected": "Refusé",
+      "error": "Indisponible"
+    },
+    "accept": {
+      "title": "Accepter le devis",
+      "intro": "Ajoutez ce tarif négocié à votre panier. Le paiement utilisera le montant du devis, et non le prix affiché.",
+      "quotedPriceLabel": "Prix proposé",
+      "confirmCta": "Accepter le devis et ajouter au panier",
+      "submitting": "Ajout au panier…",
+      "successTitle": "Devis ajouté au panier",
+      "successBody": "Votre panier contient désormais cet article au tarif convenu.",
+      "viewCart": "Voir le panier",
+      "errors": {
+        "expired": "Ce devis a expiré. Demandez un nouveau tarif au vendeur.",
+        "invalidStatus": "Ce devis ne peut plus être accepté.",
+        "signInRequired": "Connectez-vous pour accepter ce devis.",
+        "rateLimited": "Trop de tentatives. Veuillez patienter et réessayer.",
+        "generic": "Impossible d'ajouter le devis à votre panier. Réessayez."
+      }
+    }
+  },
+  "errorPage": {
+    "title": "Une erreur s'est produite",
+    "body": "Impossible de charger cette page.",
+    "retry": "Réessayer",
+    "back": "Retour au compte"
   }
 }

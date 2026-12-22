@@ -249,3 +249,7 @@ Every other key in both subtrees (tier names, delivery/revision ICU plurals, pre
 - The `zh` picker stays hidden unless `NEXT_PUBLIC_EXTRA_LOCALES` includes `zh`; `zh` pages are `noindex` and not in the sitemap.
 - Vendor namespace patches for zh-Hans have not been supplied yet; vendor `zh` is unchanged.
 - Money/policy strings (K300 payout threshold, COD K500, change of mind) must be checked first.
+
+## Staging-only machine drafts (Grok patches)
+
+Unchecked Bemba/Nyanja drafts live in `packages/i18n/staging-overlay/{bem,nya}/{namespace}.json` (values keep the "⚠ " prefix). `loadNamespace` merges them over the normal catalog only when `NEXT_PUBLIC_I18N_STAGING_OVERLAY=1` and `VERCEL_ENV` is not `production`. Production never loads them. To promote a draft after a native speaker signs it off, move the checked text into `messages/{locale}/{namespace}.json` and remove it from the overlay.

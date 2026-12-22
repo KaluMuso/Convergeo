@@ -18,13 +18,13 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay cash when your order arrives. Online payment is coming soon.",
+      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
+      "fallbackTitle": "Gulani zinthu mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
@@ -60,7 +60,8 @@
     },
     "meta": {
       "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
-      "title": "Pezani Zambia"
+      "title": "Pezani Zambia",
+      "titleProducts": "Gulani zinthu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
@@ -104,7 +105,7 @@
     },
     "trust": {
       "ariaLabel": "⚠ Chifukwa chiyeni mugule pa Convergeo",
-      "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
+      "escrow": "⚠ You pay → Held by Convergeo → Released",
       "fulfillment": "⚠ Delivery ku Lusaka. Pickup pomwe shop imapereka.",
       "returns": "⚠ Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "sellers": "Ma-profiles a ogulitsa ndi status yomwe mungaone"
@@ -364,7 +365,7 @@
     },
     "support": {
       "heading": "⚠ Need help from Convergeo?",
-      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00. Closed Sundays and public holidays.",
       "phone": "⚠ Call support",
       "whatsapp": "⚠ WhatsApp support",
       "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."

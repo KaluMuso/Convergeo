@@ -211,6 +211,7 @@ REVIEWED_SUFFIX = (
     "20261219200000_vendor_business_archetypes_transporter_institution.sql",
     # Wholesale buyer flag (seeded OFF; documented down).
     "20261220120000_wholesale_buyer_flag.sql",
+    "20261221220000_whatsapp_otp_send_limit.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
     "20261222200000_private_artifacts_bucket.sql",
 )
@@ -807,9 +808,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 238 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 239 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 238 source migrations",
+            "disposable copy does not match 239 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -895,7 +896,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 238 migrations",
+                        "error: disposable failure cleanup could not restore 239 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1265,7 +1266,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 238 migrations"
+                    "normal full replay did not restore 239 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

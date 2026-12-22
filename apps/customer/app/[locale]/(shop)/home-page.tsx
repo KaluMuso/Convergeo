@@ -40,6 +40,7 @@ import {
   HomeFeed,
   loadHomeFeedFirstPage,
 } from "./_components/home-feed/home-feed";
+import { HomeMobileFooter } from "./_components/home-feed/home-mobile-footer";
 import {
   HomeListingStream,
   listingIdsOf,
@@ -107,14 +108,19 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   }
   const resolvedSearchParams = await searchParams;
   const merchPreview = readMerchPreviewParam(resolvedSearchParams);
-  const t = await getCatalogTranslator(locale);
+  const [t, availability] = await Promise.all([
+    getCatalogTranslator(locale),
+    getStorefrontAvailability(),
+  ]);
+  const productsOnly = !availability.services && !availability.events;
+  const title = t(productsOnly ? "home.meta.titleProducts" : "home.meta.title");
 
   return {
-    title: t("home.meta.title"),
+    title,
     description: t("home.meta.description"),
     alternates: buildCanonicalAlternates(locale),
     openGraph: {
-      title: t("home.meta.title"),
+      title,
       description: t("home.meta.description"),
       type: "website",
       locale,
@@ -504,6 +510,16 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       <Suspense fallback={<HomeRailFallback testId="home-rails-fallback" rows={2} />}>
         <HomeLowerSections />
       </Suspense>
+      <HomeMobileFooter
+        locale={locale}
+        labels={{
+          navLabel: t("home.mobileFooter.navLabel"),
+          terms: t("home.mobileFooter.terms"),
+          returns: t("home.mobileFooter.returns"),
+          help: t("home.mobileFooter.help"),
+          contact: t("home.mobileFooter.contact"),
+        }}
+      />
       <LazyHomeBackToTop label={t("plp.backToTop")} />
     </div>
   );

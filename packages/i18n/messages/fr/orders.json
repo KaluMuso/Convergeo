@@ -88,9 +88,9 @@
     "refunded": "Votre argent retourne sur votre Mobile Money.",
     "cod": "Payez en espèces à la réception de votre commande.",
     "strip": {
-      "paid": "You paid",
-      "held": "Held by Convergeo",
-      "released": "Released"
+      "paid": "Vous avez payé",
+      "held": "Conservé par Convergeo",
+      "released": "Versé"
     }
   },
   "pickup": {
@@ -99,7 +99,7 @@
     "pinLabel": "Ou donnez ce numéro",
     "stubBody": "Votre code de retrait s'affiche ici quand le vendeur a préparé la commande.",
     "pinAria": "PIN de retrait : {pin}",
-    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
+    "qrRefreshing": "Actualisation de votre code. S'il n'apparaît pas, communiquez plutôt votre code PIN au vendeur."
   },
   "invoice": {
     "title": "Reçu de paiement (pas une facture fiscale)",
@@ -272,7 +272,9 @@
       "operatorUnsupported": "Ce numéro ne peut pas recevoir la demande. Utilisez un numéro MTN ou Airtel.",
       "inFlight": "Une demande est déjà sur votre téléphone. Approuvez-la ou patientez un instant.",
       "generic": "Une erreur s'est produite. Vérifiez votre connexion et réessayez."
-    }
+    },
+    "attemptsLeftOne": "{count} essai restant",
+    "attemptsLeftOther": "{count} essais restants"
   },
   "gift": {
     "title": "C'est un cadeau",
@@ -301,5 +303,33 @@
     "priceChangeTitle": "Les prix ont changé depuis votre dernière commande",
     "priceChangeLine": "{title} : avant {previous}, maintenant {current}",
     "goToCart": "Vérifier le panier et commander"
+  },
+  "courier": {
+    "title": "Livraison par coursier",
+    "courier": "Coursier",
+    "reference": "Numéro de livraison",
+    "statuses": {
+      "requested": "Recherche d'un coursier",
+      "accepted": "Coursier trouvé",
+      "picked_up": "En route vers vous",
+      "delivered": "Livrée",
+      "failed": "Le coursier n'a pas pu livrer",
+      "cancelled": "Livraison annulée"
+    },
+    "codDue": "Payez {amount} en espèces au coursier à la réception de vos articles.",
+    "handoverTitle": "Votre code de remise",
+    "handoverBody": "Vérifiez d'abord vos articles, puis donnez ce code au coursier. Cela nous confirme la réception et nous payons le vendeur.",
+    "handoverAria": "Code de remise {code}",
+    "failedBody": "Nous tenterons une nouvelle livraison et vous tiendrons informé ici."
+  },
+  "error": {
+    "title": "Impossible de charger les commandes",
+    "body": "Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "pagination": {
+    "previous": "Précédent",
+    "next": "Suivant",
+    "page": "Page {page} sur {total}"
   }
 }

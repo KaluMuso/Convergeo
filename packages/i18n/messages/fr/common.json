@@ -13,7 +13,8 @@
     "loading": "Chargement…",
     "retry": "Réessayer",
     "servicesComingSoon": "Les services arrivent bientôt. La réservation ouvrira dès que tout sera prêt.",
-    "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt."
+    "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt.",
+    "featureUnavailable": "Cette fonctionnalité n'est pas disponible pour le moment."
   },
   "errorPage": {
     "code": "500",
@@ -132,26 +133,27 @@
   },
   "value": {
     "share": {
-      "label": "Share on WhatsApp"
+      "label": "Partager sur WhatsApp"
     },
     "save": {
-      "add": "Save",
-      "remove": "Remove from saved",
-      "savedAnnounce": "Saved to your list"
+      "add": "Enregistrer",
+      "remove": "Retirer des favoris",
+      "savedAnnounce": "Enregistré dans votre liste"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Convergeo",
-      "escrow": "Held by Convergeo until you're happy",
-      "verified": "Verified sellers",
-      "returns": "Returns policy",
+      "ariaLabel": "Pourquoi il est sûr d'acheter sur Convergeo",
+      "escrow": "Conservé par Convergeo jusqu'à votre satisfaction",
+      "verified": "Vendeurs vérifiés",
+      "returns": "Politique de retour",
       "momoCod": "Payez avec Mobile Money ou par carte"
     },
     "recentlyViewed": {
-      "title": "Recently viewed",
-      "viewProduct": "View {name}"
+      "title": "Consultés récemment",
+      "viewProduct": "Voir {name}"
     },
     "listing": {
-      "sellersFrom": "{count} sellers from {price}"
+      "sellersFrom": "{count} vendeurs à partir de {price}",
+      "deliversToday": "Livraison à Lusaka"
     }
   },
   "apiErrors": {

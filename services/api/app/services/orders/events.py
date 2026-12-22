@@ -20,6 +20,11 @@ _MONEY_KEYS: tuple[str, ...] = (
 )
 
 
+def _short_reference(order_id: str) -> str:
+    """Short order number customers see (``2D9521A0``); never the full UUID."""
+    return order_id.replace("-", "")[:8].upper()
+
+
 def _single_row(response: Any) -> dict[str, Any] | None:
     data = getattr(response, "data", None)
     if isinstance(data, dict):
@@ -87,7 +92,7 @@ def emit_order_lifecycle(
 
     payload: dict[str, Any] = {
         "order_id": order_id,
-        "order_reference": str(order_row.get("reference") or order_row.get("id") or ""),
+        "order_reference": str(order_row.get("reference") or _short_reference(order_id)),
     }
     for key in _MONEY_KEYS:
         value = order_row.get(key)

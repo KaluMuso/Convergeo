@@ -26,7 +26,7 @@ export function PeopleSubnav({ locale, requestBadge = 0 }: PeopleSubnavProps) {
             key={link.key}
             href={href}
             className={[
-              "inline-flex min-h-11 items-center rounded px-4 text-sm font-medium",
+              "inline-flex min-h-11 items-center rounded px-4 text-sm font-medium focus-visible:outline-none focus-visible:shadow-focusRing",
               active
                 ? "bg-primary text-surface"
                 : "border border-border bg-surface text-text hover:bg-bg-2",
