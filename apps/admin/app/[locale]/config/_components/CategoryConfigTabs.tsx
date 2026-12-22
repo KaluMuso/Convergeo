@@ -8,6 +8,8 @@ import { TaxonomySlugTreeEditor } from "./TaxonomySlugTreeEditor";
 
 type TabKey = "product" | "service" | "event";
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 const TABS: { key: TabKey; testId: string }[] = [
   { key: "product", testId: "category-tab-product" },
   { key: "service", testId: "category-tab-service" },
@@ -19,8 +21,12 @@ export function CategoryConfigTabs() {
   const [active, setActive] = useState<TabKey>("product");
 
   return (
-    <div className="space-y-4">
-      <div role="tablist" aria-label={t("umbrellaTabsLabel")} className="admin-segmented">
+    <div className="min-w-0 max-w-full space-y-4">
+      <div
+        role="tablist"
+        aria-label={t("umbrellaTabsLabel")}
+        className="admin-segmented max-w-full"
+      >
         {TABS.map((tab) => (
           <button
             key={tab.key}
@@ -28,7 +34,7 @@ export function CategoryConfigTabs() {
             role="tab"
             aria-selected={active === tab.key}
             data-testid={tab.testId}
-            className={active === tab.key ? "is-active" : "border border-transparent text-text"}
+            className={`${active === tab.key ? "is-active" : "border border-transparent text-text"} ${FOCUS_RING}`}
             onClick={() => setActive(tab.key)}
           >
             {t(`umbrellaTabs.${tab.key}`)}

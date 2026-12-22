@@ -26,6 +26,8 @@ const PLATFORM_LABEL_KEYS: Record<string, string> = {
 
 const DANGEROUS_KEYS = new Set(["cod_cap_ngwee"]);
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function PlatformEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<PlatformConfigEntry[]>([]);
@@ -93,7 +95,7 @@ export function PlatformEditor() {
         <p className="text-sm text-danger">{error}</p>
         <button
           type="button"
-          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm"
+          className={`inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm ${FOCUS_RING}`}
           onClick={() => void load()}
         >
           {t("common.retry")}
@@ -103,43 +105,49 @@ export function PlatformEditor() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4" data-testid="platform-editor">
       <p className="text-sm text-danger">{t("platform.dangerousHint")}</p>
       <div className="space-y-3">
-        {rows.map((row) => (
-          <div
-            key={row.key}
-            className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <p className="text-sm font-medium text-text">
-                {t(PLATFORM_LABEL_KEYS[row.key] ?? "common.key")}
-              </p>
-              <p className="text-xs text-muted">{row.description}</p>
+        {rows.map((row) => {
+          const fieldLabel = t(PLATFORM_LABEL_KEYS[row.key] ?? "common.key");
+          const inputId = `platform-${row.key}`;
+          return (
+            <div
+              key={row.key}
+              className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <label htmlFor={inputId} className="text-sm font-medium text-text">
+                  {fieldLabel}
+                </label>
+                <p className="text-xs text-muted">{row.description}</p>
+              </div>
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                <input
+                  id={inputId}
+                  type="number"
+                  min={0}
+                  aria-label={fieldLabel}
+                  className={`min-h-11 w-full max-w-[8rem] rounded-md border border-border px-2 font-mono sm:w-32 ${FOCUS_RING}`}
+                  value={drafts[row.key] ?? row.value}
+                  onChange={(event) =>
+                    setDrafts((prev) => ({
+                      ...prev,
+                      [row.key]: Number(event.target.value),
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  className={`inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)] ${FOCUS_RING}`}
+                  onClick={() => requestSave(row.key)}
+                >
+                  {t("common.save")}
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min={0}
-                className="min-h-11 w-32 rounded-md border border-border px-2 font-mono"
-                value={drafts[row.key] ?? row.value}
-                onChange={(event) =>
-                  setDrafts((prev) => ({
-                    ...prev,
-                    [row.key]: Number(event.target.value),
-                  }))
-                }
-              />
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)]"
-                onClick={() => requestSave(row.key)}
-              >
-                {t("common.save")}
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <ConfirmDiffDialog
