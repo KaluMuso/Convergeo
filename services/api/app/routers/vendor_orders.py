@@ -626,6 +626,57 @@ def _execute_vendor_action(
     )
 
 
+def _announce_ready_for_pickup(
+    service_client: _ServiceRoleClient, *, order_row: dict[str, Any]
+) -> None:
+    """Mint the pickup QR + PIN and tell the buyer (or gift recipient)."""
+    order_id = str(order_row["id"])
+    # Order is now `ready`. For pickup fulfilment, mint the QR + PIN and notify
+    # the customer. Never fail the (already-committed) transition on issuance or
+    # notification problems — log and move on.
+    if str(order_row.get("fulfilment")) == "pickup":
+        try:
+            issue_result = issue_pickup_tokens(order_id=order_id)
+            gift = _gift_recipient_for_order(service_client, order_id)
+            if gift is not None:
+                # Gift: the RECIPIENT collects, so only they get the PIN. The
+                # payer (customer of record) is told it was sent, never the PIN.
+                _enqueue_gift_pickup_pin(
+                    service_client,
+                    order_id=order_id,
+                    gift=gift,
+                    version=issue_result.token_version,
+                )
+                emit_order_lifecycle(
+                    service_client.client,
+                    event="order_ready_pickup",
+                    order_row=order_row,
+                    extra={"pickup_details": f"PIN sent to {gift['recipient_name']}"},
+                )
+            else:
+                emit_order_lifecycle(
+                    service_client.client,
+                    event="order_ready_pickup",
+                    order_row=order_row,
+                    # `pickup_details` is the template's dynamic slot ({{2}}); it MUST be
+                    # present or the WhatsApp render raises. The PIN itself is never put
+                    # in the outbox: only a reference, resolved by the dispatcher at send
+                    # time. The QR token is never sent (customer order page only).
+                    extra={
+                        "pickup_details": PIN_PLACEHOLDER_DETAILS,
+                        PIN_REF_KEY: build_pin_ref(
+                            order_id=order_id, version=issue_result.token_version
+                        ),
+                    },
+                )
+        except Exception:
+            logger.warning(
+                "Pickup token issuance / notification failed after ready transition",
+                extra={"order_id": order_id},
+                exc_info=True,
+            )
+
+
 @router.get("/{order_id}", response_model=OrderDetailResponse)
 def get_vendor_order(
     order_id: str,
@@ -763,49 +814,46 @@ def ready_for_pickup_vendor_order(
         note="Order ready for pickup",
     )
 
-    # Order is now `ready`. For pickup fulfilment, mint the QR + PIN and notify
-    # the customer. Never fail the (already-committed) transition on issuance or
-    # notification problems — log and move on.
-    if str(order_row.get("fulfilment")) == "pickup":
-        try:
-            issue_result = issue_pickup_tokens(order_id=order_id)
-            gift = _gift_recipient_for_order(service_client, order_id)
-            if gift is not None:
-                # Gift: the RECIPIENT collects, so only they get the PIN. The
-                # payer (customer of record) is told it was sent, never the PIN.
-                _enqueue_gift_pickup_pin(
-                    service_client,
-                    order_id=order_id,
-                    gift=gift,
-                    version=issue_result.token_version,
-                )
-                emit_order_lifecycle(
-                    service_client.client,
-                    event="order_ready_pickup",
-                    order_row=order_row,
-                    extra={"pickup_details": f"PIN sent to {gift['recipient_name']}"},
-                )
-            else:
-                emit_order_lifecycle(
-                    service_client.client,
-                    event="order_ready_pickup",
-                    order_row=order_row,
-                    # `pickup_details` is the template's dynamic slot ({{2}}); it MUST be
-                    # present or the WhatsApp render raises. The PIN itself is never put
-                    # in the outbox: only a reference, resolved by the dispatcher at send
-                    # time. The QR token is never sent (customer order page only).
-                    extra={
-                        "pickup_details": PIN_PLACEHOLDER_DETAILS,
-                        PIN_REF_KEY: build_pin_ref(
-                            order_id=order_id, version=issue_result.token_version
-                        ),
-                    },
-                )
-        except Exception:
-            logger.warning(
-                "Pickup token issuance / notification failed after ready transition",
-                extra={"order_id": order_id},
-                exc_info=True,
-            )
+    _announce_ready_for_pickup(service_client, order_row=order_row)
 
     return action
+
+
+_CHAT_ACTION_NOTES: dict[VendorActionName, str] = {
+    "confirm": "Order confirmed by vendor",
+    "pack": "Order processing started",
+    "ready_for_pickup": "Order ready for pickup",
+    "ready_for_collection": "Order ready for courier collection",
+}
+
+
+def run_vendor_order_action(
+    service_client: _ServiceRoleClient,
+    *,
+    vendor_id: str,
+    actor_user_id: str,
+    order_id: str,
+    action: VendorActionName,
+) -> OrderActionResponse:
+    """A route-equivalent vendor step for callers without an HTTP request (WhatsApp).
+
+    Same ownership check, payment rules, customer notices and pickup PIN as the
+    app routes. Reject and ship are not offered: they need typed input, and
+    rejecting can start a refund.
+    """
+    note = _CHAT_ACTION_NOTES.get(action)
+    if note is None:
+        raise AppError(code="validation_error", message="Unsupported action", http_status=422)
+    order_row = _load_order_row(service_client, order_id)
+    _assert_vendor_owns_order(vendor_id=vendor_id, order_row=order_row)
+    response = _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=vendor_id,
+        actor_user_id=actor_user_id,
+        order_row=order_row,
+        event=ACTION_EVENT_MAP[action],
+        note=note,
+    )
+    if action == "ready_for_pickup" and str(order_row.get("fulfilment")) == "pickup":
+        _announce_ready_for_pickup(service_client, order_row=order_row)
+    return response
