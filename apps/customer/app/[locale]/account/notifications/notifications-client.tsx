@@ -21,7 +21,7 @@ export function CustomerNotificationsPage({ locale }: { locale: string }) {
   const copy = useMemo(() => buildNotificationCopy(t), [t]);
 
   return (
-    <div>
+    <div className="flex w-full max-w-full flex-col gap-4 overflow-x-clip">
       <WebPushOptIn
         request={customerNotificationsRequest}
         audience="customer"

@@ -75,7 +75,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
   }
 
   return (
-    <section className="mx-auto w-full max-w-[360px] space-y-4 p-4">
+    <section className="mx-auto w-full max-w-lg space-y-4 overflow-x-clip p-4 sm:max-w-xl">
       <Link
         href={`/${locale}/account/orders/${id}`}
         className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
@@ -110,6 +110,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
           error: t("return.error"),
           evidenceRequired: t("return.evidence.required"),
           openReturn: t("return.openReturn"),
+          loadingPreview: t("return.loading"),
         }}
       />
     </section>
