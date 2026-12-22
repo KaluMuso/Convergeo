@@ -8,7 +8,6 @@ import {
   filterAvailable,
   getStorefrontAvailability,
 } from "../../../../../lib/storefront-availability";
-import { eventStartsBeforeToday } from "../events/event-start";
 
 /** GET /directory/{vendor}/elsewhere — items from OTHER active shops. */
 export type ElsewherePayload = {
@@ -121,9 +120,7 @@ export function buildElsewhereCards({
       shop: labels.atShop(item.vendor_name),
     }));
   const events: ElsewhereCard[] = data.events
-    .filter(
-      (item) => item.slug && !exclude.has(item.id) && !eventStartsBeforeToday(item.next_starts_at),
-    )
+    .filter((item) => item.slug && !exclude.has(item.id))
     .map((item) => ({
       key: `e-${item.id}`,
       kind: "event",

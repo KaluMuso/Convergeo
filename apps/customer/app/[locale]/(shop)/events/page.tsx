@@ -17,7 +17,6 @@ import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
 import { DateFilterChips } from "../_components/events/date-filter-chips";
 import { EventGrid, type EventBrowseItem } from "../_components/events/event-grid";
-import { eventStartsBeforeToday } from "../_components/events/event-start";
 import {
   EVENT_CATEGORIES,
   type EventCategory,
@@ -253,7 +252,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   }
 
   const data = eventsResult.data;
-  const allItems = data.items.filter((item) => !eventStartsBeforeToday(item.next_starts_at));
+  const allItems = data.items;
   const total = allItems.length;
   const calendarDates = data.calendar_dates ?? [];
   const apiCategories = data.categories?.length ? data.categories : [...EVENT_CATEGORIES];

@@ -7,6 +7,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
+MAX_RUNNING_EVENT = timedelta(days=7)
 
 DateWindow = Literal["tonight", "this_weekend", "next_week", "next_month"]
 
@@ -80,15 +81,16 @@ def window_bounds(
     return next_month_window(ref)
 
 
-def started_before_lusaka_today(starts_at: datetime, now: datetime) -> bool:
-    """True when the instance's Lusaka calendar day is already over.
+def is_stale_start(starts_at: datetime, ends_at: datetime, now: datetime) -> bool:
+    """True when an earlier-day start carries an implausibly long ``ends_at``.
 
-    A long ``ends_at`` must not keep a June date on the December "upcoming" list.
-    An event that started earlier today is still today, so it stays.
+    A running event (past midnight, a multi-day festival) stays discoverable.
+    A June date whose ``ends_at`` is months ahead is bad data and is hidden.
     """
     start = starts_at if starts_at.tzinfo is not None else starts_at.replace(tzinfo=ZoneInfo("UTC"))
     current = now if now.tzinfo is not None else now.replace(tzinfo=ZoneInfo("UTC"))
-    return start.astimezone(LUSAKA_TZ).date() < current.astimezone(LUSAKA_TZ).date()
+    earlier_day = start.astimezone(LUSAKA_TZ).date() < current.astimezone(LUSAKA_TZ).date()
+    return earlier_day and ends_at - starts_at > MAX_RUNNING_EVENT
 
 
 def instance_in_bounds(starts_at: datetime, bounds: tuple[datetime, datetime]) -> bool:

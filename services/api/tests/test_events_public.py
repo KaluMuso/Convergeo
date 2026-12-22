@@ -363,6 +363,51 @@ def test_browse_hides_a_june_date_even_when_it_has_not_ended(store: FakeSupabase
     assert "june-show" not in {item.slug for item in response.items}
 
 
+@pytest.mark.parametrize(
+    ("starts", "ends", "ref"),
+    [
+        # New Year's Eve party, read after midnight.
+        (
+            "2026-12-31T20:00:00+02:00",
+            "2027-01-01T04:00:00+02:00",
+            datetime(2027, 1, 1, 0, 30, tzinfo=LUSAKA_TZ),
+        ),
+        # Three-day festival on day two.
+        (
+            "2026-12-20T10:00:00+02:00",
+            "2026-12-22T22:00:00+02:00",
+            datetime(2026, 12, 21, 16, 0, tzinfo=LUSAKA_TZ),
+        ),
+    ],
+)
+def test_browse_keeps_a_running_event_that_began_on_an_earlier_day(
+    store: FakeSupabaseStore, starts: str, ends: str, ref: datetime
+) -> None:
+    event_id = "0e000000-0000-0000-0000-0000000000f1"
+    store.events.append(_event_row(event_id=event_id, slug="running-show", title="Running"))
+    store.event_instances.append(
+        {
+            "id": "0e000000-0000-0000-0000-0000000000f2",
+            "event_id": event_id,
+            "starts_at": starts,
+            "ends_at": ends,
+            "capacity": 40,
+        }
+    )
+    store.ticket_types.append(
+        {
+            "id": "0e000000-0000-0000-0000-0000000000f3",
+            "event_id": event_id,
+            "kind": "fixed",
+            "name": "GA",
+            "price_ngwee": 20000,
+            "qty_cap": 40,
+        }
+    )
+    response = build_browse_response(store, ref=ref)
+    assert "running-show" in {item.slug for item in response.items}
+
+
 def test_browse_includes_in_progress_event(store: FakeSupabaseStore) -> None:
     # ends_at (0035) regression: an event that has STARTED but not yet ENDED must
     # stay discoverable. Before the fix the starts_at >= now filter dropped it.

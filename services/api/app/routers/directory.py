@@ -13,7 +13,6 @@ from app.schemas.offers import OfferBadgeOut
 from app.services.branches.rules import multi_branch_enabled
 from app.services.brand_theme import read_brand_theme
 from app.services.db_chunk import chunked_in_query
-from app.services.events.date_windows import started_before_lusaka_today
 from app.services.listings.availability import is_listing_available
 from app.services.listings.demo import (
     fetch_demo_event_ids,
@@ -1000,7 +999,7 @@ def _keep_live_events(
             starts = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
         except ValueError:
             continue
-        if starts.tzinfo is None or started_before_lusaka_today(starts, at) or starts < at:
+        if starts.tzinfo is None or starts < at:
             continue
         event_id = str(row.get("event_id") or "")
         if event_id not in next_start or starts < next_start[event_id]:
