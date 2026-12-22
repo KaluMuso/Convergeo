@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -23,6 +24,8 @@ class _Query:
         self._table = table
         self._world = world
         self._filters: list[tuple[str, Any]] = []
+        self._single = False
+        self._pending: dict[str, Any] | None = None
 
     def select(self, *_a: Any, **_k: Any) -> _Query:
         return self
@@ -34,10 +37,26 @@ class _Query:
     def limit(self, *_a: Any) -> _Query:
         return self
 
+    def order(self, *_a: Any, **_k: Any) -> _Query:
+        return self
+
+    def maybe_single(self) -> _Query:
+        self._single = True
+        return self
+
+    def insert(self, row: dict[str, Any]) -> _Query:
+        self._pending = row
+        return self
+
     def execute(self) -> _Resp:
+        if self._pending is not None:
+            self._world.setdefault(self._table, []).append(self._pending)
+            return _Resp([self._pending])
         rows = list(self._world.get(self._table, []))
         for column, expected in self._filters:
             rows = [row for row in rows if row.get(column) == expected]
+        if self._single:
+            return _Resp(rows[0] if rows else None)  # type: ignore[arg-type]
         return _Resp(rows)
 
 
@@ -73,7 +92,19 @@ def _world(*, enabled: bool) -> dict[str, list[dict[str, Any]]]:
         "vendors": [
             {"id": VENDOR_ID, "owner_user_id": OWNER_ID, "status": "active", "kyc_tier": 1}
         ],
-        "categories": [{"id": CATEGORY_ID, "prohibited": False, "status": "active"}],
+        "categories": [
+            {
+                "id": CATEGORY_ID,
+                "name": "Stationery",
+                "commission_key": "default",
+                "prohibited": False,
+                "status": "published",
+                "show_in_vendor": True,
+            }
+        ],
+        "vendor_listings": [
+            {"id": "old", "vendor_id": VENDOR_ID, "category_id": CATEGORY_ID},
+        ],
     }
 
 
@@ -99,30 +130,73 @@ def test_flag_off_does_not_create_a_listing(monkeypatch: pytest.MonkeyPatch) -> 
     assert called is False
 
 
-def test_add_saves_a_draft_in_ngwee(monkeypatch: pytest.MonkeyPatch) -> None:
-    _allow(monkeypatch)
-    seen: dict[str, Any] = {}
-
-    def _create(_service: Any, *, vendor: dict[str, str], body: Any) -> None:
-        seen["vendor"] = vendor
-        seen["body"] = body
-
-    monkeypatch.setattr("app.services.whatsapp.vendor_product.create_listing_for_vendor", _create)
-    client = _Client(_world(enabled=True))
-    assert (
-        handle_add_product(
-            client,
-            phone=PHONE,
-            text="add Copy paper 85.50",
-            inbound_message_id="p2",
-            photo_id="media-1",
-        )
-        is True
+def _cap(monkeypatch: pytest.MonkeyPatch, *, count: int = 1, limit: int = 5) -> None:
+    limits = SimpleNamespace(
+        listing_count=count, quota=SimpleNamespace(max_listings=limit), kyc_tier=1
     )
-    body = seen["body"]
-    assert body.publish is False
-    assert body.price_ngwee == 8550
-    assert body.title_override == "Copy paper"
-    assert body.mode == "quick_list"
-    assert seen["vendor"]["vendor_id"] == VENDOR_ID
+    monkeypatch.setattr(
+        "app.services.whatsapp.vendor_product.load_vendor_cap_limits_by_id",
+        lambda *_a, **_k: limits,
+    )
+
+
+def _drafts(client: _Client) -> list[dict[str, Any]]:
+    return [row for row in client.world["vendor_listings"] if row["id"] != "old"]
+
+
+def _add(client: _Client, message_id: str = "p2") -> bool:
+    return handle_add_product(
+        client,
+        phone=PHONE,
+        text="add Copy paper 85.50",
+        inbound_message_id=message_id,
+        photo_id="media-1",
+    )
+
+
+def test_add_saves_a_draft_through_the_real_listing_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    _cap(monkeypatch)
+    client = _Client(_world(enabled=True))
+    assert _add(client) is True
+    [draft] = _drafts(client)
+    assert draft["status"] == "draft"
+    assert draft["price_ngwee"] == 8550
+    assert draft["category_id"] == CATEGORY_ID
+    assert draft["vendor_id"] == VENDOR_ID
+    assert "media-1" not in draft["description"]
+    assert "Approve" not in draft["description"]
     assert "not for sale" in client.inserts[-1]["payload"]["body"]
+
+
+def test_a_repeated_delivery_makes_one_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    _cap(monkeypatch)
+    client = _Client(_world(enabled=True))
+    _add(client)
+    _add(client)
+    assert len(_drafts(client)) == 1
+    _add(client, "p3")
+    assert len(_drafts(client)) == 2
+
+
+def test_the_kyc_listing_cap_applies(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    _cap(monkeypatch, count=5, limit=5)
+    client = _Client(_world(enabled=True))
+    assert _add(client) is True
+    assert _drafts(client) == []
+    assert "listing limit" in client.inserts[-1]["payload"]["body"]
+
+
+def test_no_category_is_guessed_for_an_empty_shop(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    _cap(monkeypatch)
+    world = _world(enabled=True)
+    world["vendor_listings"] = []
+    client = _Client(world)
+    assert _add(client) is True
+    assert world["vendor_listings"] == []
+    assert "pick a category" in client.inserts[-1]["payload"]["body"]
