@@ -41,6 +41,7 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             text=text,
             inbound_message_id=inbound_id,
         )
-    except Exception:
-        logger.warning("whatsapp.vendor_inbound_failed", exc_info=True)
+    except Exception as exc:
+        # Type only: a database error can quote the whole row, phone and message id included.
+        logger.warning("whatsapp.vendor_inbound_failed", extra={"error_type": type(exc).__name__})
         return False
