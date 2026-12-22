@@ -362,6 +362,11 @@ export function SearchProductCard({
   );
 }
 
+/** A listing of a catalogue product is shown as that product's card. */
+function isProductCardHit(hit: SearchHit): boolean {
+  return hit.entity_kind === "product" || (hit.entity_kind === "listing" && Boolean(hit.slug));
+}
+
 function ResultsList({
   hits,
   locale,
@@ -377,8 +382,8 @@ function ResultsList({
     return null;
   }
 
-  const productHits = hits.filter((hit) => hit.entity_kind === "product");
-  const otherHits = hits.filter((hit) => hit.entity_kind !== "product");
+  const productHits = hits.filter(isProductCardHit);
+  const otherHits = hits.filter((hit) => !isProductCardHit(hit));
   const showProductGrid = preferProductGrid || productHits.length > 0;
 
   return (
