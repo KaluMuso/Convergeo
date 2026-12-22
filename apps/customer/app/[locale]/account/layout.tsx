@@ -12,6 +12,7 @@ import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
+import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
@@ -42,10 +43,11 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   setRequestLocale(locale);
   await requireAuthenticatedAccount(locale);
-  const [showPeople, showRewards, pilotHide] = await Promise.all([
+  const [showPeople, showRewards, pilotHide, availability] = await Promise.all([
     socialContactsEnabled(),
     loyaltyPointsEnabled(),
     fetchPilotHideConfig(),
+    getStorefrontAvailability(),
   ]);
 
   const baseMessages = await getMessages();
@@ -106,6 +108,9 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
             showRewards={showRewards}
             showSaved={pilotHide.wishlist}
             showBusiness={pilotHide.businessBuyers}
+            showTickets={availability.events}
+            showJobs={availability.services}
+            showQuotes={availability.services}
             labels={{
               ariaLabel: t("title"),
               overview: t("nav.overview"),
