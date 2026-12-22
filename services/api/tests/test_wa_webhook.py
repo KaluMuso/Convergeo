@@ -929,3 +929,195 @@ def test_dedupe_log_fields_never_hold_a_full_message_id() -> None:
     assert fields == {"dedupe_event_type": "opt_confirmation", "dedupe_entity_tail": wamid[-6:]}
     assert wamid not in str(fields)
     assert _dedupe_log_fields("bad") == {"dedupe_event_type": "bad", "dedupe_entity_tail": None}
+
+
+def test_unmatched_status_error_code_survives_the_json_log_formatter(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """JsonFormatter prints only a fixed list of extras, so the code must be in the message."""
+    from app.logging import JsonFormatter
+
+    payload = _status_payload(message_id=WAMID, status="failed")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["errors"] = [
+        {
+            "code": 131049,
+            "title": "Message not delivered to maintain healthy ecosystem engagement",
+            "message": f"details for {PHONE_WA}",
+            "error_data": {"details": f"recipient {PHONE_WA}"},
+        }
+    ]
+    status["pricing"] = {"category": "authentication", "billable": True}
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        response = webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    assert response.status_code == 200
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    assert len(records) == 1
+    line = JsonFormatter().format(records[0])
+    parsed = json.loads(line)
+    message = parsed["message"]
+    assert "status=failed" in message
+    assert f"id_tail={WAMID[-6:]}" in message
+    assert "meta_ts=1710000000" in message
+    assert "category=authentication" in message
+    assert "131049:Message not delivered" in message
+    for secret in (PHONE_WA, WAMID, WAMID[:-6], "details for"):
+        assert secret not in line
+
+
+def test_unmatched_status_message_handles_missing_fields(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.logging import JsonFormatter
+
+    payload = _status_payload(message_id="wamid.NONE", status="sent")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status.pop("timestamp")
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    message = json.loads(JsonFormatter().format(records[0]))["message"]
+    assert "status=sent" in message
+    assert "meta_ts=None" in message
+    assert "meta_errors=none" in message
+
+
+def test_unmatched_status_title_cannot_forge_a_log_line_or_leak_a_number(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.logging import JsonFormatter
+
+    payload = _status_payload(message_id=WAMID, status="failed")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["errors"] = [
+        {
+            "code": 131026,
+            "title": f'Bad\n{{"level":"ERROR"}} meta_ts=1 id_tail=EVIL to {PHONE_WA}\r\x00',
+        }
+    ]
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    line = JsonFormatter().format(records[0])
+    assert "\n" not in line
+    message = json.loads(line)["message"]
+    for char in ('"', "{", "}", "\n", "\r", "\x00", "="):
+        assert char not in message.split("meta_errors=", 1)[1]
+    assert PHONE_WA not in line
+    assert message.count("id_tail=") == 1
+    assert message.count("meta_ts=") == 1
+    assert "131026:Bad" in message
+
+
+_HOSTILE_TITLES = [
+    "260 971 715 270",
+    "+260-971-715-270",
+    "260.971.715.270",
+    "(260) 97 171 5270",
+    "260,971,715,270",
+    "260_971_715_270",
+    "2 6 0 9 7 1 7 1 5 2 7 0",
+    "260971\u200b715270",
+    f"see {WAMID} please",
+    "260971715270",
+]
+
+
+@pytest.mark.parametrize("title", _HOSTILE_TITLES)
+def test_unmatched_status_title_masks_numbers_and_ids_in_line_and_record(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+    title: str,
+) -> None:
+    from app.logging import JsonFormatter
+
+    payload = _status_payload(message_id=WAMID, status="failed")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["errors"] = [{"code": 131026, "title": title}]
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    records = [r for r in caplog.records if "unknown outbox message" in r.getMessage()]
+    line = JsonFormatter().format(records[0])
+    record_titles = " ".join(str(e["title"]) for e in records[0].__dict__["meta_errors"])
+    for text in (line, record_titles):
+        digits_only = "".join(ch for ch in text if ch.isdigit())
+        assert "260971715270" not in digits_only.replace("131026", "")
+        assert "wamid" not in text.lower()
+        assert WAMID[:-6] not in text
+    assert "131026" in line
+
+
+def test_unmatched_status_keeps_a_normal_title_readable() -> None:
+    from app.routers.webhooks_whatsapp import _log_safe
+
+    assert _log_safe("Error 131049 on 24 hours", 120) == "Error 131049 on 24 hours"
+
+
+def test_unmatched_status_caps_numeric_fields_and_cleans_status_extra(
+    webhook_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = _status_payload(message_id=WAMID, status="Failed\n260971715270")
+    status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
+    status["timestamp"] = "260971715270"
+    status["errors"] = [{"code": 260971715270, "title": "x"}]
+    body = json.dumps(payload).encode("utf-8")
+
+    with caplog.at_level("WARNING"):
+        webhook_client.post(
+            "/webhooks/whatsapp",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": _sign_body(body),
+            },
+        )
+
+    record = [r for r in caplog.records if "unknown outbox message" in r.getMessage()][0]
+    rendered = f"{record.getMessage()} {record.__dict__['status']} {record.__dict__['meta_errors']}"
+    assert "260971715270" not in rendered
+    assert "meta_ts=None" in record.getMessage()
+    assert "\n" not in record.__dict__["status"]

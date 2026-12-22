@@ -384,6 +384,10 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/catalog/services/{entity_id}",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
+        # Binding a vendor's WhatsApp number lets that number act for the shop.
+        "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
+        "GET /admin/vendors/{vendor_id}/whatsapp-number",
+        "PUT /admin/vendors/{vendor_id}/whatsapp-number",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
         "GET /admin/clip-pilot",
