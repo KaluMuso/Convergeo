@@ -355,6 +355,7 @@ describe("OtpForm", () => {
 
     expect(verifyOtp).toHaveBeenCalledTimes(1);
     expect(getReadyCustomerSession).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Verify" }));
 
