@@ -105,12 +105,14 @@ STATUS_UPDATE_ALLOWLIST = {
     APP_DIR / "services/kyc/state_machine.py",
     APP_DIR / "services/coupons/manage.py",
     APP_DIR / "services/returns/lane1.py",
+    # _mark_refund_failed_for_cap writes "failed" without a status compare-and-swap.
+    APP_DIR / "services/refunds/execute.py",
 }
 
 
 _RAW_STATUS_UPDATE_RE = re.compile(
     r'table\([\'"](?:orders|payments|refunds|payouts|disputes|kyc_records)[\'"]\)'
-    r"[\s\S]{0,500}?\.update\(\{[^}]*[\'\"]status[\'\"]",
+    r"[\s\S]{0,500}?\.update\(\s*\{[^}]*[\'\"]status[\'\"]",
     re.MULTILINE,
 )
 _FLOAT_OFFENDER_RE = re.compile(
