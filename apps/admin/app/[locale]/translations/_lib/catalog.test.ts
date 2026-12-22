@@ -19,12 +19,14 @@ describe("buildTranslationCatalog", () => {
     expect(events?.totalKeys).toBeGreaterThan(0);
 
     // French + bem/nya events overlays exist (CCP-03e) → non-zero coverage.
-    // legal remains absent for bem → zero. Coverage can never exceed the source key count.
+    // legal now has a partial bem overlay (returns policy) → non-zero but below full coverage.
+    // Coverage can never exceed the source key count.
     expect(events?.perLocale.fr).toBeGreaterThan(0);
     expect(events?.perLocale.bem).toBe(events?.totalKeys);
     expect(events?.perLocale.nya).toBe(events?.totalKeys);
     const legal = catalog.namespaces.find((ns) => ns.namespace === "legal");
-    expect(legal?.perLocale.bem).toBe(0);
+    expect(legal?.perLocale.bem).toBeGreaterThan(0);
+    expect(legal?.perLocale.bem).toBeLessThanOrEqual(legal?.totalKeys ?? 0);
     for (const locale of catalog.translatableLocales) {
       expect(events?.perLocale[locale]).toBeLessThanOrEqual(events?.totalKeys ?? 0);
     }

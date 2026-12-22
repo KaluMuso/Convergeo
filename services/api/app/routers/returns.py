@@ -53,6 +53,8 @@ class ReturnPreviewResponse(StrictModel):
     fee_breakdown: dict[str, Any]
     lane2_eligible: bool = False
     lane2_reason: str | None = None
+    #: Status of a return already open (requested/approved) on this item, else null (#1602).
+    open_return_status: str | None = None
 
 
 class BundledGiftOut(StrictModel):
@@ -146,6 +148,20 @@ async def preview_return(
             customer_id=current_user.id,
         )
         assert_not_offer_gift(service_client, order_item_id)
+        # Ownership was verified by preview_lane1_breakdown above, so it is safe to say
+        # whether this buyer's own item already has an open return (#1602).
+        open_rows = (
+            service_client.client.table("returns")
+            .select("status")
+            .eq("order_item_id", order_item_id)
+            .in_("status", ["requested", "approved"])
+            .limit(1)
+            .execute()
+        )
+        open_data = getattr(open_rows, "data", None)
+        open_return_status = (
+            str(open_data[0].get("status")) if isinstance(open_data, list) and open_data else None
+        )
         return ReturnPreviewResponse(
             lane=1,
             order_item_id=order_item_id,
@@ -153,6 +169,7 @@ async def preview_return(
             within_window=bool(preview["within_window"]),
             fee_breakdown=preview["fee_breakdown"],
             lane2_eligible=False,
+            open_return_status=open_return_status,
         )
 
     lane2 = _try_import_lane2()
@@ -242,12 +259,19 @@ async def preview_return(
         "return_window_expired",
         "order_not_delivered",
     )
+    fee_breakdown: dict[str, int] = {}
+    preview_fn = getattr(lane2, "preview_breakdown", None)
+    if result.eligible and callable(preview_fn):
+        try:
+            fee_breakdown = preview_fn(service_client, order_item_id=order_item_id)
+        except AppError:
+            fee_breakdown = {}
     return ReturnPreviewResponse(
         lane=2,
         order_item_id=order_item_id,
         order_id=order_id,
         within_window=within_window,
-        fee_breakdown={},
+        fee_breakdown=fee_breakdown,
         lane2_eligible=result.eligible,
         lane2_reason=result.reason,
     )

@@ -11,7 +11,7 @@
     "account": "Akaunti",
     "cart": "Ngolo ya zinthu",
     "cartWithCount": "Ngolo ya zinthu, zinthu {count}",
-    "searchPlaceholder": "Sakani zinthu, services, events…",
+    "searchPlaceholder": "⚠ Search products and shops",
     "searchSubmit": "Sakani",
     "allCategories": "Ma-categories onse",
     "categoriesPanelAria": "Ma-categories onse",
@@ -19,7 +19,7 @@
     "categoriesEmpty": "Ma-categories salipo pano. Yesaninso posachedwa.",
     "viewAllCategories": "Onani ma-categories onse",
     "featuredTitle": "⚠ Zatsopano pa Convergeo",
-    "featuredPromo": "Fananani ogulitsa ndikulipira cash on delivery pa ma-order oyenera.",
+    "featuredPromo": "⚠ Compare sellers and prices across Zambia.",
     "featuredPromoCta": "Sakani msika",
     "fallbackCategoryRoots": {
       "groceries-staples": "Groceries ndi staples",

@@ -108,6 +108,8 @@ def _client(flags: dict[str, bool]) -> TestClient:
             "/cart/tickets",
             {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1},
         ),
+        ("post", "/tickets/checkout", {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}),
+        ("post", "/tickets/rsvp", {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}),
     ],
 )
 def test_entry_points_refuse_while_coming_soon(
@@ -128,3 +130,12 @@ def test_flipping_the_flag_lets_requests_through_the_gate() -> None:
         f"/services/{UUID}/book", json={"idempotency_key": IDEM}
     )
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("path", ["/tickets/checkout", "/tickets/rsvp"])
+def test_direct_ticket_routes_open_only_when_events_live(path: str) -> None:
+    body = {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}
+    assert _client({}).post(path, json=body).status_code == 403
+    assert _client({SERVICES_LIVE_FLAG: True}).post(path, json=body).status_code == 403
+    opened = _client({EVENTS_LIVE_FLAG: True}).post(path, json=body)
+    assert opened.json().get("error", {}).get("code") != "pilot.coming_soon"

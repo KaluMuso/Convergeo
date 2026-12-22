@@ -145,11 +145,13 @@ class InMemoryStore:
         recipient_id: str = PROFILE_ID,
         event_type: str = "order_confirmed",
         entity_id: str = "ord-test-1",
+        template: str = "order_confirmed",
+        recipient_key: str = "recipient_id",
     ) -> dict[str, Any]:
         row_id = str(uuid.uuid4())
         payload: dict[str, Any] = {
             "whatsapp_message_id": whatsapp_message_id,
-            "recipient_id": recipient_id,
+            recipient_key: recipient_id,
         }
         if delivery_status is not None:
             payload["delivery_status"] = delivery_status
@@ -158,7 +160,7 @@ class InMemoryStore:
             "id": row_id,
             "dedupe_key": build_dedupe_key(event_type, entity_id, "whatsapp"),
             "channel": "whatsapp",
-            "template": "order_confirmed",
+            "template": template,
             "payload": payload,
             "status": status,
             "attempts": 0,
@@ -181,8 +183,7 @@ class InMemoryStore:
             "id": profile_id,
             "phone": phone,
             "locale": locale,
-            "notif_prefs": notif_prefs
-            or {"whatsapp": True, "sms": True, "email": True},
+            "notif_prefs": notif_prefs or {"whatsapp": True, "sms": True, "email": True},
         }
         self.profiles[profile_id] = row
         return copy.deepcopy(row)
@@ -206,9 +207,7 @@ class InMemoryStore:
                         row
                         for row in rows
                         if isinstance(row.get("payload"), dict)
-                        and all(
-                            row["payload"].get(key) == val for key, val in expected.items()
-                        )
+                        and all(row["payload"].get(key) == val for key, val in expected.items())
                     ]
         if limit is not None:
             rows = rows[:limit]
@@ -427,6 +426,7 @@ def test_stop_disables_all_channels(
     assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": False, "sms": False, "email": False}
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
 
 
 def test_stop_inbound_enqueues_stop_confirmation(
@@ -445,9 +445,7 @@ def test_stop_inbound_enqueues_stop_confirmation(
 
     assert response.status_code == 200
     ack_rows = [
-        row
-        for row in store.outbox.values()
-        if row.get("template") == "compliance_confirmation"
+        row for row in store.outbox.values() if row.get("template") == "compliance_confirmation"
     ]
     assert len(ack_rows) == 1
     ack = ack_rows[0]
@@ -472,9 +470,7 @@ def test_start_inbound_enqueues_start_confirmation(
 
     assert response.status_code == 200
     ack_rows = [
-        row
-        for row in store.outbox.values()
-        if row.get("template") == "compliance_confirmation"
+        row for row in store.outbox.values() if row.get("template") == "compliance_confirmation"
     ]
     assert len(ack_rows) == 1
     ack = ack_rows[0]
@@ -500,9 +496,7 @@ def test_duplicate_stop_inbound_does_not_double_enqueue_confirmation(
     assert first.status_code == 200
     assert second.status_code == 200
     ack_rows = [
-        row
-        for row in store.outbox.values()
-        if row.get("template") == "compliance_confirmation"
+        row for row in store.outbox.values() if row.get("template") == "compliance_confirmation"
     ]
     assert len(ack_rows) == 1
     assert store.outbox_inserts == 1
@@ -529,6 +523,7 @@ def test_start_reenables_all_channels(
     assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": True, "sms": True, "email": True}
+    assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is not None
 
 
 def test_duplicate_status_events_are_idempotent(
@@ -577,7 +572,7 @@ def test_status_callback_updates_outbox(
     assert row["payload"]["delivery_status"] == "failed"
 
 
-def test_failed_status_webhook_enqueues_sms_fallback(
+def test_failed_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -592,13 +587,13 @@ def test_failed_status_webhook_enqueues_sms_fallback(
     response = webhook_client.post("/webhooks/whatsapp", content=body, headers=headers)
 
     assert response.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
-    sms = sms_rows[0]
-    assert sms["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "sms")
-    assert sms["status"] == "pending"
-    assert sms["payload"]["recipient_id"] == PROFILE_ID
-    assert sms["payload"]["fallback"]["to_channel"] == "sms"
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
+    email = email_rows[0]
+    assert email["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-test-1", "email")
+    assert email["status"] == "pending"
+    assert email["payload"]["recipient_id"] == PROFILE_ID
+    assert email["payload"]["fallback"]["to_channel"] == "email"
 
 
 def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
@@ -618,12 +613,12 @@ def test_duplicate_failed_status_webhook_does_not_double_enqueue_fallback(
 
     assert first.status_code == 200
     assert second.status_code == 200
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
     assert store.outbox_inserts == 1
 
 
-def test_undelivered_status_webhook_enqueues_sms_fallback(
+def test_undelivered_status_webhook_enqueues_email_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -641,8 +636,8 @@ def test_undelivered_status_webhook_enqueues_sms_fallback(
     whatsapp_row = next(row for row in store.outbox.values() if row["channel"] == "whatsapp")
     assert whatsapp_row["status"] == "failed"
     assert whatsapp_row["payload"]["delivery_status"] == "undelivered"
-    sms_rows = [row for row in store.outbox.values() if row["channel"] == "sms"]
-    assert len(sms_rows) == 1
+    email_rows = [row for row in store.outbox.values() if row["channel"] == "email"]
+    assert len(email_rows) == 1
 
 
 def test_delivered_status_webhook_enqueues_no_fallback(
@@ -673,9 +668,7 @@ def test_unknown_sender_logged_and_200(
     store: InMemoryStore,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    body = json.dumps(_inbound_payload(body="Hello support", sender="260999999999")).encode(
-        "utf-8"
-    )
+    body = json.dumps(_inbound_payload(body="Hello support", sender="260999999999")).encode("utf-8")
 
     with caplog.at_level("INFO"):
         response = webhook_client.post(
@@ -705,3 +698,92 @@ def test_verify_hub_signature_unit() -> None:
         signature_header="sha256=deadbeef",
         app_secret=APP_SECRET,
     )
+
+
+def _post_failed_status(webhook_client: TestClient) -> None:
+    body = json.dumps(_status_payload(status="failed")).encode("utf-8")
+    response = webhook_client.post(
+        "/webhooks/whatsapp",
+        content=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_body(body),
+        },
+    )
+    assert response.status_code == 200
+
+
+def test_failed_digest_falls_back_to_email_never_sms(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_outbox(
+        whatsapp_message_id=WAMID,
+        event_type="vendor_weekly_digest",
+        entity_id="vendor-1",
+        template="vendor_weekly_digest",
+        recipient_key="owner_user_id",
+    )
+    store.seed_profile()
+
+    _post_failed_status(webhook_client)
+
+    channels = [row["channel"] for row in store.outbox.values() if row["channel"] != "whatsapp"]
+    assert "sms" not in channels
+    assert channels in ([], ["email"])
+
+
+def test_failed_digest_with_email_off_enqueues_nothing(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_outbox(
+        whatsapp_message_id=WAMID,
+        event_type="vendor_weekly_digest",
+        entity_id="vendor-1",
+        template="vendor_weekly_digest",
+        recipient_key="owner_user_id",
+    )
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": False})
+
+    _post_failed_status(webhook_client)
+
+    assert [row for row in store.outbox.values() if row["channel"] != "whatsapp"] == []
+
+
+def test_failed_marketing_message_after_stop_enqueues_no_fallback(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    # STOP sets notif_prefs.whatsapp = false: no marketing follow-up on any channel.
+    store.seed_outbox(
+        whatsapp_message_id=WAMID,
+        event_type="review_request",
+        entity_id="ord-test-1",
+        template="review_request",
+    )
+    store.seed_profile(notif_prefs={"whatsapp": False, "sms": True, "email": True})
+
+    _post_failed_status(webhook_client)
+
+    assert [row for row in store.outbox.values() if row["channel"] != "whatsapp"] == []
+
+
+def test_failed_vendor_message_respects_vendor_sms_preference(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    # Vendor-addressed rows carry owner_user_id, not recipient_id; their prefs were
+    # never read, so a vendor who turned SMS off still got the SMS fallback.
+    store.seed_outbox(
+        whatsapp_message_id=WAMID,
+        event_type="vendor_new_order",
+        entity_id="ord-test-1",
+        template="vendor_new_order",
+        recipient_key="owner_user_id",
+    )
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": True})
+
+    _post_failed_status(webhook_client)
+
+    assert not [row for row in store.outbox.values() if row["channel"] == "sms"]

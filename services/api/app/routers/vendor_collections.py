@@ -16,10 +16,27 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_orders import _load_vendor_for_owner
 from app.schemas.base import StrictModel
+from app.services.pilot_hide import VENDOR_COLLECTIONS_FLAG, require_pilot_hide
 from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
 
-router = APIRouter(prefix="/vendor/collections", tags=["vendor-collections"])
+
+class _ServiceRoleClient(Protocol):
+    @property
+    def client(self) -> Any: ...
+
+
+def _require_vendor_collections(
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, VENDOR_COLLECTIONS_FLAG)
+
+
+router = APIRouter(
+    prefix="/vendor/collections",
+    tags=["vendor-collections"],
+    dependencies=[Depends(_require_vendor_collections)],
+)
 
 COLLECTIONS_TABLE = "vendor_storefront_collections"
 ITEMS_TABLE = "vendor_storefront_collection_items"
@@ -30,11 +47,6 @@ MAX_ITEMS_PER_COLLECTION = 50
 RATE_LIMIT_PER_MINUTE = 60
 
 CollectionStatus = Literal["active", "draft"]
-
-
-class _ServiceRoleClient(Protocol):
-    @property
-    def client(self) -> Any: ...
 
 
 class CollectionItemOut(StrictModel):

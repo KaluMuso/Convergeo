@@ -16,6 +16,9 @@ from typing import Any
 
 REPOSITORY = "KaluMuso/Convergeo"
 PRODUCTION_REF = "refs/heads/master"
+# Pilot release branches may start a deploy; the same exact pattern is used by
+# require_green_master.py (which also demands a green full CI run for the SHA).
+RELEASE_REF = re.compile(r"refs/heads/release/pilot-[A-Za-z0-9._-]+")
 PRODUCTION_PROJECT = "dpadrlxukcjbewpqympu"
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
 MAX_FINGERPRINT_BYTES = 65_536
@@ -34,8 +37,12 @@ def require_sha(value: object, field: str) -> str:
 def validate_request(
     *, repository: str, ref: str, source_sha: str, image_tag: str
 ) -> None:
-    if repository != REPOSITORY or ref != PRODUCTION_REF:
-        raise ProductionIdentityError("deployment requires this repository's master ref")
+    if repository != REPOSITORY or not (
+        ref == PRODUCTION_REF or RELEASE_REF.fullmatch(ref) is not None
+    ):
+        raise ProductionIdentityError(
+            "deployment requires this repository's master or release/pilot-* ref"
+        )
     require_sha(source_sha, "source_sha")
     require_sha(image_tag, "image_tag")
     if source_sha != image_tag:

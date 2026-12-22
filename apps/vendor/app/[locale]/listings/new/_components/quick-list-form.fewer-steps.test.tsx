@@ -88,7 +88,9 @@ describe("QuickList fewer-steps layout", () => {
     await waitFor(() => expect(client.listCategories).toHaveBeenCalled());
 
     fireEvent.click(
-      screen.getByRole("button", { name: vendorMessages.listings.quickList.saveDraft }),
+      screen.getByRole("button", {
+        name: vendorMessages.listings.quickList.saveDraft,
+      }),
     );
 
     await waitFor(() => expect(onError).toHaveBeenCalled());
@@ -111,11 +113,15 @@ describe("QuickList fewer-steps layout", () => {
       target: { value: category.id },
     });
     fireEvent.change(input(vendorMessages.listings.quickList.descriptionLabel), {
-      target: { value: "A sturdy wooden chair with armrests and a woven seat." },
+      target: {
+        value: "A sturdy wooden chair with armrests and a woven seat.",
+      },
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: vendorMessages.listings.quickList.saveDraft }),
+      screen.getByRole("button", {
+        name: vendorMessages.listings.quickList.saveDraft,
+      }),
     );
 
     await waitFor(() => expect(onError).toHaveBeenCalled());
@@ -170,14 +176,18 @@ describe("QuickList fewer-steps layout", () => {
       target: { value: category.id },
     });
     fireEvent.change(input(vendorMessages.listings.quickList.descriptionLabel), {
-      target: { value: "A sturdy wooden chair with armrests and a woven seat." },
+      target: {
+        value: "A sturdy wooden chair with armrests and a woven seat.",
+      },
     });
     fireEvent.change(input(vendorMessages.listings.fields.priceLabel), {
       target: { value: "150" },
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: vendorMessages.listings.quickList.saveDraft }),
+      screen.getByRole("button", {
+        name: vendorMessages.listings.quickList.saveDraft,
+      }),
     );
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(response, false));

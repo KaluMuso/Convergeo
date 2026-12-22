@@ -1,5 +1,4 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
-import { IconAccount, IconAsk, IconHome, IconOrders, IconSearch } from "@vergeo/ui/src/icons";
 import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
@@ -7,9 +6,14 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { BottomNavClient } from "../(shop)/_components/bottom-nav-client";
 import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot";
+import { buildShopBottomNavItems } from "../(shop)/_components/shop-bottom-nav-items";
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
 import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { socialContactsEnabled } from "../../../lib/social/flag-server";
+import { getStorefrontAvailability } from "../../../lib/storefront-availability";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
 import { ACCOUNT_BOTTOM_NAV_ENABLED } from "./_components/account-feature-flags";
@@ -39,9 +43,11 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
 
   setRequestLocale(locale);
   await requireAuthenticatedAccount(locale);
-  const [showPeople, showRewards] = await Promise.all([
+  const [showPeople, showRewards, pilotHide, availability] = await Promise.all([
     socialContactsEnabled(),
     loyaltyPointsEnabled(),
+    fetchPilotHideConfig(),
+    getStorefrontAvailability(),
   ]);
 
   const baseMessages = await getMessages();
@@ -62,42 +68,23 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "account" });
   const tNav = createTranslator({ locale, messages, namespace: "nav" });
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
 
-  const bottomItems = [
-    {
-      key: "home",
-      icon: <IconHome />,
-      label: tNav("shop.home"),
-      href: `/${locale}`,
+  const bottomItems = buildShopBottomNavItems({
+    locale,
+    askVergeo: pilotHide.askVergeo,
+    labels: {
+      home: tNav("shop.home"),
+      browse: tNav("shop.browse"),
+      ask: tNav("shop.ask"),
+      orders: tNav("shop.orders"),
+      account: tNav("shop.account"),
     },
-    {
-      key: "browse",
-      icon: <IconSearch />,
-      label: tNav("shop.browse"),
-      href: `/${locale}/search`,
-    },
-    {
-      key: "ask",
-      icon: <IconAsk />,
-      label: tNav("shop.ask"),
-      href: `/${locale}/ask`,
-    },
-    {
-      key: "orders",
-      icon: <IconOrders />,
-      label: tNav("shop.orders"),
-      href: `/${locale}/account/orders`,
-    },
-    {
-      key: "account",
-      icon: <IconAccount />,
-      label: tNav("shop.account"),
-      href: `/${locale}/account`,
-    },
-  ];
+  });
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <TopUtilityBarSlot locale={locale} />
       {/* Same header as the shop pages (All Categories, search, Shops/Services/Events). */}
       <ShopHeaderSlot locale={locale} mainId="account-main" />
@@ -119,6 +106,11 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
             locale={locale}
             showPeople={showPeople}
             showRewards={showRewards}
+            showSaved={pilotHide.wishlist}
+            showBusiness={pilotHide.businessBuyers}
+            showTickets={availability.events}
+            showJobs={availability.services}
+            showQuotes={availability.services}
             labels={{
               ariaLabel: t("title"),
               overview: t("nav.overview"),

@@ -6,7 +6,7 @@
     "title": "您的购物车",
     "emptyTitle": "您的购物车是空的",
     "emptyBody": "找到喜欢的商品，加到这里。",
-    "emptyTrustEscrow": "订单送到时付现金。网上不扣任何钱。",
+    "emptyTrustEscrow": "使用 MTN 或 Airtel Mobile Money 或银行卡付款——我们会代为保管资金，直到您确认收货。",
     "emptyTrustDelivery": "下单前就能看到卢萨卡运费。",
     "emptyTrustPickup": "不在卢萨卡？可到卖家处自取。",
     "browseCta": "继续购物",
@@ -64,9 +64,16 @@
     "loadErrorBody": "请检查网络，然后点“重试”。商品不会丢失。",
     "loadErrorRetry": "重试",
     "multiSellerNote": "商品来自不同卖家。每个卖家可分别选择送货或自取。",
-    "escrowTeaser": "货到付款：把现金交给骑手。结账时会告诉您是否可以这样付。",
-    "stockUnavailableNotice": "有一件商品已售完。请先检查购物车。",
+    "escrowTeaser": "使用 MTN 或 Airtel Mobile Money 或银行卡付款，我们会代为保管资金，直到您确认收货；之后才付给卖家。",
+    "stockUnavailableNotice": "购物车中有商品无法结账，请先在下方查看。",
+    "unavailableRecoveryTitle": "结账前需处理这些商品",
+    "unavailableRecoveryBody": "移除缺货或不可购买的商品；其他商品会保留在购物车中。",
+    "removeUnavailableCta": "移除不可购买商品",
+    "removingUnavailableCta": "正在移除…",
+    "unavailableConflictLine": "不可购买 ({id}…)",
+    "unavailableInactiveLine": "已不再发售",
     "summaryHeading": "订单摘要",
+    "pilotOrderLimit": "试点期间，单笔订单最高限额为 {limit}。此处仅按商品与平台费核算，结账时会连同运费再次核验。请减少购物车中的商品。",
     "sellerIndex": "卖家 {index}/{total}",
     "mergeRecoveryTitle": "请检查购物车",
     "mergeRecoveryBody": "您登录前加入过商品。没有删除任何东西。请在下面选择保留哪些。",
@@ -108,7 +115,7 @@
     "codStep2": "我们配送",
     "codStep3": "送达时付款",
     "escrowStep1": "您付款",
-    "escrowStep2": "我们替您保管",
+    "escrowStep2": "由 Convergeo 托管",
     "escrowStep3": "送达后卖家才收到",
     "leadTimeWhen": {
       "oneDay": "一天内",
@@ -117,7 +124,10 @@
       "weeks": "约 {count} 周内",
       "oneMonth": "约一个月内",
       "months": "约 {count} 个月内"
-    }
+    },
+    "loading": "正在加载您的购物车…",
+    "quotedPriceBadge": "已报价价格",
+    "rfqMergeReview": "请检查您的购物车，您申请的一项报价需要确认。"
   },
   "checkout": {
     "pageTitle": "结账",
@@ -154,9 +164,10 @@
       "generic": "没有成功。请核对验证码后重试。",
       "skippedLoggedIn": "使用您账户的电话号码",
       "needPhone": "请添加手机号码以继续。您会在应用内收到订单动态；若账户绑定了邮箱，也会通过电子邮件发送。",
-      "savePhone": "Save number and continue",
-      "saveFailed": "We couldn't continue. Check your network and try again.",
-      "phoneTaken": "That number is already linked to another account. Use a different number, or sign in with that number.",
+      "savePhone": "保存号码并继续",
+      "saveFailed": "无法继续，请检查网络后重试。",
+      "phoneTaken": "该号码已绑定到另一个账户。请使用其他号码，或用该号码登录。",
+      "phoneMismatch": "该号码与您账户中的号码不一致。请使用您的账户号码，或在账户设置中更新。",
       "needContactPhone": "请添加电话号码，以便卖家或骑手就取货或送货联系您。",
       "contactOnlyNote": "我们仅使用此号码就本订单与您联系。退款将退回到您付款时使用的 Mobile Money 号码。",
       "saveContactPhone": "保存号码并继续",
@@ -193,15 +204,16 @@
         "tip2": "填写您的区域和街道，以及大门的标识，例如颜色。",
         "tip3": "请保持手机开机，骑手可能会拨打您的下单号码来找您。",
         "landmarkRequired": "请填写地标和区域，方便骑手找到您。",
-        "cutoffTitle": "下午2点前下单，当天送达",
-        "cutoffBefore": "卢萨卡时间 14:00 前下单，有货的商品通常在卖家确认后当天发出。",
-        "cutoffAfter": "卢萨卡已过 14:00，有货的商品通常在卖家确认后明天发出。",
         "cutoffMadeToOrder": "为您定做的商品做好后发出。每件商品都写了需要几天。",
         "promiseToday": "今天送达，{start}–{end}",
         "promiseTomorrow": "明天送达，{start}–{end}",
-        "promiseLater": "{date}送达，{start}–{end}"
+        "promiseLater": "{date}送达，{start}–{end}",
+        "cutoffTitle": "什么时候能送达？",
+        "cutoffBefore": "卢萨卡同城配送。若店铺在 14:00 前确认订单，当天即可发出，大多数订单次日送达。",
+        "cutoffAfter": "店铺在 14:00 后确认订单，您的订单将于明日发出，大多数订单后天送达。"
       },
       "notOffered": "卖家不为您购物车中的某件商品提供该交付方式。",
+      "pickupUnavailable": "此商品不提供自提。请选择配送，或选择提供自提的其他卖家。",
       "area": {
         "label": "您所在的区域",
         "help": "选择区域，以便按店铺到您的路程计算运费。可选。",
@@ -236,7 +248,7 @@
       "momo": "移动支付",
       "card": "借记卡或信用卡",
       "cod": "货到付款（现金）",
-      "railMtn": "MTN Mobile Money",
+      "railMtn": "MTN Mobile Money 移动支付",
       "railAirtel": "Airtel Money",
       "payerLabel": "付款手机号",
       "payerHelp": "这部手机会收到要求输入移动钱包 PIN 的消息。",
@@ -275,9 +287,10 @@
       },
       "codNotForTickets": "订单包含活动门票时，不支持货到付款。",
       "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
-      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
-      "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
-      "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow."
+      "pilotOrderLimit": "试点期间，单笔订单最高限额为 {limit}，请减少购物车中的商品。",
+      "pilotDailyLimit": "试点期间，您每天最多可下单 {limit}。您今天还可再下单 {remaining}。",
+      "pilotPlatformLimit": "平台试点期间今日下单总额已达上限，请明天再试。",
+      "codOpenOrderLimit": "试点期间，您同时只能有一笔未完成的货到付款订单。请等待该订单送达，或改用 Mobile Money 移动支付或银行卡付款。"
     },
     "review": {
       "title": "确认您的订单",
@@ -291,12 +304,12 @@
       "methodMomo": "移动支付（{rail}）",
       "methodCard": "银行卡（Lenco 安全页面）",
       "methodCod": "货到付款（现金）",
-      "railMtn": "MTN Mobile Money",
+      "railMtn": "MTN Mobile Money 移动支付",
       "railAirtel": "Airtel Money",
       "payerNumber": "付款手机：{number}",
       "escrowTitle": "如何运作",
       "escrowStep1": "您付款",
-      "escrowStep2": "我们替您保管",
+      "escrowStep2": "由 Convergeo 托管",
       "escrowStep3": "送达后卖家才收到",
       "consentLabel": "我同意条款与条件以及隐私政策",
       "consentRequired": "请勾选同意条款，然后下单。",
@@ -366,7 +379,9 @@
         "helpBody": "请在发货前带上订单号联系我们。",
         "contactCta": "联系我们",
         "continueShopping": "继续购物"
-      }
+      },
+      "neutralTitle": "您的订单",
+      "ticketUnavailableBody": "此订单的票务付款无法重试，请查看您的订单了解详情。"
     },
     "ussd": {
       "title": "请查看您的手机",
@@ -465,6 +480,28 @@
         "tooMany": "修改次数过多，请稍后再试。",
         "featureUnavailable": "礼物功能尚未开放。"
       }
+    },
+    "group": {
+      "pageTitle": "完成付款",
+      "loading": "正在加载结账页面…",
+      "error": "无法打开此付款页面，请检查网络后重试。",
+      "loginRequired": "登录后付款",
+      "forbidden": "此付款属于另一个账户，请使用您预订时的账户登录。",
+      "notFound": "未找到此付款记录，可能已被移除。",
+      "expired": "此付款已超时，请返回活动或任务页面重新开始。",
+      "notPayable": "此项目已付款或已关闭，请打开订单查看更多详情。",
+      "ticketHeading": "活动门票",
+      "serviceHeading": "服务预订",
+      "providerLabel": "服务商",
+      "tierLine": "{tier} × {qty}",
+      "subtotal": "门票小计",
+      "platformFee": "预订服务费",
+      "total": "应付总额",
+      "serviceNote": "这是您现在需要支付的金额，与您接受的报价一致。",
+      "payCta": "支付 {amount}",
+      "viewOrder": "查看我的订单",
+      "viewTickets": "查看我的门票",
+      "viewJob": "返回任务页面"
     }
   },
   "variant": {

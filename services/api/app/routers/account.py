@@ -6,10 +6,20 @@ from typing import Annotated, Any, Literal
 from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
+from app.deps import SupabaseServiceClient, get_supabase_client
 from app.errors import AppError
+from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
+from app.services.profile_consent import update_profile_if_unchanged
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from supabase import Client
+
+
+def _require_wishlist_flag(
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service, WISHLIST_FLAG)
+
 
 router = APIRouter(
     prefix="/account",
@@ -85,6 +95,7 @@ class OnboardingState(BaseModel):
 
 class PreferencesResponse(BaseModel):
     notif_prefs: NotificationPrefs
+    whatsapp_opt_in_at: str | None = None
     onboarding: OnboardingState
 
 
@@ -174,9 +185,14 @@ def _merge_notif_prefs(raw: Any, channel_prefs: NotificationPrefs) -> dict[str, 
     return merged
 
 
-def _preferences_response(raw: Any) -> PreferencesResponse:
+def _preferences_response(raw: Any, opt_in_at: Any = None) -> PreferencesResponse:
+    prefs = _normalize_notif_prefs(raw)
+    opted_in = isinstance(opt_in_at, str) and bool(opt_in_at)
+    # No recorded opt-in means WhatsApp is off, whatever the stored preference says.
+    prefs.whatsapp = prefs.whatsapp and opted_in
     return PreferencesResponse(
-        notif_prefs=_normalize_notif_prefs(raw),
+        notif_prefs=prefs,
+        whatsapp_opt_in_at=opt_in_at if opted_in else None,
         onboarding=_extract_onboarding(raw),
     )
 
@@ -460,7 +476,7 @@ def get_preferences(
     client = _user_client(current_user)
     response = (
         client.table("profiles")
-        .select("notif_prefs")
+        .select("notif_prefs, whatsapp_opt_in_at")
         .eq("id", current_user.id)
         .maybe_single()
         .execute()
@@ -472,13 +488,14 @@ def get_preferences(
             message="Profile not found",
             http_status=404,
         )
-    return _preferences_response(row.get("notif_prefs"))
+    return _preferences_response(row.get("notif_prefs"), row.get("whatsapp_opt_in_at"))
 
 
 @router.patch("/preferences", response_model=PreferencesResponse)
 def patch_preferences(
     body: PreferencesPatchRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> PreferencesResponse:
     if body.whatsapp is None and body.sms is None and body.email is None:
         raise AppError(
@@ -487,46 +504,52 @@ def patch_preferences(
             http_status=422,
         )
 
-    client = _user_client(current_user)
-    existing_response = (
-        client.table("profiles")
-        .select("notif_prefs")
-        .eq("id", current_user.id)
-        .maybe_single()
-        .execute()
-    )
-    row = _extract_data(existing_response)
-    if not isinstance(row, dict):
+    outcome: dict[str, Any] = {}
+
+    def build(row: dict[str, Any]) -> dict[str, Any]:
+        raw_prefs = row.get("notif_prefs")
+        merged_channels = _normalize_notif_prefs(raw_prefs).model_dump()
+        if body.whatsapp is not None:
+            merged_channels["whatsapp"] = body.whatsapp
+        if body.sms is not None:
+            merged_channels["sms"] = body.sms
+        if body.email is not None:
+            merged_channels["email"] = body.email
+        merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
+
+        # The opt-in timestamp is consent evidence for the number on the profile right now.
+        # It is written with the service-role client (the profiles trigger rejects owner
+        # writes, so a client cannot forge or backdate it) in the SAME statement as the
+        # preference, and only if the row is unchanged since it was read: a phone change or
+        # a STOP that lands in between makes this write match nothing and we rebuild from the
+        # new state instead of putting consent back.
+        opt_in_at: str | None = row.get("whatsapp_opt_in_at")
+        updates: dict[str, Any] = {"notif_prefs": merged}
+        if body.whatsapp is True and not opt_in_at:
+            opt_in_at = datetime.now(UTC).isoformat()  # first tick records when
+            updates["whatsapp_opt_in_at"] = opt_in_at
+        elif body.whatsapp is False and opt_in_at:
+            opt_in_at = None
+            updates["whatsapp_opt_in_at"] = None
+        outcome["merged"] = merged
+        outcome["opt_in_at"] = opt_in_at
+        return updates
+
+    stored = update_profile_if_unchanged(service.client, current_user.id, build)
+    if stored is None:
         raise AppError(
             code="not_found",
             message="Profile not found",
             http_status=404,
         )
-
-    raw_prefs = row.get("notif_prefs")
-    merged_channels = _normalize_notif_prefs(raw_prefs).model_dump()
-    if body.whatsapp is not None:
-        merged_channels["whatsapp"] = body.whatsapp
-    if body.sms is not None:
-        merged_channels["sms"] = body.sms
-    if body.email is not None:
-        merged_channels["email"] = body.email
-
-    merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
-
-    response = (
-        client.table("profiles").update({"notif_prefs": merged}).eq("id", current_user.id).execute()
-    )
-    rows = _extract_data(response)
-    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return _preferences_response(rows[0].get("notif_prefs"))
-    return _preferences_response(merged)
+    return _preferences_response(outcome["merged"], outcome["opt_in_at"])
 
 
 @router.patch("/onboarding", response_model=PreferencesResponse)
 def complete_onboarding(
     body: OnboardingCompleteRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> PreferencesResponse:
     invalid = [
         interest for interest in body.interests if interest not in VALID_ONBOARDING_INTERESTS
@@ -539,38 +562,31 @@ def complete_onboarding(
             details={"interests": invalid, "supported": sorted(VALID_ONBOARDING_INTERESTS)},
         )
 
-    client = _user_client(current_user)
-    existing_response = (
-        client.table("profiles")
-        .select("notif_prefs")
-        .eq("id", current_user.id)
-        .maybe_single()
-        .execute()
-    )
-    row = _extract_data(existing_response)
-    if not isinstance(row, dict):
+    locale = _validate_locale(body.locale) if body.locale is not None else None
+    outcome: dict[str, Any] = {}
+
+    def build(row: dict[str, Any]) -> dict[str, Any]:
+        raw_prefs = row.get("notif_prefs")
+        merged = _merge_notif_prefs(raw_prefs, _normalize_notif_prefs(raw_prefs))
+        merged["onboarding"] = {
+            "interests": list(dict.fromkeys(body.interests)),
+            "completed_at": datetime.now(UTC).isoformat(),
+        }
+        updates: dict[str, Any] = {"notif_prefs": merged}
+        if locale is not None:
+            updates["locale"] = locale
+        outcome["merged"] = merged
+        outcome["opt_in_at"] = row.get("whatsapp_opt_in_at")
+        return updates
+
+    stored = update_profile_if_unchanged(service.client, current_user.id, build)
+    if stored is None:
         raise AppError(
             code="not_found",
             message="Profile not found",
             http_status=404,
         )
-
-    raw_prefs = row.get("notif_prefs")
-    merged = _merge_notif_prefs(raw_prefs, _normalize_notif_prefs(raw_prefs))
-    merged["onboarding"] = {
-        "interests": list(dict.fromkeys(body.interests)),
-        "completed_at": datetime.now(UTC).isoformat(),
-    }
-
-    profile_updates: dict[str, Any] = {"notif_prefs": merged}
-    if body.locale is not None:
-        profile_updates["locale"] = _validate_locale(body.locale)
-
-    response = client.table("profiles").update(profile_updates).eq("id", current_user.id).execute()
-    rows = _extract_data(response)
-    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return _preferences_response(rows[0].get("notif_prefs"))
-    return _preferences_response(merged)
+    return _preferences_response(outcome["merged"], outcome["opt_in_at"])
 
 
 RECENTLY_VIEWED_MAX = 20
@@ -606,9 +622,14 @@ class RecentlyViewedPostRequest(BaseModel):
     product_id: str = Field(min_length=1)
 
 
-@router.get("/wishlist", response_model=WishlistResponse)
+@router.get(
+    "/wishlist",
+    response_model=WishlistResponse,
+    dependencies=[Depends(_require_wishlist_flag)],
+)
 def get_wishlist(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
     client = _user_client(current_user)
     response = (
@@ -638,10 +659,15 @@ def get_wishlist(
     return WishlistResponse(items=items)
 
 
-@router.put("/wishlist", response_model=WishlistResponse)
+@router.put(
+    "/wishlist",
+    response_model=WishlistResponse,
+    dependencies=[Depends(_require_wishlist_flag)],
+)
 def put_wishlist(
     body: WishlistPutRequest,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> WishlistResponse:
     """Replace wishlist with the provided product id set (deduped, order preserved)."""
     client = _user_client(current_user)
@@ -659,7 +685,7 @@ def put_wishlist(
         client.table("user_wishlist").insert(
             [{"user_id": current_user.id, "product_id": pid} for pid in product_ids]
         ).execute()
-    return get_wishlist(current_user)
+    return get_wishlist(current_user, service)
 
 
 @router.get("/recently-viewed", response_model=RecentlyViewedResponse)

@@ -184,7 +184,11 @@ def test_payment_received_i18n_slot(base_payload: dict[str, Any]) -> None:
     ("http_status", "error_code", "error_subcode", "message", "expected"),
     [
         (429, None, None, "Too many requests", FailureKind.RETRYABLE),
-        (500, None, None, "Internal error", FailureKind.RETRYABLE),
+        (503, None, None, "Service unavailable", FailureKind.RETRYABLE),
+        (500, None, None, "Internal error", FailureKind.UNCERTAIN),
+        (502, None, None, "Bad gateway", FailureKind.UNCERTAIN),
+        (504, None, None, "Gateway timeout", FailureKind.UNCERTAIN),
+        (408, None, None, "Request timeout", FailureKind.UNCERTAIN),
         (400, 100, 132001, "Template name does not exist", FailureKind.PERMANENT),
         (400, 100, 131026, "Recipient is not a valid WhatsApp user", FailureKind.PERMANENT),
         (400, 100, 132000, "Number of parameters does not match", FailureKind.PERMANENT),
@@ -239,6 +243,7 @@ async def test_send_builds_cloud_api_payload_contract(monkeypatch: pytest.Monkey
 
     result = await adapter.send(message)
     assert result.success is True
+    assert result.provider_message_id == "wamid.test"
 
     assert captured["url"] == "https://graph.facebook.com/v23.0/1234567890/messages"
     assert captured["headers"]["authorization"] == "Bearer test-token"
@@ -377,3 +382,41 @@ def test_payout_sent_maps_gross_fee_net_destination() -> None:
         "K17.26",
         "Mobile Money number",
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (httpx.ReadTimeout("slow"), FailureKind.UNCERTAIN),
+        (httpx.RemoteProtocolError("dropped"), FailureKind.UNCERTAIN),
+        (httpx.ConnectTimeout("no route"), FailureKind.RETRYABLE),
+        (httpx.ConnectError("refused"), FailureKind.RETRYABLE),
+    ],
+)
+async def test_transport_errors_are_uncertain_unless_the_request_never_left(
+    monkeypatch: pytest.MonkeyPatch,
+    error: httpx.HTTPError,
+    expected: FailureKind,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise error
+
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "1234567890")
+    adapter = WhatsAppAdapter(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    message = OutboxMessage(
+        id="outbox-t",
+        dedupe_key="order_confirmed:ord-timeout:whatsapp",
+        channel="whatsapp",
+        template="order_confirmed",
+        payload=_fixture_payload_for(
+            "order_confirmed",
+            {"to": FIXTURE_TO, "locale": "en", "order_reference": FIXTURE_ORDER},
+        ),
+    )
+
+    result = await adapter.send(message)
+
+    assert result.success is False
+    assert result.failure_kind == expected

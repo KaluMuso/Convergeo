@@ -63,9 +63,21 @@ def _signing_secret() -> str:
     return secret
 
 
-def sign_invoice_token(*, order_id: str, subject_id: str, role: str, expires_at: int) -> str:
-    """HMAC-sign a short-lived download grant (order + principal + expiry)."""
-    payload = f"{order_id}:{subject_id}:{role}:{expires_at}"
+def _invoice_kind_token_value(kind: str | None) -> str:
+    return kind if kind is not None else ""
+
+
+def sign_invoice_token(
+    *,
+    order_id: str,
+    subject_id: str,
+    role: str,
+    expires_at: int,
+    kind: str | None = None,
+) -> str:
+    """HMAC-sign a short-lived download grant (order + principal + expiry + document kind)."""
+    kind_value = _invoice_kind_token_value(kind)
+    payload = f"{order_id}:{subject_id}:{role}:{expires_at}:{kind_value}"
     signature = hmac.new(
         _signing_secret().encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
     ).hexdigest()
@@ -73,11 +85,14 @@ def sign_invoice_token(*, order_id: str, subject_id: str, role: str, expires_at:
     return f"{encoded}.{signature}"
 
 
-def verify_invoice_token(token: str, *, order_id: str) -> tuple[str, str]:
-    """Return ``(subject_id, role)`` for a valid, unexpired token bound to ``order_id``.
+def verify_invoice_token(
+    token: str, *, order_id: str, kind: str | None = None
+) -> tuple[str, str]:
+    """Return ``(subject_id, role)`` for a valid, unexpired token bound to ``order_id`` and kind.
 
     Raises ``AppError`` (403) for tampered, malformed, expired, or order-mismatched tokens.
     """
+    expected_kind = _invoice_kind_token_value(kind)
     parts = token.split(".")
     if len(parts) != _TOKEN_PARTS:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
@@ -93,10 +108,14 @@ def verify_invoice_token(token: str, *, order_id: str) -> tuple[str, str]:
     if not hmac.compare_digest(expected, signature):
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
     fields = payload.split(":")
-    if len(fields) != 4:
+    if len(fields) == 4:
+        token_order, subject_id, role, expires_raw = fields
+        token_kind = ""
+    elif len(fields) == 5:
+        token_order, subject_id, role, expires_raw, token_kind = fields
+    else:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
-    token_order, subject_id, role, expires_raw = fields
-    if token_order != order_id:
+    if token_order != order_id or token_kind != expected_kind:
         raise AppError(code="forbidden", message="Invalid download token", http_status=403)
     try:
         expires_at = int(expires_raw)
@@ -246,6 +265,7 @@ def create_signed_invoice_url(
         subject_id=current_user.id,
         role=role,
         expires_at=expires_at,
+        kind=kind,
     )
     suffix = f"&kind={kind}" if kind is not None else ""
     return {
@@ -262,7 +282,7 @@ def download_signed_invoice(
     kind: str | None = None,
 ) -> Response:
     """Public route guarded by an HMAC-signed, short-lived, order-bound token."""
-    subject_id, _role = verify_invoice_token(token, order_id=order_id)
+    subject_id, _role = verify_invoice_token(token, order_id=order_id, kind=kind)
     # Re-check access against LIVE data (defence in depth beyond the signature):
     # ownership, and for admins the current roles, so a revoked admin loses access.
     authorize_invoice_access(
