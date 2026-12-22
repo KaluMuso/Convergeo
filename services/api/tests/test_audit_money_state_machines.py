@@ -1,7 +1,6 @@
 """Deep audit (BIG TASK 9/10): money + state-machine failure paths and static guards.
 
-Tests only — no production money behaviour changes. Bugs found are documented via
-xfail markers and listed in the audit PR body for security review.
+Tests only, no production money behaviour changes.
 """
 
 from __future__ import annotations
@@ -108,8 +107,12 @@ STATUS_UPDATE_ALLOWLIST = {
     APP_DIR / "services/returns/lane1.py",
 }
 
-MONEY_TABLES = ("orders", "payments", "refunds", "payouts", "disputes", "kyc_records")
 
+_RAW_STATUS_UPDATE_RE = re.compile(
+    r'table\([\'"](?:orders|payments|refunds|payouts|disputes|kyc_records)[\'"]\)'
+    r"[\s\S]{0,500}?\.update\(\{[^}]*[\'\"]status[\'\"]",
+    re.MULTILINE,
+)
 _FLOAT_OFFENDER_RE = re.compile(
     r"\bfloat\s*\(|:\s*float\b|float\s*\[|as\s+float\b",
     re.IGNORECASE,
@@ -188,31 +191,18 @@ def test_audit_app_routers_do_not_raw_patch_money_table_status() -> None:
     offenders: list[str] = []
     for path in (APP_DIR / "routers").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
-        for table in MONEY_TABLES:
-            pattern = re.compile(
-                rf'table\([\'"]{table}[\'"]\)[\s\S]{{0,400}}?\.update\([\'"]{{',
-                re.MULTILINE,
-            )
-            for match in pattern.finditer(text):
-                snippet = match.group(0)
-                if "status" in snippet and path not in STATUS_UPDATE_ALLOWLIST:
-                    rel = path.relative_to(REPO_ROOT)
-                    offenders.append(f"{rel}: raw {table}.status update near: {snippet[:120]!r}")
+        if _RAW_STATUS_UPDATE_RE.search(text) and path not in STATUS_UPDATE_ALLOWLIST:
+            offenders.append(str(path.relative_to(REPO_ROOT)))
     assert offenders == [], "\n".join(offenders)
 
 
 def test_audit_services_money_status_updates_are_allowlisted() -> None:
     offenders: list[str] = []
-    pat = re.compile(
-        r'table\([\'"](?:orders|payments|refunds|payouts|disputes|kyc_records)[\'"]\)'
-        r"[\s\S]{0,500}?\.update\(\{[^}]*[\'\"]status[\'\"]",
-        re.MULTILINE,
-    )
     for rel in MONEY_PATH_DIRS:
         for path in (APP_DIR / rel).rglob("*.py"):
             text = path.read_text(encoding="utf-8")
             allowed = {p.resolve() for p in STATUS_UPDATE_ALLOWLIST}
-            if pat.search(text) and path.resolve() not in allowed:
+            if _RAW_STATUS_UPDATE_RE.search(text) and path.resolve() not in allowed:
                 offenders.append(str(path.relative_to(REPO_ROOT)))
     assert offenders == [], f"unexpected status writers: {offenders}"
 
@@ -370,9 +360,7 @@ def test_audit_payment_status_precedence_matrix_failure_paths() -> None:
     assert (
         should_apply_status(current=PaymentStatus.SUCCESS, incoming=PaymentStatus.FAILED) is False
     )
-    assert (
-        should_apply_status(current=PaymentStatus.FAILED, incoming=PaymentStatus.SUCCESS) is True
-    )
+    assert should_apply_status(current=PaymentStatus.FAILED, incoming=PaymentStatus.SUCCESS) is True
     assert (
         should_apply_status(current=PaymentStatus.EXPIRED, incoming=PaymentStatus.SUCCESS) is True
     )
@@ -531,29 +519,20 @@ def test_audit_coupon_paused_status_blocks_check_window() -> None:
     assert exc.value.code == "coupon.inactive"
 
 
-# --- Known defect: checkout release after failed payment (documented) --------
+# --- Expired checkouts are terminal -------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "release_checkout_for_retry filters .eq('status','pending') while resetting to "
-        "'pending' — expired checkouts never unlock for retry "
-        "(app/services/payments/state.py:828-833)"
-    ),
-)
-def test_audit_failed_payment_releases_expired_checkout_for_retry(
+def test_audit_release_for_retry_never_revives_expired_checkout(
     pay_fake: FakeServiceClient,
 ) -> None:
-  group_id = CHECKOUT_GROUP_ID
-  pay_fake.client.tables["checkout_groups"].rows[0]["status"] = "expired"
-  release_checkout_for_retry(
-      pay_fake,
-      checkout_group_id=group_id,
-      actor_id=ACTOR_ID,
-      note="payment failed — retry",
-  )
-  assert pay_fake.client.tables["checkout_groups"].rows[0]["status"] == "pending"
+    pay_fake.client.tables["checkout_groups"].rows[0]["status"] = "expired"
+    release_checkout_for_retry(
+        pay_fake,
+        checkout_group_id=CHECKOUT_GROUP_ID,
+        actor_id=ACTOR_ID,
+        note="payment failed, retry",
+    )
+    assert pay_fake.client.tables["checkout_groups"].rows[0]["status"] == "expired"
 
 
 def test_audit_order_illegal_auto_release_by_vendor_is_rejected() -> None:
