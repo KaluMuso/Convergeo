@@ -57,14 +57,15 @@
     "groceries": "Épicerie et produits de base"
   },
   "askVergeo": {
-    "title": "Ask Convergeo",
+    "title": "Demander à Convergeo",
     "teaser": "Vous ne savez pas quoi rechercher ? Ask Convergeo vous aide à trouver ce qu'il vous faut.",
     "slotLabel": "Emplacement de l'assistant Ask Convergeo"
   },
   "results": {
     "count": "{count, plural, one {# résultat} other {# résultats}}",
     "degraded": "Résultats simples affichés. Ils peuvent être moins précis pour le moment.",
-    "forQuery": "Résultats pour « {query} »"
+    "forQuery": "Résultats pour « {query} »",
+    "productGridAria": "Résultats de recherche de produits"
   },
   "input": {
     "ariaLabel": "Rechercher",
@@ -83,8 +84,8 @@
   "filters": {
     "heading": "Filtrer les produits",
     "price": "Prix (K)",
-    "minPrice": "Min",
-    "maxPrice": "Max",
+    "minPrice": "Minimum",
+    "maxPrice": "Maximum",
     "category": "Catégorie",
     "categoryAll": "Toutes les catégories",
     "apply": "Appliquer les filtres",
@@ -97,11 +98,25 @@
     "priceRange": "K{min} – K{max}",
     "minPriceOnly": "À partir de K{min}",
     "maxPriceOnly": "Jusqu’à K{max}",
-    "facetCount": "{label} ({count})"
+    "facetCount": "{label} ({count})",
+    "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum."
   },
   "result": {
     "priceFrom": "À partir de {price}",
     "category": "Dans {category}",
     "marketplaceListing": "Annonce marketplace"
+  },
+  "nearMe": {
+    "enable": "Près de moi",
+    "active": "Les plus proches d'abord",
+    "locating": "Localisation…",
+    "denied": "Localisation bloquée",
+    "unsupported": "Localisation indisponible",
+    "lusakaFallback": "Près de Lusaka",
+    "clear": "Tout afficher",
+    "hint": "Trier les résultats selon leur proximité",
+    "distanceAway": "À {km} km",
+    "openNow": "Ouvert maintenant",
+    "closedNow": "Fermé"
   }
 }

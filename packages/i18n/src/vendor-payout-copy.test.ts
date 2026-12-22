@@ -70,7 +70,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     },
   );
 
-  it.each(["fr", "zh"] as const)(
+  it.each(["zh"] as const)(
     "%s drops stale payout keys so English merge supplies B3a text",
     (locale) => {
       const raw = JSON.parse(
@@ -113,18 +113,23 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     expect(fairBody).toContain("24");
   });
 
-  it.each(["fr"] as const)("%s marketing fair body falls back to English", (locale) => {
-    const raw = JSON.parse(
-      readFileSync(join(messagesRoot, locale, "marketing.json"), "utf8"),
-    ) as Record<string, unknown>;
-    const fair = (raw.about as Record<string, unknown>).values as Record<string, unknown>;
-    const fairBody = (fair.fair as Record<string, unknown>).body;
-    expect(fairBody).toBeUndefined();
-
-    const merged = deepMergeMessages(
-      enMarketing as Parameters<typeof deepMergeMessages>[0],
-      raw as Parameters<typeof deepMergeMessages>[1],
-    ) as typeof enMarketing;
-    expect(merged.about.values.fair.body).toContain(VENDOR_PAYOUT_THRESHOLD);
+  it("fr carries the K300 threshold and K8.50 fee on every payout surface", () => {
+    const read = (ns: string): unknown =>
+      JSON.parse(readFileSync(join(messagesRoot, "fr", `${ns}.json`), "utf8"));
+    const at = (root: unknown, path: string): string => {
+      let node = root;
+      for (const part of path.split("/")) node = (node as Record<string, unknown>)[part];
+      return String(node);
+    };
+    const vendor = read("vendor");
+    const marketing = read("marketing");
+    const withFee = [at(vendor, "payouts/feeNote"), at(vendor, "requests/home/payoutsPilot/body")];
+    const withThreshold = [
+      ...withFee,
+      at(vendor, "payouts/balances/ledgerNote"),
+      at(marketing, "about/values/fair/body"),
+    ];
+    for (const value of withThreshold) expect(value).toContain("K300");
+    for (const value of withFee) expect(value).toContain("K8.50");
   });
 });

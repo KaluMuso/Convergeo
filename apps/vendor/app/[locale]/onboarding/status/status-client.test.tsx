@@ -16,13 +16,17 @@ vi.mock("@vergeo/auth/use-session", () => ({
     loading: false,
   }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("../_lib/kyc-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../_lib/kyc-client")>()),
   createKycClient: () => ({ bootstrapApplication: mock.bootstrap }),
 }));
-vi.mock("../_components/kyc-checklist", () => ({ KycChecklistCard: () => null }));
+vi.mock("../_components/kyc-checklist", () => ({
+  KycChecklistCard: () => null,
+}));
 vi.mock("../_lib/vendor-session-refresh", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../_lib/vendor-session-refresh")>()),
   refreshSessionForVendorRole: mock.refresh,
@@ -68,7 +72,10 @@ describe("StatusPageClient session refresh wiring", () => {
 
   it("does not refresh while the application is still pending", async () => {
     mock.token = jwt(["customer"]);
-    mock.bootstrap.mockResolvedValue({ ...approvedApp, kyc_status: "submitted" });
+    mock.bootstrap.mockResolvedValue({
+      ...approvedApp,
+      kyc_status: "submitted",
+    });
     render(<StatusPageClient locale="en" />);
     await waitFor(() => expect(mock.bootstrap).toHaveBeenCalled());
     expect(mock.refresh).not.toHaveBeenCalled();
