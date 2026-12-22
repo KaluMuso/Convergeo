@@ -1,7 +1,8 @@
 """Plus and minus stock on WhatsApp. Flag ``wa_vendor_stock``, default off.
 
 Uses the existing stock adjustment RPC. It does not rewrite the quantity
-and it does not touch reservations.
+and it does not touch reservations. The operation id comes from the inbound
+message id, so a repeated Meta delivery changes the stock once.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from app.errors import AppError
 from app.services.inventory.adjustment import adjust_stock
@@ -37,21 +38,39 @@ def _rows(response: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _title(row: dict[str, Any]) -> str:
+    """The shop's own title, else the catalogue product's name."""
+    product = row.get("products")
+    name = product.get("name") if isinstance(product, dict) else None
+    return str(row.get("title_override") or name or "")
+
+
 def _match_listings(client: Any, vendor_id: str, name: str) -> list[dict[str, Any]]:
     rows = _rows(
         client.table("vendor_listings")
-        .select("id, title_override, vendor_id, status, sale_unit, unit_step_milli")
+        .select(
+            "id, title_override, vendor_id, status, sale_unit, unit_step_milli, products(name)"
+        )
         .eq("vendor_id", vendor_id)
-        .limit(50)
+        .order("created_at")
+        .limit(1000)
         .execute()
     )
     needle = name.casefold()
-    return [
+    matches = [
         row
         for row in rows
-        if str(row.get("status") or "") in _EDITABLE
-        and needle in str(row.get("title_override") or "").casefold()
+        if str(row.get("status") or "") in _EDITABLE and needle in _title(row).casefold()
     ]
+    # "Copy paper" must pick itself over "Copy paper A3".
+    exact = [row for row in matches if _title(row).casefold() == needle]
+    return exact or matches
+
+
+def _operation_id(inbound_message_id: str | None) -> str:
+    if not inbound_message_id:
+        return str(uuid4())
+    return str(uuid5(NAMESPACE_URL, f"whatsapp-stock:{inbound_message_id}"))
 
 
 def handle_vendor_stock(
@@ -112,7 +131,7 @@ def handle_vendor_stock(
             p_vendor_id=vendor["vendor_id"],
             p_listing_id=str(listing["id"]),
             p_location_id=None,
-            p_operation_id=str(uuid4()),
+            p_operation_id=_operation_id(inbound_message_id),
             p_delta=delta,
             p_reason="whatsapp",
             p_sale_unit=str(listing.get("sale_unit") or "each"),
@@ -120,10 +139,17 @@ def handle_vendor_stock(
         )
     except AppError as exc:
         logger.info("whatsapp.stock_refused", extra={"code": exc.code})
+        if exc.code == "stock.location_required":
+            refusal = "This product keeps stock per branch. Change it in the app."
+        elif exc.code == "stock.unavailable":
+            # Unknown outcome: a resent message is a new operation and could count twice.
+            refusal = "We could not confirm that change. Check the stock in the app first."
+        else:
+            refusal = "That stock change was not saved. Use the app."
         queue_session_reply(
             client,
             to_phone=phone,
-            body="That stock change was not saved. Try the same step again, or use the app.",
+            body=refusal,
             inbound_message_id=inbound_message_id,
         )
         return True
@@ -132,7 +158,7 @@ def handle_vendor_stock(
     queue_session_reply(
         client,
         to_phone=phone,
-        body=f"Stock {sign} on {listing.get('title_override')}.",
+        body=f"Stock {sign} on {_title(listing)}.",
         inbound_message_id=inbound_message_id,
     )
     return True

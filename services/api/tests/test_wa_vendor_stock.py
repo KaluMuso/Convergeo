@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from app.errors import AppError
 from app.services.whatsapp.vendor_stock import handle_vendor_stock
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
@@ -32,6 +33,9 @@ class _Query:
         return self
 
     def limit(self, *_a: Any) -> _Query:
+        return self
+
+    def order(self, *_a: Any, **_k: Any) -> _Query:
         return self
 
     def execute(self) -> _Resp:
@@ -128,3 +132,50 @@ def test_plus_one_calls_the_stock_rpc(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen["p_vendor_id"] == VENDOR_ID
     assert seen["p_actor_id"] == OWNER_ID
     assert "+1" in client.inserts[-1]["payload"]["body"]
+
+
+def test_a_repeated_delivery_reuses_one_operation_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    operations: list[str] = []
+
+    def _adjust(_service: Any, **kwargs: Any) -> dict[str, Any]:
+        operations.append(kwargs["p_operation_id"])
+        return {"ok": True}
+
+    monkeypatch.setattr("app.services.whatsapp.vendor_stock.adjust_stock", _adjust)
+    client = _Client(_world(enabled=True))
+    for message_id in ("k3", "k3", "k4"):
+        handle_vendor_stock(
+            client, phone=PHONE, text="stock Copy paper +1", inbound_message_id=message_id
+        )
+    assert operations[0] == operations[1] != operations[2]
+
+
+def test_a_catalogue_listing_is_found_by_product_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    seen: dict[str, Any] = {}
+
+    def _adjust(_service: Any, **kwargs: Any) -> dict[str, Any]:
+        seen.update(kwargs)
+        return {"ok": True}
+
+    monkeypatch.setattr("app.services.whatsapp.vendor_stock.adjust_stock", _adjust)
+    world = _world(enabled=True)
+    world["vendor_listings"][0].update(title_override=None, products={"name": "A4 ream"})
+    client = _Client(world)
+    handle_vendor_stock(client, phone=PHONE, text="stock A4 ream +2", inbound_message_id="k5")
+    assert seen["p_listing_id"] == LISTING_ID
+    assert "A4 ream" in client.inserts[-1]["payload"]["body"]
+
+
+def test_branch_stock_is_sent_to_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+
+    def _adjust(_service: Any, **_k: Any) -> dict[str, Any]:
+        raise AppError("stock.location_required", "Stock adjustment was rejected", 409)
+
+    monkeypatch.setattr("app.services.whatsapp.vendor_stock.adjust_stock", _adjust)
+    client = _Client(_world(enabled=True))
+    handle_vendor_stock(client, phone=PHONE, text="stock Copy paper +1", inbound_message_id="k6")
+    body = client.inserts[-1]["payload"]["body"]
+    assert "per branch" in body and "again" not in body
