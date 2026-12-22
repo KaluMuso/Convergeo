@@ -653,6 +653,30 @@ class TestAuthz:
         )
         assert response.status_code == 403
 
+    def test_non_matched_provider_cannot_list_quotes(self, seeded_fake: FakeSupabaseClient) -> None:
+        unmatched_vendor_id = "99999999-9999-9999-9999-999999999999"
+        unmatched_owner = "88888888-8888-8888-8888-888888888888"
+        _seed_vendor(
+            seeded_fake,
+            vendor_id=unmatched_vendor_id,
+            owner_user_id=unmatched_owner,
+            display_name="Gamma Odd",
+        )
+        _seed_service(
+            seeded_fake,
+            service_id="service-g",
+            vendor_id=unmatched_vendor_id,
+            category="cleaning",
+            service_area="Ndola",
+        )
+
+        client = _make_client_app(
+            seeded_fake,
+            CurrentUser(id=unmatched_owner, roles=frozenset({"vendor"}), token="token-g"),
+        )
+
+        assert client.get(f"/jobs/{JOB_ID}/quotes").status_code == 403
+
     def test_non_owner_customer_cannot_view_compare(self, seeded_fake: FakeSupabaseClient) -> None:
         client = _make_client_app(
             seeded_fake,
