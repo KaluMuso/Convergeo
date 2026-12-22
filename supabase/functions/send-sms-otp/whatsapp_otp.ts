@@ -15,12 +15,10 @@ const recent = new Map<string, number[]>();
 export function whatsappOtpEnabled(env: Env): boolean {
   // Explicit opt-in only; credentials alone never turn this on. WHATSAPP_SEND_ENABLED is the
   // same master kill switch the API uses, so one switch covers every WhatsApp send.
-  return (
-    env.SMS_OTP_WHATSAPP_ENABLED === "true" &&
+  return env.SMS_OTP_WHATSAPP_ENABLED === "true" &&
     env.WHATSAPP_SEND_ENABLED === "true" &&
     Boolean(env.WHATSAPP_TOKEN || env.WHATSAPP_ACCESS_TOKEN) &&
-    Boolean(env.WHATSAPP_PHONE_NUMBER_ID)
-  );
+    Boolean(env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
 /** Best-effort per-isolate limiter. Supabase Auth's own limits stay authoritative. */
@@ -43,10 +41,7 @@ export function whatsappOtpAllowed(phone: string, now = Date.now()): boolean {
 
 /** Same fail-closed allowlist as the API: empty/unset = nobody, "*" = everyone. */
 export function whatsappOtpRecipientAllowed(to: string, env: Env): boolean {
-  const items = (env.WHATSAPP_PROD_ALLOWLIST ?? "")
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean);
+  const items = (env.WHATSAPP_PROD_ALLOWLIST ?? "").split(",").map((v) => v.trim()).filter(Boolean);
   if (items.includes("*")) return true;
   const digits = to.replace(/\D/g, "");
   return digits.length > 0 && items.some((v) => v.replace(/\D/g, "") === digits);
