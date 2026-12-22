@@ -85,17 +85,15 @@ export function parseElectronicsSpecFromRecord(
 
 export function mergeElectronicsAndFreeformSpec(
   electronics: Record<string, string>,
-  freeform: Record<string, string> | null,
-): Record<string, string> | null {
+  freeform: Record<string, string>,
+): Record<string, string> {
   const merged: Record<string, string> = { ...electronics };
-  if (freeform) {
-    for (const [key, value] of Object.entries(freeform)) {
-      if (!isReservedElectronicsSpecKey(key)) {
-        merged[key] = value;
-      }
+  for (const [key, value] of Object.entries(freeform)) {
+    if (!isReservedElectronicsSpecKey(key)) {
+      merged[key] = value;
     }
   }
-  return Object.keys(merged).length > 0 ? merged : null;
+  return merged;
 }
 
 /** Whether a category path is under the electronics department (for PLP facets). */

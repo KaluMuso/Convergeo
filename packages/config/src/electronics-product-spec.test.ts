@@ -42,6 +42,10 @@ describe("electronics-product-spec", () => {
     expect(merged).toEqual({ warranty: "12 mo", wattage: "50 W", colour: "Black" });
   });
 
+  it("keeps an all-blank form valid as an empty spec, not an error", () => {
+    expect(mergeElectronicsAndFreeformSpec({}, {})).toEqual({});
+  });
+
   it("detects electronics category paths and reserved keys", () => {
     expect(isElectronicsCategoryPath("electronics/solar-power")).toBe(true);
     expect(isElectronicsCategoryPath("fashion")).toBe(false);

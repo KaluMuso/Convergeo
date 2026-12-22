@@ -155,10 +155,12 @@ export function NewCanonicalForm({
     setFieldErrors({});
 
     const freeform = buildCanonicalSpec(freeformDetails);
-    const spec = showElectronicsSpec
-      ? mergeElectronicsAndFreeformSpec(electronicsSpecToRecord(electronicsSpec), freeform)
-      : freeform;
-    if (spec === null || description.length > 5000) {
+    const spec =
+      freeform !== null && showElectronicsSpec
+        ? mergeElectronicsAndFreeformSpec(electronicsSpecToRecord(electronicsSpec), freeform)
+        : freeform;
+    // The API caps a spec at 32 keys; the electronics fields count towards it.
+    if (spec === null || Object.keys(spec).length > 32 || description.length > 5000) {
       onError(labels.details.invalid);
       return;
     }
