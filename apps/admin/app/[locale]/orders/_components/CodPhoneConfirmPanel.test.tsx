@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AdminPermissionsContext } from "../../../../lib/roles-api";
 
-import type { OrderDetail } from "./api";
 import { CodPhoneConfirmPanel } from "./CodPhoneConfirmPanel";
+
+import type { OrderDetail } from "./api";
 
 vi.mock("next-intl", () => ({
   useFormatter: () => ({
@@ -53,12 +54,16 @@ async function mount(
 describe("CodPhoneConfirmPanel", () => {
   it("shows confirm button for logistics role when pending", async () => {
     const host = await mount();
-    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).not.toBeNull();
+    expect(
+      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
+    ).not.toBeNull();
   });
 
   it("hides confirm button without permission", async () => {
     const host = await mount(baseOrder, ["finance.read"]);
-    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).toBeNull();
+    expect(
+      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
+    ).toBeNull();
   });
 
   it("shows timestamp when already confirmed", async () => {
@@ -66,7 +71,11 @@ describe("CodPhoneConfirmPanel", () => {
       ...baseOrder,
       cod_phone_confirmed_at: "2026-06-15T14:30:00.000Z",
     });
-    expect(host.querySelector('[data-testid="cod-phone-confirmed-at"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).toBeNull();
+    expect(
+      host.querySelector('[data-testid="cod-phone-confirmed-at"]'),
+    ).not.toBeNull();
+    expect(
+      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
+    ).toBeNull();
   });
 });

@@ -432,7 +432,9 @@ def create_dispatch(
 
     from app.services.orders.cod_phone_confirm import require_cod_phone_confirmed_for_dispatch
 
-    require_cod_phone_confirmed_for_dispatch(order)
+    # A return only brings goods back to the shop, so no call to the customer is needed.
+    if direction == "delivery":
+        require_cod_phone_confirmed_for_dispatch(order)
 
     require_delivery_partner_consent(order)
 
