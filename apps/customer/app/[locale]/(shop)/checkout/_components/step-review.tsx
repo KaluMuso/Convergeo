@@ -19,6 +19,7 @@ import {
   type SaleUnitLabels,
 } from "../../_components/sale-quantity";
 
+import { CheckoutStickyActions } from "./checkout-sticky-actions";
 import { NextSteps } from "./next-steps";
 
 import type { CheckoutSession, FulfilmentGroupResult } from "./step-fulfilment";
@@ -567,30 +568,32 @@ export function StepReview({
         </p>
       ) : null}
 
-      {pilotCapMessage ? (
-        <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-      ) : null}
+      <CheckoutStickyActions>
+        {pilotCapMessage ? (
+          <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+        ) : null}
 
-      <p className="sr-only" aria-live="polite">
-        {loading ? labels.placingOrder : ""}
-      </p>
+        <p className="sr-only" aria-live="polite">
+          {loading ? labels.placingOrder : ""}
+        </p>
 
-      <Button
-        type="button"
-        size="lg"
-        className="w-full min-h-11"
-        loading={loading}
-        loadingLabel={labels.placingOrder}
-        disabled={!consent || loading || !placeOrderAvailable || overPilotCap}
-        aria-busy={loading}
-        aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-        data-testid="checkout-place-order"
-        onClick={() => {
-          void handleSubmit();
-        }}
-      >
-        {codGuide ? codGuide.placeOrderCod : labels.placeOrder}
-      </Button>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full min-h-11"
+          loading={loading}
+          loadingLabel={labels.placingOrder}
+          disabled={!consent || loading || !placeOrderAvailable || overPilotCap}
+          aria-busy={loading}
+          aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+          data-testid="checkout-place-order"
+          onClick={() => {
+            void handleSubmit();
+          }}
+        >
+          {codGuide ? codGuide.placeOrderCod : labels.placeOrder}
+        </Button>
+      </CheckoutStickyActions>
     </div>
   );
 }

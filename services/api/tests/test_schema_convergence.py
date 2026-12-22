@@ -239,6 +239,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261214200000",
     "20261219200000",
     "20261220120000",
+    "20261222161000",
 ]
 
 
@@ -282,7 +283,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 237
+    assert len(sql_files) == len(migrations) == 238
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -373,10 +374,11 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     pilot_hide = ["20261214200000"]
     business_archetypes_more = ["20261219200000"]
     wholesale_buyer = ["20261220120000"]
+    wa_safeguards = ["20261222161000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-98:] == (
+    assert actual_versions[-99:] == (
         repairs
         + post_repair
         + queued_features
@@ -447,6 +449,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + pilot_hide
         + business_archetypes_more
         + wholesale_buyer
+        + wa_safeguards
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

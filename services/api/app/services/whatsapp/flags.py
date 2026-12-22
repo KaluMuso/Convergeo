@@ -11,6 +11,7 @@ WA_VENDOR_MENU = "wa_vendor_menu"
 WA_VENDOR_ADD_PRODUCT = "wa_vendor_add_product"
 WA_VENDOR_SHOP = "wa_vendor_shop"
 WA_VENDOR_STOCK = "wa_vendor_stock"
+VENDOR_FLAGS = (WA_VENDOR_MENU, WA_VENDOR_ADD_PRODUCT, WA_VENDOR_SHOP, WA_VENDOR_STOCK)
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:

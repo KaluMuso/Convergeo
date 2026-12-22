@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from app.services.orders.state import OrderStatus, OrderTransitionError, resolve_transition
+from app.services.whatsapp.confirm import parse_confirmation
+from app.services.whatsapp.confirmations import handle_confirmation
+from app.services.whatsapp.inbound import handle_vendor_whatsapp
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
+from tests.test_wa_safeguards import FakeDb
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
 OWNER_ID = "22222222-2222-4222-8222-222222222222"
@@ -38,6 +43,10 @@ class _Query:
 
     def in_(self, column: str, values: list[str]) -> _Query:
         self._filters.append((column, set(values)))
+        return self
+
+    def is_(self, column: str, _null: str) -> _Query:
+        self._filters.append((column, None))
         return self
 
     def limit(self, count: int) -> _Query:
@@ -72,11 +81,17 @@ class _Client:
     def __init__(self, world: dict[str, list[dict[str, Any]]]) -> None:
         self.world = world
         self.inserts: list[dict[str, Any]] = []
+        self.pending = FakeDb()
 
     def table(self, name: str) -> Any:
         if name == "notification_outbox":
             return _Insert(self)
+        if name == "whatsapp_pending_actions":
+            return self.pending.table(name)
         return _Query(name, self.world)
+
+    def rpc(self, name: str, params: dict[str, Any]) -> Any:
+        return self.pending.rpc(name, params)
 
 
 class _Insert:
@@ -97,6 +112,9 @@ def _world(*, menu: bool) -> dict[str, list[dict[str, Any]]]:
     return {
         "feature_flags": [{"flag": "wa_vendor_menu", "enabled": menu}],
         "profiles": [{"id": OWNER_ID, "phone": PHONE}],
+        "whatsapp_vendor_numbers": [
+            {"vendor_id": VENDOR_ID, "phone": PHONE, "revoked_at": None}
+        ],
         "vendors": [
             {
                 "id": VENDOR_ID,
@@ -199,14 +217,36 @@ def _wire(
     return seen
 
 
+_VENDOR = {"vendor_id": VENDOR_ID, "owner_user_id": OWNER_ID}
+
+
+def _code(client: _Client) -> str:
+    body = client.inserts[-1]["payload"]["body"]
+    return str(body.split("Reply YES ")[1][:4])
+
+
+def _yes(client: _Client, message_id: str) -> None:
+    assert handle_confirmation(
+        client,
+        vendor=_VENDOR,
+        phone=PHONE,
+        text=f"YES {_code(client)}",
+        inbound_message_id=message_id,
+    )
+
+
+def _command(client: _Client, text: str, message_id: str) -> None:
+    """Send a command, then confirm it."""
+    assert handle_vendor_menu(client, phone=PHONE, text=text, inbound_message_id=message_id)
+    _yes(client, f"{message_id}-yes")
+
+
 def test_accept_pack_ready_runs_the_app_route_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     _allow(monkeypatch)
     client = _Client(_world(menu=True))
     seen = _wire(monkeypatch, client)
     for index, verb in enumerate(("accept", "pack", "ready")):
-        assert handle_vendor_menu(
-            client, phone=PHONE, text=f"{verb} 33333333", inbound_message_id=f"m{index}"
-        )
+        _command(client, f"{verb} 33333333", f"m{index}")
     assert client.world["orders"][0]["status"] == "ready"
     assert seen["notices"] == ["confirmed", "processing", "ready"]
     assert seen["pins"] == [ORDER_ID]
@@ -219,9 +259,7 @@ def test_ready_before_pack_is_refused_and_issues_no_pin(
     client = _Client(_world(menu=True))
     client.world["orders"][0]["status"] = "confirmed"
     seen = _wire(monkeypatch, client)
-    assert handle_vendor_menu(
-        client, phone=PHONE, text="ready 33333333", inbound_message_id="m9"
-    )
+    _command(client, "ready 33333333", "m9")
     assert client.world["orders"][0]["status"] == "confirmed"
     assert seen["pins"] == []
     assert "cannot take that step" in client.inserts[-1]["payload"]["body"]
@@ -245,7 +283,7 @@ def test_every_open_order_can_be_matched_past_the_shown_ten(
     assert "3 more in the app." in body
     client.world["orders"] = [newest, *older]
     seen = _wire(monkeypatch, client)
-    handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="m6")
+    _command(client, "accept 33333333", "m6")
     assert seen["notices"] == ["confirmed"]
 
 
@@ -266,3 +304,63 @@ def test_orders_total_is_items_plus_delivery_from_real_columns(
     handle_vendor_menu(client, phone=PHONE, text="orders", inbound_message_id="m7")
     assert "total_ngwee" not in selected[0]
     assert "K85.00" in client.inserts[-1]["payload"]["body"]
+
+
+def test_a_command_alone_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    seen = _wire(monkeypatch, client)
+    assert handle_vendor_menu(
+        client, phone=PHONE, text="accept 33333333", inbound_message_id="a1"
+    )
+    assert client.world["orders"][0]["status"] == "placed"
+    assert seen["notices"] == []
+    code = _code(client)
+    assert parse_confirmation(f"YES {code}") == code
+    wrong = f"{(int(code) + 1) % 10_000:04d}"
+    handle_confirmation(
+        client, vendor=_VENDOR, phone=PHONE, text=f"YES {wrong}", inbound_message_id="a2"
+    )
+    assert client.world["orders"][0]["status"] == "placed"
+    assert "wrong or has expired" in client.inserts[-1]["payload"]["body"]
+
+
+def test_flag_turned_off_before_yes_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    seen = _wire(monkeypatch, client)
+    handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="b1")
+    client.world["feature_flags"][0]["enabled"] = False
+    _yes(client, "b2")
+    assert seen["notices"] == []
+    assert "switched off" in client.inserts[-1]["payload"]["body"]
+
+
+def _inbound(client: _Client, text: str, message_id: str, age_seconds: int = 0) -> bool:
+    message = {
+        "id": message_id,
+        "timestamp": str(int(time.time()) - age_seconds),
+        "text": {"body": text},
+    }
+    return handle_vendor_whatsapp(client, phone=PHONE.lstrip("+"), message=message)
+
+
+def test_dispatch_confirms_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    seen = _wire(monkeypatch, client)
+    assert _inbound(client, "accept 33333333", "c1")
+    assert _inbound(client, f"yes {_code(client)}", "c2")
+    assert seen["notices"] == ["confirmed"]
+
+
+def test_dispatch_ignores_stale_unbound_and_flags_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    assert _inbound(client, "orders", "d1", age_seconds=601) is False
+    client.world["whatsapp_vendor_numbers"] = []
+    assert _inbound(client, "orders", "d2") is False
+    off = _Client(_world(menu=False))
+    assert _inbound(off, "orders", "d3") is False
+    assert off.pending.hits == {}
+    assert client.inserts == [] and off.inserts == []
