@@ -501,6 +501,31 @@ class TestQuoteValidityExpiry:
         assert response.status_code == 401
         assert row["status"] == "submitted"
 
+    @pytest.mark.parametrize("action", ["decline", "withdraw"])
+    def test_expired_quote_cannot_be_declined_or_withdrawn_before_tick(
+        self, seeded_fake: FakeSupabaseClient, action: str
+    ) -> None:
+        row = next(r for r in seeded_fake.tables["job_quotes"].rows if r["id"] == QUOTE_B_ID)
+        row["expires_at"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+        row["status"] = "submitted"
+        if action == "decline":
+            user = CurrentUser(id=CUSTOMER_A_ID, roles=frozenset({"customer"}), token="token-c")
+        else:
+            vendor = next(
+                v
+                for v in seeded_fake.tables["vendors"].rows
+                if v["id"] == row["provider_vendor_id"]
+            )
+            user = CurrentUser(
+                id=vendor["owner_user_id"], roles=frozenset({"vendor"}), token="token-v"
+            )
+        client = _make_client_app(seeded_fake, user)
+
+        response = client.post(f"/quotes/{QUOTE_B_ID}/{action}", json={})
+
+        assert response.status_code == 409
+        assert row["status"] == "submitted"
+
     @pytest.mark.parametrize("job_status", ["accepted", "completed"])
     def test_accepted_quote_remains_visible_after_offer_deadline(
         self, seeded_fake: FakeSupabaseClient, job_status: str

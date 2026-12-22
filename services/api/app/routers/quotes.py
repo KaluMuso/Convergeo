@@ -629,12 +629,13 @@ def withdraw_quote(
             message="You may only withdraw your own quotes",
             http_status=403,
         )
-    if str(quote.get("status")) != "submitted":
+    status = quote_effective_status(quote)
+    if status != "submitted":
         raise AppError(
             code="invalid_transition",
             message="Only submitted quotes can be withdrawn",
             http_status=409,
-            details={"status": quote.get("status")},
+            details={"status": status},
         )
 
     update_response = (
@@ -675,12 +676,13 @@ def decline_quote(
             message="Only the job owner may decline quotes",
             http_status=403,
         )
-    if str(quote.get("status")) != "submitted":
+    status = quote_effective_status(quote)
+    if status != "submitted":
         raise AppError(
             code="invalid_transition",
             message="Only submitted quotes can be declined",
             http_status=409,
-            details={"status": quote.get("status")},
+            details={"status": status},
         )
 
     update_payload: dict[str, Any] = {"status": "declined"}
