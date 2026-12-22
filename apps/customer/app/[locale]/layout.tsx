@@ -13,7 +13,6 @@ import { getMetadataBase } from "@vergeo/ui/src/seo/metadata";
 import { ThemeProvider } from "@vergeo/ui/src/theme-provider";
 import { ThemeScript } from "@vergeo/ui/src/theme-script";
 import { ToastProvider } from "@vergeo/ui/src/toast";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
@@ -21,7 +20,9 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 
 import { fetchPilotHideConfig } from "../../lib/pilot-hide-config";
 import { PilotHideProvider } from "../../lib/pilot-hide-context";
+import { SecondaryLink } from "../../lib/secondary-link";
 import { defaultSocialImages } from "../../lib/seo/social-image";
+import { fetchStorefrontConfig } from "../../lib/storefront-config";
 import { SentryInit } from "../sentry-init";
 
 import { buildWhatsappLink } from "./(marketing)/contact/_components/config";
@@ -63,11 +64,17 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "common" });
+  const [t, storefront] = await Promise.all([
+    getTranslations({ locale, namespace: "common" }),
+    fetchStorefrontConfig(),
+  ]);
   const appName = t("app.name");
-  const description = t("meta.defaultDescription");
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
+  const description = productsOnlyPilot
+    ? t("meta.defaultDescriptionProducts")
+    : t("meta.defaultDescription");
 
-  const defaultTitle = t("meta.defaultTitle");
+  const defaultTitle = productsOnlyPilot ? t("meta.defaultTitleProducts") : t("meta.defaultTitle");
 
   const base: Metadata = {
     metadataBase: getMetadataBase(),
@@ -147,7 +154,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   }
 
   setRequestLocale(locale);
-  const pilotHide = await fetchPilotHideConfig();
+  const [pilotHide, storefront] = await Promise.all([
+    fetchPilotHideConfig(),
+    fetchStorefrontConfig(),
+  ]);
+  const productsOnlyPilot = !storefront.servicesLive && !storefront.eventsLive;
   const baseMessages = await getMessages();
   const legalMessages = await loadNamespace(locale as Locale, "legal");
   // `legal` is server-rendered only (footer links) — strip it from the client
@@ -326,21 +337,25 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
                       copyright={tLegal("footer.copyright", { year, appName })}
                       columns={footerColumns}
                       paymentNote={tCommon("paymentTrust.footerPaymentNote")}
-                      tagline={tCommon("meta.defaultDescription")}
+                      tagline={
+                        productsOnlyPilot
+                          ? tCommon("meta.defaultDescriptionProducts")
+                          : tCommon("meta.defaultDescription")
+                      }
                       // Pilot is cash on delivery only: no escrow claim site-wide.
                       sealLabel={tCommon("paymentTrust.footerSeal")}
-                      LinkComponent={Link}
+                      LinkComponent={SecondaryLink}
                       trailing={
                         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                           <LocaleSwitcher locale={locale} labels={localeSwitcherLabels} />
                           <p className="m-0 text-micro" style={{ color: "var(--panel-muted)" }}>
-                            <Link
+                            <SecondaryLink
                               href={`/${locale}/account/preferences`}
                               className="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
                               style={{ color: "var(--panel-muted)" }}
                             >
                               {tCommon("theme.displayPreferences")}
-                            </Link>
+                            </SecondaryLink>
                           </p>
                         </div>
                       }

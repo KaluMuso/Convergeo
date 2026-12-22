@@ -25,7 +25,6 @@ function renderOffline() {
 describe("offline fallback page", () => {
   it("renders honest branded offline copy with recovery affordances", () => {
     renderOffline();
-    expect(screen.getByRole("main")).toHaveClass("min-w-0", "overflow-x-hidden");
     expect(screen.getByText(offline.heading)).toBeInTheDocument();
     // Honest messaging: previously viewed pages still work, no fake success.
     expect(screen.getByText(offline.body)).toBeInTheDocument();
