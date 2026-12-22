@@ -44,7 +44,10 @@ export default async function AccountPreferencesPage({ params }: PageProps) {
   const preferences = await api.getPreferences();
 
   return (
-    <section className="space-y-4 sm:space-y-6">
+    <section
+      className="min-w-0 space-y-4 overflow-x-hidden sm:space-y-6"
+      data-testid="preferences-page"
+    >
       <header className="max-w-2xl space-y-1">
         <h2 className="font-display text-h2 text-display-ink">{t("preferences.title")}</h2>
         <p className="text-sm text-text-2">{t("preferences.description")}</p>
