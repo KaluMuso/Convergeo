@@ -276,7 +276,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
         : ("quote_browse" as const);
 
   return (
-    <article className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 pb-28 lg:pb-10">
+    <article className="mx-auto flex w-full min-w-0 max-w-[1400px] flex-col gap-8 overflow-x-hidden pb-28 lg:pb-10">
       <ServiceJsonLd
         service={{
           name: service.title,
@@ -300,7 +300,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
       </Link>
 
       <header className="overflow-hidden rounded-lg border border-border bg-primary-tint shadow-2">
-        <div className="grid min-h-[22rem] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.9fr)]">
+        <div className="grid min-h-0 min-w-0 sm:min-h-[18rem] lg:min-h-[22rem] lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.9fr)]">
           <div className="flex flex-col justify-center gap-5 p-6 md:p-10 lg:p-12">
             <div className="flex flex-wrap items-center gap-2">
               {tier ? (
