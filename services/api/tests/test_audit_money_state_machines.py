@@ -10,7 +10,7 @@ import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from app.routers.checkout_payment import DEFAULT_COD_CAP_NGEWEE
@@ -157,7 +157,7 @@ def test_audit_money_helpers_module_has_no_float_computation() -> None:
     tree = ast.parse(money_path.read_text(encoding="utf-8"), filename=str(money_path))
     offenders: list[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(getattr(node.func, "id", None), str):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id == "float":
                 offenders.append(f"float() at line {node.lineno}")
         if isinstance(node, ast.Constant) and isinstance(node.value, float):
@@ -564,7 +564,7 @@ def test_audit_dispute_transition_error_on_illegal_admin_resolve_from_open() -> 
     service = FakeServiceClient(fake)
     with pytest.raises(DisputeTransitionError):
         transition_dispute(
-            service,
+            cast(Any, service),
             dispute_id=dispute_id,
             event=DisputeEvent.RESOLVE_REFUND,
             actor_role=DisputeActorRole.ADMIN,
