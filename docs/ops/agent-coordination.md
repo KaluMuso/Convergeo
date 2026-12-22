@@ -33,7 +33,7 @@ One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `mone
 
 ## Rules
 
-1. **Claude alone merges** (the merger thread). No other agent or thread merges, enables auto-merge, or reruns CI to force a pass.
+1. **Claude alone merges** (the merger thread), into `release/*` and, after King's Approve, `master`. This supersedes rule 3 of `agent-board.md`. No other agent or thread merges, enables auto-merge, or reruns CI to force a pass.
 2. **Twice-daily summary at 07:00 and 19:00 Lusaka**: counts (open PRs, open issues, per column), what merged, and what needs King.
 3. **Cap: at most 4 agent tasks in flight per tool** (Grok Build, Codex, Duet, Grok Bot each).
 4. **Codex is only for** money, payouts, refunds, ledger, auth, RLS, security, migrations, WhatsApp and n8n. UI, copy, translations, docs, tests-only and read-only admin boards need green CI, an independent reviewer verdict and no open threads, not Codex.
