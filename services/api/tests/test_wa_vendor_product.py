@@ -34,6 +34,10 @@ class _Query:
         self._filters.append((column, value))
         return self
 
+    def is_(self, column: str, _null: str) -> _Query:
+        self._filters.append((column, None))
+        return self
+
     def limit(self, *_a: Any) -> _Query:
         return self
 
@@ -89,6 +93,9 @@ def _world(*, enabled: bool) -> dict[str, list[dict[str, Any]]]:
     return {
         "feature_flags": [{"flag": "wa_vendor_add_product", "enabled": enabled}],
         "profiles": [{"id": OWNER_ID, "phone": PHONE}],
+        "whatsapp_vendor_numbers": [
+            {"vendor_id": VENDOR_ID, "phone": PHONE, "revoked_at": None}
+        ],
         "vendors": [
             {"id": VENDOR_ID, "owner_user_id": OWNER_ID, "status": "active", "kyc_tier": 1}
         ],
