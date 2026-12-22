@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
@@ -209,7 +210,7 @@ class WhatsAppAdapter:
                     "WhatsApp send blocked by production guard",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                         "to": mask_recipient(rendered.to_e164),
                         "enabled": whatsapp_send_enabled(),
                     },
@@ -247,7 +248,7 @@ class WhatsAppAdapter:
                     "WhatsApp template sent",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -267,7 +268,7 @@ class WhatsAppAdapter:
                 "WhatsApp send failed",
                 extra={
                     "template": message.template,
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "http_status": response.status_code,
                     "error_code": error_code,
                     "error_subcode": error_subcode,
@@ -278,7 +279,7 @@ class WhatsAppAdapter:
         except httpx.HTTPError as exc:
             logger.warning(
                 "WhatsApp transport error",
-                extra={"template": message.template, "dedupe_key": message.dedupe_key},
+                extra={"template": message.template, **dedupe_log_fields(message.dedupe_key)},
             )
             return SendResult(
                 success=False,

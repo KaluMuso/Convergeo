@@ -270,8 +270,20 @@ export function CategoryTreeEditor() {
 
   const roots = childrenByParent.get(null) ?? [];
 
+  if (roots.length === 0) {
+    return (
+      <div
+        className="rounded-lg border border-dashed border-border p-6 text-center"
+        data-testid="category-tree-empty"
+      >
+        <p className="font-medium text-text">{t("categories.treeEmptyTitle")}</p>
+        <p className="mt-1 text-sm text-muted">{t("categories.treeEmptyBody")}</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 max-w-full space-y-3">
       <p id="category-prohibited-help" className="text-sm text-muted">
         {t("categories.prohibitedHint")}
       </p>

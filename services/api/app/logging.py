@@ -37,7 +37,7 @@ class JsonFormatter(logging.Formatter):
             "duration_ms",
             "vendor_id",
             "rail",
-            # Outbox lines: the event type and a 6-character tail, never the key.
+            # Outbox lines: the event type and a hash of the entity, never the key.
             "dedupe_event_type",
             "dedupe_entity_hash",
             "error_type",

@@ -511,6 +511,28 @@ def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
     )
 
 
+_LOG_UNSAFE = re.compile(r"[^A-Za-z0-9 .,:;_()'/-]")
+_TAIL_UNSAFE = re.compile(r"[^A-Za-z0-9=+/_-]")
+# 7+ digits even when split by spaces or punctuation (a phone number typed any way).
+_DIGIT_RUN = re.compile(r"\d(?:[ .,:;_()'/-]*\d){6,}")
+_WAMID = re.compile(r"(?i)wamid\S*")
+
+
+def _log_safe(value: str, limit: int) -> str:
+    """Make Meta-supplied text safe to put in a log line.
+
+    A full message id is replaced first, then anything outside a plain-text allowlist is
+    dropped (no newlines, quotes, braces, ``=`` or control characters, so a title cannot forge
+    a second log line or extra key=value pairs), then any run of 7+ digits is masked even when
+    separated by spaces or punctuation (a phone number), and only then is it truncated.
+    """
+    cleaned = _WAMID.sub("id", value)
+    cleaned = _LOG_UNSAFE.sub(" ", cleaned)
+    cleaned = " ".join(cleaned.split())
+    cleaned = _DIGIT_RUN.sub("#", cleaned)
+    return cleaned[:limit]
+
+
 def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
     """Meta error code + title for a status callback, safe to log.
 
@@ -528,11 +550,50 @@ def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
         title = err.get("title")
         summary.append(
             {
-                "code": code if isinstance(code, int) and not isinstance(code, bool) else None,
-                "title": title[:120] if isinstance(title, str) else None,
+                "code": code
+                if isinstance(code, int) and not isinstance(code, bool) and 0 <= code <= 9_999_999
+                else None,
+                "title": _log_safe(title, 120) if isinstance(title, str) else None,
             }
         )
     return summary
+
+
+def _status_meta_timestamp(item: dict[str, Any]) -> int | None:
+    """Meta's own time for this status event (unix seconds), or None when absent."""
+    raw = item.get("timestamp")
+    try:
+        value = int(raw) if isinstance(raw, (str, int)) and not isinstance(raw, bool) else None
+    except ValueError:
+        return None
+    return value if value is not None and 0 < value <= 9_999_999_999 else None
+
+
+def _status_pricing_category(item: dict[str, Any]) -> str | None:
+    pricing = item.get("pricing")
+    if not isinstance(pricing, dict):
+        return None
+    category = pricing.get("category")
+    return _log_safe(category, 32).replace(" ", "_") if isinstance(category, str) else None
+
+
+def _unmatched_status_message(item: dict[str, Any], *, message_id: str, status: str) -> str:
+    """One-line, formatter-proof text for a status that matches no outbox row.
+
+    JsonFormatter prints only a fixed list of ``extra`` fields, so everything an operator
+    needs has to be in the message text itself. Only the 6-character id tail, Meta's own
+    status time, the pricing category and the numeric error code and short title go in. Never
+    the full message id (it encodes the phone number), recipient_id, error text or details.
+    """
+    errors = _status_error_summary(item)
+    rendered_errors = ",".join(f"{e['code']}:{e['title']}" for e in errors) or "none"
+    return (
+        "whatsapp status for unknown outbox message "
+        f"status={_log_safe(status.strip().lower(), 24).replace(' ', '_')} "
+        f"id_tail={_TAIL_UNSAFE.sub('_', _id_tail(message_id) or '')} "
+        f"meta_ts={_status_meta_timestamp(item)} category={_status_pricing_category(item)} "
+        f"meta_errors={rendered_errors}"
+    )
 
 
 def _process_statuses(client: Any, statuses: list[Any]) -> None:
@@ -546,12 +607,13 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
         row = _find_outbox_by_message_id(client, message_id)
         if row is None:
             logger.warning(
-                "whatsapp status for unknown outbox message",
+                _unmatched_status_message(item, message_id=message_id, status=status),
                 extra={
                     # A wamid base64-encodes the recipient number: keep only a short tail.
                     "whatsapp_message_id_tail": _id_tail(message_id),
-                    "status": status,
+                    "status": _log_safe(status.strip().lower(), 24).replace(" ", "_"),
                     "meta_errors": _status_error_summary(item),
+                    "meta_timestamp": _status_meta_timestamp(item),
                 },
             )
             continue
