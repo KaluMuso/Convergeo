@@ -232,15 +232,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
-      },
-      "vendorTypes": {
-        "shop": "Shop (retail)",
-        "wholesaler": "Wholesaler",
-        "service_provider": "Service provider",
-        "event_organiser": "Event organiser",
-        "transporter": "Transporter / delivery",
-        "institution": "Institution (school, NGO, church…)"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -828,13 +822,13 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Type how many to add or take away. A positive number adds stock you just received. A negative number removes stock. This is a change, not a new total. Stock already promised to buyers is not included. You cannot change how this item is sold here. Only the shop that owns this stock can add another branch.",
         "refresh": "Refresh availability",
-        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
+        "units": "Sold by the {unit}. If the step is 1000, one tap is one whole {unit}. This step is {step}.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
-        "pooled": "Available pooled stock: {qty}",
+        "pooled": "In stock now: {qty}",
         "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
@@ -998,6 +992,32 @@
       "spec_invalid": "Check the product details you entered.",
       "product_required": "Choose a catalogue product.",
       "fulfilment_not_offered": "The seller does not offer this option for an item in your order."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "No products yet",
+        "body": "Add your first listing so buyers can order. Start with your best sellers in stock today."
+      },
+      "wholesaler": {
+        "title": "No wholesale lines yet",
+        "body": "Publish tier prices and MOQ on your first bulk listing."
+      },
+      "service_provider": {
+        "title": "No catalogue items",
+        "body": "Listings are optional for services — add a service package instead, or a simple catalogue line."
+      },
+      "event_organiser": {
+        "title": "No ticket products",
+        "body": "Create an event with ticket types when you are ready to sell."
+      },
+      "transporter": {
+        "title": "No delivery listings",
+        "body": "You do not need product listings to take jobs — check the jobs board."
+      },
+      "institution": {
+        "title": "Nothing published yet",
+        "body": "Add approved catalogue lines your members or students can order."
+      }
     }
   },
   "profile": {
@@ -1169,6 +1189,39 @@
       "extractFailed": "Couldn't read colours from your logo. Pick them manually.",
       "previewButton": "Add to cart",
       "previewAccent": "New arrivals"
+    }
+  },
+  "taxIds": {
+    "tpin": {
+      "sectionTitle": "ZRA tax ID",
+      "intro": "Your 10-digit ZRA TPIN is printed on the buyer's payment receipt when you provide it.",
+      "label": "ZRA TPIN",
+      "placeholder": "e.g. 1002 003 004",
+      "help": "Optional. Enter all 10 digits; spaces are fine. Leave blank to remove it.",
+      "save": "Save TPIN",
+      "saving": "Saving…",
+      "saved": "TPIN saved. It will appear on new receipts."
+    },
+    "smartInvoice": {
+      "heading": "ZRA Smart Invoice",
+      "intro": "Optional. If you issued a ZRA Smart Invoice for this order, add its number here so it appears on the buyer's receipt.",
+      "label": "ZRA Smart Invoice no.",
+      "help": "Up to 64 characters: letters, digits, spaces, and . / _ -",
+      "whenPaid": "You can add a Smart Invoice number after the order is paid or marked pay-on-delivery.",
+      "save": "Save Smart Invoice no.",
+      "saving": "Saving…",
+      "saved": "Smart Invoice number saved for this order."
+    },
+    "errors": {
+      "unavailable": "Tax ID fields are not available yet. Try again later — your details are not hidden.",
+      "noBusiness": "Link your shop to a registered business before adding a TPIN.",
+      "notOwner": "Only the business owner can change the TPIN.",
+      "orderNotPaid": "You can only add a Smart Invoice number on a paid or pay-on-delivery order that is not cancelled.",
+      "tpinInvalid": "Enter exactly 10 digits, or leave the field blank to clear it.",
+      "tpinTaken": "This TPIN is already registered to another business. Check the number or contact support.",
+      "smartInvoiceInvalid": "Use letters, digits, spaces, and . / _ - only (up to 64 characters), or leave blank to clear.",
+      "loadFailed": "Could not load tax details. Try again.",
+      "saveFailed": "Could not save. Try again."
     }
   },
   "orders": {
@@ -1344,6 +1397,10 @@
           "title": "Check this order",
           "body": "Refresh to see the latest status."
         },
+        "waitingForRider": {
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
+        },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
@@ -1405,54 +1462,43 @@
       "openQueue": "See orders",
       "confirmOrders": "Say yes to new orders"
     },
-    "typeViews": {
-      "eyebrow": "Tailored for {type}",
-      "types": {
-        "shop": "your shop",
-        "wholesaler": "wholesale",
-        "service_provider": "services",
-        "event_organiser": "events",
-        "transporter": "delivery",
-        "institution": "your organisation"
+    "modules": {
+      "ariaLabel": "Your selling modules",
+      "products": {
+        "title": "Products",
+        "body": "Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "Your first product",
+        "emptyBody": "Add a product so buyers can find and order from your shop.",
+        "emptyCta": "Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
       },
-      "shop": {
-        "heading": "Stock and orders first",
-        "body": "Keep listings up to date, then work the order queue.",
-        "links": { "stock": "Manage stock (listings)", "orders": "Orders queue" }
+      "services": {
+        "title": "Services",
+        "body": "Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "Your first service",
+        "emptyBody": "List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
       },
-      "wholesaler": {
-        "heading": "Wholesale tools up front",
-        "body": "Tiers, MOQ, quotes, and buyer sourcing shortcuts.",
-        "links": {
-          "tiers": "Price tiers (listings)",
-          "moq": "MOQ and bundles",
-          "quotes": "Quote requests",
-          "buyers": "Find buyers (source)"
-        }
+      "events": {
+        "title": "Events",
+        "body": "Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "Your first event",
+        "emptyBody": "Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
       },
-      "service_provider": {
-        "heading": "Jobs and quotes",
-        "body": "Your calendar lives in Services; RFQs and jobs stay one tap away.",
-        "links": {
-          "calendar": "Services calendar",
-          "quotes": "Open quote requests",
-          "jobs": "Jobs board"
-        }
-      },
-      "event_organiser": {
-        "heading": "Sales and check-in",
-        "body": "Track ticket sales, then scan at the door.",
-        "links": { "sales": "Event sales", "checkIn": "Scan tickets" }
-      },
-      "transporter": {
-        "heading": "Jobs and cash to remit",
-        "body": "Pick up delivery jobs and reconcile cash collections.",
-        "links": { "board": "Delivery jobs", "cash": "Cash to remit (payouts)" }
-      },
-      "institution": {
-        "heading": "Catalogue and profile",
-        "body": "Publish what you offer and keep public details accurate.",
-        "links": { "catalog": "Your catalogue", "profile": "Shop profile" }
+      "wholesale": {
+        "title": "Wholesale and bulk",
+        "body": "Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "Wholesale pricing",
+        "emptyBody": "Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
       }
     },
     "quickStart": {
@@ -1519,7 +1565,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -1625,6 +1673,44 @@
       "quiet": "Quiet day",
       "actionNeeded": "Needs you",
       "caughtUp": "Caught up"
+    },
+    "firstWeek": {
+      "heading": "Your first week",
+      "shop": {
+        "intro": "Get your shop ready for the first sale.",
+        "one": "Add three listings with clear photos",
+        "two": "Add your Mobile Money payout number",
+        "three": "Check your shop profile"
+      },
+      "wholesaler": {
+        "intro": "Set up wholesale basics before buyers visit.",
+        "one": "Set tier prices on a listing",
+        "two": "Turn on MOQ or bundle offers",
+        "three": "Look for suppliers"
+      },
+      "service_provider": {
+        "intro": "Make it easy to book you.",
+        "one": "Publish one service with packages",
+        "two": "Complete your shop profile",
+        "three": "Watch quote requests"
+      },
+      "event_organiser": {
+        "intro": "Launch your first ticketed event.",
+        "one": "Create an event and ticket types",
+        "two": "Try the ticket scanner before your event",
+        "three": "Check your event page"
+      },
+      "transporter": {
+        "intro": "Start earning from deliveries.",
+        "one": "Check open jobs on the board",
+        "two": "Confirm your payout details"
+      },
+      "institution": {
+        "intro": "Set up a trustworthy catalogue.",
+        "one": "Complete your public profile",
+        "two": "Publish approved catalogue lines",
+        "three": "Invite staff to help (if needed)"
+      }
     }
   },
   "queue": {
@@ -1688,6 +1774,7 @@
       "awaitConfirmation": "Delivered — waiting for the customer",
       "done": "Completed",
       "cancelled": "Cancelled",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
@@ -2503,6 +2590,8 @@
       "submitting": "Submitting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Please try again.",
+      "loadFailed": "Could not load this dispute. Try again.",
+      "authRequired": "Sign in to view this dispute.",
       "back": "Back to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2592,6 +2681,32 @@
       "invalidValidity": "Enter valid days (1–30).",
       "invalidStatus": "This request can no longer be quoted.",
       "submitFailed": "Could not submit quote. Try again."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "No quote requests",
+        "body": "Quote requests apply to custom or made-to-order items."
+      },
+      "wholesaler": {
+        "title": "No quote requests",
+        "body": "Buyers asking for bulk pricing on your listings appear here."
+      },
+      "service_provider": {
+        "title": "No quote requests",
+        "body": "Offer quote-based services to receive requests."
+      },
+      "event_organiser": {
+        "title": "No quote requests",
+        "body": "Ticket sales are on your Events page."
+      },
+      "transporter": {
+        "title": "No quote requests",
+        "body": "Delivery quotes are agreed on jobs."
+      },
+      "institution": {
+        "title": "No quote requests",
+        "body": "Requests appear here when buyers ask for a price."
+      }
     }
   },
   "jobs": {
@@ -2795,6 +2910,7 @@
     }
   },
   "shell": {
+    "skipToContent": "Skip to content",
     "groups": {
       "operate": "Daily work",
       "sell": "Sell more",
@@ -3045,7 +3161,10 @@
       "whatsappOptIn": "Send new-order alerts on WhatsApp",
       "whatsappStopHint": "Reply STOP to opt out.",
       "whatsappSaving": "Saving…",
-      "whatsappSaveFailed": "Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "Could not update WhatsApp alerts.",
+      "email": "Email",
+      "emailHelp": "Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "Could not update that preference. Try again."
     },
     "payout": {
       "heading": "Payout method",
@@ -3065,7 +3184,8 @@
         "bem": "Bemba",
         "nya": "Nyanja",
         "fr": "Français",
-        "zh": "中文"
+        "zh": "中文",
+        "sw": "Kiswahili"
       }
     },
     "collab": {
@@ -3112,6 +3232,35 @@
         "band": "{label}: {fee}",
         "methodTitle": "Switch to a Convergeo courier?"
       }
+    }
+  },
+  "collections": {
+    "loading": "Loading school bundles…",
+    "title": "School-list bundles",
+    "intro": "Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "Create a bundle",
+    "nameLabel": "Bundle name",
+    "slugLabel": "Store link slug",
+    "slugHint": "Lowercase letters, numbers and hyphens only.",
+    "create": "Save bundle",
+    "creating": "Saving…",
+    "listHeading": "Your bundles",
+    "empty": "No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "{count, plural, one {# listing} other {# listings}}",
+    "addListings": "Add listings",
+    "addListingsHeading": "Add listings to {title}",
+    "listingPickerLabel": "Choose listings",
+    "saveItems": "Update bundle listings",
+    "savingItems": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "loadFailed": "We could not load your bundles. Please try again.",
+      "saveFailed": "Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "Sign in to manage bundles.",
+      "nameRequired": "Enter a bundle name.",
+      "slugRequired": "Enter a link slug.",
+      "slugInvalid": "Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "Choose at least one listing."
     }
   },
   "offers": {
@@ -3356,7 +3505,12 @@
     "title": "My businesses & shops",
     "intro": "Run every branch of your business from one account. Each shop has its own storefront, stock, payout number and plan.",
     "loading": "Loading your businesses…",
+    "errorTitle": "Could not load your businesses",
+    "retry": "Try again",
     "disabled": "Multiple shops are not available yet.",
+    "disabledTitle": "Multiple shops not available",
+    "emptyTitle": "No businesses yet",
+    "emptyBody": "Once your business profile is set up, you can manage shops and branches here.",
     "primary": "Main shop",
     "acting": "You are working here",
     "payoutHold": "Payouts for this shop are on hold until our team checks the shared Mobile Money number.",
@@ -3425,6 +3579,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "Loading shop details…",
+      "loadFailed": "Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",
@@ -3506,6 +3662,7 @@
     "requested": "Done. We'll be in touch.",
     "indicativePrice": "Starting price; our team confirms the final price.",
     "teamNote": "Note from our team: {note}",
+    "unavailable": "Not available yet. You can cancel your request.",
     "unit": {
       "one_off": "one-off",
       "per_month": "per month",
@@ -3784,160 +3941,6 @@
         "emptyCta": "Create offer",
         "errorTitle": "Could not load offers",
         "errorBody": "Check your connection, then try again."
-      }
-    }
-  },
-  "typeEmpty": {
-    "listings": {
-      "shop": {
-        "title": "No products yet",
-        "body": "Add your first listing so buyers can order. Start with your best sellers in stock today."
-      },
-      "wholesaler": {
-        "title": "No wholesale lines yet",
-        "body": "Publish tier prices and MOQ on your first bulk listing."
-      },
-      "service_provider": {
-        "title": "No catalogue items",
-        "body": "Listings are optional for services — add a service package instead, or a simple catalogue line."
-      },
-      "event_organiser": {
-        "title": "No ticket products",
-        "body": "Create an event with ticket types when you are ready to sell."
-      },
-      "transporter": {
-        "title": "No delivery listings",
-        "body": "You do not need product listings to take jobs — check the jobs board."
-      },
-      "institution": {
-        "title": "Nothing published yet",
-        "body": "Add approved catalogue lines your members or students can order."
-      }
-    },
-    "orders": {
-      "shop": {
-        "title": "Queue is clear",
-        "body": "New orders show here first. Share your shop link while stock is ready."
-      },
-      "wholesaler": {
-        "title": "No wholesale orders",
-        "body": "Verified business buyers will appear here when they check out with your tiers."
-      },
-      "service_provider": {
-        "title": "No service orders",
-        "body": "Bookings and paid jobs land in this queue."
-      },
-      "event_organiser": {
-        "title": "No ticket orders",
-        "body": "Sales appear here as fans check out."
-      },
-      "transporter": {
-        "title": "No active deliveries",
-        "body": "Accepted jobs and cash-on-delivery runs show up here."
-      },
-      "institution": {
-        "title": "No orders yet",
-        "body": "Internal or bulk orders from your catalogue will list here."
-      }
-    },
-    "services": {
-      "service_provider": {
-        "title": "No services live",
-        "body": "Publish a service with packages and your calendar availability."
-      },
-      "shop": {
-        "title": "No services",
-        "body": "Add a repair or install service if you offer one."
-      },
-      "wholesaler": {
-        "title": "No services",
-        "body": "Optional — add trade services if you offer them."
-      },
-      "event_organiser": {
-        "title": "No services",
-        "body": "Optional add-on services for your events."
-      },
-      "transporter": { "title": "No services", "body": "Delivery is managed from jobs." },
-      "institution": {
-        "title": "No services",
-        "body": "Add membership or programme services if needed."
-      }
-    },
-    "rfq": {
-      "wholesaler": {
-        "title": "No quote requests",
-        "body": "Buyers asking for bulk pricing on your listings appear here."
-      },
-      "service_provider": {
-        "title": "No quote requests",
-        "body": "Turn on quote-based services to receive RFQs."
-      },
-      "shop": {
-        "title": "No quote requests",
-        "body": "RFQs apply to custom or made-to-order lines."
-      },
-      "event_organiser": {
-        "title": "No quote requests",
-        "body": "Sponsors and bulk tickets use events, not RFQ."
-      },
-      "transporter": {
-        "title": "No quote requests",
-        "body": "Delivery quotes are agreed on jobs."
-      },
-      "institution": {
-        "title": "No quote requests",
-        "body": "Procurement quotes can arrive when catalogue lines allow RFQ."
-      }
-    }
-  },
-  "typeWeekChecklist": {
-    "heading": "Your first week",
-    "shop": {
-      "intro": "Get your shop ready for the first sale.",
-      "items": {
-        "one": { "label": "Add three listings with clear photos", "href": "/listings/new" },
-        "two": { "label": "Confirm payout Mobile Money", "href": "/payouts" },
-        "three": { "label": "Share your shop link", "href": "/profile" }
-      }
-    },
-    "wholesaler": {
-      "intro": "Set up wholesale basics before buyers visit.",
-      "items": {
-        "one": { "label": "Set tier prices on a listing", "href": "/listings" },
-        "two": { "label": "Turn on MOQ or bundle offers", "href": "/offers" },
-        "three": { "label": "Browse buyer leads in Source", "href": "/source" }
-      }
-    },
-    "service_provider": {
-      "intro": "Make it easy to book you.",
-      "items": {
-        "one": { "label": "Publish one service with packages", "href": "/services/new" },
-        "two": { "label": "Set your response time on profile", "href": "/profile" },
-        "three": { "label": "Watch quote requests", "href": "/rfq" }
-      }
-    },
-    "event_organiser": {
-      "intro": "Launch your first ticketed event.",
-      "items": {
-        "one": { "label": "Create an event and ticket types", "href": "/events" },
-        "two": { "label": "Test scan at the door", "href": "/scan" },
-        "three": { "label": "Share the event link", "href": "/events" }
-      }
-    },
-    "transporter": {
-      "intro": "Start earning from deliveries.",
-      "items": {
-        "one": { "label": "Check open jobs on the board", "href": "/jobs" },
-        "two": { "label": "Confirm payout details", "href": "/payouts" },
-        "three": { "label": "Learn cash-to-remit steps", "href": "/payouts" }
-      }
-    },
-    "institution": {
-      "intro": "Set up a trustworthy catalogue.",
-      "items": {
-        "one": { "label": "Complete your public profile", "href": "/profile" },
-        "two": { "label": "Publish approved catalogue lines", "href": "/listings/new" },
-        "three": { "label": "Invite staff to help (if needed)", "href": "/settings" }
       }
     }
   }

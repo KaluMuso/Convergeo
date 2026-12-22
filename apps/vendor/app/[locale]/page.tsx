@@ -1,7 +1,7 @@
 import { LOCALES } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
-import { isVendorTypeViewsEnabled, resolveVendorBusinessType } from "../../lib/route-capabilities";
+import { resolveVendorBusinessType } from "../../lib/route-capabilities";
 
 import { RouteMessages } from "./_components/route-messages";
 import { VendorPage } from "./_components/vendor-page";
@@ -18,19 +18,12 @@ export function generateStaticParams() {
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [vendorTypeViews, businessType] = await Promise.all([
-    isVendorTypeViewsEnabled(),
-    resolveVendorBusinessType(),
-  ]);
+  const businessType = await resolveVendorBusinessType();
 
   return (
     <RouteMessages locale={locale} route="home">
-      <VendorPage width="full">
-        <VendorHomeView
-          locale={locale}
-          vendorTypeViews={vendorTypeViews}
-          businessType={businessType}
-        />
+      <VendorPage width="full" className="min-w-0 overflow-x-clip">
+        <VendorHomeView locale={locale} businessType={businessType} />
       </VendorPage>
     </RouteMessages>
   );

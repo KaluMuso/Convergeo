@@ -10,12 +10,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
-  applyVendorTypeNavOrdering,
-  buildVendorMobilePrimaryForType,
-} from "../../../lib/vendor-type-nav";
-import { useVendorBusinessType } from "../../../lib/use-vendor-business-type";
-
-import {
   buildVendorMobilePrimary,
   buildVendorMoreMenuGroups,
   filterVendorNavGroups,
@@ -35,8 +29,7 @@ import type { BusinessType } from "../_lib/business-type";
 type VendorNavProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
-  vendorTypeViews?: boolean;
-  /** Null (the default) keeps the standard order (`vendor_business_types` flag). */
+  /** Null (the default) keeps the standard order. */
   businessType?: BusinessType | null;
 };
 
@@ -56,37 +49,29 @@ function vendorMobileBottomNavClassName(): string {
     "[&_[data-testid=icon-tile]]:!size-7",
     "[&_a]:min-h-11 [&_a]:gap-0.5 [&_a]:justify-center [&_a]:py-0.5",
     "[&_a>span:last-child]:w-full [&_a>span:last-child]:max-w-full [&_a>span:last-child]:text-center [&_a>span:last-child]:leading-tight [&_a>span:last-child]:whitespace-normal",
+    "[&_a]:focus-visible:outline-none [&_a]:focus-visible:shadow-focusRing",
+    "[&_button]:focus-visible:outline-none [&_button]:focus-visible:shadow-focusRing",
   ].join(" ");
 }
 
-export function VendorNav({
-  locale,
-  capabilities,
-  vendorTypeViews = false,
-  businessType: serverBusinessType = null,
-}: VendorNavProps) {
+export function VendorNav({ locale, capabilities, businessType = null }: VendorNavProps) {
   const pathname = usePathname();
   const t = useTranslations("vendor");
-  const typeViewsBusinessType = useVendorBusinessType(vendorTypeViews);
   const menuId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const navGroups = useMemo(() => {
-    const filtered = filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS);
-    if (vendorTypeViews && typeViewsBusinessType) {
-      return applyVendorTypeNavOrdering(filtered, typeViewsBusinessType);
-    }
-    return applyBusinessTypeNavPriority(filtered, serverBusinessType);
-  }, [capabilities, serverBusinessType, typeViewsBusinessType, vendorTypeViews]);
+  const navGroups = useMemo(
+    () =>
+      applyBusinessTypeNavPriority(
+        filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
+        businessType,
+      ),
+    [capabilities, businessType],
+  );
   const moreMenuGroups = useMemo(() => buildVendorMoreMenuGroups(navGroups), [navGroups]);
   const visibleItems = useMemo(() => flattenVendorNavItems(navGroups), [navGroups]);
-  const mobilePrimary = useMemo(() => {
-    if (vendorTypeViews && typeViewsBusinessType) {
-      return buildVendorMobilePrimaryForType(navGroups, typeViewsBusinessType);
-    }
-    return buildVendorMobilePrimary(navGroups);
-  }, [navGroups, typeViewsBusinessType, vendorTypeViews]);
+  const mobilePrimary = useMemo(() => buildVendorMobilePrimary(navGroups), [navGroups]);
 
   const rest = pathname.replace(/^\/[^/]+/, "") || "/";
   const activeKey = resolveVendorActiveItem(rest, visibleItems);
@@ -245,6 +230,7 @@ export function VendorNav({
                             active
                               ? "border-primary bg-primary/10 text-primary"
                               : "border-border bg-bg text-text hover:border-primary",
+                            "focus-visible:outline-none focus-visible:shadow-focusRing",
                           ].join(" ")}
                           onClick={() => setMenuOpen(false)}
                         >

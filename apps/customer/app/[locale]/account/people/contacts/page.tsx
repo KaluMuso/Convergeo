@@ -18,10 +18,10 @@ export default async function PeopleContactsPage({ params }: PageProps) {
     namespace: "social",
   });
   return (
-    <>
+    <div className="min-w-0 overflow-x-hidden" data-testid="people-contacts-page">
       <h2 className="mb-4 font-display text-h2 text-display-ink">{t("contacts.title")}</h2>
       <PeopleSubnav locale={locale} />
       <ContactsList locale={locale} />
-    </>
+    </div>
   );
 }

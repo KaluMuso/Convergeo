@@ -8,8 +8,8 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../lib/api-base-url";
-import { VendorErrorState } from "../_components/async-state";
-import { VendorTypeEmptyState } from "../orders/_components/vendor-type-empty-state";
+import { VendorEmptyState, VendorErrorState } from "../_components/async-state";
+import { useBusinessType } from "../_components/business-type-context";
 import { VendorPage } from "../_components/vendor-page";
 import { ListSkeleton } from "../_components/vendor-skeletons";
 import { formatOrderCode } from "../_lib/order-code";
@@ -98,6 +98,7 @@ export default function VendorRfqPage({ params }: PageProps) {
   const t = useTranslations("vendor.rfq");
   const tR = useTranslations("vendor.requests.rfq");
   const tEmpty = useTranslations("vendor.boards.states.rfq");
+  const businessType = useBusinessType();
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [threads, setThreads] = useState<RfqThread[]>([]);
@@ -301,11 +302,10 @@ export default function VendorRfqPage({ params }: PageProps) {
       {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
       {threads.length === 0 ? (
-        <VendorTypeEmptyState
-          surface="rfq"
+        <VendorEmptyState
           illustration="no-results"
-          title={tEmpty("emptyTitle")}
-          body={tEmpty("emptyBody")}
+          title={businessType ? t(`emptyByType.${businessType}.title`) : tEmpty("emptyTitle")}
+          body={businessType ? t(`emptyByType.${businessType}.body`) : tEmpty("emptyBody")}
           action={addServiceCta}
           data-testid="rfq-empty-state"
         />

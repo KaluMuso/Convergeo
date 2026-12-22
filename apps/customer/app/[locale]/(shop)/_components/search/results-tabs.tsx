@@ -143,7 +143,7 @@ function tabLabel(labels: ResultsTabsLabels, kind: SearchKindFilter, count: numb
     events: labels.events,
     vendors: labels.vendors,
   };
-  return labels.count.replace("{label}", nameMap[kind]).replace("{count}", String(count));
+  return labels.count.replaceAll("{label}", nameMap[kind]).replaceAll("{count}", String(count));
 }
 
 function readImagePublicId(hit: SearchHit): string | null {
@@ -179,7 +179,7 @@ function distanceLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null
     return null;
   }
   const value = km < 10 ? km.toFixed(1) : String(Math.round(km));
-  return labels.distanceAway.replace("{km}", value);
+  return labels.distanceAway.replaceAll("{km}", value);
 }
 
 function openNowLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null {
@@ -240,12 +240,12 @@ function SearchResultRow({
         {hit.body ? <p className="mt-1 line-clamp-2 text-sm text-text-2">{hit.body}</p> : null}
         {category ? (
           <p className="mt-1 text-xs text-text-3">
-            {labels.category.replace("{category}", category)}
+            {labels.category.replaceAll("{category}", category)}
           </p>
         ) : null}
         {priceNgwee != null ? (
           <p className="mt-1 text-sm font-medium text-text">
-            {labels.priceFrom.replace("{price}", formatK(priceNgwee))}
+            {labels.priceFrom.replaceAll("{price}", formatK(priceNgwee))}
           </p>
         ) : null}
         {distance ? (
@@ -308,7 +308,7 @@ export function SearchProductCard({
       rating={0}
       reviewCount={0}
       noReviewsLabel={labels.noReviews}
-      reviewCountLabel={labels.reviewCount.replace("{count}", "0")}
+      reviewCountLabel={labels.reviewCount}
       quickAddLabel=""
       wishlistLabel={wishlistLabel}
       wishlistStatusAnnouncement={wishlistStatusAnnouncement}
@@ -362,6 +362,11 @@ export function SearchProductCard({
   );
 }
 
+/** A listing of a catalogue product is shown as that product's card. */
+function isProductCardHit(hit: SearchHit): boolean {
+  return hit.entity_kind === "product" || (hit.entity_kind === "listing" && Boolean(hit.slug));
+}
+
 function ResultsList({
   hits,
   locale,
@@ -377,8 +382,8 @@ function ResultsList({
     return null;
   }
 
-  const productHits = hits.filter((hit) => hit.entity_kind === "product");
-  const otherHits = hits.filter((hit) => hit.entity_kind !== "product");
+  const productHits = hits.filter(isProductCardHit);
+  const otherHits = hits.filter((hit) => !isProductCardHit(hit));
   const showProductGrid = preferProductGrid || productHits.length > 0;
 
   return (

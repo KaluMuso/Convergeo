@@ -8,7 +8,7 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { resolveVendorNavCapabilities } from "../../lib/nav-capabilities";
-import { isVendorTypeViewsEnabled, resolveVendorBusinessType } from "../../lib/route-capabilities";
+import { resolveVendorBusinessType } from "../../lib/route-capabilities";
 import { BASE_SPEC, pickMessages, specNamespaces } from "../../lib/route-messages";
 import { SentryInit } from "../sentry-init";
 
@@ -88,14 +88,12 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Capabilities run in the same batch as the catalogs so the slowest probe is not
   // serialised behind them.
   const baseNamespaces = specNamespaces(BASE_SPEC);
-  const [baseMessages, baseLoaded, navCapabilities, vendorTypeViews, businessType] =
-    await Promise.all([
-      getMessages(),
-      Promise.all(baseNamespaces.map((namespace) => loadNamespace(locale as Locale, namespace))),
-      resolveVendorNavCapabilities(),
-      isVendorTypeViewsEnabled(),
-      resolveVendorBusinessType(),
-    ]);
+  const [baseMessages, baseLoaded, navCapabilities, businessType] = await Promise.all([
+    getMessages(),
+    Promise.all(baseNamespaces.map((namespace) => loadNamespace(locale as Locale, namespace))),
+    resolveVendorNavCapabilities(),
+    resolveVendorBusinessType(),
+  ]);
   const messages: Record<string, unknown> = { ...baseMessages };
   baseNamespaces.forEach((namespace, index) => {
     messages[namespace] = pickMessages(
@@ -126,7 +124,6 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
               <VendorShell
                 locale={locale}
                 capabilities={navCapabilities}
-                vendorTypeViews={vendorTypeViews}
                 businessType={businessType}
               >
                 {children}

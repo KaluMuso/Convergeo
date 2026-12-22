@@ -12,7 +12,6 @@ export const DEFAULT_DRAFT: OnboardingDraft = {
   businessName: "",
   businessCategory: "",
   businessArchetype: "",
-  vendorBusinessType: "",
   legalName: "",
   momoPhone: "",
   nrcPath: null,
@@ -58,8 +57,6 @@ export function readLocalDraft(userId: string): OnboardingDraft | null {
       businessCategory: typeof parsed.businessCategory === "string" ? parsed.businessCategory : "",
       businessArchetype:
         typeof parsed.businessArchetype === "string" ? parsed.businessArchetype : "",
-      vendorBusinessType:
-        typeof parsed.vendorBusinessType === "string" ? parsed.vendorBusinessType : "",
       legalName: typeof parsed.legalName === "string" ? parsed.legalName : "",
       momoPhone: typeof parsed.momoPhone === "string" ? parsed.momoPhone : "",
       nrcPath: typeof parsed.nrcPath === "string" ? parsed.nrcPath : null,
@@ -109,7 +106,6 @@ export function mergeDraftWithServer(
     businessName: base.businessName || server.business_name || "",
     businessCategory: base.businessCategory || server.business_category || "",
     businessArchetype: base.businessArchetype || server.business_archetype || "",
-    vendorBusinessType: base.vendorBusinessType || "",
     // legal_name is collected + persisted client-side only (no server field).
     legalName: base.legalName || "",
     momoPhone: base.momoPhone || server.momo_phone || "",
@@ -120,20 +116,17 @@ export function mergeDraftWithServer(
 
 export function resolveResumeStep(
   draft: OnboardingDraft,
-  options: {
-    resubmitMode: boolean;
-    rejectedDocs: ("nrc" | "selfie")[] | null;
-    vendorTypeViews?: boolean;
-  },
+  options: { resubmitMode: boolean; rejectedDocs: ("nrc" | "selfie")[] | null },
 ): number {
   if (options.resubmitMode) {
     return stepIndexFromKey("kyc");
   }
 
-  const kindMissing = options.vendorTypeViews
-    ? !draft.vendorBusinessType.trim()
-    : !draft.businessArchetype.trim();
-  if (!draft.businessName.trim() || !draft.businessCategory.trim() || kindMissing) {
+  if (
+    !draft.businessName.trim() ||
+    !draft.businessCategory.trim() ||
+    !draft.businessArchetype.trim()
+  ) {
     return stepIndexFromKey("business");
   }
 

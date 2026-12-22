@@ -195,23 +195,6 @@ describe("intake access", () => {
   });
 });
 
-describe("vendor type views flag (vendor_type_views)", () => {
-  it("is off when the flag row is missing or disabled", async () => {
-    const { isVendorTypeViewsEnabled } = await import("./route-capabilities");
-    mocks.flagRows = [{ flag: "clips", enabled: true }];
-    expect(await isVendorTypeViewsEnabled()).toBe(false);
-
-    mocks.flagRows = [{ flag: "vendor_type_views", enabled: false }];
-    expect(await isVendorTypeViewsEnabled()).toBe(false);
-  });
-
-  it("is on when enabled", async () => {
-    const { isVendorTypeViewsEnabled } = await import("./route-capabilities");
-    mocks.flagRows = [{ flag: "vendor_type_views", enabled: true }];
-    expect(await isVendorTypeViewsEnabled()).toBe(true);
-  });
-});
-
 describe("shop sticker flag (shop_sticker_qr)", () => {
   it("is off when the flag row does not exist", async () => {
     mocks.flagRows = [{ flag: "clips", enabled: true }];

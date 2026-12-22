@@ -11,7 +11,6 @@ const CLIPS_FLAG = "clips";
 const BUNDLES_FLAG = "bundles";
 const COUPONS_FLAG = "coupons";
 const SHOP_STICKER_FLAG = "shop_sticker_qr";
-const VENDOR_TYPE_VIEWS_FLAG = "vendor_type_views";
 const BUSINESS_TYPES_FLAG_KEY = "vendor_business_types";
 
 const CAPABILITY_FLAGS = [
@@ -20,7 +19,6 @@ const CAPABILITY_FLAGS = [
   COUPONS_FLAG,
   INTAKE_FLAG,
   SHOP_STICKER_FLAG,
-  VENDOR_TYPE_VIEWS_FLAG,
   BUSINESS_TYPES_FLAG_KEY,
 ] as const;
 
@@ -114,6 +112,11 @@ async function flagAccessible(flag: string): Promise<boolean> {
   }
 }
 
+/** Whether vendor business types (flag `vendor_business_types`) are on; fail closed. */
+export async function isBusinessTypesEnabled(): Promise<boolean> {
+  return flagAccessible(BUSINESS_TYPES_FLAG_KEY);
+}
+
 /** Whether the vendor Clips studio route may render (server-side, fail closed). */
 export async function isClipsRouteAccessible(): Promise<boolean> {
   return flagAccessible(CLIPS_FLAG);
@@ -167,11 +170,6 @@ export async function isIntakeRouteAccessible(): Promise<boolean> {
 /** Whether the vendor coupons page may render (`feature_flags.coupons`, fail closed). */
 export async function isCouponsRouteAccessible(): Promise<boolean> {
   return flagAccessible(COUPONS_FLAG);
-}
-
-/** Tailored vendor UX by business type (`vendor_type_views`, default off, fail closed). */
-export async function isVendorTypeViewsEnabled(): Promise<boolean> {
-  return flagAccessible(VENDOR_TYPE_VIEWS_FLAG);
 }
 
 /** Personalisation is optional: past this budget the standard app renders (null). */

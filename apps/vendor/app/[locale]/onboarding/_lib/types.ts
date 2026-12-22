@@ -36,6 +36,11 @@ export type KycApplication = {
   rejection_reason: string | null;
   rejected_docs: KycDocType[] | null;
   updated_at: string;
+  capabilities: {
+    wholesale: boolean;
+    organise_events: boolean;
+    directory_verified: boolean;
+  };
 };
 
 export type OnboardingDraft = {
@@ -43,8 +48,6 @@ export type OnboardingDraft = {
   businessName: string;
   businessCategory: string;
   businessArchetype: string;
-  /** Canonical slug when `vendor_type_views` is on (see vendor-business-type.ts). */
-  vendorBusinessType: string;
   legalName: string;
   momoPhone: string;
   nrcPath: string | null;
@@ -62,7 +65,7 @@ export const BUSINESS_CATEGORIES = [
 
 export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
 
-export const BUSINESS_ARCHETYPES = [
+export const BASE_BUSINESS_ARCHETYPES = [
   "market_trader",
   "registered_retailer",
   "service_professional",
@@ -71,12 +74,15 @@ export const BUSINESS_ARCHETYPES = [
   "event_organiser",
 ] as const;
 
-export type BusinessArchetype = (typeof BUSINESS_ARCHETYPES)[number];
+/** Offered at onboarding only while the `vendor_business_types` flag is ON. */
+export const EXTENDED_BUSINESS_ARCHETYPES = ["transporter", "institution"] as const;
 
-export {
-  VENDOR_BUSINESS_TYPES,
-  type VendorBusinessType,
-} from "../../../../lib/vendor-business-type";
+export const BUSINESS_ARCHETYPES = [
+  ...BASE_BUSINESS_ARCHETYPES,
+  ...EXTENDED_BUSINESS_ARCHETYPES,
+] as const;
+
+export type BusinessArchetype = (typeof BUSINESS_ARCHETYPES)[number];
 
 export const LOCAL_STORAGE_KEY = "vergeo5-vendor-onboarding";
 

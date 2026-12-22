@@ -1,99 +1,70 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { BUSINESS_ARCHETYPES } from "../_lib/types";
 
 import { BusinessBasicsStep } from "./business-basics-step";
 
-import type { BusinessArchetype, BusinessCategory, VendorBusinessType } from "../_lib/types";
-
-const categories = {
-  electronics: "Electronics",
-  home: "Home",
-  fashion_beauty: "Fashion",
-  services: "Services",
-  groceries: "Groceries",
-  other: "Other",
-} satisfies Record<BusinessCategory, string>;
-
-const archetypes = {
-  market_trader: "Market trader",
-  registered_retailer: "Shop",
-  service_professional: "Services",
-  manufacturer: "Maker",
-  importer_wholesaler: "Wholesaler",
-  event_organiser: "Events",
-} satisfies Record<BusinessArchetype, string>;
-
-const vendorTypes = {
-  shop: "Shop",
-  wholesaler: "Wholesaler",
-  service_provider: "Service provider",
-  event_organiser: "Event organiser",
-  transporter: "Transporter",
-  institution: "Institution",
-} satisfies Record<VendorBusinessType, string>;
-
-const baseLabels = {
-  heading: "Your shop",
-  intro: "Intro",
-  nameLabel: "Name",
-  namePlaceholder: "Name",
-  categoryLabel: "Category",
-  categoryPlaceholder: "Choose",
-  categories,
-  archetypeLabel: "What kind of business are you?",
-  archetypePlaceholder: "Choose",
-  archetypes,
-  vendorTypes,
+const labels = {
+  heading: "h",
+  intro: "i",
+  nameLabel: "name",
+  namePlaceholder: "n",
+  categoryLabel: "cat",
+  categoryPlaceholder: "c",
+  categories: {
+    electronics: "electronics",
+    home: "home",
+    fashion_beauty: "fashion",
+    services: "services",
+    groceries: "groceries",
+    other: "other",
+  },
+  archetypeLabel: "Archetype",
+  archetypePlaceholder: "Pick",
+  archetypes: Object.fromEntries(BUSINESS_ARCHETYPES.map((k) => [k, `label-${k}`])) as Record<
+    (typeof BUSINESS_ARCHETYPES)[number],
+    string
+  >,
   continue: "Continue",
   saving: "Saving",
   required: "Required",
 };
 
-describe("BusinessBasicsStep type views", () => {
-  it("shows six vendor business types when typeViewsMode is on", () => {
-    const { container } = render(
-      <BusinessBasicsStep
-        businessName=""
-        businessCategory=""
-        businessArchetype=""
-        vendorBusinessType=""
-        typeViewsMode
-        onBusinessNameChange={vi.fn()}
-        onBusinessCategoryChange={vi.fn()}
-        onBusinessArchetypeChange={vi.fn()}
-        onVendorBusinessTypeChange={vi.fn()}
-        onContinue={vi.fn()}
-        labels={baseLabels}
-      />,
-    );
+function renderStep(props: { archetype?: string; extended?: boolean }) {
+  render(
+    <BusinessBasicsStep
+      businessName=""
+      businessCategory=""
+      businessArchetype={props.archetype ?? ""}
+      onBusinessNameChange={() => undefined}
+      onBusinessCategoryChange={() => undefined}
+      onBusinessArchetypeChange={() => undefined}
+      onContinue={() => undefined}
+      labels={labels}
+      showExtendedArchetypes={props.extended}
+    />,
+  );
+}
 
-    const form = within(container).getByRole("form", { name: /business basics/i });
-    const selects = within(form).getAllByRole("combobox");
-    const kindSelect = selects[0] as HTMLSelectElement;
-    expect(kindSelect.querySelectorAll("option")).toHaveLength(7);
-    expect(kindSelect.textContent).toContain("Transporter");
+describe("BusinessBasicsStep archetype options", () => {
+  afterEach(cleanup);
+
+  it("hides transporter and institution while the flag is off", () => {
+    renderStep({});
+    expect(screen.getByText("label-event_organiser")).toBeTruthy();
+    expect(screen.queryByText("label-transporter")).toBeNull();
+    expect(screen.queryByText("label-institution")).toBeNull();
   });
 
-  it("calls onVendorBusinessTypeChange when a type is picked", () => {
-    const onVendorBusinessTypeChange = vi.fn();
-    const { container } = render(
-      <BusinessBasicsStep
-        businessName="Acme"
-        businessCategory="electronics"
-        businessArchetype=""
-        vendorBusinessType=""
-        typeViewsMode
-        onBusinessNameChange={vi.fn()}
-        onBusinessCategoryChange={vi.fn()}
-        onBusinessArchetypeChange={vi.fn()}
-        onVendorBusinessTypeChange={onVendorBusinessTypeChange}
-        onContinue={vi.fn()}
-        labels={baseLabels}
-      />,
-    );
+  it("offers them when the flag is on", () => {
+    renderStep({ extended: true });
+    expect(screen.getByText("label-transporter")).toBeTruthy();
+    expect(screen.getByText("label-institution")).toBeTruthy();
+  });
 
-    const selects = within(container).getAllByRole("combobox");
-    fireEvent.change(selects[0]!, { target: { value: "wholesaler" } });
-    expect(onVendorBusinessTypeChange).toHaveBeenCalledWith("wholesaler");
+  it("keeps an already-saved extended archetype selectable with the flag off", () => {
+    renderStep({ archetype: "transporter" });
+    expect(screen.getByText("label-transporter")).toBeTruthy();
   });
 });

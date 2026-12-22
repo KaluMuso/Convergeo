@@ -31,6 +31,18 @@ from app.services.notifications.staging_allowlist import wrap_with_allowlist
 
 logger = logging.getLogger(__name__)
 
+# build_adapters() runs on every /internal/dispatch/tick (every minute). An
+# unconfigured channel is logged once per process, not per tick, so it cannot
+# flood Sentry (VERGEO5-API-R).
+_logged_unconfigured: set[str] = set()
+
+
+def _log_unconfigured_once(channel: str, level: int, message: str) -> None:
+    if channel in _logged_unconfigured:
+        return
+    _logged_unconfigured.add(channel)
+    logger.log(level, message)
+
 
 @dataclass(frozen=True)
 class UnconfiguredAdapter:
@@ -67,13 +79,19 @@ def build_adapters() -> dict[str, ChannelAdapter]:
     try:
         adapters["sms"] = build_sms_adapter()
     except Exception:
-        logger.warning("SMS adapter not configured; sends will fail over to email")
+        _log_unconfigured_once(
+            "sms", logging.WARNING, "SMS adapter not configured; sends will fail over to email"
+        )
         adapters["sms"] = UnconfiguredAdapter("sms")
 
     try:
         adapters["email"] = build_email_adapter()
     except Exception:
-        logger.error("Email adapter not configured (RESEND_API_KEY); email sends will retry")
+        _log_unconfigured_once(
+            "email",
+            logging.ERROR,
+            "Email adapter not configured (RESEND_API_KEY); email sends will retry",
+        )
         adapters["email"] = UnconfiguredAdapter("email", retryable=True)
 
     if os.environ.get("ENV", "").strip().lower() == "staging":

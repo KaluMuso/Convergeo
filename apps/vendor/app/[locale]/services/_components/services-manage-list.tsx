@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { VendorErrorState } from "../../_components/async-state";
-import { VendorTypeEmptyState } from "../../orders/_components/vendor-type-empty-state";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { useBusinessType } from "../../_components/business-type-context";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { createServicesClient, type ServiceSummary } from "../_lib/services-client";
 import { Badge } from "../_lib/ui";
@@ -30,6 +30,7 @@ function statusBadgeVariant(
 export function ServicesManageList({ locale }: ServicesManageListProps) {
   const ts = useTranslations("services");
   const tEmpty = useTranslations("services.vendor.boards.states.list");
+  const businessType = useBusinessType();
   const tCommon = useTranslations("common");
   const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
@@ -140,11 +141,10 @@ export function ServicesManageList({ locale }: ServicesManageListProps) {
       </header>
 
       {items.length === 0 ? (
-        <VendorTypeEmptyState
-          surface="services"
+        <VendorEmptyState
           illustration="no-results"
-          title={tEmpty("emptyTitle")}
-          body={tEmpty("emptyBody")}
+          title={tEmpty(businessType ? `emptyByType.${businessType}.title` : "emptyTitle")}
+          body={tEmpty(businessType ? `emptyByType.${businessType}.body` : "emptyBody")}
           action={createServiceCta}
           data-testid="services-empty-state"
         />

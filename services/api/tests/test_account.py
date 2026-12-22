@@ -119,6 +119,10 @@ class FakeQuery:
     def limit(self, _count: int) -> FakeQuery:
         return self
 
+    def is_(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append((f"is:{column}", value))
+        return self
+
     def in_(self, column: str, values: list[Any]) -> FakeQuery:
         self._filters.append((f"in:{column}", list(values)))
         return self

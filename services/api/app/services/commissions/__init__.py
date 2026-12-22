@@ -1,7 +1,6 @@
 """Purchase-time commission engine (snapshot-only, integer-exact)."""
 
 from app.services.commissions.engine import (
-    SUPPLIES_STACK_BPS,
     CommissionCaptureResult,
     CommissionLineResult,
     OrderCommissionResult,
@@ -13,7 +12,6 @@ from app.services.commissions.engine import (
 )
 
 __all__ = [
-    "SUPPLIES_STACK_BPS",
     "CommissionCaptureResult",
     "CommissionLineResult",
     "OrderCommissionResult",

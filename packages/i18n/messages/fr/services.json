@@ -16,7 +16,15 @@
     "preferredBadge": "Recommandé",
     "verticalLabel": "Catégorie",
     "providerCta": "Proposez votre service",
-    "providerPitch": "Touchez les clients qui recherchent ce que vous proposez."
+    "providerPitch": "Touchez les clients qui recherchent ce que vous proposez.",
+    "unavailableTitle": "Impossible de charger les services",
+    "unavailableBody": "Vérifiez votre connexion et réessayez.",
+    "unavailableRetry": "Réessayer",
+    "pagination": {
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page {page} sur {total}"
+    }
   },
   "categories": {
     "all": "Toutes",
@@ -29,7 +37,13 @@
     "cleaning": "Nettoyage",
     "tailoring": "Couture",
     "logistics": "Logistique",
-    "packaging": "Emballage"
+    "packaging": "Emballage",
+    "lodging": "Hébergement",
+    "property": "Immobilier",
+    "fitness": "Fitness",
+    "rentals": "Locations",
+    "family-fun": "Loisirs en famille",
+    "staffing": "Recrutement"
   },
   "badges": {
     "fast": "Réponse rapide",
@@ -53,41 +67,64 @@
     "imageAlt": "Photo du portfolio {position}",
     "free": "Gratuit",
     "responseTime": {
-      "fast": "Usually replies within an hour",
-      "same_day": "Usually replies the same day",
-      "slow": "Usually replies within a few days"
+      "fast": "Répond généralement en moins d'une heure",
+      "same_day": "Répond généralement le jour même",
+      "slow": "Répond généralement sous quelques jours"
     },
     "howItWorks": {
-      "heading": "How it works",
-      "step1": "Request a quote and describe what you need",
-      "step2": "Compare replies and pick your provider",
-      "step3": "Pay safely through Convergeo",
-      "escrow": "Your payment is held until the job is done."
+      "heading": "Comment ça marche",
+      "step1": "Demandez un devis en décrivant votre besoin",
+      "step2": "Comparez les réponses et choisissez votre prestataire",
+      "step3": "Payez en toute sécurité via Convergeo",
+      "escrow": "Votre paiement est conservé jusqu'à la fin de la prestation."
     },
     "providerCard": {
-      "heading": "Provider",
-      "preferredBadge": "Preferred",
-      "reviewCount": "{count, plural, one {# review} other {# reviews}}",
-      "starsAria": "{rating} out of 5 stars",
-      "viewProfile": "View provider profile"
+      "heading": "Prestataire",
+      "preferredBadge": "Recommandé",
+      "reviewCount": "{count, plural, one {# avis} other {# avis}}",
+      "starsAria": "{rating} sur 5 étoiles",
+      "viewProfile": "Voir le profil du prestataire"
     },
     "portfolioLightbox": {
-      "open": "View image full screen",
-      "dialog": "Image viewer",
-      "close": "Close image viewer",
-      "previous": "Previous image",
-      "next": "Next image",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "indicator": "Image {current} of {total}"
+      "open": "Afficher l'image en plein écran",
+      "dialog": "Visionneuse d'images",
+      "close": "Fermer la visionneuse d'images",
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "indicator": "Image {current} sur {total}"
     },
     "stickyCta": {
-      "ariaLabel": "Quick quote and booking",
-      "freeCta": "Request free",
-      "bookCta": "Book now",
-      "quoteCta": "Request a quote",
-      "freeSubmitting": "Sending…",
-      "bookSubmitting": "Booking…"
+      "ariaLabel": "Devis et réservation rapides",
+      "freeCta": "Demander gratuitement",
+      "bookCta": "Réserver maintenant",
+      "quoteCta": "Demander un devis",
+      "freeSubmitting": "Envoi en cours…",
+      "bookSubmitting": "Réservation…"
+    },
+    "requestQuoteHintDirect": "Envoyez vos besoins directement à ce prestataire pour obtenir un devis officiel.",
+    "requestQuoteDialogTitle": "Demander un devis",
+    "requestQuoteDialogHint": "Indiquez à {vendor} ce dont vous avez besoin. Il vous répondra avec un tarif.",
+    "requestQuoteDetailsLabel": "De quoi avez-vous besoin ?",
+    "requestQuoteDetailsPlaceholder": "ex. Détails, lieu, date souhaitée, budget…",
+    "requestQuoteSubmit": "Envoyer la demande",
+    "requestQuoteSubmitting": "Envoi en cours…",
+    "requestQuoteCancel": "Annuler",
+    "requestQuoteDone": "Terminé",
+    "requestQuoteSuccessTitle": "Demande de devis envoyée",
+    "requestQuoteSuccessBody": "Le prestataire vous enverra un devis officiel. Nous vous préviendrons dès qu'il sera prêt.",
+    "requestQuoteSuccessContinued": "Vos informations ont été ajoutées à votre demande de devis existante.",
+    "requestQuoteSignInPrompt": "Connectez-vous pour demander un devis à ce prestataire.",
+    "requestQuoteSignInCta": "Se connecter pour continuer",
+    "requestQuoteErrors": {
+      "empty": "Décrivez votre besoin avant d'envoyer.",
+      "tooLong": "La description est trop longue.",
+      "prohibited": "Cette demande ne peut pas être envoyée. Retirez le contenu interdit et réessayez.",
+      "rateLimited": "Trop de demandes. Veuillez patienter et réessayer.",
+      "ownListing": "Vous ne pouvez pas demander un devis pour votre propre service.",
+      "generic": "Impossible d'envoyer votre demande. Vérifiez votre connexion et réessayez.",
+      "signInRequired": "Connectez-vous pour demander un devis."
     }
   },
   "vendor": {
@@ -124,14 +161,20 @@
       "pause": "Mettre en pause",
       "saving": "Enregistrement…",
       "isFreeLabel": "C'est gratuit",
-      "isFreeHint": "Ni prix, ni commission, ni paiement. Les clients envoient une demande que vous acceptez."
+      "isFreeHint": "Ni prix, ni commission, ni paiement. Les clients envoient une demande que vous acceptez.",
+      "bookingPriceLabel": "Tarif de réservation fixe",
+      "bookableLabel": "Autoriser la réservation directe",
+      "bookableHint": "Les clients peuvent réserver et payer un acompte à prix fixe, sans demander de devis au préalable.",
+      "bookingPriceHint": "Prix total pour une réservation directe. Les clients versent un acompte maintenant et le solde une fois le travail terminé."
     },
     "errors": {
       "loadFailed": "Impossible de charger les services.",
       "saveFailed": "Impossible d'enregistrer le service.",
       "titleInvalid": "Saisissez un titre d'au moins deux caractères.",
       "authRequired": "Connectez-vous pour gérer vos services.",
-      "freeHasPrice": "Un service gratuit ne peut pas avoir de prix."
+      "freeHasPrice": "Un service gratuit ne peut pas avoir de prix.",
+      "bookablePrice": "Définissez un tarif de réservation fixe supérieur à zéro pour autoriser la réservation directe.",
+      "invalidCategory": "Cette catégorie n'est pas disponible. Veuillez en choisir une autre."
     },
     "packages": {
       "title": "Formules",
@@ -184,6 +227,43 @@
       "newPackage": "Nouvelle formule",
       "moveUp": "Monter {name}",
       "moveDown": "Descendre {name}"
+    },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": "Aucun service pour le moment",
+          "emptyBody": "Ajoutez un service pour que les clients puissent le découvrir et demander un devis.",
+          "emptyCta": "Ajouter un service",
+          "errorTitle": "Impossible de charger vos services",
+          "errorBody": "Vérifiez votre connexion, puis réessayez.",
+          "emptyByType": {
+            "shop": {
+              "title": "Aucun service",
+              "body": "Ajoutez un service de réparation ou d'installation si vous en proposez un."
+            },
+            "wholesaler": {
+              "title": "Aucun service",
+              "body": "Facultatif : ajoutez des services professionnels si vous en proposez."
+            },
+            "service_provider": {
+              "title": "Aucun service en ligne",
+              "body": "Publiez un service avec des formules et vos disponibilités."
+            },
+            "event_organiser": {
+              "title": "Aucun service",
+              "body": "Services complémentaires facultatifs pour vos événements."
+            },
+            "transporter": {
+              "title": "Aucun service",
+              "body": "La livraison se gère depuis les missions."
+            },
+            "institution": {
+              "title": "Aucun service",
+              "body": "Ajoutez des services d'adhésion ou de programme si besoin."
+            }
+          }
+        }
+      }
     }
   },
   "postJob": {
@@ -250,7 +330,7 @@
       "postJobCta": "Publier une mission",
       "posted": "Publié le {date}",
       "status": "Statut : {status}",
-      "budget": "Budget {min} – {max}",
+      "budget": "Budget : {min} – {max}",
       "budgetFlexible": "Budget flexible",
       "compareCta": "Comparer les devis"
     },
@@ -304,12 +384,14 @@
       "invalidStatus": "Cette mission ou ce devis ne peut plus être accepté.",
       "generic": "Impossible de démarrer l'acompte. Veuillez réessayer.",
       "rateLimited": "Trop de demandes. Veuillez patienter un instant."
-    }
+    },
+    "payIntro": "Acceptez le tarif de {vendor} et payez en toute sécurité. L'écran suivant affiche le montant à régler maintenant.",
+    "payCta": "Accepter et payer"
   },
   "completion": {
     "provider": {
       "title": "Marquer cette mission comme terminée",
-      "intro": "Marking work complete does not collect an outstanding balance. Release requires verified funding and cleared holds.",
+      "intro": "Marquer le travail comme terminé n'encaisse pas le solde restant. Le versement nécessite un financement vérifié et la levée des blocages.",
       "markCta": "Marquer la mission comme terminée",
       "marking": "Marquage en cours…",
       "marked": "Marquée comme terminée. En attente de confirmation du client.",
@@ -324,13 +406,13 @@
     },
     "customer": {
       "title": "Confirmez que le travail est terminé",
-      "intro": "Acknowledge the completed work, then pay any outstanding amount. Financial completion requires verified payment and cleared holds.",
+      "intro": "Confirmez la fin des travaux, puis réglez le solde restant. La clôture financière nécessite un paiement vérifié et la levée des blocages.",
       "balanceLabel": "Solde dû à la fin",
-      "confirmCta": "Confirm work / check completion",
+      "confirmCta": "Confirmer le travail / vérifier la clôture",
       "confirming": "Confirmation…",
-      "confirmed": "Work and funding confirmed.",
+      "confirmed": "Travail et paiement confirmés.",
       "awaitingProvider": "En attente que votre prestataire marque la mission comme terminée.",
-      "escrowNote": "Collected funds remain held until the completion and release checks pass.",
+      "escrowNote": "Les fonds collectés restent bloqués jusqu'à validation de la fin de prestation et du déblocage.",
       "reviewUnlocked": "Merci ! Vous pouvez maintenant laisser un avis sur ce prestataire.",
       "errors": {
         "notOwner": "Vous ne pouvez confirmer que vos propres missions.",
@@ -340,7 +422,7 @@
         "generic": "Impossible de confirmer la mission. Veuillez réessayer.",
         "rateLimited": "Trop de demandes. Veuillez patienter un instant."
       },
-      "awaitingPayment": "Work acknowledged. Pay the outstanding amount below, then check completion."
+      "awaitingPayment": "Travail confirmé. Réglez le solde restant ci-dessous, puis vérifiez la clôture."
     }
   },
   "reviews": {
@@ -371,30 +453,30 @@
     }
   },
   "funding": {
-    "title": "Service payments",
-    "deposit": "Deposit",
-    "balance": "Remaining balance",
-    "pay": "Pay outstanding amount",
-    "retry": "Retry payment",
-    "refresh": "Refresh payment status",
-    "rail": "Payment method",
-    "phone": "Mobile money number",
+    "title": "Paiements du service",
+    "deposit": "Acompte",
+    "balance": "Solde restant",
+    "pay": "Payer le solde restant",
+    "retry": "Réessayer le paiement",
+    "refresh": "Actualiser le statut du paiement",
+    "rail": "Moyen de paiement",
+    "phone": "Numéro Mobile Money",
     "mtn": "MTN",
     "airtel": "Airtel",
-    "card": "Card",
-    "error": "Unable to update payment. Refresh before trying again.",
+    "card": "Carte bancaire",
+    "error": "Impossible de mettre à jour le paiement. Actualisez la page avant de réessayer.",
     "status": {
-      "paid": "Paid and verified",
-      "unpaid": "Unpaid",
+      "paid": "Payé et vérifié",
+      "unpaid": "Non payé",
       "initiated": "Pas encore payé",
       "ussd_pushed": "Regardez votre téléphone pour payer",
-      "pay_offline": "Awaiting mobile approval",
-      "failed": "Payment failed",
-      "expired": "Payment unresolved — awaiting reconciliation",
-      "cancelled": "Cancelled",
-      "success": "Receipt under review"
+      "pay_offline": "En attente de validation mobile",
+      "failed": "Échec du paiement",
+      "expired": "Paiement non résolu — en attente de rapprochement",
+      "cancelled": "Annulé",
+      "success": "Reçu en cours de vérification"
     },
-    "backToJob": "Return to job and check completion"
+    "backToJob": "Retourner à la prestation et vérifier la clôture"
   },
   "freeBooking": {
     "title": "Réserver ce service gratuit",
@@ -427,6 +509,23 @@
     "noPaymentNote": "Demander une formule ne vous débite rien. Vous convenez du prix final avec le prestataire dans la discussion du devis.",
     "errors": {
       "unavailable": "Cette formule n'est plus disponible. Actualisez la page pour voir les formules actuelles."
+    }
+  },
+  "booking": {
+    "title": "Réserver ce service",
+    "intro": "Versez un acompte de {pct} % maintenant ; le solde est dû une fois le travail terminé.",
+    "priceLabel": "Prix fixe",
+    "depositLabel": "Acompte à régler maintenant",
+    "balanceLabel": "Solde à la fin de la prestation",
+    "escrowNote": "Nous gardons votre argent en sécurité. Votre prestataire le reçoit après confirmation de la fin du travail.",
+    "bookCta": "Réserver et payer {amount} d'acompte",
+    "submitting": "Réservation…",
+    "errors": {
+      "authRequired": "Veuillez vous connecter pour réserver ce service.",
+      "notBookable": "Ce service n'est pas disponible en réservation directe pour le moment.",
+      "ownService": "Vous ne pouvez pas réserver votre propre service.",
+      "rateLimited": "Trop de demandes. Veuillez patienter un instant.",
+      "generic": "Impossible de démarrer votre réservation. Veuillez réessayer."
     }
   }
 }

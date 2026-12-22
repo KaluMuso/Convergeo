@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { VendorErrorState } from "../../_components/async-state";
-import { VendorTypeEmptyState } from "../../orders/_components/vendor-type-empty-state";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { useBusinessType } from "../../_components/business-type-context";
 import { VendorGrid } from "../../_components/vendor-page";
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
@@ -35,6 +35,7 @@ function statusVariant(status: string): "free" | "sold_out" | "new" {
 
 export function ListingsManageList({ locale }: ListingsManageListProps) {
   const t = useTranslations("vendor");
+  const businessType = useBusinessType();
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [listings, setListings] = useState<ListingSummary[]>([]);
@@ -133,11 +134,18 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
 
       {listings.length === 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <VendorTypeEmptyState
-            surface="listings"
+          <VendorEmptyState
             illustration="no-products"
-            title={t("listings.manage.emptyTitle")}
-            body={t("listings.manage.empty")}
+            title={
+              businessType
+                ? t(`listings.emptyByType.${businessType}.title`)
+                : t("listings.manage.emptyTitle")
+            }
+            body={
+              businessType
+                ? t(`listings.emptyByType.${businessType}.body`)
+                : t("listings.manage.empty")
+            }
           />
           <ListingTipsPanel defaultOpen />
         </div>
