@@ -38,4 +38,12 @@ describe("VendorQuickActionGrid scan shortcut", () => {
     render(<VendorQuickActionGrid locale="en" kycCapabilities={kyc} />);
     expect(screen.queryByText("vendor.home.quickActions.scan")).toBeNull();
   });
+
+  it("keeps every quick action the same width on a phone grid", () => {
+    nav.value = { services: false, events: false, scan: true };
+    render(<VendorQuickActionGrid locale="en" kycCapabilities={kyc} />);
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.className).not.toContain("col-span-2");
+    }
+  });
 });
