@@ -1103,7 +1103,9 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
         reviewsPanel={reviewsPanel}
       />
 
-      <LazyProductQuestions productSlug={product.slug} locale={locale} />
+      {storefrontConfig.productQuestionsEnabled ? (
+        <LazyProductQuestions productSlug={product.slug} locale={locale} />
+      ) : null}
 
       {/* Founder rule: related items from OTHER shops, not only this one. */}
       {selectedListing ? (

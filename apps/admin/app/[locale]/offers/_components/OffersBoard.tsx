@@ -1,12 +1,17 @@
 "use client";
 
+import { Button } from "@vergeo/ui/src/button";
 import { Modal } from "@vergeo/ui/src/modal";
+import { SearchField } from "@vergeo/ui/src/search-field";
+import { Select } from "@vergeo/ui/src/select";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { AdminStatusPill } from "../../_components/admin-status-pill";
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
+import { EmptyBlock, LoadingBlock } from "../../_components/StateBlocks";
 import {
   buildAdminPauseBody,
   isOpenServiceBookingsConflict,
@@ -49,6 +54,7 @@ function formatWhen(value: string | null, locale: string): string | null {
 
 export function OffersBoard({ locale }: OffersBoardProps) {
   const t = useTranslations("admin.offers");
+  const tStates = useTranslations("admin.boards.states.offers");
   const [filters, setFilters] = useState<AdminOfferFilters>(DEFAULT_FILTERS);
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<AdminOffer[]>([]);
@@ -97,9 +103,8 @@ export function OffersBoard({ locale }: OffersBoardProps) {
         }}
       >
         <label className="block text-sm text-text">
-          {t("filters.state")}
-          <select
-            className="mt-1 min-h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
+          <span className="mb-1 block font-medium">{t("filters.state")}</span>
+          <Select
             value={filters.state}
             onChange={(event) =>
               setFilters((current) => ({
@@ -114,12 +119,11 @@ export function OffersBoard({ locale }: OffersBoardProps) {
                 {t(`state.${value}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm text-text">
-          {t("filters.status")}
-          <select
-            className="mt-1 min-h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
+          <span className="mb-1 block font-medium">{t("filters.status")}</span>
+          <Select
             value={filters.status}
             onChange={(event) =>
               setFilters((current) => ({
@@ -134,12 +138,11 @@ export function OffersBoard({ locale }: OffersBoardProps) {
                 {t(`status.${value}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm text-text">
-          {t("filters.type")}
-          <select
-            className="mt-1 min-h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
+          <span className="mb-1 block font-medium">{t("filters.type")}</span>
+          <Select
             value={filters.offerType}
             onChange={(event) =>
               setFilters((current) => ({
@@ -154,30 +157,32 @@ export function OffersBoard({ locale }: OffersBoardProps) {
                 {t(`type.${value}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="block text-sm text-text">
-          {t("filters.search")}
-          <span className="mt-1 flex gap-2">
-            <input
-              type="search"
-              className="min-h-11 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-sm"
+        <label className="block text-sm text-text sm:col-span-2 lg:col-span-1">
+          <span className="mb-1 block font-medium">{t("filters.search")}</span>
+          <span className="flex min-w-0 gap-2">
+            <SearchField
+              className="min-h-11 min-w-0 flex-1"
               value={search}
               maxLength={120}
               placeholder={t("filters.searchPlaceholder")}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label={t("filters.search")}
             />
-            <button
+            <Button
               type="submit"
-              className="inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm text-primary"
+              variant="secondary"
+              className="shrink-0"
+              loadingLabel={t("loading")}
             >
               {t("filters.apply")}
-            </button>
+            </Button>
           </span>
         </label>
       </form>
 
-      {loading ? <p className="text-sm text-muted">{t("loading")}</p> : null}
+      {loading ? <LoadingBlock label={t("loading")} rows={4} /> : null}
 
       {!loading && error ? (
         <AdminLoadFailure
@@ -190,7 +195,11 @@ export function OffersBoard({ locale }: OffersBoardProps) {
       ) : null}
 
       {!loading && !error && items.length === 0 ? (
-        <p className="text-sm text-muted">{t("empty")}</p>
+        <EmptyBlock
+          title={tStates("emptyTitle")}
+          body={tStates("emptyBody")}
+          illustration="no-results"
+        />
       ) : null}
 
       {!loading && !error && items.length > 0 ? (
@@ -207,21 +216,13 @@ export function OffersBoard({ locale }: OffersBoardProps) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-medium uppercase tracking-wide text-muted">
-                        {t(`type.${offer.offer_type}`)}
-                      </span>
-                      <span className="rounded-full border border-border px-2 py-0.5 text-muted">
-                        {t(`status.${offer.status}`)}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <AdminStatusPill label={t(`type.${offer.offer_type}`)} tone="info" />
+                      <AdminStatusPill label={t(`status.${offer.status}`)} tone="neutral" />
                       {offer.paused_by_admin ? (
-                        <span className="rounded-full bg-danger/10 px-2 py-0.5 font-medium text-danger">
-                          {t("state.admin_paused")}
-                        </span>
+                        <AdminStatusPill label={t("state.admin_paused")} tone="danger" />
                       ) : offer.live ? (
-                        <span className="rounded-full bg-success/10 px-2 py-0.5 font-medium text-success">
-                          {t("state.live")}
-                        </span>
+                        <AdminStatusPill label={t("state.live")} tone="success" />
                       ) : null}
                     </div>
                     <h2 className="break-words font-medium text-text">{offer.title}</h2>
