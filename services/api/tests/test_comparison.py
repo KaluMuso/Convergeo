@@ -114,8 +114,9 @@ def _listing_row(
     price_ngwee: int,
     condition: str = "new",
     wholesale: bool = False,
+    fulfilment_options: list[str] | None = None,
 ) -> dict[str, Any]:
-    return {
+    row: dict[str, Any] = {
         "id": listing_id,
         "price_ngwee": price_ngwee,
         "condition": condition,
@@ -124,6 +125,9 @@ def _listing_row(
         "wholesale": wholesale,
         "vendors": vendor,
     }
+    if fulfilment_options is not None:
+        row["fulfilment_options"] = fulfilment_options
+    return row
 
 
 def _comparison_item(
@@ -345,6 +349,25 @@ class TestComparisonEndpoint:
         assert [item["id"] for item in payload["listings"]] == [LISTING_CHEAP, LISTING_MID]
         assert payload["listings"][0]["pickup_available"] is True
         assert payload["listings"][0]["delivery_available"] is True
+
+    def test_delivery_only_listing_does_not_claim_pickup(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        store.products = [_product_row()]
+        store.vendor_listings = [
+            _listing_row(
+                listing_id=LISTING_CHEAP,
+                vendor=_vendor_row(vendor_id=VENDOR_A_ID, display_name="Vendor A"),
+                price_ngwee=420_000,
+                fulfilment_options=["lusaka_delivery"],
+            ),
+        ]
+
+        response = client.get("/products/itel-a70/comparison")
+        assert response.status_code == 200
+        listing = response.json()["listings"][0]
+        assert listing["pickup_available"] is False
+        assert listing["delivery_available"] is True
 
     def test_excludes_suspended_vendor_listings(
         self, client: TestClient, store: FakeSupabaseStore

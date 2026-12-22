@@ -41,6 +41,7 @@
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-border: var(--border);
+  --color-border-input: var(--border-input);
 
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
@@ -63,6 +64,7 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
   --color-info: var(--info);
   --color-on-danger: var(--on-danger);
   --color-price: var(--price);
@@ -117,7 +119,7 @@
   --shadow-1: 0 1px 2px rgba(15, 42, 33, 0.06), 0 2px 8px rgba(15, 42, 33, 0.05);
   --shadow-2: 0 2px 4px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
   --shadow-3: 0 4px 8px rgba(15, 42, 33, 0.06), 0 20px 48px rgba(15, 42, 33, 0.16);
-  --shadow-focusRing: 0 0 0 2px #ffffff, 0 0 0 4px rgba(11, 93, 69, 0.55);
+  --shadow-focusRing: var(--focus-ring);
 
   --max-width-container: 87.5rem;
 

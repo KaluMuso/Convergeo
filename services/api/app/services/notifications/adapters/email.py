@@ -4,6 +4,7 @@ import html
 import logging
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
@@ -82,11 +84,11 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "kyc_approved": {
         "en": {
             "subject_key": "notifications.email.kyc.approved.subject",
-            "subject": "Your Convergeo vendor verification is approved",
+            "subject": "Your Convergeo ID check is approved",
             "body_key": "notifications.email.kyc.approved.body",
             "body": (
-                "<p>Good news — your vendor identity verification is approved.</p>"
-                "<p>You can now publish listings and receive payouts on Convergeo.</p>"
+                "<p>Good news. Your ID check is approved.</p>"
+                "<p>You can now put your products on Convergeo.</p>"
             ),
         },
     },
@@ -353,7 +355,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
                 "<strong>Top item:</strong> {digest_top_item}<br>"
                 "<strong>New followers:</strong> {digest_followers}<br>"
                 "<strong>Actions waiting for you:</strong> {digest_pending}<br>"
-                "<strong>Next payout:</strong> {digest_payout}</p>"
+                "<strong>Next payout to you:</strong> {digest_payout}</p>"
                 "<p>Open the vendor app for the full picture.</p>"
             ),
         },
@@ -361,12 +363,12 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payout_sent": {
         "en": {
             "subject_key": "notifications.email.payout_sent.subject",
-            "subject": "Your Convergeo payout of K{amount} is on its way",
+            "subject": "We sent K{sent_amount} to your Mobile Money",
             "body_key": "notifications.email.payout_sent.body",
             "body": (
-                "<p>Your payout of K{amount} is on its way to your {destination_label}.</p>"
+                "<p>We sent your payout to your {destination_label}.</p>"
                 "{payout_fee_line}"
-                "<p>It should arrive shortly. Thank you for selling on Convergeo.</p>"
+                "<p>Thank you for selling on Convergeo.</p>"
             ),
         },
     },
@@ -458,6 +460,14 @@ _ORDER_STATUS_LABELS = {
 }
 
 
+def order_status_label(payload: Mapping[str, Any]) -> str:
+    """Buyer-facing status phrase. Delivery `ready` is waiting for a rider, not in transit."""
+    status = str(payload.get("to_status") or "")
+    if status == "ready" and str(payload.get("fulfilment") or "") == "delivery":
+        return "waiting for a rider to collect it"
+    return _ORDER_STATUS_LABELS.get(status, "updated")
+
+
 def _format_amount(payload: dict[str, Any]) -> str:
     for key in ("amount_ngwee", "total_ngwee"):
         value = payload.get(key)
@@ -470,21 +480,39 @@ def _format_amount(payload: dict[str, Any]) -> str:
 
 
 def _payout_fee_line(payload: dict[str, Any]) -> str:
-    """ "Payout K150.00 − Transfer fee K8.50 = K141.50 sent" when a fee was deducted."""
+    """ "The transfer fee (K8.50) was taken off this payout." when a fee was deducted."""
     fee = payload.get("fee_ngwee")
     net = payload.get("net_ngwee")
     if not (isinstance(fee, int) and isinstance(net, int) and fee > 0):
         return ""
     return html.escape(
-        f"Payout K{_format_amount(payload)} − Transfer fee K{ngwee_to_major_str(fee)} "
-        f"= K{ngwee_to_major_str(net)} sent"
+        f"The transfer fee (K{ngwee_to_major_str(fee)}) was taken off this payout: "
+        f"K{_format_amount(payload)} - K{ngwee_to_major_str(fee)} = "
+        f"K{ngwee_to_major_str(net)} sent."
     ).join(("<p>", "</p>"))
+
+
+def _payout_sent_amount(payload: dict[str, Any]) -> str:
+    """Amount that actually reaches the vendor: net of the transfer fee when one was taken."""
+    fee = payload.get("fee_ngwee")
+    net = payload.get("net_ngwee")
+    if isinstance(fee, int) and isinstance(net, int) and fee > 0:
+        return ngwee_to_major_str(net)
+    return _format_amount(payload)
 
 
 def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     """Integer-ngwee payload field → major-unit string, or '0.00' when absent."""
     value = payload.get(key)
     return ngwee_to_major_str(value) if isinstance(value, int) else "0.00"
+
+
+ORDER_EMAILS_V2_ENV = "ORDER_EMAILS_V2"
+
+
+def order_emails_v2_enabled() -> bool:
+    """New order-email content (rich order emails, B2 to B5 of #1387); default OFF."""
+    return os.environ.get(ORDER_EMAILS_V2_ENV, "").strip().lower() == "true"
 
 
 def render_email_html(
@@ -500,6 +528,12 @@ def render_email_html(
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
     template_name = template
+    if (
+        template_name == "order_status_changed"
+        and payload.get("to_status") == "processing"
+        and order_emails_v2_enabled()
+    ):
+        template_name = "order_packed"  # dedicated "packed" copy; the outbox row is unchanged
     locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]
 
@@ -541,6 +575,7 @@ def render_email_html(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
         "payout_fee_line": _payout_fee_line(payload),
+        "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
         ),
@@ -556,9 +591,7 @@ def render_email_html(
     msisdn_digits = "".join(ch for ch in str(payload.get("payout_msisdn") or "") if ch.isdigit())
     vars_map.update(
         {
-            "status_label": html.escape(
-                _ORDER_STATUS_LABELS.get(str(payload.get("to_status") or ""), "updated")
-            ),
+            "status_label": html.escape(order_status_label(payload)),
             "venue": html.escape(str(payload.get("venue") or "see the Convergeo app")),
             "event_date": html.escape(str(payload.get("event_date") or "to be confirmed")),
             "note": html.escape(str(payload.get("note") or "")),
@@ -604,6 +637,9 @@ def render_email_html(
         '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
         f"{body}"
         '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
+        '<p style="color:#666;font-size:12px">'
+        "Questions? Email support@vergeo5.com or call +260 761 359 005 "
+        "(Monday to Saturday, 08:00 to 18:00).</p>"
         "</div>"
     )
     return subject, wrapped, subject_key, body_key
@@ -765,16 +801,16 @@ class ResendEmailAdapter:
                 },
             )
             return SendResult(success=True)
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message="Resend timeout",
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

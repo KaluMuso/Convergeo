@@ -21,6 +21,7 @@ from app.services.events.archetypes import (
 from app.services.events.date_windows import (
     DateWindow,
     instance_in_bounds,
+    is_stale_start,
     window_bounds,
 )
 from app.services.events.fees import EVENT_TICKETS_RATE_BPS
@@ -32,6 +33,7 @@ from app.services.events.ranking import (
 )
 from app.services.events.timing import instance_display_end
 from app.services.events.type_policy import normalize_event_type, normalize_visibility
+from app.services.listings.demo import has_non_genuine_media, is_staging_synthetic_slug
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 
@@ -447,7 +449,7 @@ def _upcoming_instances(
         # Keep an instance until it ENDS, not when it starts — an in-progress
         # event should stay discoverable. ends_at falls back to starts_at + 2h.
         end = instance_display_end(starts_at, _parse_ends_at(row))
-        if end >= now:
+        if end >= now and not is_stale_start(starts_at, end, now):
             upcoming.append(row)
     return order_instances(upcoming)
 
@@ -540,7 +542,12 @@ def _fetch_published_events(client: Any) -> list[dict[str, Any]]:
         # API deployed before the archetype migration: derive from category only.
         response = run("")
     rows = response.data or []
-    return [row for row in rows if isinstance(row, dict)]
+    return [row for row in rows if isinstance(row, dict) and not _is_non_genuine_event(row)]
+
+
+def _is_non_genuine_event(row: dict[str, Any]) -> bool:
+    """Staging synthetic (stg-rv-*) or demo events must never surface off the staging plane."""
+    return is_staging_synthetic_slug(row.get("slug")) or has_non_genuine_media(row.get("images"))
 
 
 def _fetch_event_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
@@ -571,7 +578,9 @@ def _fetch_event_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
     if response is None:
         return None
     row = response.data
-    return row if isinstance(row, dict) else None
+    if not isinstance(row, dict) or _is_non_genuine_event(row):
+        return None
+    return row
 
 
 def _fetch_instances(client: Any, event_ids: list[str]) -> list[dict[str, Any]]:

@@ -329,7 +329,7 @@ def create_lane1_return(
         service_client.client.table("returns")
         .select("id, status")
         .eq("order_item_id", order_item_id)
-        .in_("status", ["requested", "approved"])
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
         .limit(1)
         .execute()
     )

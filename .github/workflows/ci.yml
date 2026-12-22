@@ -7,6 +7,10 @@ on:
   push:
     branches:
       - master
+      # Pilot release branches run the same full required CI as master (push events never
+      # take the PR path filters; see detect_ci_scope.py). deploy-production.yml accepts a
+      # release SHA only when this run is green for it.
+      - "release/pilot-*"
   schedule:
     # Nightly Ask Vergeo grounding evals (02:17 UTC). The ask-evals job runs on
     # every scheduled trigger; other jobs are unchanged and simply re-run green.
@@ -91,7 +95,7 @@ jobs:
 
       - name: Tier selection unit tests
         working-directory: scripts/ci
-        run: python3 -m unittest test_detect_ci_scope -v
+        run: python3 -m unittest test_detect_ci_scope test_require_green_master -v
 
       - name: Decide tiers from the changed paths
         id: scope
@@ -470,12 +474,12 @@ jobs:
       - name: Isolated email/password diagnostic unit tests
         run: node --experimental-strip-types --test scripts/qa/self-test/e2e-email-acceptance.test.mjs
 
-      - name: Inactive signed WAHA handoff contract tests
+      - name: n8n ops alert contract tests
         run: |
-          node --test infra/n8n/waha-otp-handoff.test.mjs
           node --test infra/n8n/ops-alert-router.test.mjs
           node --test infra/n8n/ops-alerts.test.mjs
-          node --experimental-strip-types --test supabase/functions/send-sms-otp/waha_transport.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_otp.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_handler.test.mjs
 
       - name: Email deployment provenance and passwordless replay bootstrap unit tests
         working-directory: services/api
@@ -588,11 +592,14 @@ jobs:
 
       - name: Detect whether merge evidence is required
         id: scope
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           python3 scripts/ci/detect_merge_evidence_scope.py \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
+            --head-ref "$PR_HEAD_REF" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Verify staging certification artifact (read-only)
@@ -1071,7 +1078,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Replay migrations (Dockerless pre-flight)
         run: bash scripts/ci/migration-replay.sh
@@ -1193,7 +1200,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "228"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "239"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1210,7 +1217,7 @@ jobs:
           version: 2.109.1
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Warm pinned PostgreSQL / Supabase images
         run: bash scripts/ci/warm-ci-docker-images.sh
@@ -1383,7 +1390,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Replay migrations
         working-directory: ${{ github.workspace }}
@@ -1468,7 +1475,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
@@ -1526,7 +1533,7 @@ jobs:
           ref: ${{ env.QUALIFICATION_SHA }}
           fetch-depth: 0
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -1596,7 +1603,7 @@ jobs:
           ref: ${{ env.QUALIFICATION_SHA }}
           fetch-depth: 0
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -1683,7 +1690,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
@@ -1760,6 +1767,43 @@ jobs:
           if missing:
               sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
           print(f"OK: {len(required)} stock claim race cases passed (0 skipped).")
+          PY
+
+      - name: Manual escrow release cap DB regression (sequential + concurrent)
+        # The cap's authority is SQL (order_escrow advisory lock + recomputed held
+        # escrow inside the posting transaction), so it is only provable against a
+        # real migrated database. The module `db` fixture skips without Postgres; the
+        # next step fails the job on any skip. Isolated: own schema reset and process.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_manual_escrow_release_pg.py -q \
+            --junit-xml=manual-escrow-release.xml
+
+      - name: Prove the manual escrow release cap ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_release_is_reduced_by_the_previous_release_and_boundary_is_exact",
+              "test_two_concurrent_releases_that_fit_alone_cannot_both_post",
+          }
+          try:
+              cases = list(ET.parse("manual-escrow-release.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} manual escrow release cases passed (0 skipped).")
           PY
 
       - name: Staging cleanup DB regression (notification-outbox scope)
@@ -1856,6 +1900,51 @@ jobs:
           if len(cases) < MIN_CASES:
               sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
           print(f"OK: {len(cases)} WhatsApp opt-in guard cases passed (0 skipped).")
+          PY
+
+      - name: Cart hold release + checkout reentry (real Postgres, each isolated)
+        # #1550: a cart edit frees the buyer's own unordered hold, never another buyer's,
+        # never a group that has orders/payments (incl. the two-connection prepaid race).
+        # The python shards have no database and skip these, so this is the one place they
+        # execute. Own schema reset and process per file, like the steps above.
+        run: |
+          for f in test_cart_hold_release_real_db test_checkout_session_reentry; do
+            echo "::group::$f"
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+              -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+            # test_order_creation.py's `db` fixture (reused here) uses an
+            # ORDER_TEST_DB_URL database as-is, so migrate it first.
+            uv run python -c "import os; from tests.rls.conftest import PgConn, apply_migrations; apply_migrations(PgConn(os.environ['SUPABASE_DB_URL']))"
+            ORDER_TEST_DB_URL="$SUPABASE_DB_URL" uv run pytest "tests/$f.py" -q --junit-xml="$f.xml"
+            echo "::endgroup::"
+          done
+
+      - name: Prove the cart hold release tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = {
+              "test_cart_hold_release_real_db.xml": 6,
+              "test_checkout_session_reentry.xml": 11,
+          }
+          for report, minimum in MIN_CASES.items():
+              try:
+                  cases = list(ET.parse(report).getroot().iter("testcase"))
+              except (OSError, ET.ParseError) as error:
+                  sys.exit(f"FAIL: {report} missing or unreadable: {error}")
+              bad = [
+                  case.get("name")
+                  for case in cases
+                  if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+              ]
+              if bad:
+                  sys.exit(f"FAIL: {report} skipped/failed/errored: {sorted(bad)}")
+              if len(cases) < minimum:
+                  sys.exit(f"FAIL: {report} ran {len(cases)} cases, expected at least {minimum}")
+              print(f"OK: {report} {len(cases)} cases passed (0 skipped).")
           PY
 
       - name: Cart idempotency DB contract (16 PostgreSQL cases and 4 URI guards)
@@ -2042,7 +2131,7 @@ jobs:
         run: bash scripts/ci/warm-ci-docker-images.sh
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v5

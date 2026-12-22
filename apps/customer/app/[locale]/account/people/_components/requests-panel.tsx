@@ -5,24 +5,52 @@ import { useEffect, useState } from "react";
 
 import { contactsApi, type ContactRequest } from "../../../../../lib/social/contacts-api";
 
+import { peoplePrimaryBtnClass, peopleSecondaryBtnClass } from "./people-ui-classes";
+
+type LoadState = "loading" | "ready" | "error";
+
 export function RequestsPanel() {
   const t = useTranslations("social.requests");
+  const tErrors = useTranslations("social.errors");
   const [incoming, setIncoming] = useState<ContactRequest[]>([]);
   const [outgoing, setOutgoing] = useState<ContactRequest[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
 
   const reload = () => {
-    void contactsApi.listRequests("in").then((data) => setIncoming(data.items));
-    void contactsApi.listRequests("out").then((data) => setOutgoing(data.items));
+    setLoadState("loading");
+    Promise.all([contactsApi.listRequests("in"), contactsApi.listRequests("out")])
+      .then(([inData, outData]) => {
+        setIncoming(inData.items);
+        setOutgoing(outData.items);
+        setLoadState("ready");
+      })
+      .catch(() => setLoadState("error"));
   };
 
   useEffect(() => {
     reload();
   }, []);
 
+  if (loadState === "loading") {
+    return (
+      <p className="text-sm text-text-3" aria-live="polite" data-testid="requests-loading">
+        {t("loading")}
+      </p>
+    );
+  }
+
+  if (loadState === "error") {
+    return (
+      <p className="text-sm text-danger" role="alert" data-testid="requests-error">
+        {tErrors("loadFailed")}
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8 overflow-x-hidden" data-testid="requests-panel">
       <section>
-        <h2 className="mb-3 font-semibold">{t("incoming")}</h2>
+        <h3 className="mb-3 font-semibold">{t("incoming")}</h3>
         {incoming.length === 0 ? (
           <p className="text-sm text-muted">{t("empty")}</p>
         ) : (
@@ -30,7 +58,7 @@ export function RequestsPanel() {
         )}
       </section>
       <section>
-        <h2 className="mb-3 font-semibold">{t("outgoing")}</h2>
+        <h3 className="mb-3 font-semibold">{t("outgoing")}</h3>
         {outgoing.length === 0 ? (
           <p className="text-sm text-muted">{t("empty")}</p>
         ) : (
@@ -75,27 +103,27 @@ function RequestRows({
     <ul className="space-y-3">
       {items.map((r) => (
         <li key={r.id} className="rounded border border-border p-3 text-sm">
-          <p className="font-medium">{r.note ?? r.id}</p>
+          <p className="font-medium break-words">{r.note ?? r.id}</p>
           <p className="text-muted">{requestStatusLabel(r, t, incoming)}</p>
           {incoming ? (
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
-                className="rounded bg-primary px-3 py-1 text-xs text-surface"
+                className={peoplePrimaryBtnClass}
                 onClick={() => void contactsApi.acceptRequest(r.id).then(onChange)}
               >
                 {t("accept")}
               </button>
               <button
                 type="button"
-                className="rounded border border-border px-3 py-1 text-xs"
+                className={peopleSecondaryBtnClass}
                 onClick={() => void contactsApi.ignoreRequest(r.id).then(onChange)}
               >
                 {t("ignore")}
               </button>
               <button
                 type="button"
-                className="rounded border border-border px-3 py-1 text-xs"
+                className={peopleSecondaryBtnClass}
                 onClick={() => void contactsApi.blockUser(r.from_user).then(onChange)}
               >
                 {t("block")}

@@ -221,6 +221,7 @@ def init_sentry(settings: Settings) -> bool:
         before_breadcrumb=before_breadcrumb,
         # Never let the SDK attach request bodies / headers / cookies itself.
         send_default_pii=False,
+        sample_rate=settings.sentry_sample_rate,
         traces_sample_rate=settings.sentry_traces_sample_rate,
         max_breadcrumbs=50,
     )

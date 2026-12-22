@@ -68,6 +68,7 @@ from app.services.orders.n8n_payload import build_order_created_payload, load_cu
 from app.services.orders.ticket_lane import build_ticket_order
 from app.services.pilot_gate import require_events_live
 from app.services.webhooks.n8n_dispatch import schedule_n8n_webhook
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel, Field
@@ -475,7 +476,9 @@ async def create_orders(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
     )
-    require_verified_phone_for_cod(service, method=body.method, user_id=current_user.id)
+    require_verified_phone_for_cod(
+        service, method=body.method, user_id=current_user.id, session_id=body.session_id
+    )
 
     # Delivery vs pickup comes from what the fulfilment step recorded, never
     # from the request body.
@@ -520,11 +523,12 @@ async def create_orders(
     listings_by_id = fetch_listings_for_items(
         [dict(item) for item in items if isinstance(item, dict)]
     )
-    # Wholesale/tier pricing is vendor-app only: always re-derive at retail.
+    # Wholesale/tier pricing only for a verified business buyer with the
+    # ``wholesale_buyer`` flag ON; everyone else re-derives at retail.
     items = _rederive_line_prices(
         [dict(item) for item in items if isinstance(item, dict)],
         listings_by_id,
-        business_eligible=False,
+        business_eligible=wholesale_pricing_eligible(service, current_user.id),
         service=service,
         customer_id=current_user.id,
     )
@@ -555,6 +559,7 @@ async def create_orders(
                 title_snapshot=title,
                 listing_variant_id=variant_id,
                 variant_snapshot=variant_snapshot,
+                wholesale=item.get("wholesale") is True,
             )
         )
 

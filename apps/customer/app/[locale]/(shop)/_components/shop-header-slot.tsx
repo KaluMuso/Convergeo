@@ -2,6 +2,8 @@ import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { NotificationBellIsland } from "../../_components/notification-bell-island";
 
 import { buildMegaMenuLabels } from "./mega-menu/labels";
@@ -23,6 +25,10 @@ function fallbackCategoryRootLabels(t: (key: string) => string): Record<string, 
  * signed-in page carries the same header as the rest of the site.
  */
 export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainId?: string }) {
+  const [pilotHide, availability] = await Promise.all([
+    fetchPilotHideConfig(),
+    getStorefrontAvailability(),
+  ]);
   const baseMessages = await getMessages();
   const [searchMessages, navMessages, checkoutMessages] = await Promise.all([
     loadNamespace(locale as Locale, "search"),
@@ -48,13 +54,17 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
     <ShopHeader
       locale={locale}
       mainId={mainId}
+      showAskVergeo={pilotHide.askVergeo}
+      showFlashDeals={pilotHide.adsFlashDeals}
+      showServices={availability.services}
+      showEvents={availability.events}
       notificationSlot={<NotificationBellIsland locale={locale} />}
       mobileSearchSlot={
         <MobileHeaderSearch
           locale={locale}
           triggerLabel={t("shop.searchPlaceholder")}
           sheetTitle={tSearch("title")}
-          askLabel={t("shop.askVergeo")}
+          askLabel={pilotHide.askVergeo ? t("shop.askVergeo") : undefined}
           labels={{
             placeholder: t("shop.searchPlaceholder"),
             submit: t("shop.searchSubmit"),
@@ -81,7 +91,11 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
         featuredPromo: t("shop.featuredPromo"),
         featuredPromoCta: t("shop.featuredPromoCta"),
         fallbackCategoryRoots: fallbackCategoryRootLabels(t),
-        megaMenu: buildMegaMenuLabels(t),
+        megaMenu: {
+          ...buildMegaMenuLabels(t),
+          showServices: availability.services,
+          showEvents: availability.events,
+        },
         directory: t("shop.directory"),
         services: t("shop.services"),
         events: t("shop.events"),

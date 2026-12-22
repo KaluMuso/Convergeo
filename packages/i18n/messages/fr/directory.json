@@ -2,7 +2,16 @@
   "index": {
     "title": "Boutiques",
     "subtitle": "Découvrez des vendeurs et commerces dans toute la Zambie",
-    "results": "{count, plural, one {# entreprise} other {# entreprises}}",
+    "results": "{count, plural, one {# boutique} other {# boutiques}}",
+    "viewShop": "Voir la boutique",
+    "pilotBanner": "Mobile Money · Livraison à Lusaka",
+    "pilotBannerNoCap": "Mobile Money · Livraison à Lusaka",
+    "recruit": {
+      "title": "Vendre sur Convergeo",
+      "body": "Pas d'abonnement mensuel. Touchez des acheteurs dans toute la Zambie avec le paiement Mobile Money.",
+      "payout": "Payé sous 24 h lorsque votre solde atteint {threshold}.",
+      "payoutNoThreshold": "Payé sous 24 h lorsque vous êtes éligible au versement."
+    },
     "searchPlaceholder": "Rechercher des entreprises",
     "searchLabel": "Rechercher dans l'annuaire",
     "viewProfile": "Voir la boutique",
@@ -18,7 +27,6 @@
     "allLocations": "Tous les emplacements",
     "preferred": "Boutique privilégiée",
     "verified": "Vérifié",
-    "apply": "Appliquer les filtres",
     "clear": "Effacer les filtres",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "Avis",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "Pas encore d'avis",
+    "newShop": "Nouvelle boutique",
+    "foundingShop": "Boutique fondatrice",
+    "nearLandmark": "Lusaka · près de {landmark}",
     "verifiedSince": "Vérifié depuis {year}",
     "preferredBadge": "Privilégié",
     "verifiedBadge": "Vérifié",
@@ -79,6 +90,7 @@
     "statRating": "Note",
     "statReviews": "Avis",
     "statListings": "Produits",
+    "statListingsCount": "{count, plural, one {# produit} other {# produits}}",
     "statOrders": "Commandes",
     "offeringsAria": "Ce que vend cette boutique",
     "tabProducts": "Produits",
@@ -117,7 +129,7 @@
       "compareFrom": "dès {price}",
       "compareAria": "Comparer {title} dans d'autres boutiques",
       "verifiedOnly": "Seuls les clients ayant acheté ici via Convergeo peuvent laisser un avis.",
-      "clipsHeading": "Clips",
+      "clipsHeading": "Vidéos courtes",
       "clipWatch": "Voir le clip",
       "offersHeading": "Offres",
       "offersEnds": "Jusqu'au {date}",
@@ -138,7 +150,8 @@
     "branchMap": "Carte",
     "branchVisit": "Visiter {name}",
     "branchKmAway": "à {km} km",
-    "branchMetresAway": "à {m} m"
+    "branchMetresAway": "à {m} m",
+    "whatsappPrefill": "Bonjour, je vous ai trouvé sur Convergeo"
   },
   "listings": {
     "vendor": "Vendu par {vendor}",
@@ -159,5 +172,15 @@
     "kindProduct": "Produit",
     "kindService": "Service",
     "kindEvent": "Événement"
+  },
+  "indexUnavailable": {
+    "title": "Impossible de charger les commerces",
+    "body": "Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "pagination": {
+    "previous": "Précédent",
+    "next": "Suivant",
+    "page": "Page {page} sur {total}"
   }
 }

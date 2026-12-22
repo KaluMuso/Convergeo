@@ -19,23 +19,31 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_listings_manage import _load_vendor_for_owner, _trigger_cart_revalidation
-from app.services.cache.isr_revalidate import enqueue_listing_isr_refresh_best_effort
 from app.schemas.base import StrictModel
+from app.services.customer_cache.listing_revalidate import revalidate_listings_change
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.bulk_price import (
     MAX_BULK_LISTINGS,
     BulkPriceRow,
     build_bulk_price_rows,
 )
-from fastapi import APIRouter, Depends
+from app.services.pilot_hide import VENDOR_BULK_PRICE_FLAG, require_pilot_hide
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import Field, model_validator
 
 logger = logging.getLogger(__name__)
 
+
+def _require_vendor_bulk_price(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> None:
+    require_pilot_hide(service_client, VENDOR_BULK_PRICE_FLAG)
+
+
 router = APIRouter(
     prefix="/vendor/listings/bulk-price",
     tags=["vendor-listings"],
-    dependencies=[Depends(enforce_registered_policy)],
+    dependencies=[Depends(_require_vendor_bulk_price), Depends(enforce_registered_policy)],
 )
 
 AdjustmentKind = Literal["delta_ngwee", "percent_bps"]
@@ -278,6 +286,7 @@ async def apply_bulk_price(
     body: BulkPriceApplyRequest,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    background_tasks: BackgroundTasks,
 ) -> BulkPriceApplyResponse:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     vendor_id = str(vendor["id"])
@@ -356,10 +365,11 @@ async def apply_bulk_price(
                 affected_carts += summary.affected_carts
             except Exception:
                 logger.warning("bulk_price_cart_revalidation_failed", exc_info=True)
-            try:
-                enqueue_listing_isr_refresh_best_effort(service_client, row.listing_id)
-            except Exception:
-                logger.warning("bulk_price_isr_revalidate_failed", exc_info=True)
+        background_tasks.add_task(
+            revalidate_listings_change,
+            service_client,
+            listing_ids=[row.listing_id for row in rows],
+        )
     return BulkPriceApplyResponse(
         batch_id=str(data["batch_id"]),
         operation_id=body.operation_id,
