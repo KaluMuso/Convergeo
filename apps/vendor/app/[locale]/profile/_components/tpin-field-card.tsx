@@ -48,8 +48,10 @@ export function TpinFieldCard({ client: injected, enabled = true }: Props) {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setLoaded(true);
+        // Any other load failure keeps Save disabled: saving the blank field would clear the
+        // stored number. Typing in the field enables it again.
         if (error instanceof ApiError && error.status === 503) {
+          setLoaded(true);
           setUnavailable(true);
           setBannerError(t("taxIds.errors.unavailable"));
           return;
@@ -125,6 +127,7 @@ export function TpinFieldCard({ client: injected, enabled = true }: Props) {
           value={tpin}
           onChange={(event) => {
             setTpin(event.target.value);
+            setLoaded(true);
             setFieldError(null);
             setSuccess(false);
           }}

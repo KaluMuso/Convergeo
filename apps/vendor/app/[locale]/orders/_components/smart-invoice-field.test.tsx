@@ -123,3 +123,25 @@ it("saves a valid Smart Invoice number on a paid order", async () => {
   fireEvent.click(screen.getByTestId("vendor-smart-invoice-save"));
   await waitFor(() => expect(client.putSmartInvoiceNo).toHaveBeenCalledWith(ORDER_ID, "SI-7"));
 });
+
+it("does not save over a stored value after the load fails", async () => {
+  const client = {
+    getTpin: vi.fn(),
+    putTpin: vi.fn(),
+    getSmartInvoiceNo: vi.fn(),
+    putSmartInvoiceNo: vi.fn(),
+  } as unknown as TaxIdsClient;
+  vi.mocked(client.getSmartInvoiceNo).mockRejectedValue(
+    new ApiError("internal", "boom", { status: 500 }),
+  );
+  setup(order({}), client);
+  await screen.findByTestId("vendor-smart-invoice-unavailable");
+  const save = screen.getByTestId("vendor-smart-invoice-save");
+  expect(save).toBeDisabled();
+  fireEvent.click(save);
+  expect(client.putSmartInvoiceNo).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByTestId("vendor-smart-invoice-input"), {
+    target: { value: "1002003004" },
+  });
+  expect(save).toBeEnabled();
+});

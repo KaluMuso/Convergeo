@@ -76,3 +76,21 @@ it("saves a normalised TPIN", async () => {
   fireEvent.click(screen.getByTestId("vendor-tpin-save"));
   await waitFor(() => expect(client.putTpin).toHaveBeenCalledWith("1002003004"));
 });
+
+it("does not save over a stored value after the load fails", async () => {
+  const client = {
+    getTpin: vi.fn(),
+    putTpin: vi.fn(),
+    getSmartInvoiceNo: vi.fn(),
+    putSmartInvoiceNo: vi.fn(),
+  } as unknown as TaxIdsClient;
+  vi.mocked(client.getTpin).mockRejectedValue(new ApiError("internal", "boom", { status: 500 }));
+  setup(client);
+  await screen.findByTestId("vendor-tpin-unavailable");
+  const save = screen.getByTestId("vendor-tpin-save");
+  expect(save).toBeDisabled();
+  fireEvent.click(save);
+  expect(client.putTpin).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByTestId("vendor-tpin-input"), { target: { value: "1002003004" } });
+  expect(save).toBeEnabled();
+});
