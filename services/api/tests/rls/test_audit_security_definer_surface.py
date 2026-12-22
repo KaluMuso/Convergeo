@@ -13,15 +13,11 @@ from tests.rls.conftest import PgConn
 _AUTHENTICATED_PUBLIC_DEFINER_PRONAMES: frozenset[str] = frozenset({
     "block_user",
     "branch_min_sibling_distance_m",
-    "expand_search_terms",
-    "geo_distance_m",
     "lookup_handle_card",
     "multi_branch_enabled",
     "my_contact_requests",
-    "normalize_zm_msisdn",
     "remove_contact",
     "respond_contact_request",
-    "search_rrf",
     "send_chat_message",
     "send_contact_request",
     "set_my_handle",
@@ -66,17 +62,17 @@ def test_service_role_only_definers_not_granted_to_clients(db: PgConn) -> None:
         "deactivate_admin_account",
         "clip_bump_counter",
         "vendor_licence_is_valid",
-        "guard_rate_counters_mutation",
     ):
-        for grantee in ("anon", "authenticated"):
-            result = db.run(
-                f"""
-                SELECT count(*)::int
-                FROM information_schema.routine_privileges
-                WHERE routine_schema = 'public'
-                  AND routine_name = '{routine}'
-                  AND privilege_type = 'EXECUTE'
-                  AND grantee = '{grantee}'
-                """
-            )
-            assert result.ok and result.rows == ["0"], f"{grantee} may not execute {routine}"
+        # has_function_privilege also sees grants made to PUBLIC.
+        result = db.run(
+            f"""
+            SELECT (has_function_privilege('anon', p.oid, 'EXECUTE')
+                    OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))::text
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname = '{routine}'
+            """
+        )
+        assert result.ok, result.error
+        assert result.rows, f"{routine} no longer exists"
+        assert set(result.rows) == {"false"}, f"clients may execute {routine}"

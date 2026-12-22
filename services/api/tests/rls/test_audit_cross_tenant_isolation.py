@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from tests.rls.conftest import PgConn, Persona, RoleSession
+from tests.rls.conftest import PgConn, RoleSession
 from tests.rls.test_matrix import _is_permission_denied
 
 MODERATOR_ONLY = "d1000000-0000-0000-0000-0000000000d1"
@@ -19,7 +19,6 @@ DISPUTE_PROBE = "d2000000-0000-0000-0000-000000000001"
 RETURN_PROBE = "d3000000-0000-0000-0000-000000000001"
 NOTIFICATION_PROBE = "d4000000-0000-0000-0000-000000000001"
 WPS_PROBE = "d5000000-0000-0000-0000-000000000001"
-POINTS_PROBE = "d6000000-0000-0000-0000-000000000001"
 
 
 def _count(session: RoleSession, sql: str) -> int:
@@ -115,7 +114,7 @@ COMMIT;
     assert bootstrap.ok, bootstrap.error
     peer = db.run_as(
         "authenticated",
-        f"SELECT count(*)::int FROM public.orders WHERE id = '{order_a}'",
+        f"SELECT count(*)::int FROM public.orders WHERE id = '{order_a}';",
         user_id=MODERATOR_ONLY,
     )
     assert peer.ok and peer.rows[0] == "0"
@@ -149,7 +148,14 @@ COMMIT;
     )
     assert seed.ok, seed.error
     try:
-        assert _count(as_customer, f"SELECT count(*)::int FROM public.disputes WHERE id = '{DISPUTE_PROBE}'") == 1
+        assert (
+            _count(
+                as_customer,
+                f"SELECT count(*)::int FROM public.disputes "
+                f"WHERE id = '{DISPUTE_PROBE}'",
+            )
+            == 1
+        )
         assert (
             _count(
                 as_other_customer,
@@ -179,7 +185,14 @@ COMMIT;
     )
     assert seed.ok, seed.error
     try:
-        assert _count(as_customer, f"SELECT count(*)::int FROM public.returns WHERE id = '{RETURN_PROBE}'") == 1
+        assert (
+            _count(
+                as_customer,
+                f"SELECT count(*)::int FROM public.returns "
+                f"WHERE id = '{RETURN_PROBE}'",
+            )
+            == 1
+        )
         assert (
             _count(
                 as_other_customer,
@@ -216,28 +229,33 @@ COMMIT;
         assert (
             _count(
                 as_customer,
-                f"SELECT count(*)::int FROM public.in_app_notifications WHERE id = '{NOTIFICATION_PROBE}'",
+                f"SELECT count(*)::int FROM public.in_app_notifications "
+                f"WHERE id = '{NOTIFICATION_PROBE}'",
             )
             == 1
         )
         assert (
             _count(
                 as_other_customer,
-                f"SELECT count(*)::int FROM public.in_app_notifications WHERE id = '{NOTIFICATION_PROBE}'",
+                f"SELECT count(*)::int FROM public.in_app_notifications "
+                f"WHERE id = '{NOTIFICATION_PROBE}'",
             )
             == 0
         )
         tamper = as_other_customer.execute(
-            f"UPDATE public.in_app_notifications SET read_at = now() WHERE id = '{NOTIFICATION_PROBE}'"
+            f"UPDATE public.in_app_notifications SET read_at = now() "
+            f"WHERE id = '{NOTIFICATION_PROBE}'"
         )
         assert tamper.ok
         still_unread = db.run(
-            f"SELECT read_at IS NULL FROM public.in_app_notifications WHERE id = '{NOTIFICATION_PROBE}'"
+            f"SELECT read_at IS NULL FROM public.in_app_notifications "
+            f"WHERE id = '{NOTIFICATION_PROBE}'"
         )
         assert still_unread.ok and still_unread.rows[0] == "t"
     finally:
         db.run(
-            f"BEGIN; DELETE FROM public.in_app_notifications WHERE id = '{NOTIFICATION_PROBE}'; COMMIT;"
+            f"BEGIN; DELETE FROM public.in_app_notifications "
+            f"WHERE id = '{NOTIFICATION_PROBE}'; COMMIT;"
         )
 
 
@@ -301,41 +319,38 @@ def test_cross_customer_cannot_read_peer_points_ledger_row(
     fixture_ids: dict[str, Any],
 ) -> None:
     customer_a = fixture_ids["users"]["customer_a"]
+    # points_ledger is append-only, so the seeded row cannot be removed: use a fresh id
+    # per run. service_role has no INSERT grant, so seed as the owning login.
+    points_id = str(uuid.uuid4())
     seed = db.run(
         f"""
-BEGIN; SET LOCAL role service_role;
-DELETE FROM public.points_ledger WHERE id = '{POINTS_PROBE}';
 INSERT INTO public.points_ledger (
   id, user_id, points, reason, idempotency_key
 ) VALUES (
-  '{POINTS_PROBE}', '{customer_a}', 10, 'order_completed', 'audit:{POINTS_PROBE}'
+  '{points_id}', '{customer_a}', 10, 'order_completed', 'audit:{points_id}'
 );
-COMMIT;
 """
     )
     assert seed.ok, seed.error
-    try:
-        assert (
-            _count(
-                as_customer,
-                f"SELECT count(*)::int FROM public.points_ledger WHERE id = '{POINTS_PROBE}'",
-            )
-            == 1
+    assert (
+        _count(
+            as_customer,
+            f"SELECT count(*)::int FROM public.points_ledger WHERE id = '{points_id}'",
         )
-        assert (
-            _count(
-                as_other_customer,
-                f"SELECT count(*)::int FROM public.points_ledger WHERE id = '{POINTS_PROBE}'",
-            )
-            == 0
+        == 1
+    )
+    assert (
+        _count(
+            as_other_customer,
+            f"SELECT count(*)::int FROM public.points_ledger WHERE id = '{points_id}'",
         )
-        write = as_other_customer.execute(
-            "INSERT INTO public.points_ledger (user_id, points, reason, idempotency_key) "
-            f"VALUES ('{customer_a}', 1, 'order_completed', 'audit:evil')"
-        )
-        assert _is_permission_denied(write)
-    finally:
-        db.run(f"BEGIN; DELETE FROM public.points_ledger WHERE id = '{POINTS_PROBE}'; COMMIT;")
+        == 0
+    )
+    write = as_other_customer.execute(
+        "INSERT INTO public.points_ledger (user_id, points, reason, idempotency_key) "
+        f"VALUES ('{customer_a}', 1, 'order_completed', 'audit:evil')"
+    )
+    assert _is_permission_denied(write)
 
 
 def test_anon_cannot_read_customer_scoped_tables(
@@ -343,10 +358,10 @@ def test_anon_cannot_read_customer_scoped_tables(
 ) -> None:
     order_id = fixture_ids["orders"]["paid"]
     for sql in (
-        f"SELECT 1 FROM public.checkout_groups LIMIT 1",
-        f"SELECT 1 FROM public.order_items LIMIT 1",
-        f"SELECT 1 FROM public.disputes LIMIT 1",
-        f"SELECT 1 FROM public.in_app_notifications LIMIT 1",
+        "SELECT 1 FROM public.checkout_groups LIMIT 1",
+        "SELECT 1 FROM public.order_items LIMIT 1",
+        "SELECT 1 FROM public.disputes LIMIT 1",
+        "SELECT 1 FROM public.in_app_notifications LIMIT 1",
         f"SELECT 1 FROM public.orders WHERE id = '{order_id}' LIMIT 1",
     ):
         result = as_anon.execute(sql)
