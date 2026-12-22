@@ -53,6 +53,8 @@ DELIVERY_PATH: tuple[str, ...] = (
     "payment",
     "confirmed",
     "processing",
+    # Packed and waiting at the shop. "On the way" is `shipped`, after pickup.
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -63,9 +65,9 @@ STATUS_RANK: dict[str, int] = {
     "confirmed": 1,
     "processing": 2,
     "ready": 3,
-    "shipped": 3,
-    "delivered": 4,
-    "completed": 5,
+    "shipped": 4,
+    "delivered": 5,
+    "completed": 6,
     "cancelled": -1,
 }
 

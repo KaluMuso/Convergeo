@@ -1,4 +1,7 @@
-"""Commission engine — bps from purchase-time snapshot, supplies +3% stack, integer floor."""
+"""Commission engine — bps from purchase-time snapshot, integer floor.
+
+No stacking: a line pays exactly the snapshot ``rate_bps`` (wholesale lines are snapshotted
+at the published ``supplies`` rate at checkout, see ``orders.create``)."""
 
 from __future__ import annotations
 
@@ -9,7 +12,6 @@ from typing import Any
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate, commission_ngwee_from_bps
 
-SUPPLIES_STACK_BPS = 300
 FREE_EVENTS_CATEGORY = "free_events"
 
 
@@ -59,11 +61,14 @@ def commission_ngwee_for_line(*, line_total_ngwee: int, rate_bps: int) -> int:
 
 
 def effective_rate_bps(*, base_rate_bps: int, category_key: str, wholesale: bool) -> int:
-    """Resolve purchase-time rate; wholesale/supplies lines stack +300 bps on category rate."""
+    """Resolve the purchase-time rate: the snapshot rate, never stacked.
+
+    ``wholesale`` is accepted for snapshot compatibility only. It never changes the rate: a
+    wholesale (supplies) line already carries the published supplies rate in ``base_rate_bps``.
+    """
+    del wholesale
     if category_key == FREE_EVENTS_CATEGORY or base_rate_bps <= 0:
         return 0
-    if wholesale:
-        return base_rate_bps + SUPPLIES_STACK_BPS
     return base_rate_bps
 
 
