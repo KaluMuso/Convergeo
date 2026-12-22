@@ -31,7 +31,9 @@ import {
   PRODUCT_REVIEWS_REVALIDATE_SECONDS,
   productReviewsCacheTag,
 } from "../../../../../lib/product-reviews-cache";
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import { buildCategoryBreadcrumbCrumbs } from "../../_components/category-tree";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { PdpOfferBox } from "../../_components/offers/pdp-offer-box";
@@ -41,6 +43,7 @@ import {
   type Listing,
   type ProductDetail,
 } from "../../_components/pdp/fetch-product";
+import { LazyPdpDetailsTabs } from "../../_components/pdp/lazy-pdp-details-tabs";
 import {
   LazyAboutThisItem,
   LazyPdpSectionNav,
@@ -49,7 +52,6 @@ import {
 import { LazyProductQuestions } from "../../_components/pdp/lazy-product-questions";
 import { LazyProductViewTracker } from "../../_components/pdp/lazy-product-view-tracker";
 import { NoSellersPanel } from "../../_components/pdp/no-sellers-panel";
-import { PdpDetailsTabs } from "../../_components/pdp/pdp-details-tabs";
 import {
   PdpInteractiveBody,
   type ProductListing,
@@ -498,7 +500,7 @@ function toComparisonListings(
       landmark: listing.vendor.location?.landmark ?? null,
     },
     deliveryAvailable: listing.vendor.location !== null,
-    pickupAvailable: listing.vendor.location !== null,
+    pickupAvailable: false,
   }));
 }
 
@@ -595,12 +597,14 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
-  const [result, contactVendorEnabled, storefrontConfig, categoriesResult] = await Promise.all([
-    fetchProduct(slug),
-    contactVendorCapabilityAvailable(),
-    fetchStorefrontConfig(),
-    fetchCategoriesResult(),
-  ]);
+  const [result, contactVendorEnabled, storefrontConfig, categoriesResult, payAtDoor] =
+    await Promise.all([
+      fetchProduct(slug),
+      contactVendorCapabilityAvailable(),
+      fetchStorefrontConfig(),
+      fetchCategoriesResult(),
+      readPublicFeatureFlag("pay_at_door"),
+    ]);
 
   if (result.kind === "redirect") {
     redirect(`/${locale}/p/${result.slug}`);
@@ -645,16 +649,15 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     categoriesResult.ok && categoriesResult.categories.length > 0
       ? categoriesResult.categories.find((category) => category.id === product.category_id)
       : undefined;
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const categorySlugParts = productCategory?.path.split("/").filter(Boolean) ?? [];
+  const categoryCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, categorySlugParts);
   const breadcrumbItems = [
     { name: tNav("shop.home"), path: "" },
-    ...(productCategory
-      ? [
-          {
-            name: productCategory.name,
-            path: `c/${productCategory.path}`,
-          },
-        ]
-      : []),
+    ...categoryCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
     { name: product.name, path: `p/${product.slug}` },
   ];
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, breadcrumbItems);
@@ -666,7 +669,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   );
   const comparisonListings = toComparisonListings(comparison, product);
   const comparisonCodCapNgwee = comparison?.cod_cap_ngwee ?? 50_000;
-  const comparisonCodChipsEnabled = comparison?.cod_chips_enabled !== false;
+  const comparisonCodChipsEnabled = payAtDoor && comparison?.cod_chips_enabled !== false;
   const overviewParagraphs = descriptionParagraphs(product.description);
 
   const reviewsPanel = (
@@ -801,6 +804,17 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             </Link>
             <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
           </li>
+          {categoryCrumbs.map((crumb) => (
+            <li key={crumb.slug} className="flex min-w-0 items-center gap-1">
+              <Link
+                href={`/${locale}/c/${crumb.slugParts.join("/")}`}
+                className="truncate text-primary hover:underline focus-visible:outline-none"
+              >
+                {crumb.name}
+              </Link>
+              <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
+            </li>
+          ))}
           <li className="flex min-w-0 items-center gap-1">
             <span className="truncate font-medium text-text" aria-current="page">
               {product.name}
@@ -888,6 +902,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           }}
           comparisonCodCapNgwee={comparisonCodCapNgwee}
           comparisonCodChipsEnabled={comparisonCodChipsEnabled}
+          showCashOnDelivery={payAtDoor}
           vendorLabels={{
             heading: t("pdp.vendor.heading"),
             preferredBadge: t("pdp.vendor.preferredBadge"),
@@ -1059,7 +1074,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
         cloudName={cloudName}
       />
 
-      <PdpDetailsTabs
+      <LazyPdpDetailsTabs
         labels={{
           ariaLabel: t("pdp.tabs.ariaLabel"),
           overview: t("pdp.tabs.overview"),

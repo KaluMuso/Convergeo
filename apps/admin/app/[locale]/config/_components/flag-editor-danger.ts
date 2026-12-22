@@ -6,6 +6,7 @@ const DANGEROUS_EXACT = new Set([
   "paid_tiers",
   "wallet",
   "courier_dispatch",
+  "event_organiser_advance",
 ]);
 
 /** Flags that move money, checkout eligibility, or whole verticals — need a danger confirm. */

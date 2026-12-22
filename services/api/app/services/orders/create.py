@@ -36,6 +36,7 @@ _UUID_RE = re.compile(
 Fulfilment = Literal["delivery", "pickup"]
 PaymentMethod = Literal["momo", "card", "cod"]
 DEFAULT_COMMISSION_KEY = "default"
+SUPPLIES_COMMISSION_KEY = "supplies"
 OUTBOX_CHANNEL = "whatsapp"
 # Registry maps order_placed → vendor_new_order. Use the concrete template name so
 # the WhatsApp adapter can render. Prepaid vendor notify is deferred until payment
@@ -67,6 +68,9 @@ class CartLineInput:
     offer_discount_ngwee: int = 0
     is_offer_gift: bool = False
     offer_parent_cart_item_id: str | None = None
+    #: Priced as a wholesale (supplies) line for a verified business buyer: the
+    #: commission is the published ``supplies`` rate, not the product category's.
+    wholesale: bool = False
 
     @property
     def hold_qty(self) -> int:
@@ -920,7 +924,14 @@ def _build_commission_snapshot(
 ) -> dict[str, Any]:
     snapshot_lines: list[dict[str, Any]] = []
     for line in lines:
-        category_key = commission_keys.get(line.listing_id, DEFAULT_COMMISSION_KEY)
+        # Wholesale lines pay the published ``supplies`` rate (Sell page), instead of
+        # the product category's rate. Never stacked: the snapshot carries no
+        # ``wholesale`` flag, so the engine's legacy +300 bps stack cannot apply.
+        category_key = (
+            SUPPLIES_COMMISSION_KEY
+            if line.wholesale and SUPPLIES_COMMISSION_KEY in commission_rates
+            else commission_keys.get(line.listing_id, DEFAULT_COMMISSION_KEY)
+        )
         category_rate_bps = commission_rates.get(
             category_key, commission_rates.get(DEFAULT_COMMISSION_KEY, 0)
         )

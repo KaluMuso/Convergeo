@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "Zambia's marketplace — pay when it arrives"
+    "tagline": "Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
-    "defaultDescription": "Shop products from sellers across Zambia on Convergeo — Zambia's multivendor marketplace.",
-    "defaultTitle": "Convergeo — Shop products in Zambia"
+    "defaultDescription": "Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitle": "Convergeo — Shop, services & events in Zambia",
+    "defaultDescriptionProducts": "Shop products from sellers across Zambia on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitleProducts": "Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Loading…",
@@ -38,7 +40,9 @@
       "en": "English",
       "bem": "Bemba",
       "nya": "Nyanja",
-      "fr": "French"
+      "fr": "French",
+      "zh": "Chinese",
+      "sw": "Swahili"
     }
   },
   "greeting": "Hello, {name}!",
@@ -121,7 +125,7 @@
   },
   "paymentTrust": {
     "footerSeal": "You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "Mobile money & cards with escrow · Cash on delivery on eligible orders"
+    "footerPaymentNote": "Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "You pay on delivery → We deliver → You confirm"
@@ -140,7 +144,7 @@
       "escrow": "Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "Pay with Mobile Money or card"
     },
     "recentlyViewed": {
       "title": "Recently viewed",

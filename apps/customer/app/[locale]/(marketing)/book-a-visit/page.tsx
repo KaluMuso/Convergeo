@@ -2,6 +2,8 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+
 import { BookAVisitContact } from "./_components/book-a-visit-contact";
 
 import type { Metadata } from "next";
@@ -56,7 +58,7 @@ export default async function BookAVisitPage({ params }: PageProps) {
   };
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-md px-4 py-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-md lg:py-8`}>
       <header className="mb-8 space-y-3">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}

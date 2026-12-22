@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "About Convergeo",
-      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with mobile money, card, or cash on delivery."
+      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card."
     },
     "hero": {
       "eyebrow": "About us",
       "headline": "Zambia's marketplace, built for trust",
-      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments and cash on delivery where offered."
+      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments."
     },
     "mission": {
       "heading": "Our mission",
@@ -17,11 +17,11 @@
       "heading": "What we stand for",
       "trust": {
         "title": "Trust first",
-        "body": "Online payments are held by Convergeo until you confirm delivery. Cash on delivery stays available on eligible orders."
+        "body": "Online payments are held by Convergeo until you confirm delivery."
       },
       "local": {
         "title": "Built for Zambia",
-        "body": "Cash on delivery, landmark addressing and Lusaka delivery, priced in Kwacha."
+        "body": "Landmark addressing and Lusaka delivery, priced in Kwacha."
       },
       "fast": {
         "title": "Fast on any network",
@@ -35,7 +35,7 @@
     "howItWorks": {
       "heading": "How Convergeo works",
       "step1": "Discover products from sellers across Zambia.",
-      "step2": "Pay with MTN or Airtel mobile money, card, or cash on delivery when your order qualifies.",
+      "step2": "Pay with MTN or Airtel Mobile Money or card.",
       "step3": "Your order is delivered or ready for pickup.",
       "step4": "We step in if anything goes wrong."
     },
@@ -58,14 +58,14 @@
     },
     "call": {
       "heading": "Call or WhatsApp us",
-      "body": "Reach our support team on +260761359005 or WhatsApp — Monday to Saturday, 08:00–18:00.",
-      "cta": "Call +260761359005",
+      "body": "Reach our support team by phone or WhatsApp — Monday to Saturday, 08:00–18:00.",
+      "cta": "Call {phone}",
       "hint": "Prefer WhatsApp? Tap the button above — we reply during support hours.",
       "whatsappCta": "WhatsApp us"
     },
     "hours": {
       "heading": "When we're around",
-      "body": "Monday to Saturday, 08:00–18:00 (CAT). Messages sent outside these hours are answered the next working day."
+      "body": "Monday to Saturday, 08:00–18:00 (CAT). Closed Sundays and public holidays. Messages sent outside these hours are answered the next working day."
     },
     "form": {
       "heading": "Send a message",
@@ -102,7 +102,7 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search for an answer, or look by topic. Still stuck? Call or WhatsApp +260 761 359 005."
+      "subhead": "Search for an answer, or look by topic. Still stuck? Call or WhatsApp our support team."
     },
     "search": {
       "label": "Search help articles",
@@ -127,13 +127,13 @@
       "relatedHeading": "Related articles",
       "notHelpful": "Still need help?",
       "contactCta": "Contact support",
-      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery. Cash on delivery for orders under K500."
+      "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery."
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Call or WhatsApp +260 761 359 005. We answer Monday to Saturday, 08:00 to 18:00.",
+      "body": "Call or WhatsApp our support team. We answer Monday to Saturday, 08:00 to 18:00.",
       "contact": "Send us a message",
-      "phone": "Call +260761359005",
+      "phone": "Call {phone}",
       "whatsapp": "WhatsApp us"
     }
   },

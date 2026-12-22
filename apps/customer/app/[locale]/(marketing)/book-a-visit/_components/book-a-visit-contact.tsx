@@ -1,10 +1,11 @@
 import Link from "next/link";
 
 import {
-  BOOK_A_VISIT_PHONE_DISPLAY,
-  BOOK_A_VISIT_PHONE_TEL,
-} from "../../../../../lib/book-a-visit";
-import { buildWhatsappLink, getSupportEmail } from "../../contact/_components/config";
+  buildWhatsappLink,
+  getSupportEmail,
+  getSupportPhoneDisplay,
+  getSupportPhoneTelHref,
+} from "../../contact/_components/config";
 import { SupportChannelLinks } from "../../contact/_components/support-channel-links";
 
 type BookAVisitLabels = {
@@ -23,12 +24,13 @@ const SECONDARY_CLASS =
 export function BookAVisitContact({ labels }: BookAVisitContactProps) {
   const email = getSupportEmail();
   const whatsappHref = buildWhatsappLink();
+  const phoneDisplay = getSupportPhoneDisplay();
 
   return (
     <div className="space-y-3" data-testid="book-a-visit-methods">
       <SupportChannelLinks
-        phoneHref={BOOK_A_VISIT_PHONE_TEL}
-        phoneLabel={`${labels.cta} · ${BOOK_A_VISIT_PHONE_DISPLAY}`}
+        phoneHref={getSupportPhoneTelHref()}
+        phoneLabel={phoneDisplay ? `${labels.cta} · ${phoneDisplay}` : null}
         whatsappHref={whatsappHref}
         whatsappLabel={labels.whatsappCta}
         phoneVariant="primary"

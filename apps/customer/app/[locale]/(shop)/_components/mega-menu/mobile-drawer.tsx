@@ -2,12 +2,12 @@
 
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { useFocusTrap, useScrollLock } from "@vergeo/ui/src/modal";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useSession } from "../../../../../lib/customer-session";
+import { SecondaryLink } from "../../../../../lib/secondary-link";
 
 import { recordBrowsedCategory } from "./browsed-categories";
 import { fillName, type MegaMenuLabels } from "./labels";
@@ -153,9 +153,14 @@ export default function MobileDrawer({
         <IconChevronRight className="shrink-0 text-text-3" />
       </button>
     ) : (
-      <Link href={dept.href} data-dept-id={dept.id} onClick={navigate(dept)} className={rowClass}>
+      <SecondaryLink
+        href={dept.href}
+        data-dept-id={dept.id}
+        onClick={navigate(dept)}
+        className={rowClass}
+      >
         <span className="min-w-0 truncate">{dept.label}</span>
-      </Link>
+      </SecondaryLink>
     );
 
   const hidden = { inert: true, "aria-hidden": true } as const;
@@ -181,22 +186,22 @@ export default function MobileDrawer({
       >
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-primary px-4 text-[var(--primary-btn-fg)]">
           {user ? (
-            <Link
+            <SecondaryLink
               href={`/${locale}/account`}
               onClick={onClose}
               className="inline-flex min-h-11 min-w-0 flex-1 items-center truncate rounded-sm font-display text-base font-bold focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {greeting}
-            </Link>
+            </SecondaryLink>
           ) : (
-            <Link
+            <SecondaryLink
               href={`/${locale}/login`}
               onClick={onClose}
               aria-label={`${labels.helloGuest}. ${labels.signIn}`}
               className="inline-flex min-h-11 min-w-0 flex-1 items-center truncate rounded-sm font-display text-base font-bold focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {greeting}
-            </Link>
+            </SecondaryLink>
           )}
           <button
             type="button"
@@ -256,15 +261,19 @@ export default function MobileDrawer({
                   ) : null}
                   {showFlashDeals ? (
                     <li>
-                      <Link href={`/${locale}/deals`} onClick={onClose} className={rowClass}>
+                      <SecondaryLink
+                        href={`/${locale}/deals`}
+                        onClick={onClose}
+                        className={rowClass}
+                      >
                         {labels.deals}
-                      </Link>
+                      </SecondaryLink>
                     </li>
                   ) : null}
                   <li>
-                    <Link href={`/${locale}/sell`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink href={`/${locale}/sell`} onClick={onClose} className={rowClass}>
                       {labels.sell}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                 </ul>
               </div>
@@ -273,34 +282,54 @@ export default function MobileDrawer({
                 <SectionHeading>{labels.helpSettings}</SectionHeading>
                 <ul className="m-0 list-none p-0">
                   <li>
-                    <Link href={`/${locale}/account`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink
+                      href={`/${locale}/account`}
+                      onClick={onClose}
+                      className={rowClass}
+                    >
                       {labels.account}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                   <li>
-                    <Link href={`/${locale}/account/orders`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink
+                      href={`/${locale}/account/orders`}
+                      onClick={onClose}
+                      className={rowClass}
+                    >
                       {labels.orders}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                   <li>
-                    <Link href={`/${locale}/help`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink href={`/${locale}/help`} onClick={onClose} className={rowClass}>
                       {labels.help}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                   <li>
-                    <Link href={`/${locale}/legal/terms`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink
+                      href={`/${locale}/legal/terms`}
+                      onClick={onClose}
+                      className={rowClass}
+                    >
                       {labels.legalTerms}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                   <li>
-                    <Link href={`/${locale}/legal/privacy`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink
+                      href={`/${locale}/legal/privacy`}
+                      onClick={onClose}
+                      className={rowClass}
+                    >
                       {labels.legalPrivacy}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                   <li>
-                    <Link href={`/${locale}/legal/returns`} onClick={onClose} className={rowClass}>
+                    <SecondaryLink
+                      href={`/${locale}/legal/returns`}
+                      onClick={onClose}
+                      className={rowClass}
+                    >
                       {labels.legalReturns}
-                    </Link>
+                    </SecondaryLink>
                   </li>
                 </ul>
               </div>
@@ -328,19 +357,23 @@ export default function MobileDrawer({
                   </h2>
                   <ul className="m-0 list-none p-0">
                     <li>
-                      <Link
+                      <SecondaryLink
                         href={drill.href}
                         onClick={navigate(drill)}
                         className={`${rowClass} font-medium text-primary`}
                       >
                         {fillName(labels.allIn, drill.label)}
-                      </Link>
+                      </SecondaryLink>
                     </li>
                     {visibleSubs.map((child) => (
                       <li key={child.id}>
-                        <Link href={child.href} onClick={navigate(child)} className={rowClass}>
+                        <SecondaryLink
+                          href={child.href}
+                          onClick={navigate(child)}
+                          className={rowClass}
+                        >
                           <span className="min-w-0 truncate">{child.label}</span>
-                        </Link>
+                        </SecondaryLink>
                       </li>
                     ))}
                     {drillChildren.length > SUB_COLLAPSED ? (

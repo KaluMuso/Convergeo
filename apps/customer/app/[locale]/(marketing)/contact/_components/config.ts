@@ -1,35 +1,16 @@
 /** Support contact configuration, resolved from env (NEXT_PUBLIC_SUPPORT_WHATSAPP). */
 
-/** Pilot line when env is unset in dev/preview only (King, Dec 2026). */
-const PILOT_SUPPORT_WHATSAPP_MSISDN = "260761359005";
-
-function allowPilotSupportWhatsappFallback(): boolean {
-  if ((process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "").replace(/[^0-9]/g, "")) {
-    return false;
-  }
-  if (process.env.NODE_ENV === "development") {
-    return true;
-  }
-  const vercelEnv = process.env.VERCEL_ENV;
-  return vercelEnv === "preview" || vercelEnv === "development";
-}
-
 /**
- * Digits-only support number for wa.me / tel links. Uses `NEXT_PUBLIC_SUPPORT_WHATSAPP`
- * when set; otherwise the pilot default in dev/preview only. Production with no env stays hidden.
+ * Digits-only support number for wa.me / tel links, from `NEXT_PUBLIC_SUPPORT_WHATSAPP`
+ * (E.164, e.g. "+260XXXXXXXXX"; set per environment in Vercel). No built-in fallback in any
+ * environment: when unset this returns `null` and callers hide the call/WhatsApp buttons.
  */
 export function getSupportWhatsappNumber(): string | null {
   const digits = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "").replace(/[^0-9]/g, "");
-  if (digits) {
-    return digits;
-  }
-  if (allowPilotSupportWhatsappFallback()) {
-    return PILOT_SUPPORT_WHATSAPP_MSISDN;
-  }
-  return null;
+  return digits || null;
 }
 
-/** Display form of the configured support number ("+260761359005"), or `null`. */
+/** Display form of the configured support number ("+260XXXXXXXXX"), or `null`. */
 export function getSupportPhoneDisplay(): string | null {
   const digits = getSupportWhatsappNumber();
   return digits ? `+${digits}` : null;

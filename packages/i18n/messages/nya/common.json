@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "⚠ Convergeo",
-    "tagline": "⚠ Zambia's marketplace — pay when it arrives"
+    "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
     "defaultDescription": "⚠ Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "⚠ Convergeo — Zambia marketplace"
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
+    "defaultDescriptionProducts": "⚠ Shop products from verified vendors across Zambia on Convergeo.",
+    "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Ikuyenda…",
@@ -66,8 +68,7 @@
     "facebookAria": "⚠ Convergeo pa Facebook",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
-    "countryCode": "ZM",
-    "whatsappAria": "⚠ Message Convergeo on WhatsApp"
+    "countryCode": "ZM"
   },
   "toast": {
     "dismiss": "Dismiss notification",
@@ -112,7 +113,7 @@
   },
   "paymentTrust": {
     "footerSeal": "Lipirani mu cash order ikafika",
-    "footerPaymentNote": "Cash on delivery · Kulipira pa intaneti kukubwera posachedwa"
+    "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "⚠ You pay on delivery → We deliver → You confirm"
@@ -131,7 +132,7 @@
       "escrow": "⚠ Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "⚠ Pay with Mobile Money or card"
     },
     "recentlyViewed": {
       "title": "Recently viewed",

@@ -1,6 +1,6 @@
 "use client";
 
-import { PUBLIC_LOCALES } from "@vergeo/i18n";
+import { getPickerLocales } from "@vergeo/i18n";
 import { usePathname } from "next/navigation";
 
 import { WhatsappIcon } from "../../(marketing)/contact/_components/whatsapp-icon";
@@ -108,16 +108,16 @@ export function TopUtilityBar({ locale, labels, links }: TopUtilityBarProps) {
               {labels.countryCode}
             </span>
           </span>
-          <label className="inline-flex min-h-6 min-w-6 items-center gap-1.5 text-panel-muted">
+          <label className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-panel-muted">
             <span className="sr-only">{labels.localeAria}</span>
             <select
               value={locale}
               onChange={handleLocaleChange}
               aria-label={labels.localeAria}
               data-testid="top-utility-locale"
-              className="min-h-6 min-w-6 max-w-[7.5rem] cursor-pointer truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
+              className="min-h-11 min-w-11 max-w-[7.5rem] cursor-pointer max-lg:text-base truncate border-0 bg-transparent py-1 pr-1 font-medium text-panel-text focus-visible:outline-none focus-visible:shadow-focusRing"
             >
-              {PUBLIC_LOCALES.map((code) => (
+              {getPickerLocales(undefined, locale).map((code) => (
                 <option key={code} value={code} className="bg-panel text-panel-text">
                   {code} · {labels.localeNames[code] ?? code}
                 </option>

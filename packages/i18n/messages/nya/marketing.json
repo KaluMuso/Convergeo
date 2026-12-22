@@ -23,27 +23,27 @@
   },
   "about": {
     "meta": {
-      "description": "⚠ Convergeo is Zambia's mobile-first marketplace for products, services and events — pay when your order arrives during our pilot."
+      "description": "⚠ Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card."
     },
     "hero": {
-      "subhead": "⚠ Convergeo brings products, services and events into one place — and during our pilot you pay when your order arrives."
+      "subhead": "⚠ Convergeo brings products, services and events into one place — with escrow on online payments."
     },
     "mission": {
       "body": "⚠ Make buying and selling online in Zambia safe, simple and fast — even on a slow connection. Every conversation can happen on WhatsApp, and online payment with buyer protection is coming soon."
     },
     "values": {
       "trust": {
-        "body": "⚠ You order, we deliver, you pay on arrival. No paying upfront and hoping a stranger delivers."
+        "body": "⚠ Online payments are held by Convergeo until you confirm delivery."
       },
       "local": {
-        "body": "⚠ Cash on delivery, landmark addressing and Lusaka delivery, priced in Kwacha."
+        "body": "⚠ Landmark addressing and Lusaka delivery, priced in Kwacha."
       },
       "fair": {
         "body": "⚠ You see our fee before you sell. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
       }
     },
     "howItWorks": {
-      "step2": "⚠ Place your order and pay cash when it arrives. Online payment is coming soon.",
+      "step2": "⚠ Pay with MTN or Airtel Mobile Money or card.",
       "step3": "⚠ Your order is delivered or ready for pickup.",
       "step4": "⚠ We step in if anything goes wrong."
     }
@@ -59,33 +59,7 @@
       "escrow": "⚠ Payments & safety"
     },
     "article": {
-      "comingSoon": "⚠ Coming soon: online payment is not available during the pilot. For now you pay cash when your order arrives."
-    },
-    "cta": {
-      "body": "⚠ Call or WhatsApp +260 761 359 005. We answer Monday to Saturday, 08:00 to 18:00.",
-      "whatsapp": "⚠ WhatsApp us"
+      "comingSoon": "⚠ Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery."
     }
-  },
-  "contact": {
-    "hero": {
-      "subhead": "⚠ Call or WhatsApp us, or send a message below and we'll get back to you."
-    },
-    "call": {
-      "heading": "⚠ Call or WhatsApp us",
-      "body": "⚠ Reach our support team on +260761359005 or WhatsApp — Monday to Saturday, 08:00–18:00.",
-      "whatsappCta": "⚠ WhatsApp us",
-      "hint": "⚠ Prefer WhatsApp? Tap the button above — we reply during support hours."
-    }
-  },
-  "bookAVisit": {
-    "hero": {
-      "subhead": "⚠ We help you get selling on Convergeo. Call or WhatsApp us — no forms on this page."
-    },
-    "methods": {
-      "whatsapp": {
-        "label": "⚠ WhatsApp us"
-      }
-    },
-    "scheduleLine": "⚠ We visit Lusaka shops Mon–Sat. Call or WhatsApp us Monday to Saturday, 08:00 to 18:00."
   }
 }

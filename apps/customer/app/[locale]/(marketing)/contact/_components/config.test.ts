@@ -12,23 +12,19 @@ afterEach(() => {
 });
 
 describe("support WhatsApp config", () => {
-  it("is hidden in production when env is unset", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("VERCEL_ENV", "production");
-    vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "");
-    expect(getSupportWhatsappNumber()).toBeNull();
-    expect(getSupportPhoneDisplay()).toBeNull();
-    expect(getSupportPhoneTelHref()).toBeNull();
-    expect(buildWhatsappLink()).toBeNull();
-  });
-
-  it("uses the pilot default in development when env is unset", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "");
-    expect(getSupportWhatsappNumber()).toBe("260761359005");
-    expect(getSupportPhoneDisplay()).toBe("+260761359005");
-    expect(buildWhatsappLink()).toBe("https://wa.me/260761359005");
-  });
+  it.each(["production", "preview", "development"])(
+    "is hidden when env is unset or blank (VERCEL_ENV=%s)",
+    (vercelEnv) => {
+      vi.stubEnv("VERCEL_ENV", vercelEnv);
+      vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "");
+      expect(getSupportWhatsappNumber()).toBeNull();
+      expect(getSupportPhoneDisplay()).toBeNull();
+      expect(getSupportPhoneTelHref()).toBeNull();
+      expect(buildWhatsappLink()).toBeNull();
+      vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "   ");
+      expect(getSupportWhatsappNumber()).toBeNull();
+    },
+  );
 
   it("uses the configured number (digits only) with prefill", () => {
     vi.stubEnv("NODE_ENV", "production");

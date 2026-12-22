@@ -7,6 +7,7 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 
 import {
@@ -85,7 +86,7 @@ export default async function HelpPage({ params }: PageProps) {
   const whatsappHref = buildWhatsappLink();
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <CustomerRouteShell width="content" className="mb-6 max-w-3xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
@@ -106,7 +107,7 @@ export default async function HelpPage({ params }: PageProps) {
           </LinkButton>
           <SupportChannelLinks
             phoneHref={phoneHref}
-            phoneLabel={phoneDisplay ? t("cta.phone") : null}
+            phoneLabel={phoneDisplay ? t("cta.phone", { phone: phoneDisplay }) : null}
             whatsappHref={whatsappHref}
             whatsappLabel={t("cta.whatsapp")}
             phoneVariant="secondary"

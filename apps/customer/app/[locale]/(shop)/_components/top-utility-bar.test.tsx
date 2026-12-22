@@ -47,20 +47,20 @@ describe("TopUtilityBar X link", () => {
     render(
       <TopUtilityBar
         locale="en"
-        labels={{ ...labels, phone: "+260761359005" }}
+        labels={{ ...labels, phone: "+260971234567" }}
         links={{
-          phoneHref: "tel:+260761359005",
-          whatsappHref: "https://wa.me/260761359005",
+          phoneHref: "tel:+260971234567",
+          whatsappHref: "https://wa.me/260971234567",
           emailHref: "mailto:a@b.co",
           facebook: null,
           instagram: null,
         }}
       />,
     );
-    expect(screen.getByText("+260761359005")).toBeTruthy();
+    expect(screen.getByText("+260971234567")).toBeTruthy();
     expect(screen.getByLabelText("WhatsApp support")).toHaveAttribute(
       "href",
-      "https://wa.me/260761359005",
+      "https://wa.me/260971234567",
     );
   });
 
