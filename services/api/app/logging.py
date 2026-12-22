@@ -39,7 +39,8 @@ class JsonFormatter(logging.Formatter):
             "rail",
             # Outbox lines: the event type and a 6-character tail, never the key.
             "dedupe_event_type",
-            "dedupe_entity_tail",
+            "dedupe_entity_hash",
+            "error_type",
         ):
             value = getattr(record, field, None)
             if isinstance(value, (str, int, float)):
@@ -70,6 +71,14 @@ class JsonFormatter(logging.Formatter):
             payload["exc_info"] = self.formatException(record.exc_info)
 
         return json.dumps(payload, ensure_ascii=True)
+
+
+def error_fields() -> dict[str, str]:
+    """``extra`` for a log line inside ``except``: the error's type, never its text.
+
+    A database or HTTP error can quote a whole row, phone number and message included.
+    """
+    return {"error_type": type(sys.exception()).__name__}
 
 
 def configure_logging() -> None:

@@ -18,6 +18,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.logging import error_fields
+
 logger = logging.getLogger(__name__)
 
 Audience = Literal["customer", "vendor", "auto"]
@@ -203,7 +205,7 @@ def _vendor_owner(client: Any, vendor_id: str) -> str | None:
         owner = data.get("owner_user_id") if isinstance(data, dict) else None
         return str(owner) if owner else None
     except Exception:
-        logger.debug("vendor owner lookup failed", exc_info=True)
+        logger.debug("vendor owner lookup failed", extra=error_fields())
         return None
 
 
@@ -264,5 +266,5 @@ def write_in_app(
         return True
     except Exception as exc:
         if getattr(exc, "code", None) != "23505":  # unique violation = already written
-            logger.warning("in-app write failed for %s", template, exc_info=True)
+            logger.warning("in-app write failed for %s", template, extra=error_fields())
         return False
