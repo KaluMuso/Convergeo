@@ -1,7 +1,8 @@
 """Add a draft listing from WhatsApp. Flag ``wa_vendor_add_product``, default off.
 
-The draft is not buyable. The vendor approves the category and photos in the app.
-A photo on the message is recorded by its WhatsApp media id; it is not downloaded.
+The draft is not buyable. The vendor approves the category and adds photos in the
+app; a photo sent in chat is not downloaded. The listing id comes from the inbound
+message id, so a repeated Meta delivery cannot create a second draft.
 """
 
 from __future__ import annotations
@@ -10,9 +11,11 @@ import logging
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from app.errors import AppError
 from app.routers.vendor_listings import ListingCreateRequest, create_listing_for_vendor
+from app.services.kyc.caps import enforce_listing_cap, load_vendor_cap_limits_by_id
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
 from app.services.whatsapp.flags import WA_VENDOR_ADD_PRODUCT, flag_enabled
 from app.services.whatsapp.identity import resolve_vendor_owner
@@ -49,19 +52,53 @@ def _kwacha_to_ngwee(token: str) -> int | None:
     return ngwee
 
 
-def _placeholder_category(client: Any) -> str | None:
-    response = (
-        client.table("categories")
-        .select("id, prohibited, status")
-        .eq("prohibited", False)
-        .eq("status", "active")
-        .limit(1)
+def _shop_category(client: Any, vendor_id: str) -> str | None:
+    """The category of the shop's newest listing that may still be sold in.
+
+    Category drives commission, so there is no arbitrary default: a shop with
+    nothing listed yet picks one in the app.
+    """
+    listings = _rows(
+        client.table("vendor_listings")
+        .select("category_id, products(category_id)")
+        .eq("vendor_id", vendor_id)
+        .order("created_at", desc=True)
+        .limit(20)
         .execute()
     )
-    rows = _rows(response)
-    if not rows or not rows[0].get("id"):
-        return None
-    return str(rows[0]["id"])
+    for listing in listings:
+        product = listing.get("products")
+        category_id = listing.get("category_id") or (
+            product.get("category_id") if isinstance(product, dict) else None
+        )
+        if not category_id:
+            continue
+        rows = _rows(
+            client.table("categories")
+            .select("id, show_in_vendor")
+            .eq("id", category_id)
+            .eq("prohibited", False)
+            .eq("status", "published")
+            .limit(1)
+            .execute()
+        )
+        if rows and rows[0].get("show_in_vendor") is not False:
+            return str(category_id)
+    return None
+
+
+def _draft_exists(client: Any, listing_id: str) -> bool:
+    return bool(
+        _rows(
+            client.table("vendor_listings").select("id").eq("id", listing_id).limit(1).execute()
+        )
+    )
+
+
+def _listing_id(inbound_message_id: str | None) -> str:
+    if not inbound_message_id:
+        return str(uuid4())
+    return str(uuid5(NAMESPACE_URL, f"whatsapp-add:{inbound_message_id}"))
 
 
 def handle_add_product(
@@ -103,20 +140,33 @@ def handle_add_product(
         )
         return True
 
-    category_id = _placeholder_category(client)
-    if category_id is None:
+    def reply(body: str) -> bool:
         queue_session_reply(
-            client,
-            to_phone=phone,
-            body="Add this product in the app so you can pick a category.",
-            inbound_message_id=inbound_message_id,
+            client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
         )
         return True
 
-    description = f"Added on WhatsApp. {name}. Approve it in the app before it goes live."
-    if photo_id:
-        description = f"{description} WhatsApp photo {photo_id}."
+    saved = (
+        f"Draft saved: {name}. It is not for sale yet. "
+        "Open the app to check the category, add photos and approve it."
+    )
+    listing_id = _listing_id(inbound_message_id)
+    if _draft_exists(client, listing_id):
+        return reply(saved)
+
+    category_id = _shop_category(client, vendor["vendor_id"])
+    if category_id is None:
+        return reply("Add this product in the app so you can pick a category.")
+
+    def insert_once(payload: dict[str, Any]) -> dict[str, Any]:
+        rows = _rows(
+            client.table("vendor_listings").insert({**payload, "id": listing_id}).execute()
+        )
+        return rows[0]
+
+    service = _Service(client)
     try:
+        enforce_listing_cap(load_vendor_cap_limits_by_id(service, vendor["vendor_id"]))
         body = ListingCreateRequest(
             mode="quick_list",
             title_override=name[:120],
@@ -126,27 +176,20 @@ def handle_add_product(
             stock_mode="tracked",
             stock_qty=0,
             category_id=category_id,
-            description=description,
+            # Buyers can see this after publishing: no internal notes or media ids.
+            description=f"{name[:120]}, sold by this shop.",
             publish=False,
         )
-        create_listing_for_vendor(_Service(client), vendor=vendor, body=body)
+        create_listing_for_vendor(
+            service,
+            vendor={"id": vendor["vendor_id"], "owner_user_id": vendor["owner_user_id"]},
+            body=body,
+            insert_listing=insert_once,
+        )
     except AppError as exc:
         logger.info("whatsapp.add_product_refused", extra={"code": exc.code})
-        queue_session_reply(
-            client,
-            to_phone=phone,
-            body="That product could not be saved as a draft. Add it in the app.",
-            inbound_message_id=inbound_message_id,
-        )
-        return True
+        if exc.code == "listing_cap_exceeded":
+            return reply("Your shop is at its listing limit. Remove one in the app first.")
+        return reply("That product could not be saved as a draft. Add it in the app.")
 
-    queue_session_reply(
-        client,
-        to_phone=phone,
-        body=(
-            f"Draft saved: {name}. It is not for sale yet. "
-            "Open the app to check the category and approve it."
-        ),
-        inbound_message_id=inbound_message_id,
-    )
-    return True
+    return reply(saved)
