@@ -2,8 +2,7 @@ import { formatK } from "@vergeo/i18n";
 
 export type ExtraPricing = "fixed" | "range" | "pay_as_you_go";
 export type ExtraUnit = "one_off" | "per_month" | "per_item";
-export type ExtraRequestStatus =
-  "requested" | "quoted" | "approved" | "fulfilled" | "cancelled";
+export type ExtraRequestStatus = "requested" | "quoted" | "approved" | "fulfilled" | "cancelled";
 
 export type Extra = {
   key: string;
@@ -14,6 +13,8 @@ export type Extra = {
   price_max_ngwee: number | null;
   unit: ExtraUnit;
   price_is_placeholder: boolean;
+  /** False: not offered yet; only shown so an open request can be cancelled. */
+  available?: boolean;
 };
 
 export type ExtraRequest = {
@@ -38,19 +39,12 @@ export const OPEN_REQUEST_STATUSES: ReadonlySet<ExtraRequestStatus> = new Set([
   "approved",
 ]);
 
-type Translate = (
-  key: string,
-  values?: Record<string, string | number>,
-) => string;
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** "K500.00 – K5,000.00 one-off", "From K10.00 per item", "K75.00 / month". */
 export function extraPriceLabel(extra: Extra, t: Translate): string {
   const unit = t(`unit.${extra.unit}`);
-  if (
-    extra.pricing === "range" &&
-    extra.price_ngwee !== null &&
-    extra.price_max_ngwee !== null
-  ) {
+  if (extra.pricing === "range" && extra.price_ngwee !== null && extra.price_max_ngwee !== null) {
     return t("price.range", {
       min: formatK(extra.price_ngwee),
       max: formatK(extra.price_max_ngwee),
@@ -69,11 +63,6 @@ export function extraPriceLabel(extra: Extra, t: Translate): string {
 }
 
 /** The open request (if any) for an extra: one open request per shop and extra. */
-export function openRequestFor(
-  requests: ExtraRequest[],
-  key: string,
-): ExtraRequest | undefined {
-  return requests.find(
-    (r) => r.extra_key === key && OPEN_REQUEST_STATUSES.has(r.status),
-  );
+export function openRequestFor(requests: ExtraRequest[], key: string): ExtraRequest | undefined {
+  return requests.find((r) => r.extra_key === key && OPEN_REQUEST_STATUSES.has(r.status));
 }

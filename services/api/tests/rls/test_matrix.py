@@ -2376,6 +2376,8 @@ EXPECTATIONS: TableExpectations = {
         },
     },
     "rate_counters": client_invisible(),
+    "whatsapp_pending_actions": client_invisible(),
+    "whatsapp_vendor_numbers": client_invisible(),
     # Append-only F3 reports: authenticated SELECT is filtered to admins;
     # every client write is revoked, including admin writes.
     "reconciliation_report_versions": {

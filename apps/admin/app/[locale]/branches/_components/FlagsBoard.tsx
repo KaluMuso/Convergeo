@@ -12,6 +12,8 @@ import { FlagList } from "./FlagList";
 
 const STATUSES = ["open", "cleared", "confirmed"] as const;
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function FlagsBoard() {
   const t = useTranslations("admin.branches");
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("open");
@@ -39,11 +41,16 @@ export function FlagsBoard() {
   }, [load]);
 
   return (
-    <div className="space-y-3">
-      <label className="flex items-center gap-2 text-sm text-text-2">
+    <div className="min-w-0 max-w-full space-y-3" data-testid="branch-flags-board">
+      <label
+        className="flex flex-wrap items-center gap-2 text-sm text-text-2"
+        htmlFor="branch-flags-status"
+      >
         {t("queue.filter")}
         <select
-          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-text"
+          id="branch-flags-status"
+          aria-label={t("queue.filter")}
+          className={`min-h-11 min-w-0 max-w-full flex-1 rounded-md border border-border bg-surface px-2 text-sm text-text sm:flex-none ${FOCUS_RING}`}
           value={status}
           onChange={(event) => setStatus(event.target.value as (typeof STATUSES)[number])}
         >

@@ -49,18 +49,19 @@
   "contact": {
     "meta": {
       "title": "Contact Convergeo",
-      "description": "Reach the Convergeo team by phone or email, or send us a message and we'll get back to you by email."
+      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Talk to a human",
-      "subhead": "Call or email us, or send a message below and we'll reply by email."
+      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you."
     },
     "call": {
-      "heading": "Call or email us",
-      "body": "Call our support team on +260761359005 or email support@vergeo5.com — Monday to Saturday, 08:00–18:00.",
-      "cta": "Call +260761359005",
-      "hint": "Prefer email? Write to support@vergeo5.com."
+      "heading": "Call or WhatsApp us",
+      "body": "Reach our support team by phone or WhatsApp — Monday to Saturday, 08:00–18:00.",
+      "cta": "Call {phone}",
+      "hint": "Prefer WhatsApp? Tap the button above — we reply during support hours.",
+      "whatsappCta": "WhatsApp us"
     },
     "hours": {
       "heading": "When we're around",
@@ -101,7 +102,7 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search for an answer, or look by topic. Still stuck? Email support@vergeo5.com or call +260 761 359 005."
+      "subhead": "Search for an answer, or look by topic. Still stuck? Call or WhatsApp our support team."
     },
     "search": {
       "label": "Search help articles",
@@ -109,7 +110,7 @@
       "clear": "Clear search",
       "resultsCount": "{count, plural, =0 {No articles found} one {# article} other {# articles}}",
       "noResults": "No articles matched your search.",
-      "noResultsHint": "Try a different word, or email support@vergeo5.com."
+      "noResultsHint": "Try a different word, or call or WhatsApp our support team."
     },
     "categories": {
       "buying": "Buying & payments",
@@ -130,9 +131,10 @@
     },
     "cta": {
       "heading": "Didn't find your answer?",
-      "body": "Email support@vergeo5.com or call +260 761 359 005. We answer Monday to Saturday, 08:00 to 18:00.",
+      "body": "Call or WhatsApp our support team. We answer Monday to Saturday, 08:00 to 18:00.",
       "contact": "Send us a message",
-      "phone": "Call +260761359005"
+      "phone": "Call {phone}",
+      "whatsapp": "WhatsApp us"
     }
   },
   "notFound": {
@@ -215,20 +217,23 @@
   "bookAVisit": {
     "meta": {
       "title": "Book a visit — Convergeo",
-      "description": "Arrange a Convergeo team visit to your shop in Lusaka — call or email us."
+      "description": "Arrange a Convergeo team visit to your shop in Lusaka — call or WhatsApp us."
     },
     "hero": {
       "eyebrow": "Shop owners in Lusaka",
       "headline": "Book a visit",
-      "subhead": "We help you get selling on Convergeo. Call or email us — no forms on this page."
+      "subhead": "We help you get selling on Convergeo. Call or WhatsApp us — no forms on this page."
     },
     "cta": "Book a visit",
     "methods": {
       "email": {
         "label": "Email us",
         "hint": "support@vergeo5.com"
+      },
+      "whatsapp": {
+        "label": "WhatsApp us"
       }
     },
-    "scheduleLine": "We visit Lusaka shops Mon–Sat. Call or email us Monday to Saturday, 08:00 to 18:00."
+    "scheduleLine": "We visit Lusaka shops Mon–Sat. Call or WhatsApp us Monday to Saturday, 08:00 to 18:00."
   }
 }

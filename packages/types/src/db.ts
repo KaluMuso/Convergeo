@@ -11174,6 +11174,105 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_pending_actions: {
+        Row: {
+          action: string
+          code: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          params: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Insert: {
+          action: string
+          code: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          params?: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Update: {
+          action?: string
+          code?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          params?: Json
+          phone?: string
+          source_message_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_vendor_numbers: {
+        Row: {
+          bound_at: string
+          bound_by: string
+          id: string
+          phone: string
+          revoked_at: string | null
+          revoked_reason: string | null
+          vendor_id: string
+        }
+        Insert: {
+          bound_at?: string
+          bound_by: string
+          id?: string
+          phone: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id: string
+        }
+        Update: {
+          bound_at?: string
+          bound_by?: string
+          id?: string
+          phone?: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       analytics_event_stream: {
