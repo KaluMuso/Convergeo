@@ -194,7 +194,7 @@ POST_REPAIR_ORDER = [
     # WhatsApp sign-in code send limit (additive, documented down).
     "20261221220000",
     # Private bucket for account-data exports.
-    "20261222200000",
+    "20261222172000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

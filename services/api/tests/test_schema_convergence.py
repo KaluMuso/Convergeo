@@ -241,7 +241,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261220120000",
     # WhatsApp sign-in code send limit (additive, documented down).
     "20261221220000",
-    "20261222200000",
+    "20261222172000",
 ]
 
 
@@ -377,7 +377,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     business_archetypes_more = ["20261219200000"]
     wholesale_buyer = ["20261220120000"]
     whatsapp_otp_send_limit = ["20261221220000"]
-    private_artifacts_bucket = ["20261222200000"]
+    private_artifacts_bucket = ["20261222172000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

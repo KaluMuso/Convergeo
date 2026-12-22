@@ -213,7 +213,7 @@ REVIEWED_SUFFIX = (
     "20261220120000_wholesale_buyer_flag.sql",
     "20261221220000_whatsapp_otp_send_limit.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
-    "20261222200000_private_artifacts_bucket.sql",
+    "20261222172000_private_artifacts_bucket.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"

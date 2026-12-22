@@ -8,6 +8,8 @@
 -- Private: public = false, no client-role policies at all. The service role
 -- (bypasses RLS) is the only reader/writer; users receive signed URLs only.
 --
+-- If the bucket already exists (even misconfigured as public), force it private.
+--
 -- Guarded like 0074_intake_media_bucket.sql: on bare Postgres (CI replay with no
 -- storage schema) this is a deliberate no-op. Idempotent.
 --
@@ -23,6 +25,6 @@ begin
 
   insert into storage.buckets (id, name, public)
   values ('private-artifacts', 'private-artifacts', false)
-  on conflict (id) do nothing;
+  on conflict (id) do update set public = false;
 end
 $$;

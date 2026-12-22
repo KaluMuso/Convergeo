@@ -216,7 +216,7 @@ FORWARD = [
     "20261220120000_wholesale_buyer_flag.sql",
     "20261221220000_whatsapp_otp_send_limit.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
-    "20261222200000_private_artifacts_bucket.sql",
+    "20261222172000_private_artifacts_bucket.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
