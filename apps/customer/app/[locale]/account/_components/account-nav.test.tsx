@@ -70,7 +70,7 @@ describe("AccountNav orders / returns active state", () => {
 
   it("marks neither active elsewhere", () => {
     nav.pathname = "/en/account/tickets";
-    render(<AccountNav locale="en" labels={labels} />);
+    render(<AccountNav locale="en" labels={labels} showTickets />);
     expect(activeNames()).toEqual(["Tickets"]);
   });
 });

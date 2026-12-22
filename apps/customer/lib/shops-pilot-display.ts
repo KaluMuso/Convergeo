@@ -14,7 +14,7 @@ function nonNegativeInt(value: unknown): number | null {
 }
 
 /** Missing `feature_flags` row or read error => OFF (same as vendor feature flags). */
-async function readFeatureFlag(flag: string): Promise<boolean> {
+export async function readPublicFeatureFlag(flag: string): Promise<boolean> {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(cookieStore);
@@ -61,7 +61,7 @@ async function fetchPublicPilotAmounts(): Promise<{
 /** Pilot shops strip: flag `shops_pilot_banner` (missing row => OFF). */
 export async function fetchShopsPilotDisplay(): Promise<ShopsPilotDisplay> {
   const [showPilotBanner, amounts] = await Promise.all([
-    readFeatureFlag("shops_pilot_banner"),
+    readPublicFeatureFlag("shops_pilot_banner"),
     fetchPublicPilotAmounts(),
   ]);
   return {

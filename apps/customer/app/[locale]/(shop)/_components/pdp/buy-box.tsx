@@ -106,6 +106,8 @@ export type BuyBoxProps = {
   compareLabel?: string;
   deliveryFeeNgwee?: number | null;
   codCapNgwee?: number;
+  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   wishlistSlot?: ReactNode;
   /** Colour/size picker, rendered above pickup + quantity. */
   variantSlot?: ReactNode;
@@ -206,6 +208,7 @@ export function BuyBox({
   compareAtNgwee,
   deliveryFeeNgwee,
   codCapNgwee = 50_000,
+  showCashOnDelivery = false,
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
@@ -361,7 +364,8 @@ export function BuyBox({
   const itemSubtotalNgwee = unitPriceNgwee * activeQty;
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
-  const codEligible = listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
+  const codEligible =
+    showCashOnDelivery && listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
   const hasSimilarItems = useHasSimilarItems();
   const stockPill = (
