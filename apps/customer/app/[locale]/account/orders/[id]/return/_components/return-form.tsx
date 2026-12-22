@@ -4,7 +4,7 @@ import { apiErrorSentence, createApiClient, type ApiErrorMessages } from "@verge
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../../lib/api-base-url";
 
@@ -90,10 +90,11 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   const [formError, setFormError] = useState<string | undefined>();
   const [evidenceError, setEvidenceError] = useState<string | undefined>();
 
-  const apiClient = createApiClient({
-    baseUrl: getApiBaseUrl(),
-    getToken: () => accessToken,
-  });
+  // Stable per token: a fresh client on every render re-ran the preview effect forever.
+  const apiClient = useMemo(
+    () => createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => accessToken }),
+    [accessToken],
+  );
 
   useEffect(() => {
     let cancelled = false;
