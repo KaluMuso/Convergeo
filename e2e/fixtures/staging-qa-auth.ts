@@ -3,11 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { BASE_URL, path, requireVendorBaseUrl, urlOn } from "./env";
 import { nationalNumberFromE164 } from "./phone";
 import { guardApprovedOtpRequests } from "./outbound-approval";
-import {
-  missingStagingQaPersona,
-  stagingQa,
-  type StagingQaPersona,
-} from "./staging-qa";
+import { missingStagingQaPersona, stagingQa, type StagingQaPersona } from "./staging-qa";
 
 type LoginOptions = {
   /** Locale-prefixed path on the portal being opened. */
@@ -44,11 +40,7 @@ async function loginViaPhoneOtp(
   // urlOn() adds the locale segment itself; path() already includes it.
   const targetUrl = useVendorPortal ? urlOn(origin, loginQuery) : path(loginQuery);
 
-  await guardApprovedOtpRequests(
-    page,
-    persona === "customer" ? "customer" : "vendor",
-    phone,
-  );
+  await guardApprovedOtpRequests(page, persona === "customer" ? "customer" : "vendor", phone);
   await page.goto(targetUrl);
   const phoneInput = page.getByRole("textbox", { name: /phone|mobile/i });
   await expect(phoneInput).toBeVisible({ timeout: 20_000 });

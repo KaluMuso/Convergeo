@@ -4,6 +4,7 @@
 **Scope:** outbound posts to the Convergeo WhatsApp **Channel** only. Nothing else. The founder accepts the ban risk for this SIM.
 
 ## Guardrails (enforced in `infra/n8n/social-daily-posts.json`)
+
 - Runs only after the founder approves the daily batch (the step sits behind the approval form).
 - Off unless n8n env `SOCIAL_WAHA_CHANNEL_ENABLED=true`. `WAHA_CHANNEL_ID` must end with `@newsletter`, otherwise nothing is sent (no DMs, no groups).
 - At most 2 posts per day (counter in workflow static data), 20 s apart. Content is the approved caption plus the real listing photo.
@@ -11,6 +12,7 @@
 - Dedicated SIM only. Never the support number or the Cloud API number.
 
 ## Setup (founder; host work goes through the Merge and deploy thread)
+
 1. Get a NEW SIM and number, put it in a spare phone with WhatsApp (not WhatsApp Business app tied to another number).
 2. Merge and deploy thread starts a separate WAHA container for this session (session name e.g. `channel`), bound to localhost or behind Caddy with an API key. Any open port or firewall change comes to the founder first.
 3. Open the WAHA dashboard QR page for the `channel` session and scan it on the new phone: WhatsApp > Linked devices > Link a device. Keep that phone online at least weekly.

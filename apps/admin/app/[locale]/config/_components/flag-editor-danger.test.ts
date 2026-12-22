@@ -13,6 +13,7 @@ describe("isDangerousFeatureFlag", () => {
     "paid_tiers",
     "wallet",
     "courier_dispatch",
+    "event_organiser_advance",
     "vertical_index",
   ])("marks %s as dangerous", (flag) => {
     expect(isDangerousFeatureFlag(flag)).toBe(true);

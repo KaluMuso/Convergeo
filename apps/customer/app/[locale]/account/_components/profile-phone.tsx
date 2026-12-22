@@ -56,7 +56,7 @@ type ProfilePhoneProps = {
 };
 
 /**
- * Add or change the account phone with a one-time SMS code (Supabase phone-change).
+ * Add or change the account phone with a one-time WhatsApp code (Supabase phone-change via the send-sms hook).
  * The number is only stored once Auth confirms it; nothing typed here is saved directly.
  */
 export function ProfilePhone({ accessToken, currentPhone, labels }: ProfilePhoneProps) {
