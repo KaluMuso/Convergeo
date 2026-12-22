@@ -192,7 +192,7 @@ POST_REPAIR_ORDER = [
     # Wholesale buyer flag (seeded OFF; documented down).
     "20261220120000",
     # Private bucket for account-data exports.
-    "20261220140000",
+    "20261222200000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

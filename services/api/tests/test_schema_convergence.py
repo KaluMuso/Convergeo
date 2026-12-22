@@ -239,7 +239,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261214200000",
     "20261219200000",
     "20261220120000",
-    "20261220140000",
+    "20261222200000",
 ]
 
 
@@ -374,7 +374,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     pilot_hide = ["20261214200000"]
     business_archetypes_more = ["20261219200000"]
     wholesale_buyer = ["20261220120000"]
-    private_artifacts_bucket = ["20261220140000"]
+    private_artifacts_bucket = ["20261222200000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]

@@ -215,7 +215,7 @@ FORWARD = [
     "20261219200000_vendor_business_archetypes_transporter_institution.sql",
     "20261220120000_wholesale_buyer_flag.sql",
     # Private bucket for account-data exports (storage-guarded, additive).
-    "20261220140000_private_artifacts_bucket.sql",
+    "20261222200000_private_artifacts_bucket.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
