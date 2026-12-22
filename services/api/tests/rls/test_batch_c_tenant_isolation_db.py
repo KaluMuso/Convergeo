@@ -7,7 +7,7 @@ licences).
 
 Uses the shared RLS harness in ``tests.rls.conftest`` (matrix demo seed plus
 ``RoleSession``). Extra synthetic rows are inserted as postgres and removed
-after this module finishes.
+after each test.
 """
 
 from __future__ import annotations
@@ -44,10 +44,8 @@ SENSITIVE_TABLES_ANON_DENIED = (
 )
 
 
-@pytest.fixture(scope="module")
-def batch_c_rows(
-    db: PgConn, fixture_ids: dict[str, Any]
-) -> Generator[dict[str, str], None, None]:
+@pytest.fixture
+def batch_c_rows(db: PgConn, fixture_ids: dict[str, Any]) -> Generator[dict[str, str], None, None]:
     shop_a = fixture_ids["vendors"]["shop_a"]
     shop_b = fixture_ids["vendors"]["shop_b"]
     order_paid = fixture_ids["orders"]["paid"]
@@ -98,8 +96,8 @@ INSERT INTO public.refunds (
 
 INSERT INTO public.kyc_records (id, vendor_id, tier, status)
 VALUES
-  ('{KYC_VENDOR_A}', '{shop_a}', 2, 'pending'),
-  ('{KYC_VENDOR_B}', '{shop_b}', 2, 'pending')
+  ('{KYC_VENDOR_A}', '{shop_a}', 2, 'submitted'),
+  ('{KYC_VENDOR_B}', '{shop_b}', 2, 'submitted')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.payouts (
@@ -155,9 +153,7 @@ COMMIT;
 
 
 def _peer_cannot_read_row(session: RoleSession, table: str, row_id: str) -> None:
-    result = session.execute(
-        f"SELECT count(*)::int FROM public.{table} WHERE id = '{row_id}'"
-    )
+    result = session.execute(f"SELECT count(*)::int FROM public.{table} WHERE id = '{row_id}'")
     assert result.ok, result.error
     assert result.rows[0] == "0", f"{session.persona} saw {table} row {row_id}"
 
