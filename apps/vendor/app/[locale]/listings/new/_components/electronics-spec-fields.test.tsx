@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EMPTY_ELECTRONICS_SPEC } from "@vergeo/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-
 import { ElectronicsSpecFields } from "./electronics-spec-fields";
 
 const labels = {
