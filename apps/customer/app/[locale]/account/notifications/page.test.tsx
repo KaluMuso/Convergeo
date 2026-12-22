@@ -61,5 +61,4 @@ describe("notifications route states", () => {
     expect(screen.getByTestId("notifications-loading")).toHaveAttribute("aria-hidden", "true");
     expect(container.textContent).toBe("");
   });
-
 });
