@@ -474,12 +474,12 @@ jobs:
       - name: Isolated email/password diagnostic unit tests
         run: node --experimental-strip-types --test scripts/qa/self-test/e2e-email-acceptance.test.mjs
 
-      - name: Inactive signed WAHA handoff contract tests
+      - name: n8n ops alert contract tests
         run: |
-          node --test infra/n8n/waha-otp-handoff.test.mjs
           node --test infra/n8n/ops-alert-router.test.mjs
           node --test infra/n8n/ops-alerts.test.mjs
-          node --experimental-strip-types --test supabase/functions/send-sms-otp/waha_transport.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_otp.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_handler.test.mjs
 
       - name: Email deployment provenance and passwordless replay bootstrap unit tests
         working-directory: services/api
@@ -592,11 +592,14 @@ jobs:
 
       - name: Detect whether merge evidence is required
         id: scope
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           python3 scripts/ci/detect_merge_evidence_scope.py \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
+            --head-ref "$PR_HEAD_REF" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Verify staging certification artifact (read-only)
@@ -1197,7 +1200,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "235"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "238"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

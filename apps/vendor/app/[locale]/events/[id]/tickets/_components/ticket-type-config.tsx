@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VendorErrorState } from "../../../../_components/async-state";
 import { Button, FormField, Input, Select, Spinner } from "../../../../listings/new/_lib/ui";
 import {
   isValidFreePrice,
@@ -73,6 +74,7 @@ function parseOptionalPositiveInt(value: string): number | null {
 
 export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [types, setTypes] = useState<TicketTypeSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,6 +97,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
       const rows = await ticketsClient.listTicketTypes(eventId);
       setTypes(rows);
     } catch {
+      setTypes([]);
       setError(t("tickets.errors.loadFailed"));
     } finally {
       setLoading(false);
@@ -224,11 +227,26 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
   }
 
   if (!session) {
-    return <p className="text-sm text-muted">{t("tickets.errors.unauthorized")}</p>;
+    return (
+      <p className="text-sm text-muted" role="status">
+        {t("tickets.errors.unauthorized")}
+      </p>
+    );
+  }
+
+  if (error && !types.length && !loading && !showForm) {
+    return (
+      <VendorErrorState
+        title={error}
+        retryLabel={tCommon("common.retry")}
+        data-testid="tickets-config-error-state"
+        onRetry={() => void loadTypes()}
+      />
+    );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-xl font-semibold">{t("tickets.heading")}</h1>
         <p className="text-sm text-muted">{t("tickets.subheading")}</p>
@@ -236,7 +254,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
 
       <Link
         href={`/${locale}/events/${eventId}/edit`}
-        className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         {t("tickets.backToEvent")}
       </Link>
@@ -273,11 +291,11 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                     </p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
+                    className="min-h-11 w-full sm:w-auto"
                     onClick={() => startEdit(type)}
                     loadingLabel=""
                   >
@@ -286,7 +304,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    className="min-h-11 w-full sm:w-auto"
                     disabled={saving || type.tickets_sold > 0}
                     onClick={() => void handleDelete(type.id)}
                     loadingLabel=""
@@ -462,7 +480,12 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
           </div>
         </section>
       ) : (
-        <Button type="button" onClick={startCreate} loadingLabel="">
+        <Button
+          type="button"
+          className="min-h-11 w-full sm:w-auto"
+          onClick={startCreate}
+          loadingLabel=""
+        >
           {t("tickets.addType")}
         </Button>
       )}

@@ -6,6 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
+import { LoadingBlock } from "../../_components/StateBlocks";
+
+const backLinkClass =
+  "inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing rounded-sm";
 
 import { type DisputeDetail, disputesApi } from "./api";
 import { ContextPanel } from "./ContextPanel";
@@ -54,7 +58,7 @@ export function DisputeReviewDetail({ locale, disputeId }: DisputeReviewDetailPr
   }, [load]);
 
   if (loading) {
-    return <p className="text-sm text-text-2">{t("loading")}</p>;
+    return <LoadingBlock label={t("loading")} rows={4} />;
   }
 
   if (error || !detail) {
@@ -70,12 +74,9 @@ export function DisputeReviewDetail({ locale, disputeId }: DisputeReviewDetailPr
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden" data-testid="dispute-review-detail">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-          href={`/${locale}/disputes`}
-        >
+        <Link className={backLinkClass} href={`/${locale}/disputes`}>
           {t("back")}
         </Link>
         <DisputeSlaBadge badge={detail.sla_badge} />

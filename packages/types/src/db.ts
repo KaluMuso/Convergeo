@@ -11100,6 +11100,24 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_otp_attempts: {
+        Row: {
+          attempted_at: string
+          id: number
+          phone_hash: string
+        }
+        Insert: {
+          attempted_at?: string
+          id?: never
+          phone_hash: string
+        }
+        Update: {
+          attempted_at?: string
+          id?: never
+          phone_hash?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       analytics_event_stream: {
@@ -12033,6 +12051,15 @@ export type Database = {
       vendor_replace_listing_variants: {
         Args: { p_groups: Json; p_listing_id: string; p_variants: Json }
         Returns: Json
+      }
+      whatsapp_otp_try_acquire: {
+        Args: {
+          p_daily_cap: number
+          p_per_number: number
+          p_phone_hash: string
+          p_window_seconds: number
+        }
+        Returns: string
       }
     }
     Enums: {

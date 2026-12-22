@@ -1,14 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-/**
- * CUST-10 acceptance: calendar must not 404. The page permanently redirects to
- * the events browse surface (where date chips already provide the calendar UX).
- */
-describe("calendar route (CUST-10)", () => {
-  it("targets the events browse surface with all-dates window", () => {
-    const locale = "en";
-    const target = `/${locale}/events?date_window=all`;
-    expect(target).toBe("/en/events?date_window=all");
-    expect(target).not.toContain("calendar");
+const redirect = vi.hoisted(() =>
+  vi.fn((path: string) => {
+    throw new Error(`REDIRECT:${path}`);
+  }),
+);
+vi.mock("next/navigation", () => ({ redirect }));
+
+import CalendarPage from "./page";
+
+describe("/[locale]/calendar (C022)", () => {
+  it("redirects to the events browse surface with all-dates window", async () => {
+    await expect(CalendarPage({ params: Promise.resolve({ locale: "en" }) })).rejects.toThrow(
+      "REDIRECT:/en/events?date_window=all",
+    );
+  });
+
+  it("falls back to English events when locale is unknown", async () => {
+    await expect(
+      CalendarPage({ params: Promise.resolve({ locale: "xx" as "en" }) }),
+    ).rejects.toThrow("REDIRECT:/en/events?date_window=all");
   });
 });

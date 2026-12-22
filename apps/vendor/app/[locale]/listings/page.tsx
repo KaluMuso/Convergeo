@@ -1,6 +1,8 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 
+import { isVendorCollectionsAccessible } from "../../../lib/vendor-collections-access";
 import { VendorPage } from "../_components/vendor-page";
 
 import { ListingsManageList } from "./_components/listings-manage-list";
@@ -31,9 +33,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ListingsPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const showCollections = await isVendorCollectionsAccessible();
+  const vendorMessages = (await loadNamespace(
+    (LOCALES.includes(locale as Locale) ? locale : "en") as Locale,
+    "vendor",
+  )) as { collections: { title: string } };
 
   return (
     <VendorPage width="full">
+      {showCollections ? (
+        <p className="mb-3">
+          <Link
+            href={`/${locale}/storefront/collections`}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary no-underline"
+          >
+            {vendorMessages.collections.title}
+          </Link>
+        </p>
+      ) : null}
       <ListingsManageList locale={locale} />
     </VendorPage>
   );

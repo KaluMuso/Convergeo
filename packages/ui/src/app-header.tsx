@@ -207,7 +207,10 @@ export function AppHeader({
   ) : null;
 
   const wordmark = logo ?? (
-    <LinkComponent href={logoHref} className="font-display text-primary">
+    <LinkComponent
+      href={logoHref}
+      className="inline-flex min-h-11 items-center font-display text-primary"
+    >
       {appName}
     </LinkComponent>
   );

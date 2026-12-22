@@ -65,9 +65,10 @@ describe("notifications page", () => {
 });
 
 describe("notifications route states", () => {
-  it("loading shell is busy", () => {
-    render(<NotificationsLoading />);
-    expect(screen.getByTestId("notifications-loading")).toHaveAttribute("aria-busy", "true");
+  it("loading shell is an aria-hidden, string-free placeholder", () => {
+    const { container } = render(<NotificationsLoading />);
+    expect(screen.getByTestId("notifications-loading")).toHaveAttribute("aria-hidden", "true");
+    expect(container.textContent).toBe("");
   });
 
   it("error boundary exposes retry", () => {

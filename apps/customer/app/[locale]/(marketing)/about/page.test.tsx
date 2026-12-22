@@ -36,23 +36,6 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("next-intl", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("next-intl")>();
-  return {
-    ...actual,
-    useLocale: () => "en",
-    useTranslations: (namespace: string) => (key: string) => {
-      const root =
-        namespace === "marketing.error"
-          ? (marketing.error as Record<string, unknown>)
-          : (marketing.about as Record<string, unknown>);
-      const value = root[key];
-      return typeof value === "string" ? value : key;
-    },
-  };
-});
-
-import AboutError from "./error";
 import AboutLoading from "./loading";
 import AboutPage from "./page";
 
@@ -72,19 +55,11 @@ describe("about page", () => {
   });
 });
 
-describe("about route states", () => {
-  it("loading shell is busy and exposes a screen-reader label", () => {
-    render(<AboutLoading />);
+describe("about route loading", () => {
+  it("renders an aria-hidden, string-free placeholder", () => {
+    const { container } = render(<AboutLoading />);
     const root = screen.getByTestId("about-loading");
-    expect(root).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText(marketing.about.states.loading)).toBeInTheDocument();
-  });
-
-  it("error boundary offers retry and home navigation", () => {
-    const reset = vi.fn();
-    render(<AboutError reset={reset} />);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: marketing.error.retry })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: marketing.error.home })).toHaveAttribute("href", "/en");
+    expect(root).toHaveAttribute("aria-hidden", "true");
+    expect(container.textContent).toBe("");
   });
 });

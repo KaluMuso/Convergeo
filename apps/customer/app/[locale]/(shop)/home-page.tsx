@@ -16,7 +16,6 @@ import { Suspense } from "react";
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
-import { BackToTop } from "./_components/back-to-top";
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
 import { buildVendorLadderLabels } from "./_components/directory/vendor-ladder-labels";
@@ -24,6 +23,7 @@ import { EventsRow } from "./_components/events-row";
 import { FeaturedCollections } from "./_components/featured-collections";
 import { FlashDeal } from "./_components/flash-deal";
 import { HomeHero } from "./_components/hero";
+import { LazyHomeBackToTop, LazyHomeRecentlyViewedRail } from "./_components/home/lazy-home-extras";
 import {
   HomeHeroBand,
   HomeProductRail,
@@ -40,6 +40,7 @@ import {
   HomeFeed,
   loadHomeFeedFirstPage,
 } from "./_components/home-feed/home-feed";
+import { HomeMobileFooter } from "./_components/home-feed/home-mobile-footer";
 import {
   HomeListingStream,
   listingIdsOf,
@@ -47,7 +48,6 @@ import {
 } from "./_components/home-feed/home-stream";
 import { planHomeLayout } from "./_components/home-layout";
 import { HomeRailFallback } from "./_components/home-rail-fallback";
-import { HomeRecentlyViewedRail } from "./_components/home-recently-viewed-rail";
 import { HomeTrustStrip } from "./_components/home-trust-strip";
 import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
@@ -108,14 +108,19 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   }
   const resolvedSearchParams = await searchParams;
   const merchPreview = readMerchPreviewParam(resolvedSearchParams);
-  const t = await getCatalogTranslator(locale);
+  const [t, availability] = await Promise.all([
+    getCatalogTranslator(locale),
+    getStorefrontAvailability(),
+  ]);
+  const productsOnly = !availability.services && !availability.events;
+  const title = t(productsOnly ? "home.meta.titleProducts" : "home.meta.title");
 
   return {
-    title: t("home.meta.title"),
+    title,
     description: t("home.meta.description"),
     alternates: buildCanonicalAlternates(locale),
     openGraph: {
-      title: t("home.meta.title"),
+      title,
       description: t("home.meta.description"),
       type: "website",
       locale,
@@ -456,8 +461,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   }
 
   return (
-    <div className="v-home-fab-pad flex flex-col gap-4 overflow-x-clip lg:gap-6">
-      <h1 className="sr-only">{t("home.meta.title")}</h1>
+    <div className="v-home-fab-pad flex flex-col gap-4 lg:gap-6">
       <JsonLdScript data={[organizationJsonLd, websiteJsonLd]} />
       {merch.isPreviewMode ? <MerchPreviewBanner message={t("home.merchPreview.banner")} /> : null}
       {plan.useCampaignHero ? (
@@ -469,6 +473,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
           locale={locale}
           t={t}
           brandName={brandName}
+          heroCategorySignals={merch.allCategories}
           sponsoredSlides={feedPage.carousel}
         />
       )}
@@ -492,7 +497,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
         renderCampaignSection(sectionKey, locale, t, merch.slots, merch.categories),
       )}
 
-      <HomeRecentlyViewedRail
+      <LazyHomeRecentlyViewedRail
         locale={locale}
         labels={{
           title: t("home.rails.recentTitle"),
@@ -505,7 +510,17 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       <Suspense fallback={<HomeRailFallback testId="home-rails-fallback" rows={2} />}>
         <HomeLowerSections />
       </Suspense>
-      <BackToTop label={t("plp.backToTop")} />
+      <HomeMobileFooter
+        locale={locale}
+        labels={{
+          navLabel: t("home.mobileFooter.navLabel"),
+          terms: t("home.mobileFooter.terms"),
+          returns: t("home.mobileFooter.returns"),
+          help: t("home.mobileFooter.help"),
+          contact: t("home.mobileFooter.contact"),
+        }}
+      />
+      <LazyHomeBackToTop label={t("plp.backToTop")} />
     </div>
   );
 }

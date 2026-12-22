@@ -4,6 +4,7 @@ import {
   buildAppliedFilterChips,
   decodePlpFilters,
   hasActivePlpFilters,
+  plpEmptyBodyMessageKey,
 } from "./plp-filters";
 
 describe("buildAppliedFilterChips", () => {
@@ -14,9 +15,7 @@ describe("buildAppliedFilterChips", () => {
         availability: [],
       }),
     ).toEqual([]);
-    expect(hasActivePlpFilters({ condition: [], availability: [] })).toBe(
-      false,
-    );
+    expect(hasActivePlpFilters({ condition: [], availability: [] })).toBe(false);
   });
 
   it("emits chips for price, condition, availability, rating, and location", () => {
@@ -39,10 +38,17 @@ describe("buildAppliedFilterChips", () => {
       "rating:4",
       "location",
     ]);
+    expect(hasActivePlpFilters(decodePlpFilters(new URLSearchParams("condition=new")))).toBe(true);
+  });
+});
+
+describe("plpEmptyBodyMessageKey", () => {
+  it("branches cold-empty vs filtered-empty copy", () => {
+    expect(plpEmptyBodyMessageKey({ condition: [], availability: [] })).toBe(
+      "plp.emptyBodyNoFilters",
+    );
     expect(
-      hasActivePlpFilters(
-        decodePlpFilters(new URLSearchParams("condition=new")),
-      ),
-    ).toBe(true);
+      plpEmptyBodyMessageKey(decodePlpFilters(new URLSearchParams("availability=in_stock"))),
+    ).toBe("plp.emptyBodyFiltered");
   });
 });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 
 import type { Metadata } from "next";
@@ -56,7 +57,7 @@ export default async function AboutPage({ params }: PageProps) {
   const t = await getMarketingTranslator(locale);
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-2xl px-4 py-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-2xl lg:py-8`}>
       <header className="mb-10 space-y-3">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
@@ -105,25 +106,25 @@ export default async function AboutPage({ params }: PageProps) {
         <h2 className="font-display text-h2 text-display-ink">{t("cta.heading")}</h2>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
           <LinkButton
+            className="w-full sm:w-auto"
             href={`/${locale}`}
             variant="primary"
-            className="w-full justify-center sm:w-auto"
             LinkComponent={Link}
           >
             {t("cta.browse")}
           </LinkButton>
           <LinkButton
+            className="w-full sm:w-auto"
             href={`/${locale}/sell`}
             variant="secondary"
-            className="w-full justify-center sm:w-auto"
             LinkComponent={Link}
           >
             {t("cta.sell")}
           </LinkButton>
           <LinkButton
+            className="w-full sm:w-auto"
             href={`/${locale}/help`}
             variant="secondary"
-            className="w-full justify-center sm:w-auto"
             LinkComponent={Link}
           >
             {t("cta.help")}

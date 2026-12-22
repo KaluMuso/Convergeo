@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   filterVendorQueueByStatus,
+  ordersForDoThisNow,
   vendorQueueCounts,
   visibleVendorQueueOrders,
 } from "./queue-display-model";
@@ -43,5 +44,18 @@ describe("vendor queue display model", () => {
     expect(vendorQueueCounts(visible).needs_action).toBe(2);
     const needs = filterVendorQueueByStatus(visible, "needs_action");
     expect(needs.map((row) => row.id)).toEqual(["a", "c"]);
+  });
+
+  it("drops a finished order from Do this now even if pack is still offered", () => {
+    const rows = ordersForDoThisNow([
+      order({
+        id: "2d9521a0-0000-4000-8000-000000000001",
+        status: "completed",
+        available_actions: ["pack"],
+        preview_title: "Finished lamp",
+      }),
+      order({ id: "live", status: "confirmed", available_actions: ["pack"] }),
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(["live"]);
   });
 });
