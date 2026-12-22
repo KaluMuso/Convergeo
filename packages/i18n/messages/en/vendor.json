@@ -3071,7 +3071,10 @@
       "whatsappOptIn": "Send new-order alerts on WhatsApp",
       "whatsappStopHint": "Reply STOP to opt out.",
       "whatsappSaving": "Saving…",
-      "whatsappSaveFailed": "Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "Could not update WhatsApp alerts.",
+      "email": "Email",
+      "emailHelp": "Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "Could not update that preference. Try again."
     },
     "payout": {
       "heading": "Payout method",

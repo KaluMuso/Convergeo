@@ -3,7 +3,9 @@
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import {
+  acquireWhatsAppOtpSlot,
   maskedRecipient,
+  metaTimeLeftMs,
   sendWhatsAppOtp,
   whatsappOtpAllowed,
   whatsappOtpEnabled,
@@ -46,13 +48,28 @@ export async function handleWhatsAppOtp(
   }
   if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
     logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
-    return jsonError(503, `WhatsApp codes are not available for this number yet. ${USE_OTHER_METHOD}`);
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
   if (!whatsappOtpAllowed(to)) {
     logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
   }
-  const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl);
+  const startedAt = Date.now();
+  const slot = await acquireWhatsAppOtpSlot(to, env, fetchImpl);
+  if (slot !== "ok") {
+    logSmsOtpEvent("whatsapp_otp_limit_blocked", { to_tail: maskedRecipient(to), provider_outcome: slot });
+    if (slot === "number_limit") {
+      return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
+    }
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
+  }
+  const metaMs = metaTimeLeftMs(startedAt);
+  if (metaMs === 0) {
+    // Not enough of Auth's 5 s hook window left to try Meta; fail cleanly instead of timing out.
+    logSmsOtpEvent("whatsapp_otp_failed", { to_tail: maskedRecipient(to), provider_outcome: "budget_exhausted" });
+    return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
+  }
+  const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl, metaMs);
   logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
     to_tail: maskedRecipient(to),
     provider_outcome: wa.ok ? "accepted" : wa.reason,

@@ -81,8 +81,11 @@ def create_pending(
                 "expires_at": (moment + CONFIRM_TTL).isoformat(),
             }
         ).execute()
-    except Exception:
-        logger.warning("whatsapp.pending_action_insert_failed", exc_info=True)
+    except Exception as exc:
+        # The full error can quote the row: phone, code and message id.
+        logger.warning(
+            "whatsapp.pending_action_insert_failed", extra={"error_type": type(exc).__name__}
+        )
         return None
     return code
 
@@ -149,5 +152,7 @@ def record_result(client: Any, *, pending: dict[str, Any], result: str) -> None:
     kept = {**(params if isinstance(params, dict) else {}), "result": result}
     try:
         client.table(_TABLE).update({"params": kept}).eq("id", pending.get("id")).execute()
-    except Exception:
-        logger.warning("whatsapp.pending_result_not_saved", exc_info=True)
+    except Exception as exc:
+        logger.warning(
+            "whatsapp.pending_result_not_saved", extra={"error_type": type(exc).__name__}
+        )

@@ -17,9 +17,9 @@ export default async function PeopleChatPage({ params }: PageProps) {
     namespace: "social",
   });
   return (
-    <>
+    <div className="min-w-0 overflow-x-hidden" data-testid="people-chat-page">
       <h2 className="mb-4 font-display text-h2 text-display-ink">{t("chat.title")}</h2>
       <ChatPanel threadId={threadId} />
-    </>
+    </div>
   );
 }
