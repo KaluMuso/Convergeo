@@ -150,10 +150,23 @@ describe("chunked sitemap manifest", () => {
       const locs = chunk0.map((entry) => entry.url);
       expect(locs.some((url) => url.endsWith("/services"))).toBe(false);
       expect(locs.some((url) => url.endsWith("/events"))).toBe(false);
+
       const ids = await mod.listSitemapChunkIds();
-      const products = ids.length - 5;
-      expect(await mod.buildSitemapChunk(products + 2)).toEqual([]);
-      expect(await mod.buildSitemapChunk(products + 4)).toEqual([]);
+      for (const id of ids) {
+        const chunk = await mod.buildSitemapChunk(id);
+        expect((chunk ?? []).length).toBeGreaterThan(0);
+      }
+      const allLocs = (await Promise.all(ids.map((id) => mod.buildSitemapChunk(id)))).flatMap(
+        (entries) => (entries ?? []).map((entry) => entry.url),
+      );
+      expect(allLocs.some((url) => url.includes("/e/"))).toBe(false);
+      expect(allLocs.some((url) => url.includes("/s/"))).toBe(false);
+
+      // Ids stay put when events/services drop out: vendors=2 and categories=4 keep their
+      // URLs, the empty events (3) and services (5) ids are simply not served.
+      expect(ids).toEqual([0, 1, 2, 4]);
+      expect(await mod.buildSitemapChunk(3)).toBeNull();
+      expect(await mod.buildSitemapChunk(5)).toBeNull();
     } finally {
       availabilityMock.value = { services: true, events: true };
     }

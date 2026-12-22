@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -86,6 +86,7 @@ function renderHomeHeroBand(props: {
   locale: string;
   t: (key: string, values?: Record<string, string | number>) => string;
   brandName: string;
+  heroCategorySignals?: Array<{ slug: string; has_listings?: boolean | null }>;
 }) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ catalog: catalogMessages }} onError={() => {}}>
@@ -231,6 +232,15 @@ describe("HomeProductRail", () => {
   });
 });
 
+/** Clicks the carousel's Next control so lazily mounted slide media renders. */
+function advanceHero(times: number) {
+  for (let i = 0; i < times; i += 1) {
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    });
+  }
+}
+
 describe("HomeHeroBand", () => {
   it("renders brand-first carousel hero with CTAs and no escrow pill row", () => {
     renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
@@ -256,10 +266,24 @@ describe("HomeHeroBand", () => {
 
   it("leads with the brand illustration and curated Cloudinary slides after it", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "convergeo");
-    renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
+    const heroCategorySignals = [
+      { slug: "chitenge-fabric", has_listings: true },
+      { slug: "laptops-computers", has_listings: true },
+      { slug: "solar-power", has_listings: true },
+      { slug: "kitchenware", has_listings: true },
+    ];
+    renderHomeHeroBand({
+      locale: "en",
+      t,
+      brandName: "Convergeo",
+      heroCategorySignals,
+    });
     const slide1 = screen.getByTestId("hero-carousel-slide-0");
     const illustration = slide1.querySelector("img");
     expect(illustration?.getAttribute("src")).toContain("marketplace-1280.webp");
+    // Slide media is lazy: only the active slide mounts its media until the carousel advances.
+    expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
+    advanceHero(3);
     const images = screen.getAllByTestId("cloudinary-image");
     expect(images[0]).toHaveAttribute("data-public-id", "demo/categories/chitenge-fabric");
     expect(images.every((image) => image.getAttribute("data-priority") === "false")).toBe(true);
@@ -283,6 +307,7 @@ describe("HomeHeroBand", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "");
     renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
     expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
+    advanceHero(1);
     expect(
       screen.getByTestId("hero-carousel-slide-1").querySelector("img")?.getAttribute("src"),
     ).toContain("marketplace-1280.webp");

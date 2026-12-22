@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { adminNavPageMetadata } from "../../../lib/admin-page-metadata";
 import { getAdminTranslator } from "../../../lib/admin-translator";
+import { AdminBoardLinks } from "../_components/admin-board-links";
 import { AdminPage } from "../_components/admin-page";
 
 import { OrderSearch } from "./_components/OrderSearch";
@@ -27,6 +28,8 @@ export default async function OrdersPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getAdminTranslator(locale, "admin.orders");
+  const tToday = await getAdminTranslator(locale, "admin.boards.views.ordersToday");
+  const tReturns = await getAdminTranslator(locale, "admin.boards.views.returnsInProgress");
 
   return (
     <AdminPage
@@ -41,6 +44,20 @@ export default async function OrdersPage({ params }: PageProps) {
         </Link>
       }
     >
+      <AdminBoardLinks
+        links={[
+          {
+            href: `/${locale}/orders/today`,
+            label: tToday("title"),
+            anyOf: ["finance.read", "finance.operate"],
+          },
+          {
+            href: `/${locale}/orders/returns`,
+            label: tReturns("title"),
+            anyOf: ["finance.read", "finance.operate", "support.manage"],
+          },
+        ]}
+      />
       <OrderSearch locale={locale} />
     </AdminPage>
   );

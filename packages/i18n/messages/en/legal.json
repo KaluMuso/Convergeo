@@ -15,6 +15,7 @@
       "vendorAgreement": "Vendor agreement",
       "help": "Help centre",
       "contact": "Contact us",
+      "whatsapp": "WhatsApp",
       "sell": "Start selling",
       "bookAVisit": "Book a visit"
     }
@@ -29,7 +30,7 @@
       },
       "marketplace": {
         "heading": "Marketplace role",
-        "body": "Convergeo is a discovery and commerce platform. Vendors list their own products, services, events, and supplies. We facilitate payments and escrow but are not the seller unless explicitly stated."
+        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. We facilitate payments and escrow but are not the seller unless explicitly stated."
       },
       "escrow": {
         "heading": "Escrow & payments",
@@ -41,11 +42,12 @@
       },
       "orders": {
         "heading": "Orders & delivery",
-        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account. Cash on delivery may be offered for eligible orders up to K500."
+        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account.",
+        "codNote": "Cash on delivery may be offered for eligible orders up to K500."
       },
       "tax": {
         "heading": "Tax posture",
-        "body": "Convergeo launches under Turnover Tax (4%, below the K800,000 threshold) with ZRA-ready sequential receipt numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
+        "body": "Convergeo is registered for Turnover Tax with ZRA. Receipts use ZRA-ready sequential numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
       },
       "prohibited": {
         "heading": "Prohibited use",
@@ -145,7 +147,7 @@
       },
       "lane2Refund": {
         "heading": "Lane 2 — What you get back",
-        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee and no return transport cost. The delivery fee you paid is not refunded. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
+        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee. The delivery fee you paid is not refunded. Convergeo pays the return trip. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
       },
       "lane2Steps": {
         "heading": "Lane 2 — How to return",
@@ -187,7 +189,7 @@
       },
       "returns": {
         "heading": "Returns obligations",
-        "body": "You must honour Lane 1 returns (faulty/wrong/not-as-described). Lane 2 change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). The buyer gets the item price back with no deductions; the delivery fee is not refunded."
+        "body": "You must honour Lane 1 returns (faulty/wrong/not-as-described). Lane 2 change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). The buyer gets the item price back with no deductions; the delivery fee is not refunded. Convergeo pays the return trip and there is no restocking fee."
       },
       "prohibited": {
         "heading": "Prohibited items",
