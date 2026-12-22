@@ -50,7 +50,8 @@ class _Query:
         for column, expected in self._filters:
             rows = [row for row in rows if row.get(column) == expected]
         if self._order:
-            rows.sort(key=lambda row: str(row.get(self._order) or ""))
+            column_name = self._order
+            rows.sort(key=lambda row: str(row.get(column_name) or ""))
         if self._values is not None and self.client is not None:
             for row in rows:
                 self.client.updates.append(
