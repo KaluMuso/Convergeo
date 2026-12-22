@@ -12,7 +12,7 @@ All vendor lanes are behind feature flags that default to off. These rules sit i
 
 ## Bind a number (admin API, no screen yet)
 
-Needs the `vendors.manage` permission. Every change is written to the audit log with the last four digits only.
+Full admins only. Every change is written to the audit log with the last four digits only.
 
 ```
 GET    /admin/vendors/{vendor_id}/whatsapp-number

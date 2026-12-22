@@ -325,3 +325,16 @@ def test_admin_cannot_bind_a_number_another_shop_holds(admin: TestClient, db: Fa
         {"vendor_id": OTHER_VENDOR, "phone": PHONE, "revoked_at": None}
     )
     assert admin.put(URL, headers=_auth_headers(), json={"phone": PHONE}).status_code == 409
+
+
+@pytest.fixture
+def moderator(monkeypatch: pytest.MonkeyPatch, db: FakeDb) -> Generator[TestClient, None, None]:
+    yield from _client(monkeypatch, db, frozenset({"moderator"}))
+
+
+def test_moderator_cannot_read_bind_or_remove_a_number(moderator: TestClient, db: FakeDb) -> None:
+    put = moderator.put(URL, headers=_auth_headers(), json={"phone": PHONE})
+    assert put.status_code == 403
+    assert moderator.get(URL, headers=_auth_headers()).status_code == 403
+    assert moderator.delete(URL, headers=_auth_headers()).status_code == 403
+    assert db.tables["whatsapp_vendor_numbers"] == []
