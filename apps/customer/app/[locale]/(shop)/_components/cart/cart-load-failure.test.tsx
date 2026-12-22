@@ -182,7 +182,6 @@ function stubFetch(handler: (path: string, init?: RequestInit) => Promise<Respon
 }
 
 const cartGets = (fn: ReturnType<typeof stubFetch>) => {
-  console.log("CALLS", JSON.stringify(fn.mock.calls.map((c) => String(c[0]))));
   return fn.mock.calls.filter(([url]) => new URL(String(url)).pathname === "/cart").length;
 };
 
