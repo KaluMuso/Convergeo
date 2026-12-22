@@ -32,7 +32,6 @@ from app.services.notifications.dispatcher import (
 )
 from app.services.notifications.fallback import (
     CHANNEL_EMAIL,
-    CHANNEL_SMS,
     CHANNEL_WHATSAPP,
     DEFAULT_CHANNEL_ORDER,
     DeliveryContext,
@@ -52,8 +51,8 @@ from tests.batch_h_whatsapp_fixtures import (
     template_for_event,
 )
 from tests.test_wa_webhook import (
-    InMemoryStore,
     VERIFY_TOKEN,
+    InMemoryStore,
     _inbound_payload,
     _sign_body,
 )
@@ -162,23 +161,35 @@ def test_outbox_idempotency_key_reuse_returns_none_without_second_row() -> None:
     assert len(store.outbox) == 1
 
 
-def test_fallback_chain_order_whatsapp_then_sms_then_email() -> None:
+def test_fallback_chain_order_whatsapp_then_email() -> None:
+    """SMS is parked (SMS_FALLBACK_ENABLED=False): an SMS pref must not bring it back."""
     prefs = {"whatsapp": True, "sms": True, "email": True}
-    assert DEFAULT_CHANNEL_ORDER == (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_EMAIL)
+    assert DEFAULT_CHANNEL_ORDER == (CHANNEL_WHATSAPP, CHANNEL_EMAIL)
 
     wa_fail = resolve_fallback_channel(
         DeliveryContext(channel=CHANNEL_WHATSAPP, send_failed=True),
         prefs,
     )
-    assert wa_fail.next_channel == CHANNEL_SMS
+    assert wa_fail.next_channel == CHANNEL_EMAIL
     assert wa_fail.reason == FallbackReason.WHATSAPP_FAILED
 
-    sms_fail = resolve_fallback_channel(
-        DeliveryContext(channel=CHANNEL_SMS, send_failed=True),
-        prefs,
+
+def test_fallback_without_whatsapp_opt_in_goes_to_email() -> None:
+    decision = resolve_fallback_channel(
+        DeliveryContext(channel=CHANNEL_WHATSAPP, whatsapp_opt_in=False),
+        {"whatsapp": True, "sms": True, "email": True},
     )
-    assert sms_fail.next_channel == CHANNEL_EMAIL
-    assert sms_fail.reason == FallbackReason.SMS_FAILED
+    assert decision.next_channel == CHANNEL_EMAIL
+    assert decision.reason == FallbackReason.WHATSAPP_NO_OPT_IN
+
+
+def test_fallback_is_exhausted_when_email_disabled_even_if_sms_preferred() -> None:
+    decision = resolve_fallback_channel(
+        DeliveryContext(channel=CHANNEL_WHATSAPP, send_failed=True),
+        {"whatsapp": True, "sms": True, "email": False},
+    )
+    assert decision.next_channel is None
+    assert decision.reason == FallbackReason.EXHAUSTED
 
 
 def _lusaka(hour: int, minute: int = 0) -> datetime:
@@ -200,9 +211,7 @@ def _lusaka(hour: int, minute: int = 0) -> datetime:
 def test_marketing_only_respects_quiet_hours(hour: int, marketing_allowed: bool) -> None:
     """Product policy: marketing deferred 21:00–07:00 Africa/Lusaka (utility always sends)."""
     now = _lusaka(hour)
-    assert (
-        should_send_now(TemplateClass.MARKETING, now, DEFAULT_RECIPIENT_TZ) is marketing_allowed
-    )
+    assert should_send_now(TemplateClass.MARKETING, now, DEFAULT_RECIPIENT_TZ) is marketing_allowed
 
 
 @pytest.mark.parametrize("hour", [20, 21, 3, 7, 14])
@@ -217,7 +226,7 @@ def test_marketing_whatsapp_templates_classified() -> None:
 
 
 def test_dedupe_key_reuse_across_channels_is_distinct_rows() -> None:
-    """Same lifecycle event may fan out to SMS fallback with a different channel suffix."""
+    """Same lifecycle event may fan out to email fallback with a different channel suffix."""
     store = _MinimalOutboxStore()
     wa = enqueue_outbox_row(
         store,
@@ -227,16 +236,16 @@ def test_dedupe_key_reuse_across_channels_is_distinct_rows() -> None:
         template="order_confirmed",
         payload={"recipient_id": "user-2"},
     )
-    sms = enqueue_outbox_row(
+    email = enqueue_outbox_row(
         store,
         event_type="order_confirmed",
         entity_id="ord-batch-h-2",
-        channel=CHANNEL_SMS,
+        channel=CHANNEL_EMAIL,
         template="order_confirmed",
         payload={"recipient_id": "user-2"},
     )
-    assert wa is not None and sms is not None
-    assert wa["dedupe_key"] != sms["dedupe_key"]
+    assert wa is not None and email is not None
+    assert wa["dedupe_key"] != email["dedupe_key"]
     assert len(store.outbox) == 2
 
 
@@ -271,7 +280,9 @@ def wa_client(
 def test_webhook_accepts_valid_hmac_signature() -> None:
     body = b'{"object":"whatsapp_business_account"}'
     header = "sha256=" + hmac.new(WEBHOOK_APP_SECRET.encode(), body, hashlib.sha256).hexdigest()
-    assert verify_hub_signature(raw_body=body, signature_header=header, app_secret=WEBHOOK_APP_SECRET)
+    assert verify_hub_signature(
+        raw_body=body, signature_header=header, app_secret=WEBHOOK_APP_SECRET
+    )
 
 
 @pytest.mark.parametrize(
@@ -349,9 +360,7 @@ def test_webhook_duplicate_inbound_message_ignored(
     assert wa_client.post("/webhooks/whatsapp", content=body, headers=headers).status_code == 200
     assert wa_client.post("/webhooks/whatsapp", content=body, headers=headers).status_code == 200
     acks = [
-        row
-        for row in wa_store.outbox.values()
-        if row.get("template") == "compliance_confirmation"
+        row for row in wa_store.outbox.values() if row.get("template") == "compliance_confirmation"
     ]
     assert len(acks) == 1
     assert wa_store.outbox_inserts == 1
