@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { readActingBranch, writeActingBranch } from "../../../../lib/acting-branch";
 import { getVendorStorefrontUrl } from "../../../../lib/customer-app";
+import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
+import { VendorPageSkeleton } from "../../_components/page-skeleton";
 import { branchErrorKey } from "../_lib/branch-errors";
 import {
   createBusinessesClient,
@@ -55,16 +57,30 @@ export function BusinessesOverview({ locale }: { locale: string }) {
 
   if (error) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t(error.replace(/^branches\./, ""))}
-      </p>
+      <VendorErrorState
+        title={t("errorTitle")}
+        body={t(error.replace(/^branches\./, ""))}
+        retryLabel={t("retry")}
+        onRetry={load}
+      />
     );
   }
-  if (!data) return <p className="text-sm text-text-2">{t("loading")}</p>;
-  if (!data.enabled) return <p className="text-sm text-text-2">{t("disabled")}</p>;
+  if (!data) {
+    return <VendorPageSkeleton rows={3} label={t("loading")} />;
+  }
+  if (!data.enabled) {
+    return (
+      <VendorEmptyState title={t("disabledTitle")} body={t("disabled")} illustration="verify-id" />
+    );
+  }
+  if (data.businesses.length === 0) {
+    return (
+      <VendorEmptyState title={t("emptyTitle")} body={t("emptyBody")} illustration="no-products" />
+    );
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-full space-y-6 overflow-x-hidden">
       {data.businesses.map((business) => (
         <BusinessCard
           key={business.id}
@@ -159,7 +175,9 @@ function BusinessCard({
           {t("shops.heading", { count: business.branches.length })}
         </h3>
         <p className="m-0 text-sm text-text-2" data-testid="branches-customer-note">
-          {liveShopCount(business) > 1 ? t("shops.otherBranchesLive") : t("shops.otherBranchesHint")}
+          {liveShopCount(business) > 1
+            ? t("shops.otherBranchesLive")
+            : t("shops.otherBranchesHint")}
         </p>
       </div>
       <ul className="m-0 list-none space-y-2 p-0" data-testid="business-shops">
