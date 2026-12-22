@@ -260,6 +260,14 @@ describe("help cash-on-delivery gating (pay_at_door)", () => {
     }
   });
 
+  it("no visible article mentions paying cash while the flag is OFF", () => {
+    for (const article of visible(false)) {
+      expect(article.body, article.slug).not.toMatch(
+        /cash (orders?|amount|and mobile)|pay(ing)? (the )?cash|cash when/i,
+      );
+    }
+  });
+
   it("search index built for the OFF state has no cash-on-delivery entry", () => {
     const index = buildSearchIndex(visible(false));
     expect(index.map((doc) => doc.slug)).not.toContain("cash-on-delivery");
