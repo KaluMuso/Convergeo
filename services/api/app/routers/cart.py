@@ -40,6 +40,7 @@ from app.services.cart.store import (
     fetch_active_cart_by_guest,
     fetch_listing,
     fetch_listings_for_items,
+    get_service_client,
     service_db_client,
 )
 from app.services.cart.tickets import (
@@ -69,6 +70,7 @@ from app.services.offers.apply import OfferPricing, price_line_views, price_unif
 from app.services.payments.gate import payments_enabled
 from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 from jwt.exceptions import InvalidTokenError
@@ -311,11 +313,17 @@ async def _optional_current_user(request: Request) -> CurrentUser | None:
 
 
 def _business_eligible_for_user(user_id: str | None) -> bool:
-    """Wholesale/tier pricing is vendor-app only (founder decision): no customer
-    cart is ever priced as a business buyer, whatever the account's business
-    status. Wholesale listings are therefore rejected and every line stays at
-    retail. Kept as one seam so no cart path can drift back to a status lookup."""
-    return False
+    """Wholesale/tier pricing applies only with the ``wholesale_buyer`` flag ON and
+    a verified business buyer (``app.services.wholesale.access``). Flag OFF keeps
+    the founder rule: every cart line is retail and wholesale listings are
+    rejected. Kept as one seam so no cart path can drift back to a status lookup."""
+    if not user_id:
+        return False
+    try:
+        service = get_service_client()
+    except Exception:
+        return False
+    return wholesale_pricing_eligible(service, user_id)
 
 
 def _resolve_guest_token(request: Request, settings: Settings) -> str | None:
