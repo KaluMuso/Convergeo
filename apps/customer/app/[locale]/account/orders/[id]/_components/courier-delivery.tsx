@@ -1,4 +1,4 @@
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 
 import type { CourierDelivery, CourierDeliveryStatus } from "../../_components/orders-api";
 
@@ -17,6 +17,7 @@ export type CourierDeliveryLabels = {
 type CourierDeliveryBlockProps = {
   delivery: CourierDelivery;
   labels: CourierDeliveryLabels;
+  locale: string;
 };
 
 const IN_FLIGHT: ReadonlySet<CourierDeliveryStatus> = new Set([
@@ -31,7 +32,7 @@ const IN_FLIGHT: ReadonlySet<CourierDeliveryStatus> = new Set([
  * owner and only while the dispatch is in flight; this component additionally
  * refuses to render a code for a closed dispatch.
  */
-export function CourierDeliveryBlock({ delivery, labels }: CourierDeliveryBlockProps) {
+export function CourierDeliveryBlock({ delivery, labels, locale }: CourierDeliveryBlockProps) {
   const showCode = Boolean(delivery.handover_code) && IN_FLIGHT.has(delivery.status);
   const steps = [...delivery.timeline].sort(
     (left, right) => new Date(left.at).getTime() - new Date(right.at).getTime(),
@@ -88,7 +89,7 @@ export function CourierDeliveryBlock({ delivery, labels }: CourierDeliveryBlockP
           >
             <p className="font-medium text-display-ink">{labels.statuses[step.status]}</p>
             <time className="mt-1 block font-mono text-xs text-text-2" dateTime={step.at}>
-              {new Date(step.at).toLocaleString()}
+              {formatLusakaDateTime(new Date(step.at), locale)}
             </time>
           </li>
         ))}

@@ -6,7 +6,8 @@ import {
   buildLocaleCanonical,
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
-import dynamic from "next/dynamic";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
+import nextDynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,7 +16,6 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
-import { ExternalUrlImage } from "../../../../../lib/media/external-url-image";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
@@ -23,6 +23,7 @@ import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
+import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
 import { EventJsonLd, isEventIndexable, type EventJsonLdInput } from "./_components/event-jsonld";
 import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
@@ -30,14 +31,15 @@ import { isPastEventInstance } from "./_lib/instance-time";
 
 import type { Metadata } from "next";
 
-export const revalidate = 300;
+/** Private-event access reads cookies; do not mix with static/ISR (#1662). */
+export const dynamic = "force-dynamic";
 
-const EventPageSticky = dynamic(
+const EventPageSticky = nextDynamic(
   () => import("./_components/event-page-sticky").then((m) => m.EventPageSticky),
   { loading: () => null },
 );
 
-const TicketPicker = dynamic(
+const TicketPicker = nextDynamic(
   () => import("./_components/ticket-picker").then((mod) => mod.TicketPicker),
   {
     loading: () => (
@@ -164,29 +166,6 @@ function directionsUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }
 
-function organiserLogo(logoUrl: string, _organiserName: string) {
-  if (logoUrl.startsWith("http://") || logoUrl.startsWith("https://")) {
-    return (
-      <ExternalUrlImage
-        src={logoUrl}
-        alt=""
-        className="h-full w-full object-cover"
-        width={96}
-        height={96}
-      />
-    );
-  }
-  return (
-    <CloudinaryImageStatic
-      publicId={logoUrl}
-      alt=""
-      width={96}
-      ratio="1/1"
-      className="h-full w-full object-cover"
-    />
-  );
-}
-
 export function generateStaticParams() {
   return [];
 }
@@ -223,11 +202,28 @@ function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInpu
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
+  const t = await getEventsTranslator(locale);
+  const eventsLive = await isPilotAreaLive("events");
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "event") {
+      return {
+        title: t("detail.metaTitle", { title: eventResult.data.title }),
+        description: t("detail.pilotGate.body"),
+        robots: { index: false, follow: false },
+      };
+    }
+    return {
+      title: t("detail.pilotGate.metaTitle"),
+      description: t("detail.pilotGate.body"),
+      robots: { index: false, follow: false },
+    };
+  }
+
   const query = await searchParams;
   const privateGate =
     query.private === "1" || Boolean((await cookies()).get(eventAccessCookieName(slug)));
   const eventResult = await loadEvent(slug, privateGate, await eventAccessProofFor(slug));
-  const t = await getEventsTranslator(locale);
 
   if (eventResult.kind !== "event") {
     return {
@@ -285,15 +281,23 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const { locale, slug } = await params;
   const query = await searchParams;
   setRequestLocale(locale);
+  const [t, tCatalog, eventsLive] = await Promise.all([
+    getEventsTranslator(locale),
+    getCatalogTranslator(locale),
+    isPilotAreaLive("events"),
+  ]);
+
+  if (!eventsLive) {
+    const eventResult = await loadEvent(slug, false, null);
+    if (eventResult.kind === "not_found") notFound();
+    const title = eventResult.kind === "event" ? eventResult.data.title : undefined;
+    return <EventDetailPilotGate locale={locale} slug={slug} title={title} />;
+  }
+
   const cookieStore = await cookies();
   const privateGate =
     query.private === "1" || Boolean(cookieStore.get(eventAccessCookieName(slug)));
-  const [t, tCatalog, eventAccessProof, eventsLive] = await Promise.all([
-    getEventsTranslator(locale),
-    getCatalogTranslator(locale),
-    eventAccessProofFor(slug),
-    isPilotAreaLive("events"),
-  ]);
+  const eventAccessProof = await eventAccessProofFor(slug);
   const eventResult = await loadEvent(slug, privateGate, eventAccessProof);
   if (eventResult.kind === "private_access") return <PrivateEventAccess slug={slug} />;
   if (eventResult.kind === "not_found") notFound();
@@ -511,9 +515,12 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             </p>
             <div className="mt-3 flex items-start gap-3">
               {event.organiser.logo_url ? (
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-border bg-bg">
-                  {organiserLogo(event.organiser.logo_url, event.organiser.display_name)}
-                </div>
+                <VendorLogo
+                  src={event.organiser.logo_url}
+                  name={event.organiser.display_name}
+                  size={48}
+                  ring="var(--border)"
+                />
               ) : null}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

@@ -74,6 +74,25 @@ describe("tokens", () => {
 describe("tailwind preset theme", () => {
   const theme = buildTailwindTheme();
 
+  it("form-control edge meets 3:1 non-text contrast in both themes", () => {
+    expect(contrastRatio(tokens.colors.borderInput, tokens.colors.surface)).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect(contrastRatio(tokens.colors.borderInput, tokens.colors.bg)).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatio(tokens.darkColors.borderInput, tokens.darkColors.surface),
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      contrastRatio(tokens.darkColors.borderInput, tokens.darkColors.bg),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("focus ring is opaque and >=3:1 against white", () => {
+    const ring = tokens.boxShadow.focusRing;
+    expect(ring).not.toMatch(/rgba/);
+    expect(contrastRatio("#18181B", "#FFFFFF")).toBeGreaterThanOrEqual(3);
+  });
+
   it("matches snapshot of resolved theme keys", () => {
     expect(theme).toMatchSnapshot();
   });

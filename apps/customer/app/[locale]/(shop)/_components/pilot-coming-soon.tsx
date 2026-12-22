@@ -1,7 +1,10 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { createTranslator } from "next-intl";
 
-import { fetchStorefrontConfig } from "../../../../lib/storefront-config";
+import {
+  getStorefrontAvailability,
+  isVerticalAvailable,
+} from "../../../../lib/storefront-availability";
 
 export type PilotArea = "services" | "events";
 
@@ -12,8 +15,7 @@ export type PilotArea = "services" | "events";
  * Fails closed: an unreachable config reads as "coming soon".
  */
 export async function isPilotAreaLive(area: PilotArea): Promise<boolean> {
-  const config = await fetchStorefrontConfig();
-  return area === "services" ? config.servicesLive : config.eventsLive;
+  return isVerticalAvailable(await getStorefrontAvailability(), area);
 }
 
 export async function PilotComingSoon({ locale, area }: { locale: string; area: PilotArea }) {

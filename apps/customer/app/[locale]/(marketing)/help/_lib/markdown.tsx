@@ -48,8 +48,16 @@ export function parseBlocks(markdown: string): Block[] {
     const items = [first];
     let index = startIndex;
     while (index + 1 < lines.length) {
-      const next = matchItem(re, (lines[index + 1] ?? "").trim());
+      const rawNext = lines[index + 1] ?? "";
+      const next = matchItem(re, rawNext.trim());
       if (next === null) {
+        // An indented, non-empty line continues the previous item (wrapped list text),
+        // so inline markers like **bold** that span the wrap still render.
+        if (/^\s+\S/.test(rawNext) && re !== QUOTE) {
+          items[items.length - 1] = `${items[items.length - 1] ?? ""} ${rawNext.trim()}`;
+          index += 1;
+          continue;
+        }
         break;
       }
       items.push(next);
@@ -120,30 +128,56 @@ export function parseBlocks(markdown: string): Block[] {
   return blocks;
 }
 
-const INLINE = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+const LINK_PREFIX = /^\[([^\]]+)\]\(([^)]+)\)/;
 
-function renderInline(text: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let lastIndex = 0;
-  let key = 0;
-  let match: RegExpExecArray | null;
-  INLINE.lastIndex = 0;
-
-  while ((match = INLINE.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index));
+function indexOfItalicDelimiter(text: string, from: number): number {
+  for (let index = from; index < text.length; index += 1) {
+    if (text[index] !== "*") {
+      continue;
     }
-    const token = match[0] ?? "";
-    if (token.startsWith("**")) {
-      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
-    } else if (token.startsWith("`")) {
-      nodes.push(
-        <code key={key} className="rounded bg-bg-2 px-1 py-0.5 font-mono text-sm">
-          {token.slice(1, -1)}
-        </code>,
-      );
-    } else if (token.startsWith("[")) {
-      const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+    if (text.startsWith("**", index)) {
+      index += 1;
+      continue;
+    }
+    return index;
+  }
+  return -1;
+}
+
+function indexOfInlineMarkup(text: string, from: number): number {
+  for (let index = from; index < text.length; index += 1) {
+    const ch = text[index];
+    if (ch === "`" || ch === "[" || ch === "*") {
+      return index;
+    }
+  }
+  return text.length;
+}
+
+function renderNonBoldInline(text: string, keyStart = 0): { nodes: ReactNode[]; nextKey: number } {
+  const nodes: ReactNode[] = [];
+  let index = 0;
+  let key = keyStart;
+
+  while (index < text.length) {
+    const at = text.slice(index);
+
+    if (text[index] === "`") {
+      const close = text.indexOf("`", index + 1);
+      if (close !== -1) {
+        nodes.push(
+          <code key={key} className="rounded bg-bg-2 px-1 py-0.5 font-mono text-sm">
+            {text.slice(index + 1, close)}
+          </code>,
+        );
+        key += 1;
+        index = close + 1;
+        continue;
+      }
+    }
+
+    if (text[index] === "[") {
+      const linkMatch = LINK_PREFIX.exec(at);
       if (linkMatch) {
         nodes.push(
           <a
@@ -155,19 +189,64 @@ function renderInline(text: string): ReactNode[] {
             {linkMatch[1] ?? ""}
           </a>,
         );
-      } else {
-        nodes.push(token);
+        key += 1;
+        index += linkMatch[0].length;
+        continue;
       }
-    } else {
-      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
     }
-    lastIndex = match.index + token.length;
-    key += 1;
+
+    if (text[index] === "*" && !at.startsWith("**")) {
+      const close = indexOfItalicDelimiter(text, index + 1);
+      if (close !== -1) {
+        nodes.push(<em key={key}>{text.slice(index + 1, close)}</em>);
+        key += 1;
+        index = close + 1;
+        continue;
+      }
+    }
+
+    const next = indexOfInlineMarkup(text, index + 1);
+    nodes.push(text.slice(index, next));
+    index = next;
   }
 
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
+  return { nodes, nextKey: key };
+}
+
+export function renderInline(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let key = 0;
+  let index = 0;
+  let inBold = false;
+  let chunk = "";
+
+  const flush = (): void => {
+    if (chunk.length === 0) {
+      return;
+    }
+    const rendered = renderNonBoldInline(chunk, key);
+    key = rendered.nextKey;
+    if (inBold) {
+      nodes.push(<strong key={key}>{rendered.nodes}</strong>);
+      key += 1;
+    } else {
+      nodes.push(...rendered.nodes);
+    }
+    chunk = "";
+  };
+
+  while (index < text.length) {
+    if (text.startsWith("**", index)) {
+      flush();
+      inBold = !inBold;
+      index += 2;
+      continue;
+    }
+    chunk += text[index];
+    index += 1;
   }
+
+  flush();
   return nodes;
 }
 

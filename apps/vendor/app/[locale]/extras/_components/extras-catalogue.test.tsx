@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.fn();
@@ -68,17 +62,12 @@ describe("ExtrasCatalogue", () => {
     render(<ExtrasCatalogue />);
     expect(await screen.findByTestId("extra-store_design")).toBeTruthy();
     expect(screen.getByText("indicativePrice")).toBeTruthy();
-    expect(
-      screen.getByTestId("extra-custom_domain-status").textContent,
-    ).toContain('"K99.00"');
+    expect(screen.getByTestId("extra-custom_domain-status").textContent).toContain('"K99.00"');
     expect(screen.getByText("actions.accept")).toBeTruthy();
   });
 
   it("sends a request and never a price", async () => {
-    request
-      .mockResolvedValueOnce(CATALOGUE)
-      .mockResolvedValueOnce({})
-      .mockResolvedValue(CATALOGUE);
+    request.mockResolvedValueOnce(CATALOGUE).mockResolvedValueOnce({}).mockResolvedValue(CATALOGUE);
     render(<ExtrasCatalogue />);
     const card = await screen.findByTestId("extra-store_design");
     fireEvent.click(card.querySelector("button") as HTMLButtonElement);
@@ -92,14 +81,33 @@ describe("ExtrasCatalogue", () => {
   });
 
   it("shows the duplicate-request message from the API", async () => {
-    request
-      .mockResolvedValueOnce(CATALOGUE)
-      .mockRejectedValueOnce({
-        details: { message_key: "vendor.extras.errors.alreadyRequested" },
-      });
+    request.mockResolvedValueOnce(CATALOGUE).mockRejectedValueOnce({
+      details: { message_key: "vendor.extras.errors.alreadyRequested" },
+    });
     render(<ExtrasCatalogue />);
     const card = await screen.findByTestId("extra-store_design");
     fireEvent.click(card.querySelector("button") as HTMLButtonElement);
     expect(await screen.findByText("errors.alreadyRequested")).toBeTruthy();
+  });
+
+  it("offers only cancel on an open request for an unavailable extra", async () => {
+    request.mockResolvedValue({
+      extras: [
+        {
+          ...CATALOGUE.extras[1],
+          key: "sponsored_listings",
+          description: "",
+          available: false,
+        },
+      ],
+      requests: [{ ...CATALOGUE.requests[0], extra_key: "sponsored_listings" }],
+    });
+    render(<ExtrasCatalogue />);
+    const card = await screen.findByTestId("extra-sponsored_listings");
+    expect(screen.getByText("unavailable")).toBeTruthy();
+    expect(card.textContent).not.toContain("price.");
+    expect(card.textContent).not.toContain("status.");
+    expect(screen.queryByText("actions.accept")).toBeNull();
+    expect(screen.getByText("actions.cancel")).toBeTruthy();
   });
 });

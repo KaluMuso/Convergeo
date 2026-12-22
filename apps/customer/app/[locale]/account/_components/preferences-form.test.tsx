@@ -56,8 +56,6 @@ const labels: PreferencesFormLabels = {
   notificationsTitle: "Notifications",
   whatsapp: "WhatsApp",
   whatsappHelp: "Order updates",
-  sms: "SMS",
-  smsHelp: "SMS help",
   email: "Email",
   emailHelp: "Email help",
   save: "Save",
@@ -89,6 +87,13 @@ describe("PreferencesForm", () => {
     renderForm({ whatsapp: false, sms: true, email: true });
 
     expect(screen.getByRole("switch", { name: /WhatsApp/ })).not.toBeChecked();
+  });
+
+  it("offers WhatsApp then email, and no SMS switch", () => {
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    const names = screen.getAllByRole("switch").map((el) => el.getAttribute("id"));
+    expect(names.filter((id) => id?.startsWith("pref-"))).toEqual(["pref-whatsapp", "pref-email"]);
   });
 
   it("sends whatsapp true when the buyer turns the toggle on and saves", async () => {

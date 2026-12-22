@@ -9,10 +9,13 @@ export type TicketOrder = {
   qty: number;
   totalNgwee: number;
   status: "pending" | "completed";
+  /** Event name when the buyer can read it. Display only. */
+  eventTitle: string | null;
+  /** Instance start, ISO. Display only. */
+  startsAt: string | null;
 };
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** RLS reads are a display guard; payment endpoints enforce ownership again. */
 export async function loadTicketOrder(
@@ -34,8 +37,7 @@ export async function loadTicketOrder(
     !group ||
     group.id !== groupId ||
     group.customer_id !== userId ||
-    (group.status !== "pending" &&
-      !(allowCompleted && group.status === "completed")) ||
+    (group.status !== "pending" && !(allowCompleted && group.status === "completed")) ||
     !Number.isSafeInteger(group.total_ngwee) ||
     group.total_ngwee <= 0
   ) {
@@ -93,6 +95,37 @@ export async function loadTicketOrder(
     throw new Error("Ticket detail linkage is invalid");
   }
 
+  let eventTitle: string | null = null;
+  let startsAt: string | null = null;
+  const { data: instance } = await db
+    .from("event_instances")
+    .select("id,event_id,starts_at")
+    .eq("id", ticketLine.instance_id)
+    .maybeSingle();
+  if (
+    instance &&
+    instance.id === ticketLine.instance_id &&
+    typeof instance.starts_at === "string" &&
+    instance.starts_at
+  ) {
+    startsAt = instance.starts_at;
+    if (typeof instance.event_id === "string" && instance.event_id) {
+      const { data: event } = await db
+        .from("events")
+        .select("id,title")
+        .eq("id", instance.event_id)
+        .maybeSingle();
+      if (
+        event &&
+        event.id === instance.event_id &&
+        typeof event.title === "string" &&
+        event.title.trim()
+      ) {
+        eventTitle = event.title.trim();
+      }
+    }
+  }
+
   return {
     groupId,
     orderId: order.id,
@@ -100,5 +133,7 @@ export async function loadTicketOrder(
     qty: item.qty,
     totalNgwee: group.total_ngwee,
     status: group.status as "pending" | "completed",
+    eventTitle,
+    startsAt,
   };
 }

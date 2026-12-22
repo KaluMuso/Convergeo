@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VendorErrorState } from "../../../../_components/async-state";
 import { Button, Spinner } from "../../../../listings/new/_lib/ui";
 import { groupByInstance } from "../_lib/group-roster";
 import { createRosterClient, type OrganiserEventRoster } from "../_lib/roster-client";
@@ -27,6 +28,7 @@ function formatInstanceDate(iso: string, locale: string): string {
 
 export function RosterView({ locale, eventId }: RosterViewProps) {
   const t = useTranslations("vendor");
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [roster, setRoster] = useState<OrganiserEventRoster | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +44,7 @@ export function RosterView({ locale, eventId }: RosterViewProps) {
     try {
       setRoster(await rosterClient.getEventRoster(eventId));
     } catch {
+      setRoster(null);
       setError(t("eventRoster.errors.loadFailed"));
     } finally {
       setLoading(false);
@@ -89,11 +92,26 @@ export function RosterView({ locale, eventId }: RosterViewProps) {
   }
 
   if (!session) {
-    return <p className="text-sm text-muted">{t("eventRoster.errors.unauthorized")}</p>;
+    return (
+      <p className="text-sm text-muted" role="status">
+        {t("eventRoster.errors.unauthorized")}
+      </p>
+    );
+  }
+
+  if (error && !roster) {
+    return (
+      <VendorErrorState
+        title={error}
+        retryLabel={tCommon("common.retry")}
+        data-testid="event-roster-error-state"
+        onRetry={() => void loadRoster()}
+      />
+    );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-xl font-semibold">{t("eventRoster.heading")}</h1>
         <p className="text-sm text-muted">{t("eventRoster.subheading")}</p>
@@ -101,7 +119,7 @@ export function RosterView({ locale, eventId }: RosterViewProps) {
 
       <Link
         href={`/${locale}/events/${eventId}/dashboard`}
-        className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         {t("eventRoster.backToDashboard")}
       </Link>
@@ -125,7 +143,7 @@ export function RosterView({ locale, eventId }: RosterViewProps) {
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
+                className="min-h-11 w-full sm:w-auto"
                 onClick={() => void handleDownload()}
                 disabled={downloading}
                 loading={downloading}

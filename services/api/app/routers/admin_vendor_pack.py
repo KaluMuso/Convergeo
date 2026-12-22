@@ -42,6 +42,7 @@ from app.services.kyc.caps import load_vendor_cap_limits_by_id
 from app.services.kyc.eligibility import resolve_vendor_eligibility
 from app.services.listings.csv_import import (
     MAX_CSV_ROWS,
+    REQUIRED_COLUMNS,
     import_listing_rows,
     preview_import_rows,
 )
@@ -130,12 +131,22 @@ class VendorPackResponse(StrictModel):
 _ERROR_PREFIX = "listings.import.errors."
 
 
-def _readable(error: str) -> str:
-    """``listings.import.errors.invalidMinimum`` -> ``invalid minimum`` (admin text)."""
+def _missing_columns(row: dict[str, str]) -> list[str]:
+    return sorted(c for c in REQUIRED_COLUMNS if not str(row.get(c, "")).strip())
+
+
+def _readable(error: str, row: dict[str, str] | None = None) -> str:
+    """``listings.import.errors.invalidMinimum`` -> ``invalid minimum`` (admin text).
+
+    A ``missingField`` error names the empty required columns of the row so the
+    admin can fix the CSV without guessing which field the message means.
+    """
     if not error.startswith(_ERROR_PREFIX):
         return error
     words = re.sub(r"(?<!^)(?=[A-Z])", " ", error[len(_ERROR_PREFIX) :]).lower()
-    return f"{words} (see the listing CSV template)"
+    missing = _missing_columns(row) if row is not None and error.endswith(".missingField") else []
+    named = f" ({', '.join(missing)})" if missing else ""
+    return f"{words}{named} (see the listing CSV template)"
 
 
 def _parse_photos(raw: str | None, *, folder_prefix: str) -> tuple[list[str], list[str]]:
@@ -286,8 +297,8 @@ def preview_listing_pack(
         service.client, limits=limits, rows=rows, wholesale_eligible=wholesale
     )
     results: list[PackRowResult] = []
-    for item, errs in zip(preview.rows, blocking, strict=True):
-        all_errors = [*(_readable(e) for e in item.errors), *errs]
+    for item, row, errs in zip(preview.rows, rows, blocking, strict=True):
+        all_errors = [*(_readable(e, row) for e in item.errors), *errs]
         results.append(
             PackRowResult(row=item.row, sku=item.sku, ok=not all_errors, errors=all_errors)
         )
@@ -324,7 +335,7 @@ def apply_listing_pack(
             continue
         res = next(outcome)
         attached = 0
-        errors = [_readable(e) for e in res.errors]
+        errors = [_readable(e, row) for e in res.errors]
         ok = res.ok
         if res.ok and res.listing_id and photos[index - 1]:
             try:

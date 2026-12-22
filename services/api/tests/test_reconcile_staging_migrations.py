@@ -213,8 +213,24 @@ PENDING_REPAIR_VERSIONS = {
     "20261211150000",
     # WhatsApp opt-in timestamp on profiles (additive, documented down).
     "20261212000000",
-    # One TPIN per vendor business (partial unique index; additive, documented down).
+    # Shop sticker QR flag row (additive, documented down).
     "20261212010000",
+    "20261212020000",
+    "20261212030000",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    "20261214200000",
+    "20261219200000",
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    "20261222180000",
 }
 
 

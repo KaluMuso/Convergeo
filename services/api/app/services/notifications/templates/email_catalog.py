@@ -23,6 +23,14 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Your order <strong>{order_id}</strong> is now: <strong>{status_label}</strong>.</p>"
         "<p>Open Convergeo and go to My orders for the details.</p>",
     ),
+    # Rendered for ``order_status_changed`` when the vendor moves the order to processing.
+    "order_packed": (
+        ORDERS,
+        "Your Convergeo order {order_id} is being packed",
+        "<p>Good news: your order <strong>{order_id}</strong> is being packed by the seller.</p>"
+        "<p>We will email you again when it is ready for pickup or on its way. "
+        "Track it any time in My orders at vergeo5.com.</p>",
+    ),
     "order_refund_required": (
         ORDERS,
         "A refund is being arranged for order {order_id}",
@@ -83,6 +91,18 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>A customer sent you a question about one of your listings.</p>"
         "<p>Open the Convergeo vendor app and go to Messages to answer. "
         "Quick replies help you win the sale.</p>",
+    ),
+    "product_question_asked": (
+        ORDERS,
+        "A customer asked about your product on Convergeo",
+        "<p>A customer asked a question about one of your products.</p>"
+        "<p>Convergeo support will help you answer it. You do not need to do anything yet.</p>",
+    ),
+    "review_received": (
+        ORDERS,
+        "You have a new review on Convergeo",
+        "<p>A customer left a review on your shop.</p>"
+        "<p>Open the Convergeo vendor app and go to Reviews to read it and reply.</p>",
     ),
     "return-vendor-action-required": (
         ORDERS,

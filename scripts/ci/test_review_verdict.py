@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import pathlib
+import re
 import unittest
 
 from review_verdict import (
     APPROVED,
     CHANGES,
     GATE_CHANGE,
+    STAGING_PUSHED,
     approval_is_stale,
     evaluate,
+    head_threshold,
+    last_actor_is_king,
     touches_gate,
+    touches_migrations,
 )
 
 
@@ -83,7 +89,9 @@ class MainFlowTests(unittest.TestCase):
 
     RUN_STARTED = "2026-12-10T10:00:00Z"
 
-    def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = ""):
+    def _run(self, labels: str, labeled_at: str, action: str = "synchronize", files: str = "",
+             head_date: str = "2026-12-10T09:00:00Z", first_run: str = "2026-12-10T09:00:01Z",
+             force_pushed: str = "", head_sha: str = "abc"):
         import io
         import os
         from contextlib import redirect_stdout
@@ -99,7 +107,13 @@ class MainFlowTests(unittest.TestCase):
             if "/labels" in joined and "-X" not in args:
                 return labels
             if joined.endswith("/events") or "/events" in joined:
-                return labeled_at
+                return labeled_at if "\t" in labeled_at else f"{labeled_at}\t166307644\t"
+            if "/commits/" in joined:
+                return head_date
+            if "head_sha=" in joined:
+                return first_run
+            if "/timeline" in joined:
+                return force_pushed
             if "/pulls/" in joined and joined.endswith("/files") or "/pulls/7/files" in joined:
                 return files
             if "/actions/runs/" in joined:
@@ -107,7 +121,8 @@ class MainFlowTests(unittest.TestCase):
             return ""  # DELETE label
 
         env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": action,
-               "PR_DRAFT": "false", "RUN_ID": "99"}
+               "PR_DRAFT": "false", "RUN_ID": "99",
+               "PR_HEAD_SHA": head_sha}
         with mock.patch.object(rv, "_gh", fake_gh), mock.patch.dict(os.environ, env), \
                 redirect_stdout(io.StringIO()):
             rc = rv.main()
@@ -144,6 +159,85 @@ class MainFlowTests(unittest.TestCase):
                           files="scripts/ci/review_verdict.py")
         self.assertEqual(rc, 0)
 
+    def test_gate_label_from_non_king_is_ignored(self) -> None:
+        rc, _ = self._run("review-approved\ngate-change-king", "2026-12-10T10:00:03Z\tsomeone-else",
+                          files="scripts/ci/review_verdict.py")
+        self.assertEqual(rc, 1)
+
+    def test_staging_pushed_from_non_king_is_ignored(self) -> None:
+        rc, _ = self._run("review-approved\nstaging-pushed", "2026-12-10T10:00:03Z\tsomeone-else",
+                          files="supabase/migrations/1.sql", action="labeled")
+        self.assertEqual(rc, 1)
+
+    def test_migration_pr_passes_with_king_staging_pushed(self) -> None:
+        rc, deleted = self._run("review-approved\nstaging-pushed", "2026-12-10T10:00:03Z",
+                                files="supabase/migrations/1.sql", action="labeled")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_push_drops_stale_staging_pushed_on_migration_pr(self) -> None:
+        rc, deleted = self._run("review-approved\nstaging-pushed", "2026-12-10T09:30:00Z",
+                                files="supabase/migrations/1.sql")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_push_keeps_staging_pushed_on_non_migration_pr(self) -> None:
+        rc, deleted = self._run("review-approved\nstaging-pushed", "2026-12-10T10:00:03Z",
+                                files="docs/x.md")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_staging_pushed_via_app_is_ignored(self) -> None:
+        rc, _ = self._run("review-approved\nstaging-pushed",
+                          "2026-12-10T10:00:03Z\t166307644\tclaude",
+                          files="supabase/migrations/1.sql", action="labeled")
+        self.assertEqual(rc, 1)
+
+    def test_stale_label_is_dropped_on_any_action_by_head_commit_date(self) -> None:
+        # a cancelled synchronize run must not leave an approval for an older head
+        rc, deleted = self._run("review-approved", "2026-12-10T09:00:00Z",
+                                action="labeled", head_date="2026-12-10T09:59:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_label_after_head_commit_is_kept_on_any_action(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z",
+                                action="labeled", head_date="2026-12-10T09:59:00Z")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_push_drops_stale_gate_change_label_on_gate_pr(self) -> None:
+        rc, deleted = self._run("review-approved\ngate-change-king", "2026-12-10T09:30:00Z",
+                                files="scripts/ci/review_verdict.py")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_backdated_commit_but_run_started_after_label_is_stale(self) -> None:
+        # commit date predates the label, but the first run for this SHA started after it
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_date="2026-12-10T09:00:00Z", first_run="2026-12-10T10:05:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_no_run_for_head_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                first_run="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_empty_head_sha_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_sha="", head_date="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_empty_commit_lookup_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                head_date="")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_force_push_after_label_is_stale(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled",
+                                force_pushed="2026-12-10T10:30:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_head_threshold_is_the_max_and_fails_closed(self) -> None:
+        self.assertEqual(head_threshold("2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z",
+                                        "2026-01-02T00:00:00Z", None), "2026-01-03T00:00:00Z")
+        self.assertIsNone(head_threshold("", "2026-01-03T00:00:00Z", None, None))
+        self.assertIsNone(head_threshold("2026-01-01T00:00:00Z", None, None, None))
+
     def test_renaming_the_gate_script_is_caught_via_previous_filename(self) -> None:
         # the jq output lists both the new name and previous_filename
         rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z",
@@ -154,3 +248,69 @@ class MainFlowTests(unittest.TestCase):
         many = "\n".join(f"apps/f{i}.ts" for i in range(3000))
         rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z", files=many)
         self.assertEqual(rc, 1)
+
+
+class MigrationGateTests(unittest.TestCase):
+    def test_migration_without_label_fails_even_when_approved(self) -> None:
+        ok, msg = evaluate({APPROVED}, migrations_changed=True)
+        self.assertFalse(ok)
+        self.assertIn(STAGING_PUSHED, msg)
+
+    def test_migration_with_label_and_approval_passes(self) -> None:
+        self.assertTrue(evaluate({APPROVED, STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_staging_pushed_alone_is_not_an_approval(self) -> None:
+        self.assertFalse(evaluate({STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_label_not_needed_without_migrations(self) -> None:
+        self.assertTrue(evaluate({APPROVED})[0])
+
+    def test_changes_requested_still_wins(self) -> None:
+        self.assertFalse(evaluate({CHANGES, APPROVED, STAGING_PUSHED}, migrations_changed=True)[0])
+
+    def test_draft_with_label_still_fails(self) -> None:
+        self.assertFalse(
+            evaluate({APPROVED, STAGING_PUSHED}, draft=True, migrations_changed=True)[0]
+        )
+
+    def test_touches_migrations(self) -> None:
+        self.assertTrue(touches_migrations(["supabase/migrations/2026_x.sql"]))
+        self.assertTrue(touches_migrations(["a.md", "supabase/migrations/sub/y.sql"]))
+        self.assertFalse(touches_migrations(["docs/supabase/migrations/x.md", "supabase/functions/a.ts"]))
+        self.assertFalse(touches_migrations([]))
+
+    def test_config_and_seed_count_as_migrations(self) -> None:
+        self.assertTrue(touches_migrations(["supabase/config.toml"]))
+        self.assertTrue(touches_migrations(["supabase/seed.sql"]))
+        self.assertFalse(touches_migrations(["apps/x/supabase/config.toml"]))
+
+    def test_only_king_label_actor_counts(self) -> None:
+        self.assertTrue(last_actor_is_king([("2026-12-14T10:00:00Z", "166307644", "")]))
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "999", "")]))
+        self.assertFalse(last_actor_is_king([]))
+        # the most recent event decides
+        self.assertFalse(
+            last_actor_is_king(
+                [("2026-12-14T10:00:00Z", "166307644", ""), ("2026-12-14T11:00:00Z", "999", "")]
+            )
+        )
+
+    def test_github_app_event_is_not_king_even_with_king_actor_id(self) -> None:
+        # labels added by Claude sessions: actor is King, performed via the "claude" app
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "166307644", "claude")]))
+
+    def test_login_lookalike_is_not_enough(self) -> None:
+        self.assertFalse(last_actor_is_king([("2026-12-14T10:00:00Z", "KaluMuso", "")]))
+
+    # The gate job sparse-checks-out scripts/ci only, so the workflow file is absent there;
+    # this test runs in full checkouts (local, services/api CI) and skips in the gate job.
+    @unittest.skipUnless(
+        (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/review-verdict.yml").exists(),
+        "workflow file not in the sparse gate checkout",
+    )
+    def test_workflow_reruns_when_label_added_or_removed(self) -> None:
+        wf = pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/review-verdict.yml"
+        types = re.search(r"types:\s*\[([^\]]*)\]", wf.read_text())
+        self.assertIsNotNone(types)
+        listed = {t.strip() for t in types.group(1).split(",")}
+        self.assertTrue({"labeled", "unlabeled"} <= listed)
