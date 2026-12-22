@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
+import type { ReactNode } from "react";
+
 /**
  * M17-P04 — skeleton, empty and error states.
  *
@@ -10,6 +12,11 @@ import { useTranslations } from "next-intl";
  */
 export function FeedSkeleton() {
   const t = useTranslations("clips");
+  return <FeedSkeletonShell label={<span className="sr-only">{t("feed.loading")}</span>} />;
+}
+
+/** The same skeleton for `loading.tsx`, which renders outside the `clips` provider. */
+export function FeedSkeletonShell({ label }: { label: ReactNode }) {
   return (
     <div
       role="status"
@@ -17,7 +24,7 @@ export function FeedSkeleton() {
       data-testid="clips-skeleton"
       className="flex h-[100dvh] w-full flex-col gap-3 overflow-x-hidden px-[max(1rem,env(safe-area-inset-left))] py-4 pr-[max(1rem,env(safe-area-inset-right))]"
     >
-      <span className="sr-only">{t("feed.loading")}</span>
+      {label}
       <div aria-hidden className="h-2/3 w-full animate-pulse rounded-2 bg-bg-2" />
       <div aria-hidden className="h-4 w-2/3 animate-pulse rounded-1 bg-bg-2" />
       <div aria-hidden className="h-4 w-1/3 animate-pulse rounded-1 bg-bg-2" />

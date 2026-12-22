@@ -14,14 +14,14 @@ How King, Claude, Codex, Grok Build, Grok Bot and Duet share work on Convergeo. 
 
 ## Labels route work
 
-| Label | Who | What |
-|---|---|---|
-| `agent:grok-build` | Grok Build | Non-money implementation (UI, copy plumbing, tests, docs) |
-| `agent:codex` | Codex | Read-only review. Never pushes |
-| `agent:duet` | Duet | Staging/live walks and the morning brief |
-| `agent:grokbot` | Grok Bot | Research, copy, translation. Read-only on the repo |
-| `agent:claude` | Claude | Coordination, money/auth code, migrations, releases, merges |
-| `needs-king` | King | Anything that needs King's word (one line on the issue says exactly what) |
+| Label              | Who        | What                                                                      |
+| ------------------ | ---------- | ------------------------------------------------------------------------- |
+| `agent:grok-build` | Grok Build | Non-money implementation (UI, copy plumbing, tests, docs)                 |
+| `agent:codex`      | Codex      | Read-only review. Never pushes                                            |
+| `agent:duet`       | Duet       | Staging/live walks and the morning brief                                  |
+| `agent:grokbot`    | Grok Bot   | Research, copy, translation. Read-only on the repo                        |
+| `agent:claude`     | Claude     | Coordination, money/auth code, migrations, releases, merges               |
+| `needs-king`       | King       | Anything that needs King's word (one line on the issue says exactly what) |
 
 One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `money`, `area:*`, `sev:*`) still apply.
 

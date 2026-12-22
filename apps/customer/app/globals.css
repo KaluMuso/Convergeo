@@ -8,6 +8,7 @@
 @source "../../../packages/ui/src/app-header.tsx";
 @source "../../../packages/ui/src/merch/hero-carousel.tsx";
 @source "../../../packages/ui/src/select.tsx";
+@source "../../../packages/ui/src/switch.tsx";
 @source "../../../packages/ui/src/product-card.tsx";
 
 html,
