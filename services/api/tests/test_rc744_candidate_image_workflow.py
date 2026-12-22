@@ -101,6 +101,8 @@ def candidate_checkout(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_existing_workflow_jobs_and_dispatch_registration_are_unchanged() -> None:
     current = _parse(WORKFLOW.read_text())
     new_job = current["jobs"].pop("build-rc744-candidate")
+    # Pilot release-branch image job (tested in test_production_deploy_identity.py).
+    current["jobs"].pop("build-release-sha")
     control_input = current["on"]["workflow_dispatch"]["inputs"].pop("expected_control_sha")
     assert control_input == {
         "description": "Reviewed workflow commit SHA for the RC744 candidate image job",

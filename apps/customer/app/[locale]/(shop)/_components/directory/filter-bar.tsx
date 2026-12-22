@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 export type DirectoryFacetOption = {
   value: string;
@@ -18,7 +18,6 @@ export type DirectoryFilterLabels = {
   allLocations: string;
   preferred: string;
   verified: string;
-  apply: string;
   clear: string;
 };
 
@@ -32,6 +31,13 @@ type FilterBarProps = {
   initialLocation: string;
   initialBadges: string[];
 };
+
+function badgesParam(preferred: boolean, verified: boolean): string | null {
+  const badges = [preferred ? "preferred" : null, verified ? "verified" : null]
+    .filter(Boolean)
+    .join(",");
+  return badges || null;
+}
 
 export function FilterBar({
   locale,
@@ -48,6 +54,21 @@ export function FilterBar({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
+  const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState(initialCategory);
+  const [location, setLocation] = useState(initialLocation);
+  const [preferred, setPreferred] = useState(initialBadges.includes("preferred"));
+  const [verified, setVerified] = useState(initialBadges.includes("verified"));
+
+  const initialBadgesKey = initialBadges.join(",");
+  useEffect(() => {
+    setQuery(initialQuery);
+    setCategory(initialCategory);
+    setLocation(initialLocation);
+    setPreferred(initialBadges.includes("preferred"));
+    setVerified(initialBadges.includes("verified"));
+  }, [initialQuery, initialCategory, initialLocation, initialBadgesKey]);
+
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
       const params = new URLSearchParams(searchParams.toString());
@@ -59,51 +80,81 @@ export function FilterBar({
         }
       }
       params.delete("page");
-      const query = params.toString();
+      const next = params.toString();
       startTransition(() => {
-        router.push(query ? `${pathname}?${query}` : pathname);
+        router.push(next ? `${pathname}?${next}` : pathname);
       });
     },
     [pathname, router, searchParams],
   );
 
-  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const q = String(formData.get("q") ?? "").trim();
-    const category = String(formData.get("category") ?? "");
-    const location = String(formData.get("location") ?? "");
-    const preferred = formData.get("badge-preferred") === "on";
-    const verified = formData.get("badge-verified") === "on";
-    const badges = [
-      preferred ? "preferred" : null,
-      verified ? "verified" : null,
-    ]
-      .filter(Boolean)
-      .join(",");
+  const pushFilters = useCallback(
+    (overrides: {
+      q?: string;
+      category?: string;
+      location?: string;
+      preferred?: boolean;
+      verified?: boolean;
+    }) => {
+      const nextQuery = overrides.q ?? query;
+      const nextCategory = overrides.category ?? category;
+      const nextLocation = overrides.location ?? location;
+      const nextPreferred = overrides.preferred ?? preferred;
+      const nextVerified = overrides.verified ?? verified;
 
-    updateParams({
-      q: q || null,
-      category: category || null,
-      location: location || null,
-      badges: badges || null,
-    });
-  };
+      updateParams({
+        q: nextQuery.trim() || null,
+        category: nextCategory || null,
+        location: nextLocation || null,
+        badges: badgesParam(nextPreferred, nextVerified),
+      });
+    },
+    [category, location, preferred, query, updateParams, verified],
+  );
+
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (query === initialQuery) {
+      return undefined;
+    }
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      pushFilters({ q: query });
+    }, 350);
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+      }
+    };
+  }, [query, initialQuery, pushFilters]);
 
   const onClear = () => {
+    setQuery("");
+    setCategory("");
+    setLocation("");
+    setPreferred(false);
+    setVerified(false);
     startTransition(() => {
       router.push(`/${locale}/vendors`);
     });
   };
 
-  // One compact horizontal bar (search · category · location · trust chips ·
-  // apply) instead of a stacked form block; wraps on phones.
+  const chipClass = (active: boolean) =>
+    [
+      "inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-3.5 text-sm font-medium transition-colors",
+      active
+        ? "border-primary bg-primary-tint text-primary-deep"
+        : "border-border bg-surface text-text hover:border-primary/60",
+    ].join(" ");
+
   return (
-    <form
-      onSubmit={onSubmit}
+    <div
       className="flex flex-wrap items-center gap-2"
       aria-busy={isPending}
       aria-label={labels.heading}
+      data-testid="directory-filter-bar"
     >
       <label className="relative min-w-0 flex-1 basis-full sm:basis-64">
         <span className="sr-only">{labels.searchPlaceholder}</span>
@@ -119,20 +170,24 @@ export function FilterBar({
           <path d="M20 20l-3-3" />
         </svg>
         <input
-          name="q"
           type="search"
-          defaultValue={initialQuery}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
           placeholder={labels.searchPlaceholder}
           className="min-h-11 w-full rounded-pill border border-border bg-surface pl-10 pr-4 text-sm text-text placeholder:text-text-3 focus:border-primary focus:outline-none"
         />
       </label>
 
-      <label className="shrink-0">
+      <label className="min-w-0 max-w-full shrink-0">
         <span className="sr-only">{labels.category}</span>
         <select
-          name="category"
-          defaultValue={initialCategory}
-          className="min-h-11 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
+          value={category}
+          onChange={(event) => {
+            const value = event.target.value;
+            setCategory(value);
+            pushFilters({ category: value });
+          }}
+          className="min-h-11 w-full max-w-full min-w-0 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
         >
           <option value="">{labels.allCategories}</option>
           {categoryOptions.map((option) => (
@@ -143,12 +198,16 @@ export function FilterBar({
         </select>
       </label>
 
-      <label className="shrink-0">
+      <label className="min-w-0 max-w-full shrink-0">
         <span className="sr-only">{labels.location}</span>
         <select
-          name="location"
-          defaultValue={initialLocation}
-          className="min-h-11 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
+          value={location}
+          onChange={(event) => {
+            const value = event.target.value;
+            setLocation(value);
+            pushFilters({ location: value });
+          }}
+          className="min-h-11 w-full max-w-full min-w-0 shrink-0 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text focus:border-primary focus:outline-none"
         >
           <option value="">{labels.allLocations}</option>
           {locationOptions.map((option) => (
@@ -161,41 +220,39 @@ export function FilterBar({
 
       <fieldset className="m-0 flex shrink-0 items-center gap-2 border-0 p-0">
         <legend className="sr-only">{labels.badges}</legend>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text has-[:checked]:border-primary has-[:checked]:bg-primary-tint has-[:checked]:text-primary-deep">
-          <input
-            type="checkbox"
-            name="badge-verified"
-            defaultChecked={initialBadges.includes("verified")}
-            className="h-4 w-4 accent-[var(--primary)]"
-          />
-          {labels.verified}
-        </label>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text has-[:checked]:border-primary has-[:checked]:bg-primary-tint has-[:checked]:text-primary-deep">
-          <input
-            type="checkbox"
-            name="badge-preferred"
-            defaultChecked={initialBadges.includes("preferred")}
-            className="h-4 w-4 accent-[var(--primary)]"
-          />
-          {labels.preferred}
-        </label>
-      </fieldset>
-
-      <div className="flex shrink-0 gap-2">
         <button
-          type="submit"
-          className="inline-flex min-h-11 items-center rounded-pill bg-primary px-5 text-sm font-semibold text-[var(--primary-btn-fg)] hover:bg-[var(--primary-btn-hover)]"
+          type="button"
+          aria-pressed={verified}
+          className={chipClass(verified)}
+          onClick={() => {
+            const next = !verified;
+            setVerified(next);
+            pushFilters({ verified: next });
+          }}
         >
-          {labels.apply}
+          {labels.verified}
         </button>
         <button
           type="button"
-          onClick={onClear}
-          className="inline-flex min-h-11 items-center rounded-pill px-3 text-sm font-medium text-text-2 hover:text-text"
+          aria-pressed={preferred}
+          className={chipClass(preferred)}
+          onClick={() => {
+            const next = !preferred;
+            setPreferred(next);
+            pushFilters({ preferred: next });
+          }}
         >
-          {labels.clear}
+          {labels.preferred}
         </button>
-      </div>
-    </form>
+      </fieldset>
+
+      <button
+        type="button"
+        onClick={onClear}
+        className="inline-flex min-h-11 shrink-0 items-center rounded-pill px-3 text-sm font-medium text-text-2 hover:text-text"
+      >
+        {labels.clear}
+      </button>
+    </div>
   );
 }

@@ -97,6 +97,34 @@ export function isMalformedCategoryPayload(rows: unknown): boolean {
  * Display name for a category slug from category rows (the data's own `name`, e.g.
  * "Men's Clothing"), falling back to a title-cased slug only when the row is unknown.
  */
+export type CategoryBreadcrumbCrumb = {
+  slug: string;
+  name: string;
+  /** URL slug segments under `/c/` (e.g. `["electronics", "phones"]`). */
+  slugParts: string[];
+};
+
+/**
+ * One crumb per segment of a nested category path (parent → child).
+ */
+export function buildCategoryBreadcrumbCrumbs(
+  rows: ReadonlyArray<Pick<CategoryRecord, "name" | "slug">>,
+  slugParts: readonly string[],
+): CategoryBreadcrumbCrumb[] {
+  const crumbs: CategoryBreadcrumbCrumb[] = [];
+  const normalized = slugParts.filter((part) => part.trim().length > 0);
+  for (let index = 0; index < normalized.length; index += 1) {
+    const slug = normalized[index] as string;
+    const parts = normalized.slice(0, index + 1);
+    crumbs.push({
+      slug,
+      name: categoryDisplayName(rows, slug),
+      slugParts: [...parts],
+    });
+  }
+  return crumbs;
+}
+
 export function categoryDisplayName(
   rows: ReadonlyArray<Pick<CategoryRecord, "name" | "slug">>,
   slug: string | undefined,

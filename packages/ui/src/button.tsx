@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "onPanel";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -20,6 +20,9 @@ export const buttonVariantClasses: Record<ButtonVariant, string> = {
   ghost: "bg-transparent text-primary hover:bg-primary-tint disabled:text-text-3",
   destructive:
     "bg-danger text-on-danger hover:opacity-90 disabled:bg-text-3 disabled:text-surface disabled:opacity-60",
+  /** Inverted button for dark panels (bg-panel). Styles live in base.css (`.v-btn-on-panel`)
+   *  because packages/ui utilities are not scanned by the apps' Tailwind builds. */
+  onPanel: "v-btn-on-panel",
 };
 
 export const buttonSizeClasses: Record<ButtonSize, string> = {
@@ -34,7 +37,8 @@ export const buttonBaseClasses =
   "transition-[background-color,box-shadow,opacity,transform] duration-fast ease-std " +
   "active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 " +
   "focus-visible:outline-none focus-visible:shadow-focusRing " +
-  "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100";
+  "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 " +
+  "aria-disabled:cursor-progress aria-disabled:active:scale-100";
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -57,13 +61,16 @@ export function Button({
   "aria-label": ariaLabel,
   ...rest
 }: ButtonProps) {
-  const isDisabled = disabled || loading;
+  // While loading we keep the button focusable (aria-disabled, not `disabled`) so keyboard
+  // and screen-reader users do not lose focus; clicks are swallowed below.
+  const isDisabled = disabled;
 
   return (
     <button
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
       aria-label={loading ? loadingLabel : ariaLabel}
       className={cx(
         buttonBaseClasses,
@@ -71,7 +78,7 @@ export function Button({
         buttonSizeClasses[size],
         className,
       )}
-      onClick={loading ? undefined : onClick}
+      onClick={loading ? (e) => e.preventDefault() : onClick}
       {...rest}
     >
       {loading ? (

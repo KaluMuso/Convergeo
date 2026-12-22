@@ -182,6 +182,49 @@ describe("buy-box helpers", () => {
   });
 });
 
+describe("BuyBox — quantity tier price", () => {
+  const tiered: BuyBoxListing = {
+    ...inStockListing,
+    priceNgwee: 50_000,
+    moq: 10,
+    stockQty: 500,
+    priceTiers: [
+      { minQty: 5, priceNgwee: 48_000 },
+      { minQty: 12, priceNgwee: 45_000 },
+    ],
+  };
+
+  it("shows the tier price for the starting quantity and follows the stepper", async () => {
+    const user = userEvent.setup();
+    render(
+      <BuyBox listing={tiered} labels={labels} pickupLabels={pickupLabels} singleVendor={false} />,
+    );
+    // MOQ 10 already qualifies for the 5+ tier.
+    expect(screen.getByTestId("pdp-price")).toHaveTextContent("K480.00");
+    await user.click(screen.getByTestId("pdp-qty-increase"));
+    await user.click(screen.getByTestId("pdp-qty-increase"));
+    expect(screen.getByTestId("pdp-qty-value")).toHaveTextContent("12");
+    expect(screen.getByTestId("pdp-price")).toHaveTextContent("K450.00");
+    expect(screen.getByTestId("pdp-total-pay-breakdown")).toHaveTextContent("K5,400.00");
+  });
+});
+
+describe("BuyBox — wholesale quantities above the retail cap", () => {
+  it("starts at an MOQ above 99 and can reach higher tiers", () => {
+    const listing: BuyBoxListing = {
+      ...inStockListing,
+      stockMode: "always_available",
+      stockQty: null,
+      moq: 100,
+      priceTiers: [{ minQty: 250, priceNgwee: 400_000 }],
+    };
+    expect(clampQuantity(100, listing)).toBe(100);
+    expect(getMaxQuantity(listing)).toBe(250);
+    expect(getMaxQuantity({ ...listing, priceTiers: undefined })).toBe(100);
+    expect(getMaxQuantity({ ...inStockListing, stockMode: "always_available" })).toBe(99);
+  });
+});
+
 describe("BuyBox", () => {
   it("renders in-stock state with working stepper", async () => {
     const user = userEvent.setup();
@@ -222,6 +265,25 @@ describe("BuyBox", () => {
     });
   });
 
+  it("hides cash on delivery until pay_at_door is on", () => {
+    const affordable = { ...inStockListing, priceNgwee: 20_000 };
+    const { unmount } = render(
+      <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    unmount();
+    render(
+      <BuyBox
+        listing={affordable}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
+  });
+
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {
     render(
       <BuyBox
@@ -233,15 +295,44 @@ describe("BuyBox", () => {
     );
 
     expect(screen.getByTestId("pdp-stock-state")).toHaveTextContent("Out of stock");
+    // The state sits beside the price, and no delivery/total estimate is shown.
+    expect(screen.getByTestId("pdp-stock-state").parentElement).toBe(
+      screen.getByTestId("price-block")?.parentElement ?? null,
+    );
+    expect(screen.queryByTestId("pdp-total-pay-breakdown")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pdp-payment-methods")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pdp-qty-decrease")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pdp-add-to-cart")).not.toBeInTheDocument();
     // Lazy chunk (next/dynamic) — wait for it.
     expect(await screen.findByTestId("pdp-notify-me", {}, { timeout: 5000 })).toBeInTheDocument();
+    // No related rail on the page: "See similar items" must not be offered.
     expect(
       screen.getByTestId("pdp-out-of-stock").querySelector('a[href="#pdp-related"]'),
-    ).not.toBeNull();
+    ).toBeNull();
     expect(screen.getByTestId("pdp-single-vendor")).toBeInTheDocument();
   });
+
+  it("offers See similar items once the related rail has rendered", async () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="pdp-related"><section data-testid="pdp-related"></section></div>',
+    );
+    render(
+      <BuyBox
+        listing={outOfStockListing}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+      />,
+    );
+    await waitFor(
+      () => {
+        expect(document.querySelector('a[href="#pdp-related"]')).not.toBeNull();
+      },
+      { timeout: 8000 },
+    );
+    document.getElementById("pdp-related")?.remove();
+  }, 15_000);
 
   it("surfaces preferred seller at the purchase moment", () => {
     render(

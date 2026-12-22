@@ -9,27 +9,34 @@
       "unknownUser": "Connecté",
       "roleLine": "Rôle : {role}",
       "roles": {
-        "superadmin": "Super admin",
-        "admin": "Admin",
+        "superadmin": "Super administrateur",
+        "admin": "Administrateur",
         "custom": "Rôle personnalisé"
       }
     },
     "density": {
-      "label": "Switch to {mode} density",
-      "comfortable": "Comfortable",
-      "compact": "Compact",
-      "comfortableShort": "Comfort",
-      "compactShort": "Compact"
+      "label": "Passer à la densité {mode}",
+      "comfortable": "Confortable",
+      "compact": "Compacte",
+      "comfortableShort": "Confort",
+      "compactShort": "Compacte"
     },
     "commandPalette": {
-      "title": "Jump to admin tool",
-      "open": "Search tools",
-      "placeholder": "Jump to a tool…",
-      "hint": "Navigation only — type to filter tools you can access.",
-      "close": "Close",
-      "noResults": "No tools match that search.",
+      "title": "Accéder à un outil d'administration",
+      "open": "Rechercher des outils",
+      "placeholder": "Accéder à un outil…",
+      "hint": "Navigation uniquement — saisissez du texte pour filtrer les outils auxquels vous avez accès.",
+      "close": "Fermer",
+      "noResults": "Aucun outil ne correspond à cette recherche.",
       "shortcut": "⌘K"
-    }
+    },
+    "navAriaLabel": "Navigation d'administration",
+    "mobileNavLabel": "Menu d'administration",
+    "mobileMenuTitle": "Tous les outils d'administration",
+    "mobileMenuClose": "Fermer",
+    "permissionError": "Impossible de vérifier les autorisations d'administrateur.",
+    "permissionChecking": "Vérification des autorisations…",
+    "permissionDenied": "Vous n'avez pas accès à cette section d'administration."
   },
   "nav": {
     "home": "Tableau de bord",
@@ -41,12 +48,12 @@
     "orders": "Commandes",
     "dispatch": "Livraisons",
     "config": "Configuration",
-    "merch": "Merchandising",
+    "merch": "Marchandisage",
     "translations": "Traductions",
-    "support": "Support",
+    "support": "Assistance",
     "events": "Événements à haute valeur",
-    "homeFeed": "Home feed",
-    "advertising": "Advertising",
+    "homeFeed": "Fil d'accueil",
+    "advertising": "Publicité",
     "accounts": "Comptes admin",
     "auditLog": "Journal d'audit",
     "offers": "Offres",
@@ -55,21 +62,36 @@
     "extras": "Demandes d'options",
     "trials": "Essais gratuits",
     "importRequests": "Demandes d'importation",
+    "vendorListingPack": "Pack listings vendeur",
     "madeInZambia": "Fabriqué en Zambie",
-    "askAudit": "Audit Ask Vergeo"
+    "askAudit": "Audit Ask Vergeo",
+    "groups": {
+      "overview": "Aperçu",
+      "trust": "Confiance et sécurité",
+      "commerce": "Opérations commerciales",
+      "platform": "Plateforme"
+    },
+    "moderationPendingBadge": "{count, plural, one {# produit en attente} other {# produits en attente}}",
+    "catalog": "Contrôle du catalogue",
+    "theme": "Préréglages de thème",
+    "intake": "Réception WhatsApp",
+    "clips": "Modération des clips",
+    "roles": "Rôles d'administrateur",
+    "services": "Services",
+    "inventory": "Inventaire"
   },
   "boards": {
     "states": {
       "accounts": {
-        "emptyTitle": "No admin accounts",
-        "emptyBody": "When someone is granted an admin role they appear here. Use Manage roles to add one."
+        "emptyTitle": "Aucun compte administrateur",
+        "emptyBody": "Lorsqu'un rôle d'administrateur est attribué à une personne, elle apparaît ici. Utilisez Gérer les rôles pour en ajouter une."
       },
       "support": {
-        "emptyTitle": "No matches",
-        "emptyBody": "Try another phone number, order ID, or customer name."
+        "emptyTitle": "Aucun résultat",
+        "emptyBody": "Essayez un autre numéro de téléphone, identifiant de commande ou nom de client."
       },
       "orders": {
-        "emptyTitle": "No orders match",
+        "emptyTitle": "Aucune commande correspondante",
         "emptyBody": "Widen your filters or clear them, then search again."
       }
     }
@@ -81,7 +103,9 @@
       "productsTitle": "Produits en double",
       "productsBody": "Examiner les candidats de fusion via l'API des doublons.",
       "flagsTitle": "Signalements",
-      "flagsBody": "Examiner les signalements d'authenticité et de politique."
+      "flagsBody": "Examiner les signalements d'authenticité et de politique.",
+      "canonicalTitle": "Approbation canonique",
+      "canonicalBody": "Approuvez ou rejetez les produits canoniques soumis par les vendeurs."
     },
     "config": {
       "title": "Configuration",
@@ -97,7 +121,11 @@
       "platformTitle": "Réglages de la plateforme",
       "platformBody": "Limites opérationnelles et paramètres plateforme.",
       "vendorPlansTitle": "Formules vendeurs",
-      "vendorPlansBody": "Prix des formules, limites d'annonces et de photos, et exceptions par vendeur."
+      "vendorPlansBody": "Prix des formules, limites d'annonces et de photos, et exceptions par vendeur.",
+      "busyModeTitle": "Mode haute affluence",
+      "busyModeBody": "Un commutateur (0 à 4) qui met en pause les fonctionnalités non essentielles lors des pics de trafic.",
+      "platformTpinTitle": "TPIN Convergeo",
+      "platformTpinBody": "Numéro de taxe sur le chiffre d'affaires imprimé sur les reçus et factures."
     }
   },
   "translations": {
@@ -149,7 +177,10 @@
       "notifications": "Serveur — modèles WhatsApp, SMS et e-mail",
       "account": "Client — compte et confidentialité",
       "ai": "Client — Ask Convergeo",
-      "marketing": "Client — à propos, contact, aide, vendre"
+      "marketing": "Client — à propos, contact, aide, vendre",
+      "clips": "Client — Fil Convergeo Clips, lecture et superposition achetable",
+      "customer": "Application client — chaînes partagées et interface",
+      "social": "Client — contacts, abonnements et découverte de personnes"
     },
     "addLanguage": {
       "title": "Ajouter une langue",
@@ -174,7 +205,10 @@
       "platform": "Réglages de la plateforme",
       "flags": "Fonctionnalités (drapeaux)",
       "categories": "Arborescence des catégories",
-      "vendorPlans": "Formules vendeurs"
+      "vendorPlans": "Formules vendeurs",
+      "areaPricing": "Tarification par zone",
+      "busyMode": "Mode haute affluence",
+      "platformTpin": "TPIN Convergeo"
     },
     "common": {
       "save": "Enregistrer les modifications",
@@ -214,7 +248,7 @@
       "subtitle": "Tranches et frais de livraison à Lusaka (ngwee).",
       "zoneKey": "Zone",
       "feeNgwee": "Frais (ngwee)",
-      "active": "Active"
+      "active": "Actif"
     },
     "platform": {
       "title": "Paramètres de la plateforme",
@@ -239,7 +273,8 @@
       "title": "Fonctionnalités (drapeaux)",
       "subtitle": "Activez ou désactivez des fonctionnalités sans déploiement.",
       "flag": "Fonctionnalité",
-      "enabled": "Statut"
+      "enabled": "Statut",
+      "saveError": "Impossible de mettre à jour cet indicateur. Réessayez."
     },
     "categories": {
       "title": "Arborescence des catégories",
@@ -311,11 +346,81 @@
         "generateFailed": "Échec de la génération d'image.",
         "suggestFailed": "Impossible de proposer le texte.",
         "translateFailed": "Traduction impossible."
-      }
+      },
+      "umbrellaTabsLabel": "Taxonomie du catalogue",
+      "umbrellaTabs": {
+        "product": "Catégories de produits",
+        "service": "Catégories de services",
+        "event": "Catégories d'événements"
+      },
+      "allowedLabel": "Autorisé",
+      "allowedHint": "Lorsque désactivée, la catégorie est interdite : masquée de la navigation client, des menus et des pages de catégories. Les fiches produits existantes restent visibles.",
+      "taxonomyAllowedHint": "Lorsque désactivée, la catégorie est bloquée (ou laissée en brouillon) : masquée des sélecteurs et de la navigation. Les fiches de services ou d'événements existantes restent visibles.",
+      "subcategoryLevel": "Sous-catégorie · niveau {level}"
     },
     "vendorPlans": {
       "title": "Formules vendeurs",
       "subtitle": "Limites d'annonces et de photos, fonctionnalités et prix mensuels. Les changements s'appliquent immédiatement et sont journalisés."
+    },
+    "areaPricing": {
+      "title": "Tarification par zone",
+      "subtitle": "Frais de livraison par paire de zones : formule, plages horaires et tableau des distances routières.",
+      "formulaTitle": "Formule de tarification",
+      "formulaHint": "Frais = tarif par km × km routiers × plage horaire × pluie + frais d'arrêt par boutique, arrondis au K5 supérieur. Les montants sont en ngwee (K1 = 100), les multiplicateurs en points de base (10000 = ×1,0).",
+      "basePerKm": "Tarif par km (ngwee)",
+      "stopFee": "Frais d'arrêt par boutique (ngwee)",
+      "minFee": "Frais minimums (ngwee)",
+      "maxFee": "Frais maximums par boutique (ngwee)",
+      "intraArea": "Trajet dans la même zone (mètres)",
+      "rainMultiplier": "Multiplicateur pluie (bps)",
+      "quoteTtl": "Durée de validité du devis (minutes)",
+      "zoneBounds": "Maintenir les frais entre le tarif de zone le moins cher et le plus cher",
+      "bandsTitle": "Plages horaires (heure de Lusaka)",
+      "bandStart": "À partir de",
+      "bandEnd": "À",
+      "bandMultiplier": "Multiplicateur (bps)",
+      "addBand": "Ajouter une plage",
+      "removeBand": "Supprimer",
+      "distancesTitle": "Distances routières",
+      "distancesHint": "De la zone de la boutique à la zone du client. Une ligne enregistrée est marquée comme manuelle et conservée lors d'une actualisation des distances.",
+      "fromArea": "Zone de la boutique",
+      "toArea": "Zone du client",
+      "roadKm": "Km routiers",
+      "minutes": "Minutes",
+      "source": "Origine",
+      "manual": "Modification manuelle",
+      "bothWays": "Enregistrer dans les deux sens"
+    },
+    "busyMode": {
+      "title": "Mode haute affluence",
+      "subtitle": "Lors des pics de trafic, mettez en pause les fonctionnalités non essentielles par paliers. La navigation, le panier, le paiement et les commandes ne sont jamais mis en pause. Prend effet sous environ 30 secondes et chaque changement est consigné dans le journal d'audit.",
+      "current": "Niveau actuel",
+      "apply": "Appliquer le niveau",
+      "applying": "Application…",
+      "level0": "0 · Normal — tout activé",
+      "level0Body": "Rien n'est en pause.",
+      "level1": "1 · Surveillance",
+      "level1Body": "Rien n'est en pause dans les applications. Mettez manuellement en pause les résumés et rappels n8n.",
+      "level2": "2 · Léger",
+      "level2Body": "La lecture automatique des clips s'arrête, les compteurs en direct et les bandeaux de recommandation sont masqués.",
+      "level3": "3 · Économie",
+      "level3Body": "Met aussi en pause Ask Vergeo, le fil d'accueil personnalisé (tout le monde reçoit le fil en cache) et la saisie semi-automatique de recherche.",
+      "level4": "4 · Protection",
+      "level4Body": "Met aussi en pause le fil Clips. Garde les connexions à la base de données libres pour les commandes."
+    },
+    "platformTpin": {
+      "title": "TPIN Convergeo",
+      "subtitle": "Numéro de taxe sur le chiffre d'affaires propre à Convergeo. Il s'imprime en pied de page des nouveaux reçus et factures. La TVA reste désactivée. Les documents déjà émis conservent ce qui y a été imprimé. Chaque changement est consigné dans le journal d'audit.",
+      "current": "TPIN actuel",
+      "notSet": "Non défini",
+      "label": "TPIN (10 chiffres)",
+      "reasonLabel": "Motif du changement",
+      "reasonHint": "Conservé dans le journal d'audit.",
+      "save": "Enregistrer le TPIN",
+      "saving": "Enregistrement…",
+      "clear": "Effacer le TPIN",
+      "invalid": "Saisissez exactement 10 chiffres.",
+      "reasonRequired": "Ajoutez un court motif (au moins 3 caractères)."
     }
   },
   "business": {
@@ -427,8 +532,34 @@
       "sla": {
         "on_track": "Dans les délais",
         "due_soon": "Échéance proche",
-        "overdue": "En retard"
-      }
+        "overdue": "En retard",
+        "unknown": "Inconnu"
+      },
+      "dialog": {
+        "title": "Examiner la soumission KYC",
+        "documents": "Documents téléversés",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "rejectReason": "Motif du rejet",
+        "rejectReasonPlaceholder": "Expliquez pourquoi cette soumission a été rejetée",
+        "cancel": "Annuler",
+        "submitting": "Enregistrement…",
+        "success": "Décision enregistrée.",
+        "failure": "Impossible d'enregistrer la décision.",
+        "noKycRecord": "Aucun dossier KYC n'est associé à ce vendeur.",
+        "loading": "Chargement des documents…",
+        "openFullReview": "Ouvrir l'examen complet",
+        "checklistHint": "Cochez chaque élément de la liste de contrôle pour activer Approuver.",
+        "adminOnly": "Seul un administrateur peut approuver un vendeur.",
+        "licenceNeedsFullReview": "Cette boutique nécessite une licence réglementaire. Ouvrez l'examen complet pour l'approuver.",
+        "rejectVisibleToVendor": "Le vendeur verra ce motif.",
+        "confirmApprove": "Approuver {vendor} ? Il sera notifié et pourra commencer à vendre.",
+        "approveConfirm": "Oui, approuver",
+        "rejectConfirm": "Rejeter et notifier le vendeur",
+        "back": "Retour",
+        "retry": "Réessayer"
+      },
+      "emptyHint": "Les nouvelles soumissions apparaîtront ici."
     },
     "detail": {
       "back": "Retour à la file",
@@ -488,7 +619,40 @@
       "success": "Décision enregistrée — le vendeur sera notifié.",
       "failure": "Impossible d'enregistrer la décision.",
       "notFound": "Introuvable",
-      "notFoundBody": "Ce dossier KYC n'existe pas ou a été supprimé."
+      "notFoundBody": "Ce dossier KYC n'existe pas ou a été supprimé.",
+      "licenseRequired": "Les vendeurs de niveau 2/3 doivent fournir une date d'expiration de licence réglementaire avant approbation.",
+      "expiryDate": "Date d'expiration de la licence",
+      "licenseBody": "Régulateur (organisme d'agrément)",
+      "regulatedClass": "Catégorie réglementée",
+      "licenceNumber": "Numéro de licence",
+      "licenseBodies": {
+        "PACRA": "PACRA",
+        "ZAMRA": "ZAMRA",
+        "HPCZ": "HPCZ",
+        "ZIEA": "ZIEA",
+        "RTSA": "RTSA",
+        "ZEMA": "ZEMA",
+        "ERB": "ERB",
+        "WARMA": "WARMA",
+        "TCZ": "TCZ",
+        "OTHER": "Autre"
+      },
+      "regulatedClasses": {
+        "pharmacy": "Pharmacie",
+        "agrochemicals": "Produits agrochimiques",
+        "alcohol": "Alcool",
+        "food": "Alimentation",
+        "financial_services": "Services financiers"
+      },
+      "reasonPlaceholder": "Choisir un motif…",
+      "freeTextRequired": "Expliquez le motif (obligatoire)",
+      "checklistHint": "Cochez chaque élément de la liste de contrôle pour activer Approuver.",
+      "vendorWillBeNotified": "{vendor} sera notifié de cette décision.",
+      "vendorSees": "Le vendeur verra :",
+      "vendorSeesEmpty": "(choisir un motif)",
+      "noDocuments": "Aucun document n'a été téléversé.",
+      "openFullSize": "Ouvrir en taille réelle",
+      "refreshDocs": "Actualiser les liens"
     },
     "reasons": {
       "blurry_document": "Le document est flou ou illisible",
@@ -496,6 +660,18 @@
       "expired_id": "La pièce d'identité semble expirée",
       "incomplete_submission": "La soumission est incomplète",
       "other": "Autre (précisez ci-dessous)"
+    },
+    "checklist": {
+      "title": "Liste de contrôle d'examen",
+      "progress": "{done} sur {total}",
+      "items": {
+        "nrcLegible": "La photo de la NRC est claire et lisible",
+        "nameMatches": "Le nom sur la NRC correspond au nom Mobile Money",
+        "selfieMatches": "Le selfie correspond à la photo de la NRC",
+        "notExpired": "La NRC n'est pas expirée"
+      },
+      "momoMatched": "Vérification automatique : les noms correspondent.",
+      "momoMismatch": "Vérification automatique : les noms ne correspondent pas."
     }
   },
   "moderation": {
@@ -561,8 +737,35 @@
       "dialog": {
         "details": "Détails du produit",
         "failureRetryHint": "Rien n'a été enregistré. Vérifiez votre connexion et réessayez, ou rechargez la page si l'erreur persiste.",
-        "failureReference": "Référence : {id}"
-      }
+        "failureReference": "Référence : {id}",
+        "title": "Examiner le produit canonique",
+        "images": "Images de la fiche",
+        "noImages": "Aucune image téléversée.",
+        "approve": "Approuver",
+        "reject": "Rejeter",
+        "rejectReason": "Motif du rejet",
+        "rejectReasonPlaceholder": "Expliquez pourquoi ce produit a été rejeté",
+        "cancel": "Annuler",
+        "submitting": "Enregistrement…",
+        "success": "Décision enregistrée.",
+        "failure": "Impossible d'enregistrer la décision."
+      },
+      "title": "Produits canoniques en attente",
+      "subtitle": "Produits soumis par les vendeurs en attente d'approbation avant d'apparaître dans le catalogue.",
+      "empty": "Aucun produit canonique en attente d'approbation.",
+      "loading": "Chargement de la file d'approbation…",
+      "error": "Impossible de charger la file d'approbation.",
+      "permissionDenied": "Autorisation refusée — rôle de modérateur requis.",
+      "permissionDeniedHint": "Connectez-vous avec un compte super-administrateur ou modérateur.",
+      "retry": "Réessayer",
+      "product": "Produit",
+      "vendor": "Vendeur",
+      "price": "Prix",
+      "submitted": "Soumis",
+      "review": "Examiner",
+      "approve": "Approuver",
+      "reject": "Rejeter",
+      "rejectReasonShort": "Motif (min. 3 caractères)"
     }
   },
   "flags": {
@@ -631,7 +834,7 @@
     }
   },
   "merch": {
-    "title": "Merchandising",
+    "title": "Marchandisage",
     "subtitle": "Composez la page d'accueil client — bannière principale, bannières, collections et plannings, sans déploiement.",
     "board": {
       "loading": "Chargement des emplacements…",
@@ -664,7 +867,14 @@
       "subtitleKey": "Clé du message de sous-titre",
       "imagePublicId": "Image principale (ID public Cloudinary)",
       "primaryCtaHref": "Lien du CTA principal",
-      "secondaryCtaHref": "Lien du CTA secondaire"
+      "secondaryCtaHref": "Lien du CTA secondaire",
+      "titleText": "Titre",
+      "subtitleText": "Sous-titre",
+      "image": "Image bannière",
+      "previewEyebrow": "Aperçu",
+      "previewTitle": "Achetez en Zambie",
+      "previewSubtitle": "Comparez les prix dans tout le pays",
+      "previewCta": "Acheter maintenant"
     },
     "banner": {
       "title": "Rangée de bannières",
@@ -685,7 +895,7 @@
       "queryType": "Type de requête",
       "queryListingIds": "ID des annonces (séparés par des virgules)",
       "queryCategory": "Slug de catégorie",
-      "queryTag": "Tag",
+      "queryTag": "Étiquette",
       "queryOrder": "Ordre de tri",
       "orderPosition": "Position",
       "orderNewest": "Plus récent",
@@ -698,7 +908,8 @@
       "flash_deal": "Offre flash",
       "events_row": "Rangée d'événements",
       "featured_collections": "Collections en vedette",
-      "category_grid": "Grille de catégories"
+      "category_grid": "Grille de catégories",
+      "mega_menu": "Méga-menu"
     },
     "common": {
       "save": "Enregistrer",
@@ -709,6 +920,26 @@
       "publishSuccess": "Publié sur la page d'accueil en production.",
       "publishFailure": "Impossible de publier.",
       "confirmPublish": "Publier le brouillon sur la page d'accueil en production ?"
+    },
+    "imagePicker": {
+      "upload": "Téléverser une image",
+      "replace": "Remplacer l'image",
+      "remove": "Supprimer",
+      "uploading": "Téléversement…",
+      "failure": "Échec du téléversement. Réessayez."
+    },
+    "megaMenu": {
+      "title": "Mis en avant dans le méga-menu",
+      "subtitle": "Sélectionnez jusqu'à six mini-produits et un bouton promotionnel dans le panneau Toutes les catégories.",
+      "addMini": "Ajouter un mini-produit mis en avant",
+      "removeMini": "Supprimer",
+      "miniTitle": "Titre",
+      "miniHref": "Lien",
+      "miniPrice": "Libellé de prix (facultatif)",
+      "promoText": "Texte promotionnel",
+      "promoCta": "Libellé du bouton promotionnel",
+      "promoHref": "Lien href promotionnel",
+      "previewHint": "Enregistrez un brouillon, puis ouvrez le lien d'aperçu client ci-dessus. Les changements du méga-menu apparaissent sur toute page boutique tant que ?merch_preview= est dans l'URL."
     }
   },
   "orders": {
@@ -750,7 +981,8 @@
       "showRecent": "Afficher les commandes récentes",
       "recentHeading": "Commandes récentes",
       "resultsHeading": "{count, plural, one {# commande trouvée} other {# commandes trouvées}}",
-      "loadMore": "Charger plus"
+      "loadMore": "Charger plus",
+      "emptyHint": "Vérifiez l'orthographe ou essayez avec moins de filtres."
     },
     "detail": {
       "back": "Retour à la recherche",
@@ -781,7 +1013,14 @@
         "delivery": "Livraison",
         "pickup": "Retrait"
       },
-      "untitledItem": "Article sans nom"
+      "untitledItem": "Article sans nom",
+      "cancelledBanner": "Cette commande a été annulée.",
+      "progressLabel": "Progression de la commande",
+      "stepDone": "Terminé :",
+      "stepCurrent": "En cours :",
+      "stepUpcoming": "À venir :",
+      "copyOrderId": "Copier l'ID de commande",
+      "advancedEscrow": "Avancé : blocage / déblocage manuel de séquestre"
     },
     "dispatch": {
       "title": "Expédition manuelle",
@@ -830,7 +1069,23 @@
       "submit": "Appliquer l'intervention",
       "submitting": "Application…",
       "success": "Statut mis à jour via la machine à états.",
-      "failure": "Transition rejetée ou échouée."
+      "failure": "Transition rejetée ou échouée.",
+      "refundQueuedNotSent": "Les versements sont désactivés pour le pilote. L'annulation signale cette commande pour une décision de remboursement dans le journal d'audit. Aucun remboursement n'est créé et aucun argent n'est envoyé.",
+      "statuses": {
+        "placed": "Passée",
+        "confirmed": "Confirmée",
+        "processing": "En traitement",
+        "ready": "Prête",
+        "shipped": "Expédiée",
+        "delivered": "Livrée",
+        "completed": "Terminée",
+        "cancelled": "Annulé"
+      },
+      "prepaidUnpaid": "Cette commande prépayée n'a aucun paiement réussi et ne peut donc pas avancer. Elle peut uniquement être annulée.",
+      "terminal": "Cette commande est terminée. Aucune autre action n'est possible.",
+      "useDispatchBelow": "L'expédition et la livraison sont enregistrées dans Expédition manuelle ci-dessous.",
+      "willChange": "Ceci fait passer la commande de {from} à {to}.",
+      "irreversible": "Ceci annule la commande et est irréversible."
     },
     "escrow": {
       "title": "Blocage / déblocage manuel en séquestre",
@@ -846,25 +1101,62 @@
       "confirmationMismatch": "La phrase de confirmation doit correspondre exactement.",
       "operation": "Opération",
       "operations": {
+        "choose": "Choisir une opération",
         "hold": "Bloquer en séquestre",
         "release": "Débloquer du séquestre"
       },
-      "amountNgwee": "Montant (ngwee)",
-      "amountPlaceholder": "Saisir le montant en ngwee (pas de valeur par défaut)",
+      "amountKwacha": "Montant (Kwacha)",
+      "amountPlaceholder": "Saisir le montant en Kwacha, ex. 150 ou 99.50 (pas de valeur par défaut)",
+      "amountPreview": "Vous allez enregistrer {amount}.",
+      "operationRequired": "Choisissez d'abord une opération.",
       "reason": "Motif",
       "confirmationPhrase": "Phrase de confirmation",
       "submit": "Enregistrer le séquestre manuel",
       "submitting": "Enregistrement…",
       "success": "Transaction de séquestre manuelle enregistrée.",
       "failure": "Impossible d'enregistrer le séquestre manuel — vérifiez les deux notes.",
-      "invalidAmount": "Saisissez un montant en ngwee positif.",
+      "invalidAmount": "Saisissez un montant en Kwacha tel que 150 ou 99.50.",
       "permissionDenied": "Permission refusée — rôle admin requis pour le séquestre manuel."
     },
     "timeline": {
       "empty": "Aucun événement dans la chronologie pour le moment.",
       "statusChange": "{from} → {to}",
       "missing": "—"
-    }
+    },
+    "delivery": {
+      "codZero": "Paiement à la livraison, plus rien à encaisser",
+      "title": "Livraison et espèces",
+      "titlePickup": "Retrait et espèces",
+      "collectLabel": "Espèces à encaisser",
+      "prepaidCollectNothing": "Prépayé. Rien à encaisser.",
+      "customer": "Client",
+      "copyPhone": "Copier le numéro de téléphone du client",
+      "whatsapp": "WhatsApp",
+      "noPhone": "Aucun numéro de téléphone enregistré.",
+      "dropoff": "Point de dépôt (repère et GPS)",
+      "copyAddress": "Copier l'adresse de dépôt",
+      "openMap": "Ouvrir la carte",
+      "noGps": "Aucun point GPS n'a été partagé.",
+      "loadingAddress": "Chargement de l'adresse depuis la demande de coursier…",
+      "addressNotOnOrder": "L'adresse est jointe dès qu'une demande de coursier existe pour cette commande.",
+      "openDispatchBoard": "Ouvrir le tableau d'expédition",
+      "addressFailed": "Impossible de charger l'adresse depuis la demande de coursier.",
+      "rider": "Coursier / livreur",
+      "courierRef": "Réf. {ref}",
+      "copyRiderPhone": "Copier le numéro WhatsApp du coursier",
+      "courierMessage": "Message au coursier (tel que le livreur le voit)",
+      "copyCourierMessage": "Copier le message au coursier",
+      "noRiderYet": "Aucun coursier n'a encore été demandé pour cette commande.",
+      "dispatchStatus": {
+        "requested": "Demandé",
+        "accepted": "Accepté",
+        "picked_up": "Récupérée",
+        "delivered": "Livrée",
+        "failed": "Échoué",
+        "cancelled": "Annulé"
+      }
+    },
+    "openDispatchBoard": "Tableau d'expédition des coursiers"
   },
   "accessDenied": {
     "title": "Accès refusé",
@@ -919,21 +1211,21 @@
       "hideDrillIn": "Masquer les détails",
       "mismatchAlert": "Écart détecté dans le grand livre — examinez les divergences.",
       "cleanDay": "Aucune divergence dans le dernier rapport.",
-      "evidenceState": "Evidence: {state}",
-      "version": "Report version {number}",
-      "accountCurrency": "Account {account} · {currency}",
+      "evidenceState": "Preuve : {state}",
+      "version": "Version du rapport {number}",
+      "accountCurrency": "Compte {account} · {currency}",
       "states": {
-        "missing": "No report",
-        "account_unconfigured": "Provider account is not configured",
-        "legacy_unbound": "Legacy report without account or version binding",
-        "invalid": "Invalid evidence",
-        "stale": "Report is older than the expected reporting day",
-        "unresolved": "Unresolved discrepancies",
-        "noncertifying": "Evidence does not certify reconciliation",
-        "current_clean": "Current certified clean evidence"
+        "missing": "Aucun rapport",
+        "account_unconfigured": "Le compte du fournisseur n'est pas configuré",
+        "legacy_unbound": "Rapport hérité sans liaison de compte ni de version",
+        "invalid": "Preuve non valide",
+        "stale": "Le rapport est antérieur au jour de rapport attendu",
+        "unresolved": "Écarts non résolus",
+        "noncertifying": "La preuve ne certifie pas le rapprochement",
+        "current_clean": "Preuve propre certifiée actuelle"
       },
-      "provenanceBound": "Immutable report bound to the configured provider account",
-      "provenanceLegacy": "Legacy evidence without account or version binding"
+      "provenanceBound": "Rapport immuable lié au compte fournisseur configuré",
+      "provenanceLegacy": "Preuve héritée sans liaison de compte ni de version"
     },
     "orders": {
       "title": "Commandes par statut",
@@ -948,7 +1240,8 @@
         "delivered": "Livrée",
         "completed": "Terminée",
         "cancelled": "Annulée"
-      }
+      },
+      "openQueue": "Ouvrir les opérations de commandes"
     },
     "counts": {
       "title": "Taille du catalogue",
@@ -958,7 +1251,7 @@
       "products": "Produits"
     },
     "aiUsage": {
-      "title": "Ask Convergeo AI",
+      "title": "Demander à Convergeo AI",
       "subtitle": "Dépenses mensuelles par rapport au plafond de la plateforme",
       "noData": "Compteur d'utilisation indisponible",
       "noDataHint": "ask_spend_monthly n'a pas pu être lu. Le plafond reste ${cap}/mois — ce n'est pas une dépense inventée.",
@@ -974,10 +1267,16 @@
         "checkout_completed": "Paiements terminés",
         "orders_placed": "Commandes passées",
         "orders_completed": "Commandes terminées"
-      }
+      },
+      "conversion": "{pct}%",
+      "conversionAria": "{pct}% des paiements démarrés"
     },
     "financeWithheldTitle": "Chiffres financiers masqués",
-    "financeWithheldBody": "Le séquestre, les montants dus et le rapprochement exigent la permission finance.read. Demandez-la à un superadmin si votre travail l'exige."
+    "financeWithheldBody": "Le séquestre, les montants dus et le rapprochement exigent la permission finance.read. Demandez-la à un superadmin si votre travail l'exige.",
+    "priorityHeading": "Nécessite votre attention",
+    "priorityHint": "Risque financier, engagements de versement et état du pipeline des commandes.",
+    "metricsHeading": "Indicateurs de la plateforme",
+    "metricsHint": "Santé du catalogue, utilisation de l'IA et aperçu de l'entonnoir."
   },
   "disputes": {
     "title": "Console des litiges",
@@ -1002,8 +1301,11 @@
       "sla": {
         "on_track": "Dans les délais",
         "due_soon": "Échéance proche",
-        "overdue": "En retard"
-      }
+        "overdue": "En retard",
+        "unknown": "Inconnu"
+      },
+      "payoutsOffBanner": "Les versements automatisés et les remboursements clients sont désactivés. Vous pouvez examiner les litiges et débloquer les fonds pour le vendeur ; les décisions de remboursement au client restent indisponibles tant que les versements ne sont pas activés.",
+      "emptyHint": "Les nouveaux litiges apparaîtront ici, du plus ancien au plus récent."
     },
     "detail": {
       "back": "Retour à la file d'attente",
@@ -1050,9 +1352,9 @@
         "subtitle": "Choisissez une issue — les mouvements de fonds passent par le résolveur de litiges (note obligatoire).",
         "outcome": "Issue",
         "fullRefund": "Remboursement complet au client",
-        "partialRefund": "Remboursement partiel (ngwee) + libération du solde",
+        "partialRefund": "Remboursement partiel + libération du solde",
         "release": "Libérer au vendeur",
-        "partialAmount": "Remboursement partiel (ngwee, max {max})",
+        "partialAmount": "Remboursement partiel (kwacha, max {max})",
         "customerMomo": "Numéro mobile money du client",
         "customerRail": "Réseau mobile money",
         "rails": {
@@ -1062,6 +1364,7 @@
         },
         "note": "Note de décision (obligatoire)",
         "noteRequired": "Une note de décision est requise.",
+        "decisionRequired": "Choisissez un résultat avant de continuer.",
         "partialRequired": "Saisissez un montant de remboursement partiel valide.",
         "partialTooHigh": "Le remboursement partiel ne peut pas dépasser {max}.",
         "refundToPayer": "Le remboursement est envoyé au numéro mobile money qui a payé cette commande.",
@@ -1071,7 +1374,26 @@
         "submitting": "Traitement…",
         "success": "Décision enregistrée — les parties seront notifiées.",
         "failure": "Impossible d'enregistrer la décision.",
-        "alreadyResolved": "Ce litige a déjà été résolu."
+        "alreadyResolved": "Ce litige a déjà été résolu.",
+        "payoutsOffTitle": "Les remboursements sont désactivés pour le pilote",
+        "payoutsOffBody": "Aucun argent n'est envoyé aux clients tant que les versements sont désactivés, les options de remboursement sont donc indisponibles. Le déblocage au vendeur reste possible.",
+        "confirmSummary": {
+          "full_refund": "Rembourser {amount} au client. Le litige est clôturé.",
+          "partial_refund": "Rembourser {amount} au client et débloquer le reste pour le vendeur. Le litige est clôturé.",
+          "release": "Débloquer les fonds sous séquestre pour le vendeur. Le litige est clôturé."
+        },
+        "refundUnavailablePayoutsDisabled": "Les remboursements sont indisponibles tant que les versements sont désactivés. Aucun fonds n'a été déplacé — choisissez Débloquer pour le vendeur ou réessayez une fois les versements activés.",
+        "amountPreview": "Vous avez saisi {amount}",
+        "review": "Examiner la décision",
+        "confirmTitle": "Confirmer la décision du litige",
+        "noteRecorded": "Votre note de décision est enregistrée sur le litige et dans le journal d'audit.",
+        "escalateIntro": "Ce litige doit être passé en examen avant qu'une décision puisse être enregistrée. L'escalade ne déplace aucun fonds.",
+        "escalateNote": "Note d'escalade (obligatoire)",
+        "escalateNoteRequired": "Une note d'escalade est obligatoire.",
+        "escalate": "Escalader pour examen",
+        "escalateFailure": "Impossible d'escalader le litige.",
+        "escalateSuccess": "Litige passé en examen. Vous pouvez maintenant enregistrer une décision.",
+        "refundTo": "Rembourser sur {momo} ({rail})"
       }
     }
   },
@@ -1166,101 +1488,101 @@
     }
   },
   "homeFeed": {
-    "title": "Home feed",
-    "subtitle": "Order, schedule and target the sections of the customer home page. Empty sections are hidden automatically.",
-    "loading": "Loading sections…",
-    "loadError": "Could not load feed sections.",
-    "retry": "Retry",
-    "create": "New section",
-    "preview": "Preview as guest",
-    "saveOrder": "Save order",
-    "orderSaved": "Order saved",
-    "hint": "Times use your browser clock; the feed is evaluated in UTC and shown in Africa/Lusaka.",
+    "title": "Fil d'accueil",
+    "subtitle": "Ordonnez, planifiez et ciblez les sections de la page d'accueil client. Les sections vides sont masquées automatiquement.",
+    "loading": "Chargement des sections…",
+    "loadError": "Impossible de charger les sections du fil.",
+    "retry": "Réessayer",
+    "create": "Nouvelle section",
+    "preview": "Aperçu invité",
+    "saveOrder": "Enregistrer l'ordre",
+    "orderSaved": "Ordre enregistré",
+    "hint": "Les heures utilisent l'horloge de votre navigateur ; le fil est évalué en UTC et affiché en Africa/Lusaka.",
     "columns": {
-      "order": "Order",
+      "order": "Commande",
       "key": "Section",
       "type": "Type",
-      "schedule": "Schedule",
-      "status": "Status"
+      "schedule": "Planning",
+      "status": "Statut"
     },
-    "moveUp": "Move {key} up",
-    "moveDown": "Move {key} down",
-    "arrowUp": "Up",
-    "arrowDown": "Down",
-    "scheduleOpen": "Always on",
+    "moveUp": "Monter {key}",
+    "moveDown": "Descendre {key}",
+    "arrowUp": "Monter",
+    "arrowDown": "Descendre",
+    "scheduleOpen": "Toujours actif",
     "scheduleRange": "{from} → {to}",
-    "live": "Live",
-    "scheduled": "Scheduled",
-    "disabled": "Disabled",
-    "edit": "Edit",
-    "enable": "Enable",
-    "disable": "Disable",
-    "delete": "Delete",
-    "confirmDelete": "Delete this section? This cannot be undone.",
-    "saved": "Section saved",
-    "saveError": "Could not save. Check the fields and try again.",
-    "editTitle": "Edit section",
-    "createTitle": "New section",
-    "save": "Save",
-    "cancel": "Cancel",
-    "previewError": "Could not build the preview.",
-    "previewTitle": "Guest preview (first page)",
-    "previewEmpty": "No section resolves to data right now.",
-    "previewCarousel": "{count} sponsored carousel slides live",
-    "previewAd": "sponsored by {advertiser}",
-    "previewCount": "{count} items",
+    "live": "En ligne",
+    "scheduled": "Programmée",
+    "disabled": "Désactivé",
+    "edit": "Modifier",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "delete": "Supprimer",
+    "confirmDelete": "Supprimer cette section ? Cette action est irréversible.",
+    "saved": "Section enregistrée",
+    "saveError": "Impossible d'enregistrer. Vérifiez les champs et réessayez.",
+    "editTitle": "Modifier la section",
+    "createTitle": "Nouvelle section",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "previewError": "Impossible de générer l'aperçu.",
+    "previewTitle": "Aperçu invité (première page)",
+    "previewEmpty": "Aucune section ne renvoie de données actuellement.",
+    "previewCarousel": "{count} diapositives de carrousel sponsorisées en ligne",
+    "previewAd": "sponsorisé par {advertiser}",
+    "previewCount": "{count} articles",
     "errors": {
-      "invalidPrice": "Enter a kwacha amount such as 100 or 99.50."
+      "invalidPrice": "Saisissez un montant en kwacha tel que 100 ou 99.50."
     },
     "fields": {
-      "key": "Key (snake_case)",
+      "key": "Clé (snake_case)",
       "type": "Type",
-      "layout": "Layout",
-      "titleKey": "Title message key (optional)",
-      "titleEn": "Title (English)",
-      "titleFr": "Title (French)",
-      "limit": "Max items",
-      "viewAll": "View-all link (internal path)",
-      "categoryPath": "Category path",
-      "listingIds": "Listing IDs (one per line)",
-      "withinDays": "Upcoming within days",
-      "rulePaths": "Category paths (comma separated)",
-      "rulePriceMax": "Max price (K)",
-      "ruleSort": "Sort",
-      "ruleKeywords": "Title keywords (comma separated)",
-      "ruleNewDays": "Listed within days",
-      "startsAt": "Starts",
-      "endsAt": "Ends",
-      "audience": "Audience",
-      "enabled": "Enabled"
+      "layout": "Mise en page",
+      "titleKey": "Clé de message du titre (facultatif)",
+      "titleEn": "Titre (anglais)",
+      "titleFr": "Titre (français)",
+      "limit": "Articles max.",
+      "viewAll": "Lien Voir tout (chemin interne)",
+      "categoryPath": "Chemin de catégorie",
+      "listingIds": "IDs de fiches (un par ligne)",
+      "withinDays": "À venir dans les prochains jours",
+      "rulePaths": "Chemins de catégories (séparés par des virgules)",
+      "rulePriceMax": "Prix max. (K)",
+      "ruleSort": "Trier",
+      "ruleKeywords": "Mots-clés du titre (séparés par des virgules)",
+      "ruleNewDays": "Mis en ligne dans les derniers jours",
+      "startsAt": "Commence",
+      "endsAt": "Fin",
+      "audience": "Public cible",
+      "enabled": "Activé"
     },
     "types": {
-      "category": "Category",
-      "collection": "Manual collection",
-      "rule": "Rule",
+      "category": "Catégorie",
+      "collection": "Collection manuelle",
+      "rule": "Règle",
       "services": "Services",
-      "events": "Events",
-      "vendors": "Top vendors",
-      "for_you": "For you",
-      "ad_slot": "Ad slot"
+      "events": "Événements",
+      "vendors": "Meilleurs vendeurs",
+      "for_you": "Pour vous",
+      "ad_slot": "Emplacement publicitaire"
     },
     "layouts": {
-      "rail": "Rail",
-      "grid": "Grid",
-      "banner": "Banner",
-      "ad": "Ad"
+      "rail": "Bandeau",
+      "grid": "Grille",
+      "banner": "Bannière",
+      "ad": "Pub"
     },
     "sorts": {
-      "relevance": "Relevance",
-      "newest": "Newest",
-      "cheapest": "Cheapest",
-      "top_rated": "Top rated",
-      "trending": "Trending by views"
+      "relevance": "Pertinence",
+      "newest": "Plus récent",
+      "cheapest": "Moins cher",
+      "top_rated": "Mieux notés",
+      "trending": "Tendances par vues"
     },
     "audiences": {
-      "all": "Everyone",
-      "guest": "Guests only",
-      "signed_in": "Signed-in only"
+      "all": "Tout le monde",
+      "guest": "Invités uniquement",
+      "signed_in": "Connectés uniquement"
     },
     "placeholders": {
       "path": "/c/electronics",
@@ -1268,87 +1590,125 @@
     }
   },
   "advertising": {
-    "title": "Advertising",
-    "subtitle": "Sponsored feed slots and carousel slides. Only enabled placements inside their window appear on the site.",
-    "loading": "Loading placements…",
-    "loadError": "Could not load placements.",
-    "retry": "Retry",
-    "create": "New placement",
-    "hint": "Payments are recorded only — no money moves here.",
-    "empty": "No placements yet.",
-    "created": "Placement created as draft",
-    "saveError": "Could not save. Check the fields and try again.",
-    "transitionError": "That status change is not allowed.",
-    "confirmEnd": "End this placement? Ended placements cannot be restarted.",
+    "title": "Publicité",
+    "subtitle": "Emplacements sponsorisés du fil et diapositives du carrousel. Seuls les placements activés dans leur plage horaire apparaissent sur le site.",
+    "loading": "Chargement des placements…",
+    "loadError": "Impossible de charger les placements.",
+    "retry": "Réessayer",
+    "create": "Nouveau placement",
+    "hint": "Les paiements sont enregistrés uniquement — aucun argent ne circule ici.",
+    "empty": "Aucun placement pour l'instant.",
+    "created": "Placement créé en brouillon",
+    "saveError": "Impossible d'enregistrer. Vérifiez les champs et réessayez.",
+    "transitionError": "Ce changement de statut n'est pas autorisé.",
+    "confirmEnd": "Terminer ce placement ? Les placements terminés ne peuvent pas être relancés.",
     "columns": {
-      "creative": "Creative",
-      "window": "Window",
-      "paid": "Paid",
-      "status": "Status",
-      "performance": "Last 30 days"
+      "creative": "Création",
+      "window": "Plage",
+      "paid": "Payé",
+      "status": "Statut",
+      "performance": "30 derniers jours"
     },
     "windowRange": "{from} → {to}",
-    "performance": "{impressions} views · {clicks} clicks · CTR {ctr}",
-    "enable": "Enable",
-    "disable": "Disable",
-    "createTitle": "New placement",
-    "save": "Save draft",
-    "cancel": "Cancel",
-    "ctaHint": "Internal path (e.g. /c/electronics) or an https link on an approved advertiser domain.",
+    "performance": "{impressions} vues · {clicks} clics · CTR {ctr}",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "createTitle": "Nouveau placement",
+    "save": "Enregistrer le brouillon",
+    "cancel": "Annuler",
+    "ctaHint": "Chemin interne (ex. /c/electronics) ou lien https sur un domaine d'annonceur approuvé.",
     "errors": {
-      "invalidAmount": "Enter a kwacha amount such as 1500 or 99.50.",
-      "invalidWindow": "End must be after start."
+      "invalidAmount": "Saisissez un montant en kwacha tel que 1500 ou 99.50.",
+      "invalidWindow": "La fin doit être postérieure au début.",
+      "targetNotVisible": "Cet élément n'est pas visible par les clients et ne peut donc pas être promu.",
+      "reasonRequired": "Saisissez un motif (au moins 3 caractères)."
     },
     "kinds": {
-      "vendor": "Vendor",
-      "business": "Business",
-      "external": "External company"
+      "vendor": "Vendeur",
+      "business": "Entreprises",
+      "external": "Entreprise externe"
     },
     "types": {
-      "feed_slot": "Feed slot",
-      "carousel_slide": "Carousel slide"
+      "feed_slot": "Emplacement du fil",
+      "carousel_slide": "Diapositive du carrousel"
     },
     "statuses": {
-      "draft": "Draft",
-      "scheduled": "Scheduled",
-      "active": "Active",
-      "paused": "Paused",
-      "ended": "Ended"
+      "draft": "Brouillon",
+      "scheduled": "Programmée",
+      "active": "Actif",
+      "paused": "En pause",
+      "ended": "Terminé"
     },
     "effective": {
-      "live": "Live now",
-      "upcoming": "Starts later",
-      "expired": "Window over",
-      "disabled": "Disabled",
-      "draft": "Not published",
-      "paused": "Paused",
-      "ended": "Ended"
+      "live": "En ligne maintenant",
+      "upcoming": "Démarre plus tard",
+      "expired": "Plage terminée",
+      "disabled": "Désactivé",
+      "draft": "Non publié",
+      "paused": "En pause",
+      "ended": "Terminé"
     },
     "actions": {
-      "scheduled": "Schedule",
-      "active": "Activate",
-      "paused": "Pause",
-      "draft": "Back to draft",
-      "ended": "End"
+      "scheduled": "Planning",
+      "active": "Activer",
+      "paused": "Suspendre",
+      "draft": "Remettre en brouillon",
+      "ended": "Terminer"
     },
     "fields": {
-      "advertiserKind": "Advertiser type",
-      "advertiserName": "Advertiser name",
-      "vendorId": "Vendor ID",
+      "advertiserKind": "Type d'annonceur",
+      "advertiserName": "Nom de l'annonceur",
+      "vendorId": "Identifiant vendeur",
       "placementType": "Placement",
-      "imagePublicId": "Cloudinary public ID",
-      "headline": "Headline",
-      "ctaLabel": "Button label",
-      "body": "Supporting text",
-      "ctaHref": "Link",
-      "startsAt": "Starts",
-      "endsAt": "Ends",
-      "paidAmount": "Amount paid (K)",
-      "paymentReference": "Payment reference",
-      "priority": "Priority (higher first)"
+      "imagePublicId": "ID public Cloudinary",
+      "headline": "Titre principal",
+      "ctaLabel": "Libellé du bouton",
+      "body": "Texte d'accompagnement",
+      "ctaHref": "Lien",
+      "startsAt": "Commence",
+      "endsAt": "Fin",
+      "paidAmount": "Montant payé (K)",
+      "paymentReference": "Référence de paiement",
+      "priority": "Priorité (la plus élevée d'abord)"
     },
     "placeholders": {
       "path": "/c/electronics"
+    },
+    "edit": "Modifier",
+    "editTitle": "Modifier le placement",
+    "saveChanges": "Enregistrer les modifications",
+    "updated": "Placement mis à jour",
+    "remove": "Supprimer",
+    "removeTitle": "Supprimer ce placement ?",
+    "removeSummary": "« {headline} » cesse immédiatement de s'afficher et est définitivement terminé. Son historique et ses statistiques sont conservés.",
+    "reasonLabel": "Motif (obligatoire, conservé dans le journal d'audit)",
+    "reasonPlaceholder": "ex. retrait de l'annonceur, mauvaise création",
+    "removed": "Placement supprimé",
+    "lusakaTime": "Les heures sont en Africa/Lusaka (CAT).",
+    "emptyBody": "Créez un placement pour promouvoir un produit, un service, un événement ou un vendeur sur le fil d'accueil ou le carrousel principal.",
+    "targetHidden": "Non affiché : l'élément promu est masqué, bloqué ou son vendeur est suspendu.",
+    "targetLabel": "Promeut {kind}",
+    "copyId": "Copier l'ID du placement",
+    "target": {
+      "title": "Que promeut cette annonce ?",
+      "kind": "Type de cible",
+      "none": "Rien (lien uniquement)",
+      "search": "Rechercher par nom",
+      "searchButton": "Rechercher",
+      "searching": "Recherche…",
+      "noResults": "Aucun résultat.",
+      "use": "Utiliser",
+      "selected": "Sélectionné : {label}",
+      "clear": "Effacer la cible",
+      "unavailable": "Masqué pour les clients",
+      "hint": "Les annonces avec une cible disparaissent automatiquement si la cible est masquée, bloquée ou si son vendeur est suspendu."
+    },
+    "targetKinds": {
+      "listing": "Annonce",
+      "product": "Produit",
+      "service": "Service",
+      "event": "Événement",
+      "vendor": "Vendeur"
     }
   },
   "auditLogUi": {
@@ -1393,7 +1753,11 @@
     "diffAfter": "Après",
     "raw": "Afficher les données brutes",
     "copyActorId": "Copier l’ID de l’auteur",
-    "copyResourceId": "Copier l’ID de la ressource"
+    "copyResourceId": "Copier l’ID de la ressource",
+    "loadingGrants": "Vérification de vos autorisations…",
+    "emptyTitle": "Aucune entrée d'audit",
+    "loadFailedTitle": "Impossible de charger le journal d'audit",
+    "loadFailedBody": "Réessayez ou effacez les filtres."
   },
   "accountsUi": {
     "title": "Comptes admin",
@@ -1434,7 +1798,14 @@
       "overview": "Vue d’ensemble",
       "search": "Recherche et demande",
       "products": "Produits et entonnoir",
-      "insights": "Analyses"
+      "insights": "Analyses",
+      "users": "Utilisateurs",
+      "growth": "Croissance",
+      "revenue": "Revenus",
+      "vendors": "Vendeurs",
+      "servicesEvents": "Services et événements",
+      "behaviour": "Comportement",
+      "performance": "Booster et retirer"
     },
     "range": {
       "label": "Période",
@@ -1525,7 +1896,204 @@
         "rollup_failed": "L’agrégation quotidienne a échoué pour le {day}.",
         "rollup_stale": "Les agrégations sont en retard (dernière : {day})."
       }
-    }
+    },
+    "dash": {
+      "revenue": {
+        "hint": "D'après le grand livre : commissions plus frais de livraison crédités à la plateforme, nets des annulations de remboursement.",
+        "refundsTitle": "Remboursements",
+        "title": "Revenus de la plateforme",
+        "platformRevenue": "Revenus de la plateforme",
+        "commission": "Commission",
+        "delivery": "Revenus de livraison",
+        "processingFees": "Frais de paiement",
+        "processingFeesHint": "Un coût, non déduit ci-dessus",
+        "ordersTitle": "Commandes",
+        "ordersHint": "La valeur des commandes correspond à ce que les clients ont payé pour les articles et la livraison. Ce n'est pas le revenu de la plateforme.",
+        "paidOrders": "Commandes payées",
+        "paidOrderValue": "Valeur des commandes payées",
+        "notRevenue": "Pas un revenu",
+        "averagePaidOrder": "Commande payée moyenne",
+        "takeRate": "Taux de prélèvement",
+        "cancelled": "Annulé",
+        "paidThenCancelled": "{n} après paiement",
+        "placed": "Commandes passées",
+        "refundsRequested": "Demandé",
+        "refundsCompleted": "Terminée",
+        "refundsOpen": "En cours",
+        "refundsFailed": "Échoué"
+      },
+      "performance": {
+        "contributionHint": "Ce que la plateforme conserve d'une commande payée : commission plus frais de livraison, moins les frais de paiement, le coursier et les remboursements.",
+        "refundLoss": "Perdu en remboursements",
+        "funnelTitle": "Entonnoir : vues vers commandes payées",
+        "funnelHint": "Vues de pages produit, ajouts au panier et commandes payées sur la période, avec acheteurs récurrents et de retour.",
+        "views": "Vues",
+        "carts": "Ajouter au panier",
+        "orders": "Commandes payées",
+        "customers": "Acheteurs",
+        "viewToOrder": "Vue vers commande",
+        "cartToOrder": "Panier vers commande",
+        "rateOfViews": "{rate} des vues",
+        "rateOfCarts": "{rate} des paniers",
+        "repeatRate": "Taux de réachat",
+        "repeatHint": "{n, plural, one {# acheteur} other {# acheteurs}} avec 2+ commandes sur la période",
+        "returningRate": "Acheteurs de retour",
+        "returningHint": "{n, plural, one {# acheteur} other {# acheteurs}} ayant déjà commandé auparavant",
+        "cohortsHint": "La rétention par cohorte mensuelle se trouve dans l'onglet Utilisateurs.",
+        "contributionTitle": "Contribution par commande",
+        "perOrder": "Contribution par commande",
+        "contributionTotal": "Contribution totale",
+        "margin": "De la valeur des commandes",
+        "negativeOrders": "Commandes déficitaires",
+        "ordersCount": "{n, plural, one {# commande payée} other {# commandes payées}}",
+        "commission": "Commission",
+        "deliveryFee": "Frais de livraison facturés",
+        "paymentFee": "Frais de paiement",
+        "courierCost": "Coût du coursier",
+        "gaps": "Pas encore dans ces chiffres : frais de paiement pour {fee, plural, one {# commande} other {# commandes}}, coût du coursier pour {courier, plural, one {# commande} other {# commandes}}.",
+        "entities": "{n, plural, =0 {Aucune activité sur la période} one {# avec activité} other {# avec activité}}",
+        "grain": {
+          "categories": "Catégories",
+          "products": "Produits",
+          "vendors": "Vendeurs",
+          "clips": "Vidéos courtes"
+        },
+        "ranking": {
+          "top": "Top : booster ce qui se vend",
+          "bottom": "Bas : visibilité sans ventes",
+          "hidden_gems": "Pépites cachées : se vendent dès qu'elles sont vues"
+        },
+        "rankingHint": {
+          "top": "Le plus de commandes payées sur la période.",
+          "bottom": "Au moins {views} vues, plus faible conversion vue-commande en premier. Corrigez, ajustez le prix ou retirez.",
+          "hidden_gems": "Au moins {orders} commandes payées, plus forte conversion vue-commande en premier. Donnez-leur plus de visibilité."
+        },
+        "name": "Nom",
+        "clipNote": "Les vues de clips sont des vues connectées d'au moins 3 secondes. Les commandes de clips sont des commandes payées dont l'acheteur a ajouté le produit au panier depuis le clip dans les {days} jours précédents.",
+        "viewsNote": "Les compteurs de vues sont tenus par jour UTC ; aux bords d'une période, jusqu'à deux heures de vues peuvent tomber sur le jour suivant ou précédent."
+      },
+      "subtitle": "Chiffres de la place de marché issus des commandes, paiements, grand livre, vendeurs, services et événements. Agrégats uniquement.",
+      "lusakaNote": "Les journées sont des jours calendaires Africa/Lusaka. Aujourd'hui et les vues sur 7 et 30 jours incluent aujourd'hui jusqu'ici.",
+      "noActivity": "Aucune activité sur cette période.",
+      "daily": "Par jour",
+      "permissionFinance": "Les revenus nécessitent l'autorisation finance.read ou finance.operate.",
+      "period": {
+        "today": "Aujourd'hui",
+        "7d": "7 jours",
+        "30d": "30 jours",
+        "custom": "Personnalisé",
+        "from": "À partir de",
+        "to": "À",
+        "apply": "Appliquer",
+        "customHint": "Choisissez un jour de début et de fin, puis cliquez sur Appliquer."
+      },
+      "export": {
+        "button": "Exporter en CSV",
+        "working": "Exportation…",
+        "done": "Export téléchargé. Il a été consigné dans le journal d'audit.",
+        "permission": "Vous n'avez pas l'autorisation d'exporter ce rapport.",
+        "error": "L'exportation a échoué. Réessayez."
+      },
+      "users": {
+        "title": "Comptes",
+        "hint": "Les clients inscrits excluent les comptes supprimés. Les vendeurs comptent chaque entreprise vendeuse.",
+        "customers": "Clients inscrits",
+        "vendors": "Vendeurs inscrits",
+        "activeVendors": "{n, plural, one {# actif} other {# actifs}}",
+        "newCustomers": "Nouveaux clients",
+        "newVendors": "Nouveaux vendeurs",
+        "registrations": "Nouvelles inscriptions",
+        "activityTitle": "Utilisateurs actifs",
+        "activityHint": "Visiteurs distincts (anonymes) et comptes connectés sur le jour, les 7 jours et les 30 jours se terminant le dernier jour de la période.",
+        "activityOff": "Les compteurs d'utilisateurs actifs nécessitent la collecte de données Analytics v2, qui est désactivée. Les inscriptions et achats ci-dessous ne sont pas affectés.",
+        "dau": "Actifs quotidiens",
+        "wau": "Actifs hebdomadaires",
+        "mau": "Actifs mensuels",
+        "signedIn": "{n} connectés",
+        "visitors": "Visiteurs",
+        "cohortsTitle": "Rétention d'achat",
+        "cohortsHint": "Clients regroupés par mois de leur première commande payée ; part ayant commandé de nouveau chaque mois suivant.",
+        "cohort": "Première commande",
+        "cohortSize": "Clients",
+        "monthN": "Mois {n}",
+        "small": "(petit)"
+      },
+      "growth": {
+        "title": "Croissance",
+        "hint": "Compteurs uniquement. Les commandes payées incluent celles annulées après paiement.",
+        "customers": "Nouveaux clients",
+        "vendors": "Nouveaux vendeurs",
+        "listings": "Nouvelles fiches",
+        "checkouts_started": "Paiements initiés",
+        "orders_placed": "Commandes passées",
+        "orders_paid": "Commandes payées",
+        "checkoutToPaid": "Paiement vers commande payée"
+      },
+      "vendors": {
+        "title": "Vendeurs",
+        "total": "Tous les vendeurs",
+        "active": "Actif",
+        "new": "Nouveaux sur la période",
+        "selling": "En vente",
+        "sellingHint": "Avec une commande payée sur la période",
+        "kycTitle": "Pipeline KYC",
+        "kycHint": "Compteurs sur la période ; les barres indiquent le dernier dossier KYC actuel de chaque vendeur.",
+        "kycSubmitted": "Soumis",
+        "kycApproved": "Approuvé",
+        "kycRejected": "Refusé",
+        "kycDecisionTime": "Délai moyen de décision",
+        "hours": "{n, plural, one {# heure} other {# heures}}",
+        "kycCurrent": "Dernier statut KYC",
+        "statusTitle": "Statut vendeur",
+        "status": "Statut",
+        "count": "Vendeurs",
+        "topTitle": "Meilleurs vendeurs",
+        "topHint": "Par commandes payées sur la période. Les notes correspondent à tous les avis publiés.",
+        "noReviews": "Aucun avis publié sur cette période.",
+        "ratings": "{n, plural, one {# avis} other {# avis}} sur la période, moyenne {avg} / 5",
+        "vendor": "Vendeur",
+        "itemSales": "Ventes d'articles",
+        "rating": "Note",
+        "ratingCell": "{avg} ({n})"
+      },
+      "kycStatus": {
+        "submitted": "Soumis",
+        "under_review": "En examen",
+        "approved": "Approuvé",
+        "rejected": "Refusé",
+        "suspended": "Suspendu",
+        "revoked": "Révoqué"
+      },
+      "vendorStatus": {
+        "draft": "Brouillon",
+        "pending_kyc": "KYC en attente",
+        "active": "Actif",
+        "suspended": "Suspendu",
+        "suspended_compliance": "Suspendu (conformité)"
+      },
+      "services": {
+        "title": "Services",
+        "hint": "Demandes de prestation, devis, fils de demandes et réservations démarrés sur la période.",
+        "activeListings": "Fiches de services actives",
+        "jobsPosted": "Demandes de prestation",
+        "quotes": "{submitted} devis, {accepted} acceptés",
+        "rfqOpened": "Demandes de devis",
+        "rfqProgress": "{quoted} chiffrés, {accepted} acceptés",
+        "bookings": "Réservations",
+        "bookingsPaid": "{n} payées"
+      },
+      "events": {
+        "title": "Événements",
+        "hint": "Billets émis et validations sur la période. Le taux de validation couvre les événements déjà commencés.",
+        "published": "Événements publiés",
+        "instances": "Dates d'événements",
+        "ticketsSold": "Billets vendus",
+        "checkIns": "Validations",
+        "checkInRate": "Taux de validation {rate}"
+      }
+    },
+    "financeWithheld": "Les montants financiers sont masqués : ils nécessitent l'autorisation finance.read ou finance.operate.",
+    "financeOnly": "Finance uniquement"
   },
   "dispatch": {
     "doorPayment": {
@@ -1560,6 +2128,220 @@
         "operatorUnsupported": "Seuls les numéros MTN et Airtel peuvent recevoir la demande.",
         "required": "La commande doit être payée avant la remise."
       }
+    },
+    "errors": {
+      "refundPathRequired": "Cette commande a été payée en ligne : la finance doit l'annuler et la rembourser.",
+      "generic": "Une erreur est survenue. Réessayez.",
+      "permissionDenied": "Vous n'avez pas l'autorisation pour cette action.",
+      "invalidTransition": "Cette étape n'est pas autorisée depuis le statut actuel. Actualisez le tableau.",
+      "handoverInvalid": "Code incorrect. {count, plural, one {# tentative restante} other {# tentatives restantes}} avant verrouillage.",
+      "handoverLocked": "Trop de codes erronés. La vérification est verrouillée pendant {minutes, plural, one {# minute} other {# minutes}}.",
+      "rateLimited": "Trop de tentatives. Patientez un instant puis réessayez.",
+      "codeFormat": "Saisissez le code à 6 chiffres.",
+      "podFormat": "Saisissez un public_id Cloudinary, pas une URL.",
+      "reasonRequired": "Ajoutez un motif.",
+      "disabled": "L'expédition des coursiers est désactivée.",
+      "zoneNotServed": "Ce coursier ne dessert pas la zone de livraison de la commande.",
+      "alreadyActive": "Cette commande a déjà une expédition de coursier.",
+      "paymentRequired": "La commande est prépayée et pas encore réglée — ne pas expédier.",
+      "orderNotReady": "La commande n'est pas encore prête pour un coursier.",
+      "courierInactive": "Ce coursier est inactif.",
+      "codRequired": "Saisissez le montant en espèces encaissé par le livreur.",
+      "codMismatch": "Les espèces encaissées diffèrent du montant dû. Ne l'enregistrez pas — signalez un écart.",
+      "codNotExpected": "Cette commande est prépayée ; aucun paiement en espèces ne doit être enregistré.",
+      "costNotAllowed": "Enregistrez le coût après que le coursier a récupéré le colis.",
+      "costFormat": "Saisissez le coût en kwacha, ex. 45.00.",
+      "handoverInvalidShort": "Ce code ne correspond pas.",
+      "handoverLockedShort": "Trop de codes erronés. Réessayez plus tard.",
+      "cashCap": "Ce coursier détient déjà trop d'espèces. Enregistrez d'abord son reversement.",
+      "attemptsExhausted": "Deux tentatives ont échoué. Retournez le colis à la boutique.",
+      "returnNotAllowed": "Un retour n'est possible qu'après un échec de livraison.",
+      "vendorSelfDelivery": "La boutique livre elle-même cette commande."
+    },
+    "returned": {
+      "help": "Annule la commande et remet le stock en place. Les commandes prépayées doivent aussi être remboursées par la finance.",
+      "noteLabel": "Note (facultative)",
+      "notePlaceholder": "ex. La boutique a recompté 3 articles retournés",
+      "success": "Retour clôturé : commande annulée et stock restauré."
+    },
+    "title": "Expédition des coursiers",
+    "subtitle": "Attribuez les commandes de livraison à Lusaka à un coursier, notifiez-le et clôturez chaque course avec le code de remise du client.",
+    "back": "Retour aux commandes",
+    "disabled": "L'expédition des coursiers est désactivée (indicateur courier_dispatch). Vous pouvez préparer des coursiers ci-dessous ; les actions d'expédition restent bloquées tant que l'indicateur n'est pas activé.",
+    "loading": "Chargement du tableau d'expédition…",
+    "error": "Impossible de charger le tableau d'expédition.",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "statuses": {
+      "requested": "Demandé",
+      "accepted": "Accepté",
+      "picked_up": "Récupérée",
+      "delivered": "Livrée",
+      "failed": "Échoué",
+      "cancelled": "Annulé"
+    },
+    "ready": {
+      "title": "Prêt pour le coursier ({count})",
+      "empty": "Aucune commande de livraison n'attend un coursier.",
+      "meta": "{vendor} · {zone} · {items, plural, one {# article} other {# articles}}",
+      "zoneUnknown": "aucune zone",
+      "cod": "Paiement à la livraison — encaisser {amount}",
+      "prepaid": "Prépayé",
+      "lastFailed": "Dernière tentative échouée : {reason}",
+      "courierLabel": "Coursier",
+      "chooseCourier": "Choisir un coursier",
+      "courierOption": "{name}",
+      "courierOptionPrice": "{name} — {price}",
+      "noCouriers": "Aucun coursier actif ne dessert cette zone. Ajoutez-en un ci-dessous.",
+      "assign": "Attribuer un coursier",
+      "assigning": "Attribution…",
+      "assigned": "Expédition créée. Notifiez maintenant le coursier.",
+      "groupTitle": "{count} boutiques → une adresse : {landmark}. Réservez un seul livreur.",
+      "pickupFrom": "Récupérer à : {branch}",
+      "dropTo": "Livrer à : {landmark}",
+      "parcelReady": "Colis scellé et prêt pour le livreur",
+      "notYetReady": "La boutique ne l'a pas encore marqué prêt — appelez avant d'envoyer un livreur",
+      "failedAttempts": "{count, plural, one {# tentative échouée} other {# tentatives échouées}} : renvoyer ou retourner à la boutique",
+      "multiBranch": "Les articles proviennent de plusieurs succursales — confirmez le point de retrait avec la boutique",
+      "sendAgain": "Renvoyer (tentative 2)",
+      "returnToShop": "Retourner à la boutique",
+      "area": "Quartier : {area}",
+      "workAddress": "Adresse professionnelle : livrer avant 16h45",
+      "openMaps": "Ouvrir l'itinéraire dans Google Maps"
+    },
+    "active": {
+      "title": "En cours ({count})",
+      "empty": "Aucune expédition en cours.",
+      "closedTitle": "Récemment clôturées",
+      "meta": "{courier} · {vendor}",
+      "requestedAgo": "Demandé il y a {minutes, plural, one {# minute} other {# minutes}}",
+      "stale": "Aucune acceptation après 45 minutes",
+      "notified": "Notifié {count, plural, one {# fois} other {# fois}}",
+      "courierRef": "Réf. coursier : {ref}",
+      "codDue": "Le livreur encaisse {amount}",
+      "prepaid": "Prépayé — le livreur n'encaisse rien",
+      "quoted": "Tarif du coursier : {amount}",
+      "failureReason": "Échec : {reason}",
+      "deliveredViaCode": "Livré — code de remise vérifié",
+      "deliveredViaPhoto": "Livré — photo de preuve de livraison",
+      "locked": "Remise verrouillée après trop de codes erronés",
+      "returnJob": "Retourner à la boutique",
+      "attempt": "Tentative de livraison {attempt}",
+      "cashHeld": "Le livreur détient {amount} en espèces (pas encore reversés)",
+      "cashRemitted": "{amount} en espèces reversés",
+      "actualCost": "Coût du coursier : {amount}"
+    },
+    "notify": {
+      "whatsapp": "Notifier le coursier (WhatsApp)",
+      "email": "Notifier le coursier (e-mail)",
+      "sending": "Mise en file d'attente…",
+      "queued": "Mis en file dans la boîte d'envoi ({channel}).",
+      "duplicate": "Déjà en file d'attente.",
+      "copy": "Copier le message",
+      "copied": "Message copié — collez-le dans WhatsApp.",
+      "copyFailed": "Impossible de copier. Sélectionnez plutôt le texte ci-dessous.",
+      "openWhatsApp": "Ouvrir dans WhatsApp",
+      "messageTitle": "Message pour le coursier",
+      "loadingMessage": "Création du message…"
+    },
+    "actions": {
+      "accept": "Accepté par le coursier",
+      "pickUp": "Récupéré chez le vendeur",
+      "fail": "Marquer comme échoué",
+      "cancel": "Annuler l'expédition",
+      "deliverWithPhoto": "Livré (preuve photo)",
+      "verifyHandover": "Saisir le code de remise",
+      "working": "Enregistrement…",
+      "courierRef": "Référence du coursier (facultatif)",
+      "courierRefPlaceholder": "ex. TS-1042",
+      "failureReason": "Pourquoi cela a-t-il échoué ?",
+      "failureReasonPlaceholder": "Livreur injoignable, client absent…",
+      "podPublicId": "ID de la photo de preuve de livraison (Cloudinary public_id)",
+      "podPlaceholder": "convergeo/pod/ord-1a2b3c4d",
+      "confirm": "Confirmer",
+      "close": "Fermer",
+      "complete": "Livré + espèces",
+      "returned": "La boutique l'a récupéré",
+      "recordCost": "Enregistrer le coût du coursier",
+      "failureCode": "Ce qui n'a pas fonctionné"
+    },
+    "handover": {
+      "label": "Code à 6 chiffres fourni par le livreur",
+      "placeholder": "000000",
+      "submit": "Vérifier et marquer comme livré",
+      "verifying": "Vérification…",
+      "success": "Code vérifié — commande livrée.",
+      "help": "Demandez au livreur de lire le code que le client lui a donné. Ne partagez jamais le code vous-même avec le livreur."
+    },
+    "couriers": {
+      "title": "Coursiers",
+      "empty": "Aucun coursier pour l'instant.",
+      "add": "Ajouter un coursier",
+      "edit": "Modifier",
+      "save": "Enregistrer le coursier",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "saved": "Coursier enregistré.",
+      "name": "Nom",
+      "whatsapp": "Numéro WhatsApp",
+      "whatsappPlaceholder": "+260…",
+      "email": "E-mail",
+      "emailPlaceholder": "dispatch@courier.co.zm",
+      "notes": "Notes",
+      "active": "Actif",
+      "inactive": "Inactif",
+      "manual": "Manuel (WhatsApp / e-mail)",
+      "apiReserved": "Intégration API — bientôt disponible",
+      "zones": "Zones desservies",
+      "zonePrice": "Prix en kwacha (facultatif)",
+      "zoneLabel": "{label}",
+      "zonesNone": "Toutes les zones (devis par course)",
+      "contactLine": "{contact}",
+      "errors": {
+        "name": "Saisissez un nom (max. 120 caractères).",
+        "contact": "Ajoutez un numéro WhatsApp ou un e-mail.",
+        "whatsapp": "Le numéro WhatsApp doit ressembler à +260971234567.",
+        "email": "Saisissez un e-mail valide.",
+        "price": "Le prix doit être en kwacha, ex. 25 ou 25.50.",
+        "taken": "Un coursier portant ce nom existe déjà.",
+        "generic": "Impossible d'enregistrer le coursier.",
+        "permission": "Vous n'avez pas l'autorisation de gérer les coursiers."
+      },
+      "zonePriceLine": "{label} {price}"
+    },
+    "failureCodes": {
+      "customer_unavailable": "Client indisponible",
+      "customer_refused": "Client a refusé",
+      "wrong_address": "Adresse incorrecte ou imprécise",
+      "vendor_not_ready": "Boutique non prête",
+      "courier_no_show": "Le coursier n'est pas venu",
+      "damaged": "Colis endommagé",
+      "other": "Autre"
+    },
+    "complete": {
+      "proofHelp": "Saisissez le code à 6 chiffres du client. Pas de code ? Laissez vide et fournissez une photo de livraison.",
+      "cashLabel": "Espèces encaissées par le livreur (dû {amount})",
+      "methodLabel": "Payé par",
+      "methodCash": "Espèces",
+      "methodMobileMoney": "Mobile Money",
+      "prepaidHelp": "Commande prépayée : le livreur n'encaisse aucune espèce.",
+      "success": "Livré et espèces enregistrées sur le compte du coursier."
+    },
+    "cost": {
+      "label": "Montant facturé par le coursier (K)",
+      "placeholder": "ex. 45.00",
+      "success": "Coût du coursier enregistré."
+    },
+    "rain": {
+      "on": "Le mode pluie est ACTIVÉ : les frais par zone augmentent et les créneaux de livraison sont prolongés de 30 minutes.",
+      "off": "Le mode pluie est désactivé.",
+      "turnOn": "Activer le mode pluie",
+      "turnOff": "Désactiver le mode pluie",
+      "pricingShadow": "Tarification par zone : test silencieux (nouveau tarif consigné, tarif de zone facturé).",
+      "pricingLive": "Tarification par zone : en production (les clients paient le tarif par zone).",
+      "pricingOff": "Tarification par zone : désactivée (tarifs de zone uniquement).",
+      "failed": "Impossible de modifier le mode pluie. Réessayez.",
+      "unavailable": "Commutateur du mode pluie indisponible."
     }
   },
   "offers": {
@@ -1605,7 +2387,7 @@
     },
     "status": {
       "draft": "Brouillon",
-      "active": "Active",
+      "active": "Actif",
       "paused": "Suspendue par le vendeur",
       "archived": "Archivée"
     },
@@ -1699,7 +2481,12 @@
     }
   },
   "common": {
-    "rateLimited": "Trop de modifications en peu de temps. Patientez une minute puis réessayez."
+    "rateLimited": "Trop de modifications en peu de temps. Patientez une minute puis réessayez.",
+    "cancel": "Annuler",
+    "working": "En cours…",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyFailed": "Échec de la copie"
   },
   "productImages": {
     "errors": {
@@ -1726,7 +2513,7 @@
       "featuredSlots": "Emplacements mis en avant",
       "analyticsDepth": "Statistiques",
       "wholesaleTools": "Outils de vente en gros",
-      "active": "Active",
+      "active": "Actif",
       "includedShops": "Boutiques incluses (vide = illimité)",
       "extraShopPrice": "Boutique supplémentaire (K/mois, vide = non vendue)",
       "staffSeats": "Places employés (vide = illimité)",
@@ -1795,7 +2582,7 @@
     "integrations": {
       "none": "Aucune",
       "basic": "Basique",
-      "sheets_webhooks": "Sheets + webhooks",
+      "sheets_webhooks": "Feuilles + webhooks",
       "api": "API"
     },
     "payoutSpeed": {
@@ -2003,6 +2790,82 @@
       "alreadyEnded": "Cet essai est déjà terminé."
     }
   },
+  "vendorListingPack": {
+    "title": "Pack listings vendeur",
+    "subtitle": "Chargez la liste produits d'un vendeur en brouillons avant la fin du KYC. Rien n'est publié tant que le vendeur ne valide pas.",
+    "intro": "Choisissez un vendeur actif ou en attente de KYC, téléversez un CSV, prévisualisez chaque ligne, puis confirmez pour créer des brouillons uniquement.",
+    "safetyNote": "Aucun e-mail ni message n'est envoyé au vendeur depuis cet écran.",
+    "retry": "Réessayer",
+    "vendor": {
+      "heading": "1. Choisir le vendeur",
+      "searchLabel": "Rechercher",
+      "searchPlaceholder": "Nom de la boutique",
+      "loading": "Chargement…",
+      "selectLabel": "Vendeur",
+      "selectPlaceholder": "Sélectionner",
+      "option": "{name} ({status})",
+      "optionBlocked": "{name} — {status} (non autorisé)"
+    },
+    "csv": {
+      "heading": "2. Téléverser le CSV",
+      "templateHelp": "Mêmes colonnes que l'import vendeur, plus photo_public_ids (identifiants Cloudinary séparés par des points-virgules).",
+      "photoHelp": "Les identifiants photo doivent commencer par {prefix}/. Maximum 8 par ligne.",
+      "templateDownload": "Télécharger le modèle CSV",
+      "templateDownloading": "Téléchargement…",
+      "fileLabel": "Fichier pack",
+      "selected": "Sélectionné : {name}"
+    },
+    "preview": {
+      "button": "Prévisualiser",
+      "running": "Prévisualisation…",
+      "summary": "{ok} lignes sur {total} prêtes"
+    },
+    "apply": {
+      "openConfirm": "Créer les brouillons…"
+    },
+    "confirm": {
+      "title": "Créer des brouillons ?",
+      "body": "Créer {count} brouillons pour {vendor}.",
+      "draftOnly": "Rien n'est publié. Le vendeur doit valider dans son application.",
+      "noNotify": "Aucune notification n'est envoyée au vendeur.",
+      "cancel": "Annuler",
+      "confirm": "Créer les brouillons",
+      "applying": "Création…"
+    },
+    "result": {
+      "summary": "Terminé : {ok} brouillons, {rejected} lignes ignorées.",
+      "draftsLink": "Ouvrir les annonces du vendeur",
+      "draftsUnavailable": "Définissez NEXT_PUBLIC_VENDOR_APP_URL pour le lien direct."
+    },
+    "table": {
+      "row": "Ligne",
+      "sku": "SKU",
+      "status": "Statut",
+      "photos": "photo_public_ids",
+      "details": "Détails",
+      "ok": "OK",
+      "error": "Erreur",
+      "blockedLive": "Bloqué (annonce en ligne)",
+      "readyDraft": "Prêt en brouillon",
+      "noPhotos": "—",
+      "photoPrefix": "Dossier : {prefix}/",
+      "photosAttached": "{count} photos jointes"
+    },
+    "errors": {
+      "loadVendors": "Impossible de charger les vendeurs.",
+      "template": "Impossible de télécharger le modèle.",
+      "preview": "La prévisualisation a échoué.",
+      "apply": "Impossible de créer les brouillons.",
+      "permission": "Permission refusée.",
+      "parse": {
+        "emptyCsv": "Fichier vide.",
+        "missingHeaders": "Colonnes requises manquantes.",
+        "duplicateHeaders": "Colonnes en double.",
+        "rowLimit": "Maximum 500 lignes de données.",
+        "parseFailed": "CSV illisible."
+      }
+    }
+  },
   "importRequests": {
     "title": "Demandes d'importation",
     "intro": "Demandes d'importation des vendeurs. Répondez avec un coût estimé. Estimations uniquement : aucun paiement, aucune commande.",
@@ -2136,5 +2999,459 @@
     "empty": "Aucune réponse enregistrée.",
     "emptyFlagged": "Aucune réponse signalée. Décochez « Signalées uniquement » pour tout voir.",
     "loadMore": "Charger plus"
+  },
+  "rolesUi": {
+    "permissionsHelp": "finance.operate déplace des fonds (remboursements, séquestre, décisions de litiges, paiement à la livraison). support.manage voit les clients avec des numéros de téléphone masqués. audit.read n'est jamais implicite avec le rôle admin.",
+    "title": "Rôles d'administrateur",
+    "subtitle": "Créez des rôles restreints, puis trouvez un compte par nom ou e-mail et attribuez-lui un rôle. Les changements prennent effet immédiatement sur l'API.",
+    "createHeading": "Créer un rôle",
+    "editHeading": "Modifier {key}",
+    "key": "Clé (lettres, chiffres, tiret bas)",
+    "keyPrefix": "rbac_",
+    "name": "Nom",
+    "permissions": "Autorisations",
+    "create": "Créer le rôle",
+    "save": "Enregistrer le rôle",
+    "cancel": "Annuler la modification",
+    "current": "Rôles actuels",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "assignHeading": "Attribuer un compte",
+    "role": "Rôle",
+    "choose": "Choisir un rôle",
+    "superadmin": "Super-administrateur",
+    "assign": "Attribuer",
+    "assignments": "Attributions",
+    "revoke": "Révoquer",
+    "confirmDelete": "Supprimer {name} ? Les rôles encore attribués ne peuvent pas être supprimés.",
+    "confirmSuperadmin": "Accorder l'accès complet super-administrateur à {name} ? Il pourra gérer tous les rôles et comptes.",
+    "confirmRevoke": "Révoquer {role} pour {name} ? Cela prend effet dès sa prochaine requête.",
+    "loading": "Chargement des rôles…",
+    "loadFailed": "Impossible de charger les rôles.",
+    "mutationFailed": "La modification du rôle n'a pas abouti.",
+    "permissionDenied": "Vous n'avez pas l'autorisation de gérer les rôles d'administrateur.",
+    "emptyRoles": "Aucun rôle personnalisé trouvé.",
+    "emptyAssignments": "Aucune attribution de rôle trouvée.",
+    "retry": "Réessayer",
+    "invalid": "Vérifiez la clé, le nom et les autorisations du rôle, et choisissez un compte.",
+    "deactivateHelp": "Pour désactiver un administrateur, révoquez tous ses rôles (ou utilisez Comptes administrateur → Désactiver). Cela prend effet dès sa prochaine requête. Son identifiant n'est pas supprimé : il conserve ses accès client ou vendeur.",
+    "deleteTitle": "Supprimer le rôle",
+    "revokeTitle": "Révoquer le rôle",
+    "superadminTitle": "Accorder super-administrateur",
+    "admin": "Administrateur",
+    "colName": "Nom",
+    "colEmail": "E-mail",
+    "colActions": "Actions",
+    "noName": "Pas de nom sur le profil",
+    "noEmail": "Pas d'e-mail enregistré",
+    "picker": {
+      "label": "Compte",
+      "placeholder": "Rechercher par nom ou e-mail",
+      "hint": "Saisissez au moins 2 caractères d'un nom ou d'un e-mail.",
+      "searching": "Recherche de comptes…",
+      "failed": "Échec de la recherche de compte. Réessayez.",
+      "noMatches": "Aucun compte ne correspond à ce nom ou cet e-mail.",
+      "noRoles": "Aucun rôle pour l'instant",
+      "change": "Modifier"
+    }
+  },
+  "today": {
+    "disputes": {
+      "title": "Litiges et demandes de remboursement",
+      "hint": "Litiges ouverts en attente de décision."
+    },
+    "title": "Aujourd'hui",
+    "subtitle": "Ce qui nécessite une intervention humaine maintenant. Les compteurs proviennent directement de chaque file.",
+    "refresh": "Actualiser",
+    "loading": "Chargement",
+    "noAccess": "Aucun accès",
+    "unavailable": "Impossible de charger",
+    "allClear": "Rien en attente",
+    "openList": "Ouvrir la liste",
+    "open": "Ouvrir la file",
+    "cutoffPassed": "L'heure limite de 14h00 à Lusaka aujourd'hui est dépassée.",
+    "cutoffIn": "Heure limite de 14h00 à Lusaka dans {hours}h {minutes}m.",
+    "overdueCount": "{count, plural, =0 {Aucun en retard} one {# en retard} other {# en retard}}",
+    "placed": {
+      "title": "En attente de confirmation du vendeur",
+      "hint": "Nouvelles commandes que le vendeur n'a pas encore confirmées."
+    },
+    "dispatch": {
+      "title": "Prêt à expédier",
+      "hint": "Commandes prêtes pour un coursier."
+    },
+    "kyc": {
+      "title": "KYC à examiner",
+      "hint": "Vérifications vendeurs en attente de décision."
+    },
+    "products": {
+      "title": "Produits en attente d'examen",
+      "hint": "Les nouvelles fiches vendeurs nécessitent une approbation canonique."
+    },
+    "notifications": {
+      "title": "Notifications échouées",
+      "hint": "Aucun compteur de notifications échouées n'est encore disponible dans cette console. Consultez le journal support pour l'historique des messages."
+    }
+  },
+  "app": {
+    "name": "Administration Convergeo"
+  },
+  "theme": {
+    "title": "Préréglages de thème",
+    "subtitle": "Habillages saisonniers de marque. Chaque préréglage remplace quelques jetons de marque dans toute l'application client.",
+    "activeLabel": "Préréglage actif",
+    "activeHint": "Voici ce que les acheteurs voient actuellement. Modifiez-le avec la variable d'environnement ci-dessous, puis redéployez.",
+    "defaultBadge": "Par défaut",
+    "activeBadge": "Actif",
+    "sampleCta": "Action principale",
+    "roles": {
+      "primary": "Principal",
+      "accent": "Accentuation",
+      "ground": "Arrière-plan"
+    },
+    "presets": {
+      "slate": {
+        "name": "Convergeo Ardoise",
+        "blurb": "Surfaces zinc neutres avec un accent vert — l'apparence Convergeo par défaut."
+      },
+      "harvest": {
+        "name": "Or des Moissons",
+        "blurb": "Bronze et or chaleureux pour la saison de l'Indépendance en octobre."
+      },
+      "mauve": {
+        "name": "Mauve Poudré",
+        "blurb": "Prune et rose doux sur fond mauve pour des campagnes plus délicates."
+      },
+      "evergreen": {
+        "name": "Vert Persistant Festif",
+        "blurb": "Vert profond et or pour la saison festive de fin d'année."
+      }
+    },
+    "activation": {
+      "title": "Activer un préréglage",
+      "intro": "Les préréglages sont contrôlés par les opérateurs et s'appliquent à tous les acheteurs. Choisissez-en un avec une variable d'environnement, puis redéployez.",
+      "envLabel": "Variable d'environnement",
+      "step1": "Définissez {env} sur un identifiant de préréglage — l'un de {ids}.",
+      "step2": "Redéployez l'application client. La palette est rendue côté serveur, elle apparaît donc dès le premier affichage sans scintillement."
+    },
+    "roadmap": {
+      "title": "À venir",
+      "body": "L'activation en un clic et les saisons programmées arriveront une fois le magasin de paramètres connecté. D'ici là, l'activation se fait au déploiement."
+    }
+  },
+  "intake": {
+    "meta": {
+      "title": "Réception WhatsApp — Administration Convergeo",
+      "description": "Examinez les brouillons de produits vendeurs soumis via la file de réception WhatsApp."
+    },
+    "title": "Réception WhatsApp",
+    "intro": "Brouillons soumis par les vendeurs depuis WhatsApp. Rien n'est publié ici tant que vous ne l'approuvez pas.",
+    "loading": "Chargement…",
+    "empty": {
+      "title": "Rien en attente",
+      "body": "Les brouillons WhatsApp soumis apparaissent ici pour examen."
+    },
+    "error": {
+      "title": "Impossible de charger la file de réception",
+      "retry": "Réessayer"
+    },
+    "queue": {
+      "vendor": "Vendeur",
+      "product": "Produit",
+      "price": "Prix",
+      "tier": "Niveau KYC",
+      "submitted": "Soumis",
+      "open": "Ouverte",
+      "tableCaption": "File de réception WhatsApp",
+      "sortable": "Trier par {column}",
+      "sortAscending": "{column}, tri croissant",
+      "sortDescending": "{column}, tri décroissant",
+      "paginationAria": "Pages de la file de réception",
+      "paginationPrevious": "Page précédente",
+      "paginationNext": "Page suivante",
+      "paginationPage": "Page {page}",
+      "permissionDenied": "Vous n'avez pas l'autorisation d'examiner la réception WhatsApp.",
+      "error": "Impossible de charger la file de réception.",
+      "success": "Terminé."
+    },
+    "detail": {
+      "title": "Examiner le brouillon",
+      "back": "Retour à la file",
+      "vendor": "Vendeur",
+      "draft": "Champs du brouillon",
+      "provenance": "Provenance des champs",
+      "photos": "Photos",
+      "photoAlt": "Photo du brouillon n°{position}",
+      "noPhotos": "Aucune photo jointe.",
+      "warnings": "Avertissements",
+      "candidates": "Correspondances canoniques",
+      "candidateScore": "Correspondance à {score}%",
+      "diff": "Fiche proposée",
+      "diffDraft": "Le brouillon indique",
+      "diffListing": "La fiche indique",
+      "notes": "Notes de l'examinateur"
+    },
+    "source": {
+      "vendor_typed": "Saisi par le vendeur",
+      "rule": "Extrait par règles",
+      "model": "Suggéré par le modèle"
+    },
+    "actions": {
+      "approve": "Approuver et publier",
+      "approving": "Approbation…",
+      "reject": "Rejeter",
+      "rejecting": "Rejet…",
+      "requestChanges": "Demander des modifications",
+      "requestingChanges": "Envoi en cours…",
+      "attachCanonical": "Associer le produit",
+      "attaching": "Association…",
+      "reasonLabel": "Motif",
+      "reasonPlaceholder": "Indiquez au vendeur quoi corriger",
+      "confirm": "Confirmer",
+      "cancel": "Annuler"
+    },
+    "warnings": {
+      "prohibited": "Le titre correspond à un terme interdit.",
+      "missingTitle": "Le brouillon n'a pas de nom de produit.",
+      "missingPrice": "Le brouillon n'a pas de prix.",
+      "usedCondition": "L'état est « occasion », ce qui ne peut pas être mis en vente.",
+      "vendorNotActive": "Ce vendeur n'est pas actif."
+    },
+    "errors": {
+      "loadFailed": "Impossible de charger ce brouillon.",
+      "actionFailed": "Cette action n'a pas abouti.",
+      "conflict": "Quelqu'un d'autre a modifié ce brouillon. Actualisez et réessayez.",
+      "reasonRequired": "Un motif est obligatoire."
+    }
+  },
+  "clips": {
+    "meta": {
+      "title": "Examen des clips — Administration Convergeo",
+      "description": "Examinez les clips des vendeurs avant qu'ils n'apparaissent dans le fil client."
+    },
+    "title": "Examen des clips",
+    "intro": "Clips en attente d'une décision humaine. Rien n'atteint le fil tant que vous ne l'approuvez pas.",
+    "loading": "Chargement…",
+    "empty": {
+      "title": "La file est vide",
+      "body": "Aucun clip en attente d'examen."
+    },
+    "error": {
+      "title": "Impossible de charger la file",
+      "retry": "Réessayer"
+    },
+    "queue": {
+      "age": "En attente depuis {hours}h",
+      "slaBreached": "Au-delà de l'objectif d'examen de 24h",
+      "repeatOffender": "{count, plural, =0 {Aucun retrait antérieur} one {# retrait antérieur} other {# retraits antérieurs}}",
+      "mediaNotReady": "Traitement de la vidéo non terminé",
+      "vendor": "Vendeur",
+      "open": "Examiner",
+      "permissionDenied": "Vous n'avez pas l'autorisation d'examiner les clips.",
+      "error": "La file des clips n'a pas pu être chargée."
+    },
+    "detail": {
+      "title": "Examiner le clip",
+      "preview": "Aperçu",
+      "previewExpiry": "Les liens d'aperçu expirent dans {minutes} minutes.",
+      "caption": "Légende",
+      "category": "Catégorie",
+      "duration": "Durée",
+      "linkedProducts": "Produits liés",
+      "screenVerdict": "Contrôle automatisé",
+      "screenPassed": "Contrôle automatisé réussi",
+      "vendorTier": "Niveau KYC {tier}",
+      "vendorStatus": "Statut du vendeur : {status}",
+      "reportCount": "{count, plural, =0 {Aucun signalement} one {# signalement} other {# signalements}}",
+      "mediaProblems": "Ce clip ne peut pas encore être publié : {problems}",
+      "back": "Retour à la file"
+    },
+    "actions": {
+      "approve": "Approuver et publier",
+      "approving": "Publication…",
+      "reject": "Rejeter",
+      "rejecting": "Rejet…",
+      "takedown": "Retirer",
+      "reasonLabel": "Motif",
+      "reasonPlaceholder": "Indiquez au vendeur quoi corriger",
+      "reasonRequired": "Un motif est obligatoire.",
+      "confirmTakedown": "Retirer ce clip maintenant ?",
+      "approved": "Publié",
+      "rejected": "Refusé",
+      "takenDown": "Retiré",
+      "conflict": "Quelqu'un d'autre a agi sur ce clip en premier. Actualisez pour voir l'état actuel.",
+      "mediaNotReady": "La vidéo de ce clip n'est pas entièrement traitée et ne peut donc pas être publiée.",
+      "failed": "Cette action n'a pas abouti."
+    },
+    "reports": {
+      "title": "Clips signalés",
+      "intro": "Signalements des acheteurs. Objectif : triés sous 24 heures.",
+      "empty": {
+        "title": "Aucun signalement ouvert",
+        "body": "Rien n'a été signalé."
+      },
+      "reason": "Motif du signalement",
+      "age": "Signalé il y a {hours}h",
+      "slaBreached": "Au-delà de l'objectif de tri de 24h",
+      "dismiss": "Ignorer",
+      "uphold": "Confirmer et retirer",
+      "noteLabel": "Note (facultative)",
+      "dismissed": "Rejeté",
+      "upheld": "Confirmé — clip retiré",
+      "permissionDenied": "Vous n'avez pas l'autorisation de trier les signalements de clips.",
+      "error": "La file des signalements n'a pas pu être chargée."
+    },
+    "escalation": {
+      "suspended": "Ce vendeur a été suspendu et tous ses clips sont masqués.",
+      "policy": "Trois retraits confirmés en 90 jours suspendent le vendeur."
+    },
+    "analytics": {
+      "title": "Coûts et conversion des clips",
+      "intro": "Dépenses vidéo du mois et impact réel des clips sur les ventes.",
+      "costTitle": "Dépenses vidéo ce mois-ci",
+      "spendOfCap": "{spend} sur {cap}",
+      "headroom": "{amount} restants",
+      "percentUsed": "{percent}% du plafond utilisé",
+      "uploadsActive": "Les téléversements fonctionnent normalement.",
+      "paused": "Les téléversements sont en pause — le budget vidéo mensuel est épuisé.",
+      "pausedBody": "Le fil reste actif et achetable : affiches, prix et ajout au panier fonctionnent tous. Seuls les nouveaux téléversements sont en pause.",
+      "reset": "Reprendre les téléversements",
+      "resetFailed": "Les téléversements n'ont pas pu être repris.",
+      "funnelTitle": "Entonnoir des clips",
+      "published": "Clips en ligne",
+      "pendingReview": "En attente de validation",
+      "views": "Vues",
+      "likes": "Mentions J'aime",
+      "addToCarts": "Ajouté au panier",
+      "attributedOrders": "Commandes attribuées",
+      "attributionNote": "L'attribution est validée côté serveur : un clip ne reçoit de crédit que pour un produit qu'il lie réellement.",
+      "permissionDenied": "Vous n'avez pas l'autorisation de consulter les statistiques des clips.",
+      "error": "Les statistiques des clips n'ont pas pu être chargées."
+    },
+    "pilotLink": "Vendeurs pilotes",
+    "pilot": {
+      "title": "Vendeurs pilotes des clips",
+      "intro": "Pendant la phase pilote, seules ces boutiques peuvent téléverser des clips et seuls leurs clips publiés sont montrés aux clients.",
+      "statusTitle": "Statut du pilote",
+      "posture": {
+        "off": "Les clips sont désactivés. Cette liste sert uniquement de préparation — rien n'est en ligne.",
+        "pilot": "Pilote en cours : seules les boutiques ci-dessous peuvent téléverser, et seuls leurs clips sont visibles.",
+        "open": "Pilote terminé : chaque boutique vérifiée peut téléverser et les clips de chaque boutique active sont visibles."
+      },
+      "commentsOff": "Les commentaires restent désactivés pendant le pilote.",
+      "commentsHeldOff": "L'indicateur des commentaires est activé, mais les commentaires restent désactivés jusqu'à la fin du pilote.",
+      "listTitle": "{count, plural, one {# boutique} other {# boutiques}} sur {max}",
+      "empty": "Aucune boutique pour l'instant. Ajoutez-en une ci-dessous.",
+      "notActive": "Statut de la boutique : {status} — ses clips sont masqués jusqu'à ce qu'elle soit de nouveau active.",
+      "remove": "Supprimer",
+      "addTitle": "Ajouter une boutique",
+      "vendorIdLabel": "Identifiant vendeur",
+      "noteLabel": "Note (facultative)",
+      "addHelp": "La boutique doit être active. Retirer une boutique masque aussitôt ses clips ; rien n'est supprimé, la réajouter les restaure.",
+      "add": "Ajouter au pilote",
+      "loadFailed": "La liste du pilote n'a pas pu être chargée.",
+      "errors": {
+        "invalidId": "Saisissez un identifiant de vendeur au format UUID.",
+        "noteTooLong": "Limitez la note à 280 caractères.",
+        "alreadyListed": "Cette boutique est déjà dans le pilote.",
+        "full": "La liste du pilote est pleine.",
+        "notActive": "Seule une boutique active peut rejoindre le pilote.",
+        "addFailed": "La boutique n'a pas pu être ajoutée. Vérifiez que l'identifiant est correct et que la boutique est active.",
+        "removeFailed": "La boutique n'a pas pu être retirée."
+      }
+    }
+  },
+  "oversightUi": {
+    "services": "Services",
+    "inventory": "Inventaire",
+    "subtitle": "Supervision en lecture seule",
+    "empty": "Aucun enregistrement trouvé.",
+    "vendor": "Vendeur {vendorName} · {status}",
+    "unknownVendor": "Vendeur inconnu",
+    "product": "Produit {name}",
+    "price": "Prix {price}",
+    "stock": "Stock : {quantity}",
+    "loading": "Chargement des enregistrements…",
+    "loadFailed": "Impossible de charger les enregistrements.",
+    "permissionDenied": "Vous n'avez pas accès à cette vue d'ensemble.",
+    "unknownStock": "Inconnu",
+    "retry": "Réessayer",
+    "packages": "{count, plural, =0 {Aucun forfait} one {# forfait} other {# forfaits}}",
+    "packageLine": "{name} · {price} · {days, plural, one {# jour} other {# jours}} · {status}",
+    "packagePriceQuote": "sur demande",
+    "search": "Rechercher",
+    "searchServices": "Titre du service",
+    "searchInventory": "Nom de la fiche ou du produit",
+    "showing": "{shown} sur {total}",
+    "noMatches": "Rien ne correspond à cette recherche.",
+    "untitled": "Sans titre",
+    "more": "Charger plus"
+  },
+  "catalog": {
+    "title": "Contrôle du catalogue",
+    "subtitle": "Trouvez n'importe quelle fiche, service, événement ou vendeur et contrôlez ce que voient les clients. Chaque action nécessite un motif et est consignée dans le journal d'audit.",
+    "tabs": {
+      "listings": "Annonces",
+      "services": "Services",
+      "events": "Événements",
+      "vendors": "Vendeurs"
+    },
+    "search": "Rechercher par nom",
+    "searchButton": "Rechercher",
+    "heldOnly": "Masqués ou bloqués uniquement",
+    "loading": "Chargement…",
+    "loadError": "Impossible de charger cette liste.",
+    "permissionDenied": "Vous n'avez pas l'autorisation de gérer cet onglet.",
+    "permissionHint": "Demandez à un super-administrateur d'accorder l'autorisation correspondante.",
+    "retry": "Réessayer",
+    "empty": "Aucun résultat.",
+    "emptyBody": "Essayez une autre recherche ou décochez « Masqués ou bloqués uniquement ».",
+    "visible": "Visible par les clients",
+    "notVisible": "Non visible par les clients",
+    "statusLabel": "Statut : {status}",
+    "vendorSuspendedNote": "Vendeur inactif — masqué partout jusqu'à sa restauration.",
+    "open": "Ouvrir sur le site",
+    "copyId": "Copier l'ID",
+    "productLine": "Produit : {name}",
+    "vendorLine": "Vendeur : {name}",
+    "priceLine": "Prix {price}",
+    "actions": {
+      "hide": "Masquer",
+      "block": "Bloquer",
+      "restore": "Restaurer",
+      "edit": "Modifier le texte"
+    },
+    "confirm": {
+      "hideTitle": "Masquer pour les clients ?",
+      "hideSummary": "« {label} » disparaît de la recherche, du fil d'accueil, de sa page et du paiement. Le vendeur ne peut pas le republier tant que vous ne le restaurez pas.",
+      "blockTitle": "Bloquer ?",
+      "blockSummary": "« {label} » est bloqué : retiré de toutes les surfaces client, paniers et paiements. Le vendeur ne peut pas annuler cela.",
+      "blockVendorSummary": "« {label} » est suspendu : toutes ses fiches, services et événements disparaissent de la recherche, du fil d'accueil, des pages et du paiement. Ses commandes ouvertes ne sont pas annulées.",
+      "restoreTitle": "Restaurer ?",
+      "restoreSummary": "« {label} » retrouve le statut qu'il avait avant d'être masqué ou bloqué.",
+      "restoreVendorSummary": "« {label} » est réactivé. Possible uniquement tant que le KYC du vendeur est approuvé.",
+      "editTitle": "Modifier le texte affiché",
+      "editSummary": "Modifie ce que lisent les clients pour « {label} ». Le statut, le prix et la propriété ne sont pas modifiés ici.",
+      "reasonLabel": "Motif (obligatoire, conservé dans le journal d'audit)",
+      "reasonPlaceholder": "ex. signalement de contrefaçon confirmé",
+      "titleLabel": "Titre / nom",
+      "descriptionLabel": "Description",
+      "confirmHide": "Masquer",
+      "confirmBlock": "Bloquer",
+      "confirmRestore": "Restaurer",
+      "confirmEdit": "Enregistrer le texte"
+    },
+    "done": {
+      "hide": "Masqué pour les clients",
+      "block": "Bloqué",
+      "restore": "Restauré",
+      "edit": "Texte mis à jour"
+    },
+    "errors": {
+      "generic": "Cela n'a pas fonctionné. Actualisez et réessayez.",
+      "conflict": "Non autorisé depuis son état actuel (peut-être déjà masqué, ou le KYC du vendeur n'est pas approuvé).",
+      "permission": "Vous n'avez pas l'autorisation pour cette action."
+    },
+    "heldBy": "{action, select, hide {Masqué} block {Bloqué} other {Retenu}} par l'administrateur : {reason}"
   }
 }

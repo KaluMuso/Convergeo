@@ -30,12 +30,13 @@ export async function TopUtilityBarSlot({ locale }: TopUtilityBarSlotProps) {
           bem: tCommon("locale.names.bem"),
           nya: tCommon("locale.names.nya"),
           fr: tCommon("locale.names.fr"),
+          zh: tCommon("locale.names.zh"),
+          sw: tCommon("locale.names.sw"),
         },
         phone: contactPhone,
         email: contactEmail,
         socialAria: tCommon("utilityBar.socialAria"),
         facebookAria: tCommon("utilityBar.facebookAria"),
-        twitterAria: tCommon("utilityBar.twitterAria"),
         instagramAria: tCommon("utilityBar.instagramAria"),
         emailAria: tCommon("utilityBar.emailAria"),
       }}
@@ -43,7 +44,8 @@ export async function TopUtilityBarSlot({ locale }: TopUtilityBarSlotProps) {
         phoneHref: contactPhone ? `tel:${contactPhone}` : null,
         emailHref: `mailto:${contactEmail}`,
         // Config-driven (NEXT_PUBLIC_SOCIAL_*_URL): a network with no URL is hidden.
-        ...getSocialLinks(),
+        facebook: getSocialLinks().facebook,
+        instagram: getSocialLinks().instagram,
       }}
     />
   );

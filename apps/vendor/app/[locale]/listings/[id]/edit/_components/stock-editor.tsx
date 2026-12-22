@@ -1,6 +1,9 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
+import { Button } from "@vergeo/ui/src/button";
+import { Input } from "@vergeo/ui/src/input";
+import { Select } from "@vergeo/ui/src/select";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -11,6 +14,15 @@ type Props = {
   ownerId: string;
   client: ReturnType<typeof createManageClient>;
 };
+
+/**
+ * Field chrome has to live in this file. The vendor Tailwind build does not
+ * scan packages/ui, so Input and Select classes used only there are dropped
+ * and the boxes disappear on a 360px column (no fill, no border, clipped by
+ * the page's overflow). These are design tokens, not new colours.
+ */
+const STOCK_FIELD =
+  "box-border h-11 min-h-11 w-full min-w-0 max-w-full rounded border border-border-input bg-surface px-4 text-body text-text placeholder:text-text-3";
 
 export function StockEditor({ listingId, ownerId, client }: Props) {
   const t = useTranslations("vendor.listings.manage.stock");
@@ -93,7 +105,11 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       setDelta("");
       setReason("");
       setMessage(
-        t("saved", { old: outcome.old_qty, next: outcome.new_qty, id: outcome.operation_id }),
+        t("saved", {
+          old: outcome.old_qty,
+          next: outcome.new_qty,
+          id: outcome.operation_id,
+        }),
       );
       await refresh();
     } catch (caught) {
@@ -120,24 +136,39 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   return (
     <section
       id="stock"
-      className="space-y-3 rounded-lg border border-border p-3"
+      className="min-w-0 max-w-full space-y-3 rounded-lg border border-border bg-surface p-3 text-text"
       aria-label={t("heading")}
     >
       <h2 className="font-medium">{t("heading")}</h2>
       <p>{t("help")}</p>
       {error ? <p role="alert">{error}</p> : null}
       {message ? <p role="status">{message}</p> : null}
-      <button type="button" disabled={busy} onClick={() => void refresh()}>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="w-full min-w-0 sm:w-auto"
+        loadingLabel={t("refresh")}
+        disabled={busy}
+        onClick={() => void refresh()}
+      >
         {t("refresh")}
-      </button>
+      </Button>
       {stock?.stock_mode === "tracked" ? (
         <>
           <p>{t("units", { unit: stock.sale_unit, step: stock.unit_step_milli })}</p>
-          <fieldset disabled={busy || pending !== null} className="space-y-2">
+          <fieldset
+            disabled={busy || pending !== null}
+            className="m-0 flex w-full min-w-0 max-w-full flex-col gap-2 border-0 p-0"
+          >
             {stock.branch_tracked ? (
-              <label>
+              <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
                 {t("branch")}
-                <select value={location} onChange={(event) => setLocation(event.target.value)}>
+                <Select
+                  className={STOCK_FIELD}
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                >
                   <option value="">{t("choose")}</option>
                   {stock.branches.map((branch) => (
                     <option
@@ -149,31 +180,42 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                       {!branch.active ? ` (${t("inactive")})` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : (
-              <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+              <>
+                <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
+                {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
+              </>
             )}
-            <label>
+            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
               {t("delta")}
-              <input
+              <Input
+                className={STOCK_FIELD}
                 value={delta}
                 inputMode="numeric"
                 onChange={(event) => setDelta(event.target.value)}
               />
             </label>
-            <label>
+            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
               {t("reason")}
-              <input
+              <Input
+                className={STOCK_FIELD}
                 value={reason}
                 maxLength={240}
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
           </fieldset>
-          <button type="button" disabled={busy} onClick={() => void submit()}>
+          <Button
+            type="button"
+            className="w-full min-w-0 sm:w-auto"
+            loadingLabel={t("apply")}
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {pending ? t("retry") : t("apply")}
-          </button>
+          </Button>
         </>
       ) : stock ? (
         <p>{t("notTracked")}</p>

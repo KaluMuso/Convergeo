@@ -44,6 +44,7 @@ jobs:
       - name: Install PostgreSQL 16 client (match drill server)
         run: |
           set -euxo pipefail
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y curl ca-certificates lsb-release
           sudo install -d /usr/share/postgresql-common/pgdg
@@ -51,6 +52,7 @@ jobs:
             https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y postgresql-client-16
           /usr/lib/postgresql/16/bin/pg_dump --version

@@ -6,6 +6,8 @@ Project overview, decisions, and conventions live in `CLAUDE.md` and `docs/`. St
 
 Several agents build this repo: Claude (architect, reviewer and merge captain), Cursor and Grok Build (implementers), Grok Bot (routines) and King (founder, approver). **Before starting any task, read `docs/ops/agent-board.md`, claim your row, and follow its rules.** Task prompts live in `prompts/agents/`. Never merge to `master` or `release/*`. Never touch `supabase/migrations/`, `scripts/ci/` or `.github/workflows/`, or payments, auth, RLS or money code, without Claude's review. In Cursor, use Grok or Composer models. Commit normally; `LEFTHOOK=0` is no longer needed.
 
+**PR discipline:** open work **draft-first**; when ready, mark **Ready for review** for full CI and review verdict. Batch copy, i18n, a11y, and tap-target fixes **one PR per area** (exclusive files per agent); keep money, auth, RLS, and migrations **one risky change per PR**. After CI PR [#1418](https://github.com/KaluMuso/Convergeo/pull/1418) merges, docs-only, test-only, frontend-only, and API-only PRs skip heavy tiers automatically (`docs/ops/ci-speed.md`).
+
 ## Git branching and cloud task identity
 
 - An explicit user-specified source branch, commit and PR target take precedence over generic branching defaults.
@@ -15,6 +17,7 @@ Several agents build this repo: Claude (architect, reviewer and merge captain), 
 - Use only the available, authorized repository publication control. A returned PR title/body without a URL or remotely verified ref is not publication proof. Do not bypass network controls or request production credentials to repair a task checkout.
 - Do not merge into `staging` or `master`, dispatch deployments, mutate shared databases, or activate money without the corresponding explicit authorization. Preserve the candidate's branch-specific deployment guards.
 - For unrelated work without a specified base, the default is `master`; use `cursor/<descriptive-name>-<suffix>` only for Cursor tasks. Never use the deleted `claude/nice-knuth-ijvthu` branch.
+- **Pull requests:** create every new PR as **draft** (`draft: true`); push freely while draft. Mark ready only when finished, local tests for your change pass, and review findings are addressed — then reply in Slack with the head SHA. Do not push to a ready PR just to retry CI. Merge `origin/master` only when asked or when the PR is behind. See `docs/ops/agent-board.md` rule 9.
 
 ## Cursor Cloud specific instructions
 

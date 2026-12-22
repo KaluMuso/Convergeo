@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { estimateDelivery, formatDeliveryEstimate } from "../../../../../lib/delivery-estimate";
+import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
@@ -157,10 +158,13 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
+  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   trustLabels: {
     delivery: string;
     pickup: string;
     returns: string;
+    returnEligibility?: string;
     escrow: string;
   };
   wishlistLabels: {
@@ -211,6 +215,7 @@ export function PdpInteractiveBody({
   vendorLabels,
   comparisonCodCapNgwee,
   comparisonCodChipsEnabled,
+  showCashOnDelivery = false,
   trustLabels,
   wishlistLabels,
   contactVendorLabels,
@@ -222,6 +227,7 @@ export function PdpInteractiveBody({
   relatedLabels,
 }: PdpInteractiveBodyProps) {
   const t = useTranslations("catalog");
+  const { askVergeo } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
   const [stickyAtcVisible, setStickyAtcVisible] = useState(false);
@@ -436,6 +442,7 @@ export function PdpInteractiveBody({
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
             codCapNgwee={comparisonCodCapNgwee}
+            showCashOnDelivery={showCashOnDelivery}
             variantSlot={
               hasVariants ? (
                 <VariantPicker
@@ -457,11 +464,13 @@ export function PdpInteractiveBody({
               />
             }
           />
-          <PriceDropAlert
-            listingId={selectedListing.id}
-            locale={locale}
-            currentPriceNgwee={buyBoxListing.priceNgwee}
-          />
+          {askVergeo ? (
+            <PriceDropAlert
+              listingId={selectedListing.id}
+              locale={locale}
+              currentPriceNgwee={buyBoxListing.priceNgwee}
+            />
+          ) : null}
           {selectedListing.productClass === "E" ? (
             <RequestQuoteButton
               locale={locale}
@@ -482,6 +491,7 @@ export function PdpInteractiveBody({
             pickupAvailable={selectedComparison?.pickupAvailable ?? false}
             logisticsPillLabels={logisticsPillLabels}
             returnsLabel={trustLabels.returns}
+            returnEligibilityLabel={trustLabels.returnEligibility}
             returnsHref={`/${locale}/legal/returns`}
             escrowLabel={trustLabels.escrow}
             deliveryEstimate={formatDeliveryEstimate(

@@ -193,6 +193,27 @@ FORWARD = [
     "20261206140000_reviews_service_role_insert.sql",
     # ZRA: vendor TPIN + order Smart Invoice no (additive, documented down).
     "20261210000000_vendor_tpin_order_smart_invoice_no.sql",
+    # Founding-vendor offer: per-vendor commission override (additive, documented down).
+    "20261211150000_vendor_commission_overrides.sql",
+    # WhatsApp opt-in timestamp on profiles (additive, documented down).
+    "20261212000000_whatsapp_opt_in_timestamp.sql",
+    # Shop sticker QR flag row (additive, documented down).
+    "20261212010000_shop_sticker_flag.sql",
+    # Drop leftover A4-merge rollback snapshot table (not reversible, documented).
+    "20261212020000_drop_rb_a4_merge_snapshot.sql",
+    # P0 revoke browser-role access to vendor private columns (reversal documented).
+    "20261212030000_lock_vendor_private_columns_from_browser_roles.sql",
+    # COD typed-phone pilot flag (additive, documented down).
+    "20261212170000_cod_unverified_contact_phone_flag.sql",
+    # Trial clock starts at shop approval (additive, documented down).
+    "20261212180000_trial_starts_at_shop_approval.sql",
+    # Revoke browser-role access to vendor_locations.phone_e164 (reversal documented).
+    "20261212190000_lock_vendor_location_phone_from_browser_roles.sql",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000_product_questions_pending_status.sql",
+    "20261214200000_pilot_hide_feature_flags.sql",
+    "20261219200000_vendor_business_archetypes_transporter_institution.sql",
+    "20261220120000_wholesale_buyer_flag.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -574,7 +595,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 225 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 237 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

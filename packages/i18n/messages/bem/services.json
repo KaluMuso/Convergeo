@@ -29,7 +29,13 @@
     "cleaning": "Cleaning",
     "tailoring": "Tailoring",
     "logistics": "Logistics",
-    "packaging": "Packaging"
+    "packaging": "Packaging",
+    "lodging": "Lodging",
+    "property": "Property",
+    "fitness": "Fitness",
+    "rentals": "Rentals",
+    "family-fun": "Family fun",
+    "staffing": "Staffing"
   },
   "badges": {
     "fast": "Asuka bwangu",
@@ -189,6 +195,17 @@
       "newPackage": "New package",
       "moveUp": "Move {name} up",
       "moveDown": "Move {name} down"
+    },
+    "boards": {
+      "states": {
+        "list": {
+          "emptyTitle": "⚠ No services yet",
+          "emptyBody": "⚠ Add a service listing so customers can browse and request quotes.",
+          "emptyCta": "⚠ Add service",
+          "errorTitle": "⚠ Could not load your services",
+          "errorBody": "⚠ Check your connection, then try again."
+        }
+      }
     }
   },
   "postJob": {

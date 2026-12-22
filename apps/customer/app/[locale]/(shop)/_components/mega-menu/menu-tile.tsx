@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SecondaryLink } from "../../../../../lib/secondary-link";
 
 import { IconGridAll } from "./menu-icons";
 import { tileInitial, tileTint } from "./nav-model";
@@ -30,7 +30,7 @@ export function MenuTile({
   onNavigate,
 }: MenuTileProps) {
   return (
-    <Link
+    <SecondaryLink
       href={href}
       onClick={onNavigate}
       aria-label={ariaLabel}
@@ -49,6 +49,6 @@ export function MenuTile({
       <span className="line-clamp-2 w-full break-words text-xs font-medium text-text group-hover:text-primary">
         {label}
       </span>
-    </Link>
+    </SecondaryLink>
   );
 }

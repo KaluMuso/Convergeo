@@ -30,6 +30,7 @@ export default async function FlagsConfigPage({ params }: PageProps) {
       active="flags"
       titleKey="flags.title"
       subtitleKey="flags.subtitle"
+      glassStickyNav
     >
       <FlagEditor />
     </ConfigPageShell>

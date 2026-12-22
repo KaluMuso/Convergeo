@@ -6,6 +6,15 @@
     "searchPlaceholder": "Fwaya mabushiness",
     "searchLabel": "Fwaya mu directory",
     "viewProfile": "Lolesha shop",
+    "viewShop": "⚠ View shop",
+    "pilotBanner": "⚠ Mobile Money · Lusaka delivery",
+    "pilotBannerNoCap": "⚠ Mobile Money · Lusaka delivery",
+    "recruit": {
+      "title": "⚠ Sell on Convergeo",
+      "body": "⚠ No monthly fee. Reach buyers across Zambia with Mobile Money checkout.",
+      "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
+      "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
+    },
     "becomeVendor": "Ba vendor",
     "heroPitch": "Lembeni business yenu, fikisheni abakashita mu Zambia yonse, no kupoka amali mu nsambu."
   },
@@ -18,7 +27,6 @@
     "allLocations": "Locations shonse",
     "preferred": "Preferred shop",
     "verified": "Verified",
-    "apply": "Apply filters",
     "clear": "Futa filters",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "Reviews",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "Takuli reviews pano",
+    "newShop": "⚠ New shop",
+    "foundingShop": "⚠ Founding shop",
+    "nearLandmark": "⚠ Lusaka · near {landmark}",
     "verifiedSince": "Verified kufuma {year}",
     "preferredBadge": "Preferred",
     "verifiedBadge": "Verified",
@@ -79,6 +90,7 @@
     "statRating": "Rating",
     "statReviews": "Reviews",
     "statListings": "Ifintu",
+    "statListingsCount": "{count, plural, one {# icintu} other {# ifintu}}",
     "statOrders": "Orders",
     "offeringsAria": "Ifyo vendor ashitisha",
     "tabProducts": "Ifintu",
