@@ -1,0 +1,62 @@
+// WhatsApp-only sign-in code for the send-sms hook (no SMS). Official Cloud API only (D35).
+// Kept free of Deno-only imports so node:test can cover it.
+import { logSmsOtpEvent } from "./logging.ts";
+import { formatPhoneForAt } from "./phone.ts";
+import {
+  maskedRecipient,
+  sendWhatsAppOtp,
+  whatsappOtpAllowed,
+  whatsappOtpEnabled,
+  whatsappOtpRecipientAllowed,
+} from "./whatsapp_otp.ts";
+
+const USE_OTHER_METHOD = "Use email or Google to sign in instead.";
+
+function jsonError(status: number, message: string): Response {
+  return new Response(
+    JSON.stringify({ error: { http_code: status, message, retryable: false } }),
+    { status, headers: { "Content-Type": "application/json" } },
+  );
+}
+
+/**
+ * Every failure returns a plain message that Supabase Auth hands to the app, which points the
+ * person at email or Google sign-in. None is marked retryable: re-sending a template on a timeout
+ * could deliver two codes. A Cloud API 200 only means "accepted"; later delivery failures (for
+ * example a number that is not on WhatsApp) arrive on the status webhook.
+ */
+export async function handleWhatsAppOtp(
+  recipient: string | null,
+  otp: string,
+  env: Record<string, string | undefined>,
+  fetchImpl: typeof fetch,
+): Promise<Response> {
+  let to: string;
+  try {
+    to = formatPhoneForAt(recipient ?? "");
+  } catch {
+    logSmsOtpEvent("phone_format_rejected", { provider_outcome: "invalid_phone" });
+    return jsonError(400, "That phone number does not look right. Check it and try again.");
+  }
+  // Zambian mobile numbers only: stops a WhatsApp version of SMS pumping (international auth rates)
+  // once the allowlist opens up, including direct signInWithOtp calls that skip the API checks.
+  if (!/^\+260[79]\d{8}$/.test(to)) {
+    logSmsOtpEvent("whatsapp_otp_non_zm_number", { to_tail: maskedRecipient(to) });
+    return jsonError(400, `WhatsApp codes only work for Zambian mobile numbers. ${USE_OTHER_METHOD}`);
+  }
+  if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
+    logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
+    return jsonError(503, `WhatsApp codes are not available for this number yet. ${USE_OTHER_METHOD}`);
+  }
+  if (!whatsappOtpAllowed(to)) {
+    logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
+    return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
+  }
+  const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl);
+  logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
+    to_tail: maskedRecipient(to),
+    provider_outcome: wa.ok ? "accepted" : wa.reason,
+  });
+  if (wa.ok) return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
+}

@@ -1349,6 +1349,10 @@
           "title": "Vérifiez cette commande",
           "body": "Actualisez pour voir le dernier statut."
         },
+        "waitingForRider": {
+          "title": "En attente du retrait par le livreur",
+          "body": "Le colis est emballé. Le livreur ne l'a pas encore récupéré, il n'est donc pas en route."
+        },
         "awaitRider": {
           "title": "Remettez le colis au livreur",
           "body": "Il est emballé et attend. Quand le livreur le récupère, touchez Marquer comme envoyé et ajoutez le nom ou le téléphone du livreur."
@@ -1687,6 +1691,7 @@
       "awaitConfirmation": "Livrée — en attente du client",
       "done": "Terminée",
       "cancelled": "Annulée",
+      "waitingForRider": "En attente du retrait par le livreur",
       "awaitRider": "Ensuite : remettre au livreur"
     },
     "cutoff": {

@@ -21,6 +21,7 @@ describe("parseStorefrontConfig", () => {
       servicesLive: false,
       eventsLive: false,
       pilotMaxOrderNgwee: null,
+      productQuestionsEnabled: false,
     });
   });
 
@@ -40,6 +41,13 @@ describe("parseStorefrontConfig", () => {
     expect(config.coupons).toBe(true);
     expect(config.giftOrders).toBe(false);
     expect(config.birthdays).toBe(true);
+  });
+
+  it("enables product questions only when product_questions_enabled is true", () => {
+    expect(parseStorefrontConfig({}).productQuestionsEnabled).toBe(false);
+    expect(parseStorefrontConfig({ product_questions_enabled: true }).productQuestionsEnabled).toBe(
+      true,
+    );
   });
 
   it("keeps services and events coming soon unless the flags are explicitly true", () => {

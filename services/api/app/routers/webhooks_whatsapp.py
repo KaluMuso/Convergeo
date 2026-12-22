@@ -231,7 +231,7 @@ def _maybe_enqueue_lifecycle_fallback(
     *,
     delivery_status: str,
 ) -> None:
-    """After a WhatsApp delivery failure webhook, queue SMS fallback if appropriate."""
+    """After a WhatsApp delivery failure webhook, queue the email fallback (SMS is parked)."""
     dedupe_key = str(row.get("dedupe_key", ""))
     event_type, entity_id = split_dedupe_key(dedupe_key)
     if not event_type or not entity_id:
@@ -295,7 +295,7 @@ def _maybe_enqueue_lifecycle_fallback(
         )
     except Exception:
         logger.warning(
-            "Failed to enqueue WhatsApp lifecycle SMS fallback",
+            "Failed to enqueue WhatsApp lifecycle fallback",
             exc_info=True,
             extra={"outbox_id": row.get("id"), "dedupe_key": dedupe_key},
         )
@@ -440,7 +440,7 @@ def _handle_opt_keyword(
             "whatsapp support inbound",
             extra={
                 "event": "unknown_sender",
-                "from_phone": phone,
+                "from_phone_masked": _mask_phone(phone),
                 "keyword": normalized,
             },
         )
@@ -472,6 +472,17 @@ def _handle_opt_keyword(
     return True
 
 
+def _mask_phone(phone: str) -> str:
+    """Last 3 digits only, for logs (never the full number)."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    return f"***{digits[-3:]}" if digits else "unknown"
+
+
+def _id_tail(value: object) -> str | None:
+    """Last 6 characters of a WhatsApp message id. A wamid base64-encodes the phone number."""
+    return value[-6:] if isinstance(value, str) and value else None
+
+
 def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
     body: str | None = None
     text = message.get("text")
@@ -483,12 +494,36 @@ def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
         "whatsapp support inbound",
         extra={
             "event": "unknown_inbound",
-            "from_phone": phone,
+            "from_phone_masked": _mask_phone(phone),
             "message_type": message.get("type"),
             "body": body,
-            "message_id": message.get("id"),
+            "message_id_tail": _id_tail(message.get("id")),
         },
     )
+
+
+def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Meta error code + title for a status callback, safe to log.
+
+    Only the numeric code and the short title. Never recipient_id, the free-text message
+    or error_data.details (those can echo a phone number), and never any token.
+    """
+    errors = item.get("errors")
+    if not isinstance(errors, list):
+        return []
+    summary: list[dict[str, Any]] = []
+    for err in errors[:5]:
+        if not isinstance(err, dict):
+            continue
+        code = err.get("code")
+        title = err.get("title")
+        summary.append(
+            {
+                "code": code if isinstance(code, int) and not isinstance(code, bool) else None,
+                "title": title[:120] if isinstance(title, str) else None,
+            }
+        )
+    return summary
 
 
 def _process_statuses(client: Any, statuses: list[Any]) -> None:
@@ -503,7 +538,12 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
         if row is None:
             logger.warning(
                 "whatsapp status for unknown outbox message",
-                extra={"whatsapp_message_id": message_id, "status": status},
+                extra={
+                    # A wamid base64-encodes the recipient number: keep only a short tail.
+                    "whatsapp_message_id_tail": _id_tail(message_id),
+                    "status": status,
+                    "meta_errors": _status_error_summary(item),
+                },
             )
             continue
         updated = _apply_status_update(client, row, status)
