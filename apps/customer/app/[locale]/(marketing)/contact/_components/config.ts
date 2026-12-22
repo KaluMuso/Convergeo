@@ -1,19 +1,25 @@
 /** Support contact configuration, resolved from env (NEXT_PUBLIC_SUPPORT_WHATSAPP). */
 
 /**
- * Digits-only support number for wa.me / tel links, or `null` when
- * NEXT_PUBLIC_SUPPORT_WHATSAPP is not configured. Owner decision (2026-11-12): no
- * built-in fallback number in any environment; callers hide phone/WhatsApp CTAs.
+ * Digits-only support number for wa.me / tel links, from `NEXT_PUBLIC_SUPPORT_WHATSAPP`
+ * (E.164, e.g. "+260XXXXXXXXX"; set per environment in Vercel). No built-in fallback in any
+ * environment: when unset this returns `null` and callers hide the call/WhatsApp buttons.
  */
 export function getSupportWhatsappNumber(): string | null {
   const digits = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "").replace(/[^0-9]/g, "");
   return digits || null;
 }
 
-/** Display form of the configured support number ("+260761359005"), or `null`. */
+/** Display form of the configured support number ("+260XXXXXXXXX"), or `null`. */
 export function getSupportPhoneDisplay(): string | null {
   const digits = getSupportWhatsappNumber();
   return digits ? `+${digits}` : null;
+}
+
+/** `tel:` href for the support line, or `null` when unconfigured. */
+export function getSupportPhoneTelHref(): string | null {
+  const display = getSupportPhoneDisplay();
+  return display ? `tel:${display}` : null;
 }
 
 /** Build a wa.me deep link with an optional prefilled message; `null` when unconfigured. */

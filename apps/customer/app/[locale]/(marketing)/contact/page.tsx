@@ -2,11 +2,15 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { BOOK_A_VISIT_PHONE_TEL } from "../../../../lib/book-a-visit";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 
-import { getSupportEmail } from "./_components/config";
+import {
+  buildWhatsappLink,
+  getSupportPhoneDisplay,
+  getSupportPhoneTelHref,
+} from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
+import { SupportChannelLinks } from "./_components/support-channel-links";
 
 import type { Metadata } from "next";
 
@@ -76,6 +80,9 @@ export default async function ContactPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
+  const phoneHref = getSupportPhoneTelHref();
+  const phoneDisplay = getSupportPhoneDisplay();
+  const whatsappHref = buildWhatsappLink();
 
   return (
     <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
@@ -91,20 +98,14 @@ export default async function ContactPage({ params }: PageProps) {
         <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
           <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
           <p className="text-body text-text">{t("call.body")}</p>
-          <a
-            className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface focus-visible:shadow-focusRing focus-visible:outline-none sm:w-auto"
-            href={BOOK_A_VISIT_PHONE_TEL}
-          >
-            {t("call.cta")}
-          </a>
-          <p className="text-sm text-text-2">
-            <a
-              className="inline-flex min-h-11 items-center py-1 text-primary underline-offset-2 focus-visible:shadow-focusRing focus-visible:outline-none hover:underline"
-              href={`mailto:${getSupportEmail()}`}
-            >
-              {t("call.hint")}
-            </a>
-          </p>
+          <SupportChannelLinks
+            phoneHref={phoneHref}
+            phoneLabel={phoneDisplay ? t("call.cta", { phone: phoneDisplay }) : null}
+            whatsappHref={whatsappHref}
+            whatsappLabel={t("call.whatsappCta")}
+            testIdPrefix="contact"
+          />
+          <p className="text-sm text-text-2">{t("call.hint")}</p>
         </section>
 
         <section className="space-y-2 rounded-lg border border-border bg-surface p-4 lg:p-5">

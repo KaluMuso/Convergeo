@@ -283,6 +283,67 @@ def test_vendor_cannot_request_inactive_or_unknown_extra(h: Harness) -> None:
         assert r.status_code == 404
 
 
+def _add_unavailable_extras(h: Harness) -> None:
+    base = {"pricing": "pay_as_you_go", "price_ngwee": 1000, "price_max_ngwee": None,
+            "unit": "per_item", "price_is_placeholder": True, "active": True}  # fmt: skip
+    h.db.tables["vendor_extras"] += [
+        {**base, "key": "sponsored_listings", "name": "Sponsored listings", "position": 0,
+         "description": "Boost a listing to the top of search and category pages."},
+        {**base, "key": "banner_ads", "name": "Banner ads", "position": 1,
+         "description": "A banner on the home or category pages. "
+                        "Pay as you go, from K150 per banner per week."},
+    ]  # fmt: skip
+
+
+def _listed(h: Harness) -> dict[str, Any]:
+    response = h.client.get("/vendor/extras", headers=AUTH)
+    assert response.status_code == 200, response.text
+    return {e["key"]: e for e in response.json()["extras"]}
+
+
+def _open_sponsored_request(h: Harness, status: str) -> None:
+    h.db.tables["vendor_extras_requests"].append(
+        {"id": REQ_A, "vendor_id": VENDOR_A, "extra_key": "sponsored_listings",
+         "quantity": 1, "status": status, "quoted_price_ngwee": 2000}  # fmt: skip
+    )
+
+
+def test_placements_that_do_not_exist_are_not_offered(h: Harness) -> None:
+    h.as_role(VENDOR_USER_A, "vendor")
+    _add_unavailable_extras(h)
+    listed = _listed(h)
+    assert "sponsored_listings" not in listed
+    assert listed["banner_ads"]["description"].startswith("A banner on the home page.")
+    assert "category" not in listed["banner_ads"]["description"]
+    refused = h.client.post(
+        "/vendor/extras/requests", json={"extra_key": "sponsored_listings"}, headers=AUTH
+    )
+    assert refused.status_code == 404
+    assert h.db.tables["vendor_extras_requests"] == []
+
+
+def test_admin_wording_is_not_overridden(h: Harness) -> None:
+    h.as_role(VENDOR_USER_A, "vendor")
+    _add_unavailable_extras(h)
+    h.db.tables["vendor_extras"][-1]["description"] = "An admin wrote this."
+    assert _listed(h)["banner_ads"]["description"] == "An admin wrote this."
+
+
+def test_open_unavailable_request_can_be_cancelled_not_accepted(h: Harness) -> None:
+    h.as_role(VENDOR_USER_A, "vendor")
+    _add_unavailable_extras(h)
+    _open_sponsored_request(h, "quoted")
+    fake_transition(h.db)
+    card = _listed(h)["sponsored_listings"]
+    assert card["available"] is False
+    assert card["description"] == ""
+    accepted = h.client.post(f"/vendor/extras/requests/{REQ_A}/accept", headers=AUTH)
+    assert accepted.status_code == 404
+    assert h.db.tables["vendor_extras_requests"][0]["status"] == "quoted"
+    cancelled = h.client.post(f"/vendor/extras/requests/{REQ_A}/cancel", headers=AUTH)
+    assert cancelled.status_code == 200, cancelled.text
+
+
 def test_vendor_request_rate_limited(h: Harness) -> None:
     h.as_role(VENDOR_USER_A, "vendor")
     h.rate_allowed = False
