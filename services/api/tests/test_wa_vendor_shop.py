@@ -23,6 +23,9 @@ class _Query:
         self._table = table
         self._world = world
         self._filters: list[tuple[str, Any]] = []
+        self._order: str | None = None
+        self._values: dict[str, Any] | None = None
+        self.client: _Client | None = None
 
     def select(self, *_a: Any, **_k: Any) -> _Query:
         return self
@@ -34,10 +37,25 @@ class _Query:
     def limit(self, *_a: Any) -> _Query:
         return self
 
+    def order(self, column: str, **_k: Any) -> _Query:
+        self._order = column
+        return self
+
+    def update(self, values: dict[str, Any]) -> _Query:
+        self._values = values
+        return self
+
     def execute(self) -> _Resp:
         rows = list(self._world.get(self._table, []))
         for column, expected in self._filters:
             rows = [row for row in rows if row.get(column) == expected]
+        if self._order:
+            rows.sort(key=lambda row: str(row.get(self._order) or ""))
+        if self._values is not None and self.client is not None:
+            for row in rows:
+                self.client.updates.append(
+                    {"table": self._table, "id": row["id"], "values": self._values}
+                )
         return _Resp(rows)
 
 
@@ -46,14 +64,18 @@ class _Client:
         self.world = world
         self.inserts: list[dict[str, Any]] = []
         self.updates: list[dict[str, Any]] = []
+        self.rpcs: list[str] = []
 
     def table(self, name: str) -> Any:
         if name == "notification_outbox":
             return _Insert(self)
-        return _Query(name, self.world)
+        query = _Query(name, self.world)
+        query.client = self
+        return query
 
-    def update_row(self, table: str, row_id: str, values: dict[str, Any]) -> None:
-        self.updates.append({"table": table, "id": row_id, "values": values})
+    def rpc(self, name: str, _params: dict[str, Any]) -> _Query:
+        self.rpcs.append(name)
+        return _Query(name, {})
 
 
 class _Insert:
@@ -98,6 +120,8 @@ def _world(*, enabled: bool) -> dict[str, list[dict[str, Any]]]:
 def _allow(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
     monkeypatch.setenv("WHATSAPP_PROD_ALLOWLIST", PHONE)
+    # Review-rating merge is the profile router's concern, tested there.
+    monkeypatch.setattr("app.routers.vendor_profile._restore_review_boosts", lambda *_a: None)
 
 
 def test_flag_off_does_not_change_the_shop(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -139,3 +163,18 @@ def test_logo_stays_in_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
     assert handle_vendor_shop(client, phone=PHONE, text="logo", inbound_message_id="s4") is True
     assert client.updates == []
     assert "app" in client.inserts[-1]["payload"]["body"]
+
+
+def test_the_oldest_branch_is_edited_and_search_is_refreshed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    world = _world(enabled=True)
+    main = {**world["vendor_locations"][0], "created_at": "2026-01-01"}
+    newer = {**main, "id": "66666666-6666-4666-8666-666666666666", "created_at": "2026-06-01"}
+    world["vendor_locations"] = [newer, main]
+    client = _Client(world)
+    handle_vendor_shop(client, phone=PHONE, text="landmark Ibex Hill", inbound_message_id="s5")
+    assert [update["id"] for update in client.updates] == [LOCATION_ID]
+    assert "search_upsert_vendor" in client.rpcs
+    assert "search_cascade_vendor_children" in client.rpcs
