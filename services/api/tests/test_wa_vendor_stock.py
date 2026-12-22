@@ -224,3 +224,23 @@ def test_branch_stock_is_sent_to_the_app(monkeypatch: pytest.MonkeyPatch) -> Non
     _yes(client, "k6-yes")
     body = client.inserts[-1]["payload"]["body"]
     assert "per branch" in body and "again" not in body
+
+
+def test_a_second_yes_moves_the_stock_once_and_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    moves: list[int] = []
+
+    def _adjust(_service: Any, **kwargs: Any) -> dict[str, Any]:
+        moves.append(kwargs["p_delta"])
+        return {"ok": True}
+
+    monkeypatch.setattr("app.services.whatsapp.vendor_stock.adjust_stock", _adjust)
+    client = _Client(_world(enabled=True))
+    handle_vendor_stock(client, phone=PHONE, text="stock Copy paper +5", inbound_message_id="k10")
+    code = client.inserts[-1]["payload"]["body"].split("Reply YES ")[1][:4]
+    _yes(client, "k10-yes", code)
+    result = client.inserts[-1]["payload"]["body"]
+    _yes(client, "k10-again", code)
+    repeat = client.inserts[-1]["payload"]["body"]
+    assert moves == [5]
+    assert result in repeat and "Do not send the command again" in repeat
