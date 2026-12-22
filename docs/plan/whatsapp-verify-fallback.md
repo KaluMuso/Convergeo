@@ -1,6 +1,6 @@
 # WhatsApp "send us a message" sign-in fallback (design only)
 
-Status: **design for review. Nothing here is built.** No code, migration, flag or setting changes.
+Status: **reviewed design. Nothing here is built.** No code, migration, flag or setting changes.
 Date: 22 Dec 2026.
 
 ## 1. Problem
@@ -8,7 +8,7 @@ Date: 22 Dec 2026.
 Some numbers never receive our sign-in code although Meta accepts the message. On 21 Dec a test
 phone received codes only after it had messaged our business number first. That is **one
 observation, not a confirmed cause**. The Meta error code (logged once the status-logging changes
-reach production) should be read before building anything in section 4.
+reach production) should be read before going beyond option A.
 
 ## 2. Two options
 
@@ -20,8 +20,12 @@ reach production) should be read before building anything in section 4.
 | New security surface                        | None                                                 | Large (section 5)                                          |
 | Needs                                       | UI copy and one public env value                     | Table, endpoints, hook change, webhook change, #1702       |
 
-**Decision (owner, 22 Dec 2026): build A first, after this review.** Option B is parked and is only
-revisited if numbers still fail after A. Sections 4 to 7 are kept for that case.
+**Decision (owner, 22 Dec 2026): option A.** Building it waits for the owner's go.
+
+**Option B is rejected** after security review (section 8), for sign-in and for confirming a phone at
+checkout or on the profile: the proof runs backwards, so it can hand an attacker someone's account or
+number. If A is not enough, the only route is the variant in section 5 (the customer messages us,
+then types the code we reply with). Sections 4 and 5 are kept as the record of why B was rejected.
 
 ## 3. Option A: say hi, then resend
 
@@ -36,7 +40,7 @@ revisited if numbers still fail after A. Sections 4 to 7 are kept for that case.
   would answer a vendor's "Hi" with its menu. Both are acceptable.
 - Measure: count resends from this block and successful verifications after them.
 
-## 4. Option B: verify by sending us a code
+## 4. Option B (rejected): verify by sending us a code
 
 ### 4.1 Scope
 
@@ -112,14 +116,14 @@ Mitigations, which **reduce but do not remove** it:
 - Only the fixed sentence is accepted, so a link cannot replace the wording the victim sees.
 - Vendor and admin accounts are excluded; step-up checks are excluded.
 - One reply to the sender after confirmation: "Your number was just used to sign in to Convergeo.
-  If this was not you, reply STOP and contact support." The reply needs a STOP/support path that
-  ends that session, and may itself not arrive.
+  If this was not you, contact support." It may not arrive, and it does not end the session.
 - Email the account's confirmed address too, when there is one.
 - Short expiry, single use, session returned only to the browser holding the secret.
 
-A stronger variant keeps the normal direction: the customer messages us, we **reply** with a code,
-and they type it. It removes the attack above but does not help a phone that cannot receive our
-replies. Option A already gets this benefit with no new code.
+**The only route if A is not enough** keeps the normal direction: the customer messages us, we
+**reply** with a code, and they type it. It removes the attack above but does not help a phone that
+cannot receive our replies. Option A already gets this benefit with no new code. This variant would
+need its own design and review.
 
 Other points:
 
@@ -157,17 +161,16 @@ Wrong sender; missing `from`; altered sentence; expired, reused and superseded c
 message id; bad signature; wrong `browser_secret`; vendor and admin refusal; flag off; hook does not
 divert without a `claiming` row; code never appears in logs or the inbox table; RLS matrix.
 
-## 8. Questions for the security review
+## 8. Security review verdict
 
-For A (to be built):
+Duet, read-only, 22 Dec 2026, on commit `f8eda11e`: safe as a document; nothing is built.
 
-1. Does sending customers to message the business number before resending add any risk we have
-   missed?
-
-For B (parked; answers wanted before it is ever built):
-
-2. Is B acceptable for customer sign-in at all, or only for confirming a phone on an already
-   signed-in account (noting the attach-to-attacker risk in section 5)?
-3. Is diverting Auth's code inside the hook acceptable, or is there a safer way to issue a phone
-   session?
-4. Should B also refuse accounts with saved refund or order history?
+- **A (section 3): approved.** No new security surface; the normal code is kept.
+- **B for sign-in: not acceptable.** An attacker starts sign-in, talks the number's owner into sending
+  the message and gains their account. The mitigations reduce but do not remove this.
+- **B for checkout or profile phone confirmation: not acceptable either.** It lets someone attach
+  another person's number.
+- Diverting Auth's code in the hook (4.3) adds risk without fixing the backwards proof.
+- If 4.3 were ever reused: tie the claim to the challenge's `user_id` and token on checkout and
+  profile; claims from the API's own IP would break Auth's per-IP limits; a "reply STOP" instruction
+  would opt people out of all WhatsApp messages (removed from section 5).
