@@ -62,7 +62,9 @@ class _Query:
         return self
 
     def gt(self, column: str, value: str) -> _Query:
-        self.filters.append(lambda row: str(row.get(column)) > value)
+        self.filters.append(
+            lambda row: row.get(column) is not None and str(row.get(column)) > value
+        )
         return self
 
     def execute(self) -> SimpleNamespace:
@@ -238,6 +240,28 @@ def test_repeated_delivery_creates_nothing_and_a_new_request_replaces_the_old() 
     assert first is not None and second is not None
     live = [r for r in db.tables["whatsapp_pending_actions"] if r["consumed_at"] is None]
     assert [r["source_message_id"] for r in live] == ["wamid.2"]
+
+
+def test_a_used_code_is_told_apart_from_a_wrong_or_replaced_one() -> None:
+    db = FakeDb()
+    first = _create(db)
+    assert first is not None
+    used = {"vendor_id": VENDOR, "phone": SENDER}
+    assert confirm.find_used(db, code=first, now=NOW, **used) is None  # still live
+    pending = _take(db, first)
+    assert pending is not None
+    confirm.record_result(db, pending=pending, result="Done.")
+    found = confirm.find_used(db, code=first, now=NOW + timedelta(minutes=9), **used)
+    assert found is not None and found["params"] == {"qty": 2, "result": "Done."}
+    late = NOW + confirm.USED_MEMORY
+    assert confirm.find_used(db, code=first, now=late, **used) is None
+
+    replaced = FakeDb()
+    old = _create(replaced)
+    new = _create(replaced, "wamid.2")
+    assert old is not None and new is not None
+    if old != new:
+        assert confirm.find_used(replaced, code=old, now=NOW, **used) is None
 
 
 def test_no_message_id_means_no_pending_action() -> None:
