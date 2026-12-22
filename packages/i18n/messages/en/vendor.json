@@ -146,7 +146,7 @@
         "t3": {
           "badge": "T3 · Premium",
           "title": "Invited partners",
-          "description": "Priority access and banner placement for high-volume sellers."
+          "description": "API access and banner placement eligibility for high-volume sellers."
         },
         "preferred": {
           "badge": "Convergeo Preferred",
@@ -157,7 +157,7 @@
     },
     "payout": {
       "heading": "Payouts to Mobile Money",
-      "promise": "Customers can pay by Mobile Money or card. Cash on delivery for orders up to K500, including delivery.",
+      "promise": "Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
       "body": "We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
