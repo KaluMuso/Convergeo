@@ -29,6 +29,7 @@ import {
 import { SaveSearchButton } from "../_components/search/save-search-button";
 import { SearchAnalytics } from "../_components/search/search-analytics";
 import { SearchAppliedFilterBar } from "../_components/search/search-applied-filter-bar";
+import { isPilotSearchCategoryVisible } from "../_components/search/search-category-visibility";
 import {
   appendSearchFiltersToApiParams,
   decodeSearchFilters,
@@ -272,10 +273,13 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
   const showPriceFilters = activeKind === "all" || activeKind === "products";
 
   const categoriesResult = await fetchCategoriesResult();
+  const visibleCategories = categoriesResult.ok
+    ? categoriesResult.categories.filter((category) =>
+        isPilotSearchCategoryVisible(category.path, availability),
+      )
+    : [];
   const searchCategoryOptions =
-    categoriesResult.ok && categoriesResult.categories.length > 0
-      ? buildSearchCategoryOptions(categoriesResult.categories)
-      : [];
+    visibleCategories.length > 0 ? buildSearchCategoryOptions(visibleCategories) : [];
   const categoryLabelMap = buildCategoryLabelMap(searchCategoryOptions);
 
   // Before: 1 results request + 5 kind-count requests (6 HTTP). After: 1 request
@@ -313,7 +317,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
   });
 
   const categorySuggestions = categoriesResult.ok
-    ? buildTopCategorySuggestions(categoriesResult.categories, locale)
+    ? buildTopCategorySuggestions(visibleCategories, locale)
     : [];
 
   const suggestionTerms = [
@@ -434,7 +438,10 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     wishlistRemove: tCatalog("plp.card.wishlistRemove"),
     mediaEmpty: tCatalog("plp.card.mediaEmpty"),
     noReviews: tCatalog("plp.card.noReviews"),
-    reviewCount: String(tCatalog.raw("plp.card.reviewCount")),
+    reviewCount: (tCatalog as unknown as (key: string, values?: Record<string, number>) => string)(
+      "plp.card.reviewCount",
+      { count: 0 },
+    ),
     offerBadge: buildOfferBadgeLabels((key) => tCatalog.raw(key)),
     productGridAria: t("results.productGridAria"),
     loadMore: t("pagination.loadMore"),
@@ -473,7 +480,9 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
       <div className="mb-3 space-y-3 lg:mb-4">
         <PageHeader
           title={t("title")}
-          subtitle={query ? t("results.forQuery", { query }) : undefined}
+          subtitle={
+            query && view.status !== "results" ? t("results.forQuery", { query }) : undefined
+          }
           actions={
             query && pilotHide.askVergeo ? (
               <SaveSearchButton

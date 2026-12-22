@@ -24,11 +24,11 @@ Heavy jobs gated by `run_db_light`: Migration replay, RLS matrix, Money DB-trigg
 
 These apply on pull requests after #1418 merges. Money paths, `supabase/migrations/**`, `.github/**`, `scripts/ci/**`, and unclassified diffs still run every tier. Master pushes and the nightly schedule always run everything.
 
-| Lane            | Typical diff                                                | Skipped on the PR (still enforced on master)                                                                 |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Frontend-only** | `apps/**`, `packages/**` (no API/DB paths)                | Python API shards, unless the diff touches files API tests read (`packages/analytics|types|config`, manifests) |
-| **API-only**      | `services/api/**` (no frontend paths)                     | JavaScript / TypeScript job                                                                                  |
-| **Test-only**     | `*.test.*`, `__tests__/`, non-DB/API real-stack pytest only | Typegen, real-stack, perf                                                                                    |
+| Lane              | Typical diff                                                | Skipped on the PR (still enforced on master)                                         |
+| ----------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Frontend-only** | `apps/**`, `packages/**` (no API/DB paths)                  | Python API shards, unless the diff touches files API tests read (`packages/analytics | types | config`, manifests) |
+| **API-only**      | `services/api/**` (no frontend paths)                       | JavaScript / TypeScript job                                                          |
+| **Test-only**     | `*.test.*`, `__tests__/`, non-DB/API real-stack pytest only | Typegen, real-stack, perf                                                            |
 
 Pair scoped lanes with **draft-first** agent workflow (`docs/ops/agent-board.md` rules 8–9): batch copy/i18n/a11y/tap-target work into one PR per area so CI runs less often; open as draft while iterating.
 
