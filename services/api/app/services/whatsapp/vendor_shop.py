@@ -63,7 +63,8 @@ def _summary(location: dict[str, Any] | None, logo_url: str | None) -> str:
     if location is None:
         return "No shop pin yet. Set the map pin in the app, then send the landmark here."
     landmark = str(location.get("landmark") or "not set")
-    hours = location.get("hours") if isinstance(location.get("hours"), dict) else {}
+    raw_hours = location.get("hours")
+    hours: dict[str, Any] = raw_hours if isinstance(raw_hours, dict) else {}
     open_days = [
         day
         for day, payload in hours.items()
@@ -159,7 +160,8 @@ def handle_vendor_shop(
         return True
     open_time = f"{match.group(2)}:{match.group(3)}"
     close_time = f"{match.group(4)}:{match.group(5)}"
-    existing = location.get("hours") if isinstance(location.get("hours"), dict) else {}
+    raw_existing = location.get("hours")
+    existing: dict[str, Any] = raw_existing if isinstance(raw_existing, dict) else {}
     proposed = {**existing, day: {"open": open_time, "close": close_time}}
     try:
         cleaned = validate_vendor_hours(proposed)

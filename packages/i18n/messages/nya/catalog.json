@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu, services, ndi events mu Zambia",
+      "fallbackTitle": "Gulani zinthu mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
@@ -60,7 +60,8 @@
     },
     "meta": {
       "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
-      "title": "Pezani Zambia"
+      "title": "Pezani Zambia",
+      "titleProducts": "Gulani zinthu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",

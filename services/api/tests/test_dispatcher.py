@@ -515,7 +515,9 @@ def test_is_pending_dispatch_guard() -> None:
 
 def test_resolve_channel_honors_prefs_and_defaults() -> None:
     assert resolve_channel("whatsapp", None) == "whatsapp"
-    assert resolve_channel("whatsapp", {"whatsapp": False, "sms": True}) == "sms"
+    assert resolve_channel("whatsapp", {"whatsapp": False, "sms": True}) == "email"
+    # A row queued as SMS before SMS was parked goes out by email, never back to WhatsApp.
+    assert resolve_channel("sms", None) == "email"
     assert resolve_channel("email", {"whatsapp": False, "sms": False, "email": False}) == "email"
 
 
@@ -876,7 +878,7 @@ async def test_sent_row_without_provider_id_keeps_payload_unchanged(
 
 
 @pytest.mark.asyncio
-async def test_whatsapp_row_goes_to_sms_when_recipient_has_no_opt_in(
+async def test_whatsapp_row_goes_to_email_when_recipient_has_no_opt_in(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
@@ -898,7 +900,7 @@ async def test_whatsapp_row_goes_to_sms_when_recipient_has_no_opt_in(
     stats = await dispatcher.run_batch()
 
     assert stats.sent == 1
-    assert [m.channel for m in noop.sent] == ["sms"]
+    assert [m.channel for m in noop.sent] == ["email"]
 
 
 @pytest.mark.asyncio
