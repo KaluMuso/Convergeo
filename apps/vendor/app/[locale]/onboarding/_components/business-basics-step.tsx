@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 import {
-  BUSINESS_ARCHETYPES,
+  BASE_BUSINESS_ARCHETYPES,
+  EXTENDED_BUSINESS_ARCHETYPES,
   BUSINESS_CATEGORIES,
   type BusinessArchetype,
   type BusinessCategory,
@@ -36,6 +37,8 @@ type BusinessBasicsStepProps = {
     required: string;
   };
   saving?: boolean;
+  /** Offer transporter / institution (flag `vendor_business_types`). */
+  showExtendedArchetypes?: boolean;
 };
 
 export function BusinessBasicsStep({
@@ -48,7 +51,13 @@ export function BusinessBasicsStep({
   onContinue,
   labels,
   saving = false,
+  showExtendedArchetypes = false,
 }: BusinessBasicsStepProps) {
+  const archetypeOptions: readonly BusinessArchetype[] =
+    showExtendedArchetypes ||
+    (EXTENDED_BUSINESS_ARCHETYPES as readonly string[]).includes(businessArchetype)
+      ? [...BASE_BUSINESS_ARCHETYPES, ...EXTENDED_BUSINESS_ARCHETYPES]
+      : BASE_BUSINESS_ARCHETYPES;
   // Only show "required" once the seller has touched a field, so a fresh form is not red.
   const [touched, setTouched] = useState({
     name: false,
@@ -59,10 +68,8 @@ export function BusinessBasicsStep({
   const categoryMissing = !businessCategory.trim();
   const archetypeMissing = !businessArchetype.trim();
   const nameError = touched.name && nameMissing ? labels.required : undefined;
-  const categoryError =
-    touched.category && categoryMissing ? labels.required : undefined;
-  const archetypeError =
-    touched.archetype && archetypeMissing ? labels.required : undefined;
+  const categoryError = touched.category && categoryMissing ? labels.required : undefined;
+  const archetypeError = touched.archetype && archetypeMissing ? labels.required : undefined;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -75,18 +82,11 @@ export function BusinessBasicsStep({
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <header className="space-y-1">
-        <h1 className="font-display text-h3 text-display-ink">
-          {labels.heading}
-        </h1>
+        <h1 className="font-display text-h3 text-display-ink">{labels.heading}</h1>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 
-      <FormField
-        label={labels.nameLabel}
-        required
-        requiredMarker="*"
-        errorMessage={nameError}
-      >
+      <FormField label={labels.nameLabel} required requiredMarker="*" errorMessage={nameError}>
         <Input
           value={businessName}
           onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -114,7 +114,7 @@ export function BusinessBasicsStep({
           error={Boolean(archetypeError)}
         >
           <option value="">{labels.archetypePlaceholder}</option>
-          {BUSINESS_ARCHETYPES.map((key) => (
+          {archetypeOptions.map((key) => (
             <option key={key} value={key}>
               {labels.archetypes[key]}
             </option>

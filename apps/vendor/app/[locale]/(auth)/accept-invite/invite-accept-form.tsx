@@ -131,7 +131,20 @@ export function InviteAcceptForm({ locale }: { locale: string }) {
   };
 
   if (ready === "checking") {
-    return <p role="status">{t("invite.checking")}</p>;
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        data-testid="invite-accept-loading"
+        className="flex w-full flex-col gap-4 py-2"
+      >
+        <p className="sr-only">{t("invite.checking")}</p>
+        <div className="h-8 w-3/4 max-w-[16rem] animate-pulse rounded-lg bg-bg-2" />
+        <div className="h-11 w-full animate-pulse rounded-lg bg-bg-2" />
+        <div className="h-11 w-full animate-pulse rounded-lg bg-bg-2" />
+        <div className="h-12 w-full animate-pulse rounded-xl bg-bg-2" />
+      </div>
+    );
   }
   if (ready === "invalid") {
     return (
@@ -142,7 +155,7 @@ export function InviteAcceptForm({ locale }: { locale: string }) {
         </p>
         <Link
           href={`/${locale}/reset-password`}
-          className="font-body text-sm text-primary underline"
+          className="font-body inline-flex min-h-11 items-center justify-center text-sm text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {t("invite.recoveryLink")}
         </Link>
@@ -154,7 +167,10 @@ export function InviteAcceptForm({ locale }: { locale: string }) {
       <div className="flex flex-col gap-4 text-center">
         <h1 className="font-display text-h2 text-display-ink">{t("invite.title")}</h1>
         <p role="status">{t("invite.success")}</p>
-        <Link href={`/${locale}/login`} className="font-body text-sm text-primary underline">
+        <Link
+          href={`/${locale}/login`}
+          className="font-body inline-flex min-h-11 items-center justify-center text-sm text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        >
           {t("reset.goToLogin")}
         </Link>
       </div>
@@ -162,7 +178,7 @@ export function InviteAcceptForm({ locale }: { locale: string }) {
   }
 
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-6 overflow-x-clip">
       <header className="space-y-1.5 text-center">
         <h1 className="font-display text-h2 text-display-ink">{t("invite.title")}</h1>
         <p className="font-body text-sm text-text-2">{t("invite.subtitle")}</p>

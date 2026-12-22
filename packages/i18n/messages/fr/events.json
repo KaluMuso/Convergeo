@@ -15,14 +15,14 @@
     "calendarLabel": "Jours avec des événements ce mois-ci",
     "hostCta": "Organiser un événement",
     "hostPitch": "Vendez des billets avec enregistrement par QR dynamique et soyez payé en toute sécurité.",
-    "unavailableTitle": "We couldn't load events",
-    "unavailableBody": "Check your connection and try again.",
-    "unavailableRetry": "Try again",
-    "onlyFeatured": "More events coming soon.",
+    "unavailableTitle": "Impossible de charger les événements",
+    "unavailableBody": "Vérifiez votre connexion et réessayez.",
+    "unavailableRetry": "Réessayer",
+    "onlyFeatured": "D'autres événements arrivent bientôt.",
     "pagination": {
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page {page} of {total}"
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page {page} sur {total}"
     }
   },
   "filters": {
@@ -75,25 +75,25 @@
     "venue": "Lieu",
     "landmark": "Près de {landmark}",
     "mapHint": "Ouvrir dans les cartes",
-    "directions": "Directions",
-    "ageLimit": "{age}+ only",
+    "directions": "Itinéraire",
+    "ageLimit": "{age} ans et plus uniquement",
     "countdown": {
-      "ended": "Ended",
-      "today": "Today at {time}",
-      "tomorrow": "Starts tomorrow",
-      "days": "Starts in {count} days"
+      "ended": "Terminé",
+      "today": "Aujourd'hui à {time}",
+      "tomorrow": "Commence demain",
+      "days": "Commence dans {count} jours"
     },
     "calendar": {
-      "heading": "Add to calendar",
-      "addSingle": "Add to calendar",
-      "addForDate": "Add {date} to calendar"
+      "heading": "Ajouter au calendrier",
+      "addSingle": "Ajouter au calendrier",
+      "addForDate": "Ajouter le {date} au calendrier"
     },
     "refund": {
-      "heading": "Refund policy",
-      "platform_standard": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund (you can still transfer). Refunds are queued, not paid instantly.",
-      "no_refunds": "Tickets are non-refundable unless the organiser cancels the event.",
-      "flexible": "Refunds are handled case by case — contact the organiser before you buy if unsure.",
-      "unknown": "Ask the organiser about refunds before you buy."
+      "heading": "Politique de remboursement",
+      "platform_standard": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais de gestion. De 1 à 7 jours : remboursement à 50 %. Moins de 24 heures : aucun remboursement (transfert toujours possible). Les remboursements sont traités en file d'attente, et non instantanément.",
+      "no_refunds": "Les billets ne sont pas remboursables, sauf si l'organisateur annule l'événement.",
+      "flexible": "Les remboursements sont étudiés au cas par cas — contactez l'organisateur avant d'acheter en cas de doute.",
+      "unknown": "Renseignez-vous auprès de l'organisateur sur les remboursements avant d'acheter."
     },
     "organiser": "Organisé par",
     "organiserCta": "Voir l'organisateur",
@@ -106,7 +106,7 @@
     "pastInstance": "Passé",
     "spots": "{sold} / {total} places",
     "stickyCta": {
-      "ariaLabel": "Quick ticket purchase"
+      "ariaLabel": "Achat rapide de billets"
     }
   },
   "organiser": {
@@ -134,7 +134,7 @@
     "remaining": "{count, plural, one {# restant} other {# restants}}",
     "perCustomerCap": "Maximum {count} par personne",
     "earlyBird": "Prévente : {price} jusqu'au {until}",
-    "earlyBirdEnds": "Early bird ends {until}",
+    "earlyBirdEnds": "Le tarif préférentiel se termine le {until}",
     "groupTier": "Achetez {minQty}+ pour {price} chacun",
     "groupUpsell": "Ajoutez {count, plural, one {# de plus} other {# de plus}} pour payer {price} chacun",
     "discountApplied": "Réduction appliquée — {price} chacun",
@@ -211,7 +211,7 @@
         "cta": "Demander un remboursement",
         "optOutCta": "Refuser le report",
         "submitting": "Envoi…",
-        "queued": "Remboursement de {amount} mis en file. Vous serez payé sur le même mobile money.",
+        "queued": "Remboursement de {amount} mis en file. Vous serez payé sur le même Mobile Money.",
         "voidedNoRefund": "Billet annulé. Aucun remboursement n'est dû pour cette fenêtre.",
         "tooLate": "Ce billet ne peut plus être annulé pour un remboursement. Transférez-le plutôt.",
         "thisRefund": "Remboursement estimé si vous annulez maintenant : {amount}",
@@ -265,5 +265,16 @@
     "success": "Vous faites maintenant partie de l'équipe d'entrée de cet événement.",
     "failed": "Cette invitation est invalide, expirée, ou a été envoyée à un autre numéro.",
     "loginRequired": "Connectez-vous pour accepter cette invitation."
+  },
+  "access": {
+    "title": "Accès à l'événement",
+    "intro": "Si vous avez reçu un code d'accès pour cet événement, saisissez-le ci-dessous pour continuer.",
+    "codeLabel": "Code d'accès",
+    "continue": "Continuer",
+    "verifying": "Vérification…",
+    "errors": {
+      "invalid": "Cet événement n'est pas disponible ou ce code d'accès est invalide.",
+      "network": "Impossible de vérifier ce code. Veuillez réessayer."
+    }
   }
 }

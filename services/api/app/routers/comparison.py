@@ -192,6 +192,17 @@ def _fetch_product_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
     return row if isinstance(row, dict) else None
 
 
+_PICKUP_OPTIONS = frozenset({"pickup_shop", "pickup_nationwide"})
+
+
+def _pickup_available(raw_options: object, *, has_pin: bool) -> bool:
+    """Agree with checkout: a pin is not pickup when the listing opts out of collection."""
+    if isinstance(raw_options, list) and raw_options:
+        offered = {str(option) for option in raw_options}
+        return has_pin and bool(offered & _PICKUP_OPTIONS)
+    return has_pin
+
+
 def build_comparison(
     client: Any,
     slug: str,
@@ -209,7 +220,7 @@ def build_comparison(
     listings_response = (
         client.table("vendor_listings")
         .select(
-            "id, price_ngwee, condition, wholesale, "
+            "id, price_ngwee, condition, wholesale, fulfilment_options, "
             "vendors!inner("
             "id, slug, display_name, preferred_badge, status, "
             "vendor_locations(landmark, lat, lng)"
@@ -267,7 +278,10 @@ def build_comparison(
         lat = vendor_summary.location.lat if vendor_summary.location else None
         lng = vendor_summary.location.lng if vendor_summary.location else None
         landmark = vendor_summary.location.landmark if vendor_summary.location else None
-        pickup_available = lat is not None and lng is not None
+        pickup_available = _pickup_available(
+            row.get("fulfilment_options"),
+            has_pin=lat is not None and lng is not None,
+        )
 
         listings.append(
             ComparisonListingItem(
